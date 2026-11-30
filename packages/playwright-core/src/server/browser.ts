@@ -184,13 +184,13 @@ export abstract class Browser extends SdkObject {
     return slot;
   }
 
-  async newContextForReuse(progress: Progress, params: channels.BrowserNewContextForReuseParams, recycle = false, slotKey = ''): Promise<BrowserContext> {
+  async newContextForReuse(progress: Progress, params: channels.BrowserNewContextForReuseParams, recycle = false, slotKey = '', tabReuse = false): Promise<BrowserContext> {
     const slot = this._slot(slotKey);
     if (recycle)
       slot.lastRecycleParams = params;
     if (recycle && slot.standby)
       this._swapStandby(slot, BrowserContext.reusableContextHash(params) + ':recycle');
-    const context = await this._newContextForReuse(progress, params, recycle, slotKey);
+    const context = await this._newContextForReuse(progress, params, recycle, slotKey, tabReuse);
     if (recycle && slot.preloading)
       this._contextTaken(slot, context);
     return context;
@@ -294,14 +294,14 @@ export abstract class Browser extends SdkObject {
       this._loadDurations.delete(this._loadDurations.keys().next().value!);
   }
 
-  private async _newContextForReuse(progress: Progress, params: channels.BrowserNewContextForReuseParams, recycle: boolean, slotKey: string): Promise<BrowserContext> {
+  private async _newContextForReuse(progress: Progress, params: channels.BrowserNewContextForReuseParams, recycle: boolean, slotKey: string, tabReuse: boolean): Promise<BrowserContext> {
     const slot = this._slot(slotKey);
     // Flashwright: recycled contexts (see BrowserContext.setRecycleMode) never stand in for reused ones.
     const hash = BrowserContext.reusableContextHash(params) + (recycle ? ':recycle' : '');
     const reuse = slot.contextForReuse;
     // Flashwright: a context prepared ahead of time has no storage; it takes this test's storage state.
     const takesStorageState = !!reuse?.prepared && !!params.storageState && reuse.hash === BrowserContext.reusableContextHash({ ...params, storageState: undefined }) + ':recycle';
-    if (reuse && (hash === reuse.hash || takesStorageState) && reuse.context.canResetForReuse()) {
+    if (reuse && (hash === reuse.hash || takesStorageState) && reuse.context.canResetForReuse(tabReuse)) {
       if (await reuse.context.resetForReuse(progress, params)) {
         if (takesStorageState)
           await reuse.context.applyPreparedStorageState(progress, params.storageState!);

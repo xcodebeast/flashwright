@@ -1128,6 +1128,7 @@ export type BrowserNewContextForReuseParams = {
   serviceWorkers?: 'allow' | 'block',
   selectorEngines?: SelectorEngine[],
   testIdAttributeName?: string,
+  tabReuse?: boolean,
   proxy?: {
     server: string,
     bypass?: string,
@@ -1209,6 +1210,7 @@ export type BrowserNewContextForReuseOptions = {
   serviceWorkers?: 'allow' | 'block',
   selectorEngines?: SelectorEngine[],
   testIdAttributeName?: string,
+  tabReuse?: boolean,
   proxy?: {
     server: string,
     bypass?: string,

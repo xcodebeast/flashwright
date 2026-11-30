@@ -132,6 +132,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   // Options that context methods can change after creation, restored when the context is recycled.
   private _recycleBaseline: Pick<types.BrowserContextOptions, 'geolocation' | 'extraHTTPHeaders' | 'offline' | 'httpCredentials'>;
   private _recyclingPrevented = false;
+  private _reusePrevented = false;
   private _preparingRecycledPage = false;
   // The next test's tab, opened during recycling and handed out by the first newPage() call.
   private _heldPage: Page | undefined;
@@ -198,7 +199,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     // When paused, show inspector.
     const shouldEnableDebugger = !this.attribution.playwright.options.isServer && (isUnderTest() || !!this._browser.options.headful);
     // Flashwright: a context that was paused for debugging is closed at the end of its test.
-    this._debugger.on(Debugger.Events.PausedStateChanged, () => this.preventRecycling());
+    this._debugger.on(Debugger.Events.PausedStateChanged, () => this.preventReuse());
 
     if (shouldEnableDebugger) {
       this._debugger.setPauseAt();
@@ -244,8 +245,10 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     `);
   }
 
-  canResetForReuse(): boolean {
+  canResetForReuse(tabReuse = false): boolean {
     if (this._closedStatus !== 'open')
+      return false;
+    if (tabReuse && this._reusePrevented)
       return false;
     return !this._recycleMode || !this._recyclingPrevented;
   }
@@ -253,6 +256,14 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   // Called when a test leaves state that a recycle cannot reliably clear, e.g. file: origins.
   preventRecycling() {
     this._recyclingPrevented = true;
+  }
+
+  // Flashwright: called when a test leaves state that a reset does not clear either, like a debugger
+  // streaming api calls or an installed recorder. The test runner's tab reuse then gives the next
+  // test a new context; an explicit reuse (VS Code, reuseContext) keeps it, as in Playwright.
+  preventReuse() {
+    this._reusePrevented = true;
+    this.preventRecycling();
   }
 
   // Flashwright: recycled contexts (the test runner's) hand out a new tab per test; contexts

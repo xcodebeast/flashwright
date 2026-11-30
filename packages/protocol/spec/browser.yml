@@ -90,6 +90,8 @@ Browser:
       internal: true
       parameters:
         $mixin: ContextOptions
+        # Flashwright: the test runner's tab reuse (Firefox and WebKit), as opposed to an explicit reuse.
+        tabReuse: boolean?
         proxy:
           type: object?
           properties:

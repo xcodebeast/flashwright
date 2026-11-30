@@ -82,8 +82,9 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return await this._innerNewContext(options, false);
   }
 
-  async _newContextForReuse(options: BrowserContextOptions = {}): Promise<BrowserContext> {
-    return await this._innerNewContext(options, true);
+  // Flashwright: `tabReuse` is the test runner's tab reuse (see the server's BrowserContext.preventReuse).
+  async _newContextForReuse(options: BrowserContextOptions = {}, tabReuse?: boolean): Promise<BrowserContext> {
+    return await this._innerNewContext(options, true, undefined, tabReuse);
   }
 
   // Flashwright: the test runner's preloadPages option (see the server's pagePreload.ts).
@@ -107,14 +108,14 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     await this._channel.disconnectFromReusedContext({ reason }, kNoTimeout);
   }
 
-  async _innerNewContext(userOptions: BrowserContextOptions = {}, forReuse: boolean, recycleSlot?: string): Promise<BrowserContext> {
+  async _innerNewContext(userOptions: BrowserContextOptions = {}, forReuse: boolean, recycleSlot?: string, tabReuse?: boolean): Promise<BrowserContext> {
     const options = this._browserType._playwright.selectors._withSelectorOptions(userOptions);
     await this._instrumentation.runBeforeCreateBrowserContext(options);
     const contextOptions = await prepareBrowserContextParams(options);
     const recycle = recycleSlot !== undefined;
     if (recycle)
       this._lastRecycleParams = contextOptions;
-    const response = recycle ? await this._channel.newContextForRecycle({ ...contextOptions, slot: recycleSlot || undefined }, kNoTimeout) : forReuse ? await this._channel.newContextForReuse(contextOptions, kNoTimeout) : await this._channel.newContext(contextOptions, kNoTimeout);
+    const response = recycle ? await this._channel.newContextForRecycle({ ...contextOptions, slot: recycleSlot || undefined }, kNoTimeout) : forReuse ? await this._channel.newContextForReuse(tabReuse ? { ...contextOptions, tabReuse } : contextOptions, kNoTimeout) : await this._channel.newContext(contextOptions, kNoTimeout);
     const context = BrowserContext.from(response.context);
     if (forReuse)
       context._forReuse = true;

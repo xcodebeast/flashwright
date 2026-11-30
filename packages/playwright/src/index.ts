@@ -72,6 +72,7 @@ type WorkerFixtures = PlaywrightWorkerArgs & PlaywrightWorkerOptions & {
   _optionConnectOptions: PlaywrightWorkerOptions['connectOptions'],
   _reuseContext: boolean,
   _recycleContext: boolean,
+  _reuseTab: boolean,
 };
 
 // Note: utility fixtures and _utilityTest are reused in electron package. Be mindful when changing them.
@@ -528,13 +529,15 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     let mode = _optionContextReuseMode;
     if (process.env.PW_TEST_REUSE_CONTEXT || reuseContext)
       mode = 'when-possible';
-    // Flashwright: Firefox and WebKit cannot recycle contexts, and opening a page there takes most of
-    // a short test (about 90 ms in Firefox): unless isolation is 'strict', their tests reuse one
-    // context and its tab, reset between tests the way Playwright's reuseContext does.
-    const reusesTab = browserName !== 'chromium' && isolation === 'recycled' && !isDebugging() && !connectOptions && kReusingVideoModes.has(normalizeVideoMode(video));
-    const reuse = (mode === 'when-possible' && normalizeVideoMode(video) === 'off') || _recycleContext || reusesTab;
+    const reuse = (mode === 'when-possible' && normalizeVideoMode(video) === 'off') || _recycleContext || reusesTab({ video, browserName, connectOptions, isolation });
     await use(reuse);
   }, { scope: 'worker',  title: 'context', box: true }],
+
+  // Flashwright: the context is reused only for the tab reuse above, not by request (VS Code, reuseContext).
+  _reuseTab: [async ({ video, _optionContextReuseMode, reuseContext, _reuseContext, _recycleContext, browserName, connectOptions, isolation }, use) => {
+    const requested = (!!process.env.PW_TEST_REUSE_CONTEXT || reuseContext || _optionContextReuseMode === 'when-possible') && normalizeVideoMode(video) === 'off';
+    await use(_reuseContext && !_recycleContext && !requested && reusesTab({ video, browserName, connectOptions, isolation }));
+  }, { scope: 'worker', box: true }],
 
   // Flashwright recycles contexts by default (a new tab per test in a warm context); an explicit
   // reuse request (VS Code, UI mode, the reuseContext option) keeps Playwright's own reuse, debug
@@ -553,7 +556,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     await use(browserName === 'chromium' && !explicitReuse && !debugging && !connectOptions && isolation === 'recycled' && kRecyclingVideoModes.has(normalizeVideoMode(video)));
   }, { scope: 'worker', box: true }],
 
-  context: async ({ browser, video, trace, preloadPages, _reuseContext, _recycleContext, _contextFactory }, use, testInfoPublic) => {
+  context: async ({ browser, video, trace, preloadPages, _reuseContext, _recycleContext, _reuseTab, _contextFactory }, use, testInfoPublic) => {
     const browserImpl = browser as BrowserImpl;
     const testInfo = testInfoPublic as TestInfoImpl;
     const show = typeof video === 'string' ? undefined : video.show;
@@ -572,7 +575,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     }
 
     if (!_recycleContext) {
-      const context = await browserImpl._wrapApiCall(() => browserImpl._newContextForReuse(), { internal: true });
+      const context = await browserImpl._wrapApiCall(() => browserImpl._newContextForReuse({}, _reuseTab), { internal: true });
       await installScreencastTitleUpdater(testInfo, context, show?.test);
       await use(context);
       const closeReason = testInfo.status === 'timedOut' ? 'Test timeout of ' + testInfo.timeout + 'ms exceeded.' : 'Test ended.';
@@ -668,6 +671,13 @@ type ScreenshotOption = PlaywrightWorkerOptions['screenshot'] | undefined;
 const kReusingVideoModes = new Set<VideoMode>(['off', 'on-first-retry', 'on-all-retries']);
 const kVideoModesRecordingEveryAttempt = new Set<VideoMode>(['on', 'retain-on-failure', 'retain-on-failure-and-retries']);
 const kRecyclingVideoModes = new Set<VideoMode>([...kReusingVideoModes, ...kVideoModesRecordingEveryAttempt]);
+
+// Flashwright: Firefox and WebKit cannot recycle contexts, and opening a page there takes most of
+// a short test (about 90 ms in Firefox): unless isolation is 'strict', their tests reuse one
+// context and its tab, reset between tests the way Playwright's reuseContext does.
+function reusesTab(options: { video: PlaywrightWorkerOptions['video'], browserName: string, connectOptions: unknown, isolation: string }): boolean {
+  return options.browserName !== 'chromium' && options.isolation === 'recycled' && !isDebugging() && !options.connectOptions && kReusingVideoModes.has(normalizeVideoMode(options.video));
+}
 
 function videoRecordingOptions(video: PlaywrightWorkerOptions['video']): BrowserContextOptions {
   const show = typeof video === 'string' ? undefined : video.show;

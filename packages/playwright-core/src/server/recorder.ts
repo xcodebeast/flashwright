@@ -98,7 +98,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     let recorderPromise = (context as any)[recorderSymbol] as Promise<Recorder>;
     if (!recorderPromise) {
       // Flashwright: a recorder stays installed in its context; never hand it to another test.
-      context.preventRecycling();
+      context.preventReuse();
       recorderPromise = Recorder._create(context, params);
       (context as any)[recorderSymbol] = recorderPromise;
     }

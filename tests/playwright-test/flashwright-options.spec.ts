@@ -161,6 +161,35 @@ test('should give every test a new context with isolation: strict', async ({ run
   expect(new Set(strict.outputLines).size).toBe(2);
 });
 
+test('should not reuse a Firefox tab after a test used the debugger', async ({ runInlineTest }) => {
+  const files = (use: string) => ({
+    'playwright.config.ts': `export default { workers: 1, use: { browserName: 'firefox', ...${use} } };`,
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('one', async ({ context }) => console.log('%%' + context._guid));
+      test('two', async ({ context, page }) => {
+        console.log('%%' + context._guid);
+        await context.debugger._enable();
+        await page.setContent('<button>click me</button>');
+        await context.debugger.requestPause();
+        const click = page.click('button');
+        await new Promise(resolve => context.debugger.once('pausedstatechanged', resolve));
+        await Promise.all([context.debugger.resume(), click]);
+      });
+      test('three', async ({ context }) => console.log('%%' + context._guid));
+    `,
+  });
+  // The debugger keeps streaming api calls in its context: the next test gets a new one.
+  const tabReuse = await runInlineTest(files(`{}`));
+  expect(tabReuse.exitCode).toBe(0);
+  expect(tabReuse.outputLines[0]).toBe(tabReuse.outputLines[1]);
+  expect(tabReuse.outputLines[2]).not.toBe(tabReuse.outputLines[1]);
+  // An explicit reuse keeps the context, as in Playwright.
+  const explicit = await runInlineTest(files(`{ reuseContext: true }`));
+  expect(explicit.exitCode).toBe(0);
+  expect(new Set(explicit.outputLines).size).toBe(1);
+});
+
 test('should reject an unknown isolation', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `export default { use: { isolation: 'none' } };`,
