@@ -16,7 +16,9 @@
 
 // Flashwright: test options that turn off what a test does not need.
 
+import fs from 'fs';
 import { test, expect } from './playwright-test-fixtures';
+import { registry } from '../../packages/playwright-core/lib/coreBundle';
 
 test('should apply blockResources from test.use', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -162,6 +164,9 @@ test('should give every test a new context with isolation: strict', async ({ run
 });
 
 test('should not reuse a Firefox tab after a test used the debugger', async ({ runInlineTest }) => {
+  // CI installs only Chromium.
+  const firefox = registry.registry.findExecutable('firefox')!.executablePath();
+  test.skip(!firefox || !fs.existsSync(firefox), 'Firefox is not installed');
   const files = (use: string) => ({
     'playwright.config.ts': `export default { workers: 1, use: { browserName: 'firefox', ...${use} } };`,
     'a.spec.ts': `
