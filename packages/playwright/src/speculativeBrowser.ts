@@ -92,7 +92,7 @@ function launchOptionsWithoutOutputDirs(options: LaunchOptions): Record<string, 
 // proxy or preferences, and arguments that are flags without a value or with a value only for
 // flags known to take a harmless one. Headed browsers are left out: a warm session would open
 // their window while it waits for the next run.
-const rememberableKeys = new Set(['handleSIGINT', 'handleSIGTERM', 'handleSIGHUP', 'headless', 'channel', 'args', 'ignoreDefaultArgs', 'executablePath', 'chromiumSandbox', 'devtools', 'slowMo', 'timeout', 'downloadsPath', 'recycleContexts']);
+const rememberableKeys = new Set(['handleSIGINT', 'handleSIGTERM', 'handleSIGHUP', 'headless', 'channel', 'args', 'ignoreDefaultArgs', 'executablePath', 'chromiumSandbox', 'devtools', 'slowMo', 'timeout', 'downloadsPath', 'recycleContexts', 'gpu']);
 const flagsWithValues = new Set(['--window-size', '--window-position', '--lang', '--force-device-scale-factor', '--force-color-profile', '--font-render-hinting', '--disable-features', '--enable-features', '--disable-blink-features', '--enable-blink-features', '--use-gl', '--use-angle', '--autoplay-policy']);
 const plainFlag = /^--?[A-Za-z0-9][A-Za-z0-9-]*(=[A-Za-z0-9_.,:/+-]*)?$/;
 const plainPath = /^[A-Za-z0-9_.,:/\\ +-]*$/;

@@ -19,6 +19,7 @@ import path from 'path';
 
 import { removeFolders } from '@utils/fileUtils';
 
+import { isGpuWorkerHash } from './gpuRouting';
 import { ProcessHost } from './processHost';
 import { ipc } from '../common';
 import { artifactsFolderName } from '../isomorphic/folders';
@@ -66,6 +67,7 @@ export class WorkerHost extends ProcessHost {
       artifactsDir: path.join(options.outputDir, artifactsFolderName(workerIndex)),
       pauseOnError: options.pauseOnError,
       pauseAtEnd: options.pauseAtEnd,
+      gpu: isGpuWorkerHash(testGroup.workerHash) || undefined,
     };
   }
 

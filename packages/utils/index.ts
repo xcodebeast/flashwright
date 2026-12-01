@@ -24,6 +24,7 @@ export * from './debugLogger';
 export * from './env';
 export * from './eventsHelper';
 export * from './fileUtils';
+export * from './gpu';
 export * from './hostPlatform';
 export * from './httpServer';
 export * from './network';

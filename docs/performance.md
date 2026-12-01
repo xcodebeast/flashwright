@@ -24,6 +24,7 @@ These apply where the browser and execution mode support them. Browser exception
 ## Local workflows
 
 - **[Warm sessions](agents.md#warm-session).** Keep browsers and warmed renderers between commands, with fresh runner and worker processes for each run. Enabled by default outside CI, Windows and debugging modes; set `FLASHWRIGHT_SESSION=0` to disable it. The session uses memory while waiting and expires after five minutes by default.
+- **GPU rendering for graphics-heavy files.** Outside CI on Linux with a GPU, the test files that spent at least a second rendering WebGL, canvas animations or CSS filters on the CPU in an earlier run, and take no screenshots, run in workers whose browsers render on the GPU: 3–7× faster on such files, no measurable change elsewhere. Set `gpu: 'off'` or `FLASHWRIGHT_GPU=off` to disable it, or `'on'` to render every file on the GPU. See [`gpu`](configuration.md#speed-options).
 - **[Watch mode](agents.md#watch-mode).** Opt in with `--watch`. Run affected tests without first listing the whole suite, react sooner to file changes, and prepare the next run's processes in advance.
 - **[Adaptive MCP settling](agents.md#adaptive-mcp-settling).** Opt in with `playwright mcp --adaptive-settle` to return when the page settles instead of waiting a fixed 500 ms.
 

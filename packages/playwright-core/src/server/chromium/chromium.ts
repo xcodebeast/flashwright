@@ -25,6 +25,7 @@ import { isChromiumChannelName, defaultUserDataDirForChannel } from '@utils/chro
 import { RecentLogsCollector } from '@utils/debugLogger';
 import { removeFolders } from '@utils/fileUtils';
 import { gracefullyCloseSet } from '@utils/processLauncher';
+import { hardwareGpuSwitches } from '@utils/gpu';
 import { debugMode } from '@utils/debug';
 import { headersArrayToObject, headersObjectToArray } from '@isomorphic/headers';
 import { fetchData } from '../utils';
@@ -353,7 +354,7 @@ export class Chromium extends BrowserType {
   }
 
   override async defaultArgs(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string) {
-    const chromeArguments = this._innerDefaultArgs(options);
+    const chromeArguments = this._innerDefaultArgs(options, await this._gpuSwitches(options));
     chromeArguments.push(`--user-data-dir=${userDataDir}`);
     // Flashwright: the protocol in the browser's own encoding, see cborCodec.ts.
     chromeArguments.push(process.env.FLASHWRIGHT_CDP_JSON ? '--remote-debugging-pipe' : '--remote-debugging-pipe=cbor');
@@ -364,7 +365,15 @@ export class Chromium extends BrowserType {
     return chromeArguments;
   }
 
-  private _innerDefaultArgs(options: types.LaunchOptions): string[] {
+  // Flashwright: the gpu launch option, see @utils/gpu. A headed browser renders on the GPU already.
+  private async _gpuSwitches(options: types.LaunchOptions): Promise<string[]> {
+    if (!options.gpu || !options.headless)
+      return [];
+    const executable = await this.resolveExecutablePath(options) ?? registry.findExecutable(this.getExecutableName(options))?.executablePath();
+    return executable ? await hardwareGpuSwitches(executable) : [];
+  }
+
+  private _innerDefaultArgs(options: types.LaunchOptions, gpuSwitches: string[] = []): string[] {
     const { args = [] } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('--user-data-dir'));
     if (userDataDirArg)
@@ -405,6 +414,7 @@ export class Chromium extends BrowserType {
       if (proxyBypassRules.length > 0)
         chromeArguments.push(`--proxy-bypass-list=${proxyBypassRules.join(';')}`);
     }
+    chromeArguments.push(...gpuSwitches);
     chromeArguments.push(...args);
     return chromeArguments;
   }

@@ -23,12 +23,14 @@ import { jsonStringifyForceASCII } from '@utils/ascii';
 import { createGuid } from '@utils/crypto';
 import { debugMode } from '@utils/debug';
 import { debugLogger } from '@utils/debugLogger';
+import { defaultGpuMode } from '@utils/gpu';
 import { currentZone } from '@utils/zones';
 import { buildErrorContext } from './errorContext';
 import { config, testType } from './common';
 import * as globals from './globals';
 import { createCustomMessageHandler, runDaemonForContext } from './mcp/test/browserBackend';
 import { handBrowsersToSession, rememberRecycledContext, reportLaunch, returnSpeculativeBrowser, takeSpeculativeBrowser } from './speculativeBrowser';
+import { didFinishTest, noteScreenshotComparison, settleGpuBeforeTest, stopTrackingGpuUsage, trackGpuUsage } from './gpuUsage';
 import { canPreloadPages, preloadNextPage, recordFirstNavigation } from './preloadHistory';
 import { NarratedVideoRecorder } from './narratedVideoRecorder';
 
@@ -116,6 +118,11 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
           data.userData = (error?: Error) => tracingGroupSteps.pop()?.complete({ error });
           return;
         }
+        // Flashwright: with gpu: 'auto', files that take screenshots stay on the CPU, where their
+        // pixels match the baselines: toHaveScreenshot, toMatchSnapshot on a screenshot, or a
+        // visual testing service.
+        if ((channel.type === 'Page' && channel.method === 'expectScreenshot') || data.apiName.endsWith('.screenshot'))
+          noteScreenshotComparison();
         const zone = currentZone().data<TestStepInternal>('stepZone');
         const isExpectCall = (channel.type === 'Frame' && channel.method === 'expect') || (channel.type === 'Page' && channel.method === 'expectScreenshot');
         if (zone && zone.category === 'expect' && isExpectCall) {
@@ -207,6 +214,7 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
     clientInstrumentation.removeListener(laneListener);
     await narratedVideo?.didFinishTest();
     await artifactsRecorder.didFinishTest();
+    didFinishTest(testInfo.testId);
   }, { auto: 'all-hooks-included',  title: 'trace recording', box: true, timeout: 0 } as any],
 
   request: async ({ playwright }, use) => {
@@ -242,8 +250,10 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     await use(connectOptionsFromEnv() || _optionConnectOptions);
   }, { scope: 'worker', option: true, box: true }],
   video: ['off', { scope: 'worker', option: true, box: true }],
+  // Flashwright: 'auto' outside CI on Linux with a GPU, unless FLASHWRIGHT_GPU says otherwise.
+  gpu: [defaultGpuMode(), { scope: 'worker', option: true, box: true }],
 
-  _browserOptions: [async ({ playwright, browserName, headless, channel, launchOptions, webSecurity }, use) => {
+  _browserOptions: [async ({ playwright, browserName, headless, channel, launchOptions, webSecurity, gpu }, use) => {
     const options: LaunchOptions = {
       handleSIGINT: false,
       ...launchOptions,
@@ -260,6 +270,10 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
         throw new Error(`webSecurity: false is only supported in Chromium, not in ${browserName}`);
       options.args = [...(options.args ?? []), '--disable-web-security', '--allow-running-insecure-content'];
     }
+    // Flashwright: see the gpu option. Headless Chromium only; where the machine has no usable GPU,
+    // the browser renders on the CPU as usual.
+    if (browserName === 'chromium' && (gpu === 'on' || (gpu === 'auto' && !!globals.currentTestInfo()?._isGpuWorker())))
+      (options as LaunchOptions & { gpu?: boolean }).gpu = true;
 
     setPlaywrightDefault(playwright, '_defaultLaunchOptions', options);
     await use(options);
@@ -268,7 +282,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     await returnSpeculativeBrowser();
   }, { scope: 'worker', auto: true, box: true }],
 
-  browser: [async ({ playwright, browserName, _browserOptions, connectOptions, _recycleContext, _reuseContext }, use, workerInfo) => {
+  browser: [async ({ playwright, browserName, _browserOptions, connectOptions, _recycleContext, _reuseContext, gpu }, use, workerInfo) => {
     if (!['chromium', 'firefox', 'webkit'].includes(browserName))
       throw new Error(`Unexpected browserName "${browserName}", must be one of "chromium", "firefox" or "webkit"`);
 
@@ -309,7 +323,14 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     const browser = shared ? await shared.browser : await launch();
     if (!shared)
       laneOfContext.set(browser, lane);
+    // Flashwright: with gpu: 'auto', a browser that renders on the CPU measures what each test's
+    // rendering took. A browser that workers share cannot tell their tests apart.
+    const measureGpu = gpu === 'auto' && browserName === 'chromium' && !(_browserOptions as { gpu?: boolean }).gpu && !lane;
+    if (measureGpu)
+      trackGpuUsage(browser);
     await use(browser);
+    if (measureGpu)
+      await stopTrackingGpuUsage();
     if (shared && !shared.leave())
       return;
     (browser as BrowserImpl)._contextOwner = undefined;
@@ -568,6 +589,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     const captureVideo = shouldCaptureVideo(videoMode, testInfo);
     if (!_reuseContext || (captureVideo && (!_recycleContext || !kVideoModesRecordingEveryAttempt.has(videoMode)))) {
       const { context, close } = await _contextFactory();
+      await settleGpuBeforeTest();
       await installScreencastTitleUpdater(testInfo, context, show?.test);
       await use(context);
       await close();
@@ -576,6 +598,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
 
     if (!_recycleContext) {
       const context = await browserImpl._wrapApiCall(() => browserImpl._newContextForReuse({}, _reuseTab), { internal: true });
+      await settleGpuBeforeTest();
       await installScreencastTitleUpdater(testInfo, context, show?.test);
       await use(context);
       const closeReason = testInfo.status === 'timedOut' ? 'Test timeout of ' + testInfo.timeout + 'ms exceeded.' : 'Test ended.';
@@ -589,6 +612,8 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     const slot = laneSlot();
     const context = await browser.newContext({ [kRecycleContext]: slot || true, ...(captureVideo ? videoRecordingOptions(video) : {}) } as BrowserContextOptions) as BrowserContextImpl;
     rememberRecycledContext(browser);
+    // Flashwright: see gpu: 'auto'.
+    await settleGpuBeforeTest();
     const pagesWithVideo: Page[] = [];
     const onPage = (page: Page) => pagesWithVideo.push(page);
     if (captureVideo)

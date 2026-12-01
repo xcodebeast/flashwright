@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { applicationCorpusDirectory, loadApplicationCorpus, materializeApplicationTests, startApplicationServer } from './application-corpus.mjs';
-import { startWorkloadServer, workloadSpec } from './workloads/server.mjs';
+import { startWorkloadServer, workloadFiles } from './workloads/server.mjs';
 import { startShopServer } from './apps/shop/server.mjs';
 import { startInventoryServer } from './apps/inventory/server.mjs';
 import { cp } from 'node:fs/promises';
@@ -69,7 +69,8 @@ export const test = base.extend({
     await cp(join(import.meta.dirname, 'apps', app, 'tests'), join(project, 'tests'), { recursive: true });
   } else if (workload) {
     await mkdir(join(project, 'tests'), { recursive: true });
-    await writeFile(join(project, 'tests', `${workload}.spec.ts`), workloadSpec(workload, 15));
+    for (const [name, content] of Object.entries(workloadFiles(workload)))
+      await writeFile(join(project, 'tests', name), content);
   } else {
     await materializeApplicationTests(corpus, project, adapter);
   }

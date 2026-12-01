@@ -77,7 +77,7 @@ See [all optimisations and how they work](docs/performance.md), including defaul
 
 ## Speed options
 
-Change the defaults per project, file or `describe` block. Options cover isolation, animation waits, resource blocking, worker sharing, page preloading and locator policy.
+Change the defaults per project, file or `describe` block. Options cover isolation, animation waits, resource blocking, worker sharing, page preloading, locator policy and GPU rendering.
 
 [Configuration reference and examples](docs/configuration.md#speed-options).
 

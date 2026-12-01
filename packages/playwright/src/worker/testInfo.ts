@@ -694,6 +694,11 @@ export class TestInfoImpl implements TestInfo {
   artifactsDir(): string {
     return this._workerParams.artifactsDir;
   }
+
+  // Flashwright: see gpu: 'auto' in the runner's gpuRouting.ts.
+  _isGpuWorker(): boolean {
+    return !!this._workerParams.gpu;
+  }
 }
 
 export class TestStepInfoImpl implements TestStepInfo {

@@ -7458,6 +7458,46 @@ export interface PlaywrightWorkerOptions {
    */
   isolation: 'recycled' | 'strict';
   /**
+   * Whether headless Chromium renders on the machine's GPU. Headless Chromium renders on the CPU: WebGL through
+   * SwiftShader, and compositing and rasterization in software. On a GPU, pages with WebGL, canvas animations or CSS
+   * filters render many times faster and leave the CPU to the other workers. Pages without them gain nothing, and the
+   * browser takes 50 to 200 ms longer to show its first page. Defaults to `'auto'` outside CI on Linux machines with a
+   * GPU device, `'off'` elsewhere; the `FLASHWRIGHT_GPU` environment variable overrides the default.
+   * - `'off'` - render on the CPU, like Playwright.
+   * - `'on'` - every worker's browser renders on the GPU.
+   * - `'auto'` - tests run on the CPU first, where each worker measures how much CPU time each test spent rendering.
+   *   In later runs of the same config, the files whose tests spent at least a second run in workers of their own,
+   *   whose browsers render on the GPU. Files that take screenshots stay on the CPU, so their pixels keep matching
+   *   baselines made on the CPU, whether
+   *   [expect(page).toHaveScreenshot(name[, options])](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-screenshot-1),
+   *   [expect(value).toMatchSnapshot(name[, options])](https://playwright.dev/docs/api/class-snapshotassertions#snapshot-assertions-to-match-snapshot-1)
+   *   or a visual testing service compares them. Files that compare pixels another way, such as reading a canvas from
+   *   the page, need `'off'`. Set it in the config or a project's `use`: the runner moves files before it loads them,
+   *   so [test.use(options)](https://playwright.dev/docs/api/class-test#test-use) in a file cannot.
+   *
+   * Only Linux machines with a GPU driver that Chromium can use through Vulkan render on the GPU; the first launch
+   * checks this in about 0.2 s and remembers the result. Elsewhere, and with Firefox, WebKit or a headed browser, the
+   * option changes nothing. A GPU draws text, gradients and filters a few levels of color differently from the CPU and
+   * from other GPUs, so
+   * [expect(page).toHaveScreenshot(name[, options])](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-screenshot-1)
+   * baselines made on one may not match the other.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   use: {
+   *     gpu: process.env.CI ? 'off' : 'auto',
+   *   },
+   * });
+   * ```
+   *
+   */
+  gpu: 'off' | 'on' | 'auto';
+  /**
    * **Usage**
    *
    * ```js

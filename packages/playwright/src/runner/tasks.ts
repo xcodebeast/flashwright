@@ -38,6 +38,7 @@ import { detectChangedTestFiles } from './vcs';
 import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { loadTestDurations, orderTestGroupsByDuration, saveTestDurations } from './testDurations';
+import { loadGpuUsage, routeTestsToGpuWorkers, saveGpuUsage } from './gpuRouting';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
 
 import type { TestGroup } from '../runner/testGroups';
@@ -434,6 +435,7 @@ function createPhasesTask(): Task<TestRun> {
     title: 'create phases',
     setup: async testRun => {
       let maxConcurrentTestGroups = 0;
+      const gpuUsage = loadGpuUsage(testRun.config.config.configFile);
 
       const processed = new Set<commonConfig.FullProjectInternal>();
       const projectToSuite = new Map(testRun.rootSuite!.suites.map(suite => [suite._fullProject!, suite]));
@@ -473,6 +475,8 @@ function createPhasesTask(): Task<TestRun> {
           testRun.phases.push(phase);
           for (const project of projects) {
             const projectSuite = projectToSuite.get(project)!;
+            // Flashwright: see gpu: 'auto'.
+            routeTestsToGpuWorkers(project, projectSuite, gpuUsage);
             const testGroups = createTestGroups(projectSuite, testRun.config.config.workers);
             phase.projects.push({ project, projectSuite, testGroups });
             testGroupsInPhase += Math.min(project.workers ?? Number.MAX_SAFE_INTEGER, testGroups.length);
@@ -565,6 +569,7 @@ function createRunTestsTask(): Task<TestRun> {
       }
       if (durations)
         saveTestDurations(configFile, durations, testRun.rootSuite?.allTests() ?? []);
+      saveGpuUsage(configFile, loadGpuUsage(configFile));
     },
     teardown: async ({ phases }) => {
       for (const { dispatcher } of phases.reverse())

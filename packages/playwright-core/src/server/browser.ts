@@ -317,7 +317,7 @@ export abstract class Browser extends SdkObject {
       // Flashwright: a recycled context that does not fit this test (prepared ahead of time for other
       // options, or the previous test's) records nothing, so it closes in the background.
       if (slot.contextForReuse.hash.endsWith(':recycle'))
-        slot.contextForReuse.context.close(nullProgress, { reason: 'Context reused' }).catch(() => {});
+        this._closeInBackground(slot.contextForReuse.context);
       else
         await slot.contextForReuse.context.close(progress, { reason: 'Context reused' });
     }
@@ -389,6 +389,66 @@ export abstract class Browser extends SdkObject {
   // is the recycled one, reset and healthy, is handed over; anything else returns undefined and
   // the caller closes the browser as usual. Afterwards this object is disconnected from it.
   // A headed browser is not handed over: its window would stay open between runs.
+  // Flashwright: how much CPU time, in milliseconds, the browser's GPU process has taken so far, for
+  // the test runner's gpu: 'auto'. Undefined where there is no such process.
+  async gpuProcessCpuTime(): Promise<number | undefined> {
+    return undefined;
+  }
+
+  // Flashwright: a recycled context keeps the previous test's pages until the next test resets it,
+  // and they may still be rendering. While the runner measures, the GPU process is sampled once
+  // those pages have closed, where the next test's rendering starts: when the context was reset, or
+  // when it closed in the background because it could not be reset in time.
+  // A test that ends while such a context is still closing cannot be told apart from it.
+  private _gpuMeasurement: { baseline?: Promise<number | undefined>, closing: number } | undefined;
+
+  setMeasuringGpu(measuring: boolean) {
+    this._gpuMeasurement = measuring ? { closing: 0 } : undefined;
+  }
+
+  didClosePreviousPages() {
+    if (this._gpuMeasurement)
+      this._gpuMeasurement.baseline = this.gpuProcessCpuTime().catch(() => undefined);
+  }
+
+  // Closed pages also leave frames that the GPU process is still drawing: on a busy machine, for
+  // seconds after a page that kept it busy. Before the next test starts, the test runner waits for
+  // it to catch up, which is when it takes no more than a fifth of a core, and samples it there.
+  async waitForIdleGpuProcess(timeout: number): Promise<number | undefined> {
+    const deadline = Date.now() + timeout;
+    let last = await this.gpuProcessCpuTime().catch(() => undefined);
+    while (last !== undefined && Date.now() < deadline) {
+      await new Promise(f => setTimeout(f, 50));
+      const next = await this.gpuProcessCpuTime().catch(() => undefined);
+      if (next === undefined || next - last <= 10)
+        return next ?? last;
+      last = next;
+    }
+    return last;
+  }
+
+  private _closeInBackground(context: BrowserContext) {
+    const measurement = this._gpuMeasurement;
+    if (measurement)
+      measurement.closing++;
+    context.close(nullProgress, { reason: 'Context reused' }).catch(() => {}).then(() => {
+      if (measurement)
+        measurement.closing--;
+      this.didClosePreviousPages();
+    });
+  }
+
+  // Where the test that just ended started rendering, or 'unknown' while the previous test's pages
+  // are still closing.
+  takeGpuBaseline(): Promise<number | undefined> | 'unknown' | undefined {
+    const measurement = this._gpuMeasurement;
+    if (!measurement)
+      return;
+    const baseline = measurement.baseline;
+    measurement.baseline = undefined;
+    return measurement.closing ? 'unknown' : baseline;
+  }
+
   async handoffForSession(): Promise<BrowserHandoff | undefined> {
     // The second recycled context of a browser that preloads stays behind.
     const standbys: BrowserContext[] = [];

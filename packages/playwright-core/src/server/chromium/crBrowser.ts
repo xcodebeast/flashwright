@@ -179,6 +179,12 @@ export class CRBrowser extends Browser {
     return pipes;
   }
 
+  override async gpuProcessCpuTime(): Promise<number | undefined> {
+    const { processInfo } = await this._session.send('SystemInfo.getProcessInfo');
+    const gpu = processInfo.filter(process => process.type === 'GPU');
+    return gpu.length ? gpu.reduce((sum, process) => sum + process.cpuTime * 1000, 0) : undefined;
+  }
+
   contexts(): BrowserContext[] {
     return Array.from(this._contexts.values());
   }

@@ -286,6 +286,7 @@ export interface PlaywrightWorkerOptions {
   webSecurity: boolean;
   preloadPages: boolean;
   isolation: 'recycled' | 'strict';
+  gpu: 'off' | 'on' | 'auto';
   connectOptions: ConnectOptions | undefined;
   reuseContext: boolean;
   screenshot: ScreenshotMode | { mode: ScreenshotMode } & Pick<PageScreenshotOptions, 'fullPage' | 'omitBackground'>;

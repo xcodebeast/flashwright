@@ -75,6 +75,8 @@ export type WorkerInitParams = {
   artifactsDir: string;
   pauseOnError: boolean;
   pauseAtEnd: boolean;
+  // Flashwright: the worker runs tests that gpu: 'auto' moved to the GPU (see the runner's gpuRouting.ts).
+  gpu?: boolean;
 };
 
 export type TestBeginPayload = {

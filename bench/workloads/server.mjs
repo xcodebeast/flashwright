@@ -60,6 +60,38 @@ document.getElementById('details').onclick = () => {
   document.body.append(dialog);
 };
 </script></body></html>`;
+// A dashboard with a WebGL chart behind its cards and blurred, animated highlights: the kind of page
+// (maps, charts, editors) that headless Chromium draws on the CPU unless gpu is on. The chart counts
+// the frames it drew; the tests wait for it to have drawn a few, as tests of such apps wait for a
+// chart or map to finish drawing.
+const graphicsDocument = `<!doctype html><html><head><title>Flashwright graphics</title>
+<style>
+body { margin: 0; font: 14px/1.4 sans-serif } canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1 }
+main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 24px }
+.card { background: rgba(255, 255, 255, .6); backdrop-filter: blur(6px); border-radius: 10px; padding: 14px; box-shadow: 0 2px 16px rgba(20, 30, 60, .3) }
+.pulse { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #3d7bfd, #9b5cf6); filter: blur(2px); animation: pulse 1s infinite alternate }
+@keyframes pulse { to { transform: scaleX(.4) } }
+button { margin: 12px; padding: 12px }
+</style></head><body><canvas width="1280" height="720"></canvas><button id="increment">Increment</button><span id="count">0</span>
+<main>${Array.from({ length: 12 }, (_, i) => `<section class="card"><h2>Region ${i + 1}</h2><div class="pulse"></div></section>`).join('')}</main>
+<script>
+const gl = document.querySelector('canvas').getContext('webgl');
+const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s; };
+const program = gl.createProgram();
+gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }'));
+gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision highp float; uniform float t; void main() { vec2 z = gl_FragCoord.xy / 400. - vec2(2., 1.); vec2 c = z; float k = 0.; for (int i = 0; i < 60; i++) { z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c * sin(t); if (dot(z, z) < 4.) k += 1.; } gl_FragColor = vec4(k / 60., k / 30., k / 12., 1.); }'));
+gl.linkProgram(program);
+gl.useProgram(program);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const time = gl.getUniformLocation(program, 't');
+window.drawn = 0;
+(function draw() { gl.uniform1f(time, window.drawn / 60); gl.drawArrays(gl.TRIANGLES, 0, 3); window.drawn++; requestAnimationFrame(draw); })();
+let count = 0;
+document.querySelector('#increment').onclick = () => document.querySelector('#count').textContent = String(++count);
+</script></body></html>`;
 const imageSource = index => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="hsl(${index * 15}, 60%, 70%)"/><circle cx="100" cy="100" r="${40 + index}" fill="white" opacity=".6"/></svg>`;
 
 export async function startWorkloadServer({ backendDelay = 20, imageDelay = 30 } = {}) {
@@ -81,6 +113,9 @@ export async function startWorkloadServer({ backendDelay = 20, imageDelay = 30 }
     } else if (request.url.startsWith('/widget')) {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(`<!doctype html><button onclick="this.nextElementSibling.textContent = 'Paid'">Pay</button><span>Unpaid</span>`);
+    } else if (request.url.startsWith('/graphics')) {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end(graphicsDocument);
     } else if (request.url.startsWith('/gallery')) {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(galleryDocument);
@@ -134,13 +169,17 @@ export function workloadSpec(workload, count) {
     media: `await page.getByRole('button', { name: 'Details' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();`,
+    // A click on the graphics dashboard, once its chart has drawn 20 frames.
+    graphics: `await page.waitForFunction(() => window.drawn >= 20);
+    await page.getByRole('button', { name: 'Increment' }).click();
+    await expect(page.locator('#count')).toHaveText('1');`,
     // A click inside a cross-site iframe.
     iframe: `const widget = page.frameLocator('iframe');
     await widget.getByRole('button', { name: 'Pay' }).click();
     await expect(widget.locator('span')).toHaveText('Paid');`,
   };
   const visual = workload === 'screenshot' || workload === 'capture';
-  const start = visual ? '/visual' : workload === 'iframe' ? '/embed' : workload === 'media' ? '/gallery' : '/fixture';
+  const start = visual ? '/visual' : workload === 'iframe' ? '/embed' : workload === 'media' ? '/gallery' : workload === 'graphics' ? '/graphics' : '/fixture';
   return `import { test, expect } from '../adapter.mjs';
 
 test.beforeEach(async ({ page }) => {
@@ -153,4 +192,17 @@ for (let index = 0; index < ${count}; index++) {
   });
 }
 `;
+}
+
+// The spec files of a workload. `graphics` is a mixed suite: 4 files on the graphics dashboard and
+// 4 files of plain interactions, 4 tests each, for gpu: 'auto' to tell apart.
+export function workloadFiles(workload) {
+  if (workload !== 'graphics')
+    return { [`${workload}.spec.ts`]: workloadSpec(workload, 15) };
+  const files = {};
+  for (let index = 1; index <= 4; index++) {
+    files[`charts-${index}.spec.ts`] = workloadSpec('graphics', 4);
+    files[`forms-${index}.spec.ts`] = workloadSpec('interaction', 4);
+  }
+  return files;
 }

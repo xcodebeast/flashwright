@@ -655,6 +655,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       closed.then(() => this.doClearSiteData(page, origins)),
       this.doClearCacheThrough(page),
     ]));
+    this._browser.didClosePreviousPages();
     return true;
   }
 

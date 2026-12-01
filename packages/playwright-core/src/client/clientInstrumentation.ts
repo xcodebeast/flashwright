@@ -22,6 +22,7 @@ import type { BrowserContextOptions } from './types';
 
 // Instrumentation can mutate the data, for example assign the callId.
 export interface ApiCallData {
+  apiName: string;
   title?: string;
   frames: StackFrame[];
   userData: any;
