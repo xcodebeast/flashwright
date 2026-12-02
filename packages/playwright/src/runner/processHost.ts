@@ -76,6 +76,8 @@ export class ProcessHost extends EventEmitter {
   private _shared: SharedProcess | undefined;
   private _lane: number | undefined;
   private _laneOptions: LaneOptions | undefined;
+  // Flashwright: whether the worker's browser renders on the GPU (see gpu: 'auto').
+  private _workerKind: 'cpu' | 'gpu' = 'cpu';
 
   constructor(entryScript: string, processName: string, env: Record<string, string | undefined>, laneOptions?: LaneOptions) {
     super();
@@ -87,6 +89,8 @@ export class ProcessHost extends EventEmitter {
 
   async startRunner(runnerParams: any, options: { onStdOut?: (chunk: Buffer | string) => void, onStdErr?: (chunk: Buffer | string) => void } = {}): Promise<ProcessExitData | undefined> {
     assert(!this.process, 'Internal error: starting the same process twice');
+    if (runnerParams?.gpu)
+      this._workerKind = 'gpu';
     const laneOptions = this._laneOptions;
     if (laneOptions && laneOptions.perProcess > 1) {
       const shared = sharedProcesses.find(p => p.entryScript === this._entryScript && p.projectId === laneOptions.projectId && !p.exiting && p.lanes.size < p.capacity);
@@ -122,7 +126,7 @@ export class ProcessHost extends EventEmitter {
     };
     // Flashwright: reuse a worker process that was started while the CLI was loading.
     const pipesOutput = !!options.onStdOut && !!options.onStdErr && !process.env.PW_RUNNER_DEBUG;
-    const adopted = pipesOutput ? await takeStandby(this._entryScript, env) : (!options.onStdOut && !options.onStdErr ? await takeLoaderStandby(this._entryScript, env) : undefined);
+    const adopted = pipesOutput ? await takeStandby(this._entryScript, env, this._workerKind) : (!options.onStdOut && !options.onStdErr ? await takeLoaderStandby(this._entryScript, env) : undefined);
     this.process = adopted ?? child_process.fork(this._entryScript, {
       // Note: we pass detached:false, so that workers are in the same process group.
       // This way Ctrl+C or a kill command can shutdown all workers in case they misbehave.
@@ -199,7 +203,7 @@ export class ProcessHost extends EventEmitter {
       } else if (message.method === '__teardown_detached__') {
         this._teardownDetached.resolve(true);
       } else if (message.method === '__flashwright_launch__') {
-        recordWorkerLaunch(message.params);
+        recordWorkerLaunch(message.params, this._workerKind);
       } else if (message.method === '__flashwright_gpu__') {
         recordGpuUsage(message.params);
       } else if (message.method === '__env_produced__') {

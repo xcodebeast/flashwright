@@ -18,10 +18,13 @@
 // faster than SwiftShader on the CPU, and leaves the CPU to the other workers. But its browser takes
 // longer to start, and pages without such content gain nothing. So in this mode, tests start on
 // browsers that render on the CPU, which measure how much CPU time each test spent rendering (see
-// the worker's gpuUsage.ts). In the next runs of the same config, the files whose tests spent the
-// most run in workers of their own, whose browsers render on the GPU. Files that take screenshots
-// stay on the CPU: a GPU draws text and effects a few levels of color differently.
-// A file stays on the GPU once moved there: its tests are not measured on the GPU.
+// the worker's gpuUsage.ts). In the next runs of the same config, the files whose tests spent much
+// of their time rendering run in workers of their own, whose browsers render on the GPU. A suite
+// that waits on its application while it draws a little, such as a game, gains nothing from it.
+// Files that take screenshots stay on the CPU: a GPU draws text and effects a few levels of color
+// differently. A file stays on the GPU once moved there, as its tests are not measured on the GPU,
+// unless one of them takes a screenshot. Failed tests are not measured: one that times out may
+// render until its timeout.
 
 import crypto from 'crypto';
 import fs from 'fs';
@@ -40,17 +43,22 @@ const maxFiles = 200;
 // the GPU worker's browser takes longer to start, and above what a test can be charged for frames
 // that the previous test's pages left behind on a busy machine (up to 0.6 s).
 const kFileThresholdMs = 1000;
+// The share of its tests' time that a file must have spent rendering: half a CPU core while they
+// ran. WebGL on SwiftShader keeps several cores busy; pages without animations take a few percent,
+// and a 2D canvas game about 15%.
+const kFileRenderingShare = 0.5;
 const kGpuHashSuffix = '-gpu';
 
-type Usage = { gpuMs: number, screenshots: boolean };
+// Entries saved before durationMs was measured have none, and do not count.
+type Usage = { gpuMs: number, durationMs?: number, screenshots: boolean };
 
-// A null gpuMs is a test whose rendering could not be told apart from the previous test's: it
-// keeps what it measured before.
-const measured = new Map<string, { gpuMs: number | null, screenshots: boolean }>();
+// A null gpuMs is a test whose rendering is not known, because it could not be told apart from
+// the previous test's, the test failed, or it ran on the GPU: it keeps what it measured before.
+const measured = new Map<string, { gpuMs: number | null, durationMs: number, screenshots: boolean }>();
 
 // Called for every test that a worker measured.
-export function recordGpuUsage(params: { testId: string, gpuMs: number | null, screenshots: boolean }) {
-  measured.set(params.testId, { gpuMs: params.gpuMs, screenshots: params.screenshots });
+export function recordGpuUsage(params: { testId: string, gpuMs: number | null, durationMs: number, screenshots: boolean }) {
+  measured.set(params.testId, { gpuMs: params.gpuMs, durationMs: params.durationMs, screenshots: params.screenshots });
 }
 
 export function isGpuWorkerHash(workerHash: string) {
@@ -75,10 +83,11 @@ export function saveGpuUsage(configFile: string | undefined, previous: Map<strin
     return;
   const usage = new Map(previous);
   for (const [testId, entry] of measured) {
-    const gpuMs = entry.gpuMs ?? usage.get(testId)?.gpuMs ?? 0;
+    const before = usage.get(testId);
+    const known = entry.gpuMs === null ? before : { gpuMs: entry.gpuMs, durationMs: entry.durationMs };
     // Most recent first, so the oldest entries are the ones dropped.
     usage.delete(testId);
-    usage.set(testId, { gpuMs, screenshots: entry.screenshots });
+    usage.set(testId, { gpuMs: known?.gpuMs ?? 0, durationMs: known?.durationMs, screenshots: entry.screenshots });
   }
   measured.clear();
   try {
@@ -118,7 +127,12 @@ export function routeTestsToGpuWorkers(project: FullProjectInternal, projectSuit
   }
   for (const tests of testsByFile.values()) {
     const known = tests.map(test => usage.get(test.id)).filter(entry => !!entry);
-    if (known.some(entry => entry.screenshots) || known.reduce((sum, entry) => sum + entry.gpuMs, 0) < kFileThresholdMs)
+    if (known.some(entry => entry.screenshots))
+      continue;
+    const timed = known.filter(entry => entry.durationMs !== undefined);
+    const renderedMs = timed.reduce((sum, entry) => sum + entry.gpuMs, 0);
+    const durationMs = timed.reduce((sum, entry) => sum + entry.durationMs!, 0);
+    if (renderedMs < kFileThresholdMs || renderedMs < kFileRenderingShare * durationMs)
       continue;
     for (const test of tests) {
       if (!isGpuWorkerHash(test._workerHash))

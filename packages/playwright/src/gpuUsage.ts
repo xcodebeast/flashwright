@@ -16,10 +16,16 @@
 
 // Flashwright: gpu: 'auto' (see the runner's gpuRouting.ts). A worker whose browser renders on the
 // CPU measures how much CPU time each test's rendering took: the time of the browser's GPU process,
-// which runs SwiftShader's WebGL, compositing and rasterization. The runner moves the files whose
-// tests took the most to workers whose browsers render on the GPU, unless they take screenshots.
+// which runs SwiftShader's WebGL, compositing and rasterization, and the test's own time. The runner
+// moves the files whose tests spent the largest share of their time rendering to workers whose
+// browsers render on the GPU, unless they take screenshots.
+
+import { monotonicTime } from '@isomorphic/time';
 
 import type { Browser } from 'playwright-core';
+
+// What the worker's TestInfoImpl tells about a finished test.
+type FinishedTest = { testId: string, status: string, _startTime: number, _isGpuWorker(): boolean };
 
 // `last` is the GPU process's time when the previous test ended, `rendered` what that test took,
 // and `settled` its time once the frames that test left behind were drawn.
@@ -47,13 +53,26 @@ export function noteScreenshotComparison() {
   comparedScreenshots = true;
 }
 
+function report(params: { testId: string, gpuMs: number | null, durationMs: number, screenshots: boolean }) {
+  if (process.connected)
+    process.send!({ method: '__flashwright_gpu__', params });
+}
+
 // Called once a test has finished, its hooks and fixtures included. The test after it does not
 // wait for the sample, which takes a fraction of a millisecond.
-export function didFinishTest(testId: string) {
+export function didFinishTest(testInfo: FinishedTest) {
   const screenshots = comparedScreenshots;
   comparedScreenshots = false;
-  if (!tracked)
+  const testId = testInfo.testId;
+  const durationMs = Math.round(monotonicTime() - testInfo._startTime);
+  // A test on the GPU is not measured, but one that took a screenshot goes back to the CPU.
+  if (!tracked) {
+    if (screenshots && testInfo._isGpuWorker())
+      report({ testId, gpuMs: null, durationMs, screenshots });
     return;
+  }
+  // A test that failed may have rendered until its timeout: what it rendered is not counted.
+  const counted = testInfo.status === 'passed';
   // From when the test's recycled context was reset, or else from the end of the previous test.
   // While the previous test's pages are still closing, they may be rendering: the test's own
   // rendering is unknown, but whether it compared screenshots is not.
@@ -64,12 +83,9 @@ export function didFinishTest(testId: string) {
   tracked.last = current;
   const rendered = Promise.all([previous, current]).then(([before, after]) => before === undefined || after === undefined ? null : Math.max(0, Math.round(after - before)));
   tracked.rendered = rendered;
-  const report = rendered.then(gpuMs => {
-    if (process.connected)
-      process.send!({ method: '__flashwright_gpu__', params: { testId, gpuMs, screenshots } });
-  });
-  pending.add(report);
-  void report.finally(() => pending.delete(report));
+  const reported = rendered.then(gpuMs => report({ testId, gpuMs: counted ? gpuMs : null, durationMs, screenshots }));
+  pending.add(reported);
+  void reported.finally(() => pending.delete(reported));
 }
 
 // Called by the `context` fixture once the test has its context, which closed the previous test's

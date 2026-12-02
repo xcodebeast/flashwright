@@ -7466,14 +7466,17 @@ export interface PlaywrightWorkerOptions {
    * - `'off'` - render on the CPU, like Playwright.
    * - `'on'` - every worker's browser renders on the GPU.
    * - `'auto'` - tests run on the CPU first, where each worker measures how much CPU time each test spent rendering.
-   *   In later runs of the same config, the files whose tests spent at least a second run in workers of their own,
-   *   whose browsers render on the GPU. Files that take screenshots stay on the CPU, so their pixels keep matching
-   *   baselines made on the CPU, whether
+   *   In later runs of the same config, the files whose tests spent at least a second rendering, and kept at least
+   *   half a CPU core busy with it while they ran, run in workers of their own, whose browsers render on the GPU.
+   *   Tests that fail are not measured. Suites that mostly wait on their application while it draws, such as a game
+   *   on a 2D canvas, stay on the CPU, where they run as fast. Files that take screenshots stay on the CPU, even ones
+   *   only saved to a file, so their pixels keep matching baselines made on the CPU, whether
    *   [expect(page).toHaveScreenshot(name[, options])](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-screenshot-1),
    *   [expect(value).toMatchSnapshot(name[, options])](https://playwright.dev/docs/api/class-snapshotassertions#snapshot-assertions-to-match-snapshot-1)
-   *   or a visual testing service compares them. Files that compare pixels another way, such as reading a canvas from
-   *   the page, need `'off'`. Set it in the config or a project's `use`: the runner moves files before it loads them,
-   *   so [test.use(options)](https://playwright.dev/docs/api/class-test#test-use) in a file cannot.
+   *   or a visual testing service compares them. A file on the GPU goes back to the CPU once one of its tests takes a
+   *   screenshot. Files that compare pixels another way, such as reading a canvas from the page, need `'off'`. Set it
+   *   in the config or a project's `use`: the runner moves files before it loads them, so
+   *   [test.use(options)](https://playwright.dev/docs/api/class-test#test-use) in a file cannot.
    *
    * Only Linux machines with a GPU driver that Chromium can use through Vulkan render on the GPU; the first launch
    * checks this in about 0.2 s and remembers the result. Elsewhere, and with Firefox, WebKit or a headed browser, the

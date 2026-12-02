@@ -190,6 +190,117 @@ test('should move the files that render the most to GPU workers with gpu: auto',
   }
 });
 
+function readUsage(tmpdir: string): Record<string, { gpuMs: number, durationMs?: number, screenshots: boolean }> {
+  const dir = path.join(tmpdir, 'flashwright-gpu-usage');
+  const [name] = fs.readdirSync(dir);
+  return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+}
+
+function writeUsage(tmpdir: string, usage: object) {
+  const dir = path.join(tmpdir, 'flashwright-gpu-usage');
+  const [name] = fs.readdirSync(dir);
+  fs.writeFileSync(path.join(dir, name), JSON.stringify(usage));
+}
+
+function hasHardwareGpu(tmpdir: string) {
+  return fs.existsSync(path.join(tmpdir, 'flashwright-gpu.json')) && probedHardware(tmpdir);
+}
+
+const chartSpec = (extra = '') => `
+  import { test, expect } from '@playwright/test';
+  import { logRenderer } from './log';
+  test('chart', async ({ page }) => {
+    await page.setContent(${JSON.stringify(graphicsPage)});
+    await page.waitForTimeout(1500);
+    ${extra}
+    await logRenderer(page, 'chart');
+  });
+`;
+
+test('should keep a file on the CPU when rendering took a small share of its time', async ({ runInlineTest }) => {
+  test.slow();
+  const tmpdir = freshTmpdir();
+  const files = { 'playwright.config.ts': `export default { workers: 1 };`, 'log.ts': logRenderer, 'graphics.spec.ts': chartSpec() };
+  const first = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath('first.jsonl') });
+  expect(first.passed).toBe(1);
+  // As if the test had waited on its application four times as long as it rendered, like a game.
+  const usage = readUsage(tmpdir);
+  const [entry] = Object.values(usage);
+  expect(entry.gpuMs).toBeGreaterThan(1000);
+  expect(entry.durationMs).toBeGreaterThan(1500);
+  for (const entry of Object.values(usage))
+    entry.durationMs = entry.gpuMs * 4;
+  writeUsage(tmpdir, usage);
+  const secondLog = test.info().outputPath('second.jsonl');
+  const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
+  expect(second.passed).toBe(1);
+  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(true);
+});
+
+test('should not count what a failed test rendered', async ({ runInlineTest }) => {
+  test.slow();
+  const tmpdir = freshTmpdir();
+  const files = {
+    'playwright.config.ts': `export default { workers: 1 };`,
+    'log.ts': logRenderer,
+    'graphics.spec.ts': chartSpec(`if (process.env.FAIL) throw new Error('failed');`),
+  };
+  const first = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, FAIL: '1', LOG_FILE: test.info().outputPath('first.jsonl') });
+  expect(first.failed).toBe(1);
+  expect(Object.values(readUsage(tmpdir)).map(entry => entry.gpuMs)).toEqual([0]);
+  const secondLog = test.info().outputPath('second.jsonl');
+  const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
+  expect(second.passed).toBe(1);
+  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(true);
+});
+
+test('should move a file back to the CPU once it takes a screenshot on the GPU', async ({ runInlineTest }) => {
+  test.slow();
+  const tmpdir = freshTmpdir();
+  const files = { 'playwright.config.ts': `export default { workers: 1 };`, 'log.ts': logRenderer, 'graphics.spec.ts': chartSpec() };
+  await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath('first.jsonl') });
+  const withScreenshot = { ...files, 'graphics.spec.ts': chartSpec(`await page.screenshot();`) };
+  const secondLog = test.info().outputPath('second.jsonl');
+  const second = await runInlineTest(withScreenshot, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
+  expect(second.passed).toBe(1);
+  test.skip(!hasHardwareGpu(tmpdir), 'This machine has no GPU');
+  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(false);
+  const thirdLog = test.info().outputPath('third.jsonl');
+  const third = await runInlineTest(withScreenshot, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: thirdLog });
+  expect(third.passed).toBe(1);
+  expect(isSwiftShader(readLog(thirdLog)[0].renderer)).toBe(true);
+});
+
+test('should start each worker with the browser of its kind ahead of time', async ({ runInlineTest }) => {
+  test.slow();
+  const tmpdir = freshTmpdir();
+  // Logs whether the test's browser is the one its worker launched ahead of time.
+  const adoption = (name: string, body: string) => `
+    import { test as base, expect } from '@playwright/test';
+    import fs from 'fs';
+    const test = base.extend<{}, { startedAhead: any }>({
+      startedAhead: [async ({}, use) => use((globalThis as any)[Symbol.for('flashwright.speculativeBrowser')]), { scope: 'worker', auto: true }],
+    });
+    test('${name}', async ({ browser, page, startedAhead }) => {
+      ${body}
+      fs.appendFileSync(process.env.LOG_FILE, JSON.stringify({ name: '${name}', adopted: browser === await startedAhead }) + '\\n');
+    });
+  `;
+  const files = {
+    'playwright.config.ts': `export default { workers: 2 };`,
+    'graphics.spec.ts': adoption('chart', `await page.setContent(${JSON.stringify(graphicsPage)}); await page.waitForTimeout(1500);`),
+    'form.spec.ts': adoption('form', `await page.setContent('<button>0</button>'); await page.click('button');`),
+  };
+  // Measures, then moves the chart to a GPU worker, then starts both kinds of browsers ahead of time.
+  for (const run of ['first', 'second'])
+    expect((await runInlineTest(files, { workers: 2 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath(`${run}.jsonl`) })).passed).toBe(2);
+  test.skip(!hasHardwareGpu(tmpdir), 'This machine has no GPU');
+  const thirdLog = test.info().outputPath('third.jsonl');
+  expect((await runInlineTest(files, { workers: 2 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: thirdLog })).passed).toBe(2);
+  const lines = fs.readFileSync(thirdLog, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  expect(lines.sort((a, b) => a.name.localeCompare(b.name))).toEqual([{ name: 'chart', adopted: true }, { name: 'form', adopted: true }]);
+});
+
 test('should render on the CPU on CI by default', async ({ runInlineTest }) => {
   test.slow();
   const tmpdir = freshTmpdir();

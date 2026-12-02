@@ -214,7 +214,7 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
     clientInstrumentation.removeListener(laneListener);
     await narratedVideo?.didFinishTest();
     await artifactsRecorder.didFinishTest();
-    didFinishTest(testInfo.testId);
+    didFinishTest(testInfo as TestInfoImpl);
   }, { auto: 'all-hooks-included',  title: 'trace recording', box: true, timeout: 0 } as any],
 
   request: async ({ playwright }, use) => {

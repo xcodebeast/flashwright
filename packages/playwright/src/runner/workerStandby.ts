@@ -30,8 +30,13 @@ import path from 'path';
 
 import { requestSessionBrowser, sessionStandbyEnv } from './session';
 
+// Flashwright: with gpu: 'auto', some workers' browsers render on the GPU (see gpuRouting.ts).
+type WorkerKind = 'cpu' | 'gpu';
+
 type Standby = {
   child: child_process.ChildProcess;
+  // The kind of worker whose browser it launched ahead of time.
+  kind?: WorkerKind;
   entryScript: string;
   env: NodeJS.ProcessEnv;
   ready: Promise<boolean>;
@@ -45,11 +50,17 @@ let restartCount = 0;
 let keepSpare = false;
 let cpus = 1;
 let hadHint = false;
-// The browser that the previous run's tests launched, which standbys launch ahead of time, and the
-// ones this run's tests launch (see the worker's speculativeBrowser.ts).
+// The browser that the previous run's tests launched, one per kind of worker, which standbys launch
+// ahead of time, and the ones this run's tests launch (see the worker's speculativeBrowser.ts).
 type Launch = { browserName: string, options: object | null };
-let rememberedLaunch: Launch | undefined;
-const launches = new Map<string, Launch>();
+let rememberedLaunches: Partial<Record<WorkerKind, Launch>> = {};
+const launches = new Map<string, { kind: WorkerKind, launch: Launch }>();
+// The kinds of the workers that the previous run started, in order: each standby launches the
+// browser of the worker that will likely take it. And those of this run.
+let rememberedKinds: WorkerKind[] = [];
+let spawnedStandbys = 0;
+const startedKinds: WorkerKind[] = [];
+const maxRememberedKinds = 64;
 // Workers that share a worker process (config.workersPerProcess): the previous run's until the
 // config is loaded.
 let workersPerProcess = 1;
@@ -84,7 +95,8 @@ export function prespawnWorkerForTestCommand(argv: string[]) {
   cpus = os.availableParallelism?.() ?? os.cpus().length;
   const hint = readWorkerCountHints()[hintKey];
   hadHint = !!hint;
-  rememberedLaunch = hint?.launch;
+  rememberedLaunches = { cpu: hint?.launch, gpu: hint?.gpuLaunch };
+  rememberedKinds = hint?.kinds ?? [];
   workersPerProcess = hint?.workersPerProcess ?? 1;
   // A runner that a warm session prepared also starts one for each browser the session holds: the
   // workers of a process share one.
@@ -104,8 +116,10 @@ function spawnStandby(waitsForNextPhase = false) {
   // The test runner marks its process tree with PLAYWRIGHT_TEST before starting workers. A standby
   // for the next phase of projects knows it will wait, and prepares right away.
   const env: NodeJS.ProcessEnv = { ...workerEnv({}), PLAYWRIGHT_TEST: '1', FLASHWRIGHT_SPECULATIVE_BROWSER: waitsForNextPhase ? 'next-phase' : '1', ...sessionStandbyEnv() };
-  if (rememberedLaunch)
-    env.FLASHWRIGHT_SPECULATIVE_LAUNCH = JSON.stringify(rememberedLaunch);
+  const kind = rememberedKinds[spawnedStandbys++] ?? 'cpu';
+  const launch = rememberedLaunches[kind] ?? rememberedLaunches.cpu;
+  if (launch)
+    env.FLASHWRIGHT_SPECULATIVE_LAUNCH = JSON.stringify(launch);
   const child = child_process.fork(entryScript, {
     detached: false,
     env,
@@ -124,7 +138,7 @@ function spawnStandby(waitsForNextPhase = false) {
     child.on('message', onMessage);
     child.once('exit', () => resolve(false));
   });
-  standbys.push({ child, entryScript, env, ready });
+  standbys.push({ child, entryScript, env, ready, kind });
   // Never keep the runner alive for a standby that was not used.
   child.unref();
   (child as any).channel?.unref?.();
@@ -170,8 +184,19 @@ export function recordWorkerCount(count: number) {
 
 // Called for every browser that a worker launches; its options are null when they cannot be
 // written down.
-export function recordWorkerLaunch(launch: Launch) {
-  launches.set(JSON.stringify(launch), launch);
+export function recordWorkerLaunch(launch: Launch, kind: WorkerKind) {
+  launches.set(JSON.stringify([kind, launch]), { kind, launch });
+}
+
+// For each kind of worker: the one browser this run's workers of that kind launched, none when they
+// launched different ones, and the previous one when they launched none.
+function launchesToRemember(previous: Partial<Record<WorkerKind, Launch>>): Partial<Record<WorkerKind, Launch>> {
+  const result: Partial<Record<WorkerKind, Launch>> = {};
+  for (const kind of ['cpu', 'gpu'] as const) {
+    const [launch, ...others] = [...launches.values()].filter(entry => entry.kind === kind).map(entry => entry.launch);
+    result[kind] = !launch ? previous[kind] : !others.length && launch.options ? launch : undefined;
+  }
+  return result;
 }
 
 export function loaderEntryScript() {
@@ -224,9 +249,10 @@ export function refillStandbysForNextRun() {
     return;
   if (!loaderStandby)
     spawnLoaderStandby();
-  const [launch, ...others] = launches.values();
-  if (launch && !others.length && launch.options)
-    rememberedLaunch = launch;
+  rememberedLaunches = launchesToRemember(rememberedLaunches);
+  if (startedKinds.length)
+    rememberedKinds = startedKinds.splice(0);
+  spawnedStandbys = 0;
   ensureStandbys(Math.max(1, Math.min(workerCount || 1, cpus)) * workersPerProcess);
 }
 
@@ -246,8 +272,12 @@ function release(child: child_process.ChildProcess) {
 
 // Hands out a standby process if one was started for the same entry script and nothing that
 // matters at module-load time has changed since.
-export async function takeStandby(entryScript: string, env: NodeJS.ProcessEnv): Promise<child_process.ChildProcess | undefined> {
-  const standby = standbys.shift();
+export async function takeStandby(entryScript: string, env: NodeJS.ProcessEnv, kind: WorkerKind): Promise<child_process.ChildProcess | undefined> {
+  if (startedKinds.length < maxRememberedKinds)
+    startedKinds.push(kind);
+  // One whose browser this kind of worker uses, if there is one.
+  const index = Math.max(0, standbys.findIndex(standby => standby.kind === kind));
+  const [standby] = standbys.splice(index, 1);
   if (!standby)
     return;
   // Forking takes milliseconds of this thread; let the adopted worker get its first messages before.
@@ -278,7 +308,7 @@ function workerCountHintKey(argv: string[]) {
   return crypto.createHash('sha1').update([process.cwd(), config, workers].join('\0')).digest('hex').slice(0, 16);
 }
 
-function readWorkerCountHints(): Record<string, { workers: number, restarts?: number, workersPerProcess?: number, launch?: Launch, usedAt: number }> {
+function readWorkerCountHints(): Record<string, { workers: number, restarts?: number, workersPerProcess?: number, launch?: Launch, gpuLaunch?: Launch, kinds?: WorkerKind[], usedAt: number }> {
   try {
     return JSON.parse(fs.readFileSync(hintFile, 'utf8'));
   } catch {
@@ -291,11 +321,10 @@ function writeWorkerCountHint() {
     return;
   try {
     const hints = readWorkerCountHints();
-    // A run whose tests launched no browser keeps the one remembered; one whose tests launched
-    // different ones remembers none, and standbys launch the default.
-    const [launch, ...others] = launches.values();
-    const remembered = !launches.size ? hints[hintKey]?.launch : !others.length && launch.options ? launch : undefined;
-    hints[hintKey] = { workers: workerCount, restarts: restartCount, workersPerProcess, launch: remembered, usedAt: Date.now() };
+    // When the tests of a kind of worker launched different browsers, its standbys launch the default.
+    const remembered = launchesToRemember({ cpu: hints[hintKey]?.launch, gpu: hints[hintKey]?.gpuLaunch });
+    const kinds = startedKinds.length ? startedKinds : rememberedKinds;
+    hints[hintKey] = { workers: workerCount, restarts: restartCount, workersPerProcess, launch: remembered.cpu, gpuLaunch: remembered.gpu, kinds: kinds.length ? kinds : undefined, usedAt: Date.now() };
     const recent = Object.entries(hints).sort((a, b) => b[1].usedAt - a[1].usedAt).slice(0, maxHints);
     // Write a sibling file and rename it, so concurrent runs never read a partial file. Only this
     // user may read it: it holds launch options.
