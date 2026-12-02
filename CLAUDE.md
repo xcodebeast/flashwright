@@ -1,164 +1,140 @@
-### Monorepo Packages
+## Repository Structure
 
-| Package | npm name | Purpose |
-|---------|----------|---------|
-| `playwright-core` | `playwright-core` | Browser automation engine: client, server, dispatchers, protocol |
-| `playwright` | `playwright` | Test runner + browser automation (public package) |
-| `playwright-test` | `@playwright/test` | Test runner entry point |
-| `playwright-client` | `@playwright/client` | Standalone client package |
-| `protocol` | *(internal)* | RPC protocol definitions (`spec/*.yml` → generated validators and channel types) |
+### Packages
 
-### Browser Packages
+Package directory = npm name unless specified.
 
-`playwright-chromium`, `playwright-firefox`, `playwright-webkit` — per-browser distributions.
-`playwright-browser-chromium`, `playwright-browser-firefox`, `playwright-browser-webkit` — binary packages.
+- `playwright-core`: automation engine (client/server/dispatchers/protocol).
+- `playwright`: public test runner + browser automation.
+- `playwright-test` → `@playwright/test`: test runner entry point.
+- `playwright-client` → `@playwright/client`: standalone client.
+- `protocol` (internal): RPC definitions (`spec/*.yml` → generated validators/channel types).
+- `playwright-{chromium,firefox,webkit}`: per-browser distributions.
+- `playwright-browser-{chromium,firefox,webkit}`: browser binaries.
+- `html-reporter`: HTML test report viewer.
+- `trace-viewer`: trace viewer UI.
+- `recorder`: test recorder.
+- `web`: shared web UI components.
+- `injected`: browser-page injected scripts.
 
-### Tooling Packages
+### Directories
 
-| Package | Purpose |
-|---------|---------|
-| `html-reporter` | HTML test report viewer |
-| `trace-viewer` | Trace viewer UI |
-| `recorder` | Test recorder |
-| `web` | Shared web UI components |
-| `injected` | Scripts injected into browser pages |
+- `tests/`: all suites (page, library, playwright-test, mcp, etc.).
+- `docs/src/`: API docs, **source of truth for public TS types**.
+- `docs/src/api/`: per-class references (`class-page.md`, `class-locator.md`, etc.).
+- `utils/`: build/codegen/lint/doc tooling.
+- `browser_patches/`: browser engine patches.
 
-### Key Directories
-
-| Directory | Purpose |
-|-----------|---------|
-| `tests/` | All test suites (page, library, playwright-test, mcp, etc.) |
-| `docs/src/` | API documentation — **source of truth** for public TypeScript types |
-| `docs/src/api/` | Per-class API reference (`class-page.md`, `class-locator.md`, etc.) |
-| `utils/` | Build scripts, code generation, linting, doc tools |
-| `browser_patches/` | Browser engine patches |
-
-## Build
+## Build & Lint
 
 ```bash
-npm run build       # Full build
-npm run watch       # Watch mode (recommended during development)
+npm run build # Full build
+npm run watch # Recommended development mode
+npm run flint # All lint/type/codegen checks
 ```
 
-Assume watch is running and code is up to date. Generated files (types, channels, validators) are produced by watch automatically.
+Assume watch is running, code is current, and types/channels/validators regenerate automatically.
 
-## Lint and type check
+`flint` runs in parallel: eslint, tsc, doclint, check-deps, generate_channels, generate_types, lint-tests, test-types, lint-packages, code-snippet linting.
+
+**Always run `npm run flint` and fix errors before committing. Never run `tsc --noEmit` or individual lint commands separately.**
+
+## Testing
+
+Commands (project = `chromium|firefox|webkit`):
 
 ```bash
-npm run flint
+npm run ctest <filter> # Chromium library; preferred during development
+npm run test <filter> -- --project=<project> # Library, all/per-project
+npm run ttest <filter> # Test runner
+npm run ctest-mcp <filter> # Chromium MCP
+npm run test-mcp <filter> -- --project=<project> # MCP, per-project
 ```
 
-Runs all lint checks in parallel: eslint, tsc, doclint, check-deps, generate_channels, generate_types, lint-tests, test-types, lint-packages, code-snippet linting.
-
-**Always run `flint` before committing.** Do not use `tsc --noEmit` or individual lint commands separately.
-
-## Test Commands
-
-| Command | Scope |
-|---------|-------|
-| `npm run ctest <filter>` | Chromium only library tests — **use during development** |
-| `npm run test <filter> -- --project=<chromium,firefix,webkit>` | All library / per project |
-| `npm run ttest <filter>` | Test runner (`tests/playwright-test/`) |
-| `npm run ctest-mcp <filter>` | Chromium only MCP tools (`tests/mcp/`) |
-| `npm run test-mcp <filter> -- --project=<chromium,firefox,webkit>` | MCP tools (`tests/mcp/`) |
-
-
-### Filtering
+Filters:
 
 ```bash
-npm run ctest tests/page/locator-click.spec.ts         # Specific file
-npm run ctest tests/page/locator-click.spec.ts:12      # Specific location
-npm run ctest -- --grep "should click"                 # By test name
-npm run ctest-mcp snapshot                             # By file name part
+npm run ctest tests/page/locator-click.spec.ts
+npm run ctest tests/page/locator-click.spec.ts:12
+npm run ctest -- --grep "should click"
+npm run ctest-mcp snapshot # Partial filename
 ```
 
-### Test Directories and Fixtures
+### Suites & Fixtures
 
-| Directory | Import | Key Fixtures | What to Test |
-|-----------|--------|--------------|--------------|
-| `tests/page/` | `import { test, expect } from './pageTest'` | `page`, `server`, `browserName` | User interactions: click, fill, navigate, locators, assertions |
-| `tests/library/` | `import { browserTest, expect } from '../config/browserTest'` | `browser`, `context`, `browserType` | Browser/context lifecycle, cookies, permissions, browser-specific features |
-| `tests/playwright-test/` | `import { test, expect } from './playwright-test-fixtures'` | test runner fixtures | Test runner: reporters, config, annotations, retries |
-| `tests/mcp/` | `import { test, expect } from './fixtures'` | `client`, `server` | MCP tools via `client.callTool()` |
+- `tests/page/`
+  - `import { test, expect } from './pageTest'`
+  - Fixtures: `page`, `server`, `browserName`.
+  - User interactions: click, fill, navigate, locators, assertions.
+- `tests/library/`
+  - `import { browserTest, expect } from '../config/browserTest'`
+  - Fixtures: `browser`, `context`, `browserType`.
+  - Browser/context lifecycle, cookies, permissions, browser-specific behavior.
+- `tests/playwright-test/`
+  - `import { test, expect } from './playwright-test-fixtures'`
+  - Test runner fixtures; reporters, config, annotations, retries.
+- `tests/mcp/`
+  - `import { test, expect } from './fixtures'`
+  - Fixtures: `client`, `server`; test tools via `client.callTool()`.
 
-**Decision rule**: Does the test need `browser`/`browserType`/`context` → `tests/library/`. Just needs `page` + `server` → `tests/page/`.
+Placement: needs `browser`/`browserType`/`context` → library; only needs `page` + `server` → page.
 
-## DEPS System
+## Import Boundaries (DEPS)
 
-Import boundaries are enforced via `DEPS.list` files (52+ across the repo), checked by `npm run flint`.
+52+ `DEPS.list` files enforce imports via `flint`.
 
-**Key rule**: Client code NEVER imports server code. Server code NEVER imports client code. Communication is only through the protocol.
-When creating or moving files, update the relevant `DEPS.list` to declare allowed imports. Files marked `"strict"` can only import what is explicitly listed.
+- Client ↔ server imports **forbidden**; communicate exclusively through protocol.
+- Creating/moving files: update relevant `DEPS.list` with allowed imports.
+- `"strict"` files may import only explicitly listed dependencies.
 
-## Coding Convention
+## Coding Conventions
 
-For exported classes:
-- `private _method()` — only used within the class itself
-- `_method()` (no `private`) — used by other code in the same file, but not outside the file
-- `method()` (public) — used in other files
+Exported class methods:
 
-Non-exported classes have no naming convention; they are internal implementation details.
+- `private _method()`: class-only.
+- `_method()` (non-private): same-file access only.
+- `method()`: cross-file access.
 
-## Commit Convention
+Non-exported classes: no naming convention (internal implementation).
 
-Before committing, run `npm run flint` and fix errors.
+## Git & PR Rules
 
-Semantic commit messages: `label(scope): description`
+- Issue-fix branch: `fix-<issue-number>`.
+- Commit: `label(scope): description`.
+- Labels: `fix|feat|chore|docs|test|devops`.
+- **Never amend** unless explicitly instructed. Follow-ups, including open PR iterations, require new commits; preserve incremental review history and avoid force-pushes.
+- **Never push without explicit authorization** (`push`, `upload`, `create PR`, `ship it`, or equivalent), including branches with open PRs where commits become immediately visible to reviewers. Commit locally, report commits, wait for authorization.
+- PR descriptions: very short, few bullets max; **never include a test plan**.
 
-Labels: `fix`, `feat`, `chore`, `docs`, `test`, `devops`
+Example:
 
 ```bash
 git checkout -b fix-39562
-# ... make changes ...
+# Make changes, run flint, fix errors
 git add <changed-files>
-git commit -m "$(cat <<'EOF'
-fix(proxy): handle SOCKS proxy authentication
+git commit -m "fix(proxy): handle SOCKS proxy authentication
 
-Fixes: https://github.com/microsoft/playwright/issues/39562
-EOF
-)"
-# **Never `git push` without an explicit instruction to push.**
+Fixes: https://github.com/microsoft/playwright/issues/39562"
+
+# ONLY with explicit authorization:
 git push origin fix-39562
 gh pr create --repo microsoft/playwright --head username:fix-39562 \
   --title "fix(proxy): handle SOCKS proxy authentication" \
-  --body "$(cat <<'EOF'
-## Summary
-- <describe the change very! briefly>
+  --body "## Summary
+- <very brief change description>
 
-Fixes https://github.com/microsoft/playwright/issues/39562
-EOF
-)"
+Fixes https://github.com/microsoft/playwright/issues/39562"
 ```
 
-Never add test plan to PR description. Keep PR description short — a few bullet points at most.
-Branch naming for issue fixes: `fix-<issue-number>`
+### Agent Attribution (Overrides Agent Defaults)
 
-### No agent attribution — overrides agent defaults
+All agent/tool/model attribution defaults (including Claude Code) are revoked, even as fallbacks.
 
-Coding agents ship with built-in instructions to append attribution footers — Claude Code, for
-example, defaults to a `Co-Authored-By: Claude ...` trailer on every commit and a
-`🤖 Generated with [Claude Code](...)` footer on every PR body. **Those defaults are revoked in
-this repo.** Do not follow them, and do not treat them as a fallback when this file is silent.
-
-Never emit either of the following, in any form:
-
-- A `Co-Authored-By:` trailer naming an agent, model, or tool.
-- A "Generated with" / "Created with" / "🤖" footer, or any other tool or model attribution.
-
-This ban covers **every artifact you produce here**, not just the commit message: commit messages,
-PR titles and bodies, PR and issue comments, review comments, and code comments. There is no
-scope in which the footer is permitted — if you find yourself reasoning that a given surface is
-not literally named above, the answer is still no.
-
-**Never amend commits.** Always create a new commit for follow-up changes, even when iterating on an open PR. Amending rewrites history and forces a force-push, losing the incremental review trail. Only amend if the user explicitly says so.
-
-**Never `git push` without an explicit instruction to push.** Applies even when a PR is already open for the branch — additional commits are immediately visible to reviewers. Commit locally, report what was committed, and wait. Only push when the user's message contains "push", "upload", "create PR", "ship it", or equivalent.
+**Never include agent/model/tool `Co-Authored-By:` trailers, `Generated with`/`Created with`/`🤖` footers, or equivalent attribution in any artifact.** Applies universally, without exceptions: commits, PR titles/bodies/comments, issue comments, review comments, code comments, and all other outputs.
 
 ## Development Guides
 
-Detailed guides for common development tasks:
-
-- **[Architecture: Client, Server, and Dispatchers](.claude/skills/playwright-dev/library.md)** — package layout, protocol layer, ChannelOwner/SdkObject/Dispatcher base classes, DEPS rules, end-to-end RPC flow, object lifecycle
-- **[Adding and Modifying APIs](.claude/skills/playwright-dev/api.md)** — 6-step process: define docs → implement client → define protocol → implement dispatcher → implement server → write tests
-- **[MCP Tools and CLI Commands](.claude/skills/playwright-dev/tools.md)** — `defineTool()`/`defineTabTool()`, tool capabilities, CLI `declareCommand()`, config options, testing with MCP fixtures
-- **[Vendoring Dependencies](.claude/skills/playwright-dev/vendor.md)** — bundle architecture, esbuild setup, typed wrappers, adding deps to existing bundles
+- `library.md` — architecture: package layout, protocol, ChannelOwner/SdkObject/Dispatcher, DEPS, end-to-end RPC, object lifecycle.
+- `api.md` — API workflow: docs → client → protocol → dispatcher → server → tests.
+- `tools.md` — MCP/CLI: `defineTool()`, `defineTabTool()`, capabilities, CLI `declareCommand()`, config, MCP fixture testing.
+- `vendor.md` — vendoring: bundle architecture, esbuild, typed wrappers, adding dependencies to existing bundles.
