@@ -41,7 +41,6 @@ Projects that use the library without the test runner replace `playwright` the s
 - [Integrations](docs/integrations.md): examples for running Flashwright with third-party tools.
 - [Agent workflows](docs/agents.md): reporters, JSON summaries, watch mode, warm sessions and MCP.
 - [Videos and demos](docs/videos.md): recording, narration and voices.
-- [Migration](docs/migration.md): behaviour differences, deprecated APIs, codemod and Bun.
 - [Benchmarks](docs/benchmarks.md): methodology, reproduction steps and full results.
 
 ## Compared to other frameworks
@@ -124,7 +123,7 @@ The API is compatible, but some defaults change what tests can observe:
 - **Background processes:** the [warm session](#warm-session) keeps processes and browsers running after a local test command exits. Set `FLASHWRIGHT_SESSION=0` to turn it off.
 - **Screenshots:** PNGs contain identical pixels but are 1.6–1.9× larger. `toHaveScreenshot()` baselines are unchanged.
 
-[All behavior differences and migration tools](docs/migration.md), including reporter defaults, process lifecycle and deprecated APIs. Flashwright uses Playwright's own browser builds.
+Flashwright uses Playwright's own browser builds.
 
 ## Compatibility
 
@@ -149,7 +148,7 @@ npm run build
 npx playwright install chromium
 ```
 
-- `packages/`, `tests/`, `docs/`, `utils/`: Playwright 1.64.1 with Flashwright's changes; [README.playwright.md](README.playwright.md) is Playwright's own README.
+- `packages/`, `tests/`, `docs/`, `utils/`: Playwright 1.64.1 with Flashwright's changes.
 - `bench/`: the benchmark (`run.mjs` for one scenario, `matrix.mjs` for all), its app corpora, and the scripts that draw the chart and the video above (`bench/media/`).
 - `utils/flashwright/pack.mjs`: builds the three npm packages from a clean build.
 

@@ -6,7 +6,7 @@ This is the overview of Flashwright's optimisations. The benchmark matrix measur
 
 ## Enabled by default
 
-These apply where the browser and execution mode support them. Browser exceptions, observable differences and opt-outs are documented in [Migration](migration.md#differences-from-playwright).
+These apply where the browser and execution mode support them.
 
 - **[Reuse browser contexts](#warm-browsers-fresh-contexts).** Reset a worker's context between tests instead of creating one each time. Firefox and WebKit also reuse the tab. Use `isolation: 'strict'` for a new context per test.
 - **[React when the page changes](#waits-that-react-to-the-page).** Actions and assertions re-check on page changes instead of waiting through a 20–500 ms backoff.
@@ -42,7 +42,7 @@ These need an explicit setting. The [configuration table](configuration.md#speed
 
 ## Implementation details
 
-The changes focus on browser reuse, waiting, startup and work repeated on every call. Some change what a test can observe, so read [Differences from Playwright](migration.md#differences-from-playwright) if your suite depends on those details.
+The changes focus on browser reuse, waiting, startup and work repeated on every call. Some change what a test can observe.
 
 ### Warm browsers, fresh contexts
 
