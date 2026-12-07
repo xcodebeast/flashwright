@@ -61,6 +61,9 @@ export type FrameExpectParams = {
 };
 
 export type ElementState = 'visible' | 'hidden' | 'enabled' | 'disabled' | 'editable' | 'checked' | 'unchecked' | 'indeterminate' | 'stable';
+// Flashwright: how the 'stable' state is checked. 'immediate' does not wait, 'frames' samples on
+// two animation frames as Playwright does, and the default samples now and on the next frame.
+export type StableCheck = 'immediate' | 'frames';
 export type ElementStateWithoutStable = Exclude<ElementState, 'stable'>;
 export type ElementStateQueryResult = { matches: boolean, received?: string | 'error:notconnected', isRadio?: boolean };
 export type ExpectReceived = { value?: any, ariaSnapshot?: string };
@@ -715,9 +718,9 @@ export class InjectedScript {
     return element;
   }
 
-  async checkElementStates(node: Node, states: ElementState[], frameVisible: boolean, immediateStable?: boolean, ignoreAnimations?: boolean): Promise<'error:notconnected' | { missingState: ElementState } | undefined> {
+  async checkElementStates(node: Node, states: ElementState[], frameVisible: boolean, stableCheck?: StableCheck): Promise<'error:notconnected' | { missingState: ElementState } | undefined> {
     if (states.includes('stable')) {
-      const stableResult = await this._checkElementIsStable(node, !!immediateStable, !!ignoreAnimations);
+      const stableResult = await this._checkElementIsStable(node, stableCheck);
       if (stableResult === false)
         return { missingState: 'stable' };
       if (stableResult === 'error:notconnected')
@@ -815,7 +818,7 @@ export class InjectedScript {
     return properties;
   }
 
-  private async _checkElementIsStable(node: Node, immediate: boolean, ignoreAnimations: boolean): Promise<'error:notconnected' | boolean> {
+  private async _checkElementIsStable(node: Node, stableCheck: StableCheck | undefined): Promise<'error:notconnected' | boolean> {
     const continuePolling = Symbol('continuePolling');
     let lastRect: { x: number, y: number, width: number, height: number } | undefined;
     let stableRafCounter = 0;
@@ -861,24 +864,23 @@ export class InjectedScript {
       }
     };
     // Flashwright: take the first sample now instead of waiting a frame for it. Scripts that
-    // move the element do so in animation frame callbacks and smooth scrolling advances per
-    // frame, so comparing against the next frame keeps the same guarantee. CSS and Web
+    // move the element do so in animation frame callbacks and a running smooth scroll advances
+    // per frame, so comparing against the next frame keeps the same guarantee. CSS and Web
     // Animations are different: Blink samples them at a per-task time, so a sample taken now
     // and one on the next frame can coincide; while any may move the element, sample on two
-    // frames. Pointer actions pass `immediate`: they check the hit target when their events are
-    // dispatched and retry if anything else would receive them, so with no animation that may
-    // move the element they do not wait for a frame at all, and unless the context sets
-    // waitForAnimations, they do not wait for animations either.
+    // frames. So does a smooth scroll that a key press or a wheel has just started: it moves
+    // nothing on its first frame. Pointer actions pass 'immediate' when nothing like that is
+    // expected: they check the hit target when their events are dispatched and retry if
+    // anything else would receive them, so they do not wait for a frame at all.
     const element = this.retarget(node, 'no-follow-label');
     if (!element)
       return 'error:notconnected';
-    if (this._stableRafCount === 1 && ((immediate && ignoreAnimations) || !this._hasActiveAnimations(element))) {
-      if (immediate)
-        return true;
+    if (stableCheck === 'immediate')
+      return true;
+    if (this._stableRafCount === 1 && stableCheck !== 'frames' && !this._hasActiveAnimations(element))
       raf();
-    } else {
+    else
       this.utils.builtins.requestAnimationFrame(raf);
-    }
 
     return result;
   }

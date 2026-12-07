@@ -769,6 +769,55 @@ it('should click an offscreen element when scroll-behavior is smooth', async ({ 
   expect(await page.evaluate('window.clicked')).toBe(true);
 });
 
+const scrollingPage = `
+  <body style="margin: 0; height: 6000px">
+  <button style="position: absolute; top: 900px" onclick="window.clickedAt = Math.round(scrollY)">open</button>
+`;
+const scrollAfterAWhile = (page: Page) => page.evaluate(() => new Promise<number>(f => setTimeout(() => f(Math.round(scrollY)), 1000)));
+
+it('should not click while a key press scrolls the page', {
+  annotation: { type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/8' },
+}, async ({ page }) => {
+  await page.setContent(scrollingPage);
+  await page.keyboard.press('End');
+  await page.click('button');
+  expect(await page.evaluate('window.clickedAt')).toBe(await scrollAfterAWhile(page));
+});
+
+it('should not click while a wheel scrolls the page', async ({ page }) => {
+  await page.setContent(scrollingPage);
+  await page.mouse.move(100, 100);
+  await page.mouse.wheel(0, 3000);
+  await page.click('button');
+  expect(await page.evaluate('window.clickedAt')).toBe(await scrollAfterAWhile(page));
+});
+
+it.describe(() => {
+  // Flashwright: waitForAnimations brings back Playwright's frame-sampled check.
+  it.use({ waitForAnimations: true });
+
+  it('should wait for a script that moves the element', async ({ page }) => {
+    await page.setContent(`
+      <button style="position: absolute; left: 0" onclick="window.clickedWhileMoving = window.moving">hi</button>
+      <script>
+        window.moving = true;
+        let frames = 0;
+        const button = document.querySelector('button');
+        const move = () => {
+          button.style.left = (++frames * 5) + 'px';
+          if (frames < 30)
+            requestAnimationFrame(move);
+          else
+            window.moving = false;
+        };
+        requestAnimationFrame(move);
+      </script>
+    `);
+    await page.click('button');
+    expect(await page.evaluate('window.clickedWhileMoving')).toBe(false);
+  });
+});
+
 it('should report nice error when element is detached and force-clicked', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/animating-button.html');
   await page.evaluate('addButton()');

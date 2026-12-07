@@ -69,7 +69,7 @@ Flashwright spends less time starting browsers, compiling the same JavaScript an
 
 - **Reuse the browser context.** Each worker keeps a context and gives each test a new tab, then resets storage, permissions, routes and the other state a test can change. Firefox and WebKit reuse the tab too. Use `isolation: 'strict'` for a new context per test.
 - **React when the page changes.** Actions and assertions re-check on page changes instead of waiting through a 20–500 ms backoff. Assertions fail early when nothing can change the page before their timeout.
-- **Skip animation-frame waits before input.** Pointer actions don't wait for elements to stop moving. Playwright's hit-target check still verifies that the element receives the input.
+- **Skip animation-frame waits before input.** Pointer actions don't wait for elements to stop moving, unless a scrolling key or a mouse wheel may have started a scroll. Playwright's hit-target check still verifies that the element receives the input.
 - **Start work early.** Workers and browsers start while the CLI reads the config, and the longest tests run first. Code caching, lazy loading and fewer browser round trips reduce startup and per-call overhead.
 - **Do less work per locator and screenshot.** Locator queries avoid repeated style and accessible-name calculations. Screenshots use faster PNG encoding with the same pixels, and visual comparisons have fast paths for unchanged images.
 
@@ -118,7 +118,7 @@ Flashwright also supports a web server per project, `use` options on individual 
 The API is compatible, but some defaults change what tests can observe:
 
 - **Isolation:** contexts are reset and reused. Firefox and WebKit also reuse the tab, including its history. Set `isolation: 'strict'` or `FLASHWRIGHT_ISOLATION=strict` for a new context per test.
-- **Moving elements:** pointer actions skip animation waits. Set `waitForAnimations: true` if your app ignores input while animating.
+- **Moving elements:** pointer actions don't wait for elements to stop moving, except after a scrolling key (an arrow, Page Up or Down, Home, End or Space) or a mouse wheel. Set `waitForAnimations: true` if your app ignores input while it animates, or a click scrolls the page smoothly before the next one.
 - **Assertion timeouts:** assertions can fail early on an idle page. Set `failFastWhenIdle: false` if the test changes the page from a Node.js timer while an assertion waits.
 - **Test order:** the longest tests start first with multiple workers. Set `testOrder: 'file'` for Playwright's order.
 - **Background processes:** the [warm session](#warm-session) keeps processes and browsers running after a local test command exits. Set `FLASHWRIGHT_SESSION=0` to turn it off.

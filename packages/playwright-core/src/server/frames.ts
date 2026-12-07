@@ -137,6 +137,10 @@ export class FrameManager {
   // input event that arrives within the same frame can be lost (a second download is blocked as
   // an automatic one), so the next pointer action waits for a frame as Playwright does.
   inputNavigated = false;
+  // Flashwright: set when a key that scrolls pages (an arrow, Page Up or Down, Home, End or Space)
+  // or a mouse wheel may have started a smooth scroll, which moves nothing on its first frame. The next pointer action then checks that its element is
+  // stable as Playwright does, so it does not land mid-scroll.
+  inputMayScroll = false;
   private _webSockets = new Map<string, network.WebSocket>();
   private _nextFrameSeq = 0;
 

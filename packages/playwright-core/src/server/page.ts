@@ -338,10 +338,13 @@ export class Page extends SdkObject<PageEventMap> {
     // Re-navigate once init scripts are gone.
     await this.mainFrame().gotoImpl(progress, 'about:blank', {});
     // Flashwright: the next test sees the page as a new one: no requests, console messages or errors
-    // of the previous test, frames numbered from the start for aria refs, no keys or buttons held.
+    // of the previous test, frames numbered from the start for aria refs, no keys or buttons held,
+    // and no input of the previous test that the next pointer action waits for.
     this.clearPreloadedDocument();
     this.keyboard.resetForReuse();
     this.mouse.resetForReuse();
+    this.frameManager.inputNavigated = false;
+    this.frameManager.inputMayScroll = false;
 
     this._emulatedSize = undefined;
     this._emulatedMedia = {};

@@ -448,16 +448,20 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
     if (!force) {
       const elementStates: ElementState[] = action.waitForEnabled ? ['visible', 'enabled', 'stable'] : ['visible', 'stable'];
       progress.log(`  waiting for element to be ${action.waitForEnabled ? 'visible, enabled and stable' : 'visible and stable'}`);
-      const immediateStable = !this._page.frameManager.inputNavigated;
-      this._page.frameManager.inputNavigated = false;
-      // Flashwright: unless the context asks for Playwright's behavior, do not wait for animations
-      // that move the element either.
-      const ignoreAnimations = !this._page.browserContext.waitsForAnimations();
-      const result = await progress.race(this.evaluateInUtility(async ([injected, node, { elementStates, frameVisible, immediateStable, ignoreAnimations }]) => {
-        return await injected.checkElementStates(node, elementStates, frameVisible, immediateStable, ignoreAnimations);
-      }, { elementStates, frameVisible, immediateStable, ignoreAnimations }));
+      // Flashwright: the element is not checked for stability unless something may be moving it
+      // that the hit-target check would miss. With waitForAnimations, and after an input that
+      // may have started a smooth scroll (see FrameManager.inputMayScroll), the check samples
+      // two animation frames as Playwright does; until it passes, retries do too. After an input
+      // that navigated, it waits for a frame.
+      const frameManager = this._page.frameManager;
+      const stableCheck: 'immediate' | 'frames' | undefined = this._page.browserContext.waitsForAnimations() || frameManager.inputMayScroll ? 'frames' : frameManager.inputNavigated ? undefined : 'immediate';
+      const result = await progress.race(this.evaluateInUtility(async ([injected, node, { elementStates, frameVisible, stableCheck }]) => {
+        return await injected.checkElementStates(node, elementStates, frameVisible, stableCheck);
+      }, { elementStates, frameVisible, stableCheck }));
       if (result)
         return result;
+      frameManager.inputNavigated = false;
+      frameManager.inputMayScroll = false;
       progress.log(`  element is ${action.waitForEnabled ? 'visible, enabled and stable' : 'visible and stable'}`);
     }
 

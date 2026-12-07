@@ -12054,11 +12054,13 @@ export interface Browser {
     };
 
     /**
-     * Whether clicks, hovers, taps and drags wait for CSS transitions, CSS animations and Web Animations that move the
-     * target element to finish, so that the element is stable. Flashwright's default is `false`: the input is dispatched
-     * right away, and Playwright's hit-target check still makes sure the element receives it. Set to `true` for
-     * Playwright's behavior, for example for an app that ignores input while it animates. Defaults to `false`, and to
-     * `true` in Electron windows.
+     * Whether clicks, hovers, taps and drags wait for the target element to stop moving, as in Playwright: until its
+     * position is the same on two animation frames, whatever moves it (CSS transitions, CSS animations, Web Animations,
+     * scripts or scrolling). Flashwright's default is `false`: the input is dispatched right away, and Playwright's
+     * hit-target check still makes sure the element receives it. After a key that scrolls pages (an arrow, Page Up or
+     * Down, Home, End or Space) or a mouse wheel, which may start a smooth scroll, the next pointer action waits as in
+     * Playwright either way. Set to `true` for Playwright's behavior, for example for an app that ignores input while it
+     * animates. Defaults to `false`, and to `true` in Electron windows.
      */
     waitForAnimations?: boolean;
   }): Promise<Page>;
@@ -18600,11 +18602,13 @@ export interface BrowserType<Unused = {}> {
     };
 
     /**
-     * Whether clicks, hovers, taps and drags wait for CSS transitions, CSS animations and Web Animations that move the
-     * target element to finish, so that the element is stable. Flashwright's default is `false`: the input is dispatched
-     * right away, and Playwright's hit-target check still makes sure the element receives it. Set to `true` for
-     * Playwright's behavior, for example for an app that ignores input while it animates. Defaults to `false`, and to
-     * `true` in Electron windows.
+     * Whether clicks, hovers, taps and drags wait for the target element to stop moving, as in Playwright: until its
+     * position is the same on two animation frames, whatever moves it (CSS transitions, CSS animations, Web Animations,
+     * scripts or scrolling). Flashwright's default is `false`: the input is dispatched right away, and Playwright's
+     * hit-target check still makes sure the element receives it. After a key that scrolls pages (an arrow, Page Up or
+     * Down, Home, End or Space) or a mouse wheel, which may start a smooth scroll, the next pointer action waits as in
+     * Playwright either way. Set to `true` for Playwright's behavior, for example for an app that ignores input while it
+     * animates. Defaults to `false`, and to `true` in Electron windows.
      */
     waitForAnimations?: boolean;
   }): Promise<BrowserContext>;
@@ -25874,11 +25878,13 @@ export interface AndroidDevice {
     };
 
     /**
-     * Whether clicks, hovers, taps and drags wait for CSS transitions, CSS animations and Web Animations that move the
-     * target element to finish, so that the element is stable. Flashwright's default is `false`: the input is dispatched
-     * right away, and Playwright's hit-target check still makes sure the element receives it. Set to `true` for
-     * Playwright's behavior, for example for an app that ignores input while it animates. Defaults to `false`, and to
-     * `true` in Electron windows.
+     * Whether clicks, hovers, taps and drags wait for the target element to stop moving, as in Playwright: until its
+     * position is the same on two animation frames, whatever moves it (CSS transitions, CSS animations, Web Animations,
+     * scripts or scrolling). Flashwright's default is `false`: the input is dispatched right away, and Playwright's
+     * hit-target check still makes sure the element receives it. After a key that scrolls pages (an arrow, Page Up or
+     * Down, Home, End or Space) or a mouse wheel, which may start a smooth scroll, the next pointer action waits as in
+     * Playwright either way. Set to `true` for Playwright's behavior, for example for an app that ignores input while it
+     * animates. Defaults to `false`, and to `true` in Electron windows.
      */
     waitForAnimations?: boolean;
   }): Promise<BrowserContext>;
@@ -27216,11 +27222,13 @@ export interface BrowserContextOptions {
   viewport?: null|ViewportSize;
 
   /**
-   * Whether clicks, hovers, taps and drags wait for CSS transitions, CSS animations and Web Animations that move the
-   * target element to finish, so that the element is stable. Flashwright's default is `false`: the input is dispatched
-   * right away, and Playwright's hit-target check still makes sure the element receives it. Set to `true` for
-   * Playwright's behavior, for example for an app that ignores input while it animates. Defaults to `false`, and to
-   * `true` in Electron windows.
+   * Whether clicks, hovers, taps and drags wait for the target element to stop moving, as in Playwright: until its
+   * position is the same on two animation frames, whatever moves it (CSS transitions, CSS animations, Web Animations,
+   * scripts or scrolling). Flashwright's default is `false`: the input is dispatched right away, and Playwright's
+   * hit-target check still makes sure the element receives it. After a key that scrolls pages (an arrow, Page Up or
+   * Down, Home, End or Space) or a mouse wheel, which may start a smooth scroll, the next pointer action waits as in
+   * Playwright either way. Set to `true` for Playwright's behavior, for example for an app that ignores input while it
+   * animates. Defaults to `false`, and to `true` in Electron windows.
    */
   waitForAnimations?: boolean;
 }

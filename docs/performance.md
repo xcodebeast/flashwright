@@ -54,7 +54,7 @@ Auto-waiting actions and assertions re-check as soon as the page changes instead
 
 ### No frame waits before input
 
-Clicks, hovers, taps and drags don't wait for animation frames or for moving elements to stop. Playwright's hit-target check still makes sure the element receives the input.
+Clicks, hovers, taps and drags don't wait for animation frames or for moving elements to stop. Playwright's hit-target check still makes sure the element receives the input. After a key that scrolls pages (an arrow, Page Up or Down, Home, End or Space) or a mouse wheel, the next one waits as in Playwright: either may have started a smooth scroll, which moves nothing on its first frame, and a click during it would land mid-scroll.
 
 ### Workers and browsers ready before they're needed
 

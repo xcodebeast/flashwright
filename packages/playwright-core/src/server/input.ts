@@ -35,6 +35,8 @@ export type KeyDescription = {
 };
 
 const kModifiers: types.KeyboardModifier[] = ['Alt', 'Control', 'Meta', 'Shift'];
+// Flashwright: the keys that scroll a page by default, smoothly where the browser animates it.
+const kScrollingKeyCodes = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Space']);
 
 export interface RawKeyboard {
   keydown(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: KeyDescription, autoRepeat: boolean): Promise<void>;
@@ -70,6 +72,8 @@ export class Keyboard {
     this._pressedKeys.add(description.code);
     if (kModifiers.includes(description.key as types.KeyboardModifier))
       this._pressedModifiers.add(description.key as types.KeyboardModifier);
+    if (kScrollingKeyCodes.has(description.code))
+      this._page.frameManager.inputMayScroll = true;
     await this._raw.keydown(progress, this._pressedModifiers, key, description, autoRepeat);
   }
 
@@ -304,6 +308,7 @@ export class Mouse {
 
   async apiWheel(progress: Progress, deltaX: number, deltaY: number) {
     await this._page.instrumentation.onBeforeInputAction(progress, this._page);
+    this._page.frameManager.inputMayScroll = true;
     await this._raw.wheel(progress, this._x, this._y, this._buttons, this._keyboard._modifiers(), deltaX, deltaY);
   }
 }
