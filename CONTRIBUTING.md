@@ -30,7 +30,16 @@ npm run flint                # lint, types and docs, before you commit
 
 ## Releasing
 
-Maintainers publish the next version from a clean, pushed `main`, logged in to npm (with `npm login`, or an `NPM_TOKEN` in the environment or in `.env`):
+Maintainers publish the next version with the Release workflow, from the Actions tab or with:
+
+```bash
+gh workflow run release.yml                    # the next version
+gh workflow run release.yml -f version=<v>     # a given version
+```
+
+It runs `npm run release -- --ci` on `main`, which publishes with npm trusted publishing: each package's trusted publisher on npmjs.com names this repository and `release.yml` and allows `npm publish`, so no token is stored and nothing waits for approval. After publishing, the workflow installs the packages from npm and runs the TodoMVC suite.
+
+To release from a machine instead, from a clean, pushed `main`, logged in to npm (with `npm login`, or an `NPM_TOKEN` in the environment or in `.env`):
 
 ```bash
 npm run release -- --dry-run   # everything except the publish

@@ -1,0 +1,63 @@
+# Publishes flashwright-core, flashwright and flashwright-test with npm trusted publishing: npm trusts this
+# workflow on this repository, so no token is stored and nobody approves a link. Each package's trusted
+# publisher on npmjs.com names this file and allows `npm publish`.
+#
+# Run it from the Actions tab or with: gh workflow run release.yml [-f version=<version>]
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish; empty picks the next <Playwright version>-flashwright.<n>
+        required: false
+        default: ''
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: 1
+
+jobs:
+  release:
+    name: Publish to npm
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      # Pushes the version tag and creates the GitHub Release.
+      contents: write
+      # Lets npm exchange the workflow's OIDC token for a publish token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release notes list the commits since the previous tag.
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Pack, test the tarballs, publish, tag and create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: node utils/flashwright/release.mjs --ci --skip-build ${VERSION:+--version "$VERSION"}
+      - name: Install the published packages from npm and run the TodoMVC suite
+        run: |
+          version=$(node -p "require('./workbench/npm/tarballs.json').version")
+          # npm lists a new version a few minutes before its tarball downloads.
+          for attempt in $(seq 1 60); do
+            curl -sfI "https://registry.npmjs.org/flashwright-test/-/flashwright-test-$version.tgz" > /dev/null && break
+            sleep 10
+          done
+          node bench/consumer-test.mjs --registry

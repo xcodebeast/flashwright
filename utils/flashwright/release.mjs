@@ -10,8 +10,10 @@
 //      link to approve it in the browser,
 //   5. tags the commit v<version>, pushes the tag and creates its GitHub Release.
 //
-// Usage: npm run release -- [--dry-run] [--version <version>] [--skip-build] [--skip-check] [--yes] [--otp <code>]
+// Usage: npm run release -- [--dry-run] [--ci] [--version <version>] [--skip-build] [--skip-check] [--yes] [--otp <code>]
 // --dry-run does everything up to the publish, which it runs with `npm publish --dry-run`.
+// --ci is for .github/workflows/release.yml: npm authenticates with the workflow's OIDC token (trusted
+// publishing), and each package is published directly, with no staging and no approval link.
 // Re-running after a failed publish continues: packages already on npm at that version are skipped,
 // and packages already staged at that version are approved without staging them again.
 // npm logs in with NPM_TOKEN, from the environment or from .env at the repository root, when it is set.
@@ -29,6 +31,7 @@ const argValue = name => {
 };
 const flag = name => process.argv.includes(name);
 const dryRun = flag('--dry-run');
+const ci = flag('--ci');
 const otp = argValue('--otp');
 const packages = ['flashwright-core', 'flashwright', 'flashwright-test'];
 
@@ -85,10 +88,17 @@ let user;
 try {
   user = read('npm', ['whoami']);
 } catch {
-  if (!dryRun)
+  // With trusted publishing npm has no login: it exchanges the workflow's OIDC token when it publishes.
+  if (!dryRun && !ci)
     fail('Not logged in to npm: put NPM_TOKEN in .env, or run `npm login`.');
 }
-if (!dryRun) {
+if (ci) {
+  if (!dryRun && !process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
+    fail('--ci publishes with trusted publishing: run it in GitHub Actions with the id-token: write permission.');
+  const [major, minor, patch] = read('npm', ['--version']).split('.').map(Number);
+  if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1))))
+    fail(`Trusted publishing needs npm 11.5.1 or later, not ${read('npm', ['--version'])}.`);
+} else if (!dryRun) {
   try {
     read('npm', ['stage', '--help']);
   } catch {
@@ -136,7 +146,7 @@ if (!flag('--skip-check')) {
   run(process.execPath, [path.join(root, 'bench/consumer-test.mjs'), '--npm']);
 }
 
-if (!dryRun && !flag('--yes')) {
+if (!dryRun && !ci && !flag('--yes')) {
   if (!process.stdin.isTTY)
     fail('Pass --yes to publish without a terminal.');
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -161,9 +171,8 @@ const ask = async question => {
   prompt.close();
   return answer;
 };
-// Each package depends on the one before it at this exact version, so each is published before the next is staged.
-for (const name of toPublish) {
-  step(`Publishing ${name}@${version}`);
+// Without trusted publishing, npm only lets the token stage a package, and a maintainer approves it with a link.
+const stageAndApprove = async name => {
   if (!staged(name))
     run('npm', ['stage', 'publish', tarballs[name], '--tag', 'latest', '--access', 'public']);
   let item = staged(name);
@@ -185,6 +194,15 @@ for (const name of toPublish) {
         fail(`${name}@${version} is still staged: run the release again to approve it, or reject it with npm stage reject ${item.id}`);
     }
   }
+};
+// Each package depends on the one before it at this exact version, so each is published before the next.
+for (const name of toPublish) {
+  step(`Publishing ${name}@${version}`);
+  // In CI the trusted publisher of each package allows `npm publish`: no approval.
+  if (ci)
+    run('npm', ['publish', tarballs[name], '--tag', 'latest', '--access', 'public']);
+  else
+    await stageAndApprove(name);
 }
 
 step(`Tagging ${tag}`);
