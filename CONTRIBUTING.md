@@ -13,7 +13,7 @@ npm run ttest -- <filter>    # test runner tests
 npm run flint                # lint, types and docs, before you commit
 ```
 
-[CLAUDE.md](CLAUDE.md) describes the codebase, which is Playwright's: packages, the client/server protocol, and where tests go.
+[AGENTS.md](AGENTS.md) describes the codebase, which is Playwright's: packages, the client/server protocol, and where tests go.
 
 ## How Flashwright changes Playwright
 
