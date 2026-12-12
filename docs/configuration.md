@@ -50,6 +50,16 @@ test.use({ reuseHttpCache: true });
 
 You can also set `use: { reuseHttpCache: true }` in a project. Each worker starts cold, including replacement workers and the first worker of a new warm-session run. Tests can reuse responses only while they share the same recycled Chromium context. Changing the option starts a new context. With `preloadPages`, the two contexts have separate caches. Strict isolation, fresh contexts, explicit Playwright context reuse, Firefox and WebKit ignore the option.
 
+On `archi`, the [16-test asset benchmark](../bench/README.md#asset-workload) downloaded six assets per test by default. With reuse on, each worker downloaded them once. With the server on the test machine, this barely changed run time. The savings grew when the server simulated a slower connection.
+
+| Server | 1 worker | 4 workers |
+| --- | ---: | ---: |
+| Same machine | 2% longer | 3% shorter |
+| Simulated remote, 30 ms round trip, 50 Mbps | 42% shorter | 45% shorter |
+| Simulated remote, 80 ms round trip, 20 Mbps | 54% shorter | 58% shorter |
+
+The table shows how enabling reuse changed median wall time over 15 alternating rounds. All workers shared the bandwidth limit. Every test still fetched its HTML and API response.
+
 **Leave it off for tests that switch users.** Chromium can cache HTML and API responses as well as scripts, stylesheets, fonts and images. For example, if `/api/me` returns `Cache-Control: private, max-age=300`, a signed-out test can read the previous user's profile for five minutes. Cookies, local storage, Cache Storage and service workers still reset. The browser treats the HTTP cache as private to the context, which these tests share.
 
 Chromium follows its usual caching rules, including `no-store`, revalidation and `Vary`. A cache hit can hide server changes, work offline or skip a server request. Network events, timings, transfer sizes, traces and HAR recordings can differ. Keep the default for tests that rely on fresh content or count requests. Routing and HAR replay still disable HTTP caching while interception is active.

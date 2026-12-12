@@ -20,6 +20,8 @@ node bench/matrix.mjs 15                     # every scenario with 1 and 4 worke
 
 Scenarios: `todomvc` and `svgomg` (Playwright's example suites, in `apps/`), `shop` (a single-page app with a sign-in setup project and 40 ms API latency), `inventory` (an admin page of about 8,500 elements whose 19 tests find elements by role, label and text) and `workload:<name>` (15 tests that each exercise one thing; see `workloads/server.mjs`; `workload:graphics` is 4 files on a page with a WebGL chart and blurred, animated cards and 4 files of plain clicks, 4 tests each, for the `gpu` option).
 
+### Asset workload
+
 `workload:assets` runs a TypeScript playground in 4 files of 4 tests each. The server minifies and gzips the installed TypeScript compiler before the runs start (about 1 MB compressed). Each test compiles an example from the API and checks that both fonts and images loaded. The compiler, stylesheet, two fonts and two images have immutable URLs. The HTML and API use `no-store`.
 
 ```bash
@@ -35,6 +37,8 @@ To simulate a remote server for `workload:assets`, set `BENCH_ASSET_NETWORK=remo
 BENCH_ASSET_NETWORK=remote node bench/run.mjs workload:assets 1 15 stock,fork,fork:USE_reuseHttpCache=true
 BENCH_ASSET_NETWORK=remote BENCH_ASSET_RTT_MS=80 BENCH_ASSET_MBPS=20 node bench/run.mjs workload:assets 4 15 stock,fork,fork:USE_reuseHttpCache=true
 ```
+
+### Engine options
 
 An engine can carry environment variables and options: `fork:USE_failFastWhenIdle=false` sets a test option, `fork:CONFIG_testOrder="file"` a config property, `fork:NAME=value` anything else (values cannot contain commas). `BENCH_ARGS` adds arguments to the test command, for example a single test file. `BASE_DIR=<checkout>` adds the engine `base`, the fork as built in another checkout, to compare two builds: `git worktree add workbench/fork-base <commit>`, copy `node_modules` into it, `npm run build` there, then `BASE_DIR=workbench/fork-base node bench/run.mjs todomvc 1 9 base,fork`. A summary line ends with `FAILED <n>/<runs> runs` when tests failed: such timings are not comparable.
 

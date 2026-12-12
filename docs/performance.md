@@ -35,11 +35,13 @@ These need an explicit setting. The [configuration table](configuration.md#speed
 | Setting | What it changes | Main tradeoff or restriction |
 | --- | --- | --- |
 | `workersPerProcess` | Share Node.js, loaded code and a browser between workers, with separate contexts | Workers share process globals and the impact of a crash or browser shutdown |
-| [`reuseHttpCache`](configuration.md#http-cache-reuse) | Keep Chromium's HTTP cache between tests in a recycled context | Cacheable personalized responses can carry over after cookies are cleared |
+| [`reuseHttpCache`](configuration.md#http-cache-reuse) | Keep Chromium's HTTP cache between tests in a recycled context | A later test can receive a previous user's cached response after cookies are cleared or skip a CORS preflight |
 | `preloadPages` | Load the next test's page while the current test runs | Limited to low worker counts; the page can load before the next test changes server state |
 | `instantAnimations` | Run CSS transitions, CSS animations and Web Animations 1000× faster | Chromium only; changes the timing of the app's animations |
 | `blockResources` | Skip selected resource types, such as images, fonts and media | Tests no longer exercise those resources |
 | `locatorPolicy: 'test-id'` | Require test-ID locators and their combinations | Existing role, label, text and selector-based locators fail |
+
+On `archi`, enabling `reuseHttpCache` in the [16-test asset benchmark](../bench/README.md#asset-workload) barely changed median wall time with a local server (2% longer with one worker, 3% shorter with four). With simulated remote connections, it cut wall time by 42–45% at 30 ms round trip and 50 Mbps, and by 54–58% at 80 ms and 20 Mbps. See [results by worker count and isolation risks](configuration.md#http-cache-reuse).
 
 ## Implementation details
 
