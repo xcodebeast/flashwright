@@ -94,7 +94,11 @@ document.querySelector('#increment').onclick = () => document.querySelector('#co
 </script></body></html>`;
 const imageSource = index => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="hsl(${index * 15}, 60%, 70%)"/><circle cx="100" cy="100" r="${40 + index}" fill="white" opacity=".6"/></svg>`;
 
-export async function startWorkloadServer({ backendDelay = 20, imageDelay = 30 } = {}) {
+export async function startWorkloadServer({ workload, backendDelay = 20, imageDelay = 30 } = {}) {
+  if (workload === 'assets') {
+    const { startAssetServer } = await import('./assets.mjs');
+    return startAssetServer();
+  }
   const server = createServer(async (request, response) => {
     if (request.url === '/api/profile' && request.method === 'POST') {
       const chunks = [];
@@ -139,6 +143,12 @@ export async function startWorkloadServer({ backendDelay = 20, imageDelay = 30 }
 // One spec per workload: `count` tests that each open the fixture and do one kind of work.
 export function workloadSpec(workload, count) {
   const bodies = {
+    assets: `await expect(page.locator('pre')).toContainText('const answer = 42;');
+    expect(await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter(font => font.status === 'loaded').length === 2 &&
+        [...document.images].filter(image => image.naturalWidth > 0).length === 2;
+    })).toBe(true);`,
     noop: `expect(await page.evaluate(() => 42)).toBe(42);`,
     interaction: `await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.locator('#count')).toHaveText('1');`,
@@ -178,8 +188,14 @@ export function workloadSpec(workload, count) {
     await widget.getByRole('button', { name: 'Pay' }).click();
     await expect(widget.locator('span')).toHaveText('Paid');`,
   };
-  const visual = workload === 'screenshot' || workload === 'capture';
-  const start = visual ? '/visual' : workload === 'iframe' ? '/embed' : workload === 'media' ? '/gallery' : workload === 'graphics' ? '/graphics' : '/fixture';
+  const start = {
+    assets: '/playground',
+    screenshot: '/visual',
+    capture: '/visual',
+    iframe: '/embed',
+    media: '/gallery',
+    graphics: '/graphics',
+  }[workload] ?? '/fixture';
   return `import { test, expect } from '../adapter.mjs';
 
 test.beforeEach(async ({ page }) => {
@@ -197,6 +213,9 @@ for (let index = 0; index < ${count}; index++) {
 // The spec files of a workload. `graphics` is a mixed suite: 4 files on the graphics dashboard and
 // 4 files of plain interactions, 4 tests each, for gpu: 'auto' to tell apart.
 export function workloadFiles(workload) {
+  // Four files give each worker several chances to reuse the bundle at either matrix setting.
+  if (workload === 'assets')
+    return Object.fromEntries([1, 2, 3, 4].map(i => [`assets-${i}.spec.ts`, workloadSpec(workload, 4)]));
   if (workload !== 'graphics')
     return { [`${workload}.spec.ts`]: workloadSpec(workload, 15) };
   const files = {};

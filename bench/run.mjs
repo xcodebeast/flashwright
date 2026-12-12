@@ -38,7 +38,7 @@ const shop = app === 'shop';
 // `inventory` is an admin page of about 8,500 elements, with tests that use role, label and text locators.
 const inventory = app === 'inventory';
 const corpus = workload || shop || inventory ? undefined : await loadApplicationCorpus(applicationCorpusDirectory(app));
-const server = shop ? await startShopServer() : inventory ? await startInventoryServer() : workload ? await startWorkloadServer() : await startApplicationServer(corpus);
+const server = shop ? await startShopServer() : inventory ? await startInventoryServer() : workload ? await startWorkloadServer({ workload }) : await startApplicationServer(corpus);
 
 const projects = {};
 for (const engine of engines) {
@@ -164,8 +164,10 @@ try {
         await new Promise(resolve => setTimeout(resolve, Number(process.env.BENCH_PAUSE)));
       const r = await runOnce(engine);
       const busy = server.takeBusyTime?.();
+      const counts = server.takeCounts?.();
+      const traffic = counts ? `  html=${counts.html} api=${counts.api} assets=${counts.assets} asset-bytes=${counts.assetBytes} total-bytes=${counts.bytes}` : '';
       results[engine].push({ ...r, busy });
-      console.log(`${app} w${workers} #${i} ${engine.padEnd(28)} ${r.elapsed.toFixed(0).padStart(6)} ms  exit=${r.code} pass=${r.expected} fail=${r.unexpected}${r.cpu !== undefined ? `  cpu=${r.cpu.toFixed(0)}ms` : ''}${busy !== undefined ? `  api-busy=${busy.toFixed(0)}ms` : ''}`);
+      console.log(`${app} w${workers} #${i} ${engine.padEnd(28)} ${r.elapsed.toFixed(0).padStart(6)} ms  exit=${r.code} pass=${r.expected} fail=${r.unexpected}${r.cpu !== undefined ? `  cpu=${r.cpu.toFixed(0)}ms` : ''}${busy !== undefined ? `  api-busy=${busy.toFixed(0)}ms` : ''}${traffic}`);
     }
   }
 } finally { await server.close(); }

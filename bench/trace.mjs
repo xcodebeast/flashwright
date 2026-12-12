@@ -11,7 +11,7 @@ mkdirSync(join(project, 'tests'), { recursive: true });
 writeFileSync(join(project, 'package.json'), JSON.stringify({ type: 'module' }));
 writeFileSync(join(project, 'adapter.mjs'), `export { test, expect, defineConfig } from ${JSON.stringify(resolve('packages/playwright-test/index.mjs'))};\n`);
 writeFileSync(join(project, 'tests', `${workload}.spec.ts`), workloadSpec(workload, 15));
-const server = await startWorkloadServer();
+const server = await startWorkloadServer({ workload });
 writeFileSync(join(project, 'runner.config.mjs'), `import { defineConfig } from './adapter.mjs'; export default defineConfig(${JSON.stringify({ testDir: './tests', workers: 1, use: { baseURL: server.url } })});\n`);
 const log = join(project, 'protocol.log');
 // The fixture server lives in this process, so the runner must not block the event loop.

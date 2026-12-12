@@ -20,6 +20,15 @@ node bench/matrix.mjs 15                     # every scenario with 1 and 4 worke
 
 Scenarios: `todomvc` and `svgomg` (Playwright's example suites, in `apps/`), `shop` (a single-page app with a sign-in setup project and 40 ms API latency), `inventory` (an admin page of about 8,500 elements whose 19 tests find elements by role, label and text) and `workload:<name>` (15 tests that each exercise one thing; see `workloads/server.mjs`; `workload:graphics` is 4 files on a page with a WebGL chart and blurred, animated cards and 4 files of plain clicks, 4 tests each, for the `gpu` option).
 
+`workload:assets` runs a TypeScript playground in 4 files of 4 tests each. The server minifies and gzips the installed TypeScript compiler before the runs start (about 1 MB compressed). Each test compiles an example from the API and checks that both fonts and images loaded. The compiler, stylesheet, two fonts and two images have immutable URLs. The HTML and API use `no-store`.
+
+```bash
+node bench/run.mjs workload:assets 1 15 stock,fork
+node bench/matrix.mjs 15 1,4 workload:assets
+```
+
+Each `run.mjs` result line reports server requests for HTML, API and assets, plus asset and total response body bytes after compression, excluding headers. Expect 16 HTML and 16 API requests per full run, with 96 asset requests for cold caches or 6 per worker with full reuse. The default matrix stays unchanged.
+
 An engine can carry environment variables and options: `fork:USE_failFastWhenIdle=false` sets a test option, `fork:CONFIG_testOrder="file"` a config property, `fork:NAME=value` anything else (values cannot contain commas). `BENCH_ARGS` adds arguments to the test command, for example a single test file. `BASE_DIR=<checkout>` adds the engine `base`, the fork as built in another checkout, to compare two builds: `git worktree add workbench/fork-base <commit>`, copy `node_modules` into it, `npm run build` there, then `BASE_DIR=workbench/fork-base node bench/run.mjs todomvc 1 9 base,fork`. A summary line ends with `FAILED <n>/<runs> runs` when tests failed: such timings are not comparable.
 
 The warm session is off unless an engine turns it on (`fork:FLASHWRIGHT_SESSION=1`): it keeps working after a run, which would slow down the next engine's run. `BENCH_PAUSE=<ms>` waits before each run, untimed, like an agent editing between runs. Measure the warm session with it, since its next runner gets ready after the previous run: `BENCH_PAUSE=1500 BENCH_ARGS=tests/adding-todos/should-add-single-todo.spec.ts node bench/run.mjs todomvc 1 15 stock,fork,fork:FLASHWRIGHT_SESSION=1`.
