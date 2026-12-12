@@ -1314,6 +1314,7 @@ export type BrowserNewContextForRecycleParams = {
     credentials?: SetVirtualCredential[],
   },
   slot?: string,
+  httpCacheOwner?: number,
 };
 export type BrowserNewContextForRecycleOptions = {
   noDefaultViewport?: boolean,
@@ -1396,6 +1397,7 @@ export type BrowserNewContextForRecycleOptions = {
     credentials?: SetVirtualCredential[],
   },
   slot?: string,
+  httpCacheOwner?: number,
 };
 export type BrowserNewContextForRecycleResult = {
   context: BrowserContextChannel,

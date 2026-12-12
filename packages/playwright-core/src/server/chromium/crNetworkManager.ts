@@ -200,7 +200,7 @@ export class CRNetworkManager {
     await info.session.send('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._extraHTTPHeaders, false /* lowerCase */) });
   }
 
-  async clearCache() {
+  async clearCache(reuseHttpCache = false) {
     await this._forEachSession(async info => {
       // Sending 'Network.setCacheDisabled' with 'cacheDisabled = true' will clear the MemoryCache.
       // Flashwright: a session runs its commands in order, so each is sent without waiting for the
@@ -208,7 +208,8 @@ export class CRNetworkManager {
       const commands = [info.session.send('Network.setCacheDisabled', { cacheDisabled: true })];
       if (!this._protocolRequestInterceptionEnabled)
         commands.push(info.session.send('Network.setCacheDisabled', { cacheDisabled: false }));
-      if (!info.workerFrame)
+      // Flashwright: keep only the browser HTTP cache when requested. Always purge renderer memory.
+      if (!info.workerFrame && !reuseHttpCache)
         commands.push(info.session.send('Network.clearBrowserCache'));
       await Promise.all(commands);
     });

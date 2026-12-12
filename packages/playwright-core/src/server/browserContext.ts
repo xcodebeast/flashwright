@@ -151,7 +151,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   private _firstNavigation: { url: string, first: boolean } | undefined;
   private _calledBeforeFirstNavigation = false;
   // Flashwright: the options a recycled or reused context was created with (see Browser.newContextForReuse).
-  reuseParams: channels.BrowserNewContextForReuseParams | undefined;
+  reuseParams: channels.BrowserNewContextForRecycleParams | undefined;
   // Flashwright: the slot whose recycled context this is (see Browser.newContextForReuse).
   reuseSlot = '';
   // Flashwright: the async context that created the context, or took it for reuse, where clients
@@ -454,6 +454,13 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     this._pendingRecycle = undefined;
     if (!await (pending ?? this._recycle(nullProgress)))
       return;
+    // Flashwright: worker indices start over in the next run. Hand over a cold HTTP cache,
+    // even when the next worker happens to have the same index and options.
+    if (params.httpCacheOwner !== undefined) {
+      if (!this._heldPage)
+        return;
+      await this.doClearCacheThrough(this._heldPage);
+    }
     const rest = { ...params };
     delete rest.storageState;
     if (!isPlainJSON(rest))
@@ -653,7 +660,8 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       done,
       // A service worker survives the clearing of its origin's data while a page it controls is open.
       closed.then(() => this.doClearSiteData(page, origins)),
-      this.doClearCacheThrough(page),
+      // Flashwright: only ordinary recycling can keep the HTTP cache. Discarded preloads still clear it.
+      this.doClearCacheThrough(page, this.reuseParams?.httpCacheOwner !== undefined),
     ]));
     this._browser.didClosePreviousPages();
     return true;
@@ -842,7 +850,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   // Clears the caches as clearCache() does, through one page while the others may be closing.
-  protected async doClearCacheThrough(page: Page): Promise<void> {
+  protected async doClearCacheThrough(page: Page, reuseHttpCache = false): Promise<void> {
     await this.clearCache();
   }
 

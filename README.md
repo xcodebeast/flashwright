@@ -123,6 +123,8 @@ The API is compatible, but some defaults change what tests can observe:
 - **Background processes:** the [warm session](#warm-session) keeps processes and browsers running after a local test command exits. Set `FLASHWRIGHT_SESSION=0` to turn it off.
 - **Screenshots:** PNGs contain identical pixels but are 1.6–1.9× larger. `toHaveScreenshot()` baselines are unchanged.
 
+You can also opt into [HTTP cache reuse](docs/configuration.md#http-cache-reuse) with `use: { reuseHttpCache: true }`. It defaults to `false`. Chromium can reuse **personalized pages and API responses** across tests in the same worker, even after cookies are cleared. A cached CORS preflight can also skip an `OPTIONS` request. Leave reuse off for tests that switch users or check CORS.
+
 Flashwright uses Playwright's own browser builds.
 
 ## Compatibility

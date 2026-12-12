@@ -359,6 +359,8 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
   isMobile: [({ contextOptions }, use) => use(contextOptions.isMobile ?? false), { option: true, box: true }],
   javaScriptEnabled: [({ contextOptions }, use) => use(contextOptions.javaScriptEnabled ?? true), { option: true, box: true }],
   waitForAnimations: [({ contextOptions }, use) => use(contextOptions.waitForAnimations ?? false), { option: true, box: true }],
+  // Flashwright: only the runner's recycled Chromium context can retain its HTTP cache.
+  reuseHttpCache: [false, { option: true, box: true }],
   instantAnimations: [({ contextOptions }, use) => use(contextOptions.instantAnimations ?? false), { option: true, box: true }],
   failFastWhenIdle: [({ contextOptions }, use) => use(contextOptions.failFastWhenIdle ?? true), { option: true, box: true }],
   blockResources: [({ contextOptions }, use) => use(contextOptions.blockResources), { option: true, box: true }],
@@ -577,7 +579,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     await use(browserName === 'chromium' && !explicitReuse && !debugging && !connectOptions && isolation === 'recycled' && kRecyclingVideoModes.has(normalizeVideoMode(video)));
   }, { scope: 'worker', box: true }],
 
-  context: async ({ browser, video, trace, preloadPages, _reuseContext, _recycleContext, _reuseTab, _contextFactory }, use, testInfoPublic) => {
+  context: async ({ browser, video, trace, preloadPages, reuseHttpCache, _reuseContext, _recycleContext, _reuseTab, _contextFactory }, use, testInfoPublic) => {
     const browserImpl = browser as BrowserImpl;
     const testInfo = testInfoPublic as TestInfoImpl;
     const show = typeof video === 'string' ? undefined : video.show;
@@ -610,7 +612,12 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     // calls are logged, traced and reported like a fresh context.
     throwIfInAllHook(testInfo);
     const slot = laneSlot();
-    const context = await browser.newContext({ [kRecycleContext]: slot || true, ...(captureVideo ? videoRecordingOptions(video) : {}) } as BrowserContextOptions) as BrowserContextImpl;
+    // Flashwright: workerIndex changes when a worker is replaced, even if it keeps the same slot.
+    const context = await browser.newContext({
+      [kRecycleContext]: slot || true,
+      httpCacheOwner: reuseHttpCache === true ? testInfo.workerIndex : undefined,
+      ...(captureVideo ? videoRecordingOptions(video) : {}),
+    } as BrowserContextOptions) as BrowserContextImpl;
     rememberRecycledContext(browser);
     // Flashwright: see gpu: 'auto'.
     await settleGpuBeforeTest();

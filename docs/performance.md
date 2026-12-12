@@ -35,6 +35,7 @@ These need an explicit setting. The [configuration table](configuration.md#speed
 | Setting | What it changes | Main tradeoff or restriction |
 | --- | --- | --- |
 | `workersPerProcess` | Share Node.js, loaded code and a browser between workers, with separate contexts | Workers share process globals and the impact of a crash or browser shutdown |
+| [`reuseHttpCache`](configuration.md#http-cache-reuse) | Keep Chromium's HTTP cache between tests in a recycled context | Cacheable personalized responses can carry over after cookies are cleared |
 | `preloadPages` | Load the next test's page while the current test runs | Limited to low worker counts; the page can load before the next test changes server state |
 | `instantAnimations` | Run CSS transitions, CSS animations and Web Animations 1000× faster | Chromium only; changes the timing of the app's animations |
 | `blockResources` | Skip selected resource types, such as images, fonts and media | Tests no longer exercise those resources |
@@ -46,7 +47,7 @@ The changes focus on browser reuse, waiting, startup and work repeated on every 
 
 ### Warm browsers, fresh contexts
 
-Compiling the application's JavaScript in a new renderer dominates many suites. Flashwright keeps one browser context per worker and gives each test a brand-new tab in it, then resets everything a test can change: options, permissions, cookies, every visited origin's storage (local, session, IndexedDB, Cache Storage, service workers), caches, routes, init scripts, bindings, downloads and clock, and re-applies `storageState`. The previous test's pages are stopped before anything is cleared, so a late script cannot leak state into the next test. See `tests/page/recycle-isolation.spec.ts`.
+Compiling the application's JavaScript in a new renderer dominates many suites. Flashwright keeps one browser context per worker and gives each test a brand-new tab in it, then resets everything a test can change: options, permissions, cookies, every visited origin's storage (local, session, IndexedDB, Cache Storage, service workers), HTTP cache (unless `reuseHttpCache` is on), routes, init scripts, bindings, downloads and clock, and re-applies `storageState`. The previous test's pages are stopped before anything is cleared, so a late script cannot leak state into the next test. See `tests/page/recycle-isolation.spec.ts`.
 
 ### Waits that react to the page
 

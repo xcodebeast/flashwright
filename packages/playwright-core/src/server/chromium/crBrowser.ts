@@ -716,9 +716,9 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
     return this.serviceWorkers().length > 0;
   }
 
-  protected override async doClearCacheThrough(page: Page): Promise<void> {
-    // The previous pages of a recycled context are closing: clearCache() would reach them too.
-    await (page.delegate as CRPage)._networkManager.clearCache();
+  protected override async doClearCacheThrough(page: Page, reuseHttpCache = false): Promise<void> {
+    // Flashwright: clear through the new tab only, since the previous pages are closing.
+    await (page.delegate as CRPage)._networkManager.clearCache(reuseHttpCache);
   }
 
   protected override async doClearSiteData(page: Page, origins: string[]): Promise<void> {

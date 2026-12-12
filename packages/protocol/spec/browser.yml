@@ -147,6 +147,9 @@ Browser:
         # Flashwright: the workers of a test runner's process share its browser, each with a slot
         # of its own for its recycled context.
         slot: string?
+        # Flashwright: part of the context reuse hash. A replacement worker can take the same
+        # slot, but must never inherit the previous worker's HTTP cache.
+        httpCacheOwner: int?
       returns:
         context: BrowserContext
 

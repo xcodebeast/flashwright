@@ -712,6 +712,7 @@ scheme.BrowserNewContextForRecycleParams = tObject({
     credentials: tOptional(tArray(tType('SetVirtualCredential'))),
   })),
   slot: tOptional(tString),
+  httpCacheOwner: tOptional(tInt),
 });
 scheme.BrowserNewContextForRecycleResult = tObject({
   context: tChannel(['BrowserContext']),

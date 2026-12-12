@@ -313,6 +313,8 @@ export interface PlaywrightTestOptions {
   isMobile: boolean;
   javaScriptEnabled: boolean;
   waitForAnimations: boolean;
+  // Flashwright: only applies to the test runner's recycled contexts.
+  reuseHttpCache: boolean;
   instantAnimations: boolean;
   failFastWhenIdle: boolean;
   blockResources: Array<'image' | 'media' | 'font' | 'stylesheet' | 'script'> | undefined;

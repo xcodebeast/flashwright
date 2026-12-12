@@ -8053,6 +8053,24 @@ export interface PlaywrightTestOptions {
    *
    */
   waitForAnimations: boolean;
+  // Flashwright: only applies to the test runner's recycled contexts.
+  /**
+   * Keep Chromium's HTTP cache between tests that use the same recycled context in one worker. Defaults to `false`. Has
+   * no effect with strict isolation, fresh contexts, Firefox or WebKit. Each worker and each run starts cold.
+   *
+   * This can save repeated downloads of scripts, stylesheets, fonts and images. It also applies to cacheable HTML and
+   * API responses. A later test can see an earlier user's data even after cookies and storage have been cleared.
+   * Chromium also keeps CORS preflight results, so a later request can skip its `OPTIONS` request. Leave this off when
+   * switching users, changing server content or checking which requests reach the server.
+   *
+   * **Usage**
+   *
+   * ```js
+   * test.use({ reuseHttpCache: true });
+   * ```
+   *
+   */
+  reuseHttpCache: boolean;
   /**
    * Whether CSS transitions, CSS animations and Web Animations of the context's pages run a thousand times faster,
    * delays included, so that they end within a frame and fire their end events right away. A test then spends no time

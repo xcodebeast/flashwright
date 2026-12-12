@@ -28,6 +28,7 @@ test.use({
 | `waitForAnimations` | `false` | `true` makes pointer actions wait for the element to stop moving, like Playwright, for apps that ignore input while they animate or that scroll smoothly after a click. Electron windows keep Playwright's wait. |
 | `failFastWhenIdle` | `true` | An assertion that hasn't passed fails once nothing can change the page before its timeout: no timer due, no request, socket, navigation, animation or worker, and no other call on the page. A test that changes the page from a timer in its own code while an assertion waits sets `false` (8 of Playwright's 2610 page tests do). |
 | `isolation` | `'recycled'` | Each worker keeps one browser context and gives every test a new tab in it, reset between tests (on Firefox and WebKit, the same tab). `'strict'` gives every test a new context, like Playwright: slower, but nothing a reset could miss carries over. |
+| [`reuseHttpCache`](#http-cache-reuse) | `false` | Keep Chromium's HTTP cache between tests in the same recycled context. A cached response can contain the previous user's data. |
 | `testOrder` | `'longest-first'` | With several workers, the tests that took longest last time start first. `'file'` keeps Playwright's order. |
 | `workersPerProcess` | `1` | Workers that share one worker process (`--workers-per-process`). Each worker runs one test at a time; the workers of a process share Node.js, the code it loaded and the browser, where each worker's tests get contexts of their own. With 4 workers on TodoMVC, `2` takes a run from 795 to 590 MB and `4` to 493 MB, and makes it 1.08× and 1.12× faster. Each worker keeps its own `process.env`; tests that run at the same time in one process share global variables, the process and the browser: a crash, `process.exit()` or `browser.close()` ends them all. |
 | `instantAnimations` | `false` | The page's CSS transitions, CSS animations and Web Animations run 1000× faster, so fades and slides end at once (Chromium). On a page with a fading dialog: 2.3× faster than without. |
@@ -38,6 +39,22 @@ test.use({
 | `preloadPages` | `false` | While a test runs, the next test's page loads in a second context, and that test's first `goto` returns at once. Until then the test sees a blank tab; any other call first, or another URL, gets a reset tab as without the option. Takes effect with one worker, or workers fewer than half the CPU cores. With one worker: TodoMVC 1.26×, a suite waiting on its API 1.40× faster. Not for tests that change the server from Node before their `goto` (the page loaded before that change) or watch the requests it receives (the next test's page loads meanwhile). |
 
 Playwright's own options combine with these: `javaScriptEnabled: false`, `serviceWorkers: 'block'`, `bypassCSP`.
+
+## HTTP cache reuse
+
+If every test downloads the same app bundle, enable this for a file or group that can safely use cached responses.
+
+```ts
+test.use({ reuseHttpCache: true });
+```
+
+You can also set `use: { reuseHttpCache: true }` in a project. Each worker starts cold, including replacement workers and the first worker of a new warm-session run. Tests can reuse responses only while they share the same recycled Chromium context. Changing the option starts a new context. With `preloadPages`, the two contexts have separate caches. Strict isolation, fresh contexts, explicit Playwright context reuse, Firefox and WebKit ignore the option.
+
+**Leave it off for tests that switch users.** Chromium can cache HTML and API responses as well as scripts, stylesheets, fonts and images. For example, if `/api/me` returns `Cache-Control: private, max-age=300`, a signed-out test can read the previous user's profile for five minutes. Cookies, local storage, Cache Storage and service workers still reset. The browser treats the HTTP cache as private to the context, which these tests share.
+
+Chromium follows its usual caching rules, including `no-store`, revalidation and `Vary`. A cache hit can hide server changes, work offline or skip a server request. Network events, timings, transfer sizes, traces and HAR recordings can differ. Keep the default for tests that rely on fresh content or count requests. Routing and HAR replay still disable HTTP caching while interception is active.
+
+Chromium also keeps CORS preflight results. A later cross-origin request can skip its `OPTIONS` request while an earlier permission is valid, even when the response uses `Cache-Control: no-store`. Leave reuse off for tests of CORS policies or preflight requests.
 
 ## Web security
 

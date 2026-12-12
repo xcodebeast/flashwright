@@ -97,6 +97,40 @@ test('the next run takes over the browser, reset', async ({ runInlineTest }) => 
   }
 });
 
+// Flashwright: the same worker index in another run must start with a cold HTTP cache.
+test('should clear the HTTP cache before handing the browser to another run', async ({ runInlineTest, server }) => {
+  let requests = 0;
+  server.setRoute('/asset.js', (req, res) => {
+    res.writeHead(200, { 'Cache-Control': 'max-age=3600', 'Content-Type': 'application/javascript' });
+    res.end('document.title = "' + ++requests + '"');
+  });
+  const browsers: string[] = [];
+  for (const run of [1, 2]) {
+    const result = await runInlineTest({
+      'a.spec.ts': `
+        import { test, expect } from '@playwright/test';
+        test.use({ reuseHttpCache: true });
+        for (const name of ['first', 'second']) {
+          test(name, async ({ page, browser }) => {
+            const cdp = await browser.newBrowserCDPSession();
+            const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+            console.log('%%browser ' + processInfo.find(p => p.type === 'browser').id);
+            await page.goto('${server.EMPTY_PAGE}');
+            await page.addScriptTag({ url: '/asset.js' });
+            await expect(page).toHaveTitle('${run}');
+          });
+        }
+      `,
+    }, { workers: 1 }, env());
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(2);
+    browsers.push(...result.outputLines.filter(line => line.startsWith('browser ')));
+  }
+  expect(requests).toBe(2);
+  expect(browsers).toHaveLength(4);
+  expect(new Set(browsers).size).toBe(1);
+});
+
 test('the next run takes over a browser that the workers of a process share', async ({ runInlineTest }) => {
   const server = await startServer();
   try {
