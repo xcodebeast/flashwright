@@ -271,12 +271,15 @@ export class TerminalReporter implements ReporterV2 {
     return fileDurations.filter(([, duration]) => duration > threshold).slice(0, count);
   }
 
-  protected generateSummaryMessage({ didNotRun, skipped, expected, interrupted, unexpected, flaky, fatalErrors }: TestSummary) {
+  protected generateSummaryMessage({ didNotRun, skipped, expected, interrupted, unexpected, flaky, fatalErrors }: TestSummary, omitFailedTitles = false) {
     const tokens: string[] = [];
     if (unexpected.length) {
       tokens.push(this.screen.colors.red(`  ${unexpected.length} failed`));
-      for (const test of unexpected)
-        tokens.push(this.screen.colors.red(this.formatTestHeader(test, { indent: '    ' })));
+      // Flashwright: the agent reporter already listed every member under its shared error.
+      if (!omitFailedTitles) {
+        for (const test of unexpected)
+          tokens.push(this.screen.colors.red(this.formatTestHeader(test, { indent: '    ' })));
+      }
     }
     if (interrupted.length) {
       tokens.push(this.screen.colors.yellow(`  ${interrupted.length} interrupted`));
@@ -384,8 +387,10 @@ export class TerminalReporter implements ReporterV2 {
     return formatTestHeader(this.screen, this.config, test, { ...options, includeTestId: this._options.includeTestId, omitTags: this._options.omitTags });
   }
 
-  formatFailure(test: TestCase, index?: number): string {
-    return formatFailure(this.screen, this.config, test, index, this._options);
+  // Flashwright: let the agent reporter print just the unshared part of an error,
+  // keeping the usual test header, retry and attachment formatting.
+  formatFailure(test: TestCase, index?: number, individualError?: string): string {
+    return formatFailure(this.screen, this.config, test, index, this._options, individualError);
   }
 
   formatError(error: TestError): ErrorDetails {
@@ -413,13 +418,15 @@ function formatResultErrors(screen: Screen, test: TestCase, result: TestResult):
   return lines.join('\n');
 }
 
-export function formatFailure(screen: Screen, config: FullConfig, test: TestCase, index?: number, options?: TerminalReporterOptions): string {
+export function formatFailure(screen: Screen, config: FullConfig, test: TestCase, index?: number, options?: TerminalReporterOptions, individualError?: string): string {
   const lines: string[] = [];
   let printedHeader = false;
   const results = options?.lastResult ? test.results.slice(-1) : test.results;
   for (const result of results) {
     const resultLines: string[] = [];
-    const errors = formatResultFailure(screen, test, result, '    ');
+    // Flashwright: grouped failures have already been formatted. An empty
+    // remainder still needs the test header, retry and attachments.
+    const errors = individualError === undefined ? formatResultFailure(screen, test, result, '    ') : [{ message: individualError }];
     if (!errors.length)
       continue;
     if (!printedHeader) {
@@ -431,7 +438,8 @@ export function formatFailure(screen: Screen, config: FullConfig, test: TestCase
       resultLines.push('');
       resultLines.push(screen.colors.gray(separator(screen, `    Retry #${result.retry}`)));
     }
-    resultLines.push(...errors.map(error => '\n' + error.message));
+    if (individualError !== '')
+      resultLines.push(...errors.map(error => '\n' + error.message));
     const attachmentGroups = groupAttachments(result.attachments);
     for (let i = 0; i < attachmentGroups.length; ++i) {
       const attachment = attachmentGroups[i];

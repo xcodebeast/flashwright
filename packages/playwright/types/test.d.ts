@@ -1171,11 +1171,12 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    *
    * In agent mode:
    * - The `list`, `line` and `dot` reporters, including the default one, are replaced with the `agent` reporter. It
-   *   prints nothing for passing tests and no console output from them, prints each failure once with its error,
-   *   attachments and output, and ends with the counts and the command that reruns the failures. A `--reporter`
-   *   option on the command line is left as it is.
-   * - The `agent` reporter also writes `summary.json` to the output directory of the first project: the outcome, the
-   *   counts, and for each failure its title, location, error and attachment paths.
+   *   hides passing tests and their console output. When tests fail with the same error at the same source location,
+   *   it prints the shared diagnostic once and lists each affected test with its location, attachments and output. It
+   *   ends with counts and a rerun command. A `--reporter` option on the command line is left as it is.
+   * - The `agent` reporter also writes `summary.json` to the first project's output directory. It includes the
+   *   outcome, counts and each failure's title, location, errors and attachment paths. When failures are grouped,
+   *   each entry in `failureGroups` has a `failureIndices` array of zero-based indices into `failures`.
    * - The HTML report is never opened or served.
    *
    * Exit codes are the same as without agent mode.

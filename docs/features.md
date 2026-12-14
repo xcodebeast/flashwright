@@ -10,7 +10,7 @@ Each item links to the instructions, examples and limitations for that feature.
 - **[Use a local or custom voice](videos.md#choose-a-voice).** Use your system's voice, install Kokoro, or supply a voice function. Generated speech is cached between runs.
 - **[Get useful locator failures](agents.md#locator-diagnostics).** See which part of a locator stopped matching, whether a hidden element matches, and similar elements as locators to copy.
 - **[Check the setup with doctor](agents.md#check-the-project-setup).** Check Node, duplicate installations, configs, test discovery, browsers, libraries and display availability. `--json` exposes the checks to scripts.
-- **[Keep agent output small](agents.md#agent-mode).** Automatically detect supported coding agents, suppress passing-test noise and print each failure once with a rerun command.
+- **[Keep agent output small](agents.md#agent-mode).** Agent mode hides passing tests, prints shared errors once and lists every affected test with its location.
 - **[Read a structured test summary](agents.md#structured-test-summary).** Get outcomes, counts, failure locations, errors, attachment paths and rerun commands in `test-results/summary.json`.
 - **[Run affected tests when you save](agents.md#watch-mode).** Use `--watch` directly in the terminal, including tests affected by changes to imports, and change filters or rerun failures interactively.
 - **[Reuse Chromium's HTTP cache](configuration.md#http-cache-reuse).** Set `use: { reuseHttpCache: true }` to avoid downloading the same app bundle in every test. Keep it off when switching users because cached pages and API responses can contain personal data.

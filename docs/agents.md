@@ -14,13 +14,19 @@ Short test runs matter when an agent checks its work after every edit. Flashwrig
 
 ## Agent mode
 
-When Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI or a tool that sets `AI_AGENT` runs the tests, an `agent` reporter replaces `list`, `line` and `dot`. It prints nothing for passing tests or their console output, prints each failure once (its last attempt, with the test's output), and ends with the counts and `npx playwright test --last-failed`. No colors, no rules of dashes, and the HTML report is never opened or served. 201 tests with one failure print 26 lines (888 bytes) instead of 425 (17.5 KB).
+When Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI or a tool that sets `AI_AGENT` runs the tests, an `agent` reporter replaces `list`, `line` and `dot`. It prints nothing for passing tests or their console output, reports the last attempt of each failed test with its output, and ends with the counts and `npx playwright test --last-failed`. No colors, no rules of dashes, and the HTML report is never opened or served. 201 tests with one failure print 26 lines (888 bytes) instead of 425 (17.5 KB).
+
+If a shared login helper fails 40 tests the same way, the agent reporter prints the error once and lists all 40 tests with their locations. Each keeps its own caller frames, output and attachments. The live failure lines still appear as tests finish.
+
+Grouping requires a single error with the same status, full message, source location and chain of causes. Colors and line endings can differ. A different URL, status code, timeout or call log keeps failures separate. Tests with multiple errors or no error location also stay separate.
 
 `agentMode: true` or `false` in the config sets it, and `FLASHWRIGHT_AGENT_MODE=1` or `0` overrides both. A `--reporter` on the command line and file reporters (`html`, `json`, `junit`, `blob`) are kept. `reporter: 'agent'` works outside agent mode too, with `outputFile` to move the JSON.
 
 ### Structured test summary
 
 It also writes `test-results/summary.json`, with an `outcome` that tells apart failed tests (`failed`), errors outside tests such as a file that does not load (`error`), `no-tests`, `timedout` and `interrupted`; the counts; and for each failure its location, error, attachment paths and the command that reruns it. Exit codes stay the same.
+
+When errors repeat, the version 1 summary also includes `failureGroups`. For example, `"failureGroups": [{ "failureIndices": [0, 2] }]` means the first and third entries in `failures` share an error. Indices start at zero. Every failure keeps its original position and details. Grouping compares the full message before the summary shortens it to 40 lines.
 
 ## Watch mode
 

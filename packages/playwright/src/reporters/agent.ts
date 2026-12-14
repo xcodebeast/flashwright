@@ -21,7 +21,8 @@ import { msToString } from '@isomorphic/formatUtils';
 import { stripAnsiEscapes } from '@isomorphic/stringUtils';
 import { getPackageManagerExecCommand } from '@utils/env';
 
-import { kOutputSymbol, plainTerminalScreen, TerminalReporter } from './base';
+import { groupFailures, splitDiagnostic } from './agentFailures';
+import { kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
 
 import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
@@ -29,7 +30,7 @@ import type { CommonReporterOptions, TerminalReporterOptions, TestResultOutput }
 
 // Flashwright: the reporter that agent mode uses in place of list, line and dot. It prints what an
 // agent acts on and nothing else: no line per passing test, no console output from passing tests,
-// each failure once, then the counts and how to rerun. It also writes the outcome as JSON.
+// each shared error once, then the counts and how to rerun. It also writes the outcome as JSON.
 
 const kOutputTailLines = 20;
 const kErrorLines = 40;
@@ -52,6 +53,7 @@ export type AgentSummary = {
     attachments: { name: string, contentType: string, path: string }[];
     rerun: string;
   }[];
+  failureGroups?: { failureIndices: number[] }[];
   flaky: { title: string, project: string, location: string, errors: { message: string, location?: string }[] }[];
   errors: { message: string, location?: string }[];
   rerun?: string;
@@ -105,22 +107,35 @@ class AgentReporter extends TerminalReporter {
   override async onEnd(result: FullResult) {
     await super.onEnd(result);
     const summary = this.generateSummary();
-    // Flaky tests passed in the end: they are listed in the counts and in the summary file.
-    summary.failuresToPrint.filter(test => test.outcome() !== 'flaky').forEach((test, index) => {
-      const failure = withoutRules(this.formatFailure(test, index + 1)).trimEnd();
-      if (!failure)
+    // Flashwright: use the same suite order as failures[] in the JSON summary.
+    const groups = groupFailures(this.screen, summary.unexpected);
+    const repeated = groups.filter(group => group.failureIndices.length > 1);
+    groups.forEach(({ location, failureIndices, messages }, index) => {
+      if (!location || failureIndices.length === 1) {
+        this._printFailure(summary.unexpected[failureIndices[0]], index + 1);
         return;
+      }
+      const { common, individual } = splitDiagnostic(messages);
+      const file = relativeFilePath(this.screen, this.config, location.file);
       this.writeLine('');
-      this.writeLine(failure);
-      if (test.outcome() === 'unexpected')
-        this._printOutputTail(test.results[test.results.length - 1]);
+      this.writeLine(`  ${index + 1}) ${failureIndices.length} tests failed at ${file}:${location.line}:${location.column}`);
+      this.writeLine(withoutRules(common).trimEnd());
+      failureIndices.forEach((failureIndex, i) => this._printFailure(summary.unexpected[failureIndex], undefined, individual[i]));
     });
+    // Flaky tests passed in the end. Only interrupted tests with errors still need details.
+    let index = groups.length;
+    for (const test of summary.failuresToPrint) {
+      if (test.outcome() === 'skipped')
+        this._printFailure(test, ++index);
+    }
     this.writeLine('');
-    this.writeLine(withoutRules(this.generateSummaryMessage(summary)));
+    this.writeLine(withoutRules(this.generateSummaryMessage(summary, !!repeated.length)));
     for (const [file, duration] of this.getSlowTests())
       this.writeLine(`  Slow test file: ${file} (${msToString(duration)})`);
 
     const json = this._createSummary(result);
+    if (repeated.length)
+      json.failureGroups = repeated.map(({ failureIndices }) => ({ failureIndices }));
     if (json.rerun)
       this.writeLine(`\n  Rerun the failures: ${json.rerun}`);
     const file = this._summaryFile();
@@ -133,6 +148,16 @@ class AgentReporter extends TerminalReporter {
 
   printsToStdio() {
     return true;
+  }
+
+  private _printFailure(test: TestCase, index?: number, individualError?: string) {
+    const failure = withoutRules(this.formatFailure(test, index, individualError)).trimEnd();
+    if (!failure)
+      return;
+    this.writeLine('');
+    this.writeLine(individualError === undefined ? failure : failure.replace(/^(?=.)/gm, '  '));
+    if (test.outcome() === 'unexpected')
+      this._printOutputTail(test.results[test.results.length - 1]);
   }
 
   private _printOutputTail(result: TestResult | undefined) {
