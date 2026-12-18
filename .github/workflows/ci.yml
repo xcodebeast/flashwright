@@ -49,37 +49,45 @@ jobs:
       - name: Test runner changes
         run: npm run ttest -- flashwright-options prepared-context test-ordering session.spec code-cache.spec
 
+  # One macOS job, not two: since December 2026 a second macOS job queued at
+  # the same time often gets no runner and is cancelled after 15 minutes.
   macos:
-    name: Warm session and test runner changes (macOS)
+    name: Warm session, test runner changes and narrated video (macOS)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
+      - run: brew install ffmpeg
       - run: npm ci
       - run: npm run build
       - run: npx playwright install chromium
       - name: Test runner changes
+        id: runner
         run: npm run ttest -- flashwright-options prepared-context test-ordering session.spec code-cache.spec
+      # The video steps run even when the runner tests fail, but not when the build did.
+      - name: Video tests
+        if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
+        run: npm run ttest -- flashwright-narrated-video
+      - name: A sample to listen to
+        if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
+        run: npx playwright test --config=tests/playwright-test/assets/narrated-video-sample/playwright.config.ts --video --output=video-sample
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
+        with:
+          name: video-macos-15
+          path: video-sample/video.*
 
   video:
-    name: Narrated video with the system voice (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            ffmpeg: brew install ffmpeg
-          - os: windows-2025
-            ffmpeg: choco install ffmpeg --no-progress -y
+    name: Narrated video with the system voice (Windows)
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
-      - run: ${{ matrix.ffmpeg }}
+      - run: choco install ffmpeg --no-progress -y
       - run: npm ci
       - run: npm run build
       - run: npx playwright install chromium
@@ -91,5 +99,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: video-${{ matrix.os }}
+          name: video-windows-2025
           path: video-sample/video.*
