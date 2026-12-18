@@ -675,7 +675,9 @@ async function renderClip(plan: Plan, options: NarratedVideoOptions, ffmpeg: Ffm
     graph += `[drawn]zoompan=z='${cameraExpression(camera, c => c.zoom)}':x='(${cameraExpression(camera, c => c.left)})*iw':y='(${cameraExpression(camera, c => c.top)})*ih':d=1:s=${layout.pageWidth}x${layout.pageHeight}:fps=${kFps}[filmed];\n`;
   else
     graph += `[drawn]null[filmed];\n`;
-  graph += `[filmed]pad=${kWidth}:${kHeight}:${layout.pageX}:${layout.pageY}:color=black,format=yuv420p[base];\n`;
+  // FFmpeg 8.1.1 makes the overlay below 1 pixel taller than a padded frame, which
+  // libx264 refuses. Scaling to the size the frame already has fixes the size for the overlay.
+  graph += `[filmed]pad=${kWidth}:${kHeight}:${layout.pageX}:${layout.pageY}:color=black,format=yuv420p,scale=${kWidth}:${kHeight}[base];\n`;
   graph += `[base][${frameInput}:v]overlay=0:0[framed];\n`;
   label = 'framed';
   if (layout.bandHeight) {
