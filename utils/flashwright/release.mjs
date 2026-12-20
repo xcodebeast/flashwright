@@ -3,7 +3,7 @@
  * Publishes the next Flashwright version of the three npm packages from a clean checkout of main:
  *
  *   1. checks that main is clean and pushed, and that npm is logged in,
- *   2. picks the next version: <upstream version>-flashwright.<n + 1>, from what npm already has,
+ *   2. resumes an interrupted release or picks the next version,
  *   3. builds from scratch, packs (pack.mjs) and runs bench/consumer-test.mjs on the tarballs,
  *   4. asks for confirmation, then publishes flashwright-core, flashwright and flashwright-test in that
  *      order as `latest`: it stages each one on npm (`npm stage publish`, which npm requires of tokens
@@ -21,7 +21,9 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { integrity, packages, planRelease, verifyPublished } from './release-plan.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
@@ -35,7 +37,6 @@ const flag = name => process.argv.includes(name);
 const dryRun = flag('--dry-run');
 const ci = flag('--ci');
 const otp = argValue('--otp');
-const packages = ['flashwright-core', 'flashwright', 'flashwright-test'];
 
 const run = (command, args, options = {}) => execFileSync(command, args, { cwd: root, stdio: 'inherit', ...options });
 const read = (command, args) => execFileSync(command, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -114,25 +115,28 @@ if (ci) {
 }
 
 const upstreamVersion = JSON.parse(fs.readFileSync(path.join(root, 'packages/playwright-core/package.json'), 'utf8')).version;
-const published = name => {
-  try {
-    const versions = JSON.parse(read('npm', ['view', name, 'versions', '--json']));
-    return Array.isArray(versions) ? versions : [versions];
-  } catch {
-    return [];
-  }
+const commit = read('git', ['rev-parse', 'HEAD']);
+const remote = new Map(read('git', ['ls-remote', '--tags', 'origin', 'v' + upstreamVersion + '-flashwright.*'])
+    .split('\n').filter(Boolean).map(line => line.split('\t').reverse()));
+const tagTarget = tag => {
+  const ref = 'refs/tags/' + tag;
+  const target = remote.get(ref + '^{}') ?? remote.get(ref);
+  const local = read('git', ['tag', '--list', tag]) && read('git', ['rev-parse', ref + '^{commit}']);
+  if (local && target && local !== target)
+    fail(`Local and remote tags differ for ${tag}`);
+  if (local && !target && local !== commit)
+    fail(`Unpushed ${tag} points at another commit`);
+  return target;
 };
-const publishedVersions = Object.fromEntries(packages.map(name => [name, published(name)]));
-let version = argValue('--version');
-if (!version) {
-  const pattern = new RegExp(`^${upstreamVersion.replace(/\./g, '\\.')}-flashwright\\.(\\d+)$`);
-  const numbers = Object.values(publishedVersions).flat().map(v => pattern.exec(v)?.[1]).filter(Boolean).map(Number);
-  version = `${upstreamVersion}-flashwright.${Math.max(0, ...numbers) + 1}`;
-}
-const toPublish = packages.filter(name => !publishedVersions[name].includes(version));
-if (!toPublish.length)
-  fail(`${version} is already published for all three packages.`);
-const tag = `v${version}`;
+if (flag('--version') && !argValue('--version'))
+  fail('Expected a version after --version.');
+const { version, tag, toPublish } = planRelease({
+  upstream: upstreamVersion, commit, requested: argValue('--version'), tagTarget,
+  versions: name => {
+    const versions = JSON.parse(read('npm', ['view', name, 'versions', '--json', '--prefer-online']));
+    return Array.isArray(versions) ? versions : [versions];
+  },
+});
 console.log(`Version ${version}${user ? `, npm user ${user}` : ''}`);
 
 if (!flag('--skip-build')) {
@@ -143,7 +147,14 @@ if (!flag('--skip-build')) {
 
 step('Packing');
 run(process.execPath, [path.join(root, 'utils/flashwright/pack.mjs'), '--version', version]);
-const { tarballs } = JSON.parse(fs.readFileSync(path.join(root, 'workbench/npm/tarballs.json'), 'utf8'));
+const record = JSON.parse(fs.readFileSync(path.join(root, 'workbench/npm/tarballs.json'), 'utf8'));
+assert.equal(record.commit, commit);
+assert.equal(record.version, version);
+const { tarballs, integrities } = record;
+for (const name of packages) {
+  if (!toPublish.includes(name))
+    verifyPublished(name, JSON.parse(read('npm', ['view', name + '@' + version, '--json', '--prefer-online'])), record);
+}
 
 if (!flag('--skip-check')) {
   step('Installing the tarballs into a fresh project and running the TodoMVC suite');
@@ -154,7 +165,8 @@ if (!dryRun && !ci && !flag('--yes')) {
   if (!process.stdin.isTTY)
     fail('Pass --yes to publish without a terminal.');
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await prompt.question(`\nPublish ${toPublish.map(name => `${name}@${version}`).join(', ')} to npm as latest, then tag and push ${tag}? [y/N] `);
+  const action = toPublish.length ? `Publish ${toPublish.join(', ')} as latest and finish` : 'Finish';
+  const answer = await prompt.question(`\n${action} the release of ${tag}? [y/N] `);
   prompt.close();
   if (!/^y(es)?$/i.test(answer.trim()))
     fail('Nothing was published.');
@@ -188,6 +200,14 @@ const stageAndApprove = async name => {
   }
   if (item.status !== 'staged')
     fail(`npm did not accept ${name}@${version}: its staged version is ${item.status}. See npm stage view ${item.id}`);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flashwright-staged-'));
+  try {
+    run('npm', ['stage', 'download', item.id], { cwd: scratch });
+    const [file] = fs.readdirSync(scratch).filter(file => file.endsWith('.tgz'));
+    assert.equal(integrity(path.join(scratch, file)), integrities[name], 'Staged tarball differs from this build');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
   /** The link lasts a few minutes: when it expires, approving starts again with a new one. */
   for (let attempt = 1; ; attempt++) {
     try {
@@ -202,6 +222,7 @@ const stageAndApprove = async name => {
 /** Each package depends on the one before it at this exact version, so each is published before the next. */
 for (const name of toPublish) {
   step(`Publishing ${name}@${version}`);
+  assert.equal(integrity(tarballs[name]), integrities[name]);
   /** In CI the trusted publisher of each package allows `npm publish`: no approval. */
   if (ci)
     run('npm', ['publish', tarballs[name], '--tag', 'latest', '--access', 'public']);
@@ -210,17 +231,14 @@ for (const name of toPublish) {
 }
 
 step(`Tagging ${tag}`);
-if (!read('git', ['tag', '--list', tag]))
-  run('git', ['tag', '-a', tag, '-m', `Flashwright ${version}`]);
-run('git', ['push', 'origin', tag]);
+if (!tagTarget(tag)) {
+  if (!read('git', ['tag', '--list', tag]))
+    run('git', ['tag', '-a', tag, commit, '-m', `Flashwright ${version}`]);
+  assert.equal(read('git', ['rev-parse', tag + '^{commit}']), commit);
+  run('git', ['push', 'origin', 'refs/tags/' + tag]);
+}
 
 step(`Creating the GitHub Release of ${tag}`);
-const githubRelease = path.join(root, 'utils/flashwright/github-release.mjs');
-try {
-  run(process.execPath, [githubRelease, tag]);
-} catch {
-  /** The packages are out and the tag is pushed: this must not read as a failed release. */
-  console.error(`\nThe GitHub Release was not created. Log in with gh auth login, then run: node utils/flashwright/github-release.mjs ${tag}`);
-}
+run(process.execPath, [path.join(root, 'utils/flashwright/github-release.mjs'), tag]);
 
 console.log(`\nPublished ${version}. Check the registry install with: node bench/consumer-test.mjs --registry`);

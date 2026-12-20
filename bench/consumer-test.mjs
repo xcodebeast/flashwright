@@ -59,13 +59,15 @@ const testEntry = local.resolve('@playwright/test/package.json');
 const runnerEntry = createRequire(testEntry).resolve('playwright/package.json');
 const coreEntry = createRequire(runnerEntry).resolve('playwright-core/package.json');
 if (registry || process.argv.includes('--npm')) {
-  const { version } = metadata();
+  const { version, commit, integrities } = metadata();
   const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'));
   for (const [entry, name] of [[testEntry, 'flashwright-test'], [runnerEntry, 'flashwright'], [coreEntry, 'flashwright-core']]) {
     assert.equal(local(entry).version, version);
     assert.equal(local(entry).name, name);
+    assert.equal(local(entry).flashwrightCommit, commit);
     if (registry) {
       const installed = lock.packages[dirname(entry).slice(project.length + 1).replaceAll('\\', '/')];
+      assert.equal(installed.integrity, integrities[name]);
       assert.equal(installed.resolved, `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`);
     }
   }

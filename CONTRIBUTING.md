@@ -39,8 +39,8 @@ Write comments as JSDoc blocks on their own lines. Preserve required directives 
 Maintainers publish the next version with the Release workflow, from the Actions tab or with:
 
 ```bash
-gh workflow run release.yml                    # the next version
-gh workflow run release.yml -f version=<v>     # a given version
+gh workflow run release.yml                    # resume or publish the next version
+gh workflow run release.yml -f version=<v>     # require the expected version
 ```
 
 It runs `bun run release --ci` on `main`, which publishes with npm trusted publishing: each package's trusted publisher on npmjs.com names this repository and `release.yml` and allows `npm publish`, so no token is stored and nothing waits for approval. After publishing, the workflow installs the packages from npm and runs the TodoMVC suite.
@@ -53,5 +53,7 @@ bun run release             # asks before publishing
 ```
 
 The script picks the next version (`<Playwright version>-flashwright.<n>`), builds from scratch, packs `flashwright-core`, `flashwright` and `flashwright-test`, runs the TodoMVC suite against the packed tarballs, publishes them in dependency order and pushes a `v<version>` tag. Each package is staged on npm and then approved: npm prints a link to approve it in the browser, so run the release in a terminal. If a link expires, the script offers a new one; after a failed publish, run it again and it continues where it stopped.
+
+Retry from the same commit if publishing stops. A partial npm version takes priority over starting a new one. The release script verifies already published packages against the commit and SHA-512 digests in `workbench/npm/tarballs.json`, then publishes only missing packages. If all three already exist, it can finish the tag and GitHub Release. A retry stops on registry errors, a conflicting tag or a different build. Keep the original checkout and build inputs available until the registry check passes. The final consumer test checks the exact version, commit, URL and integrity of all three packages.
 
 By contributing, you agree that your contributions are licensed under the Apache License 2.0, like the rest of the project.

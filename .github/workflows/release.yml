@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish; empty picks the next <Playwright version>-flashwright.<n>
+        description: Version to publish; empty resumes an incomplete release or picks the next version
         required: false
         default: ''
 
@@ -63,6 +63,10 @@ jobs:
           for package in flashwright-core flashwright flashwright-test; do
             for attempt in $(seq 1 60); do
               curl -sfI "https://registry.npmjs.org/$package/-/$package-$version.tgz" > /dev/null && break
+              if [ "$attempt" = 60 ]; then
+                echo "::error::npm still unavailable for $package@$version"
+                exit 1
+              fi
               sleep 10
             done
           done

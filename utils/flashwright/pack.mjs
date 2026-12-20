@@ -17,6 +17,7 @@
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { integrity } from './release-plan.mjs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
@@ -24,6 +25,7 @@ const argValue = name => {
   const index = process.argv.indexOf(name);
   return index === -1 ? undefined : process.argv[index + 1];
 };
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const upstreamVersion = JSON.parse(fs.readFileSync(path.join(root, 'packages/playwright-core/package.json'), 'utf8')).version;
 const version = argValue('--version') ?? `${upstreamVersion}-flashwright.1`;
 const out = path.resolve(argValue('--out') ?? path.join(root, 'workbench/npm'));
@@ -83,6 +85,7 @@ for (const pkg of packages) {
   const manifestPath = path.join(unpacked, 'package.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   manifest.name = pkg.name;
+  manifest.flashwrightCommit = commit;
   manifest.version = version;
   manifest.description = `Flashwright: the fastest end-to-end testing framework, a drop-in replacement for Playwright (fork of Playwright ${upstreamVersion})`;
   manifest.repository = repository;
@@ -104,5 +107,10 @@ for (const pkg of packages) {
   if (dryRunPublish)
     execFileSync('npm', ['publish', path.join(out, tarball), '--dry-run', '--tag', 'latest'], { stdio: 'inherit' });
 }
-fs.writeFileSync(path.join(staging, 'tarballs.json'), JSON.stringify({ version, tarballs: Object.fromEntries(packages.map((pkg, i) => [pkg.name, tarballs[i]])) }, null, 2));
+const record = {
+  version, commit,
+  tarballs: Object.fromEntries(packages.map((pkg, i) => [pkg.name, tarballs[i]])),
+  integrities: Object.fromEntries(packages.map((pkg, i) => [pkg.name, integrity(tarballs[i])])),
+};
+fs.writeFileSync(path.join(staging, 'tarballs.json'), JSON.stringify(record, null, 2));
 fs.renameSync(path.join(staging, 'tarballs.json'), path.join(out, 'tarballs.json'));
