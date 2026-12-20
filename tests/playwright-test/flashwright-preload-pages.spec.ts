@@ -25,7 +25,8 @@ import { test, expect } from './playwright-test-fixtures';
 
 /**
  * The history of what tests opened first is kept in the temporary folder, under the config's path:
- * each test starts without one.
+ * each test starts without one. Flashwright: pass one worker to the CLI because the fixture
+ * overrides config.workers and preloading needs spare cores with multiple workers.
  */
 function withoutHistory() {
   const tmpdir = test.info().outputPath('tmp');
@@ -74,7 +75,7 @@ const server = `
 test('should show a preloaded page as the navigation of the next test', async ({ runInlineTest }) => {
   const result = await runInlineTest(
     {
-      'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
+      'playwright.config.ts': `export default { use: { preloadPages: true } };`,
       'server.ts': server,
       'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -141,7 +142,7 @@ test('should show a preloaded page as the navigation of the next test', async ({
       });
     `,
     },
-    {},
+    { workers: 1 },
     withoutHistory()
   );
   expect(result.exitCode).toBe(0);
@@ -150,7 +151,7 @@ test('should show a preloaded page as the navigation of the next test', async ({
 
 test('should preload what each test opened first in the previous run', async ({ runInlineTest }) => {
   const files = {
-    'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
+    'playwright.config.ts': `export default { use: { preloadPages: true } };`,
     'server.ts': server,
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -169,11 +170,11 @@ test('should preload what each test opened first in the previous run', async ({ 
   };
   /** Without a previous run, each test's page is guessed to be the one the test before it opened. */
   const env = withoutHistory();
-  const first = await runInlineTest(files, {}, env);
+  const first = await runInlineTest(files, { workers: 1 }, env);
   expect(first.exitCode).toBe(0);
   expect(first.outputLines).toEqual(['loads 2 2 1']);
   /** Then each test gets the page it opened last time. */
-  const second = await runInlineTest(files, {}, env);
+  const second = await runInlineTest(files, { workers: 1 }, env);
   expect(second.exitCode).toBe(0);
   expect(second.outputLines).toEqual(['loads 1 1 1']);
 });
@@ -181,7 +182,7 @@ test('should preload what each test opened first in the previous run', async ({ 
 test('should not preload a page that opens a popup or starts a service worker', async ({ runInlineTest }) => {
   const result = await runInlineTest(
     {
-      'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
+      'playwright.config.ts': `export default { use: { preloadPages: true } };`,
       'server.ts': server,
       'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -218,7 +219,7 @@ test('should not preload a page that opens a popup or starts a service worker', 
       });
     `,
     },
-    {},
+    { workers: 1 },
     withoutHistory()
   );
   expect(result.exitCode).toBe(0);

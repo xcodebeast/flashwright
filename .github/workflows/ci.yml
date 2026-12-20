@@ -57,10 +57,13 @@ jobs:
       - run: bun run playwright install --with-deps chromium
       - run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Page tests
+        id: page
         run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
       - name: Flashwright regression tests
+        if: ${{ !cancelled() && steps.page.outcome != 'skipped' }}
         run: node utils/flashwright/ci-tests.mjs
       - name: Permission reset on Firefox and WebKit
+        if: ${{ !cancelled() && steps.page.outcome != 'skipped' }}
         run: |
           bun run playwright install --with-deps firefox webkit
           bun run playwright test --config=tests/library/playwright.config.ts --project=firefox-page --project=webkit-page --workers=1 --test-order=file tests/page/flashwright-context-reset.spec.ts

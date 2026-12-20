@@ -106,7 +106,8 @@ test('should render on the GPU with gpu: on, and on the CPU where there is none'
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const [{ renderer }] = readLog(logFile);
-  expect(isSwiftShader(renderer)).toBe(!probedHardware(tmpdir));
+  /** Flashwright: on a machine without a GPU device Chromium skips the probe entirely. */
+  expect(isSwiftShader(renderer)).toBe(!hasHardwareGpu(tmpdir));
 });
 
 test('should render on the CPU with gpu: off', async ({ runInlineTest }) => {
@@ -132,8 +133,8 @@ test('should render on the CPU with gpu: off', async ({ runInlineTest }) => {
   expect(fs.existsSync(path.join(tmpdir, 'flashwright-gpu.json'))).toBe(false);
 });
 
-/** gpu: 'auto' is the default outside CI. */
-const autoEnv = { FLASHWRIGHT_GPU: undefined, CI: undefined };
+/** Flashwright: exercise measurement even on CPU-only hosts, where the default is off. */
+const autoEnv = { FLASHWRIGHT_GPU: 'auto', CI: undefined };
 
 test('should move the files that render the most to GPU workers with gpu: auto', async ({ runInlineTest }) => {
   test.slow();
