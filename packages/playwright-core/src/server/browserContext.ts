@@ -717,9 +717,10 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     if (this._permissions.size) {
       this._permissions.clear();
       await progress.race(this.doClearPermissions());
-      if (this._options.permissions) {
-        await progress.race(this.grantPermissions(this._options.permissions));
-      }
+    }
+    /** Flashwright: clearPermissions() empties the map but the next test still needs its configured grants. */
+    if (this._options.permissions) {
+      await progress.race(this.grantPermissions(this._options.permissions));
     }
   }
 

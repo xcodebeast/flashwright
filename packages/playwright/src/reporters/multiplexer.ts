@@ -15,10 +15,16 @@
  */
 
 import { serializeError } from '../util';
+import AgentReporter from './agent';
 
 import type { ReportConfigureParams, ReportEndParams, ReporterPreprocessParams, ReporterV2 } from './reporterV2';
 import type { FullConfig, FullResult, TestCase, TestError, TestResult, TestStep, WorkerInfo } from '../../types/testReporter';
 import type { test } from '../common';
+
+/** Flashwright: the CLI and agent summary must agree when a reporter throws during shutdown. */
+export function finalStatus(status: FullResult['status'], hasReporterErrors: boolean): FullResult['status'] {
+  return status === 'passed' && hasReporterErrors ? 'failed' : status;
+}
 
 export class Multiplexer implements ReporterV2 {
   private _reporters: ReporterV2[];
@@ -115,6 +121,12 @@ export class Multiplexer implements ReporterV2 {
   async onExit() {
     for (const reporter of this._reporters) {
       await this._wrapAsync(() => reporter.onExit?.());
+    }
+    /** Flashwright: an exit hook can still fail an otherwise passing run, regardless of reporter order. */
+    for (const reporter of this._reporters) {
+      if (reporter instanceof AgentReporter) {
+        await this._wrapAsync(() => reporter.writeSummary(finalStatus(reporter.result.status, this._hasReporterErrors)));
+      }
     }
   }
 

@@ -172,6 +172,35 @@ test('should give every test a new context with isolation: strict', async ({ run
   expect(new Set(strict.outputLines).size).toBe(2);
 });
 
+test('should announce each context once on creation, reuse and replacement', async ({ runInlineTest }) => {
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+
+      const events = [];
+      test.beforeAll(async ({ browser }) => {
+        browser.on('context', context => events.push(context));
+      });
+      test.beforeEach(async ({ context }) => {
+        expect(events).toHaveLength(1);
+        expect(events.pop()).toBe(context);
+      });
+
+      test('first context', async () => {});
+      test('same options', async () => {});
+      test.describe(() => {
+        test.use({ locale: 'fr-FR' });
+        test('different options', async () => {});
+      });
+    `,
+    },
+    { workers: 1 }
+  );
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(3);
+});
+
 test('should not reuse a Firefox tab after a test used the debugger', async ({ runInlineTest }) => {
   /** CI installs only Chromium. */
   const firefox = registry.registry.findExecutable('firefox')!.executablePath();

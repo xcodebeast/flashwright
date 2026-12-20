@@ -26,6 +26,7 @@ import { removeFolders } from '@utils/fileUtils';
 import { Dispatcher } from './dispatcher';
 import { ensureStandbys, ensureStandbysForConfig, recordWorkerCount } from './workerStandby';
 import { WebServerPlugin } from '../plugins/webServerPlugin';
+import { finalStatus } from '../reporters/multiplexer';
 import { pruneSnapshots } from './pruneSnapshots';
 import { recordSnapshotsToAccept } from './acceptSnapshots';
 import { checkNarratedVideoCanBeMade, renderNarratedVideo } from './narratedVideo';
@@ -172,14 +173,8 @@ async function finishTaskRun(testRun: TestRun, status: FullResult['status']) {
     status = modifiedResult.status;
   }
   await testRun.reporter.onExit();
-  /**
-   * A reporter may have thrown during onEnd/onExit (or earlier), which is not
-   * reflected in testRun.result() computed above. Fail the run in that case.
-   */
-  if (status === 'passed' && testRun.reporter.hasReporterErrors()) {
-    status = 'failed';
-  }
-  return status;
+  /** Flashwright: include onEnd/onExit errors in the exit code just as in the agent summary. */
+  return finalStatus(status, testRun.reporter.hasReporterErrors());
 }
 
 export function createGlobalSetupTasks(config: FullConfigInternal) {
@@ -208,24 +203,31 @@ function createProjectWebServersTask(): Task<TestRun> {
   };
 }
 
-async function startProjectWebServers(testRun: TestRun, projects: commonConfig.FullProjectInternal[]) {
+/** Flashwright: keep server captures out of the environment inherited by dependent projects. */
+async function startProjectWebServers(testRun: TestRun, projects: commonConfig.FullProjectInternal[], extraEnvByProjectId: EnvByProjectId) {
+  const starting = projects.filter(project => project.webServers.length && !testRun.projectWebServers.has(project));
+  if (!starting.length) {
+    return extraEnvByProjectId;
+  }
+  const workerEnvByProjectId = new Map(extraEnvByProjectId);
   await Promise.all(
-    projects
-      .filter(project => project.webServers.length && !testRun.projectWebServers.has(project))
-      .map(async project => {
-        const servers: WebServerPlugin[] = [];
-        testRun.projectWebServers.set(project, servers);
-        for (const options of project.webServers) {
-          if (options.port && options.url) {
-            throw new Error(`Either 'port' or 'url' should be specified in the webServer of project "${project.project.name}".`);
-          }
-          const url = options.url || (options.port ? `http://localhost:${options.port}` : undefined);
-          const server = new WebServerPlugin({ ...options, url }, options.port !== undefined);
-          await server.setup(testRun.config.config, testRun.config.configDir, testRun.reporter);
-          servers.push(server);
+    starting.map(async project => {
+      const captures: Record<string, string> = {};
+      const servers: WebServerPlugin[] = [];
+      testRun.projectWebServers.set(project, servers);
+      for (const options of project.webServers) {
+        if (options.port && options.url) {
+          throw new Error(`Either 'port' or 'url' should be specified in the webServer of project "${project.project.name}".`);
         }
-      })
+        const url = options.url || (options.port ? `http://localhost:${options.port}` : undefined);
+        const server = new WebServerPlugin({ ...options, url }, options.port !== undefined, captures);
+        await server.setup(testRun.config.config, testRun.config.configDir, testRun.reporter);
+        servers.push(server);
+      }
+      workerEnvByProjectId.set(project.id, { ...extraEnvByProjectId.get(project.id), ...captures });
+    })
   );
+  return workerEnvByProjectId;
 }
 
 /** Flashwright: a video that cannot be made is better found out before the tests run. */
@@ -603,8 +605,9 @@ function createRunTestsTask(): Task<TestRun> {
         }
 
         if (phaseTestGroups.length) {
-          await startProjectWebServers(testRun, projectsToRun);
-          await dispatcher!.run(phaseTestGroups, extraEnvByProjectId);
+          /** Flashwright: apply each project's web server captures only to its workers. */
+          const workerEnvByProjectId = await startProjectWebServers(testRun, projectsToRun, extraEnvByProjectId);
+          await dispatcher!.run(phaseTestGroups, workerEnvByProjectId);
           /** Flashwright: this process ran what the next runs will, worth keeping compiled (see codeCache.ts). */
           (globalThis as any)[Symbol.for('flashwright.codeCache')]?.ranTests();
           /**

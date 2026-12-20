@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+import fs from 'fs';
 import { test, expect } from './playwright-test-fixtures';
+import type { Files } from './playwright-test-fixtures';
 
 test('--watch runs the tests of changed files, with the title filter and projects', async ({ startCLICommand, writeFiles }) => {
   const testProcess = await startCLICommand(
@@ -73,4 +75,62 @@ test('--watch runs the tests of changed files, with the title filter and project
   expect(testProcess.output).toContain('(re-running tests)');
   expect(testProcess.output).toContain('[one] › a.test.ts:3:11 › wanted');
   expect(testProcess.output).toContain('1 passed');
+});
+
+for (const filtered of [false, true]) {
+  test(`--watch preserves exclusions on save and repeat ${filtered ? 'with' : 'without'} a file filter`, async ({
+    startCLICommand,
+    writeFiles,
+  }, testInfo) => {
+    const spec = `
+      import { test } from '@playwright/test';
+      import './helper';
+      test('ordinary', () => {});
+      test('excluded @slow', () => { throw new Error('excluded test ran'); });
+    `;
+    const testProcess = await startCLICommand(
+      {
+        'selected.test.ts': spec,
+        'helper.ts': 'export const value = 1;',
+        'unrelated.test.ts': `
+          import { test } from '@playwright/test';
+          import fs from 'fs';
+          fs.appendFileSync('loads.txt', 'x');
+          test('unrelated', () => {});
+        `,
+      },
+      'test',
+      ['--watch', '--grep-invert', '@slow', ...(filtered ? ['selected.test.ts'] : [])]
+    );
+    await testProcess.waitForOutput('Waiting for file changes.');
+    const loads = testInfo.outputPath('loads.txt');
+    const expectNoReload = () => {
+      if (filtered) {
+        expect(fs.existsSync(loads)).toBe(false);
+      } else {
+        expect(fs.readFileSync(loads, 'utf8')).toBe('x');
+      }
+    };
+    expectNoReload();
+    const changes: (Files | undefined)[] = [{ 'selected.test.ts': spec + '\n' }, { 'helper.ts': 'export const value = 2;' }, undefined];
+    for (const change of changes) {
+      testProcess.clearOutput();
+      if (change) {
+        await writeFiles(change);
+      } else {
+        testProcess.write('r');
+      }
+      await testProcess.waitForOutput('Waiting for file changes.');
+      expect(testProcess.output).toContain('ordinary');
+      expect(testProcess.output).toContain('1 passed');
+      expect(testProcess.output).not.toContain('excluded');
+      expectNoReload();
+    }
+  });
+}
+
+test('--watch rejects unsupported test lists instead of running everything', async ({ startCLICommand }) => {
+  const testProcess = await startCLICommand({}, 'test', ['--watch', '--test-list-invert=skip.txt']);
+  expect((await testProcess.exited).exitCode).toBe(1);
+  expect(testProcess.output).toContain('--test-list-invert is not supported in watch mode');
 });

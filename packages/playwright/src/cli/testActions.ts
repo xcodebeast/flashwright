@@ -72,17 +72,28 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
 
   /** Flashwright: --watch is the terminal watch mode that Playwright has behind PWTEST_WATCH. */
   if (process.env.PWTEST_WATCH || opts.watch) {
-    if (opts.onlyChanged) {
-      throw new Error(
-        `--only-changed is not supported in watch mode. If you'd like that to change, file an issue and let us know about your usecase for it.`
-      );
+    /** Flashwright: never silently expand a selection the watch server cannot express. */
+    const unsupported = {
+      '--only-changed': opts.onlyChanged,
+      '--last-failed': opts.lastFailed,
+      '--test-list': opts.testList,
+      '--test-list-invert': opts.testListInvert,
+      '--shard': opts.shard,
+      '--no-deps': opts.deps === false,
+      '--browser': opts.browser,
+      '--list': opts.list,
+    };
+    for (const [flag, enabled] of Object.entries(unsupported)) {
+      if (enabled) {
+        throw new Error(`${flag} is not supported in watch mode.`);
+      }
     }
 
-    const status = await watchMode.runWatchModeLoop(configLoader.resolveConfigLocation(opts.config), {
-      projects: opts.project,
-      files: args,
-      grep: opts.grep,
-    });
+    const status = await watchMode.runWatchModeLoop(
+      configLoader.resolveConfigLocation(opts.config),
+      { projects: options.projectFilter, locations: options.locations, grep: options.grep, grepInvert: options.grepInvert },
+      config.projects.map(project => project.project.name)
+    );
     const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
     gracefullyProcessExitDoNotHang(exitCode);
     return;

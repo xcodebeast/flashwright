@@ -652,6 +652,16 @@ export class WorkerMain extends ProcessRunner {
 
     testInfo.duration = (testInfo._timeoutManager.defaultSlot().elapsed + afterHooksSlot.elapsed) | 0;
 
+    /** Flashwright: only now are all hooks done and the outcome for this recording known. */
+    if (testInfo._narratedVideo) {
+      try {
+        await testInfo._narratedVideo.didFinishTest();
+      } catch (error) {
+        /** A video error fails the run while preserving the test's result. */
+        this.dispatchEvent('teardownErrors', { fatalErrors: [ipc.toTestInfoErrorPayload(testInfoError(error))] });
+      }
+    }
+
     this._currentTest = null;
     globals.setCurrentTestInfo(null);
     setExpectConfig({ testInfo: null, filteredStackTrace, ignoreSnapshots: false, updateSnapshots: 'default' });

@@ -27,6 +27,8 @@ export type PageTestFixtures = {
    */
   waitForAnimations: boolean;
   failFastWhenIdle: boolean;
+  /** Flashwright: configured grants must survive a test clearing its permissions. */
+  permissions: string[] | undefined;
 };
 
 export type PageWorkerFixtures = {

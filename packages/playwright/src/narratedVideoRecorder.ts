@@ -77,6 +77,8 @@ export class NarratedVideoRecorder {
   private _order = 0;
   private _finishedPages = new Set<number>();
   private _lastPaintedPage: PageImpl | undefined;
+  private _onPage = (page: PageImpl) => this._watchPage(page);
+  private _onPageClosed = (page: PageImpl) => this._pages.delete(page);
 
   constructor(testInfo: TestInfoImpl) {
     this._testInfo = testInfo;
@@ -91,7 +93,7 @@ export class NarratedVideoRecorder {
     }
     this._contexts.add(context);
     context.pages().forEach(page => this._watchPage(page));
-    context.on('page', page => this._watchPage(page as PageImpl));
+    context.on('page', this._onPage);
   }
 
   async willCloseBrowserContext(context: BrowserContextImpl) {
@@ -169,9 +171,16 @@ export class NarratedVideoRecorder {
   }
 
   async didFinishTest() {
+    /** Flashwright: a context or page created in beforeAll can outlive this attempt. */
+    for (const context of this._contexts) {
+      context.off('page', this._onPage);
+    }
     await Promise.all(this._started).catch(() => {});
     await this._takeLastFrame([...this._pages.keys()]);
     await Promise.all([...this._pages.keys()].map(page => this._stopPage(page)));
+    for (const page of this._pages.keys()) {
+      page.off('close', this._onPageClosed);
+    }
     const testInfo = this._testInfo;
     testInfo._narratedVideo = undefined;
     if (!this._frames.length) {
@@ -228,7 +237,7 @@ export class NarratedVideoRecorder {
     }
     const index = this._pageCount++;
     this._pages.set(page, index);
-    page.once('close', () => this._pages.delete(page));
+    page.once('close', this._onPageClosed);
     const start = page
       ._wrapApiCall(
         () =>

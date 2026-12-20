@@ -411,7 +411,7 @@ test('the config can turn it on and set its options', async ({ runInlineTest }) 
   expect(invalid.output).toContain('config.narratedVideo.mode must be one of "off", "on", "demo"');
 });
 
-test('only the last attempt of a test is in the video', async ({ runInlineTest }) => {
+test('an empty afterAll preserves the last attempt of a retried test in the video', async ({ runInlineTest }) => {
   const result = await runInlineTest(
     {
       'playwright.config.js': voiceConfig(),
@@ -422,6 +422,7 @@ test('only the last attempt of a test is in the video', async ({ runInlineTest }
         await narrate('Attempt ' + testInfo.retry);
         expect(testInfo.retry).toBe(1);
       });
+      test.afterAll(async () => {});
     `,
     },
     { video: true, retries: 1 }
@@ -429,6 +430,31 @@ test('only the last attempt of a test is in the video', async ({ runInlineTest }
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
   expect(cues(test.info().outputPath('test-results', 'video.vtt')).map(cue => cue.text)).toEqual(['Attempt 1']);
+});
+
+test('a failing afterAll marks the clip failed and excludes it from demos', async ({ runInlineTest }) => {
+  const files = {
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      ${passing('only')}
+      test.afterAll(async () => { throw new Error('teardown failed'); });
+    `,
+  };
+  const video = await runInlineTest(files, { 'video': true, 'no-video-voice': true }, { FLASHWRIGHT_KEEP_VIDEO_WORK: '1' });
+  expect(video.exitCode).toBe(1);
+  expect(video.failed).toBe(1);
+  expect(cues(test.info().outputPath('test-results', 'video.vtt')).map(cue => cue.text)).toEqual(['This is only.']);
+  const root = test.info().outputPath('test-results', '.video-recordings');
+  const dirs = fs.readdirSync(root);
+  expect(dirs).toHaveLength(1);
+  const recording = JSON.parse(fs.readFileSync(path.join(root, dirs[0], 'recording.json'), 'utf8'));
+  expect(recording).toMatchObject({ status: 'failed', error: expect.stringContaining('teardown failed') });
+
+  const demo = await runInlineTest(files, { 'demo': true, 'no-video-voice': true });
+  expect(demo.exitCode).toBe(1);
+  expect(demo.output).toContain('Left out of the demo because it failed: only');
+  expect(demo.output).toContain('No video: every test failed.');
+  expect(fs.existsSync(test.info().outputPath('test-results', 'video.mp4'))).toBe(false);
 });
 
 test('narrate does nothing in other runs, and the video does not change the tests', async ({ runInlineTest }) => {

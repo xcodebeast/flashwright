@@ -65,6 +65,7 @@ export type AgentSummary = {
 class AgentReporter extends TerminalReporter {
   private _outputFile: string | undefined;
   private _errors: TestError[] = [];
+  private _failureGroups: AgentSummary['failureGroups'];
 
   constructor(options?: AgentReporterOptions & CommonReporterOptions & TerminalReporterOptions) {
     /** Only the last attempt of a failed test: earlier ones usually repeat the same error. */
@@ -143,10 +144,13 @@ class AgentReporter extends TerminalReporter {
       this.writeLine(`  Slow test file: ${file} (${msToString(duration)})`);
     }
 
-    const json = this._createSummary(result);
-    if (repeated.length) {
-      json.failureGroups = repeated.map(({ failureIndices }) => ({ failureIndices }));
-    }
+    this._failureGroups = repeated.length ? repeated.map(({ failureIndices }) => ({ failureIndices })) : undefined;
+  }
+
+  /** Flashwright: the multiplexer finishes applying status overrides and reporting exit errors before writing JSON. */
+  async writeSummary(status: FullResult['status']) {
+    const json = this._createSummary({ ...this.result, status });
+    json.failureGroups = this._failureGroups;
     if (json.rerun) {
       this.writeLine(`\n  Rerun the failures: ${json.rerun}`);
     }

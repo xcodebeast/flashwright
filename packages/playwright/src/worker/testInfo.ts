@@ -41,6 +41,7 @@ import type { RunnableDescription } from './timeoutManager';
 import type { FullProject, TestInfo, TestInfoError, TestStatus, TestStepInfo, TestAnnotation } from '../../types/test';
 import type { FullConfig, Location } from '../../types/testReporter';
 import type { config as commonConfig, FullConfigInternal, test as testNs } from '../common';
+import type { NarratedVideoRecorder } from '../narratedVideoRecorder';
 import type { StackFrame } from '@utils/stackTrace';
 
 export type TestStepCategory = 'expect' | 'fixture' | 'hook' | 'pw:api' | 'test.step' | 'test.attach';
@@ -160,8 +161,8 @@ export class TestInfoImpl implements TestInfo {
   snapshotSuffix: string = '';
   readonly _usedSnapshotPaths = new Set<string>();
   readonly _snapshotsToAccept: { expected: string; actual: string }[] = [];
-  /** Flashwright: set while a run makes a video (see --video). */
-  _narratedVideo: { onStepBegin(step: TestStepInternal): void; onStepEnd(step: TestStepInternal): void } | undefined;
+  /** Flashwright: a test attempt owns one recorder across its fixture and hook scopes. */
+  _narratedVideo: NarratedVideoRecorder | undefined;
   _narratedVideoRecording: string | undefined;
   readonly outputDir: string;
   readonly snapshotDir: string;

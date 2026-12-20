@@ -16,6 +16,7 @@
 
 import * as React from 'react';
 import type * as trace from '@isomorphic/trace/trace';
+import type { TraceModel } from '@isomorphic/trace/traceModel';
 
 export type VideoThumbnail = {
   timestamp: number;
@@ -35,49 +36,86 @@ type CacheEntry = {
   url: string | undefined;
   thumbnails: VideoThumbnail[];
   listeners: Set<() => void>;
-  started: boolean;
+  controller?: AbortController;
 };
 
 const cache = new Map<string, CacheEntry>();
+const emptySource: VideoSource = { url: undefined, thumbnails: [] };
 
 const maxThumbnails = 120;
 const thumbnailsPerSecond = 2;
 
-export function useVideoSources(videos: { video: trace.VideoTraceEvent; url: string }[]): VideoSource[] {
+/**
+ * Flashwright: only committed consumers own URLs. Keep a shared video alive while either the
+ * film strip or playback needs it, even when one of them switches away first.
+ */
+export function useVideoSources(model: TraceModel | undefined): VideoSource[] {
   const [, setVersion] = React.useState(0);
-  const entries = videos.map(({ video, url }) => ensureEntry(video, url));
-  const urls = videos.map(({ url }) => url).join('\n');
+  const videos = React.useMemo(() => model?.videos.map(video => ({ video, url: model.createRelativeUrl(`file/${video.file}`) })) ?? [], [model]);
   React.useEffect(() => {
     const listener = () => setVersion(version => version + 1);
-    const subscribed = urls ? urls.split('\n').map(url => cache.get(url)!) : [];
-    for (const entry of subscribed) {
+    const subscribed = new Map<string, CacheEntry>();
+    for (const { video, url } of videos) {
+      const entry = ensureEntry(video, url);
       entry.listeners.add(listener);
+      subscribed.set(url, entry);
+    }
+    /** A shared source may have finished loading between render and subscription. */
+    if (subscribed.size) {
+      listener();
     }
     return () => {
-      for (const entry of subscribed) {
+      for (const [url, entry] of subscribed) {
         entry.listeners.delete(listener);
+        if (!entry.listeners.size) {
+          cache.delete(url);
+          disposeEntry(entry);
+        }
       }
     };
-  }, [urls]);
-  return entries;
+  }, [videos]);
+  return videos.map(({ url }) => cache.get(url) ?? emptySource);
 }
 
 function ensureEntry(video: trace.VideoTraceEvent, videoUrl: string): CacheEntry {
-  let entry = cache.get(videoUrl);
-  if (!entry) {
-    entry = { url: undefined, thumbnails: [], listeners: new Set(), started: false };
+  const entry: CacheEntry = cache.get(videoUrl) ?? { url: undefined, thumbnails: [], listeners: new Set() };
+  if (!entry.controller) {
     cache.set(videoUrl, entry);
-  }
-  if (!entry.started) {
-    entry.started = true;
-    void generateThumbnails(entry, video, videoUrl).catch(() => {});
+    entry.controller = new AbortController();
+    const { signal } = entry.controller;
+    void generateThumbnails(entry, video, videoUrl, signal).catch(() => {
+      /** Leave a failed source eligible for retry by the next subscriber. */
+      if (!signal.aborted) {
+        disposeEntry(entry);
+        for (const listener of entry.listeners) {
+          listener();
+        }
+      }
+    });
   }
   return entry;
 }
 
-async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEvent, videoUrl: string): Promise<void> {
-  const response = await fetch(videoUrl);
+function disposeEntry(entry: CacheEntry) {
+  entry.controller?.abort();
+  entry.controller = undefined;
+  if (entry.url) {
+    URL.revokeObjectURL(entry.url);
+    entry.url = undefined;
+  }
+  for (const frame of entry.thumbnails) {
+    URL.revokeObjectURL(frame.url);
+  }
+  entry.thumbnails = [];
+}
+
+async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEvent, videoUrl: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(videoUrl, { signal });
+  if (!response.ok) {
+    throw new Error('video failed to load');
+  }
   const blob = await response.blob();
+  signal.throwIfAborted();
   const objectUrl = URL.createObjectURL(blob);
   entry.url = objectUrl;
   for (const listener of entry.listeners) {
@@ -88,14 +126,10 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
   element.preload = 'auto';
   element.src = objectUrl;
   try {
-    await new Promise<void>((resolve, reject) => {
-      element.addEventListener('loadedmetadata', () => resolve(), { once: true });
-      element.addEventListener('error', () => reject(new Error('video failed to load')), { once: true });
-    });
+    await waitForMediaEvent(element, 'loadedmetadata', signal);
     let duration = element.duration;
     if (!isFinite(duration) || duration <= 0) {
-      element.currentTime = Number.MAX_SAFE_INTEGER;
-      await new Promise<void>(resolve => element.addEventListener('seeked', () => resolve(), { once: true }));
+      await seek(element, Number.MAX_SAFE_INTEGER, signal);
       duration = element.duration;
       if (!isFinite(duration) || duration <= 0) {
         return;
@@ -114,9 +148,11 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
     const step = duration / count;
     for (let i = 0; i <= count; ++i) {
       const time = Math.min(i * step, Math.max(0, duration - 0.001));
-      await seek(element, time);
+      await seek(element, time, signal);
       context.drawImage(element, 0, 0, width, height);
       const frame = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+      /** Canvas encoding cannot be cancelled, and may finish after cleanup. */
+      signal.throwIfAborted();
       if (!frame) {
         continue;
       }
@@ -137,12 +173,26 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
   }
 }
 
-async function seek(element: HTMLVideoElement, time: number): Promise<void> {
+async function seek(element: HTMLVideoElement, time: number, signal: AbortSignal): Promise<void> {
   if (Math.abs(element.currentTime - time) < 0.001 && element.readyState >= 2) {
     return;
   }
-  await new Promise<void>(resolve => {
-    element.addEventListener('seeked', () => resolve(), { once: true });
-    element.currentTime = time;
-  });
+  element.currentTime = time;
+  await waitForMediaEvent(element, 'seeked', signal);
+}
+
+/** An aborted seek may never dispatch another media event. */
+async function waitForMediaEvent(element: HTMLVideoElement, event: 'loadedmetadata' | 'seeked', signal: AbortSignal) {
+  signal.throwIfAborted();
+  const listeners = new AbortController();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const options = { signal: listeners.signal };
+      element.addEventListener(event, () => resolve(), options);
+      element.addEventListener('error', () => reject(new Error('video failed to load')), options);
+      signal.addEventListener('abort', () => reject(signal.reason), options);
+    });
+  } finally {
+    listeners.abort();
+  }
 }

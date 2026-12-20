@@ -181,6 +181,34 @@ test('the summary says when no tests ran or an error happened outside tests', as
   expect(summary.errors[0].message).toContain('broken file');
 });
 
+for (const agentFirst of [true, false]) {
+  test(`summary.json reflects a status override ${agentFirst ? 'after' : 'before'} the agent reporter`, async ({ runInlineTest }) => {
+    const reporter = [['agent'], ['./gate.js']];
+    const result = await runInlineTest({
+      'playwright.config.js': `module.exports = { reporter: ${JSON.stringify(agentFirst ? reporter : reporter.reverse())} };`,
+      'gate.js': `module.exports = class { onEnd() { return { status: 'failed' }; } };`,
+      'a.spec.ts': `import { test } from '@playwright/test'; test('passes', () => {});`,
+    });
+    expect(result.exitCode).toBe(1);
+    expect(readSummary()).toMatchObject({ status: 'failed', outcome: 'error', counts: { total: 1, passed: 1, failed: 0 } });
+  });
+}
+
+test('summary.json includes errors from reporter exit hooks', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.js': `module.exports = { reporter: [['agent'], ['./gate.js']] };`,
+    'gate.js': `module.exports = class { async onExit() { throw new Error('exit hook failed'); } };`,
+    'a.spec.ts': `import { test } from '@playwright/test'; test('passes', () => {});`,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(readSummary()).toMatchObject({
+    status: 'failed',
+    outcome: 'error',
+    counts: { total: 1, passed: 1, failed: 0 },
+    errors: [{ message: expect.stringContaining('exit hook failed') }],
+  });
+});
+
 test('summary.json is written where the outputFile option says', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `export default { reporter: [['agent', { outputFile: 'out/agent.json' }]] };`,

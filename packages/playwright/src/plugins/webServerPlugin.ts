@@ -62,12 +62,15 @@ export class WebServerPlugin implements TestRunnerPlugin {
   private _checkPortOnly: boolean;
   private _reporter?: ReporterV2;
   private _waitForStdioPromise: ManualPromise | undefined;
+  /** Flashwright: servers of the same project share captures without changing other projects' environments. */
+  private _projectEnv?: Record<string, string>;
 
   name = 'playwright:webserver';
 
-  constructor(options: WebServerPluginOptions, checkPortOnly: boolean) {
+  constructor(options: WebServerPluginOptions, checkPortOnly: boolean, projectEnv?: Record<string, string>) {
     this._options = options;
     this._checkPortOnly = checkPortOnly;
+    this._projectEnv = projectEnv;
   }
 
   public async setup(_config: FullConfig, configDir: string, reporter: ReporterV2) {
@@ -122,6 +125,8 @@ export class WebServerPlugin implements TestRunnerPlugin {
       env: {
         ...DEFAULT_ENVIRONMENT_VARIABLES,
         ...process.env,
+        /** Flashwright: a later server can use earlier captures from this project. */
+        ...this._projectEnv,
         ...this._options.env,
       },
       cwd: this._options.cwd,
@@ -197,8 +202,10 @@ export class WebServerPlugin implements TestRunnerPlugin {
         this._options.wait[stdio].lastIndex = 0;
         const result = this._options.wait[stdio].exec(stdioWaitCollectors[stdio]);
         if (result) {
+          /** Flashwright: only global servers publish captures to the runner. */
+          const env = this._projectEnv ?? process.env;
           for (const [key, value] of Object.entries(result.groups || {})) {
-            process.env[key.toUpperCase()] = value;
+            env[key.toUpperCase()] = value;
           }
           resolveStdioPromise();
         }

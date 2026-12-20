@@ -42,8 +42,8 @@ export const FilmStrip: React.FunctionComponent<{
   const [measure, ref] = useMeasure<HTMLDivElement>();
   const lanesRef = React.useRef<HTMLDivElement>(null);
 
-  const videos = (model?.videos ?? []).map(video => ({ video, url: model!.createRelativeUrl(`file/${video.file}`) }));
-  const videoSources = useVideoSources(videos);
+  /** Flashwright: the film strip and preview share the current model's video resources. */
+  const videoSources = useVideoSources(model);
 
   let laneIndex = 0;
   if (lanesRef.current && previewPoint) {
@@ -52,10 +52,7 @@ export const FilmStrip: React.FunctionComponent<{
   }
 
   const pageLanes = (model?.pages ?? []).filter(page => page.screencastFrames.length);
-  const videoLanes = videoLanesByPage(
-    videos.map(({ video }) => video),
-    videoSources
-  );
+  const videoLanes = videoLanesByPage(model?.videos ?? [], videoSources);
 
   /** The thumbnails only index the lanes, the preview renders the video itself. */
   let preview: React.ReactNode | undefined;

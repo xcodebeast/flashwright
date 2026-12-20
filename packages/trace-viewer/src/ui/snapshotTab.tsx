@@ -608,8 +608,8 @@ export async function fetchSnapshotInfo(snapshotInfoUrl: string | undefined) {
 export const kDefaultViewport = { width: 1280, height: 720 };
 
 function useScreencastFrame(model: TraceModel | undefined, time: number | undefined, playing: boolean, speed: number): React.ReactNode | undefined {
-  const videos = model && time !== undefined ? model.videos.map(video => ({ video, url: model.createRelativeUrl(`file/${video.file}`) })) : [];
-  const videoSources = useVideoSources(videos);
+  /** Flashwright: release the preview's subscription when displaying a DOM snapshot. */
+  const videoSources = useVideoSources(time === undefined ? undefined : model);
   if (!model || time === undefined) {
     return undefined;
   }
@@ -629,13 +629,10 @@ function useScreencastFrame(model: TraceModel | undefined, time: number | undefi
     return <img className='screencast-frame' src={model.createRelativeUrl(`file/${frame.file}`)} alt='Screencast frame' />;
   }
 
-  const index = lastVideoIndex(
-    videos.map(({ video }) => video),
-    time
-  );
+  const index = lastVideoIndex(model.videos, time);
   const url = videoSources[index]?.url;
   if (!url) {
     return undefined;
   }
-  return <VideoFrame className='screencast-frame' url={url} startTime={videos[index].video.timestamp} time={time} playing={playing} speed={speed} />;
+  return <VideoFrame className='screencast-frame' url={url} startTime={model.videos[index].timestamp} time={time} playing={playing} speed={speed} />;
 }

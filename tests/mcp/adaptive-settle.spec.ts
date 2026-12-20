@@ -73,3 +73,44 @@ test('waits at most the settle time for a page that keeps changing', async ({ st
   expect(elapsed).toBeGreaterThanOrEqual(400);
   expect(elapsed).toBeLessThan(2000);
 });
+
+for (const action of ['fetch', 'navigation']) {
+  test(`uses the same settle deadline for a stalled ${action}`, async ({ startClient, server }) => {
+    server.setRoute('/pending', () => {});
+    server.setContent('/next', '<title>Next</title><body>Waiting<img src="/pending"></body>', 'text/html');
+    const handler = action === 'fetch' ? "fetch('/pending')" : "location.href = '/next'";
+    server.setContent('/', `<title>Test</title><button id="start" onclick="${handler}">Start</button>`, 'text/html');
+    const { client } = await startClient({ args: ['--adaptive-settle', '--timeout-settle=400'] });
+    await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+    const start = Date.now();
+    const [response] = await Promise.all([
+      client.callTool({ name: 'browser_click', arguments: { target: '#start' } }),
+      server.waitForRequest('/pending'),
+    ]);
+    const elapsed = Date.now() - start;
+    expect(response).toHaveResponse({ snapshot: expect.stringContaining(action === 'fetch' ? 'Start' : 'Waiting') });
+    expect(elapsed).toBeGreaterThanOrEqual(400);
+    expect(elapsed).toBeLessThan(2500);
+  });
+}
+
+test('tracks requests started after the first quiet window', async ({ startClient, server }) => {
+  server.setContent(
+    '/',
+    page.replace("const response = await fetch('/api');", "await fetch('/first'); const response = await fetch('/api');"),
+    'text/html'
+  );
+  server.setRoute('/first', async (_req, res) => {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    res.end('First');
+  });
+  server.setRoute('/api', async (_req, res) => {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    res.end('Saved');
+  });
+  const { client } = await startClient({ args: ['--adaptive-settle', '--timeout-settle=3000'] });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  const response = await client.callTool({ name: 'browser_click', arguments: { target: 'e2' } });
+  expect(response).toHaveResponse({ snapshot: expect.stringContaining('Saved') });
+});

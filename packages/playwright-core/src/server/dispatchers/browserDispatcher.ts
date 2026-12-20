@@ -85,9 +85,7 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
   async newContextForReuse(params: channels.BrowserNewContextForReuseParams, progress: Progress): Promise<channels.BrowserNewContextForReuseResult> {
     const { tabReuse, ...contextParams } = params;
     const context = await this._object.newContextForReuse(progress, contextParams, false, '', tabReuse);
-    const contextDispatcher = BrowserContextDispatcher.from(this, context);
-    this._dispatchEvent('context', { context: contextDispatcher });
-    return { context: contextDispatcher };
+    return { context: this._announceReusedContext(context) };
   }
 
   async disconnectFromReusedContext(params: channels.BrowserDisconnectFromReusedContextParams, progress: Progress): Promise<void> {
@@ -106,9 +104,18 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     const { slot, ...contextParams } = params;
     /** recycle = true */
     const context = await this._object.newContextForReuse(progress, contextParams, true, slot);
+    return { context: this._announceReusedContext(context) };
+  }
+
+  /** Flashwright: a newly created replacement may already have been announced by Browser.Events.Context. */
+  private _announceReusedContext(context: BrowserContext): BrowserContextDispatcher {
+    const existing = this.connection.existingDispatcher<BrowserContextDispatcher>(context);
+    if (existing) {
+      return existing;
+    }
     const contextDispatcher = BrowserContextDispatcher.from(this, context);
     this._dispatchEvent('context', { context: contextDispatcher });
-    return { context: contextDispatcher };
+    return contextDispatcher;
   }
 
   async closeRecycledContext(

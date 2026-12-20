@@ -76,6 +76,53 @@ test('each project starts its own web server', async ({ runInlineTest }, { worke
   expect(filtered.output).not.toContain('WebServer');
 });
 
+for (const first of ['alpha', 'beta']) {
+  test(`web server captures stay with their project when ${first} starts first`, async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'playwright.config.js': `
+        const server = name => ({
+          command: 'node server.js ' + name,
+          wait: { stdout: /ready (?<project_endpoint>\\w+)/ },
+        });
+        module.exports = {
+          webServer: server('global'),
+          projects: [
+            { name: 'alpha', webServer: server('alpha') },
+            { name: 'beta', webServer: server('beta') },
+            { name: 'unrelated' },
+            { name: 'dependent', dependencies: ['alpha'] },
+          ],
+        };
+      `,
+        'server.js': `
+        const fs = require('fs');
+        const name = process.argv[2];
+        function start() {
+          if (name !== 'global' && name !== '${first}' && !fs.existsSync('started'))
+            return setTimeout(start, 10);
+          console.log('ready ' + name);
+          if (name === '${first}')
+            fs.writeFileSync('started', name);
+          setInterval(() => {}, 1000);
+        }
+        start();
+      `,
+        'a.spec.ts': `
+        import { test, expect } from '@playwright/test';
+        test('uses the right endpoint', async ({}, testInfo) => {
+          const name = testInfo.project.name;
+          expect(process.env.PROJECT_ENDPOINT).toBe(['alpha', 'beta'].includes(name) ? name : 'global');
+        });
+      `,
+      },
+      { workers: 1 }
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(4);
+  });
+}
+
 test('servers stop at the end of the run', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10700;
   const result = await runInlineTest({

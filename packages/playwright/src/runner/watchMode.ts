@@ -71,15 +71,18 @@ class InMemoryTransport extends EventEmitter implements TestServerTransport {
   }
 }
 
+/** Flashwright: listing and running tests must apply the same selection, including on repeat. */
 interface WatchModeOptions {
-  files?: string[];
+  locations?: string[];
   projects?: string[];
   grep?: string;
+  grepInvert?: string;
 }
 
 export async function runWatchModeLoop(
   configLocation: ConfigLocation,
-  initialOptions: WatchModeOptions
+  initialOptions: WatchModeOptions,
+  projectNames: string[]
 ): Promise<reporterTypes.FullResult['status']> {
   const options: WatchModeOptions = { ...initialOptions };
   let bufferMode = false;
@@ -113,7 +116,7 @@ export async function runWatchModeLoop(
      * Flashwright: without a file filter, the changed test files are the run's locations, so the
      * run starts without listing every test first. Projects and the title filter still apply.
      */
-    if (!options.files) {
+    if (!options.locations?.length) {
       testFiles.forEach(file => dirtyTestFiles.add(file));
       if (dirtyTestFiles.size) {
         onDirtyTests.resolve('changed');
@@ -128,7 +131,7 @@ export async function runWatchModeLoop(
         return;
       }
 
-      const { report } = await testServerConnection.listTests({ locations: options.files, projects: options.projects, grep: options.grep });
+      const { report } = await testServerConnection.listTests(options);
       teleSuiteUpdater.processListReport(report);
 
       for (const test of teleSuiteUpdater.rootSuite!.allTests()) {
@@ -153,10 +156,9 @@ export async function runWatchModeLoop(
   });
   await testServerConnection.runGlobalSetup({});
 
-  const { report } = await testServerConnection.listTests({});
+  const { report } = await testServerConnection.listTests(options);
   teleSuiteUpdater.processListReport(report);
 
-  const projectNames = teleSuiteUpdater.rootSuite!.suites.map(s => s.title);
   /** Flashwright: the first change starts as warm as the later ones. */
   refillStandbysForNextRun();
 
@@ -239,9 +241,9 @@ export async function runWatchModeLoop(
         continue;
       }
       if (filePattern.trim()) {
-        options.files = filePattern.split(' ');
+        options.locations = filePattern.split(' ');
       } else {
-        options.files = undefined;
+        options.locations = undefined;
       }
       await runTests(options, testServerConnection);
       lastRun = { type: 'regular' };
@@ -274,7 +276,7 @@ export async function runWatchModeLoop(
         .rootSuite!.allTests()
         .filter(t => !t.ok())
         .map(t => t.id);
-      await runTests({}, testServerConnection, { title: 'running failed tests', testIds: failedTestIds });
+      await runTests(options, testServerConnection, { title: 'running failed tests', testIds: failedTestIds });
       lastRun = { type: 'failed', failedTestIds };
       continue;
     }
@@ -290,7 +292,7 @@ export async function runWatchModeLoop(
           locations: lastRun.dirtyLocations,
         });
       } else if (lastRun.type === 'failed') {
-        await runTests({}, testServerConnection, { title: 're-running tests', testIds: lastRun.failedTestIds });
+        await runTests(options, testServerConnection, { title: 're-running tests', testIds: lastRun.failedTestIds });
       }
       continue;
     }
@@ -372,14 +374,9 @@ async function runTests(
 
   await testServerConnection
     .runTests({
-      grep: watchOptions.grep,
+      ...watchOptions,
       testIds: options?.testIds,
-      locations:
-        options?.locations ??
-        watchOptions?.files ??
-        /** TODO: always collect locations based on knowledge about tree, so that we don't have to load all tests */
-        [],
-      projects: watchOptions.projects,
+      locations: options?.locations ?? watchOptions.locations ?? [],
       connectWsEndpoint,
       reuseContext: connectWsEndpoint ? true : undefined,
       workers: connectWsEndpoint ? 1 : undefined,
@@ -462,8 +459,11 @@ function printConfiguration(options: WatchModeOptions, title?: string) {
   if (options.grep) {
     tokens.push(colors.red(`--grep ${options.grep}`));
   }
-  if (options.files) {
-    tokens.push(...options.files.map(a => colors.bold(a)));
+  if (options.grepInvert) {
+    tokens.push(colors.red(`--grep-invert ${options.grepInvert}`));
+  }
+  if (options.locations) {
+    tokens.push(...options.locations.map(a => colors.bold(a)));
   }
   if (title) {
     tokens.push(colors.dim(`(${title})`));

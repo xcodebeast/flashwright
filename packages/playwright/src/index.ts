@@ -118,11 +118,12 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
       const artifactsRecorder = new ArtifactsRecorder(playwright, tracing().artifactsDir(), screenshot);
       await artifactsRecorder.willStartTest(testInfo as TestInfoImpl);
 
-      /** Flashwright: see --video. */
+      /** Flashwright: beforeAll and afterAll each set up this fixture again for the same test attempt. */
       let narratedVideo: NarratedVideoRecorder | undefined;
       if (testInfo.config.narratedVideo.mode !== 'off') {
-        narratedVideo = new NarratedVideoRecorder(testInfo as TestInfoImpl);
-        (testInfo as TestInfoImpl)._narratedVideo = narratedVideo;
+        const info = testInfo as TestInfoImpl;
+        info._narratedVideo ??= new NarratedVideoRecorder(info);
+        narratedVideo = info._narratedVideo;
         for (const context of playwright._allContexts().filter(inCurrentLane)) {
           narratedVideo.didCreateBrowserContext(context);
         }
@@ -245,7 +246,6 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
       await use();
 
       clientInstrumentation.removeListener(laneListener);
-      await narratedVideo?.didFinishTest();
       await artifactsRecorder.didFinishTest();
       didFinishTest(testInfo as TestInfoImpl);
     },
@@ -833,7 +833,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       if (typeof text !== 'string' || !text.trim()) {
         throw new Error('narrate() needs a sentence to say.');
       }
-      const video = (testInfo as TestInfoImpl)._narratedVideo as NarratedVideoRecorder | undefined;
+      const video = (testInfo as TestInfoImpl)._narratedVideo;
       await video?.narrate(text, page);
     });
   },

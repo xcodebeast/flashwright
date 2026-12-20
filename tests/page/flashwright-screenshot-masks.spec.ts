@@ -55,11 +55,11 @@ it('should keep all matches, custom color and empty results when batching masks'
   expect((await page.screenshot({ mask: [page.locator('a'), page.locator('span')] })).equals(clean)).toBe(true);
 });
 
-it('should still reject a matching deprecated mask selector', async ({ page }) => {
+it('should restore the background after rejecting a deprecated mask selector', async ({ page }) => {
   await page.setContent('<div id="target">Secret</div>');
   const clean = await page.screenshot();
   const mask = [page.locator('div'), page.locator('id:light=target')];
-  await expect(page.screenshot({ mask })).rejects.toThrow('"id:light" selector is not supported');
+  await expect(page.screenshot({ mask, omitBackground: true })).rejects.toThrow('"id:light" selector is not supported');
   expect((await page.screenshot()).equals(clean)).toBe(true);
 });
 

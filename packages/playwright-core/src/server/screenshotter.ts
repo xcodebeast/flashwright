@@ -364,12 +364,13 @@ export class Screenshotter {
 
     /** jpeg does not support transparency. */
     const shouldSetDefaultBackground = options.omitBackground && format !== 'jpeg';
-    if (shouldSetDefaultBackground) {
-      await progress.race(this._page.delegate.setBackgroundColor({ r: 0, g: 0, b: 0, a: 0 }));
-    }
-    const cleanupHighlight = await this._maskElements(progress, options);
-
+    /** Flashwright: restore the background even when a mask selector fails before capture. */
+    let cleanupHighlight: (() => Promise<void>) | undefined;
     try {
+      if (shouldSetDefaultBackground) {
+        await progress.race(this._page.delegate.setBackgroundColor({ r: 0, g: 0, b: 0, a: 0 }));
+      }
+      cleanupHighlight = await this._maskElements(progress, options);
       const quality = format === 'jpeg' ? (options.quality ?? 80) : format === 'webp' ? (options.quality ?? 100) : undefined;
       const buffer = await this._page.delegate.takeScreenshot(
         progress,
@@ -392,7 +393,7 @@ export class Screenshotter {
       return buffer;
     } catch (error) {
       /** Cleanup without blocking, it will be done before the next playwright action. */
-      cleanupHighlight().catch(() => {});
+      cleanupHighlight?.().catch(() => {});
       if (shouldSetDefaultBackground) {
         this._page.delegate.setBackgroundColor().catch(() => {});
       }
