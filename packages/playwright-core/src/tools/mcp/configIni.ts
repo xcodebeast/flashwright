@@ -109,7 +109,6 @@ function setNestedValue(obj: Record<string, any>, dotPath: string, value: any) {
 type LonghandType = 'string' | 'number' | 'boolean' | 'string[]' | 'size';
 
 const longhandTypes: Record<string, LonghandType> = {
-  /** browser direct */
   'browser.browserName': 'string',
   'browser.isolated': 'boolean',
   'browser.userDataDir': 'string',
@@ -119,7 +118,6 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.initPage': 'string[]',
   'browser.initScript': 'string[]',
 
-  /** browser.launchOptions */
   'browser.launchOptions.channel': 'string',
   'browser.launchOptions.headless': 'boolean',
   'browser.launchOptions.executablePath': 'string',
@@ -137,7 +135,6 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.launchOptions.proxy.username': 'string',
   'browser.launchOptions.proxy.password': 'string',
 
-  /** browser.contextOptions */
   'browser.contextOptions.acceptDownloads': 'boolean',
   'browser.contextOptions.baseURL': 'string',
   'browser.contextOptions.bypassCSP': 'boolean',
@@ -161,7 +158,6 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.contextOptions.userAgent': 'string',
   'browser.contextOptions.viewport': 'size',
 
-  /** top-level */
   'extension': 'boolean',
   'capabilities': 'string[]',
   'saveSession': 'boolean',
@@ -175,26 +171,21 @@ const longhandTypes: Record<string, LonghandType> = {
   'codegen': 'string',
   'testIdAttribute': 'string',
 
-  /** server */
   'server.port': 'number',
   'server.host': 'string',
   'server.allowedHosts': 'string[]',
 
-  /** console */
   'console.level': 'string',
 
-  /** network */
   'network.allowedOrigins': 'string[]',
   'network.blockedOrigins': 'string[]',
 
-  /** timeouts */
   'timeouts.action': 'number',
   'timeouts.idle': 'number',
   'timeouts.navigation': 'number',
   'timeouts.settle': 'number',
   'timeouts.adaptiveSettle': 'boolean',
 
-  /** snapshot */
   'snapshot.mode': 'string',
   'snapshot.boxes': 'boolean',
 };

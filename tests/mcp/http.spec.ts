@@ -860,7 +860,6 @@ test('should respect allowed hosts (positive)', async ({ serverEndpoint, findFre
     args: ['--host=127.0.0.1', '--port=' + port, '--allowed-hosts=localhost:' + port],
   });
   const response = await fetch('http://localhost:' + port);
-  /** 400 is expected for the mcp fetch. */
   expect(response.status).toBe(400);
 });
 
@@ -870,7 +869,6 @@ test(
   async ({ serverEndpoint }) => {
     const { url } = await serverEndpoint({ args: ['--host=0.0.0.0'] });
     expect(url.hostname).toBe('localhost');
-    /** 400 is expected for the mcp fetch. */
     expect((await fetch(`http://localhost:${url.port}`)).status).toBe(400);
     expect((await fetch(`http://127.0.0.1:${url.port}`)).status).toBe(400);
     expect((await requestWithHost(url, undefined)).status).toBe(400);

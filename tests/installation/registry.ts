@@ -75,8 +75,6 @@ export class Registry {
        *    - /<userSuppliedPackageName>
        */
       const url = new URL(req.url, kPublicNpmRegistry);
-      /** empty */
-      /** empty */
       let [, userSuppliedPackageName, , userSuppliedTarName] = url.pathname.split('/');
       if (userSuppliedPackageName) {
         userSuppliedPackageName = decodeURIComponent(userSuppliedPackageName);

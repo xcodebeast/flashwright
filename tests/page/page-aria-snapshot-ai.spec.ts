@@ -691,7 +691,6 @@ it('should update active element on focus', async ({ page }) => {
       - textbox "Second input" [ref=e3]
   `);
 
-  /** Focus the second input */
   await page.locator('#input2').focus();
 
   /** After focus, the second input should be active */
@@ -733,10 +732,8 @@ it(
     <iframe loading="lazy" src="${server.PREFIX}/frame.html"></iframe>
   `);
 
-    /** Wait for the iframe to load */
     await page.waitForSelector('iframe');
 
-    /** Get the snapshot of the page */
     const snapshot = await snapshotForAI(page, { timeout: 3000 });
 
     /** The iframe should be present but empty */

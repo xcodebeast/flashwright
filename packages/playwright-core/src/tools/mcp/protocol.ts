@@ -52,27 +52,22 @@ export type TabRemoveInfo = { windowId: number; isWindowClosing: boolean };
  * so the extension can spread them straight into chrome.<api>.<method>(...).
  */
 export type ExtensionCommandV2 = {
-  /** chrome.debugger.attach(target, requiredVersion) */
   'chrome.debugger.attach': {
     params: [target: Debuggee, requiredVersion: string];
     result: void;
   };
-  /** chrome.debugger.detach(target) */
   'chrome.debugger.detach': {
     params: [target: Debuggee];
     result: void;
   };
-  /** chrome.debugger.sendCommand(target, method, commandParams?) */
   'chrome.debugger.sendCommand': {
     params: [target: DebuggerSession, method: string, commandParams?: object];
     result: any;
   };
-  /** chrome.tabs.create(createProperties) */
   'chrome.tabs.create': {
     params: [createProperties: TabCreateProperties];
     result: Tab;
   };
-  /** chrome.tabs.remove(tabIds) */
   'chrome.tabs.remove': {
     params: [tabIds: number | number[]];
     result: void;
@@ -81,19 +76,15 @@ export type ExtensionCommandV2 = {
 
 /** Protocol v2 events mirror chrome.<api>.<event>.addListener callback signatures. */
 export type ExtensionEventsV2 = {
-  /** chrome.debugger.onEvent: (source, method, params?) => void */
   'chrome.debugger.onEvent': {
     params: [source: DebuggerSession, method: string, eventParams?: object];
   };
-  /** chrome.debugger.onDetach: (source, reason) => void */
   'chrome.debugger.onDetach': {
     params: [source: Debuggee, reason: string];
   };
-  /** chrome.tabs.onCreated: (tab) => void */
   'chrome.tabs.onCreated': {
     params: [tab: Tab];
   };
-  /** chrome.tabs.onRemoved: (tabId, removeInfo) => void */
   'chrome.tabs.onRemoved': {
     params: [tabId: number, removeInfo: TabRemoveInfo];
   };

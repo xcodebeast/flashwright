@@ -69,11 +69,9 @@ class Workspace {
     if (version.startsWith('v'))
       throw new Error('version must not start with "v"');
 
-    /** 1. update workspace's package.json (playwright-internal) with the new version */
     const workspacePackageJSON = await readJSON(path.join(this._rootDir, 'package.json'));
     workspacePackageJSON.version = version;
     await writeJSON(path.join(this._rootDir, 'package.json'), workspacePackageJSON);
-    /** 2. make workspace consistent. */
     await this.ensureConsistent(true);
   }
 
@@ -93,7 +91,6 @@ class Workspace {
     const version = workspacePackageJSON.version;
 
     for (const pkg of this._packages) {
-      /** 1. Copy package files. */
       for (const file of pkg.files) {
         const fromPath = path.join(this._rootDir, file);
         const toPath = path.join(pkg.path, file);
@@ -101,7 +98,6 @@ class Workspace {
         await fs.promises.copyFile(fromPath, toPath);
       }
 
-      /** 2. Make sure package's package.jsons are consistent. */
       if (!pkg.isPrivate) {
         pkg.packageJSON.version = version;
         pkg.packageJSON.repository = workspacePackageJSON.repository;

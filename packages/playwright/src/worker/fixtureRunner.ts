@@ -273,7 +273,6 @@ export class FixtureRunner {
   ): Promise<{ result: object } | null> {
     const collector = new Set<fixtures.FixtureRegistration>();
 
-    /** Collect automatic fixtures. */
     const auto: fixtures.FixtureRegistration[] = [];
     for (const registration of this.pool!.autoFixtures()) {
       let shouldRun = true;
@@ -291,18 +290,15 @@ export class FixtureRunner {
       this._collectFixturesInSetupOrder(registration, collector);
     }
 
-    /** Collect used fixtures. */
     const names = getRequiredFixtureNames(fn);
     for (const name of names) {
       this._collectFixturesInSetupOrder(this.pool!.resolve(name)!, collector);
     }
 
-    /** Setup fixtures. */
     for (const registration of collector) {
       await this._setupFixtureForRegistration(registration, testInfo, runnable);
     }
 
-    /** Create params object. */
     const params: { [key: string]: any } = {};
     for (const name of names) {
       const registration = this.pool!.resolve(name)!;

@@ -19,11 +19,9 @@ import { test, expect } from './cli-fixtures';
 test('network-state-set toggles offline state', async ({ cli, server }) => {
   await cli('open', server.EMPTY_PAGE);
 
-  /** Set offline */
   const { output: offlineOutput } = await cli('network-state-set', 'offline');
   expect(offlineOutput).toContain('offline');
 
-  /** Restore online */
   const { output: onlineOutput } = await cli('network-state-set', 'online');
   expect(onlineOutput).toContain('online');
 });

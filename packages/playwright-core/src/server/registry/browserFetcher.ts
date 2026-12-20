@@ -42,7 +42,6 @@ export async function downloadBrowserWithProgressBar(
   force: boolean
 ) {
   if (await existsAsync(browserDirectoryToMarkerFilePath(browserDirectory))) {
-    /** Already downloaded. */
     debugLogger.log('install', `${title} is already downloaded.`);
     if (force) {
       debugLogger.log('install', `force-downloading ${title}.`);

@@ -1272,7 +1272,6 @@ it('ensure events are dispatched in the individual tasks', async ({ page, browse
   const messages: Array<string> = [];
   page.on('console', msg => messages.push(msg.text()));
 
-  /** Click on the inner div element */
   await page.locator('#inner').click();
 
   await expect.poll(() => messages).toEqual(['click inner', 'promise inner', 'click outer', 'promise outer', 'timeout inner', 'timeout outer']);

@@ -19,7 +19,6 @@ import fs from 'fs';
 
 for (const context of ['isolated', 'persistent']) {
   test(`--init-script option loads and executes script (${context})`, async ({ startClient, server }, testInfo) => {
-    /** Create a temporary init script */
     const initScriptPath = testInfo.outputPath('init-script1.js');
     const initScriptContent1 = `window.testInitScriptExecuted = true;`;
     await fs.promises.writeFile(initScriptPath, initScriptContent1);
@@ -28,7 +27,6 @@ for (const context of ['isolated', 'persistent']) {
     const initScriptContent2 = `console.log('Init script executed successfully');`;
     await fs.promises.writeFile(initScriptPath2, initScriptContent2);
 
-    /** Start the client with the init script option */
     const { client: client } = await startClient({
       args: [`--init-script=${initScriptPath}`, `--init-script=${initScriptPath2}`, ...(context === 'isolated' ? ['--isolated'] : [])],
     });

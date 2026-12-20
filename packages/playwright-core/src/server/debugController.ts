@@ -102,7 +102,6 @@ export class DebugController extends SdkObject {
       const context = await browser.newContextForReuse(progress, {});
       await context.newPage(progress);
     }
-    /** Update test id attribute. */
     if (params.testIdAttributeName) {
       for (const page of this._playwright.allPages()) {
         page.browserContext.selectors().setTestIdAttributeName(params.testIdAttributeName);

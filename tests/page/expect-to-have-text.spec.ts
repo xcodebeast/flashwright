@@ -103,9 +103,7 @@ test.describe('toHaveText with text', () => {
     await expect(locator).toHaveText('Text                        content');
     /** Should normalize zero width whitespace. */
     await expect(locator).toHaveText('T\u200be\u200bx\u200bt content');
-    /** Should support ignoreCase. */
     await expect(locator).toHaveText('text CONTENT', { ignoreCase: true });
-    /** Should support falsy ignoreCase. */
     await expect(locator).not.toHaveText('TEXT', { ignoreCase: false });
     /** Should normalize soft hyphens. */
     await expect(locator).toHaveText('T\u00ade\u00adxt content');
@@ -117,9 +115,7 @@ test.describe('toHaveText with text', () => {
     await expect(locator).toContainText('Text');
     /** Should normalize whitespace. */
     await expect(locator).toContainText('   ext        cont\n  ');
-    /** Should support ignoreCase. */
     await expect(locator).toContainText('EXT', { ignoreCase: true });
-    /** Should support falsy ignoreCase. */
     await expect(locator).not.toContainText('TEXT', { ignoreCase: false });
   });
 

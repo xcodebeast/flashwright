@@ -292,7 +292,6 @@ test('file upload restricted to roots by default', async ({ startClient, server 
     },
   });
 
-  /** Create a file inside the root */
   const fileInsideRoot = testInfo.outputPath('workspace', 'inside.txt');
   await fs.writeFile(fileInsideRoot, 'Inside root');
 
@@ -317,7 +316,6 @@ test('file upload restricted to roots by default', async ({ startClient, server 
     },
   });
 
-  /** Create a file outside the root */
   const fileOutsideRoot = testInfo.outputPath('outside.txt');
   await fs.writeFile(fileOutsideRoot, 'Outside root');
 
@@ -359,7 +357,6 @@ test('file upload is restricted to cwd if no roots are configured', async ({ sta
     },
   });
 
-  /** Create a file inside the root */
   const fileInsideRoot = testInfo.outputPath('workspace', 'inside.txt');
   await fs.writeFile(fileInsideRoot, 'Inside root');
 
@@ -474,7 +471,6 @@ test('file upload unrestricted when flag is set', async ({ startClient, server }
     },
   });
 
-  /** Create a file outside the root */
   const fileOutsideRoot = testInfo.outputPath('outside.txt');
   await fs.writeFile(fileOutsideRoot, 'Outside root');
 

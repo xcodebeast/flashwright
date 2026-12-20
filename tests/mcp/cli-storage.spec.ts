@@ -24,15 +24,12 @@ test('state-save saves storage state to file', async ({ cli, server }, testInfo)
 
   await cli('open', server.EMPTY_PAGE);
 
-  /** Set some cookies and localStorage */
   await cli('eval', '() => { document.cookie = "testCookie=testValue"; localStorage.setItem("testKey", "testValue"); }');
 
-  /** Save storage state */
   const { output } = await cli('state-save');
   expect(output).toContain('storage-state-');
   expect(output).toContain('.json');
 
-  /** Verify the file was created and contains the cookie */
   const outputDir = testInfo.outputPath('.playwright-cli');
   const files = await fs.promises.readdir(outputDir);
   const storageStateFile = files.find(f => f.startsWith('storage-state-'));
@@ -64,7 +61,6 @@ test('state-load restores storage state from file', async ({ cli, server, mcpBro
   const config = { capabilities: ['storage'] };
   await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), JSON.stringify(config, null, 2));
 
-  /** Create a storage state file */
   const storageState = {
     cookies: [
       {
@@ -92,15 +88,12 @@ test('state-load restores storage state from file', async ({ cli, server, mcpBro
 
   await cli('open', server.EMPTY_PAGE);
 
-  /** Restore storage state */
   const { output } = await cli('state-load', 'state.json');
   expect(output).toContain('Storage state restored');
 
-  /** Verify the cookie was restored */
   const { output: cookieResult } = await cli('eval', '() => document.cookie');
   expect(cookieResult).toContain('restoredCookie=restoredValue');
 
-  /** Verify localStorage was restored */
   const { output: localStorageResult } = await cli('eval', '() => localStorage.getItem("restoredKey")');
   expect(localStorageResult).toContain('restoredValue');
 });
@@ -111,26 +104,20 @@ test('state-save and state-load roundtrip', async ({ cli, server, mcpBrowser: _m
 
   await cli('open', server.EMPTY_PAGE);
 
-  /** Set data */
   await cli('eval', '() => { document.cookie = "roundtripCookie=roundtripValue"; localStorage.setItem("roundtripKey", "roundtripValue"); }');
 
-  /** Save storage state */
   await cli('state-save', 'roundtrip-state.json');
 
-  /** Clear storage */
   await cli('eval', '() => { document.cookie = "roundtripCookie=; expires=Thu, 01 Jan 1970 00:00:00 GMT"; localStorage.clear(); }');
 
-  /** Verify storage is cleared */
   const { output: clearedResult } = await cli('eval', '() => document.cookie + "|" + localStorage.getItem("roundtripKey")');
   expect(clearedResult).toContain('|null');
 
-  /** Restore storage state */
   await cli('state-load', testInfo.outputPath('roundtrip-state.json'));
 
   /** Reload to pick up cookies */
   await cli('goto', server.EMPTY_PAGE);
 
-  /** Verify storage was restored */
   const { output: restoredResult } = await cli('eval', '() => document.cookie + "|" + localStorage.getItem("roundtripKey")');
   expect(restoredResult).toContain('roundtripCookie=roundtripValue');
 });

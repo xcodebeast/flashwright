@@ -81,8 +81,6 @@ export async function traceRequests(options: { grep?: string; method?: string; s
   }
 }
 
-/** ---- trace request ---- */
-
 export async function traceRequest(requestId: string) {
   const trace = await loadTrace();
   const model = trace.model;
@@ -101,7 +99,6 @@ export async function traceRequest(requestId: string) {
 
   console.log(`\n  ${r.request.method} ${r.request.url}\n`);
 
-  /** General */
   console.log('  General');
   console.log(`    status:    ${status}`);
   if (r._monotonicTime) {
@@ -123,7 +120,6 @@ export async function traceRequest(requestId: string) {
     console.log(`    error:     ${r.response._failureText}`);
   }
 
-  /** Request headers */
   if (r.request.headers.length) {
     console.log('\n  Request headers');
     for (const h of r.request.headers) {
@@ -131,7 +127,6 @@ export async function traceRequest(requestId: string) {
     }
   }
 
-  /** Request body */
   if (r.request.postData) {
     console.log('\n  Request body');
     const resource = r.request.postData._file;
@@ -143,7 +138,6 @@ export async function traceRequest(requestId: string) {
     }
   }
 
-  /** Response headers */
   if (r.response.headers.length) {
     console.log('\n  Response headers');
     for (const h of r.response.headers) {
@@ -151,7 +145,6 @@ export async function traceRequest(requestId: string) {
     }
   }
 
-  /** Response body */
   if (r.response.bodySize > 0) {
     const resource = r.response.content._file;
     if (resource) {
@@ -164,7 +157,6 @@ export async function traceRequest(requestId: string) {
     }
   }
 
-  /** Security */
   if (r._securityDetails) {
     console.log('\n  Security');
     if (r._securityDetails.protocol) {

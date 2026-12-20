@@ -175,7 +175,6 @@ test('save recording streams WebM bytes to the chosen file', async ({ cli, serve
   /** Click the toggled record button again to transition to the 'stopped' phase. */
   await dashboard.getByRole('button', { name: 'Stop recording' }).click();
 
-  /** Save the recording. */
   await dashboard.getByRole('button', { name: 'Save recording' }).click();
 
   const bytes = await awaitBytes();

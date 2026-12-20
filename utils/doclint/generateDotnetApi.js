@@ -814,7 +814,6 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
     }
 
     if (!type.returnType) {
-      /** this is an Action */
       return `Action<${argsList}>`;
     } else {
       const returnType = translateType(type.returnType, parent, generateNameCallback, false, isReturnType);

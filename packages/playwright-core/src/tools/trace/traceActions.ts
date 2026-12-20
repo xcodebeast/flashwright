@@ -28,7 +28,6 @@ export async function traceActions(options: { grep?: string; errorsOnly?: boolea
   const trace = await loadTrace();
   const actions = filterActions(trace.model.actions, options);
 
-  /** Tree view */
   const { rootItem } = buildActionTree(actions);
   console.log(`  ${'#'.padStart(4)} ${'Time'.padEnd(9)}  ${'Action'.padEnd(55)} ${'Duration'.padStart(8)}`);
   console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)}  ${'─'.repeat(55)} ${'─'.repeat(8)}`);
@@ -78,13 +77,11 @@ export async function traceAction(actionId: string) {
   const title = actionFullTitle(action);
   console.log(`\n  ${title}\n`);
 
-  /** Time */
   console.log('  Time');
   console.log(`    start:     ${formatTimestamp(action.startTime, trace.model.startTime)}`);
   const duration = action.endTime ? msToString(action.endTime - action.startTime) : action.error ? 'Timed Out' : 'Running';
   console.log(`    duration:  ${duration}`);
 
-  /** Parameters */
   const paramKeys = Object.keys(action.params).filter(name => name !== 'info');
   if (paramKeys.length) {
     console.log('\n  Parameters');
@@ -94,7 +91,6 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  /** Return value */
   if (action.result) {
     console.log('\n  Return value');
     for (const [key, value] of Object.entries(action.result)) {
@@ -102,13 +98,11 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  /** Error */
   if (action.error) {
     console.log('\n  Error');
     console.log(`    ${action.error.message}`);
   }
 
-  /** Logs */
   if (action.log.length) {
     console.log('\n  Log');
     for (const entry of action.log) {
@@ -117,7 +111,6 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  /** Source */
   if (action.stack?.length) {
     console.log('\n  Source');
     for (const frame of action.stack.slice(0, 5)) {
@@ -126,7 +119,6 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  /** Snapshots */
   const phases = kActionPhases.filter(phase => trace.model.hasDomSnapshotForCall(action.callId, phase));
   if (phases.length) {
     console.log('\n  Snapshots');

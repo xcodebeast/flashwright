@@ -129,22 +129,14 @@ export function inject(globalThis: GlobalThis) {
   };
 
   class WebSocketMock extends EventTarget {
-    /** WebSocket.CONNECTING */
     static readonly CONNECTING: 0 = 0;
-    /** WebSocket.OPEN */
     static readonly OPEN: 1 = 1;
-    /** WebSocket.CLOSING */
     static readonly CLOSING: 2 = 2;
-    /** WebSocket.CLOSED */
     static readonly CLOSED: 3 = 3;
 
-    /** WebSocket.CONNECTING */
     CONNECTING: 0 = 0;
-    /** WebSocket.OPEN */
     OPEN: 1 = 1;
-    /** WebSocket.CLOSING */
     CLOSING: 2 = 2;
-    /** WebSocket.CLOSED */
     CLOSED: 3 = 3;
 
     private _oncloseListener: WebSocket['onclose'] = null;

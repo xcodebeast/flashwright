@@ -75,13 +75,11 @@ test('browser_cookie_set and browser_cookie_get', async ({ startClient, server }
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set a cookie */
   await client.callTool({
     name: 'browser_cookie_set',
     arguments: { name: 'testCookie', value: 'testValue' },
   });
 
-  /** Get the cookie */
   const getResult = await client.callTool({
     name: 'browser_cookie_get',
     arguments: { name: 'testCookie' },
@@ -267,7 +265,6 @@ test('browser_cookie_set with all options', async ({ startClient, server, mcpBro
     },
   });
 
-  /** Verify the cookie with detailed info */
   const getResult = await client.callTool({
     name: 'browser_cookie_get',
     arguments: { name: 'fullCookie' },
@@ -302,7 +299,6 @@ test('browser_cookie_delete removes cookie', async ({ startClient, server }) => 
     arguments: { name: 'toDelete', value: 'deleteMe' },
   });
 
-  /** Verify it exists */
   const beforeDelete = await client.callTool({
     name: 'browser_cookie_get',
     arguments: { name: 'toDelete' },
@@ -312,13 +308,11 @@ test('browser_cookie_delete removes cookie', async ({ startClient, server }) => 
     result: expect.stringContaining('toDelete=deleteMe'),
   });
 
-  /** Delete the cookie */
   await client.callTool({
     name: 'browser_cookie_delete',
     arguments: { name: 'toDelete' },
   });
 
-  /** Verify it's gone */
   const afterDelete = await client.callTool({
     name: 'browser_cookie_get',
     arguments: { name: 'toDelete' },
@@ -372,7 +366,6 @@ test('browser_cookie_clear removes all cookies', async ({ startClient, server })
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set multiple cookies */
   await client.callTool({
     name: 'browser_cookie_set',
     arguments: { name: 'cookie1', value: 'value1' },
@@ -383,7 +376,6 @@ test('browser_cookie_clear removes all cookies', async ({ startClient, server })
     arguments: { name: 'cookie2', value: 'value2' },
   });
 
-  /** Verify they exist */
   const beforeClear = await client.callTool({
     name: 'browser_cookie_list',
     arguments: {},
@@ -393,13 +385,11 @@ test('browser_cookie_clear removes all cookies', async ({ startClient, server })
     result: expect.stringContaining('cookie1'),
   });
 
-  /** Clear all cookies */
   await client.callTool({
     name: 'browser_cookie_clear',
     arguments: {},
   });
 
-  /** Verify they're all gone */
   const afterClear = await client.callTool({
     name: 'browser_cookie_list',
     arguments: {},

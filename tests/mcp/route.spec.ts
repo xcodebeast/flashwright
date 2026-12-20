@@ -34,7 +34,6 @@ test('browser_route mocks response with JSON body', async ({ client, server }) =
     arguments: { url: server.PREFIX },
   });
 
-  /** Set up a route to mock the API response */
   const routeResponse = parseResponse(
     await client.callTool({
       name: 'browser_route',
@@ -54,13 +53,11 @@ test('browser_route mocks response with JSON body', async ({ client, server }) =
     arguments: { element: 'Fetch button', target: 'e2' },
   });
 
-  /** Wait for the mocked response to be rendered */
   await client.callTool({
     name: 'browser_wait_for',
     arguments: { text: 'Alice' },
   });
 
-  /** Verify the mocked response was used */
   expect(
     await client.callTool({
       name: 'browser_snapshot',
@@ -84,7 +81,6 @@ test('browser_route mocks response with custom status', async ({ client, server 
     arguments: { url: server.PREFIX },
   });
 
-  /** Set up a route to return 404 */
   await client.callTool({
     name: 'browser_route',
     arguments: {
@@ -99,7 +95,6 @@ test('browser_route mocks response with custom status', async ({ client, server 
     arguments: { element: 'Fetch button', target: 'e2' },
   });
 
-  /** Wait for the status to be rendered */
   await client.callTool({
     name: 'browser_wait_for',
     arguments: { text: 'Status: 404' },
@@ -189,7 +184,6 @@ test(
       arguments: { url: server.PREFIX },
     });
 
-    /** Set up a route to add headers */
     await client.callTool({
       name: 'browser_route',
       arguments: {
@@ -306,7 +300,6 @@ test('browser_route_list shows active routes', async ({ client, server }) => {
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Initially no routes */
   const emptyList = parseResponse(
     await client.callTool({
       name: 'browser_route_list',
@@ -314,7 +307,6 @@ test('browser_route_list shows active routes', async ({ client, server }) => {
   );
   expect(emptyList.result).toContain('No active routes');
 
-  /** Add some routes */
   await client.callTool({
     name: 'browser_route',
     arguments: {
@@ -333,7 +325,6 @@ test('browser_route_list shows active routes', async ({ client, server }) => {
     },
   });
 
-  /** List routes */
   const list = parseResponse(
     await client.callTool({
       name: 'browser_route_list',
@@ -351,7 +342,6 @@ test('browser_unroute removes specific route', async ({ client, server }) => {
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Add routes */
   await client.callTool({
     name: 'browser_route',
     arguments: { pattern: '**/api/users', status: 200 },
@@ -362,7 +352,6 @@ test('browser_unroute removes specific route', async ({ client, server }) => {
     arguments: { pattern: '**/api/posts', status: 200 },
   });
 
-  /** Remove specific route */
   const removeResponse = parseResponse(
     await client.callTool({
       name: 'browser_unroute',
@@ -371,7 +360,6 @@ test('browser_unroute removes specific route', async ({ client, server }) => {
   );
   expect(removeResponse.result).toContain('Removed 1 route');
 
-  /** Verify only one route remains */
   const list = parseResponse(
     await client.callTool({
       name: 'browser_route_list',
@@ -387,7 +375,6 @@ test('browser_unroute removes all routes', async ({ client, server }) => {
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Add routes */
   await client.callTool({
     name: 'browser_route',
     arguments: { pattern: '**/api/users', status: 200 },
@@ -398,7 +385,6 @@ test('browser_unroute removes all routes', async ({ client, server }) => {
     arguments: { pattern: '**/api/posts', status: 200 },
   });
 
-  /** Remove all routes */
   const removeResponse = parseResponse(
     await client.callTool({
       name: 'browser_unroute',
@@ -407,7 +393,6 @@ test('browser_unroute removes all routes', async ({ client, server }) => {
   );
   expect(removeResponse.result).toContain('Removed all 2 route');
 
-  /** Verify no routes remain */
   const list = parseResponse(
     await client.callTool({
       name: 'browser_route_list',

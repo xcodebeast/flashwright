@@ -38,7 +38,6 @@ export function bindFileSuiteToProject(project: FullProjectInternal, suite: Suit
   const relativeFile = path.relative(project.project.testDir, suite.location!.file);
   const fileId = calculateSha1(toPosixPath(relativeFile)).slice(0, 20);
 
-  /** Clone suite. */
   const result = suite._deepClone();
   result._fileId = fileId;
 

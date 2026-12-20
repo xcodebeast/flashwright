@@ -105,8 +105,6 @@ async function launchContext(
     contextOptions.serviceWorkers = 'block';
   }
 
-  /** Proxy */
-
   if (options.proxyServer) {
     launchOptions.proxy = proxySettingsFromString(options.proxyServer);
     if (options.proxyBypass) {
@@ -114,7 +112,6 @@ async function launchContext(
     }
   }
 
-  /** Viewport size */
   if (options.viewportSize) {
     try {
       const [width, height] = options.viewportSize.split(',').map(n => +n);
@@ -126,8 +123,6 @@ async function launchContext(
       throw new Error('Invalid viewport size format: use "width,height", for example --viewport-size="800,600"');
     }
   }
-
-  /** Geolocation */
 
   if (options.geolocation) {
     try {
@@ -142,8 +137,6 @@ async function launchContext(
     contextOptions.permissions = ['geolocation'];
   }
 
-  /** HTTP credentials */
-
   if (options.httpCredentials) {
     const separator = options.httpCredentials.indexOf(':');
     if (separator === -1) {
@@ -155,31 +148,21 @@ async function launchContext(
     };
   }
 
-  /** User agent */
-
   if (options.userAgent) {
     contextOptions.userAgent = options.userAgent;
   }
-
-  /** Lang */
 
   if (options.lang) {
     contextOptions.locale = options.lang;
   }
 
-  /** Color scheme */
-
   if (options.colorScheme) {
     contextOptions.colorScheme = options.colorScheme as 'dark' | 'light';
   }
 
-  /** Timezone */
-
   if (options.timezone) {
     contextOptions.timezoneId = options.timezone;
   }
-
-  /** Storage */
 
   if (options.loadStorage) {
     contextOptions.storageState = options.loadStorage;
@@ -188,8 +171,6 @@ async function launchContext(
   if (options.ignoreHttpsErrors) {
     contextOptions.ignoreHTTPSErrors = true;
   }
-
-  /** HAR */
 
   if (options.saveHar) {
     contextOptions.recordHar = { path: path.resolve(process.cwd(), options.saveHar), mode: 'minimal' };

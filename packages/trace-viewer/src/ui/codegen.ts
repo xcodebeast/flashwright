@@ -50,7 +50,6 @@ class JSCodeGen implements APIRequestCodegen {
   }
 
   private prettyPrintObject(obj: any, indent = 2, level = 0): string {
-    /** Handle null and undefined */
     if (obj === null) {
       return 'null';
     }
@@ -58,7 +57,6 @@ class JSCodeGen implements APIRequestCodegen {
       return 'undefined';
     }
 
-    /** Handle primitive types */
     if (typeof obj !== 'object') {
       if (typeof obj === 'string') {
         return this.stringLiteral(obj);
@@ -66,7 +64,6 @@ class JSCodeGen implements APIRequestCodegen {
       return String(obj);
     }
 
-    /** Handle arrays */
     if (Array.isArray(obj)) {
       if (obj.length === 0) {
         return '[]';
@@ -79,7 +76,6 @@ class JSCodeGen implements APIRequestCodegen {
       return `[\n${items}\n${spaces}]`;
     }
 
-    /** Handle regular objects */
     if (Object.keys(obj).length === 0) {
       return '{}';
     }
@@ -89,7 +85,6 @@ class JSCodeGen implements APIRequestCodegen {
     const entries = Object.entries(obj)
       .map(([key, value]) => {
         const formattedValue = this.prettyPrintObject(value, indent, level + 1);
-        /** Handle keys that need quotes */
         const formattedKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : this.stringLiteral(key);
         return `${nextSpaces}${formattedKey}: ${formattedValue}`;
       })
@@ -141,7 +136,6 @@ class PythonCodeGen implements APIRequestCodegen {
   }
 
   private prettyPrintObject(obj: any, indent = 2, level = 0): string {
-    /** Handle null and undefined */
     if (obj === null) {
       return 'None';
     }
@@ -149,7 +143,6 @@ class PythonCodeGen implements APIRequestCodegen {
       return 'None';
     }
 
-    /** Handle primitive types */
     if (typeof obj !== 'object') {
       if (typeof obj === 'string') {
         return this.stringLiteral(obj);
@@ -160,7 +153,6 @@ class PythonCodeGen implements APIRequestCodegen {
       return String(obj);
     }
 
-    /** Handle arrays */
     if (Array.isArray(obj)) {
       if (obj.length === 0) {
         return '[]';
@@ -173,7 +165,6 @@ class PythonCodeGen implements APIRequestCodegen {
       return `[\n${items}\n${spaces}]`;
     }
 
-    /** Handle regular objects */
     if (Object.keys(obj).length === 0) {
       return '{}';
     }
@@ -233,7 +224,6 @@ class CSharpCodeGen implements APIRequestCodegen {
   }
 
   private prettyPrintObject(obj: any, indent = 2, level = 0): string {
-    /** Handle null and undefined */
     if (obj === null) {
       return 'null';
     }
@@ -241,7 +231,6 @@ class CSharpCodeGen implements APIRequestCodegen {
       return 'null';
     }
 
-    /** Handle primitive types */
     if (typeof obj !== 'object') {
       if (typeof obj === 'string') {
         return this.stringLiteral(obj);
@@ -252,7 +241,6 @@ class CSharpCodeGen implements APIRequestCodegen {
       return String(obj);
     }
 
-    /** Handle arrays */
     if (Array.isArray(obj)) {
       if (obj.length === 0) {
         return 'new object[] {}';
@@ -265,7 +253,6 @@ class CSharpCodeGen implements APIRequestCodegen {
       return `new object[] {\n${items}\n${spaces}}`;
     }
 
-    /** Handle regular objects */
     if (Object.keys(obj).length === 0) {
       return 'new {}';
     }

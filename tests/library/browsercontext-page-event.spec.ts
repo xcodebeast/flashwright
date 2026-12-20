@@ -110,7 +110,6 @@ it('should not crash while redirecting of original request was missed', async ({
   serverResponse.end();
   await newPage.waitForLoadState('domcontentloaded');
   expect(newPage.url()).toBe(server.PREFIX + '/one-style.html');
-  /** Cleanup. */
   await context.close();
 });
 

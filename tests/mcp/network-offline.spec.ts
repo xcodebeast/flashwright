@@ -22,7 +22,6 @@ test.use({
 });
 
 test('browser_network_state_set sets network to offline', async ({ client }) => {
-  /** Set offline */
   const setResponse = parseResponse(
     await client.callTool({
       name: 'browser_network_state_set',
@@ -33,13 +32,11 @@ test('browser_network_state_set sets network to offline', async ({ client }) => 
 });
 
 test('browser_network_state_set restores network to online', async ({ client }) => {
-  /** Set offline first */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
   });
 
-  /** Restore online */
   const setResponse = parseResponse(
     await client.callTool({
       name: 'browser_network_state_set',
@@ -50,13 +47,11 @@ test('browser_network_state_set restores network to online', async ({ client }) 
 });
 
 test('network requests fail when offline', async ({ client, server }) => {
-  /** Navigate to a page first */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set offline */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
@@ -81,13 +76,11 @@ test('network requests fail when offline', async ({ client, server }) => {
 });
 
 test('network requests succeed after restoring online', async ({ client, server }) => {
-  /** Navigate to initial page */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set offline then back online */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
@@ -97,7 +90,6 @@ test('network requests succeed after restoring online', async ({ client, server 
     arguments: { state: 'online' },
   });
 
-  /** Navigate should succeed */
   expect(
     await client.callTool({
       name: 'browser_navigate',

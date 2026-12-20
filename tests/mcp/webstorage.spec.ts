@@ -63,13 +63,11 @@ test('browser_localstorage_set and browser_localstorage_get', async ({ startClie
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set an item */
   await client.callTool({
     name: 'browser_localstorage_set',
     arguments: { key: 'testKey', value: 'testValue' },
   });
 
-  /** Get the item */
   const getResult = await client.callTool({
     name: 'browser_localstorage_get',
     arguments: { key: 'testKey' },
@@ -149,7 +147,6 @@ test('browser_localstorage_delete removes item', async ({ startClient, server })
     arguments: { key: 'toDelete', value: 'deleteMe' },
   });
 
-  /** Verify it exists */
   const beforeDelete = await client.callTool({
     name: 'browser_localstorage_get',
     arguments: { key: 'toDelete' },
@@ -159,13 +156,11 @@ test('browser_localstorage_delete removes item', async ({ startClient, server })
     result: expect.stringContaining('toDelete=deleteMe'),
   });
 
-  /** Delete the item */
   await client.callTool({
     name: 'browser_localstorage_delete',
     arguments: { key: 'toDelete' },
   });
 
-  /** Verify it's gone */
   const afterDelete = await client.callTool({
     name: 'browser_localstorage_get',
     arguments: { key: 'toDelete' },
@@ -196,13 +191,11 @@ test('browser_localstorage_clear removes all items', async ({ startClient, serve
     arguments: { key: 'key2', value: 'value2' },
   });
 
-  /** Clear all items */
   await client.callTool({
     name: 'browser_localstorage_clear',
     arguments: {},
   });
 
-  /** Verify they're all gone */
   const afterClear = await client.callTool({
     name: 'browser_localstorage_list',
     arguments: {},
@@ -260,13 +253,11 @@ test('browser_sessionstorage_set and browser_sessionstorage_get', async ({ start
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set an item */
   await client.callTool({
     name: 'browser_sessionstorage_set',
     arguments: { key: 'testKey', value: 'testValue' },
   });
 
-  /** Get the item */
   const getResult = await client.callTool({
     name: 'browser_sessionstorage_get',
     arguments: { key: 'testKey' },
@@ -346,7 +337,6 @@ test('browser_sessionstorage_delete removes item', async ({ startClient, server 
     arguments: { key: 'toDelete', value: 'deleteMe' },
   });
 
-  /** Verify it exists */
   const beforeDelete = await client.callTool({
     name: 'browser_sessionstorage_get',
     arguments: { key: 'toDelete' },
@@ -356,13 +346,11 @@ test('browser_sessionstorage_delete removes item', async ({ startClient, server 
     result: expect.stringContaining('toDelete=deleteMe'),
   });
 
-  /** Delete the item */
   await client.callTool({
     name: 'browser_sessionstorage_delete',
     arguments: { key: 'toDelete' },
   });
 
-  /** Verify it's gone */
   const afterDelete = await client.callTool({
     name: 'browser_sessionstorage_get',
     arguments: { key: 'toDelete' },
@@ -393,13 +381,11 @@ test('browser_sessionstorage_clear removes all items', async ({ startClient, ser
     arguments: { key: 'key2', value: 'value2' },
   });
 
-  /** Clear all items */
   await client.callTool({
     name: 'browser_sessionstorage_clear',
     arguments: {},
   });
 
-  /** Verify they're all gone */
   const afterClear = await client.callTool({
     name: 'browser_sessionstorage_list',
     arguments: {},
@@ -420,7 +406,6 @@ test('localStorage and sessionStorage are isolated', async ({ startClient, serve
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  /** Set items in both storages */
   await client.callTool({
     name: 'browser_localstorage_set',
     arguments: { key: 'sharedKey', value: 'localValue' },
@@ -431,7 +416,6 @@ test('localStorage and sessionStorage are isolated', async ({ startClient, serve
     arguments: { key: 'sharedKey', value: 'sessionValue' },
   });
 
-  /** Verify they have different values */
   const localResult = await client.callTool({
     name: 'browser_localstorage_get',
     arguments: { key: 'sharedKey' },

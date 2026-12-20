@@ -190,7 +190,6 @@ test('session reopen with different config', async ({ cli, server }, testInfo) =
 });
 
 test('workspace isolation - sessions in different workspaces are isolated', async ({ cli, server }, testInfo) => {
-  /** Create two separate workspaces with their own daemon dirs */
   const workspace1 = testInfo.outputPath('workspace1');
   const workspace2 = testInfo.outputPath('workspace2');
   await fs.promises.mkdir(workspace1, { recursive: true });
@@ -202,7 +201,6 @@ test('workspace isolation - sessions in different workspaces are isolated', asyn
   expect(fs.existsSync(path.join(workspace1, '.playwright'))).toBe(true);
   expect(fs.existsSync(path.join(workspace2, '.playwright'))).toBe(true);
 
-  /** Open sessions in both workspaces */
   await cli('open', server.HELLO_WORLD, { cwd: workspace1 });
   await cli('open', server.HELLO_WORLD, { cwd: workspace2 });
 
@@ -222,7 +220,6 @@ test('workspace isolation - sessions in different workspaces are isolated', asyn
 });
 
 test('list --all lists sessions from all workspaces', async ({ cli, server }, testInfo) => {
-  /** Create two separate workspaces with their own daemon dirs */
   const workspace1 = testInfo.outputPath('workspace1');
   const workspace2 = testInfo.outputPath('workspace2');
   const workspace3 = testInfo.outputPath('workspace3');
@@ -238,10 +235,8 @@ test('list --all lists sessions from all workspaces', async ({ cli, server }, te
   await cli('-s', 'session2', 'open', server.HELLO_WORLD, { cwd: workspace2 });
   const session3 = await cli('-s', 'session3', 'open', server.HELLO_WORLD, { cwd: workspace3 });
 
-  /** List all sessions from workspace1 */
   const { output: allList } = await cli('list', '--all', { cwd: workspace1 });
 
-  /** Should include both workspace folders and sessions */
   expect(allList).toContain('/:');
   expect(allList).toContain('session1');
   expect(allList).toContain('..' + path.sep + 'workspace2:');

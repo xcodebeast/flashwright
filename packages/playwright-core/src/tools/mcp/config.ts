@@ -328,7 +328,6 @@ function resolveBrowserParam(browserOption: string | undefined): { browserName?:
 function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: string } {
   const { browserName, channel } = resolveBrowserParam(cliOptions.browser);
 
-  /** Launch options */
   const launchOptions: playwrightTypes.LaunchOptions = {
     channel,
     executablePath: cliOptions.executablePath,
@@ -358,7 +357,6 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     throw new Error('Device emulation is not supported with cdpEndpoint.');
   }
 
-  /** Context options */
   const contextOptions: playwrightTypes.BrowserContextOptions = device ? playwright.devices[device] : {};
 
   if (cliOptions.proxyServer) {

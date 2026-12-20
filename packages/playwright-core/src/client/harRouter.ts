@@ -79,15 +79,11 @@ export class HarRouter {
       const transformedHeaders = response.headers!.reduce(
         (headersMap, { name, value }) => {
           if (name.toLowerCase() !== 'set-cookie') {
-            /** non-set-cookie header gets set as-is */
             headersMap[name] = value;
           } else {
-            /** first set-cookie header gets included as-is */
             if (!headersMap['set-cookie']) {
               headersMap['set-cookie'] = value;
-            } else
-            /** subsequent set-cookie headers get appended to existing header */
-            {
+            } else {
               headersMap['set-cookie'] += `\n${value}`;
             }
           }

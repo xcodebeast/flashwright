@@ -208,7 +208,6 @@ export async function createRootSuite(testRun: TestRun, errors: TestError[], sho
       }
     }
 
-    /** Shard test groups. */
     const testGroupsInThisShard = filterForShard(config.config.shard, testRun.options.shardWeights, testGroups);
     const testsInThisShard = new Set<testNs.TestCase>();
     for (const group of testGroupsInThisShard) {
@@ -217,7 +216,6 @@ export async function createRootSuite(testRun: TestRun, errors: TestError[], sho
       }
     }
 
-    /** Update project suites, removing empty ones. */
     suiteUtils.filterTestsRemoveEmptySuites(rootSuite, test => testsInThisShard.has(test));
   }
 

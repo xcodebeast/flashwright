@@ -106,33 +106,26 @@ export const test = baseTest
 
         server.setContent('/feedback', JSON.stringify({ received: true }), 'application/json');
 
-        /** Navigate */
         await page.goto(server.PREFIX);
 
-        /** Click */
         await page.locator('#btn').click();
 
-        /** Fill */
         await page.locator('#search').fill('test query');
 
-        /** Console messages */
         await page.evaluate(() => {
           console.log('info message');
           console.warn('warning message');
           console.error('error message');
         });
 
-        /** Fetch */
         await page.evaluate(() => fetch('/feedback', { method: 'POST', body: 'What a great product!' }).then(res => res.text()));
 
-        /** Aborted fetch */
         await page.route('**/blocked', route => route.abort());
         await page.evaluate(() => fetch('/blocked').catch(() => {}));
 
         /** Navigate to another page */
         await page.locator('a').click();
 
-        /** Click into innermost frame */
         await page.frameLocator('#frame1').frameLocator('#frame2').locator('p').click();
 
         await page.close();

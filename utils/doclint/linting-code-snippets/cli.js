@@ -53,7 +53,6 @@ const run = async () => {
   for (const filePath of getAllMarkdownFiles(documentationRoot)) {
     const data = fs.readFileSync(filePath, 'utf-8');
     let rootNode = md.parse(data);
-    /** Renders links. */
     documentation.renderLinksInNodes(rootNode);
     documentation.generateSourceCodeComments();
     md.visitAll(rootNode, node => {
