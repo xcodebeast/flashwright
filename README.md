@@ -4,7 +4,7 @@
 
 **The fastest end-to-end testing framework.** Flashwright is a fork of Playwright 1.64.1 that spends less time running your tests. Same API, same test runner, same `npx playwright test`. Replace the package and keep your existing tests.
 
-In the benchmark matrix below, complete test runs take one-quarter to one-half as long as stock Playwright. There are some behavior differences behind those numbers, including recycled browser contexts and shorter waits. They're documented [below](#differences-from-playwright), with options to turn them off.
+In the published six-CPU Linux benchmark below, complete test runs took one-quarter to one-half as long as stock Playwright. There are some behavior differences behind those numbers, including recycled browser contexts and shorter waits. They're documented [below](#differences-from-playwright), with options to turn them off.
 
 [flashwright.dev](https://flashwright.dev)
 
@@ -13,7 +13,7 @@ In the benchmark matrix below, complete test runs take one-quarter to one-half a
 <sub>Playwright's own TodoMVC example suite, run by both on the same machine. The recorded output of real runs, played back in real time ([MP4](docs/media/race.mp4)).</sub>
 
 - The [framework comparison](#compared-to-other-frameworks) runs the same 24 TodoMVC tests in nine tools. Flashwright is 1.8× faster than the runner-up, 1.9–2× faster than Playwright, and 3–12× faster than WebdriverIO, TestCafe and Cypress in the grouped runs.
-- The [Playwright benchmark matrix](#benchmarks) covers example suites, a sign-in app with a setup project, an admin page with 8,500 elements, failures, screenshots and visual comparisons. Flashwright is at least 2× faster in every measured scenario, with a reported average of 2.83×.
+- The [Playwright benchmark matrix](#benchmarks) covers example suites, a sign-in app with a setup project, an admin page with 8,500 elements, failures, screenshots and visual comparisons. The published chart shows speedups of 2.04× to 4.10× on that machine.
 - Compatibility is checked against Playwright's own test suites. The [results and remaining differences](#compatibility) are below.
 - For agents re-running a test after an edit, a [warm session](#warm-session) keeps the browser around. A single test can re-run in under 0.1 s instead of 0.6–0.7 s. Screenshots take about half the time, and the MCP server can return when the page settles.
 

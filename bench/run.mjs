@@ -6,7 +6,10 @@
  * fork:USE_instantAnimations=true or fork:CONFIG_testOrder="file" (values cannot contain commas).
  * EXTRA_ARGS=<arg arg> adds browser launch arguments, for example fork:EXTRA_ARGS=--single-process.
  */
-import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, isAbsolute } from 'node:path';
+import { summarize, validateRun, verifyIntentionalFailures } from './results.mjs';
+import { spawn, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -19,6 +22,11 @@ import { cp } from 'node:fs/promises';
 const [app = 'todomvc', workersArg = '1', iterationsArg = '3', enginesArg = 'stock,fork'] = process.argv.slice(2);
 const workers = Number(workersArg), iterations = Number(iterationsArg), engines = enginesArg.split(',');
 const root = resolve('.');
+if (![workers, iterations].every(n => Number.isSafeInteger(n) && n > 0) || !/^[a-z]+(:[a-z-]+)?$/.test(app) || new Set(engines).size !== engines.length)
+  throw new Error('Invalid benchmark arguments');
+const executable = process.env.BENCH_CHROMIUM_EXECUTABLE;
+if (executable && !isAbsolute(executable))
+  throw new Error('BENCH_CHROMIUM_EXECUTABLE must be absolute');
 /** NODE_BIN, else a Node pinned under .tools/ (not in the repository), else the Node running this script. */
 const pinnedNode = join(root, '.tools/node-v26.13.0-linux-x64/bin/node');
 const node = process.env.NODE_BIN ?? (existsSync(pinnedNode) ? pinnedNode : process.execPath);
@@ -31,6 +39,30 @@ const engineDefinitions = {
   fork: { pkg: join(forkTest, 'index.mjs'), cli: join(forkTest, 'cli.js') },
   ...(baseTest ? { base: { pkg: join(baseTest, 'index.mjs'), cli: join(baseTest, 'cli.js') } } : {}),
 };
+const version = file => execFileSync(file, ['--version'], { encoding: 'utf8' }).trim();
+const metadata = {
+  date: new Date().toISOString(),
+  commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  modified: !!execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim(),
+  node: { path: node, version: version(node) },
+  control: executable ? { path: executable, version: version(executable) } : undefined,
+  settings: Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(BENCH_(?!RESULT_FILE)|USE_|CONFIG_|EXTRA_ARGS$|HTML_REPORT$|STEPS$|FLASHWRIGHT_ISOLATION$)/.test(key))),
+  packages: {},
+};
+for (const engine of engines) {
+  const name = engine.split(':')[0];
+  if (!Object.hasOwn(engineDefinitions, name))
+    throw new Error(`Unknown engine: ${name}`);
+  const definition = engineDefinitions[name];
+  if (!existsSync(definition.cli))
+    throw new Error(`Missing ${definition.cli}. Follow the setup in bench/README.md`);
+  const local = createRequire(definition.pkg);
+  const runner = local.resolve('playwright/package.json');
+  const core = createRequire(runner).resolve('playwright-core/package.json');
+  const browser = local(join(dirname(core), 'browsers.json')).browsers.find(b => b.name === 'chromium-headless-shell');
+  const revision = engine.startsWith('stock') ? undefined : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dirname(definition.pkg), encoding: 'utf8' }).trim();
+  metadata.packages[engine] = { core, version: local(core).version, browser, revision };
+}
 const base = resolve('workbench/bench-runs', `${app.replace(':', '-')}-w${workers}`);
 await rm(base, { recursive: true, force: true });
 /** `workload:<name>` runs a generated 15-test suite against the workload fixture; anything else is an app corpus. */
@@ -47,7 +79,7 @@ for (const engine of engines) {
   const [name, ...variantParts] = engine.split(':');
   const variant = variantParts.join(':');
   const definition = engineDefinitions[name];
-  const project = join(base, engine.replace(':', '-'));
+  const project = join(base, engine.replaceAll('/', '_').replaceAll('\\', '_').replaceAll(':', '-'));
   await mkdir(project, { recursive: true });
   const adapter = join(project, 'adapter.mjs');
   await writeFile(join(project, 'package.json'), JSON.stringify({ type: 'module' }));
@@ -79,7 +111,7 @@ export const test = base.extend({
     await materializeApplicationTests(corpus, project, adapter);
   }
   const config = { testDir: './tests', workers, retries: 0, fullyParallel: false, timeout: 30000, expect: { timeout: 5000 },
-    reporter: [['json', { outputFile: join(project, 'report.json') }], ...(process.env.HTML_REPORT ? [['html', { open: 'never', outputFolder: join(project, 'html-report') }]] : []), ...(process.env.STEPS ? [[resolve(import.meta.dirname, 'step-reporter.cjs')], [resolve(import.meta.dirname, 'step-tree-reporter.cjs')], [resolve(import.meta.dirname, 'worker-timeline.cjs')]] : [])],
+    reporter: [...(process.env.BENCH_TIMELINE ? [['list']] : []), ['json', { outputFile: join(project, 'report.json') }], ...(process.env.HTML_REPORT ? [['html', { open: 'never', outputFolder: join(project, 'html-report') }]] : []), ...(process.env.STEPS ? [[resolve(import.meta.dirname, 'step-reporter.cjs')], [resolve(import.meta.dirname, 'step-tree-reporter.cjs')], [resolve(import.meta.dirname, 'worker-timeline.cjs')]] : [])],
     outputDir: join(project, 'results'),
     use: { headless: true, viewport: { width: 1280, height: 720 }, trace: 'off', video: 'off', screenshot: 'off' } };
   if (inventory)
@@ -94,7 +126,10 @@ export const test = base.extend({
    * The config stays byte-identical across runs, like a real project's, so the transform cache
    * hits; the app URL comes from the environment.
    */
-  await writeFile(join(project, 'runner.config.mjs'), `import { defineConfig } from './adapter.mjs'; const config = ${JSON.stringify(config)}; if (config.projects) config.projects[0].testMatch = new RegExp(config.projects[0].testMatch); if (process.env.BENCH_BASE_URL) config.use.baseURL = process.env.BENCH_BASE_URL; if (process.env.EXTRA_ARGS) config.use.launchOptions = { args: process.env.EXTRA_ARGS.split(' ') }; for (const [key, value] of Object.entries(process.env)) { if (key.startsWith('USE_')) config.use[key.slice(4)] = JSON.parse(value); if (key.startsWith('CONFIG_')) config[key.slice(7)] = JSON.parse(value); } export default defineConfig(config);\n`);
+  await writeFile(join(project, 'runner.config.mjs'), `import { defineConfig } from './adapter.mjs'; const config = ${JSON.stringify(config)}; if (config.projects) config.projects[0].testMatch = new RegExp(config.projects[0].testMatch); if (process.env.BENCH_BASE_URL) config.use.baseURL = process.env.BENCH_BASE_URL; if (process.env.EXTRA_ARGS) config.use.launchOptions = { args: process.env.EXTRA_ARGS.split(' ') }; for (const [key, value] of Object.entries(process.env)) { if (key.startsWith('USE_')) config.use[key.slice(4)] = JSON.parse(value); if (key.startsWith('CONFIG_')) config[key.slice(7)] = JSON.parse(value); }
+if (process.env.BENCH_CHROMIUM_EXECUTABLE)
+  config.use.launchOptions = { ...config.use.launchOptions, executablePath: process.env.BENCH_CHROMIUM_EXECUTABLE };
+export default defineConfig(config);\n`);
   projects[engine] = { project, definition, variant };
 }
 
@@ -105,12 +140,15 @@ async function runOnce(engine, extraArgs = []) {
    * The warm session keeps working after a run, also during the next engine's run: it is measured
    * on its own, as the engine variant FLASHWRIGHT_SESSION=1.
    */
-  const env = { FLASHWRIGHT_SESSION: '0', ...process.env, FLASHWRIGHT_APPLICATION_URL: server.url, FORCE_COLOR: '0', STEP_OUT: join(project, 'steps.txt'), ...(workload || shop || inventory ? { BENCH_BASE_URL: server.url } : {}) };
+  const env = { ...process.env, FLASHWRIGHT_SESSION: '0', FLASHWRIGHT_APPLICATION_URL: server.url, FORCE_COLOR: '0', STEP_OUT: join(project, 'steps.txt'), ...(workload || shop || inventory ? { BENCH_BASE_URL: server.url } : {}) };
   for (const assignment of variant.split('+').filter(Boolean)) { const [k, ...v] = assignment.split('='); env[k] = v.length ? v.join('=') : '1'; }
   /**
    * The step reporters read the start time from a file: a variable that changes on every run would
    * keep a warm session (FLASHWRIGHT_SESSION) from matching the next run.
    */
+  metadata.packages[engine].session = env.FLASHWRIGHT_SESSION;
+  if (env.BENCH_CHROMIUM_EXECUTABLE !== executable)
+    throw new Error('The shared browser must apply to every engine');
   if (process.env.STEPS)
     await writeFile(join(project, 'steps.txt.t0'), String(Date.now()));
   const started = performance.now();
@@ -122,7 +160,7 @@ async function runOnce(engine, extraArgs = []) {
   const timeline = process.env.BENCH_TIMELINE;
   /** BENCH_ARGS adds arguments to the test command, for example one test file to run. */
   const benchArgs = process.env.BENCH_ARGS ? process.env.BENCH_ARGS.split(' ') : [];
-  const command = [node, definition.cli, 'test', '--config', join(project, 'runner.config.mjs'), ...(timeline ? ['--reporter=list'] : []), ...benchArgs, ...extraArgs];
+  const command = [node, definition.cli, 'test', '--config', join(project, 'runner.config.mjs'), ...benchArgs, ...extraArgs];
   /**
    * BENCH_PROCCPU=1 prints CPU time by process kind (node main/worker, browser, renderer, ...);
    * BENCH_PROCCPU=system counts every process on the machine, a warm session's included.
@@ -144,20 +182,29 @@ async function runOnce(engine, extraArgs = []) {
       lines.push({ t: Math.round(performance.now() - started), line });
   });
   child.stderr.on('data', c => { output += c; });
-  const code = await new Promise(r => child.on('close', r));
+  const { code, signal } = await new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code, signal) => resolve({ code, signal }));
+  });
   const elapsed = performance.now() - started;
   if (timeline) {
     await mkdir(timeline, { recursive: true });
     await writeFile(join(timeline, `${engine.replace(/[^\w-]/g, '_')}-${Date.now()}.json`), JSON.stringify({ engine, elapsed, lines }));
   }
-  let stats = {};
-  try { stats = JSON.parse(await readFile(join(project, 'report.json'), 'utf8')).stats ?? {}; } catch {}
-  if (code !== 0 && workload !== 'failure' && workload !== 'broken') console.error(`[${engine}] exit ${code}\n${output.slice(-4000)}`);
+  let report;
+  try {
+    report = JSON.parse(await readFile(join(project, 'report.json'), 'utf8'));
+  } catch (error) {
+    throw new Error(`[${engine}] exit ${signal ?? code}, no valid JSON report\n${output.slice(-4000)}`, { cause: error });
+  }
+  if (signal || code !== (workload === 'broken' ? 1 : 0))
+    console.error(`[${engine}] exit ${signal ?? code}\n${output.slice(-4000)}`);
   if (process.env.BENCH_PROCCPU) console.log(`[${engine}] CPU by process kind:\n${output}`);
   /** BENCH_OUTPUT=1 prints every run's output, for timing logs added while profiling. */
   if (process.env.BENCH_OUTPUT) console.log(`[${engine}] output:\n${output}`);
+  verifyIntentionalFailures(app, report);
   const cpu = /CPUTIME ([\d.]+) ([\d.]+)/.exec(output);
-  return { elapsed, code, expected: stats.expected, unexpected: stats.unexpected, cpu: cpu ? (Number(cpu[1]) + Number(cpu[2])) * 1000 : undefined };
+  return { ...report.stats, errors: report.errors?.length, elapsed, code, signal, cpu: cpu ? (Number(cpu[1]) + Number(cpu[2])) * 1000 : undefined };
 }
 
 const results = Object.fromEntries(engines.map(e => [e, []]));
@@ -168,7 +215,8 @@ try {
    */
   if (workload === 'screenshot') {
     const first = projects[engines[0]].project;
-    await runOnce(engines[0], ['--update-snapshots']);
+    const baseline = await runOnce(engines[0], ['--update-snapshots']);
+    validateRun(app, baseline, process.env.BENCH_ARGS ? baseline.expected : undefined);
     for (const engine of engines.slice(1))
       await cp(join(first, 'tests', 'screenshot.spec.ts-snapshots'), join(projects[engine].project, 'tests', 'screenshot.spec.ts-snapshots'), { recursive: true });
   }
@@ -182,18 +230,20 @@ try {
       const busy = server.takeBusyTime?.();
       const counts = server.takeCounts?.();
       const traffic = counts ? `  html=${counts.html} api=${counts.api} assets=${counts.assets} asset-bytes=${counts.assetBytes} total-bytes=${counts.bytes}` : '';
-      results[engine].push({ ...r, busy });
+      results[engine].push({ ...r, busy, counts });
+      validateRun(app, results[engine].at(-1), process.env.BENCH_ARGS && workload !== 'broken' ? results[engines[0]][0].expected : undefined);
       console.log(`${app} w${workers} #${i} ${engine.padEnd(28)} ${r.elapsed.toFixed(0).padStart(6)} ms  exit=${r.code} pass=${r.expected} fail=${r.unexpected}${r.cpu !== undefined ? `  cpu=${r.cpu.toFixed(0)}ms` : ''}${busy !== undefined ? `  api-busy=${busy.toFixed(0)}ms` : ''}${traffic}`);
     }
   }
-} finally { await server.close(); }
-const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
-const reference = median(results[engines[0]].map(r => r.elapsed));
+} finally {
+  await server.close();
+  const record = { scenario: app, workers, iterations, engines, results, metadata, filtered: !!process.env.BENCH_ARGS };
+  await writeFile(process.env.BENCH_RESULT_FILE || join(base, 'samples.json'), JSON.stringify(record, null, 2));
+}
+const summaries = summarize({ scenario: app, iterations, engines, results, filtered: !!process.env.BENCH_ARGS });
+const reference = summaries[engines[0]].elapsed;
 for (const engine of engines) {
-  const m = median(results[engine].map(r => r.elapsed));
-  const busy = results[engine][0].busy !== undefined ? `  api-busy ${median(results[engine].map(r => r.busy)).toFixed(0)} ms` : '';
-  /** Runs with failed tests are not comparable: the summary says so, except for workloads that fail. */
-  const failed = workload === 'failure' || workload === 'broken' ? 0 : results[engine].filter(r => r.code || r.unexpected).length;
-  const failures = failed ? `  FAILED ${failed}/${results[engine].length} runs` : '';
-  console.log(`SUMMARY ${app} w${workers} ${engine.padEnd(28)} median ${m.toFixed(0).padStart(6)} ms  ${engines[0]}/this = ${(reference / m).toFixed(3)}x${busy}${failures}`);
+  const { elapsed, busy } = summaries[engine];
+  const api = busy !== undefined ? `  api-busy ${busy.toFixed(0)} ms` : '';
+  console.log(`SUMMARY ${app} w${workers} ${engine.padEnd(28)} median ${elapsed.toFixed(0).padStart(6)} ms  ${engines[0]}/this = ${(reference / elapsed).toFixed(3)}x${api}`);
 }
