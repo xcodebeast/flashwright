@@ -36,19 +36,26 @@ it('should capture local storage', async ({ contextFactory }) => {
     localStorage['name2'] = 'value2';
   });
   const { origins } = await context.storageState();
-  expect(origins).toEqual([{
-    origin: 'https://www.domain.com',
-    localStorage: [{
-      name: 'name2',
-      value: 'value2'
-    }],
-  }, {
-    origin: 'https://www.example.com',
-    localStorage: [{
-      name: 'name1',
-      value: 'value1'
-    }],
-  }]);
+  expect(origins).toEqual([
+    {
+      origin: 'https://www.domain.com',
+      localStorage: [
+        {
+          name: 'name2',
+          value: 'value2',
+        },
+      ],
+    },
+    {
+      origin: 'https://www.example.com',
+      localStorage: [
+        {
+          name: 'name1',
+          value: 'value1',
+        },
+      ],
+    },
+  ]);
 });
 
 it('should set local storage', async ({ contextFactory, channel }) => {
@@ -60,13 +67,15 @@ it('should set local storage', async ({ contextFactory, channel }) => {
       origins: [
         {
           origin: 'https://www.example.com',
-          localStorage: [{
-            name: 'name1',
-            value: 'value1'
-          }]
+          localStorage: [
+            {
+              name: 'name1',
+              value: 'value1',
+            },
+          ],
         },
-      ]
-    }
+      ],
+    },
   });
   const page = await context.newPage();
   await page.route('**/*', route => {
@@ -76,18 +85,20 @@ it('should set local storage', async ({ contextFactory, channel }) => {
   const localStorage = await page.evaluate('window.localStorage');
   expect(localStorage).toEqual({ name1: 'value1' });
 
-  // Now use setStorageState to replace the storage
+  /** Now use setStorageState to replace the storage */
   await context.setStorageState({
     cookies: [],
     origins: [
       {
         origin: 'https://www.example.com',
-        localStorage: [{
-          name: 'name2',
-          value: 'value2'
-        }]
+        localStorage: [
+          {
+            name: 'name2',
+            value: 'value2',
+          },
+        ],
       },
-    ]
+    ],
   });
   expect(context.pages()).toHaveLength(1);
   await page.goto('https://www.example.com');
@@ -104,13 +115,15 @@ it('should report good error if the url is not valid', async ({ contextFactory }
       origins: [
         {
           origin: 'foo',
-          localStorage: [{
-            name: 'name1',
-            value: 'value1'
-          }]
+          localStorage: [
+            {
+              name: 'name1',
+              value: 'value1',
+            },
+          ],
         },
-      ]
-    }
+      ],
+    },
   }).catch(e => e);
   expect(error.message).toContain('browser.newContext: Error setting storage state:');
   expect(error.message).toContain('foo');
@@ -137,12 +150,8 @@ it('should round-trip through the file', async ({ contextFactory, channel }, tes
       };
       openRequest.onsuccess = () => {
         const transaction = openRequest.result.transaction(['store', 'store2'], 'readwrite');
-        transaction
-            .objectStore('store')
-            .put({ name: 'foo', date: new Date(0), null: null });
-        transaction
-            .objectStore('store2')
-            .put(new TextEncoder().encode('bar'), 'foo');
+        transaction.objectStore('store').put({ name: 'foo', date: new Date(0), null: null });
+        transaction.objectStore('store2').put(new TextEncoder().encode('bar'), 'foo');
         transaction.addEventListener('complete', resolve);
         transaction.addEventListener('error', reject);
       };
@@ -166,27 +175,32 @@ it('should round-trip through the file', async ({ contextFactory, channel }, tes
     expect(localStorage).toEqual({ name1: 'value1' });
     const cookie = await page.evaluate('document.cookie');
     expect(cookie).toEqual('username=John Doe');
-    const idbValues = await page.evaluate(() => new Promise((resolve, reject) => {
-      const openRequest = indexedDB.open('db', 42);
-      openRequest.addEventListener('success', async () => {
-        const db = openRequest.result;
-        const transaction = db.transaction(['store', 'store2'], 'readonly');
-        const request1 = transaction.objectStore('store').get('foo');
-        const request2 = transaction.objectStore('store2').get('foo');
+    const idbValues = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const openRequest = indexedDB.open('db', 42);
+          openRequest.addEventListener('success', async () => {
+            const db = openRequest.result;
+            const transaction = db.transaction(['store', 'store2'], 'readonly');
+            const request1 = transaction.objectStore('store').get('foo');
+            const request2 = transaction.objectStore('store2').get('foo');
 
-        const [result1, result2] = await Promise.all([request1, request2].map(request => new Promise((resolve, reject) => {
-          request.addEventListener('success', () => resolve(request.result));
-          request.addEventListener('error', () => reject(request.error));
-        })));
+            const [result1, result2] = await Promise.all(
+              [request1, request2].map(
+                request =>
+                  new Promise((resolve, reject) => {
+                    request.addEventListener('success', () => resolve(request.result));
+                    request.addEventListener('error', () => reject(request.error));
+                  })
+              )
+            );
 
-        resolve([result1, new TextDecoder().decode(result2 as any)]);
-      });
-      openRequest.addEventListener('error', () => reject(openRequest.error));
-    }));
-    expect(idbValues).toEqual([
-      { name: 'foo', date: new Date(0), null: null },
-      'bar'
-    ]);
+            resolve([result1, new TextDecoder().decode(result2 as any)]);
+          });
+          openRequest.addEventListener('error', () => reject(openRequest.error));
+        })
+    );
+    expect(idbValues).toEqual([{ name: 'foo', date: new Date(0), null: null }, 'bar']);
   };
 
   const context2 = await contextFactory({ storageState: path });
@@ -200,120 +214,129 @@ it('should round-trip through the file', async ({ contextFactory, channel }, tes
   await context3.close();
 });
 
-it('should round-trip OPFS', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41400' } }, async ({ browserName, contextFactory, page, server }, testInfo) => {
-  it.skip(browserName === 'webkit', 'OPFS is unavailable in non-persistent WebKit contexts');
+it(
+  'should round-trip OPFS',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41400' } },
+  async ({ browserName, contextFactory, page, server }, testInfo) => {
+    it.skip(browserName === 'webkit', 'OPFS is unavailable in non-persistent WebKit contexts');
 
-  await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const nested = await root.getDirectoryHandle('nested', { create: true });
-    await nested.getDirectoryHandle('empty', { create: true });
-
-    const binary = await nested.getFileHandle('data.bin', { create: true });
-    const binaryWritable = await binary.createWritable();
-    await binaryWritable.write(new Uint8Array([0, 1, 2, 255]));
-    await binaryWritable.close();
-
-    const text = await root.getFileHandle('hello.txt', { create: true });
-    const textWritable = await text.createWritable();
-    await textWritable.write('Hello, world!');
-    await textWritable.close();
-  });
-
-  expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] });
-
-  const path = testInfo.outputPath('storage-state.json');
-  const storageState = await page.context().storageState({ path, opfs: true });
-  expect(storageState.origins).toEqual([{
-    origin: server.PREFIX,
-    localStorage: [],
-    opfs: [
-      { path: 'hello.txt', type: 'file', base64: 'SGVsbG8sIHdvcmxkIQ==' },
-      { path: 'nested', type: 'directory' },
-      { path: 'nested/data.bin', type: 'file', base64: 'AAEC/w==' },
-      { path: 'nested/empty', type: 'directory' },
-    ],
-  }]);
-  expect(JSON.parse(await fs.promises.readFile(path, 'utf8'))).toEqual(storageState);
-  expect(await page.context().request.storageState({ opfs: true })).toEqual(storageState);
-
-  const checkContext = async (context: BrowserContext) => {
-    expect(await context.storageState({ opfs: true })).toEqual(storageState);
-    const checkPage = await context.newPage();
-    await checkPage.goto(server.EMPTY_PAGE);
-    expect(await checkPage.evaluate(async () => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory();
-      const hello = await (await root.getFileHandle('hello.txt')).getFile();
-      const nested = await root.getDirectoryHandle('nested');
-      const data = await (await nested.getFileHandle('data.bin')).getFile();
-      const empty = await nested.getDirectoryHandle('empty');
-      const emptyEntries = [];
-      for await (const name of empty.keys())
-        emptyEntries.push(name);
-      return {
-        text: await hello.text(),
-        bytes: [...new Uint8Array(await data.arrayBuffer())],
-        empty: emptyEntries,
-      };
-    })).toEqual({
-      text: 'Hello, world!',
-      bytes: [0, 1, 2, 255],
-      empty: [],
+      const nested = await root.getDirectoryHandle('nested', { create: true });
+      await nested.getDirectoryHandle('empty', { create: true });
+
+      const binary = await nested.getFileHandle('data.bin', { create: true });
+      const binaryWritable = await binary.createWritable();
+      await binaryWritable.write(new Uint8Array([0, 1, 2, 255]));
+      await binaryWritable.close();
+
+      const text = await root.getFileHandle('hello.txt', { create: true });
+      const textWritable = await text.createWritable();
+      await textWritable.write('Hello, world!');
+      await textWritable.close();
     });
-  };
 
-  const context2 = await contextFactory({ storageState: path });
-  await checkContext(context2);
-  await context2.close();
+    expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] });
 
-  const context3 = await contextFactory();
-  const page3 = await context3.newPage();
-  await page3.goto(server.EMPTY_PAGE);
-  await page3.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    await root.getFileHandle('stale.txt', { create: true });
-  });
-  await context3.setStorageState(storageState);
-  await checkContext(context3);
-  await context3.close();
-});
+    const path = testInfo.outputPath('storage-state.json');
+    const storageState = await page.context().storageState({ path, opfs: true });
+    expect(storageState.origins).toEqual([
+      {
+        origin: server.PREFIX,
+        localStorage: [],
+        opfs: [
+          { path: 'hello.txt', type: 'file', base64: 'SGVsbG8sIHdvcmxkIQ==' },
+          { path: 'nested', type: 'directory' },
+          { path: 'nested/data.bin', type: 'file', base64: 'AAEC/w==' },
+          { path: 'nested/empty', type: 'directory' },
+        ],
+      },
+    ]);
+    expect(JSON.parse(await fs.promises.readFile(path, 'utf8'))).toEqual(storageState);
+    expect(await page.context().request.storageState({ opfs: true })).toEqual(storageState);
+
+    const checkContext = async (context: BrowserContext) => {
+      expect(await context.storageState({ opfs: true })).toEqual(storageState);
+      const checkPage = await context.newPage();
+      await checkPage.goto(server.EMPTY_PAGE);
+      expect(
+        await checkPage.evaluate(async () => {
+          const root = await navigator.storage.getDirectory();
+          const hello = await (await root.getFileHandle('hello.txt')).getFile();
+          const nested = await root.getDirectoryHandle('nested');
+          const data = await (await nested.getFileHandle('data.bin')).getFile();
+          const empty = await nested.getDirectoryHandle('empty');
+          const emptyEntries = [];
+          for await (const name of empty.keys()) {
+            emptyEntries.push(name);
+          }
+          return {
+            text: await hello.text(),
+            bytes: [...new Uint8Array(await data.arrayBuffer())],
+            empty: emptyEntries,
+          };
+        })
+      ).toEqual({
+        text: 'Hello, world!',
+        bytes: [0, 1, 2, 255],
+        empty: [],
+      });
+    };
+
+    const context2 = await contextFactory({ storageState: path });
+    await checkContext(context2);
+    await context2.close();
+
+    const context3 = await contextFactory();
+    const page3 = await context3.newPage();
+    await page3.goto(server.EMPTY_PAGE);
+    await page3.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      await root.getFileHandle('stale.txt', { create: true });
+    });
+    await context3.setStorageState(storageState);
+    await checkContext(context3);
+    await context3.close();
+  }
+);
 
 it('should capture cookies', async ({ server, context, page, contextFactory }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['a=b', 'empty=']);
     res.end();
   });
 
   await page.goto(server.PREFIX + '/setcookie.html');
-  expect(await page.evaluate(() => {
-    const cookies = document.cookie.split(';');
-    return cookies.map(cookie => cookie.trim()).sort();
-  })).toEqual([
-    'a=b',
-    'empty=',
-  ]);
+  expect(
+    await page.evaluate(() => {
+      const cookies = document.cookie.split(';');
+      return cookies.map(cookie => cookie.trim()).sort();
+    })
+  ).toEqual(['a=b', 'empty=']);
 
   const storageState = await context.storageState();
-  expect(new Set(storageState.cookies)).toEqual(new Set([
-    expect.objectContaining({
-      name: 'a',
-      value: 'b'
-    }),
-    expect.objectContaining({
-      name: 'empty',
-      value: ''
-    })
-  ]));
+  expect(new Set(storageState.cookies)).toEqual(
+    new Set([
+      expect.objectContaining({
+        name: 'a',
+        value: 'b',
+      }),
+      expect.objectContaining({
+        name: 'empty',
+        value: '',
+      }),
+    ])
+  );
   const context2 = await contextFactory({ storageState });
   const page2 = await context2.newPage();
   await page2.goto(server.EMPTY_PAGE);
-  expect(await page2.evaluate(() => {
-    const cookies = document.cookie.split(';');
-    return cookies.map(cookie => cookie.trim()).sort();
-  })).toEqual([
-    'a=b',
-    'empty=',
-  ]);
+  expect(
+    await page2.evaluate(() => {
+      const cookies = document.cookie.split(';');
+      return cookies.map(cookie => cookie.trim()).sort();
+    })
+  ).toEqual(['a=b', 'empty=']);
 });
 
 it('should not emit events about internal page', async ({ contextFactory }) => {
@@ -323,9 +346,9 @@ it('should not emit events about internal page', async ({ contextFactory }) => {
     void route.fulfill({ body: '<html></html>' });
   });
   await page.goto('https://www.example.com');
-  await page.evaluate(() => localStorage['name1'] = 'value1');
+  await page.evaluate(() => (localStorage['name1'] = 'value1'));
   await page.goto('https://www.domain.com');
-  await page.evaluate(() => localStorage['name2'] = 'value2');
+  await page.evaluate(() => (localStorage['name2'] = 'value2'));
 
   const events = [];
   context.on('page', e => events.push(e));
@@ -344,13 +367,15 @@ it('should not restore localStorage twice', async ({ contextFactory }) => {
       origins: [
         {
           origin: 'https://www.example.com',
-          localStorage: [{
-            name: 'name1',
-            value: 'value1'
-          }]
+          localStorage: [
+            {
+              name: 'name1',
+              value: 'value1',
+            },
+          ],
         },
-      ]
-    }
+      ],
+    },
   });
   const page = await context.newPage();
   await page.route('**/*', route => {
@@ -360,7 +385,7 @@ it('should not restore localStorage twice', async ({ contextFactory }) => {
   const localStorage1 = await page.evaluate('window.localStorage');
   expect(localStorage1).toEqual({ name1: 'value1' });
 
-  await page.evaluate(() => window.localStorage['name1'] = 'value2');
+  await page.evaluate(() => (window.localStorage['name1'] = 'value2'));
 
   await page.goto('https://www.example.com');
   const localStorage2 = await page.evaluate('window.localStorage');
@@ -383,10 +408,11 @@ it('should handle malformed file', async ({ contextFactory, nodeVersion }, testI
   const error = await contextFactory({
     storageState: file,
   }).catch(e => e);
-  if (nodeVersion.major > 18)
+  if (nodeVersion.major > 18) {
     expect(error.message).toContain(`Error reading storage state from ${file}:\nUnexpected token 'o', \"not-json\" is not valid JSON`);
-  else
+  } else {
     expect(error.message).toContain(`Error reading storage state from ${file}:\nUnexpected token o in JSON at position 1`);
+  }
 });
 
 it('should serialize storageState with lone surrogates', async ({ page, context, server }) => {
@@ -401,7 +427,7 @@ it('should work when service worker is intefering', async ({ page, context, serv
   it.skip(isAndroid);
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
 
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(`
       <script>
@@ -413,7 +439,7 @@ it('should work when service worker is intefering', async ({ page, context, serv
     `);
   });
 
-  server.setRoute('/sw.js', (req, res) => {
+  server.setRoute('/sw.js', (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/javascript' });
     res.end(`
       const kHtmlPage = \`
@@ -450,12 +476,19 @@ it('should work when service worker is intefering', async ({ page, context, serv
   expect(storageState.origins[0].localStorage[0]).toEqual({ name: 'foo', value: 'bar' });
 });
 
-it('should work when service worker is intefering and the origin is not open', async ({ page, context, server, isAndroid, isElectron, electronMajorVersion }) => {
+it('should work when service worker is intefering and the origin is not open', async ({
+  page,
+  context,
+  server,
+  isAndroid,
+  isElectron,
+  electronMajorVersion,
+}) => {
   it.skip(isAndroid);
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42656' });
 
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(`
       <script>
@@ -466,7 +499,7 @@ it('should work when service worker is intefering and the origin is not open', a
     `);
   });
 
-  server.setRoute('/sw.js', (req, res) => {
+  server.setRoute('/sw.js', (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/javascript' });
     res.end(`
       const kHtmlPage = \`
@@ -489,7 +522,7 @@ it('should work when service worker is intefering and the origin is not open', a
     `);
   });
 
-  server.setRoute('/redirected.html', (req, res) => {
+  server.setRoute('/redirected.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<html></html>');
   });
@@ -509,13 +542,15 @@ it('should set local storage in third-party context', async ({ contextFactory, s
       origins: [
         {
           origin: server.CROSS_PROCESS_PREFIX,
-          localStorage: [{
-            name: 'name1',
-            value: 'value1'
-          }]
+          localStorage: [
+            {
+              name: 'name1',
+              value: 'value1',
+            },
+          ],
         },
-      ]
-    }
+      ],
+    },
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -584,8 +619,8 @@ it('should support IndexedDB', async ({ page, server, contextFactory }) => {
                       { k: 'month', v: 'January' },
                       { k: 'year', v: '2025' },
                       { k: 'notified', v: 'no' },
-                      { k: 'binaryTitle', v: { ab: { b: 'UGV0IHRoZSBjYXQ=' } }, }
-                    ]
+                      { k: 'binaryTitle', v: { ab: { b: 'UGV0IHRoZSBjYXQ=' } } },
+                    ],
                   },
                 },
               ],
@@ -649,151 +684,184 @@ it('should support IndexedDB', async ({ page, server, contextFactory }) => {
 });
 
 for (const restore of ['newContext', 'setStorageState'] as const) {
-  it(`should roundtrip IndexedDB values and keys with ${restore}`, {
-    annotation: [
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42703' },
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43418' },
-    ],
-  }, async ({ page, server, contextFactory }, testInfo) => {
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(() => new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open('collections', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('store');
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction('store', 'readwrite');
+  it(
+    `should roundtrip IndexedDB values and keys with ${restore}`,
+    {
+      annotation: [
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42703' },
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43418' },
+      ],
+    },
+    async ({ page, server, contextFactory }, testInfo) => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const request = indexedDB.open('collections', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('store');
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result;
+              const transaction = db.transaction('store', 'readwrite');
+              const store = transaction.objectStore('store');
+              store.put(new Map([['mk', 'mv']]), 'map');
+              store.put(new Set([1, 2]), 'set');
+              store.put(0, 'zero');
+              store.put(false, 'false');
+              store.put('', 'empty');
+              store.put(null, 'null');
+              store.put(Infinity, 'infinity');
+              store.put('first', 0);
+              store.put('second', '');
+              transaction.oncomplete = () => {
+                db.close();
+                resolve();
+              };
+              transaction.onerror = () => reject(transaction.error);
+            };
+          })
+      );
+
+      const path = testInfo.outputPath('storage-state.json');
+      const storageState = await page.context().storageState({ indexedDB: true, path });
+      const context = await contextFactory(restore === 'newContext' ? { storageState: path } : {});
+      if (restore === 'setStorageState') {
+        await context.setStorageState(storageState);
+      }
+      expect(await context.storageState({ indexedDB: true })).toEqual(storageState);
+
+      const restoredPage = await context.newPage();
+      await restoredPage.goto(server.EMPTY_PAGE);
+      const entries = await restoredPage.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open('collections', 1);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => resolve(request.result);
+        });
+        const transaction = db.transaction('store', 'readonly');
         const store = transaction.objectStore('store');
-        store.put(new Map([['mk', 'mv']]), 'map');
-        store.put(new Set([1, 2]), 'set');
-        store.put(0, 'zero');
-        store.put(false, 'false');
-        store.put('', 'empty');
-        store.put(null, 'null');
-        store.put(Infinity, 'infinity');
-        store.put('first', 0);
-        store.put('second', '');
-        transaction.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        transaction.onerror = () => reject(transaction.error);
-      };
-    }));
-
-    const path = testInfo.outputPath('storage-state.json');
-    const storageState = await page.context().storageState({ indexedDB: true, path });
-    const context = await contextFactory(restore === 'newContext' ? { storageState: path } : {});
-    if (restore === 'setStorageState')
-      await context.setStorageState(storageState);
-    expect(await context.storageState({ indexedDB: true })).toEqual(storageState);
-
-    const restoredPage = await context.newPage();
-    await restoredPage.goto(server.EMPTY_PAGE);
-    const entries = await restoredPage.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('collections', 1);
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result);
+        transaction.oncomplete = () => db.close();
+        const [keys, values] = await Promise.all(
+          [store.getAllKeys(), store.getAll()].map(
+            request =>
+              new Promise<any[]>((resolve, reject) => {
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+              })
+          )
+        );
+        return keys.map((key, i) => {
+          const value = values[i];
+          if (value instanceof Map) {
+            return [key, { map: [...value] }];
+          }
+          if (value instanceof Set) {
+            return [key, { set: [...value] }];
+          }
+          return [key, value];
+        });
       });
-      const transaction = db.transaction('store', 'readonly');
-      const store = transaction.objectStore('store');
-      transaction.oncomplete = () => db.close();
-      const [keys, values] = await Promise.all([store.getAllKeys(), store.getAll()].map(request => new Promise<any[]>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      })));
-      return keys.map((key, i) => {
-        const value = values[i];
-        if (value instanceof Map)
-          return [key, { map: [...value] }];
-        if (value instanceof Set)
-          return [key, { set: [...value] }];
-        return [key, value];
-      });
-    });
-    expect(entries).toEqual([
-      [0, 'first'],
-      ['', 'second'],
-      ['empty', ''],
-      ['false', false],
-      ['infinity', Infinity],
-      ['map', { map: [['mk', 'mv']] }],
-      ['null', null],
-      ['set', { set: [1, 2] }],
-      ['zero', 0],
-    ]);
-  });
+      expect(entries).toEqual([
+        [0, 'first'],
+        ['', 'second'],
+        ['empty', ''],
+        ['false', false],
+        ['infinity', Infinity],
+        ['map', { map: [['mk', 'mv']] }],
+        ['null', null],
+        ['set', { set: [1, 2] }],
+        ['zero', 0],
+      ]);
+    }
+  );
 }
 
-it('should support empty indexedDB', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35760' } }, async ({ page, server, contextFactory }) => {
-  await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => new Promise<void>(resolve => {
-    const openRequest = indexedDB.open('unused-db');
-    openRequest.onsuccess = () => resolve();
-    openRequest.onerror = () => resolve();
-  }));
-  const storageState = await page.context().storageState({ indexedDB: true });
-  expect(storageState.origins).toEqual([{
-    origin: server.PREFIX,
-    localStorage: [],
-    indexedDB: [{
-      name: 'unused-db',
-      version: 1,
-      stores: [],
-    }]
-  }]);
+it(
+  'should support empty indexedDB',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35760' } },
+  async ({ page, server, contextFactory }) => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          const openRequest = indexedDB.open('unused-db');
+          openRequest.onsuccess = () => resolve();
+          openRequest.onerror = () => resolve();
+        })
+    );
+    const storageState = await page.context().storageState({ indexedDB: true });
+    expect(storageState.origins).toEqual([
+      {
+        origin: server.PREFIX,
+        localStorage: [],
+        indexedDB: [
+          {
+            name: 'unused-db',
+            version: 1,
+            stores: [],
+          },
+        ],
+      },
+    ]);
 
-  const context = await contextFactory({ storageState });
-  expect(await context.storageState({ indexedDB: true })).toEqual(storageState);
-});
+    const context = await contextFactory({ storageState });
+    expect(await context.storageState({ indexedDB: true })).toEqual(storageState);
+  }
+);
 
-it('should not leave IndexedDB connections open', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42258' } }, async ({ contextFactory, server }) => {
-  const context = await contextFactory();
-  const page = await context.newPage();
-  await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(async () => {
-    const openRequest = indexedDB.open('db', 1);
-    openRequest.onupgradeneeded = () => openRequest.result.createObjectStore('store');
-    await new Promise<void>((resolve, reject) => {
-      openRequest.onsuccess = () => {
-        const db = openRequest.result;
-        const transaction = db.transaction('store', 'readwrite');
-        transaction.objectStore('store').put('value', 'key');
-        transaction.oncomplete = () => {
-          db.close();
-          resolve();
+it(
+  'should not leave IndexedDB connections open',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42258' } },
+  async ({ contextFactory, server }) => {
+    const context = await contextFactory();
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async () => {
+      const openRequest = indexedDB.open('db', 1);
+      openRequest.onupgradeneeded = () => openRequest.result.createObjectStore('store');
+      await new Promise<void>((resolve, reject) => {
+        openRequest.onsuccess = () => {
+          const db = openRequest.result;
+          const transaction = db.transaction('store', 'readwrite');
+          transaction.objectStore('store').put('value', 'key');
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
         };
-        transaction.onerror = () => reject(transaction.error);
-      };
-      openRequest.onerror = () => reject(openRequest.error);
+        openRequest.onerror = () => reject(openRequest.error);
+      });
     });
-  });
 
-  const state = await context.storageState({ indexedDB: true });
+    const state = await context.storageState({ indexedDB: true });
 
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase('db');
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('deleteDatabase was blocked'));
-  }));
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.deleteDatabase('db');
+          request.onsuccess = () => resolve();
+          request.onerror = () => reject(request.error);
+          request.onblocked = () => reject(new Error('deleteDatabase was blocked'));
+        })
+    );
 
-  await context.setStorageState(state);
-  expect(await context.storageState({ indexedDB: true })).toEqual(state);
-});
+    await context.setStorageState(state);
+    expect(await context.storageState({ indexedDB: true })).toEqual(state);
+  }
+);
 
 it('should round-trip WebAuthn credentials with storageState', async ({ contextFactory, server }) => {
   const context = await contextFactory();
   const credential = await context.credentials.create(server.HOSTNAME);
 
-  // Credentials are opt-in, omitted by default.
+  /** Credentials are opt-in, omitted by default. */
   expect(await context.storageState()).toEqual({ cookies: [], origins: [] });
 
   const storageState = await context.storageState({ credentials: true });
   expect(storageState).toEqual({ cookies: [], origins: [], credentials: [credential] });
 
-  // A fresh context seeded from the storage state holds the same credential and round-trips equal.
+  /** A fresh context seeded from the storage state holds the same credential and round-trips equal. */
   const context2 = await contextFactory({ storageState });
   expect(await context2.credentials.get()).toEqual([credential]);
   expect(await context2.storageState({ credentials: true })).toEqual(storageState);
@@ -811,15 +879,15 @@ it('setStorageState should replace credentials', async ({ contextFactory }) => {
   const context = await contextFactory({ storageState: stateA });
   expect(await context.credentials.get()).toEqual([credA]);
 
-  // Replacing the storage state swaps in the new credentials.
+  /** Replacing the storage state swaps in the new credentials. */
   await context.setStorageState(stateB);
   expect(await context.credentials.get()).toEqual([credB]);
 
-  // A storage state without credentials clears them.
+  /** A storage state without credentials clears them. */
   await context.setStorageState({ cookies: [], origins: [] });
   expect(await context.credentials.get()).toEqual([]);
 
-  // Credentials can be installed again afterwards.
+  /** Credentials can be installed again afterwards. */
   await context.setStorageState(stateA);
   expect(await context.credentials.get()).toEqual([credA]);
 });

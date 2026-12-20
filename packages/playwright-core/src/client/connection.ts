@@ -60,36 +60,54 @@ class Root extends ChannelOwner<channels.RootChannel> {
   }
 
   async initialize(): Promise<Playwright> {
-    return Playwright.from((await this._channel.initialize({
-      sdkLanguage: 'javascript',
-    }, kNoTimeout)).playwright);
+    return Playwright.from(
+      (
+        await this._channel.initialize(
+          {
+            sdkLanguage: 'javascript',
+          },
+          kNoTimeout
+        )
+      ).playwright
+    );
   }
 }
 
-class DummyChannelOwner extends ChannelOwner {
-}
+class DummyChannelOwner extends ChannelOwner {}
 
 export type ChannelOwnerFactory = (parent: ChannelOwner, type: string, guid: string, initializer: any) => ChannelOwner;
 
-// Flashwright: starting and stopping a trace is not part of any trace, also while another one runs,
-// like a trace of another test when the test runner's workers share a process.
+/**
+ * Flashwright: starting and stopping a trace is not part of any trace, also while another one runs,
+ * like a trace of another test when the test runner's workers share a process.
+ */
 const kTracingLifecycle = new Set(['tracingStart', 'tracingStartChunk', 'tracingStopChunk', 'tracingStop']);
 
 export class Connection extends EventEmitter {
   readonly _objects = new Map<string, ChannelOwner>();
-  onmessage = (message: object): void => {};
+  onmessage = (_message: object): void => {};
   private _nextCallId = createCallIdGenerator();
-  private _callbacks = new Map<string, { resolve: (a: any) => void, reject: (a: Error) => void, signal: AbortSignal | undefined, title: string | undefined, type: string, method: string }>();
+  private _callbacks = new Map<
+    string,
+    {
+      resolve: (a: any) => void;
+      reject: (a: Error) => void;
+      signal: AbortSignal | undefined;
+      title: string | undefined;
+      type: string;
+      method: string;
+    }
+  >();
   private _rootObject: Root;
   private _closedError: Error | undefined;
   private _isRemote = false;
   private _localUtils?: LocalUtils;
   private _rawBuffers = false;
-  // Some connections allow resolving in-process dispatchers.
+  /** Some connections allow resolving in-process dispatchers. */
   toImpl: ((client: ChannelOwner | Connection) => any) | undefined;
   private _tracingCount = 0;
   readonly _instrumentation: ClientInstrumentation;
-  // Used from @playwright/test fixtures -> TODO remove?
+  /** Used from @playwright/test fixtures -> TODO remove? */
   readonly headers: HeadersArray;
   private _objectFactories = new Map<string, ChannelOwnerFactory>();
 
@@ -121,8 +139,9 @@ export class Connection extends EventEmitter {
       JsonPipe: (parent, type, guid, init) => new JsonPipe(parent, type, guid, init),
       LocalUtils: (parent, type, guid, init) => {
         const result = new LocalUtils(parent, type, guid, init);
-        if (!this._localUtils)
+        if (!this._localUtils) {
           this._localUtils = result;
+        }
         return result;
       },
       Page: (parent, type, guid, init) => new Page(parent, type, guid, init),
@@ -141,8 +160,9 @@ export class Connection extends EventEmitter {
   }
 
   registerObjectFactories(factories: Record<string, ChannelOwnerFactory>) {
-    for (const [type, factory] of Object.entries(factories))
+    for (const [type, factory] of Object.entries(factories)) {
       this._objectFactories.set(type, factory);
+    }
   }
 
   markAsRemote() {
@@ -174,44 +194,70 @@ export class Connection extends EventEmitter {
   }
 
   setIsTracing(isTracing: boolean) {
-    if (isTracing)
+    if (isTracing) {
       this._tracingCount++;
-    else
+    } else {
       this._tracingCount--;
+    }
   }
 
-  async sendMessageToServer(object: ChannelOwner, method: string, params: any, options: { apiName?: string, title?: string, internal?: boolean, frames?: channels.StackFrame[], callId?: string, signal?: AbortSignal, timeout: number }): Promise<any> {
-    // Fire-and-forget: server intentionally never replies to __waitInfo__,
-    // so silently drop it after the connection is closed or the object was collected.
-    if (method === '__waitInfo__' && (this._closedError || object._wasCollected))
+  async sendMessageToServer(
+    object: ChannelOwner,
+    method: string,
+    params: any,
+    options: {
+      apiName?: string;
+      title?: string;
+      internal?: boolean;
+      frames?: channels.StackFrame[];
+      callId?: string;
+      signal?: AbortSignal;
+      timeout: number;
+    }
+  ): Promise<any> {
+    /**
+     * Fire-and-forget: server intentionally never replies to __waitInfo__,
+     * so silently drop it after the connection is closed or the object was collected.
+     */
+    if (method === '__waitInfo__' && (this._closedError || object._wasCollected)) {
       return;
-    if (this._closedError)
+    }
+    if (this._closedError) {
       throw this._closedError;
-    if (object._wasCollected)
+    }
+    if (object._wasCollected) {
       throw new Error('The object has been collected to prevent unbounded heap growth.');
+    }
 
     const signal = options.signal;
-    if (signal?.aborted)
+    if (signal?.aborted) {
       throw new AbortError(undefined, { cause: signal.reason });
+    }
 
     const guid = object._guid;
     const type = object._type;
     const id = options.callId ?? this._nextCallId();
     const message = { id, guid, method, params };
     if (debugLogger.isEnabled('channel')) {
-      // Do not include metadata in debug logs to avoid noise.
+      /** Do not include metadata in debug logs to avoid noise. */
       debugLogger.log('channel', 'SEND> ' + JSON.stringify(message));
     }
-    const location = options.frames?.[0] ? { file: options.frames[0].file, line: options.frames[0].line, column: options.frames[0].column } : undefined;
+    const location = options.frames?.[0]
+      ? { file: options.frames[0].file, line: options.frames[0].line, column: options.frames[0].column }
+      : undefined;
     const metadata: channels.Metadata = { title: options.title, location, internal: options.internal, timeout: options.timeout };
-    if (this._tracingCount && options.frames && type !== 'LocalUtils' && !(type === 'Tracing' && kTracingLifecycle.has(method)))
+    if (this._tracingCount && options.frames && type !== 'LocalUtils' && !(type === 'Tracing' && kTracingLifecycle.has(method))) {
       this._localUtils?.addStackToTracingNoReply({ callData: { stack: options.frames ?? [], id } }).catch(() => {});
-    // We need to exit zones before calling into the server, otherwise
-    // when we receive events from the server, we would be in an API zone.
+    }
+    /**
+     * We need to exit zones before calling into the server, otherwise
+     * when we receive events from the server, we would be in an API zone.
+     */
     emptyZone.run(() => this.onmessage({ ...message, metadata }));
-    // Fire-and-forget: server intentionally never replies to __waitInfo__.
-    if (method === '__waitInfo__')
+    /** Fire-and-forget: server intentionally never replies to __waitInfo__. */
+    if (method === '__waitInfo__') {
       return;
+    }
     let abortListener: (() => void) | undefined;
     if (signal) {
       abortListener = () => {
@@ -223,8 +269,9 @@ export class Connection extends EventEmitter {
     try {
       return await new Promise((resolve, reject) => this._callbacks.set(id, { resolve, reject, signal, title: options.title, type, method }));
     } finally {
-      if (abortListener)
+      if (abortListener) {
         signal!.removeEventListener('abort', abortListener);
+      }
     }
   }
 
@@ -237,26 +284,31 @@ export class Connection extends EventEmitter {
   }
 
   dispatch(message: object) {
-    if (this._closedError)
+    if (this._closedError) {
       return;
+    }
 
     const { id, guid, method, params, result, error, errorDetails, log } = message as any;
     if (id) {
-      if (debugLogger.isEnabled('channel'))
+      if (debugLogger.isEnabled('channel')) {
         debugLogger.log('channel', '<RECV ' + JSON.stringify(message));
+      }
       const callback = this._callbacks.get(id);
-      if (!callback)
+      if (!callback) {
         throw new Error(`Cannot find command to respond: ${id}`);
+      }
       this._callbacks.delete(id);
       if (error && !result) {
         const parsedError = parseError(error);
-        if (callback.signal?.aborted && parsedError instanceof AbortError)
+        if (callback.signal?.aborted && parsedError instanceof AbortError) {
           parsedError.cause = callback.signal.reason;
+        }
         parsedError.log = log || [];
         rewriteErrorMessage(parsedError, parsedError.message + formatCallLog(log));
         const detailsValidator = maybeFindValidator(callback.type, callback.method, 'ErrorDetails');
-        if (detailsValidator)
+        if (detailsValidator) {
           parsedError.details = detailsValidator(errorDetails ?? {}, '', this._validatorFromWireContext());
+        }
         callback.reject(parsedError);
       } else {
         const validator = findValidator(callback.type, callback.method, 'Result');
@@ -265,21 +317,24 @@ export class Connection extends EventEmitter {
       return;
     }
 
-    if (debugLogger.isEnabled('channel'))
+    if (debugLogger.isEnabled('channel')) {
       debugLogger.log('channel', '<EVENT ' + JSON.stringify(message));
+    }
     if (method === '__create__') {
       this._createRemoteObject(guid, params.type, params.guid, params.initializer);
       return;
     }
 
     const object = this._objects.get(guid);
-    if (!object)
+    if (!object) {
       throw new Error(`Cannot find object to "${method}": ${guid}`);
+    }
 
     if (method === '__adopt__') {
       const child = this._objects.get(params.guid);
-      if (!child)
+      if (!child) {
         throw new Error(`Unknown new child: ${params.guid}`);
+      }
       object._adopt(child);
       return;
     }
@@ -294,22 +349,26 @@ export class Connection extends EventEmitter {
   }
 
   close(cause?: string) {
-    if (this._closedError)
+    if (this._closedError) {
       return;
+    }
     this._closedError = new TargetClosedError(cause);
-    for (const callback of this._callbacks.values())
+    for (const callback of this._callbacks.values()) {
       callback.reject(this._closedError);
+    }
     this._callbacks.clear();
     this.emit('close');
   }
 
-  private _tChannelImplFromWire(names: '*' | string[], arg: any, path: string, context: ValidatorContext) {
+  private _tChannelImplFromWire(names: '*' | string[], arg: any, path: string, _context: ValidatorContext) {
     if (arg && typeof arg === 'object' && typeof arg.guid === 'string') {
       const object = this._objects.get(arg.guid)!;
-      if (!object)
+      if (!object) {
         throw new Error(`Object with guid ${arg.guid} was not bound in the connection`);
-      if (names !== '*' && !names.includes(object._type))
+      }
+      if (names !== '*' && !names.includes(object._type)) {
         throw new ValidationError(`${path}: expected channel ${names.toString()}`);
+      }
       return object._channel;
     }
     throw new ValidationError(`${path}: expected channel ${names.toString()}`);
@@ -317,20 +376,23 @@ export class Connection extends EventEmitter {
 
   private _createRemoteObject(parentGuid: string, type: string, guid: string, initializer: any): any {
     const parent = this._objects.get(parentGuid);
-    if (!parent)
+    if (!parent) {
       throw new Error(`Cannot find parent object ${parentGuid} to create ${guid}`);
+    }
     const validator = findValidator(type, '', 'Initializer');
     initializer = validator(initializer, '', this._validatorFromWireContext());
     const factory = this._objectFactories.get(type);
-    if (!factory)
+    if (!factory) {
       throw new Error('Missing type ' + type);
+    }
     return factory(parent, type, guid, initializer);
   }
 }
 
 function formatCallLog(log: string[] | undefined): string {
-  if (!log || !log.some(l => !!l))
+  if (!log || !log.some(l => !!l)) {
     return '';
+  }
   return `
 Call log:
 ${colors.dim(log.join('\n'))}

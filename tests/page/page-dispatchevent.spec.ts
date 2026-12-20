@@ -96,7 +96,7 @@ it('should dispatch click when node is added in shadow dom', async ({ page, serv
   await page.evaluate(() => {
     const span = document.createElement('span');
     span.textContent = 'Hello from shadow';
-    span.addEventListener('click', () => window['clicked'] = true);
+    span.addEventListener('click', () => (window['clicked'] = true));
     document.querySelector('div').shadowRoot.appendChild(span);
   });
   await watchdog;
@@ -107,16 +107,18 @@ it('should be atomic', async ({ playwright, page }) => {
   const createDummySelector = () => ({
     query(root, selector) {
       const result = root.querySelector(selector);
-      if (result)
-        void Promise.resolve().then(() => result.onclick = '');
+      if (result) {
+        void Promise.resolve().then(() => (result.onclick = ''));
+      }
       return result;
     },
     queryAll(root: HTMLElement, selector: string) {
       const result = Array.from(root.querySelectorAll(selector));
-      for (const e of result)
-        void Promise.resolve().then(() => (e as HTMLElement).onclick = null);
+      for (const e of result) {
+        void Promise.resolve().then(() => ((e as HTMLElement).onclick = null));
+      }
       return result;
-    }
+    },
   });
   await playwright.selectors.register('dispatchEvent', createDummySelector);
   await page.goto(`data:text/html,<div onclick="window._clicked=true">Hello</div>`);
@@ -131,9 +133,14 @@ it('should dispatch drag drop events', async ({ page, server }) => {
   await page.dispatchEvent('#target', 'drop', { dataTransfer });
   const source = await page.$('#source');
   const target = await page.$('#target');
-  expect(await page.evaluate(({ source, target }) => {
-    return source.parentElement === target;
-  }, { source, target })).toBeTruthy();
+  expect(
+    await page.evaluate(
+      ({ source, target }) => {
+        return source.parentElement === target;
+      },
+      { source, target }
+    )
+  ).toBeTruthy();
 });
 
 it('should dispatch drag drop events via ElementHandles', async ({ page, server }) => {
@@ -143,9 +150,14 @@ it('should dispatch drag drop events via ElementHandles', async ({ page, server 
   await source.dispatchEvent('dragstart', { dataTransfer });
   const target = await page.$('#target');
   await target.dispatchEvent('drop', { dataTransfer });
-  expect(await page.evaluate(({ source, target }) => {
-    return source.parentElement === target;
-  }, { source, target })).toBeTruthy();
+  expect(
+    await page.evaluate(
+      ({ source, target }) => {
+        return source.parentElement === target;
+      },
+      { source, target }
+    )
+  ).toBeTruthy();
 });
 
 it('should dispatch click event via ElementHandles', async ({ page, server }) => {
@@ -225,7 +237,8 @@ it('should throw if argument is from different frame', async ({ page, server }) 
   }
   {
     const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
-    await expect(page.frameLocator('iframe').locator('div').dispatchEvent('drop', { dataTransfer }))
-        .rejects.toThrow('JSHandles can be evaluated only in the context they were created!');
+    await expect(page.frameLocator('iframe').locator('div').dispatchEvent('drop', { dataTransfer })).rejects.toThrow(
+      'JSHandles can be evaluated only in the context they were created!'
+    );
   }
 });

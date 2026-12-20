@@ -20,32 +20,35 @@ import { test, expect } from './playwright-test-fixtures';
 test.describe.configure({ mode: 'parallel' });
 
 test('should print dependencies in CJS mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         globalTeardown: './globalTeardown.ts',
       });
     `,
-    'helperA.ts': `export function foo() {}`,
-    'helperB.ts': `import './helperA';`,
-    'a.test.ts': `
+      'helperA.ts': `export function foo() {}`,
+      'helperB.ts': `import './helperA';`,
+      'a.test.ts': `
       import './helperA';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import './helperB';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       import { cc } from 'playwright/lib/common';
       export default () => {
         console.log('###' + JSON.stringify(cc.fileDependenciesForTest()) + '###');
       };
-    `
-  }, {});
+    `,
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -58,33 +61,36 @@ test('should print dependencies in CJS mode', async ({ runInlineTest }) => {
 });
 
 test('should print dependencies in ESM mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': `{ "type": "module" }`,
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         globalTeardown: './globalTeardown.ts',
       });
     `,
-    'helperA.ts': `export function foo() {}`,
-    'helperB.ts': `import './helperA.js';`,
-    'a.test.ts': `
+      'helperA.ts': `export function foo() {}`,
+      'helperB.ts': `import './helperA.js';`,
+      'a.test.ts': `
       import './helperA.js';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import './helperB.js';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       import { cc } from 'playwright/lib/common';
       export default () => {
         console.log('###' + JSON.stringify(cc.fileDependenciesForTest()) + '###');
       };
-    `
-  }, {});
+    `,
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -97,33 +103,36 @@ test('should print dependencies in ESM mode', async ({ runInlineTest }) => {
 });
 
 test('should print dependencies in mixed CJS/ESM mode 1', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': `{ "type": "module" }`,
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         globalTeardown: './globalTeardown.ts',
       });
     `,
-    'helperA.cjs': `exports.foo = () => {}`,
-    'helperB.cjs': `require('./helperA');`,
-    'a.test.ts': `
+      'helperA.cjs': `exports.foo = () => {}`,
+      'helperB.cjs': `require('./helperA');`,
+      'a.test.ts': `
       import './helperA';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.cjs': `
+      'b.test.cjs': `
       require('./helperB');
       const { test, expect } = require('@playwright/test');
       test('passes', () => {});
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       import { cc } from 'playwright/lib/common';
       export default () => {
         console.log('###' + JSON.stringify(cc.fileDependenciesForTest()) + '###');
       };
-    `
-  }, {});
+    `,
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -136,32 +145,35 @@ test('should print dependencies in mixed CJS/ESM mode 1', async ({ runInlineTest
 });
 
 test('should print dependencies in mixed CJS/ESM mode 2', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.mts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.mts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         globalTeardown: './globalTeardown.ts',
       });
     `,
-    'helperA.cjs': `exports.foo = () => {}`,
-    'helperB.cts': `import './helperA';`,
-    'a.test.mts': `
+      'helperA.cjs': `exports.foo = () => {}`,
+      'helperB.cts': `import './helperA';`,
+      'a.test.mts': `
       import './helperA';
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import './helperB';
       const { test, expect } = require('@playwright/test');
       test('passes', () => {});
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       import { cc } from 'playwright/lib/common';
       export default () => {
         console.log('###' + JSON.stringify(cc.fileDependenciesForTest()) + '###');
       };
-    `
-  }, {});
+    `,
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -333,7 +345,8 @@ test('should respect project filter C', async ({ runWatchTest, writeFiles }) => 
   await testProcess.waitForOutput('Waiting for file changes.');
   testProcess.clearOutput();
 
-  await writeFiles(files); // file change triggers listTests with project filter
+  /** file change triggers listTests with project filter */
+  await writeFiles(files);
   await testProcess.waitForOutput('[foo] › a.test.ts:3:11 › passes');
 
   testProcess.clearOutput();
@@ -343,7 +356,8 @@ test('should respect project filter C', async ({ runWatchTest, writeFiles }) => 
   testProcess.clearOutput();
   await testProcess.waitForOutput('Select projects');
   await testProcess.waitForOutput('foo');
-  await testProcess.waitForOutput('bar'); // second selection should still show all
+  /** second selection should still show all */
+  await testProcess.waitForOutput('bar');
 });
 
 test('should respect file filter P and split files', async ({ runWatchTest }) => {
@@ -586,16 +600,21 @@ test('should not trigger on changes to non-tests', async ({ runWatchTest, writeF
 });
 
 test('should only watch selected projects', async ({ runWatchTest, writeFiles }) => {
-  const testProcess = await runWatchTest({
-    'playwright.config.ts': `
+  const testProcess = await runWatchTest(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({ projects: [{name: 'foo'}, {name: 'bar'}] });
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-  }, undefined, undefined, { additionalArgs: ['--project=foo'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['--project=foo'] }
+  );
   await testProcess.waitForOutput('Waiting for file changes.');
   testProcess.clearOutput();
   testProcess.write('\r\n');
@@ -620,16 +639,21 @@ test('should only watch selected projects', async ({ runWatchTest, writeFiles })
 });
 
 test('should watch filtered files', async ({ runWatchTest, writeFiles }) => {
-  const testProcess = await runWatchTest({
-    'a.test.ts': `
+  const testProcess = await runWatchTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-  }, undefined, undefined, { additionalArgs: ['a.test.ts'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['a.test.ts'] }
+  );
   await testProcess.waitForOutput('Waiting for file changes.');
   testProcess.clearOutput();
   testProcess.write('\r\n');
@@ -652,16 +676,21 @@ test('should watch filtered files', async ({ runWatchTest, writeFiles }) => {
 });
 
 test('should not watch unfiltered files', async ({ runWatchTest, writeFiles }) => {
-  const testProcess = await runWatchTest({
-    'a.test.ts': `
+  const testProcess = await runWatchTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
     `,
-  }, undefined, undefined, { additionalArgs: ['a.test.ts'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['a.test.ts'] }
+  );
   await testProcess.waitForOutput('Waiting for file changes.');
   testProcess.clearOutput();
   testProcess.write('\r\n');
@@ -748,7 +777,6 @@ test('buffer mode', async ({ runWatchTest, writeFiles }) => {
   testProcess.clearOutput();
   testProcess.write('b');
   await testProcess.waitForOutput('Waiting for file changes. Press q to quit');
-
 
   testProcess.clearOutput();
   await writeFiles({

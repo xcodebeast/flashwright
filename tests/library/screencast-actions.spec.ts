@@ -33,7 +33,7 @@ test('should show annotation on click', async ({ browser, server }) => {
 
   await expect(page.locator('x-pw-title')).toBeVisible();
   await expect(page.locator('x-pw-title')).toHaveText(/click/i);
-  // Point and highlight are only shown when styled.
+  /** Point and highlight are only shown when styled. */
   await expect(page.locator('x-pw-screencast-highlight')).toHaveCount(0);
   await expect(page.locator('x-pw-screencast-point')).toHaveCount(0);
 
@@ -49,7 +49,7 @@ test('should render annotation styles', async ({ browser, server }) => {
   const buttonBox = (await page.locator('button').boundingBox())!;
   page.click('button').catch(() => {});
 
-  // Highlight: styled box that covers the target.
+  /** Highlight: styled box that covers the target. */
   const highlight = page.locator('x-pw-screencast-highlight');
   await expect(highlight).toBeVisible();
   expect(await highlight.evaluate((el: HTMLElement) => getComputedStyle(el).outlineWidth)).toBe('2px');
@@ -59,20 +59,25 @@ test('should render annotation styles', async ({ browser, server }) => {
   expect(box.width).toBeCloseTo(buttonBox.width, 0);
   expect(box.height).toBeCloseTo(buttonBox.height, 0);
 
-  // Point: styled marker centered on the click point, Firefox rounds the click point.
+  /** Point: styled marker centered on the click point, Firefox rounds the click point. */
   const pointBox = (await page.locator('x-pw-screencast-point').boundingBox())!;
   expect(pointBox.width).toBe(20);
   expect(Math.abs(pointBox.x + 10 - (buttonBox.x + buttonBox.width / 2))).toBeLessThanOrEqual(1);
   expect(Math.abs(pointBox.y + 10 - (buttonBox.y + buttonBox.height / 2))).toBeLessThanOrEqual(1);
 
-  // Title: style applies on top of deprecated fontSize, position wins over style.
+  /** Title: style applies on top of deprecated fontSize, position wins over style. */
   const title = page.locator('x-pw-title');
   await expect(title).toBeVisible();
   const titleStyle = await title.evaluate((el: HTMLElement) => {
     const cs = getComputedStyle(el);
     return {
-      color: cs.color, borderRadius: cs.borderRadius, padding: cs.padding, backgroundColor: cs.backgroundColor,
-      top: el.style.top, right: el.style.right, fontSize: el.style.fontSize,
+      color: cs.color,
+      borderRadius: cs.borderRadius,
+      padding: cs.padding,
+      backgroundColor: cs.backgroundColor,
+      top: el.style.top,
+      right: el.style.right,
+      fontSize: el.style.fontSize,
     };
   });
   expect(titleStyle.backgroundColor).toBe('rgb(1, 2, 3)');
@@ -104,15 +109,16 @@ for (const { position, expected } of [
     const title = page.locator('x-pw-title');
     await expect(title).toBeVisible();
 
-    const titleStyle = await title.evaluate((el: HTMLElement) => ({
+    const titleStyle = (await title.evaluate((el: HTMLElement) => ({
       top: el.style.top,
       bottom: el.style.bottom,
       left: el.style.left,
       right: el.style.right,
-    })) as any;
+    }))) as any;
 
-    for (const [key, value] of Object.entries(expected))
+    for (const [key, value] of Object.entries(expected)) {
       expect(titleStyle[key]).toBe(value);
+    }
 
     await context.close();
   });
@@ -203,7 +209,7 @@ test('should render an action cursor that animates to the click point', async ({
   await context.close();
 });
 
-test('cursor moves between two pointer actions', async ({ browser, server }) => {
+test('cursor moves between two pointer actions', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.setContent(`
@@ -219,9 +225,11 @@ test('cursor moves between two pointer actions', async ({ browser, server }) => 
   const first = await cursor.evaluate((el: HTMLElement) => ({ top: el.style.top, left: el.style.left }));
 
   page.click('#b', { force: true }).catch(() => {});
-  await expect.poll(async () => {
-    return await cursor.evaluate((el: HTMLElement) => ({ top: el.style.top, left: el.style.left }));
-  }).not.toEqual(first);
+  await expect
+    .poll(async () => {
+      return await cursor.evaluate((el: HTMLElement) => ({ top: el.style.top, left: el.style.left }));
+    })
+    .not.toEqual(first);
 
   await context.close();
 });
@@ -234,7 +242,7 @@ test('cursor: "none" suppresses the action cursor decoration', async ({ browser,
   await page.screencast.showActions({ duration: 5000, cursor: 'none' });
   page.click('button').catch(() => {});
 
-  // The title still renders, but the cursor does not.
+  /** The title still renders, but the cursor does not. */
   await expect(page.locator('x-pw-title')).toBeVisible();
   await expect(page.locator('x-pw-action-cursor')).toBeHidden();
 

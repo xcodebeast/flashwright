@@ -20,9 +20,11 @@ import path from 'path';
 
 const playwrightCorePath = path.join(__dirname, '..', '..', 'packages', 'playwright-core');
 
-// Importing playwright-core while pretending to run on an unsupported platform
-// (e.g. Android/Termux, where `process.platform === 'android'`).
-function requireCoreOnAndroid(browsersPath: string | undefined): { status: number | null, output: string } {
+/**
+ * Importing playwright-core while pretending to run on an unsupported platform
+ * (e.g. Android/Termux, where `process.platform === 'android'`).
+ */
+function requireCoreOnAndroid(browsersPath: string | undefined): { status: number | null; output: string } {
   const script = [
     `Object.defineProperty(process, 'platform', { value: 'android' });`,
     `require(${JSON.stringify(playwrightCorePath)});`,
@@ -30,26 +32,35 @@ function requireCoreOnAndroid(browsersPath: string | undefined): { status: numbe
   ].join('\n');
   const env = { ...process.env };
   delete env.PLAYWRIGHT_BROWSERS_PATH;
-  if (browsersPath !== undefined)
+  if (browsersPath !== undefined) {
     env.PLAYWRIGHT_BROWSERS_PATH = browsersPath;
+  }
   const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf-8', env });
   return { status: result.status, output: (result.stdout || '') + (result.stderr || '') };
 }
 
-test('should import on an unsupported platform when PLAYWRIGHT_BROWSERS_PATH=0', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41852' },
-}, () => {
-  const { status, output } = requireCoreOnAndroid('0');
-  expect(output).not.toContain('Unsupported platform');
-  expect(output).toContain('PLAYWRIGHT_CORE_LOADED');
-  expect(status).toBe(0);
-});
+test(
+  'should import on an unsupported platform when PLAYWRIGHT_BROWSERS_PATH=0',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41852' },
+  },
+  () => {
+    const { status, output } = requireCoreOnAndroid('0');
+    expect(output).not.toContain('Unsupported platform');
+    expect(output).toContain('PLAYWRIGHT_CORE_LOADED');
+    expect(status).toBe(0);
+  }
+);
 
-test('should import on an unsupported platform with an explicit PLAYWRIGHT_BROWSERS_PATH', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41852' },
-}, () => {
-  const { status, output } = requireCoreOnAndroid(path.join(test.info().outputDir, 'pw-browsers'));
-  expect(output).not.toContain('Unsupported platform');
-  expect(output).toContain('PLAYWRIGHT_CORE_LOADED');
-  expect(status).toBe(0);
-});
+test(
+  'should import on an unsupported platform with an explicit PLAYWRIGHT_BROWSERS_PATH',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41852' },
+  },
+  () => {
+    const { status, output } = requireCoreOnAndroid(path.join(test.info().outputDir, 'pw-browsers'));
+    expect(output).not.toContain('Unsupported platform');
+    expect(output).toContain('PLAYWRIGHT_CORE_LOADED');
+    expect(status).toBe(0);
+  }
+);

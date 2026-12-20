@@ -28,7 +28,7 @@ export const perMessageDeflate = {
     level: 3,
   },
   zlibInflateOptions: {
-    chunkSize: 10 * 1024
+    chunkSize: 10 * 1024,
   },
   threshold: 10 * 1024,
 };
@@ -53,13 +53,14 @@ export type ProtocolResponse = {
 
 export interface ConnectionTransport {
   send(s: ProtocolRequest): void;
-  close(): void;  // Note: calling close is expected to issue onclose at some point.
-  onmessage?: (message: ProtocolResponse) => void,
-  onclose?: (reason?: string) => void,
+  /** Note: calling close is expected to issue onclose at some point. */
+  close(): void;
+  onmessage?: (message: ProtocolResponse) => void;
+  onclose?: (reason?: string) => void;
 }
 
 type WebSocketTransportOptions = {
-  headers?: { [key: string]: string; };
+  headers?: { [key: string]: string };
   followRedirects?: boolean;
   debugLogHeader?: string;
 };
@@ -74,11 +75,17 @@ export class WebSocketTransport implements ConnectionTransport {
   readonly wsEndpoint: string;
   readonly headers: HeadersArray = [];
 
-  static async connect(progress: (Progress|undefined), url: string, options: WebSocketTransportOptions = {}): Promise<WebSocketTransport> {
-    return await WebSocketTransport._connect(progress, url, options, false /* hadRedirects */);
+  static async connect(progress: Progress | undefined, url: string, options: WebSocketTransportOptions = {}): Promise<WebSocketTransport> {
+    /** hadRedirects = false */
+    return await WebSocketTransport._connect(progress, url, options, false);
   }
 
-  static async _connect(progress: (Progress|undefined), url: string, options: WebSocketTransportOptions, hadRedirects: boolean): Promise<WebSocketTransport> {
+  static async _connect(
+    progress: Progress | undefined,
+    url: string,
+    options: WebSocketTransportOptions,
+    hadRedirects: boolean
+  ): Promise<WebSocketTransport> {
     const logUrl = stripQueryParams(url);
     progress?.log(`<ws connecting> ${logUrl}`);
     const transport = new WebSocketTransport(progress, url, logUrl, { ...options, followRedirects: !!options.followRedirects && hadRedirects });
@@ -93,15 +100,20 @@ export class WebSocketTransport implements ConnectionTransport {
         reject(new Error('WebSocket error: ' + message));
         transport._ws.close();
       });
-      transport._ws.on('unexpected-response', (request: ClientRequest, response: IncomingMessage) => {
-        if (options.followRedirects && !hadRedirects && (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 307 || response.statusCode === 308)) {
+      transport._ws.on('unexpected-response', (_request: ClientRequest, response: IncomingMessage) => {
+        if (
+          options.followRedirects &&
+          !hadRedirects &&
+          (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 307 || response.statusCode === 308)
+        ) {
           fulfill({ redirect: response });
           transport._ws.close();
           return;
         }
         for (let i = 0; i < response.rawHeaders.length; i += 2) {
-          if (options.debugLogHeader && response.rawHeaders[i] === options.debugLogHeader)
+          if (options.debugLogHeader && response.rawHeaders[i] === options.debugLogHeader) {
             progress?.log(response.rawHeaders[i + 1]);
+          }
         }
         const chunks: Buffer[] = [];
         const errorPrefix = `${logUrl} ${response.statusCode} ${response.statusMessage}`;
@@ -117,11 +129,19 @@ export class WebSocketTransport implements ConnectionTransport {
     try {
       const result = progress ? await progress.race(resultPromise) : await resultPromise;
       if (result.redirect) {
-        // Strip authorization headers from the redirected request.
-        const newHeaders = Object.fromEntries(Object.entries(options.headers || {}).filter(([name]) => {
-          return !name.includes('access-key') && name.toLowerCase() !== 'authorization';
-        }));
-        return WebSocketTransport._connect(progress, result.redirect.headers.location!, { ...options, headers: newHeaders }, true /* hadRedirects */);
+        /** Strip authorization headers from the redirected request. */
+        const newHeaders = Object.fromEntries(
+          Object.entries(options.headers || {}).filter(([name]) => {
+            return !name.includes('access-key') && name.toLowerCase() !== 'authorization';
+          })
+        );
+        return WebSocketTransport._connect(
+          progress,
+          result.redirect.headers.location!,
+          { ...options, headers: newHeaders },
+          /** hadRedirects = true */
+          true
+        );
       }
       return transport;
     } catch (error) {
@@ -130,11 +150,12 @@ export class WebSocketTransport implements ConnectionTransport {
     }
   }
 
-  constructor(progress: Progress|undefined, url: string, logUrl: string, options: WebSocketTransportOptions) {
+  constructor(progress: Progress | undefined, url: string, logUrl: string, options: WebSocketTransportOptions) {
     this.wsEndpoint = url;
     this._logUrl = logUrl;
     this._ws = new ws(url, [], {
-      maxPayload: 256 * 1024 * 1024, // 256Mb,
+      /** 256Mb, */
+      maxPayload: 256 * 1024 * 1024,
       headers: options.headers,
       followRedirects: options.followRedirects,
       ...happyEyeballsOptions,
@@ -143,15 +164,18 @@ export class WebSocketTransport implements ConnectionTransport {
     this._ws.on('upgrade', response => {
       for (let i = 0; i < response.rawHeaders.length; i += 2) {
         this.headers.push({ name: response.rawHeaders[i], value: response.rawHeaders[i + 1] });
-        if (options.debugLogHeader && response.rawHeaders[i] === options.debugLogHeader)
+        if (options.debugLogHeader && response.rawHeaders[i] === options.debugLogHeader) {
           progress?.log(response.rawHeaders[i + 1]);
+        }
       }
     });
     this._progress = progress;
-    // The 'ws' module in node sometimes sends us multiple messages in a single task.
-    // In Web, all IO callbacks (e.g. WebSocket callbacks)
-    // are dispatched into separate tasks, so there's no need
-    // to do anything extra.
+    /**
+     * The 'ws' module in node sometimes sends us multiple messages in a single task.
+     * In Web, all IO callbacks (e.g. WebSocket callbacks)
+     * are dispatched into separate tasks, so there's no need
+     * to do anything extra.
+     */
     const messageWrap: (cb: () => void) => void = setImmediate;
 
     this._ws.addEventListener('message', event => {
@@ -166,8 +190,9 @@ export class WebSocketTransport implements ConnectionTransport {
           return;
         }
         try {
-          if (this.onmessage)
+          if (this.onmessage) {
             this.onmessage.call(null, parsedJson);
+          }
         } catch (e) {
           this._progress?.log(`<closing ws> Closing websocket due to failed onmessage callback. eventData=${eventData} e=${e?.message}`);
           this._ws.close();
@@ -177,10 +202,11 @@ export class WebSocketTransport implements ConnectionTransport {
 
     this._ws.addEventListener('close', event => {
       this._progress?.log(`<ws disconnected> ${logUrl} code=${event.code} reason=${event.reason}`);
-      if (this.onclose)
+      if (this.onclose) {
         this.onclose.call(null, event.reason);
+      }
     });
-    // Prevent Error: read ECONNRESET.
+    /** Prevent Error: read ECONNRESET. */
     this._ws.addEventListener('error', error => this._progress?.log(`<ws error> ${logUrl} ${error.type} ${error.message}`));
   }
 
@@ -194,11 +220,13 @@ export class WebSocketTransport implements ConnectionTransport {
   }
 
   async closeAndWait() {
-    if (this._ws.readyState === ws.CLOSED)
+    if (this._ws.readyState === ws.CLOSED) {
       return;
+    }
     const promise = new Promise(f => this._ws.once('close', f));
     this.close();
-    await promise; // Make sure to await the actual disconnect.
+    /** Make sure to await the actual disconnect. */
+    await promise;
   }
 }
 

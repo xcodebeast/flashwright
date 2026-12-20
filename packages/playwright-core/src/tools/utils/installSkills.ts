@@ -24,7 +24,7 @@ import { libPath } from '../../package';
 
 export const allSkills = ['playwright-cli', 'playwright-component-testing', 'playwright-trace'] as const;
 
-export type SkillName = typeof allSkills[number];
+export type SkillName = (typeof allSkills)[number];
 export type SkillTarget = 'claude' | 'agents';
 
 export async function installSkills(skills: readonly SkillName[], target: SkillTarget = 'claude', options?: { global?: boolean }) {
@@ -32,8 +32,9 @@ export async function installSkills(skills: readonly SkillName[], target: SkillT
   const baseDir = options?.global ? os.homedir() : cwd;
   for (const skill of skills) {
     const sourceDir = libPath('tools', 'skills', skill);
-    if (!fs.existsSync(sourceDir))
+    if (!fs.existsSync(sourceDir)) {
       throw new Error(`Skill source directory not found: ${sourceDir}`);
+    }
     const destDir = path.join(baseDir, `.${target}`, 'skills', skill);
     await fs.promises.cp(sourceDir, destDir, { recursive: true });
     console.log(`✅ Skill installed to \`${options?.global ? destDir : path.relative(cwd, destDir)}\`.`);

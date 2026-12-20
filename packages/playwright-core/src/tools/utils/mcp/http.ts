@@ -35,7 +35,7 @@ import type { StreamableHTTPServerTransport as StreamableHTTPServerTransportType
 const testDebug = debug('pw:mcp:test');
 
 export async function startMcpHttpServer(
-  config: { host?: string, port?: number },
+  config: { host?: string; port?: number },
   serverBackendFactory: ServerBackendFactory,
   allowedHosts?: string[]
 ): Promise<string> {
@@ -43,13 +43,16 @@ export async function startMcpHttpServer(
   await startHttpServer(httpServer, config);
   const address = httpServer.address();
   assert(address, 'Could not bind server socket');
-  if (typeof address === 'string')
+  if (typeof address === 'string') {
     throw new Error('Unexpected address type: ' + address);
+  }
   const bindHost = config.host;
   const host = !bindHost || bindHost === '0.0.0.0' || bindHost === '::' ? 'localhost' : net.isIPv6(bindHost) ? `[${bindHost}]` : bindHost;
   const url = `http://${host}:${address.port}`;
-  // Loopback names cannot be rebound, so they are safe to allow for any bind address. The host passed via --host is chosen by the user.
-  allowedHosts = allowedHosts?.map(h => h.toLowerCase()) ?? [...new Set([`localhost:${address.port}`, `127.0.0.1:${address.port}`, `[::1]:${address.port}`, new URL(url).host])];
+  /** Loopback names cannot be rebound, so they are safe to allow for any bind address. The host passed via --host is chosen by the user. */
+  allowedHosts = allowedHosts?.map(h => h.toLowerCase()) ?? [
+    ...new Set([`localhost:${address.port}`, `127.0.0.1:${address.port}`, `[::1]:${address.port}`, new URL(url).host]),
+  ];
   installHttpTransport(httpServer, serverBackendFactory, allowedHosts);
   return url;
 }
@@ -61,10 +64,10 @@ function installHttpTransport(httpServer: http.Server, serverBackendFactory: Ser
   const streamableSessions = new Map();
   httpServer.on('request', async (req, res) => {
     if (!allowAnyHost) {
-      // Prevent DNS evil.com -> localhost rebind. Browsers always send Host, requests without it are not affected.
+      /** Prevent DNS evil.com -> localhost rebind. Browsers always send Host, requests without it are not affected. */
       const host = req.headers.host?.toLowerCase();
       if (host && !allowedHosts.includes(host)) {
-        // Access from the browser is forbidden.
+        /** Access from the browser is forbidden. */
         res.statusCode = 403;
         return res.end('Access is only allowed at ' + allowedHosts.join(', '));
       }
@@ -74,18 +77,25 @@ function installHttpTransport(httpServer: http.Server, serverBackendFactory: Ser
     if (url.pathname === '/killkillkill' && isUnderTest()) {
       res.statusCode = 200;
       res.end('Killing process');
-      // Simulate Ctrl+C in a way that works on Windows too.
+      /** Simulate Ctrl+C in a way that works on Windows too. */
       process.emit('SIGINT');
       return;
     }
-    if (url.pathname.startsWith('/sse'))
+    if (url.pathname.startsWith('/sse')) {
       await handleSSE(serverBackendFactory, req, res, url, sseSessions);
-    else
+    } else {
       await handleStreamable(serverBackendFactory, req, res, streamableSessions);
+    }
   });
 }
 
-async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, url: URL, sessions: Map<string, SSEServerTransportType>) {
+async function handleSSE(
+  serverBackendFactory: ServerBackendFactory,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  sessions: Map<string, SSEServerTransportType>
+) {
   if (req.method === 'POST') {
     const sessionId = url.searchParams.get('sessionId');
     if (!sessionId) {
@@ -116,7 +126,12 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
   res.end('Method not allowed');
 }
 
-async function handleStreamable(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, sessions: Map<string, { transport: StreamableHTTPServerTransportType, transportInitialized: ManualPromise<void> }>) {
+async function handleStreamable(
+  serverBackendFactory: ServerBackendFactory,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  sessions: Map<string, { transport: StreamableHTTPServerTransportType; transportInitialized: ManualPromise<void> }>
+) {
   const sessionId = req.headers['mcp-session-id'] as string | undefined;
   if (sessionId) {
     const sessionInfo = sessions.get(sessionId);
@@ -126,7 +141,7 @@ async function handleStreamable(serverBackendFactory: ServerBackendFactory, req:
       return;
     }
     if (req.method === 'GET') {
-      // As per spec, GET is for the event stream only, when we see it consider transport bidirectionally ready.
+      /** As per spec, GET is for the event stream only, when we see it consider transport bidirectionally ready. */
       const streamResponse = sessionInfo.transport.handleRequest(req, res);
       sessionInfo.transportInitialized.resolve();
       return streamResponse;
@@ -142,12 +157,13 @@ async function handleStreamable(serverBackendFactory: ServerBackendFactory, req:
         const sessionInfo = { transport, transportInitialized: new ManualPromise<void>() };
         sessions.set(sessionId, sessionInfo);
         await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true);
-      }
+      },
     });
 
     transport.onclose = () => {
-      if (!transport.sessionId)
+      if (!transport.sessionId) {
         return;
+      }
       sessions.delete(transport.sessionId);
       testDebug(`delete http session`);
     };

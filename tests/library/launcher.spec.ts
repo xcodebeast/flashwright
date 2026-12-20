@@ -42,14 +42,21 @@ it('should kill browser process on timeout after close', async ({ browserType, m
   expect(stalled).toBeTruthy();
 });
 
-it('should throw a friendly error if its headed and there is no xserver on linux running', async ({ mode, browserType, platform, channel }) => {
+it('should throw a friendly error if its headed and there is no xserver on linux running', async ({
+  mode: _mode,
+  browserType,
+  platform,
+  channel,
+}) => {
   it.skip(platform !== 'linux');
   it.skip(channel === 'chromium-headless-shell', 'shell is never headed');
 
-  const error: Error = await browserType.launch({
-    headless: false,
-    env: inheritAndCleanEnv({ DISPLAY: undefined }),
-  }).catch(e => e);
+  const error: Error = await browserType
+    .launch({
+      headless: false,
+      env: inheritAndCleanEnv({ DISPLAY: undefined }),
+    })
+    .catch(e => e);
   expect(error).toBeInstanceOf(Error);
   expect(error.message).toMatch(/Looks like you launched a headed browser without having a XServer running./);
   expect(error.message).toMatch(/xvfb-run/);

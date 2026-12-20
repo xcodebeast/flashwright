@@ -23,11 +23,11 @@ function dimensions() {
     x: rect.left,
     y: rect.top,
     width: rect.width,
-    height: rect.height
+    height: rect.height,
   };
 }
 
-it('should click the document @smoke', async ({ page, server }) => {
+it('should click the document @smoke', async ({ page, server: _server }) => {
   await page.evaluate(() => {
     window['clickPromise'] = new Promise(resolve => {
       document.addEventListener('click', event => {
@@ -37,7 +37,7 @@ it('should click the document @smoke', async ({ page, server }) => {
           clientX: event.clientX,
           clientY: event.clientY,
           isTrusted: event.isTrusted,
-          button: event.button
+          button: event.button,
         });
       });
     });
@@ -52,7 +52,7 @@ it('should click the document @smoke', async ({ page, server }) => {
   expect(event.button).toBe(0);
 });
 
-it('should dblclick the div', async ({ page, server }) => {
+it('should dblclick the div', async ({ page, server: _server }) => {
   await page.setContent(`<div style='width: 100px; height: 100px;'>Click me</div>`);
   await page.evaluate(() => {
     window['dblclickPromise'] = new Promise(resolve => {
@@ -78,7 +78,7 @@ it('should dblclick the div', async ({ page, server }) => {
   expect(event.button).toBe(0);
 });
 
-it('down and up should generate click', async ({ page, server }) => {
+it('down and up should generate click', async ({ page, server: _server }) => {
   await page.evaluate(() => {
     window['clickPromise'] = new Promise(resolve => {
       document.addEventListener('click', event => {
@@ -88,7 +88,7 @@ it('down and up should generate click', async ({ page, server }) => {
           clientX: event.clientX,
           clientY: event.clientY,
           isTrusted: event.isTrusted,
-          button: event.button
+          button: event.button,
         });
       });
     });
@@ -105,7 +105,7 @@ it('down and up should generate click', async ({ page, server }) => {
   expect(event.button).toBe(0);
 });
 
-it('should pointerdown the div with a custom button', async ({ page, server, browserName }) => {
+it('should pointerdown the div with a custom button', async ({ page, server: _server, browserName }) => {
   await page.setContent(`<div style='width: 100px; height: 100px;'>Click me</div>`);
   await page.evaluate(() => {
     window['pointerdownPromise'] = new Promise(resolve => {
@@ -124,7 +124,7 @@ it('should pointerdown the div with a custom button', async ({ page, server, bro
     });
   });
   await page.mouse.click(50, 60, {
-    button: 'middle'
+    button: 'middle',
   });
   const event = await page.evaluate(() => window['pointerdownPromise']);
   expect(event.type).toBe('pointerdown');
@@ -171,49 +171,55 @@ it('should report correct buttons property', async ({ page }) => {
   ]);
 });
 
-it('should report correct pointerType property', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38376' },
-}, async ({ page }) => {
-  await page.mouse.move(50, 60);
-  await page.evaluate(() => {
-    (window as any).__EVENTS = [];
-    const handler = event => {
-      (window as any).__EVENTS.push({
-        type: event.type,
-        pointerType: event.pointerType,
-      });
-    };
-    window.addEventListener('pointerdown', handler, false);
-    window.addEventListener('pointermove', handler, false);
-    window.addEventListener('pointerup', handler, false);
-  });
-  await page.mouse.move(60, 50);
-  await page.mouse.down();
-  await page.mouse.up();
-  expect(await page.evaluate(() => (window as any).__EVENTS)).toEqual([
-    { type: 'pointermove', pointerType: 'mouse' },
-    { type: 'pointerdown', pointerType: 'mouse' },
-    { type: 'pointerup', pointerType: 'mouse' },
-  ]);
-});
+it(
+  'should report correct pointerType property',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38376' },
+  },
+  async ({ page }) => {
+    await page.mouse.move(50, 60);
+    await page.evaluate(() => {
+      (window as any).__EVENTS = [];
+      const handler = event => {
+        (window as any).__EVENTS.push({
+          type: event.type,
+          pointerType: event.pointerType,
+        });
+      };
+      window.addEventListener('pointerdown', handler, false);
+      window.addEventListener('pointermove', handler, false);
+      window.addEventListener('pointerup', handler, false);
+    });
+    await page.mouse.move(60, 50);
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await page.evaluate(() => (window as any).__EVENTS)).toEqual([
+      { type: 'pointermove', pointerType: 'mouse' },
+      { type: 'pointerdown', pointerType: 'mouse' },
+      { type: 'pointerup', pointerType: 'mouse' },
+    ]);
+  }
+);
 
 it('should select the text with mouse', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   await page.focus('textarea');
-  const text = 'This is the text that we are going to try to select. Let\'s see how it goes.';
+  const text = "This is the text that we are going to try to select. Let's see how it goes.";
   await page.keyboard.type(text);
-  // Firefox needs an extra frame here after typing or it will fail to set the scrollTop
+  /** Firefox needs an extra frame here after typing or it will fail to set the scrollTop */
   await rafraf(page);
-  await page.evaluate(() => document.querySelector('textarea').scrollTop = 0);
+  await page.evaluate(() => (document.querySelector('textarea').scrollTop = 0));
   const { x, y } = await page.evaluate(dimensions);
   await page.mouse.move(x + 2, y + 2);
   await page.mouse.down();
   await page.mouse.move(200, 200);
   await page.mouse.up();
-  expect(await page.evaluate(() => {
-    const textarea = document.querySelector('textarea');
-    return textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
-  })).toBe(text);
+  expect(
+    await page.evaluate(() => {
+      const textarea = document.querySelector('textarea');
+      return textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+    })
+  ).toBe(text);
 });
 
 it('should trigger hover state', async ({ page, server, headless }) => {
@@ -232,7 +238,7 @@ it('should trigger hover state on disabled button', async ({ page, server, headl
   it.skip(!headless, 'headed messes up with hover');
 
   await page.goto(server.PREFIX + '/input/scrollable.html');
-  await page.$eval('#button-6', (button: HTMLButtonElement) => button.disabled = true);
+  await page.$eval('#button-6', (button: HTMLButtonElement) => (button.disabled = true));
   await page.hover('#button-6', { timeout: 5000 });
   expect(await page.evaluate(() => document.querySelector('button:hover').id)).toBe('button-6');
 });
@@ -248,22 +254,25 @@ it('should trigger hover state with removed window.Node', async ({ page, server,
 
 it('should set modifier keys on click', async ({ page, server, browserName, isMac }) => {
   await page.goto(server.PREFIX + '/input/scrollable.html');
-  await page.evaluate(() => document.querySelector('#button-3').addEventListener('mousedown', e => window['lastEvent'] = e, true));
-  const modifiers = { 'Shift': 'shiftKey', 'Control': 'ctrlKey', 'Alt': 'altKey', 'Meta': 'metaKey' };
-  // In Firefox, the Meta modifier only exists on Mac
-  if (browserName === 'firefox' && !isMac)
+  await page.evaluate(() => document.querySelector('#button-3').addEventListener('mousedown', e => (window['lastEvent'] = e), true));
+  const modifiers = { Shift: 'shiftKey', Control: 'ctrlKey', Alt: 'altKey', Meta: 'metaKey' };
+  /** In Firefox, the Meta modifier only exists on Mac */
+  if (browserName === 'firefox' && !isMac) {
     delete modifiers['Meta'];
+  }
   for (const modifier in modifiers) {
     await page.keyboard.down(modifier);
     await page.click('#button-3');
-    if (!(await page.evaluate(mod => window['lastEvent'][mod], modifiers[modifier])))
+    if (!(await page.evaluate(mod => window['lastEvent'][mod], modifiers[modifier]))) {
       throw new Error(modifiers[modifier] + ' should be true');
+    }
     await page.keyboard.up(modifier);
   }
   await page.click('#button-3');
   for (const modifier in modifiers) {
-    if ((await page.evaluate(mod => window['lastEvent'][mod], modifiers[modifier])))
+    if (await page.evaluate(mod => window['lastEvent'][mod], modifiers[modifier])) {
       throw new Error(modifiers[modifier] + ' should be false');
+    }
   }
 });
 
@@ -271,9 +280,10 @@ it('should tween mouse movement', async ({ page, browserName, isAndroid, headles
   it.skip(isAndroid, 'Bad rounding');
   it.skip(!headless, 'actual mouse interferes with the exact mousemove events');
 
-  // The test becomes flaky on WebKit without next line.
-  if (browserName === 'webkit')
+  /** The test becomes flaky on WebKit without next line. */
+  if (browserName === 'webkit') {
     await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
   await page.mouse.move(100, 100);
   await page.evaluate(() => {
     window['result'] = [];
@@ -287,7 +297,7 @@ it('should tween mouse movement', async ({ page, browserName, isAndroid, headles
     [140, 180],
     [160, 220],
     [180, 260],
-    [200, 300]
+    [200, 300],
   ]);
 });
 
@@ -304,7 +314,7 @@ it('should always round down', async ({ page }) => {
 it('should not crash on mouse drag with any button', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16609' });
   await page.evaluate(() => {
-    // Do not show contextmenu on right click since it is poorly supported.
+    /** Do not show contextmenu on right click since it is poorly supported. */
     window.addEventListener('contextmenu', e => e.preventDefault(), false);
   });
   for (const button of ['left', 'middle', 'right'] as const) {
@@ -330,7 +340,7 @@ it('should dispatch mouse move after context menu was opened', async ({ page, br
   const N = 20;
   for (const radius of [10, 30, 60, 90]) {
     for (let i = 0; i < N; ++i) {
-      const angle = 2 * Math.PI * i / N;
+      const angle = (2 * Math.PI * i) / N;
       const x = CX + Math.round(radius * Math.cos(angle));
       const y = CY + Math.round(radius * Math.sin(angle));
       await page.mouse.move(x, y);
@@ -375,11 +385,11 @@ it('should track hover across iframe boundaries', async ({ page, headless }) => 
   await page.mouse.move(parentCenter.x, parentCenter.y);
   await expect.poll(log).toEqual(['parent:enter']);
 
-  // Crossing into the iframe leaves the parent element and enters the child.
+  /** Crossing into the iframe leaves the parent element and enters the child. */
   await page.mouse.move(childCenter.x, childCenter.y);
   await expect.poll(log).toEqual(['parent:enter', 'parent:leave', 'child:enter']);
 
-  // Crossing back out leaves the child element and re-enters the parent.
+  /** Crossing back out leaves the child element and re-enters the parent. */
   await page.mouse.move(parentCenter.x, parentCenter.y);
   await expect.poll(log).toEqual(['parent:enter', 'parent:leave', 'child:enter', 'child:leave', 'parent:enter']);
 });

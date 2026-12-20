@@ -1,5 +1,7 @@
-// Runs selected workload tests on the fork with protocol logging and prints a timeline.
-// Usage: node bench/trace.mjs <workload> <grep> [start-marker]
+/**
+ * Runs selected workload tests on the fork with protocol logging and prints a timeline.
+ * Usage: node bench/trace.mjs <workload> <grep> [start-marker]
+ */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -14,7 +16,7 @@ writeFileSync(join(project, 'tests', `${workload}.spec.ts`), workloadSpec(worklo
 const server = await startWorkloadServer({ workload });
 writeFileSync(join(project, 'runner.config.mjs'), `import { defineConfig } from './adapter.mjs'; export default defineConfig(${JSON.stringify({ testDir: './tests', workers: 1, use: { baseURL: server.url } })});\n`);
 const log = join(project, 'protocol.log');
-// The fixture server lives in this process, so the runner must not block the event loop.
+/** The fixture server lives in this process, so the runner must not block the event loop. */
 const child = spawn(process.execPath, [resolve('packages/playwright-test/cli.js'), 'test', '--config', join(project, 'runner.config.mjs'), '-g', grep, '--reporter=line'],
     { cwd: project, env: { ...process.env, DEBUG: 'pw:protocol,pw:api', DEBUG_COLORS: '0' } });
 let output = '';

@@ -33,29 +33,36 @@ const model = new DashboardModel(client);
 
 const pushVisibility = () => model.setVisible(!document.hidden);
 document.addEventListener('visibilitychange', pushVisibility);
-if (document.hidden)
+if (document.hidden) {
   pushVisibility();
+}
 
 const App: React.FC = () => {
   const [, setRevision] = React.useState(0);
   React.useEffect(() => model.subscribe(() => setRevision(r => r + 1)), []);
 
-  return <SplitView
-    orientation='horizontal'
-    sidebarIsFirst
-    sidebarSize={320}
-    minSidebarSize={220}
-    settingName='dashboardSessionSidebar'
-    sidebar={<SessionSidebar model={model} />}
-    main={<div className='dashboard-shell-main'>
-      <Dashboard model={model} />
-    </div>}
-  />;
+  return (
+    <SplitView
+      orientation='horizontal'
+      sidebarIsFirst
+      sidebarSize={320}
+      minSidebarSize={220}
+      settingName='dashboardSessionSidebar'
+      sidebar={<SessionSidebar model={model} />}
+      main={
+        <div className='dashboard-shell-main'>
+          <Dashboard model={model} />
+        </div>
+      }
+    />
+  );
 };
 
-// HMR begin: cache the root on the DOM node so re-running this module during
-// an HMR update reuses it instead of calling createRoot twice on the same container.
+/**
+ * HMR begin: cache the root on the DOM node so re-running this module during
+ * an HMR update reuses it instead of calling createRoot twice on the same container.
+ */
 const rootElement = document.querySelector('#root')! as HTMLElement & { __dashboardRoot?: ReactDOM.Root };
-const root = rootElement.__dashboardRoot ??= ReactDOM.createRoot(rootElement);
+const root = (rootElement.__dashboardRoot ??= ReactDOM.createRoot(rootElement));
 root.render(<App />);
-// HMR end
+/** HMR end */

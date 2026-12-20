@@ -26,15 +26,18 @@ export const SettingsButton: React.FC = () => {
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (!open)
+    if (!open) {
       return;
+    }
     const onMouseDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node))
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape')
+      if (e.key === 'Escape') {
         setOpen(false);
+      }
     };
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
@@ -46,12 +49,7 @@ export const SettingsButton: React.FC = () => {
 
   return (
     <div ref={containerRef} className='settings-button-container'>
-      <ToolbarButton
-        className='settings-gear-btn'
-        title='Settings'
-        toggled={open}
-        onClick={() => setOpen(!open)}
-      >
+      <ToolbarButton className='settings-gear-btn' title='Settings' toggled={open} onClick={() => setOpen(!open)}>
         <GearIcon />
       </ToolbarButton>
       {open && (
@@ -63,7 +61,10 @@ export const SettingsButton: React.FC = () => {
                 <div
                   key={o.value}
                   className={'setting-option' + (theme === o.value ? ' selected' : '')}
-                  onClick={() => { setTheme(o.value as Theme); setOpen(false); }}
+                  onClick={() => {
+                    setTheme(o.value as Theme);
+                    setOpen(false);
+                  }}
                 >
                   {o.label}
                 </div>

@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-
-// Flashwright: every vendored package is loaded on first access rather than when this bundle
-// loads. A test run touches only a few of them; the MCP SDK and zod alone cost ~70ms per process.
+/**
+ * Flashwright: every vendored package is loaded on first access rather than when this bundle
+ * loads. A test run touches only a few of them; the MCP SDK and zod alone cost ~70ms per process.
+ */
 
 import type colorsModule from 'colors/safe';
 import type debugModule from 'debug';
@@ -58,11 +59,10 @@ import type { StreamableHTTPServerTransport as StreamableHTTPServerTransportModu
 import type { CallToolRequestSchema as CallToolRequestSchemaModule } from '@modelcontextprotocol/sdk/types.js';
 import type { ListToolsRequestSchema as ListToolsRequestSchemaModule } from '@modelcontextprotocol/sdk/types.js';
 
+/** Mirrors esbuild's interop for `import x from 'pkg'`. */
+const defaultExport = (module: any) => (module?.__esModule ? module.default : module);
 
-// Mirrors esbuild's interop for `import x from 'pkg'`.
-const defaultExport = (module: any) => module?.__esModule ? module.default : module;
-
-// esbuild replaces module.exports with its own object for this module; define the getters there.
+/** esbuild replaces module.exports with its own object for this module; define the getters there. */
 function lazy(name: string, load: () => unknown) {
   const target = module.exports;
   Object.defineProperty(target, name, {
@@ -148,28 +148,32 @@ lazy('sourceMapSupport', () => {
   return defaultExport(require('source-map-support'));
 });
 
-// Flashwright: source-map sorts every map's mappings twice when it parses them, by generated and by
-// original position: for a test suite's files, a third of the time to list their tests. Mappings
-// that are already in order stay as they are, and the second order is only sorted when a lookup by
-// original position asks for it, which mapping stack frames never does. Must run before
-// source-map-support loads source-map, which binds quickSort when it loads.
+/**
+ * Flashwright: source-map sorts every map's mappings twice when it parses them, by generated and by
+ * original position: for a test suite's files, a third of the time to list their tests. Mappings
+ * that are already in order stay as they are, and the second order is only sorted when a lookup by
+ * original position asks for it, which mapping stack frames never does. Must run before
+ * source-map-support loads source-map, which binds quickSort when it loads.
+ */
 function skipRedundantSourceMapSorting() {
   const quickSortModule = require('source-map/lib/quick-sort');
   const util = require('source-map/lib/util');
   const sort: (array: any[], comparator: (a: any, b: any) => number) => void = quickSortModule.quickSort;
   const isSorted = (array: any[], comparator: (a: any, b: any) => number) => {
     for (let i = 1; i < array.length; i++) {
-      if (comparator(array[i - 1], array[i]) > 0)
+      if (comparator(array[i - 1], array[i]) > 0) {
         return false;
+      }
     }
     return true;
   };
   const unsortedOriginalMappings = new WeakSet<any[]>();
   quickSortModule.quickSort = (array: any[], comparator: (a: any, b: any) => number) => {
-    if (comparator === util.compareByOriginalPositions)
+    if (comparator === util.compareByOriginalPositions) {
       unsortedOriginalMappings.add(array);
-    else if (!isSorted(array, comparator))
+    } else if (!isSorted(array, comparator)) {
       sort(array, comparator);
+    }
   };
   const { SourceMapConsumer } = require('source-map/lib/source-map-consumer');
   const descriptor = Object.getOwnPropertyDescriptor(SourceMapConsumer.prototype, '_originalMappings')!;
@@ -177,8 +181,9 @@ function skipRedundantSourceMapSorting() {
     ...descriptor,
     get() {
       const mappings = descriptor.get!.call(this);
-      if (unsortedOriginalMappings.delete(mappings) && !isSorted(mappings, util.compareByOriginalPositions))
+      if (unsortedOriginalMappings.delete(mappings) && !isSorted(mappings, util.compareByOriginalPositions)) {
         sort(mappings, util.compareByOriginalPositions);
+      }
       return mappings;
     },
   });

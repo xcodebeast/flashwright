@@ -39,16 +39,17 @@ import type { ClientInfo as McpClientInfo } from '../utils/mcp/server';
 async function socketExists(socketPath: string): Promise<boolean> {
   try {
     const stat = await fs.promises.stat(socketPath);
-    if (stat?.isSocket())
+    if (stat?.isSocket()) {
       return true;
-  } catch (e) {
-  }
+    }
+  } catch {}
   return false;
 }
 
 async function monitorSocketPath(socketPath: string, onGone: () => void): Promise<void> {
-  if (process.platform === 'win32')
+  if (process.platform === 'win32') {
     return;
+  }
 
   const socketStat = await fs.promises.stat(socketPath);
 
@@ -77,16 +78,16 @@ export async function startCliDaemonServer(
   clientInfo: ClientInfo,
   mcpClientInfo: McpClientInfo,
   options: {
-    ownership?: 'attached' | 'own',
-    persistent?: boolean,
-    idleTimer?: IdleTimer,
+    ownership?: 'attached' | 'own';
+    persistent?: boolean;
+    idleTimer?: IdleTimer;
   }
 ): Promise<string> {
   const sessionConfig = createSessionConfig(clientInfo, sessionName, browserInfo, options);
   const { socketPath } = sessionConfig;
 
-  // Clean up existing socket file on Unix
-  if (process.platform !== 'win32' && await socketExists(socketPath)) {
+  /** Clean up existing socket file on Unix */
+  if (process.platform !== 'win32' && (await socketExists(socketPath))) {
     try {
       await fs.promises.unlink(socketPath);
     } catch (error) {
@@ -97,8 +98,9 @@ export async function startCliDaemonServer(
   const backend = new BrowserBackend(contextConfig, browserContext, browserTools, { idleTimer: options.idleTimer });
   await backend.initialize(mcpClientInfo);
 
-  if (browserContext.isClosed())
+  if (browserContext.isClosed()) {
     throw new Error('Browser context was closed before the daemon could start');
+  }
 
   const server = net.createServer(socket => {
     const connection = new SocketConnection(socket);
@@ -126,13 +128,16 @@ export async function startCliDaemonServer(
 
   decorateServer(server);
 
-  // A stop request, the browser closing and the socket going away all end the daemon, and
-  // exiting itself closes the browser and removes the socket. Exit only once: closing the
-  // browser again while it is closing force-kills it.
+  /**
+   * A stop request, the browser closing and the socket going away all end the daemon, and
+   * exiting itself closes the browser and removes the socket. Exit only once: closing the
+   * browser again while it is closing force-kills it.
+   */
   let exiting = false;
   async function exit(onExit?: () => Promise<void>) {
-    if (exiting)
+    if (exiting) {
       return;
+    }
     exiting = true;
     await deleteSessionFile(clientInfo, sessionConfig);
     gracefullyProcessExitDoNotHang(0, onExit);
@@ -170,10 +175,14 @@ function formatResult(result: CallToolResult) {
   return { isError, text };
 }
 
-function parseCliCommand(args: Record<string, string> & { _: string[] }): { toolName: string, toolParams: NonNullable<CallToolRequest['params']['arguments']> } {
+function parseCliCommand(args: Record<string, string> & { _: string[] }): {
+  toolName: string;
+  toolParams: NonNullable<CallToolRequest['params']['arguments']>;
+} {
   const command = commands[args._[0]];
-  if (!command)
+  if (!command) {
     throw new Error('Command is required');
+  }
   return parseCommand(command, args);
 }
 
@@ -181,10 +190,15 @@ function daemonSocketPath(clientInfo: ClientInfo, sessionName: string): string {
   return makeSocketPath('cli', `${clientInfo.workspaceDirHash}-${sessionName}`);
 }
 
-function createSessionConfig(clientInfo: ClientInfo, sessionName: string, browserInfo: BrowserInfo, options: {
-  ownership?: 'attached' | 'own',
-  persistent?: boolean,
-} = {}): SessionConfig {
+function createSessionConfig(
+  clientInfo: ClientInfo,
+  sessionName: string,
+  browserInfo: BrowserInfo,
+  options: {
+    ownership?: 'attached' | 'own';
+    persistent?: boolean;
+  } = {}
+): SessionConfig {
   return {
     name: sessionName,
     version: clientInfo.version,

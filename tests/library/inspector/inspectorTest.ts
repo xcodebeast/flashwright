@@ -27,7 +27,7 @@ export { expect } from '@playwright/test';
 type CLITestArgs = {
   recorderPageGetter: () => Promise<Page>;
   closeRecorder: () => Promise<void>;
-  openRecorder: (options?: { testIdAttributeName?: string, language?: string }) => Promise<{ recorder: Recorder, page: Page }>;
+  openRecorder: (options?: { testIdAttributeName?: string; language?: string }) => Promise<{ recorder: Recorder; page: Page }>;
   runCLI: (args: string[]) => CLIMock;
 };
 
@@ -48,8 +48,10 @@ const codegenLang2Id: Map<string, string> = new Map([
 const codegenLangId2lang = new Map([...codegenLang2Id.entries()].map(([lang, langId]) => [langId, lang]));
 
 import { inprocess } from '../../../packages/playwright-core/lib/coreBundle';
-// Use a separate Playwright instance for automating the inspector so that
-// contexts created here do not get tracked by the test runner's tracing.
+/**
+ * Use a separate Playwright instance for automating the inspector so that
+ * contexts created here do not get tracked by the test runner's tracing.
+ */
 const playwrightToAutomateInspector = inprocess.createInProcessPlaywright();
 
 export const test = contextTest.extend<CLITestArgs>({
@@ -57,12 +59,13 @@ export const test = contextTest.extend<CLITestArgs>({
     testInfo.skip(mode !== 'default');
     testInfo.skip(!headless, 'real mouse moves mess up with recording');
     await run(async () => {
-      while (!toImpl(context).recorderAppForTest)
+      while (!toImpl(context).recorderAppForTest) {
         await new Promise(f => setTimeout(f, 100));
+      }
       const wsEndpoint = toImpl(context).recorderAppForTest.wsEndpointForTest;
       const browser = await playwrightToAutomateInspector.chromium.connectOverCDP({ wsEndpoint });
       const c = browser.contexts()[0];
-      return c.pages()[0] || await c.waitForEvent('page');
+      return c.pages()[0] || (await c.waitForEvent('page'));
     });
   },
 
@@ -72,7 +75,7 @@ export const test = contextTest.extend<CLITestArgs>({
     });
   },
 
-  runCLI: async ({ childProcess, browserName, channel, headless, mode, launchOptions }, run, testInfo) => {
+  runCLI: async ({ childProcess, browserName, channel, headless, mode: _mode, launchOptions }, run, testInfo) => {
     testInfo.slow();
 
     let cli: CLIMock | undefined;
@@ -96,7 +99,7 @@ export const test = contextTest.extend<CLITestArgs>({
       await (context as any)._showRecorder({
         mode: 'recording',
         omitCallTracking: true,
-        ...options
+        ...options,
       });
       const page = await context.newPage();
       return { page, recorder: new Recorder(page, await recorderPageGetter()) };
@@ -116,10 +119,10 @@ export class Recorder {
   constructor(page: Page, recorderPage: Page) {
     this.page = page;
     this.recorderPage = recorderPage;
-    this._highlightCallback = () => { };
+    this._highlightCallback = () => {};
     this._highlightInstalled = false;
     this._actionReporterInstalled = false;
-    this._actionPerformedCallback = () => { };
+    this._actionPerformedCallback = () => {};
   }
 
   async setContentAndWait(content: string, url: string = 'about:blank', frameCount: number = 1) {
@@ -128,7 +131,7 @@ export class Recorder {
 
   async setPageContentAndWait(page: Page, content: string, url: string = 'about:blank', frameCount: number = 1) {
     let callback;
-    const result = new Promise(f => callback = f);
+    const result = new Promise(f => (callback = f));
     let msgCount = 0;
     const listener = msg => {
       if (msg.text() === 'Recorder script ready for test') {
@@ -141,28 +144,37 @@ export class Recorder {
     };
     page.on('console', listener);
     await page.goto(url);
-    await Promise.all([
-      result,
-      page.setContent(content)
-    ]);
+    await Promise.all([result, page.setContent(content)]);
   }
 
   async waitForOutput(file: string, text: string): Promise<Map<string, Source>> {
-    return await test.step('waitForOutput', async () => {
-      if (!codegenLang2Id.has(file))
-        throw new Error(`Unknown language: ${file}`);
-      await expect.poll(() => this.recorderPage.evaluate(languageId => {
-        const sources = ((window as any).playwrightSourcesEchoForTest || []) as Source[];
-        return sources.find(s => s.id === languageId)?.text || '';
-      }, codegenLang2Id.get(file)), { timeout: 0 }).toContain(text);
-      const sources: Source[] = await this.recorderPage.evaluate(() => (window as any).playwrightSourcesEchoForTest || []);
-      for (const source of sources) {
-        if (!codegenLangId2lang.has(source.id))
-          throw new Error(`Unknown language: ${source.id}`);
-        this._sources.set(codegenLangId2lang.get(source.id), source);
-      }
-      return this._sources;
-    }, { box: true });
+    return await test.step(
+      'waitForOutput',
+      async () => {
+        if (!codegenLang2Id.has(file)) {
+          throw new Error(`Unknown language: ${file}`);
+        }
+        await expect
+          .poll(
+            () =>
+              this.recorderPage.evaluate(languageId => {
+                const sources = ((window as any).playwrightSourcesEchoForTest || []) as Source[];
+                return sources.find(s => s.id === languageId)?.text || '';
+              }, codegenLang2Id.get(file)),
+            { timeout: 0 }
+          )
+          .toContain(text);
+        const sources: Source[] = await this.recorderPage.evaluate(() => (window as any).playwrightSourcesEchoForTest || []);
+        for (const source of sources) {
+          if (!codegenLangId2lang.has(source.id)) {
+            throw new Error(`Unknown language: ${source.id}`);
+          }
+          this._sources.set(codegenLangId2lang.get(source.id), source);
+        }
+        return this._sources;
+      },
+      { box: true }
+    );
   }
 
   sources(): Map<string, Source> {
@@ -172,23 +184,28 @@ export class Recorder {
   async text(file: string): Promise<string> {
     const sources: Source[] = await this.recorderPage.evaluate(() => (window as any).playwrightSourcesEchoForTest || []);
     for (const source of sources) {
-      if (codegenLangId2lang.get(source.id) === file)
+      if (codegenLangId2lang.get(source.id) === file) {
         return source.text;
+      }
     }
     return '';
   }
 
   async waitForHighlight(action: () => Promise<void>): Promise<string> {
-    return await test.step('waitForHighlight', async () => {
-      await this.page.$$eval('x-pw-highlight', els => els.forEach(e => e.remove()));
-      await this.page.$$eval('x-pw-tooltip', els => els.forEach(e => e.remove()));
-      await action();
-      await this.page.locator('x-pw-highlight').waitFor();
-      await this.page.locator('x-pw-tooltip').waitFor();
-      await expect(this.page.locator('x-pw-tooltip')).not.toHaveText('');
-      await expect(this.page.locator('x-pw-tooltip')).not.toHaveText(`locator('body')`);
-      return this.page.locator('x-pw-tooltip').textContent();
-    }, { box: true });
+    return await test.step(
+      'waitForHighlight',
+      async () => {
+        await this.page.$$eval('x-pw-highlight', els => els.forEach(e => e.remove()));
+        await this.page.$$eval('x-pw-tooltip', els => els.forEach(e => e.remove()));
+        await action();
+        await this.page.locator('x-pw-highlight').waitFor();
+        await this.page.locator('x-pw-tooltip').waitFor();
+        await expect(this.page.locator('x-pw-tooltip')).not.toHaveText('');
+        await expect(this.page.locator('x-pw-tooltip')).not.toHaveText(`locator('body')`);
+        return this.page.locator('x-pw-tooltip').textContent();
+      },
+      { box: true }
+    );
   }
 
   async waitForHighlightNoTooltip(action: () => Promise<void>): Promise<string> {
@@ -198,7 +215,7 @@ export class Recorder {
     return '';
   }
 
-  async waitForActionPerformed(): Promise<{ hovered: string | null, active: string | null }> {
+  async waitForActionPerformed(): Promise<{ hovered: string | null; active: string | null }> {
     let callback;
     const listener = async msg => {
       const prefix = 'Action performed for test: ';
@@ -209,10 +226,10 @@ export class Recorder {
       }
     };
     this.page.on('console', listener);
-    return new Promise(f => callback = f);
+    return new Promise(f => (callback = f));
   }
 
-  async hoverOverElement(selector: string, options?: { position?: { x: number, y: number }, omitTooltip?: boolean }): Promise<string> {
+  async hoverOverElement(selector: string, options?: { position?: { x: number; y: number }; omitTooltip?: boolean }): Promise<string> {
     return (options?.omitTooltip ? this.waitForHighlightNoTooltip : this.waitForHighlight).call(this, async () => {
       const box = await this.page.locator(selector).first().boundingBox();
       const offset = options?.position || { x: box.width / 2, y: box.height / 2 };
@@ -252,7 +269,17 @@ class CLIMock {
   private _outputFile: string;
   private _exitPromise: Promise<void> | undefined;
 
-  constructor(childProcess: CommonFixtures['childProcess'], options: { outputFile: string, browserName: string, channel: string | undefined, headless: boolean | undefined, args: string[], executablePath: string | undefined }) {
+  constructor(
+    childProcess: CommonFixtures['childProcess'],
+    options: {
+      outputFile: string;
+      browserName: string;
+      channel: string | undefined;
+      headless: boolean | undefined;
+      args: string[];
+      executablePath: string | undefined;
+    }
+  ) {
     this._outputFile = options.outputFile;
     const nodeArgs = [
       'node',
@@ -262,8 +289,9 @@ class CLIMock {
       `--browser=${options.browserName}`,
       `--output=${this._outputFile}`,
     ];
-    if (options.channel)
+    if (options.channel) {
       nodeArgs.push(`--channel=${options.channel}`);
+    }
     this._process = childProcess({
       command: nodeArgs,
       env: {
@@ -291,7 +319,8 @@ class CLIMock {
 
   sigint() {
     const result = this._process.kill('SIGINT');
-    this._exitPromise = this._process.exited.then(() => undefined); // Avoid double closing.
+    /** Avoid double closing. */
+    this._exitPromise = this._process.exited.then(() => undefined);
     return result;
   }
 

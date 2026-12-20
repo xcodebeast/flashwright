@@ -28,16 +28,18 @@ function generate(locator: Locator | FrameLocator) {
 
 function generateForSelector(selector: string) {
   const result: any = {};
-  for (const lang of ['javascript', 'python', 'java', 'csharp'])
+  for (const lang of ['javascript', 'python', 'java', 'csharp']) {
     result[lang] = asLocator(lang, selector);
+  }
   return result;
 }
 
 async function generateForNode(pageOrFrame: Page | Frame, target: string): Promise<string> {
   const selector = await pageOrFrame.locator(target).evaluate(e => (window as any).playwright.selector(e));
   const result: any = {};
-  for (const lang of ['javascript', 'python', 'java', 'csharp'])
+  for (const lang of ['javascript', 'python', 'java', 'csharp']) {
     result[lang] = asLocator(lang, selector);
+  }
   return result;
 }
 
@@ -46,41 +48,41 @@ it('reverse engineer locators', async ({ page }) => {
     javascript: "getByTestId('Hello')",
     python: 'get_by_test_id("Hello")',
     java: 'getByTestId("Hello")',
-    csharp: 'GetByTestId("Hello")'
+    csharp: 'GetByTestId("Hello")',
   });
 
   expect.soft(generate(page.getByTestId('He"llo'))).toEqual({
-    javascript: 'getByTestId(\'He"llo\')',
+    javascript: "getByTestId('He\"llo')",
     python: 'get_by_test_id("He\\"llo")',
     java: 'getByTestId("He\\"llo")',
-    csharp: 'GetByTestId("He\\"llo")'
+    csharp: 'GetByTestId("He\\"llo")',
   });
 
   expect.soft(generate(page.getByTestId(/He"llo/))).toEqual({
     javascript: 'getByTestId(/He"llo/)',
     python: 'get_by_test_id(re.compile(r"He\\"llo"))',
     java: 'getByTestId(Pattern.compile("He\\"llo"))',
-    csharp: 'GetByTestId(new Regex("He\\"llo"))'
+    csharp: 'GetByTestId(new Regex("He\\"llo"))',
   });
 
   expect.soft(generate(page.getByTestId(/He\\"llo/))).toEqual({
     javascript: 'getByTestId(/He\\\\"llo/)',
     python: 'get_by_test_id(re.compile(r"He\\\\\\"llo"))',
     java: 'getByTestId(Pattern.compile("He\\\\\\\\\\"llo"))',
-    csharp: 'GetByTestId(new Regex("He\\\\\\\\\\"llo"))'
+    csharp: 'GetByTestId(new Regex("He\\\\\\\\\\"llo"))',
   });
 
   expect.soft(generate(page.getByText('Hello', { exact: true }))).toEqual({
     csharp: 'GetByText("Hello", new() { Exact = true })',
     java: 'getByText("Hello", new Page.GetByTextOptions().setExact(true))',
-    javascript: 'getByText(\'Hello\', { exact: true })',
+    javascript: "getByText('Hello', { exact: true })",
     python: 'get_by_text("Hello", exact=True)',
   });
 
   expect.soft(generate(page.getByText('Hello'))).toEqual({
     csharp: 'GetByText("Hello")',
     java: 'getByText("Hello")',
-    javascript: 'getByText(\'Hello\')',
+    javascript: "getByText('Hello')",
     python: 'get_by_text("Hello")',
   });
   expect.soft(generate(page.getByText(/Hello/))).toEqual({
@@ -92,13 +94,13 @@ it('reverse engineer locators', async ({ page }) => {
   expect.soft(generate(page.getByLabel('Name'))).toEqual({
     csharp: 'GetByLabel("Name")',
     java: 'getByLabel("Name")',
-    javascript: 'getByLabel(\'Name\')',
+    javascript: "getByLabel('Name')",
     python: 'get_by_label("Name")',
   });
   expect.soft(generate(page.getByLabel('Last Name', { exact: true }))).toEqual({
     csharp: 'GetByLabel("Last Name", new() { Exact = true })',
     java: 'getByLabel("Last Name", new Page.GetByLabelOptions().setExact(true))',
-    javascript: 'getByLabel(\'Last Name\', { exact: true })',
+    javascript: "getByLabel('Last Name', { exact: true })",
     python: 'get_by_label("Last Name", exact=True)',
   });
   expect.soft(generate(page.getByLabel(/Last\s+name/i))).toEqual({
@@ -107,9 +109,12 @@ it('reverse engineer locators', async ({ page }) => {
     javascript: 'getByLabel(/Last\\s+name/i)',
     python: 'get_by_label(re.compile(r"Last\\s+name", re.IGNORECASE))',
   });
-  // Only JavaScript can express these flags, other languages drop them.
+  /** Only JavaScript can express these flags, other languages drop them. */
   for (const flags of ['u', 's', 'y', 'd', 'v', 'gm']) {
-    for (const [engine, method] of [['text', 'getByText'], ['label', 'getByLabel']]) {
+    for (const [engine, method] of [
+      ['text', 'getByText'],
+      ['label', 'getByLabel'],
+    ]) {
       const selector = `internal:${engine}=/Hello/${flags}`;
       expect.soft(asLocator('javascript', selector), selector).toBe(`${method}(/Hello/${flags})`);
     }
@@ -118,13 +123,13 @@ it('reverse engineer locators', async ({ page }) => {
   expect.soft(generate(page.getByPlaceholder('hello'))).toEqual({
     csharp: 'GetByPlaceholder("hello")',
     java: 'getByPlaceholder("hello")',
-    javascript: 'getByPlaceholder(\'hello\')',
+    javascript: "getByPlaceholder('hello')",
     python: 'get_by_placeholder("hello")',
   });
   expect.soft(generate(page.getByPlaceholder('Hello', { exact: true }))).toEqual({
     csharp: 'GetByPlaceholder("Hello", new() { Exact = true })',
     java: 'getByPlaceholder("Hello", new Page.GetByPlaceholderOptions().setExact(true))',
-    javascript: 'getByPlaceholder(\'Hello\', { exact: true })',
+    javascript: "getByPlaceholder('Hello', { exact: true })",
     python: 'get_by_placeholder("Hello", exact=True)',
   });
   expect.soft(generate(page.getByPlaceholder(/wor/i))).toEqual({
@@ -137,13 +142,13 @@ it('reverse engineer locators', async ({ page }) => {
   expect.soft(generate(page.getByAltText('hello'))).toEqual({
     csharp: 'GetByAltText("hello")',
     java: 'getByAltText("hello")',
-    javascript: 'getByAltText(\'hello\')',
+    javascript: "getByAltText('hello')",
     python: 'get_by_alt_text("hello")',
   });
   expect.soft(generate(page.getByAltText('Hello', { exact: true }))).toEqual({
     csharp: 'GetByAltText("Hello", new() { Exact = true })',
     java: 'getByAltText("Hello", new Page.GetByAltTextOptions().setExact(true))',
-    javascript: 'getByAltText(\'Hello\', { exact: true })',
+    javascript: "getByAltText('Hello', { exact: true })",
     python: 'get_by_alt_text("Hello", exact=True)',
   });
   expect.soft(generate(page.getByAltText(/wor/i))).toEqual({
@@ -156,13 +161,13 @@ it('reverse engineer locators', async ({ page }) => {
   expect.soft(generate(page.getByTitle('hello'))).toEqual({
     csharp: 'GetByTitle("hello")',
     java: 'getByTitle("hello")',
-    javascript: 'getByTitle(\'hello\')',
+    javascript: "getByTitle('hello')",
     python: 'get_by_title("hello")',
   });
   expect.soft(generate(page.getByTitle('Hello', { exact: true }))).toEqual({
     csharp: 'GetByTitle("Hello", new() { Exact = true })',
     java: 'getByTitle("Hello", new Page.GetByTitleOptions().setExact(true))',
-    javascript: 'getByTitle(\'Hello\', { exact: true })',
+    javascript: "getByTitle('Hello', { exact: true })",
     python: 'get_by_title("Hello", exact=True)',
   });
   expect.soft(generate(page.getByTitle(/wor/i))).toEqual({
@@ -174,19 +179,19 @@ it('reverse engineer locators', async ({ page }) => {
   expect.soft(generate(page.getByPlaceholder('hello my\nwo"rld'))).toEqual({
     csharp: 'GetByPlaceholder("hello my\\nwo\\"rld")',
     java: 'getByPlaceholder("hello my\\nwo\\"rld")',
-    javascript: 'getByPlaceholder(\'hello my\\nwo"rld\')',
+    javascript: "getByPlaceholder('hello my\\nwo\"rld')",
     python: 'get_by_placeholder("hello my\\nwo\\"rld")',
   });
   expect.soft(generate(page.getByAltText('hello my\nwo"rld'))).toEqual({
     csharp: 'GetByAltText("hello my\\nwo\\"rld")',
     java: 'getByAltText("hello my\\nwo\\"rld")',
-    javascript: 'getByAltText(\'hello my\\nwo"rld\')',
+    javascript: "getByAltText('hello my\\nwo\"rld')",
     python: 'get_by_alt_text("hello my\\nwo\\"rld")',
   });
   expect.soft(generate(page.getByTitle('hello my\nwo"rld'))).toEqual({
     csharp: 'GetByTitle("hello my\\nwo\\"rld")',
     java: 'getByTitle("hello my\\nwo\\"rld")',
-    javascript: 'getByTitle(\'hello my\\nwo"rld\')',
+    javascript: "getByTitle('hello my\\nwo\"rld')",
     python: 'get_by_title("hello my\\nwo\\"rld")',
   });
 });
@@ -202,7 +207,7 @@ it('reverse engineer getByRole', async ({ page }) => {
     javascript: "getByRole('heading')",
     python: 'get_by_role("heading")',
     java: 'getByRole(AriaRole.HEADING)',
-    csharp: 'GetByRole(AriaRole.Heading)'
+    csharp: 'GetByRole(AriaRole.Heading)',
   });
   expect.soft(generate(page.getByRole('button', { name: 'Hello' }))).toEqual({
     javascript: `getByRole('button', { name: 'Hello' })`,
@@ -254,16 +259,20 @@ it('reverse engineer getByRole', async ({ page }) => {
   });
 });
 
-it('refuses to translate internal:role with conflicting name/description exactness', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41032' }
-}, async () => {
-  const conflicting = 'internal:role=row[name="abc"i][description="d"s]';
-  const conflictingReversed = 'internal:role=row[name="abc"s][description="d"i]';
-  for (const lang of ['javascript', 'python', 'java', 'csharp'] as const) {
-    expect.soft(asLocator(lang, conflicting), lang).toBe(conflicting);
-    expect.soft(asLocator(lang, conflictingReversed), lang).toBe(conflictingReversed);
+it(
+  'refuses to translate internal:role with conflicting name/description exactness',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41032' },
+  },
+  async () => {
+    const conflicting = 'internal:role=row[name="abc"i][description="d"s]';
+    const conflictingReversed = 'internal:role=row[name="abc"s][description="d"i]';
+    for (const lang of ['javascript', 'python', 'java', 'csharp'] as const) {
+      expect.soft(asLocator(lang, conflicting), lang).toBe(conflicting);
+      expect.soft(asLocator(lang, conflictingReversed), lang).toBe(conflictingReversed);
+    }
   }
-});
+);
 
 it('reverse engineer internal:role with regex and string name/description', async () => {
   expect.soft(generateForSelector('internal:role=alert[name=/Upload/][description="doc.pdf"i]')).toEqual({
@@ -284,19 +293,19 @@ it('reverse engineer ignore-case locators', async ({ page }) => {
   expect.soft(generate(page.getByText('hello my\nwo"rld'))).toEqual({
     csharp: 'GetByText("hello my\\nwo\\"rld")',
     java: 'getByText("hello my\\nwo\\"rld")',
-    javascript: 'getByText(\'hello my\\nwo"rld\')',
+    javascript: "getByText('hello my\\nwo\"rld')",
     python: 'get_by_text("hello my\\nwo\\"rld")',
   });
   expect.soft(generate(page.getByText('hello       my     wo"rld'))).toEqual({
     csharp: 'GetByText("hello       my     wo\\"rld")',
     java: 'getByText("hello       my     wo\\"rld")',
-    javascript: 'getByText(\'hello       my     wo"rld\')',
+    javascript: "getByText('hello       my     wo\"rld')",
     python: 'get_by_text("hello       my     wo\\"rld")',
   });
   expect.soft(generate(page.getByLabel('hello my\nwo"rld'))).toEqual({
     csharp: 'GetByLabel("hello my\\nwo\\"rld")',
     java: 'getByLabel("hello my\\nwo\\"rld")',
-    javascript: 'getByLabel(\'hello my\\nwo"rld\')',
+    javascript: "getByLabel('hello my\\nwo\"rld')",
     python: 'get_by_label("hello my\\nwo\\"rld")',
   });
 });
@@ -396,10 +405,10 @@ it('reverse engineer has', async ({ page }) => {
   });
 
   const locator = page
-      .locator('section')
-      .filter({ has: page.locator('div').filter({ has: page.locator('span') }) })
-      .filter({ hasText: 'foo' })
-      .filter({ has: page.locator('a') });
+    .locator('section')
+    .filter({ has: page.locator('div').filter({ has: page.locator('span') }) })
+    .filter({ hasText: 'foo' })
+    .filter({ has: page.locator('a') });
   expect.soft(generate(locator)).toEqual({
     csharp: `Locator("section").Filter(new() { Has = Locator("div").Filter(new() { Has = Locator("span") }) }).Filter(new() { HasText = "foo" }).Filter(new() { Has = Locator("a") })`,
     java: `locator("section").filter(new Locator.FilterOptions().setHas(locator("div").filter(new Locator.FilterOptions().setHas(locator("span"))))).filter(new Locator.FilterOptions().setHasText("foo")).filter(new Locator.FilterOptions().setHas(locator("a")))`,
@@ -417,10 +426,10 @@ it('reverse engineer hasNot', async ({ page }) => {
   });
 
   const locator = page
-      .locator('section')
-      .filter({ has: page.locator('div').filter({ hasNot: page.locator('span') }) })
-      .filter({ hasText: 'foo' })
-      .filter({ hasNot: page.locator('a') });
+    .locator('section')
+    .filter({ has: page.locator('div').filter({ hasNot: page.locator('span') }) })
+    .filter({ hasText: 'foo' })
+    .filter({ hasNot: page.locator('a') });
   expect.soft(generate(locator)).toEqual({
     csharp: `Locator("section").Filter(new() { Has = Locator("div").Filter(new() { HasNot = Locator("span") }) }).Filter(new() { HasText = "foo" }).Filter(new() { HasNot = Locator("a") })`,
     java: `locator("section").filter(new Locator.FilterOptions().setHas(locator("div").filter(new Locator.FilterOptions().setHasNot(locator("span"))))).filter(new Locator.FilterOptions().setHasText("foo")).filter(new Locator.FilterOptions().setHasNot(locator("a")))`,
@@ -430,7 +439,10 @@ it('reverse engineer hasNot', async ({ page }) => {
 });
 
 it('reverse engineer has + hasText', async ({ page }) => {
-  const locator = page.locator('section').filter({ hasText: 'foo', has: page.locator('div') }).locator('a');
+  const locator = page
+    .locator('section')
+    .filter({ hasText: 'foo', has: page.locator('div') })
+    .locator('a');
   expect.soft(generate(locator)).toEqual({
     csharp: `Locator("section").Filter(new() { HasText = "foo" }).Filter(new() { Has = Locator("div") }).Locator("a")`,
     java: `locator("section").filter(new Locator.FilterOptions().setHasText("foo")).filter(new Locator.FilterOptions().setHas(locator("div"))).locator("a")`,
@@ -440,12 +452,7 @@ it('reverse engineer has + hasText', async ({ page }) => {
 });
 
 it('reverse engineer frameLocator', async ({ page }) => {
-  const locator = page
-      .frameLocator('iframe')
-      .getByText('foo', { exact: true })
-      .frameLocator('frame').first()
-      .frameLocator('iframe')
-      .locator('span');
+  const locator = page.frameLocator('iframe').getByText('foo', { exact: true }).frameLocator('frame').first().frameLocator('iframe').locator('span');
   expect.soft(generate(locator)).toEqual({
     csharp: `Locator("iframe").ContentFrame.GetByText("foo", new() { Exact = true }).Locator("frame").First.ContentFrame.Locator("iframe").ContentFrame.Locator("span")`,
     java: `locator("iframe").contentFrame().getByText("foo", new FrameLocator.GetByTextOptions().setExact(true)).locator("frame").first().contentFrame().locator("iframe").contentFrame().locator("span")`,
@@ -453,11 +460,13 @@ it('reverse engineer frameLocator', async ({ page }) => {
     python: `locator("iframe").content_frame.get_by_text("foo", exact=True).locator("frame").first.content_frame.locator("iframe").content_frame.locator("span")`,
   });
 
-  // Note that frame locators with ">>" are not restored back due to ambiguity.
+  /** Note that frame locators with ">>" are not restored back due to ambiguity. */
   const selector = (page.frameLocator('div >> iframe').locator('span') as any)._selector;
   expect.soft(asLocator('javascript', selector)).toBe(`locator('div').locator('iframe').contentFrame().locator('span')`);
 
-  expect.soft(asLocators('javascript', 'internal:attr=[title="iframe title"i] >> internal:control=enter-frame')).toEqual([`getByTitle('iframe title').contentFrame()`]);
+  expect
+    .soft(asLocators('javascript', 'internal:attr=[title="iframe title"i] >> internal:control=enter-frame'))
+    .toEqual([`getByTitle('iframe title').contentFrame()`]);
 });
 
 it('reverse engineer frameLocator without a selector', async ({ page }) => {
@@ -475,7 +484,12 @@ it('reverse engineer frameLocator without a selector', async ({ page }) => {
 });
 
 it('generate multiple locators', async ({ page }) => {
-  const selector = (page.locator('div', { hasText: 'foo' }).nth(0).filter({ has: page.locator('span', { hasNotText: 'bar' }).nth(-1) }) as any)._selector;
+  const selector = (
+    page
+      .locator('div', { hasText: 'foo' })
+      .nth(0)
+      .filter({ has: page.locator('span', { hasNotText: 'bar' }).nth(-1) }) as any
+  )._selector;
   const locators = {
     javascript: [
       `locator('div').filter({ hasText: 'foo' }).first().filter({ has: locator('span').filter({ hasNotText: 'bar' }).last() })`,
@@ -550,8 +564,9 @@ it('generate multiple locators', async ({ page }) => {
       `Locator("div", new() { HasText = "foo" }).Nth(0).Filter(new() { Has = Locator("span", new() { HasNotText = "bar" }).Nth(-1) })`,
     ],
   };
-  for (const lang of ['javascript', 'java', 'python', 'csharp'] as const)
+  for (const lang of ['javascript', 'java', 'python', 'csharp'] as const) {
     expect.soft(asLocators(lang, selector)).toEqual(locators[lang]);
+  }
 });
 
 it.describe(() => {
@@ -604,12 +619,22 @@ it('reverse engineer nested locators', async ({ page }) => {
     javascript: `getByRole('row').locator(getByRole('cell').nth(2))`,
     python: `get_by_role("row").locator(get_by_role("cell").nth(2))`,
   });
-  expect.soft(generate(page.locator('div').and(page.getByText('foo')).or(page.locator('span').locator(page.locator('a'))).first())).toEqual({
-    csharp: `Locator("div").And(GetByText("foo")).Or(Locator("span").Locator(Locator("a"))).First`,
-    java: `locator("div").and(getByText("foo")).or(locator("span").locator(locator("a"))).first()`,
-    javascript: `locator('div').and(getByText('foo')).or(locator('span').locator(locator('a'))).first()`,
-    python: `locator("div").and_(get_by_text("foo")).or_(locator("span").locator(locator("a"))).first`,
-  });
+  expect
+    .soft(
+      generate(
+        page
+          .locator('div')
+          .and(page.getByText('foo'))
+          .or(page.locator('span').locator(page.locator('a')))
+          .first()
+      )
+    )
+    .toEqual({
+      csharp: `Locator("div").And(GetByText("foo")).Or(Locator("span").Locator(Locator("a"))).First`,
+      java: `locator("div").and(getByText("foo")).or(locator("span").locator(locator("a"))).first()`,
+      javascript: `locator('div').and(getByText('foo')).or(locator('span').locator(locator('a'))).first()`,
+      python: `locator("div").and_(get_by_text("foo")).or_(locator("span").locator(locator("a"))).first`,
+    });
 });
 
 it('asLocator xpath', async () => {
@@ -637,24 +662,40 @@ it('reverse engineer regex flags', async () => {
 
 it('should not oom in locator parser', async ({ page }) => {
   const l = page.locator.bind(page);
-  const locator = page.locator('text=L1').or(l('text=L2').or(l('text=L3').or(l('text=L4')).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L5').or(l('text=L6'))).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L7')
-      .or(l('text=L8'))))).or(l('text=L9').or(l('text=L10').or(l('text=L11')).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L12').or(l('text=L13'))).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L14').or(l('text=L15'))))).or(l('text=L16').or(l('text=L17').or(l('text=L18')).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L19').or(l('text=L20'))).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L21').or(l('text=L22'))))).or(l('text=L23').or(l('text=L24').or(l('text=L25')).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L26').or(l('text=L27'))).or(l('#f0')
-      .contentFrame().locator('#f0_mid_0')
-      .contentFrame().locator('text=L28').or(l('text=L29')))));
+  const locator = page
+    .locator('text=L1')
+    .or(
+      l('text=L2').or(
+        l('text=L3')
+          .or(l('text=L4'))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L5').or(l('text=L6')))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L7').or(l('text=L8')))
+      )
+    )
+    .or(
+      l('text=L9').or(
+        l('text=L10')
+          .or(l('text=L11'))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L12').or(l('text=L13')))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L14').or(l('text=L15')))
+      )
+    )
+    .or(
+      l('text=L16').or(
+        l('text=L17')
+          .or(l('text=L18'))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L19').or(l('text=L20')))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L21').or(l('text=L22')))
+      )
+    )
+    .or(
+      l('text=L23').or(
+        l('text=L24')
+          .or(l('text=L25'))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L26').or(l('text=L27')))
+          .or(l('#f0').contentFrame().locator('#f0_mid_0').contentFrame().locator('text=L28').or(l('text=L29')))
+      )
+    );
   const error = await locator.count().catch(e => e);
   expect(error.message).toContain('Frame locators are not allowed inside composite locators');
 });
@@ -678,8 +719,12 @@ it('resolveSelector returns locatorCode for sdkLanguage', async ({ page }) => {
 
   expect((await channel.resolveSelector({ selector, sdkLanguage: 'javascript' })).locatorCode).toBe(`getByRole('button', { name: 'Submit' })`);
   expect((await channel.resolveSelector({ selector, sdkLanguage: 'python' })).locatorCode).toBe(`get_by_role("button", name="Submit")`);
-  expect((await channel.resolveSelector({ selector, sdkLanguage: 'java' })).locatorCode).toBe(`getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit"))`);
-  expect((await channel.resolveSelector({ selector, sdkLanguage: 'csharp' })).locatorCode).toBe(`GetByRole(AriaRole.Button, new() { Name = "Submit" })`);
+  expect((await channel.resolveSelector({ selector, sdkLanguage: 'java' })).locatorCode).toBe(
+    `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit"))`
+  );
+  expect((await channel.resolveSelector({ selector, sdkLanguage: 'csharp' })).locatorCode).toBe(
+    `GetByRole(AriaRole.Button, new() { Name = "Submit" })`
+  );
 });
 
 it('asLocatorDescription via LocalUtils', async ({ page }) => {
@@ -687,8 +732,12 @@ it('asLocatorDescription via LocalUtils', async ({ page }) => {
   const selector = `internal:role=button[name="Submit"i]`;
   expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'javascript' })).description).toBe(`getByRole('button', { name: 'Submit' })`);
   expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'python' })).description).toBe(`get_by_role("button", name="Submit")`);
-  expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'java' })).description).toBe(`getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit"))`);
-  expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'csharp' })).description).toBe(`GetByRole(AriaRole.Button, new() { Name = "Submit" })`);
+  expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'java' })).description).toBe(
+    `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit"))`
+  );
+  expect((await channel.asLocatorDescription({ selector, sdkLanguage: 'csharp' })).description).toBe(
+    `GetByRole(AriaRole.Button, new() { Name = "Submit" })`
+  );
 
   const described = await channel.asLocatorDescription({ selector: `#submit >> internal:describe="Submit button"`, sdkLanguage: 'python' });
   expect(described.description).toBe(`Submit button`);

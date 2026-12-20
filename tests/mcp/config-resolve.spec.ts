@@ -27,17 +27,19 @@ import type { Config } from '../../packages/playwright-core/src/tools/mcp/config
 
 const { decorateMCPCommand, resolveCLIConfigForCLI, resolveCLIConfigForMCP, isSystemDirectory, outputDir } = tools;
 
-// Parses the command line the same way the mcp server entry point does, without starting the server.
+/** Parses the command line the same way the mcp server entry point does, without starting the server. */
 async function parseCLIOptions(argv: string[]): Promise<any> {
   const command = new Command();
   decorateMCPCommand(command);
   let options: any;
-  command.action(o => { options = o; });
+  command.action(o => {
+    options = o;
+  });
   await command.parseAsync(argv, { from: 'user' });
   return options;
 }
 
-// Empty env to isolate tests from the host environment.
+/** Empty env to isolate tests from the host environment. */
 const emptyEnv = {};
 
 test.skip(({ mcpBrowser }) => mcpBrowser !== 'chrome', 'Channel-agnostic tests.');
@@ -95,24 +97,32 @@ test.describe('browserName and channel', () => {
     expect(config.browser.launchOptions.channel).toBeUndefined();
   });
 
-  test('malformed JSON config throws instead of falling back to INI', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41893' },
-  }, async ({}, testInfo) => {
-    const configFile = testInfo.outputPath('config.json');
-    // Trailing comma makes this invalid JSON; it must not be silently parsed as INI.
-    await fs.promises.writeFile(configFile, '{ "browser": { "browserName": "firefox", } }');
-    await expect(resolveCLIConfigForMCP({ config: configFile }, emptyEnv)).rejects.toThrow();
-  });
+  test(
+    'malformed JSON config throws instead of falling back to INI',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41893' },
+    },
+    async ({}, testInfo) => {
+      const configFile = testInfo.outputPath('config.json');
+      /** Trailing comma makes this invalid JSON; it must not be silently parsed as INI. */
+      await fs.promises.writeFile(configFile, '{ "browser": { "browserName": "firefox", } }');
+      await expect(resolveCLIConfigForMCP({ config: configFile }, emptyEnv)).rejects.toThrow();
+    }
+  );
 
-  test('INI config starting with a section header still parses', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41893' },
-  }, async ({}, testInfo) => {
-    const configFile = testInfo.outputPath('config.cfg');
-    // A leading `[section]` is INI, not JSON — it must not be treated as malformed JSON.
-    await fs.promises.writeFile(configFile, '[browser]\nbrowserName = firefox\n');
-    const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
-    expect(config.browser.browserName).toBe('firefox');
-  });
+  test(
+    'INI config starting with a section header still parses',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41893' },
+    },
+    async ({}, testInfo) => {
+      const configFile = testInfo.outputPath('config.cfg');
+      /** A leading `[section]` is INI, not JSON — it must not be treated as malformed JSON. */
+      await fs.promises.writeFile(configFile, '[browser]\nbrowserName = firefox\n');
+      const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
+      expect(config.browser.browserName).toBe('firefox');
+    }
+  );
 
   test('config file browserName + channel are both preserved', async ({}, testInfo) => {
     const configFile = testInfo.outputPath('config.json');
@@ -133,9 +143,11 @@ test.describe('browserName and channel', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared behavior — sandbox
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Shared behavior — sandbox
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('sandbox', () => {
   test('chromium sandbox enabled by default', async () => {
@@ -151,24 +163,30 @@ test.describe('sandbox', () => {
   test('chromium sandbox for chrome-for-testing channel', async () => {
     const config = await resolveCLIConfigForMCP({ browser: 'chromium' }, emptyEnv);
     expect(config.browser.launchOptions.channel).toBe('chrome-for-testing');
-    if (process.platform === 'linux')
+    if (process.platform === 'linux') {
       expect(config.browser.launchOptions.chromiumSandbox).toBe(false);
-    else
+    } else {
       expect(config.browser.launchOptions.chromiumSandbox).toBe(true);
+    }
   });
 
-  test('chromium sandbox disabled for browserName chromium without channel', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42452' },
-  }, async ({}, testInfo) => {
-    const configFile = testInfo.outputPath('config.json');
-    await fs.promises.writeFile(configFile, JSON.stringify({ browser: { browserName: 'chromium' } }));
-    const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
-    expect(config.browser.launchOptions.channel).toBeUndefined();
-    if (process.platform === 'linux')
-      expect(config.browser.launchOptions.chromiumSandbox).toBe(false);
-    else
-      expect(config.browser.launchOptions.chromiumSandbox).toBe(true);
-  });
+  test(
+    'chromium sandbox disabled for browserName chromium without channel',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42452' },
+    },
+    async ({}, testInfo) => {
+      const configFile = testInfo.outputPath('config.json');
+      await fs.promises.writeFile(configFile, JSON.stringify({ browser: { browserName: 'chromium' } }));
+      const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
+      expect(config.browser.launchOptions.channel).toBeUndefined();
+      if (process.platform === 'linux') {
+        expect(config.browser.launchOptions.chromiumSandbox).toBe(false);
+      } else {
+        expect(config.browser.launchOptions.chromiumSandbox).toBe(true);
+      }
+    }
+  );
 
   test('sandbox not set for non-chromium browsers', async () => {
     const config = await resolveCLIConfigForMCP({ browser: 'firefox' }, emptyEnv);
@@ -202,9 +220,11 @@ test.describe('sandbox', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared behavior — timeouts
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Shared behavior — timeouts
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('timeouts', () => {
   test('default timeouts', async () => {
@@ -223,9 +243,11 @@ test.describe('timeouts', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared behavior — viewport
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Shared behavior — viewport
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('viewport', () => {
   test('headless sets default viewport 1280x720', async () => {
@@ -303,19 +325,23 @@ test.describe('mobile', () => {
   });
 
   test('--mobile is rejected with Firefox', async () => {
-    await expect(resolveCLIConfigForMCP({ mobile: true, browser: 'firefox' }, emptyEnv))
-        .rejects.toThrow('--mobile is not supported with the Firefox browser.');
+    await expect(resolveCLIConfigForMCP({ mobile: true, browser: 'firefox' }, emptyEnv)).rejects.toThrow(
+      '--mobile is not supported with the Firefox browser.'
+    );
   });
 
   test('--mobile cannot be combined with --device', async () => {
-    await expect(resolveCLIConfigForMCP({ mobile: true, device: 'iPhone 15' }, emptyEnv))
-        .rejects.toThrow('Cannot use --mobile together with --device');
+    await expect(resolveCLIConfigForMCP({ mobile: true, device: 'iPhone 15' }, emptyEnv)).rejects.toThrow(
+      'Cannot use --mobile together with --device'
+    );
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared behavior — merge order and config file
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Shared behavior — merge order and config file
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('merge order', () => {
   test('cli overrides config file', async ({}, testInfo) => {
@@ -337,7 +363,7 @@ test.describe('merge order', () => {
       browser: { isolated: true },
     };
     await fs.promises.writeFile(configFile, JSON.stringify(fileConfig));
-    const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv) as any;
+    const config = (await resolveCLIConfigForMCP({ config: configFile }, emptyEnv)) as any;
     expect(config.network?.allowedOrigins).toEqual(['https://example.com']);
     expect(config.browser.isolated).toBe(true);
   });
@@ -345,17 +371,23 @@ test.describe('merge order', () => {
   test('env overrides config file', async ({}, testInfo) => {
     const configFile = testInfo.outputPath('config.json');
     await fs.promises.writeFile(configFile, JSON.stringify({ timeouts: { navigation: 1000 } }));
-    const config = await resolveCLIConfigForMCP({ config: configFile }, {
-      PLAYWRIGHT_MCP_TIMEOUT_NAVIGATION: '45000',
-    });
+    const config = await resolveCLIConfigForMCP(
+      { config: configFile },
+      {
+        PLAYWRIGHT_MCP_TIMEOUT_NAVIGATION: '45000',
+      }
+    );
     expect(config.timeouts.navigation).toBe(45000);
   });
 
   test('cli overrides env', async () => {
-    const config = await resolveCLIConfigForMCP({ timeoutAction: 3000, browser: 'firefox' }, {
-      PLAYWRIGHT_MCP_TIMEOUT_ACTION: '9000',
-      PLAYWRIGHT_MCP_BROWSER: 'webkit',
-    });
+    const config = await resolveCLIConfigForMCP(
+      { timeoutAction: 3000, browser: 'firefox' },
+      {
+        PLAYWRIGHT_MCP_TIMEOUT_ACTION: '9000',
+        PLAYWRIGHT_MCP_BROWSER: 'webkit',
+      }
+    );
     expect(config.timeouts.action).toBe(3000);
     expect(config.browser.browserName).toBe('firefox');
   });
@@ -382,27 +414,35 @@ test.describe('merge order', () => {
       },
     };
     await fs.promises.writeFile(configFile, JSON.stringify(fileConfig));
-    const config = await resolveCLIConfigForMCP({ config: configFile }, {
-      PLAYWRIGHT_MCP_CDP_HEADERS: 'X-Forwarded-Proto: value:with:colons',
-    });
+    const config = await resolveCLIConfigForMCP(
+      { config: configFile },
+      {
+        PLAYWRIGHT_MCP_CDP_HEADERS: 'X-Forwarded-Proto: value:with:colons',
+      }
+    );
     expect(config.browser.cdpHeaders).toEqual({ 'X-Forwarded-Proto': 'value:with:colons' });
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared behavior — validation
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Shared behavior — validation
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('validation', () => {
   test('isolated + userDataDir throws', async () => {
-    await expect(resolveCLIConfigForMCP({ isolated: true, userDataDir: '/tmp/data' }, emptyEnv))
-        .rejects.toThrow('Browser userDataDir is not supported in isolated mode.');
+    await expect(resolveCLIConfigForMCP({ isolated: true, userDataDir: '/tmp/data' }, emptyEnv)).rejects.toThrow(
+      'Browser userDataDir is not supported in isolated mode.'
+    );
   });
 });
 
-// ---------------------------------------------------------------------------
-// Output directory — fallback for unsuitable cwd, throw on explicit system dir
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * Output directory — fallback for unsuitable cwd, throw on explicit system dir
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('outputDir', () => {
   test.skip(process.platform === 'win32', 'POSIX-specific cases');
@@ -456,14 +496,15 @@ test.describe('outputDir', () => {
   });
 
   test('resolveCLIConfigForMCP throws when --output-dir is /', async () => {
-    await expect(resolveCLIConfigForMCP({ outputDir: '/' }, emptyEnv))
-        .rejects.toThrow(/--output-dir cannot point to a system directory/);
+    await expect(resolveCLIConfigForMCP({ outputDir: '/' }, emptyEnv)).rejects.toThrow(/--output-dir cannot point to a system directory/);
   });
 });
 
-// ---------------------------------------------------------------------------
-// MCP-specific: headless platform default, timeout CLI options
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * MCP-specific: headless platform default, timeout CLI options
+ * ---------------------------------------------------------------------------
+ */
 
 test.describe('resolveCLIConfigForMCP', () => {
   test('headless defaults based on platform', async () => {
@@ -497,9 +538,11 @@ test.describe('resolveCLIConfigForMCP', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CLI-specific: headless, isolated, userDataDir, extension, skillMode, snapshot
-// ---------------------------------------------------------------------------
+/**
+ * ---------------------------------------------------------------------------
+ * CLI-specific: headless, isolated, userDataDir, extension, skillMode, snapshot
+ * ---------------------------------------------------------------------------
+ */
 
 function resolveCLI(profilesDir: string, sessionName: string, options: any) {
   return resolveCLIConfigForCLI(profilesDir, sessionName, options, emptyEnv);
@@ -622,7 +665,7 @@ test.describe('resolveCLIConfigForCLI - skillMode and snapshotMode', () => {
   });
 
   test('snapshot mode is full', async ({}, testInfo) => {
-    const config = await resolveCLI(testInfo.outputPath('profiles'), 'default', {}) as any;
+    const config = (await resolveCLI(testInfo.outputPath('profiles'), 'default', {})) as any;
     expect(config.snapshot?.mode).toBe('full');
   });
 });
@@ -637,9 +680,14 @@ test.describe('resolveCLIConfigForCLI - config file discovery', () => {
   });
 
   test('cli overrides env', async ({}, testInfo) => {
-    const config = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'default', { browser: 'firefox' }, {
-      PLAYWRIGHT_MCP_BROWSER: 'webkit',
-    });
+    const config = await resolveCLIConfigForCLI(
+      testInfo.outputPath('profiles'),
+      'default',
+      { browser: 'firefox' },
+      {
+        PLAYWRIGHT_MCP_BROWSER: 'webkit',
+      }
+    );
     expect(config.browser.browserName).toBe('firefox');
   });
 
@@ -661,14 +709,14 @@ test.describe('resolveCLIConfigForCLI - config file discovery', () => {
       network: { allowedOrigins: ['https://example.com'] },
     };
     await fs.promises.writeFile(configFile, JSON.stringify(fileConfig));
-    const config = await resolveCLI(testInfo.outputPath('profiles'), 'default', { config: configFile }) as any;
+    const config = (await resolveCLI(testInfo.outputPath('profiles'), 'default', { config: configFile })) as any;
     expect(config.network?.allowedOrigins).toEqual(['https://example.com']);
   });
 });
 
 test.describe('resolveCLIConfigForCLI - extension', () => {
   test('--extension disables isolated', async ({}, testInfo) => {
-    const config = await resolveCLI(testInfo.outputPath('profiles'), 'default', { extension: true }) as any;
+    const config = (await resolveCLI(testInfo.outputPath('profiles'), 'default', { extension: true })) as any;
     expect(config.extension).toBe(true);
     expect(config.browser.isolated).toBe(false);
   });

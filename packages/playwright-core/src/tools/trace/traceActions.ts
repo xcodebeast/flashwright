@@ -24,11 +24,11 @@ import { kActionPhases } from './traceUtils';
 
 import type { ActionEntry } from '@isomorphic/trace/entries';
 
-export async function traceActions(options: { grep?: string, errorsOnly?: boolean }) {
+export async function traceActions(options: { grep?: string; errorsOnly?: boolean }) {
   const trace = await loadTrace();
   const actions = filterActions(trace.model.actions, options);
 
-  // Tree view
+  /** Tree view */
   const { rootItem } = buildActionTree(actions);
   console.log(`  ${'#'.padStart(4)} ${'Time'.padEnd(9)}  ${'Action'.padEnd(55)} ${'Duration'.padStart(8)}`);
   console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)}  ${'─'.repeat(55)} ${'─'.repeat(8)}`);
@@ -42,23 +42,27 @@ export async function traceActions(options: { grep?: string, errorsOnly?: boolea
     const error = action.error ? '  ✗' : '';
     const prefix = `  ${(ordinal + '.').padStart(4)} ${ts}  ${indent}`;
     console.log(`${prefix}${title.padEnd(Math.max(1, 55 - indent.length))} ${duration.padStart(8)}${error}`);
-    if (subtitle)
+    if (subtitle) {
       console.log(`${' '.repeat(prefix.length)}${subtitle}`);
-    for (const child of item.children)
+    }
+    for (const child of item.children) {
       visit(child, indent + '  ');
+    }
   };
-  for (const child of rootItem.children)
+  for (const child of rootItem.children) {
     visit(child, '');
+  }
 }
 
-function filterActions(actions: ActionEntry[], options: { grep?: string, errorsOnly?: boolean }): ActionEntry[] {
+function filterActions(actions: ActionEntry[], options: { grep?: string; errorsOnly?: boolean }): ActionEntry[] {
   let result = actions.filter(a => a.group !== 'configuration');
   if (options.grep) {
     const pattern = new RegExp(options.grep, 'i');
     result = result.filter(a => pattern.test(actionFullTitle(a)));
   }
-  if (options.errorsOnly)
+  if (options.errorsOnly) {
     result = result.filter(a => !!a.error);
+  }
   return result;
 }
 
@@ -74,13 +78,13 @@ export async function traceAction(actionId: string) {
   const title = actionFullTitle(action);
   console.log(`\n  ${title}\n`);
 
-  // Time
+  /** Time */
   console.log('  Time');
   console.log(`    start:     ${formatTimestamp(action.startTime, trace.model.startTime)}`);
-  const duration = action.endTime ? msToString(action.endTime - action.startTime) : (action.error ? 'Timed Out' : 'Running');
+  const duration = action.endTime ? msToString(action.endTime - action.startTime) : action.error ? 'Timed Out' : 'Running';
   console.log(`    duration:  ${duration}`);
 
-  // Parameters
+  /** Parameters */
   const paramKeys = Object.keys(action.params).filter(name => name !== 'info');
   if (paramKeys.length) {
     console.log('\n  Parameters');
@@ -90,21 +94,21 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  // Return value
+  /** Return value */
   if (action.result) {
     console.log('\n  Return value');
-    for (const [key, value] of Object.entries(action.result))
+    for (const [key, value] of Object.entries(action.result)) {
       console.log(`    ${key}: ${formatParamValue(value)}`);
-
+    }
   }
 
-  // Error
+  /** Error */
   if (action.error) {
     console.log('\n  Error');
     console.log(`    ${action.error.message}`);
   }
 
-  // Logs
+  /** Logs */
   if (action.log.length) {
     console.log('\n  Log');
     for (const entry of action.log) {
@@ -113,7 +117,7 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  // Source
+  /** Source */
   if (action.stack?.length) {
     console.log('\n  Source');
     for (const frame of action.stack.slice(0, 5)) {
@@ -122,7 +126,7 @@ export async function traceAction(actionId: string) {
     }
   }
 
-  // Snapshots
+  /** Snapshots */
   const phases = kActionPhases.filter(phase => trace.model.hasDomSnapshotForCall(action.callId, phase));
   if (phases.length) {
     console.log('\n  Snapshots');
@@ -133,13 +137,17 @@ export async function traceAction(actionId: string) {
 }
 
 function formatParamValue(value: any): string {
-  if (value === undefined || value === null)
+  if (value === undefined || value === null) {
     return String(value);
-  if (typeof value === 'string')
+  }
+  if (typeof value === 'string') {
     return `"${value}"`;
-  if (typeof value !== 'object')
+  }
+  if (typeof value !== 'object') {
     return String(value);
-  if (value.guid)
+  }
+  if (value.guid) {
     return '<handle>';
+  }
   return JSON.stringify(value).slice(0, 1000);
 }

@@ -36,21 +36,21 @@ export class PlaywrightWebSocketServer {
 
     const semaphore = new Semaphore(Infinity);
     this._wsServer = new WSServer({
-      onRequest: (request, response) => {
+      onRequest: (_request, response) => {
         response.end('Running');
       },
       onUpgrade: () => undefined,
       onHeaders: () => {},
       isAllowedPathname: pathname => pathname === this._path,
-      onConnection: (request, url, ws, id) => {
+      onConnection: (_request, _url, ws, id) => {
         debugLogger.log('server', `[${id}] ws client connected`);
         return new PlaywrightConnection(
-            semaphore,
-            new WebSocketServerTransport(ws),
-            false,
-            this._browser.attribution.playwright,
-            () => this._initPreLaunchedBrowserMode(id),
-            id,
+          semaphore,
+          new WebSocketServerTransport(ws),
+          false,
+          this._browser.attribution.playwright,
+          () => this._initPreLaunchedBrowserMode(id),
+          id
         );
       },
     });

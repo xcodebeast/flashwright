@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import type { ActionTraceEvent } from '@isomorphic/trace/trace';
 import { clsx } from '@web/uiUtils';
@@ -33,19 +33,19 @@ import { getMetainfo } from '@isomorphic/protocolMetainfo';
 import { formatProtocolParam, renderSubtitleForCall } from '@isomorphic/protocolFormatter';
 
 export interface ActionListProps {
-  actions: ActionEntry[],
-  selectedAction: ActionEntry | undefined,
-  selectedTime: Boundaries | undefined,
-  setSelectedTime: (time: Boundaries | undefined) => void,
-  treeState: TreeState,
-  setTreeState: React.Dispatch<React.SetStateAction<TreeState>>,
+  actions: ActionEntry[];
+  selectedAction: ActionEntry | undefined;
+  selectedTime: Boundaries | undefined;
+  setSelectedTime: (time: Boundaries | undefined) => void;
+  treeState: TreeState;
+  setTreeState: React.Dispatch<React.SetStateAction<TreeState>>;
   sdkLanguage: Language | undefined;
-  onSelected?: (action: ActionEntry) => void,
-  onHighlighted?: (action: ActionEntry | undefined) => void,
-  revealConsole?: () => void,
-  revealActionAttachment?(callId: string): void,
-  isLive?: boolean,
-  actionFilterText?: string,
+  onSelected?: (action: ActionEntry) => void;
+  onHighlighted?: (action: ActionEntry | undefined) => void;
+  revealConsole?: () => void;
+  revealActionAttachment?(callId: string): void;
+  isLive?: boolean;
+  actionFilterText?: string;
 }
 
 const ActionTreeView = TreeView<ActionTreeItem>;
@@ -77,34 +77,61 @@ export const ActionList: React.FC<ActionListProps> = ({
     return !!item.action.error?.message;
   }, []);
 
-  const onAccepted = React.useCallback((item: ActionTreeItem) => {
-    return setSelectedTime({ minimum: item.action.startTime, maximum: item.action.endTime });
-  }, [setSelectedTime]);
+  const onAccepted = React.useCallback(
+    (item: ActionTreeItem) => {
+      return setSelectedTime({ minimum: item.action.startTime, maximum: item.action.endTime });
+    },
+    [setSelectedTime]
+  );
 
-  const render = React.useCallback((item: ActionTreeItem) => {
-    const showAttachments = !!revealActionAttachment && !!item.action.attachments?.length;
-    return renderAction(item.action, { model, sdkLanguage, revealConsole, revealActionAttachment: () => revealActionAttachment?.(item.action.callId), isLive, showDuration: true, showBadges: true, showAttachments });
-  }, [model, isLive, revealConsole, revealActionAttachment, sdkLanguage]);
+  const render = React.useCallback(
+    (item: ActionTreeItem) => {
+      const showAttachments = !!revealActionAttachment && !!item.action.attachments?.length;
+      return renderAction(item.action, {
+        model,
+        sdkLanguage,
+        revealConsole,
+        revealActionAttachment: () => revealActionAttachment?.(item.action.callId),
+        isLive,
+        showDuration: true,
+        showBadges: true,
+        showAttachments,
+      });
+    },
+    [model, isLive, revealConsole, revealActionAttachment, sdkLanguage]
+  );
 
-  const isVisible = React.useCallback((item: ActionTreeItem) => {
-    const timeVisible = !selectedTime || !item.action || (item.action.startTime <= selectedTime.maximum && item.action.endTime >= selectedTime.minimum);
-    if (!timeVisible)
-      return false;
-    if (!actionFilterText)
-      return true;
-    const { title, subtitle } = renderTitleForCall(item.action, sdkLanguage);
-    const text = subtitle ? `${title} ${subtitle}` : title;
-    const isIncluded = text.toLowerCase().includes(actionFilterText.toLowerCase());
-    return isIncluded ? true : 'if-needed';
-  }, [selectedTime, actionFilterText, sdkLanguage]);
+  const isVisible = React.useCallback(
+    (item: ActionTreeItem) => {
+      const timeVisible =
+        !selectedTime || !item.action || (item.action.startTime <= selectedTime.maximum && item.action.endTime >= selectedTime.minimum);
+      if (!timeVisible) {
+        return false;
+      }
+      if (!actionFilterText) {
+        return true;
+      }
+      const { title, subtitle } = renderTitleForCall(item.action, sdkLanguage);
+      const text = subtitle ? `${title} ${subtitle}` : title;
+      const isIncluded = text.toLowerCase().includes(actionFilterText.toLowerCase());
+      return isIncluded ? true : 'if-needed';
+    },
+    [selectedTime, actionFilterText, sdkLanguage]
+  );
 
-  const onSelectedAction = React.useCallback((item: ActionTreeItem) => {
-    onSelected?.(item.action);
-  }, [onSelected]);
+  const onSelectedAction = React.useCallback(
+    (item: ActionTreeItem) => {
+      onSelected?.(item.action);
+    },
+    [onSelected]
+  );
 
-  const onHighlightedAction = React.useCallback((item: ActionTreeItem | undefined) => {
-    onHighlighted?.(item?.action);
-  }, [onHighlighted]);
+  const onHighlightedAction = React.useCallback(
+    (item: ActionTreeItem | undefined) => {
+      onHighlighted?.(item?.action);
+    },
+    [onHighlighted]
+  );
 
   const [showAllCounter, setShowAllCounter] = React.useState<number>();
   const onShowAll = React.useCallback(() => {
@@ -112,72 +139,104 @@ export const ActionList: React.FC<ActionListProps> = ({
     setShowAllCounter(n => (n ?? 0) + 1);
   }, [setSelectedTime]);
 
-  return <div className='vbox action-list-container'>
-    {selectedTime && <ToolbarButton className='action-list-show-all' icon='triangle-left' onClick={onShowAll}>Show all</ToolbarButton>}
-    <ActionTreeView
-      name='actions'
-      rootItem={rootItem}
-      treeState={treeState}
-      setTreeState={setTreeState}
-      selectedItem={selectedItem}
-      onSelected={onSelectedAction}
-      onHighlighted={onHighlightedAction}
-      onAccepted={onAccepted}
-      isError={isError}
-      isVisible={isVisible}
-      render={render}
-      autoExpandDepth={actionFilterText?.trim() ? 5 : 0}
-      revealSelectedKey={showAllCounter}
-    />
-  </div>;
+  return (
+    <div className='vbox action-list-container'>
+      {selectedTime && (
+        <ToolbarButton className='action-list-show-all' icon='triangle-left' onClick={onShowAll}>
+          Show all
+        </ToolbarButton>
+      )}
+      <ActionTreeView
+        name='actions'
+        rootItem={rootItem}
+        treeState={treeState}
+        setTreeState={setTreeState}
+        selectedItem={selectedItem}
+        onSelected={onSelectedAction}
+        onHighlighted={onHighlightedAction}
+        onAccepted={onAccepted}
+        isError={isError}
+        isVisible={isVisible}
+        render={render}
+        autoExpandDepth={actionFilterText?.trim() ? 5 : 0}
+        revealSelectedKey={showAllCounter}
+      />
+    </div>
+  );
 };
 
 export const renderAction = (
   action: ActionEntry,
   options: {
-    model?: TraceModel,
-    sdkLanguage?: Language,
-    revealConsole?: () => void,
-    revealActionAttachment?(): void,
-    isLive?: boolean,
-    showDuration?: boolean,
-    showBadges?: boolean,
-    showAttachments?: boolean,
-  }) => {
+    model?: TraceModel;
+    sdkLanguage?: Language;
+    revealConsole?: () => void;
+    revealActionAttachment?(): void;
+    isLive?: boolean;
+    showDuration?: boolean;
+    showBadges?: boolean;
+    showAttachments?: boolean;
+  }
+) => {
   const { model, sdkLanguage, revealConsole, revealActionAttachment, isLive, showDuration, showBadges, showAttachments } = options;
   const { errors, warnings } = model?.stats(action) ?? { errors: 0, warnings: 0 };
   const badgeLabel = [pluralize(errors, 'error'), pluralize(warnings, 'warning')].filter(Boolean).join(', ');
 
   const isSkipped = action.class === 'Test' && action.method === 'test.step' && action.annotations?.some(a => a.type === 'skip');
   let time: string = '';
-  if (action.endTime)
+  if (action.endTime) {
     time = msToString(action.endTime - action.startTime);
-  else if (action.error)
+  } else if (action.error) {
     time = 'Timed out';
-  else if (!isLive)
+  } else if (!isLive) {
     time = '-';
+  }
   const { elements, title, subtitle } = renderTitleForCall(action, sdkLanguage);
-  return <div className='action-title vbox'>
-    <div className='hbox'>
-      <span className='action-title-method' title={title}>{elements}</span>
-      {(showDuration || showBadges || showAttachments || isSkipped) && <div className='spacer'></div>}
-      {showAttachments && <ToolbarButton icon='attach' title='Open Attachment' onClick={() => revealActionAttachment?.()} />}
-      {showDuration && !isSkipped && <div className='action-duration'>{time || <span className='codicon codicon-loading'></span>}</div>}
-      {isSkipped && <span className={clsx('action-skipped', 'codicon', testStatusIcon('skipped'))} title='skipped'></span>}
-      {showBadges && !!badgeLabel && <ToolbarButton
-        className='action-icons'
-        title='Reveal console'
-        ariaLabel={`Reveal console, ${badgeLabel}`}
-        onClick={() => revealConsole?.()}>
-        {!!errors && <span className='action-icon'><span className='codicon codicon-error'></span><span className='action-icon-value'>{errors}</span></span>}
-        {!!warnings && <span className='action-icon'><span className='codicon codicon-warning'></span><span className='action-icon-value'>{warnings}</span></span>}
-      </ToolbarButton>}
+  return (
+    <div className='action-title vbox'>
+      <div className='hbox'>
+        <span className='action-title-method' title={title}>
+          {elements}
+        </span>
+        {(showDuration || showBadges || showAttachments || isSkipped) && <div className='spacer'></div>}
+        {showAttachments && <ToolbarButton icon='attach' title='Open Attachment' onClick={() => revealActionAttachment?.()} />}
+        {showDuration && !isSkipped && <div className='action-duration'>{time || <span className='codicon codicon-loading'></span>}</div>}
+        {isSkipped && <span className={clsx('action-skipped', 'codicon', testStatusIcon('skipped'))} title='skipped'></span>}
+        {showBadges && !!badgeLabel && (
+          <ToolbarButton
+            className='action-icons'
+            title='Reveal console'
+            ariaLabel={`Reveal console, ${badgeLabel}`}
+            onClick={() => revealConsole?.()}
+          >
+            {!!errors && (
+              <span className='action-icon'>
+                <span className='codicon codicon-error'></span>
+                <span className='action-icon-value'>{errors}</span>
+              </span>
+            )}
+            {!!warnings && (
+              <span className='action-icon'>
+                <span className='codicon codicon-warning'></span>
+                <span className='action-icon-value'>{warnings}</span>
+              </span>
+            )}
+          </ToolbarButton>
+        )}
+      </div>
+      {subtitle && (
+        <div className='action-title-subtitle' title={subtitle}>
+          {subtitle}
+        </div>
+      )}
     </div>
-    {subtitle && <div className='action-title-subtitle' title={subtitle}>{subtitle}</div>}
-  </div>;
+  );
 };
 
-export function renderTitleForCall(action: ActionTraceEvent, sdkLanguage?: Language): { elements: React.ReactNode[], title: string, subtitle?: string } {
+export function renderTitleForCall(
+  action: ActionTraceEvent,
+  sdkLanguage?: Language
+): { elements: React.ReactNode[]; title: string; subtitle?: string } {
   let titleFormat = action.title ?? getMetainfo({ type: action.class, method: action.method })?.title ?? action.method;
   titleFormat = titleFormat.replace(/\n/g, ' ');
 
@@ -185,9 +244,12 @@ export function renderTitleForCall(action: ActionTraceEvent, sdkLanguage?: Langu
   const title: string[] = [];
   let currentIndex = 0;
   const regex = /\{([^}]+)\}/g;
-  let match;
 
-  while ((match = regex.exec(titleFormat)) !== null) {
+  while (true) {
+    const match = regex.exec(titleFormat);
+    if (!match) {
+      break;
+    }
     const [fullMatch, quotedText] = match;
     const chunk = titleFormat.slice(currentIndex, match.index);
 
@@ -202,7 +264,11 @@ export function renderTitleForCall(action: ActionTraceEvent, sdkLanguage?: Langu
       elements.push(param);
       title.push(param);
     } else {
-      elements.push(<span key={elements.length} className='action-title-param'>{param}</span>);
+      elements.push(
+        <span key={elements.length} className='action-title-param'>
+          {param}
+        </span>
+      );
       title.push(param);
     }
     currentIndex = match.index + fullMatch.length;
@@ -214,12 +280,16 @@ export function renderTitleForCall(action: ActionTraceEvent, sdkLanguage?: Langu
     title.push(chunk);
   }
 
-  const subtitle = renderSubtitleForCall({ type: action.class, method: action.method, params: action.params, subtitle: action.subtitle }, sdkLanguage);
+  const subtitle = renderSubtitleForCall(
+    { type: action.class, method: action.method, params: action.params, subtitle: action.subtitle },
+    sdkLanguage
+  );
   return { elements, title: title.join(''), subtitle };
 }
 
 function pluralize(count: number, noun: string): string {
-  if (!count)
+  if (!count) {
     return '';
+  }
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }

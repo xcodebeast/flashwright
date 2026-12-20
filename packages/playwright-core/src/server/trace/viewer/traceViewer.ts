@@ -36,8 +36,10 @@ import type { BrowserType } from '../../browserType';
 import type { Page } from '../../page';
 import type http from 'http';
 
-// HMR: build-time flag — `true` in watch builds, `false` in release. Mirror of
-// the one in dashboardApp.ts; esbuild's `define` replaces both.
+/**
+ * HMR: build-time flag — `true` in watch builds, `false` in release. Mirror of
+ * the one in dashboardApp.ts; esbuild's `define` replaces both.
+ */
 declare const __PW_HMR__: boolean;
 
 export type TraceViewerServerOptions = {
@@ -65,22 +67,26 @@ export type TraceViewerAppOptions = {
 const tracesDirMarker = 'traces.dir';
 
 function validateTraceUrlOrPath(traceFileOrUrl: string | undefined): string | undefined {
-  if (!traceFileOrUrl)
+  if (!traceFileOrUrl) {
     return traceFileOrUrl;
+  }
 
-  if (traceFileOrUrl.startsWith('http://') || traceFileOrUrl.startsWith('https://'))
+  if (traceFileOrUrl.startsWith('http://') || traceFileOrUrl.startsWith('https://')) {
     return traceFileOrUrl;
+  }
 
   let traceFile = traceFileOrUrl;
-  // If .json is requested, we'll synthesize it.
-  if (traceFile.endsWith('.json'))
+  /** If .json is requested, we'll synthesize it. */
+  if (traceFile.endsWith('.json')) {
     return toFilePathUrl(traceFile);
+  }
 
   try {
     const stat = fs.statSync(traceFile);
-    // If the path is a directory, add 'trace.dir' which has a special handler.
-    if (stat.isDirectory())
+    /** If the path is a directory, add 'trace.dir' which has a special handler. */
+    if (stat.isDirectory()) {
       traceFile = path.join(traceFile, tracesDirMarker);
+    }
     return toFilePathUrl(traceFile);
   } catch {
     throw new Error(`Trace file ${traceFileOrUrl} does not exist!`);
@@ -92,8 +98,9 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
   const isAllowed = (filePath: string) => options.allowedFileRoots().some(root => isRealPathInside(root, filePath));
 
   const serveTraceDataRoute = (request: http.IncomingMessage, response: http.ServerResponse, relativePath: string): boolean => {
-    if (!relativePath.startsWith('/file'))
+    if (!relativePath.startsWith('/file')) {
       return false;
+    }
     const url = new URL('http://localhost' + request.url!);
     try {
       const filePath = path.resolve(url.searchParams.get('path')!);
@@ -102,42 +109,49 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
         response.end();
         return true;
       }
-      if (fs.existsSync(filePath))
+      if (fs.existsSync(filePath)) {
         return server.serveFile(request, response, filePath, undefined, { skipRootCheck: true });
+      }
 
-      // If .json is requested, we'll synthesize it for zip-less operation.
+      /** If .json is requested, we'll synthesize it for zip-less operation. */
       if (filePath.endsWith('.json')) {
         const fullPrefix = filePath.substring(0, filePath.length - '.json'.length);
-        // Live traces are stored in the common artifacts directory. Trace files
-        // corresponding to a particular test, all have the same unique prefix.
+        /**
+         * Live traces are stored in the common artifacts directory. Trace files
+         * corresponding to a particular test, all have the same unique prefix.
+         */
         return sendTraceDescriptor(response, path.dirname(fullPrefix), path.basename(fullPrefix));
       }
 
-      // If 'trace.dir' is requested, return all trace files inside.
-      if (filePath.endsWith(tracesDirMarker))
+      /** If 'trace.dir' is requested, return all trace files inside. */
+      if (filePath.endsWith(tracesDirMarker)) {
         return sendTraceDescriptor(response, path.dirname(filePath));
-    } catch {
-    }
+      }
+    } catch {}
     response.statusCode = 404;
     response.end();
     return true;
   };
 
-  // HMR: watch builds serve the trace viewer (incl. UI mode) through an
-  // embedded Vite dev server. Release builds always take the static branch
-  // (the dev-server arm is DCE'd). Set PW_HMR_STATIC=1 during watch to
-  // exercise the bundled output. The service worker at /trace/sw.bundle.js
-  // still ships from the separate vite.sw.config.ts build — serve it from lib.
+  /**
+   * HMR: watch builds serve the trace viewer (incl. UI mode) through an
+   * embedded Vite dev server. Release builds always take the static branch
+   * (the dev-server arm is DCE'd). Set PW_HMR_STATIC=1 during watch to
+   * exercise the bundled output. The service worker at /trace/sw.bundle.js
+   * still ships from the separate vite.sw.config.ts build — serve it from lib.
+   */
   if (__PW_HMR__ && process.env.PW_HMR_STATIC !== '1') {
     const traceViewerRoot = path.resolve(__dirname, '..', '..', 'trace-viewer');
     const devServer = await server.createViteDevServer({ root: traceViewerRoot, base: '/trace/' });
     server.routePrefix('/trace', (request, response) => {
       const url = new URL('http://localhost' + request.url!);
       const relativePath = url.pathname.slice('/trace'.length);
-      if (relativePath.startsWith('/file'))
+      if (relativePath.startsWith('/file')) {
         return serveTraceDataRoute(request, response, relativePath);
-      if (relativePath === '/sw.bundle.js')
+      }
+      if (relativePath === '/sw.bundle.js') {
         return server.serveFile(request, response, path.join(libPath('vite', 'traceViewer'), 'sw.bundle.js'));
+      }
       devServer.middlewares(request, response, HttpServer.notFoundFallback(response));
       return true;
     });
@@ -145,16 +159,18 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
     server.routePrefix('/trace', (request, response) => {
       const url = new URL('http://localhost' + request.url!);
       const relativePath = url.pathname.slice('/trace'.length);
-      if (relativePath.startsWith('/file'))
+      if (relativePath.startsWith('/file')) {
         return serveTraceDataRoute(request, response, relativePath);
+      }
       const absolutePath = path.join(libPath('vite', 'traceViewer'), ...relativePath.split('/'));
       return server.serveFile(request, response, absolutePath);
     });
   }
 
   const transport = options.transport || (options.isServer ? new StdinServer() : undefined);
-  if (transport)
+  if (transport) {
     server.createWebSocket(() => transport);
+  }
 
   const { host, port } = options;
   await server.start({ preferredPort: port, host });
@@ -163,29 +179,42 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
 
 export function traceViewerPath(traceUrl: string | undefined, options: TraceViewerRedirectOptions): string {
   const params = new URLSearchParams();
-  if (path.sep !== path.posix.sep)
+  if (path.sep !== path.posix.sep) {
     params.set('pathSeparator', path.sep);
-  if (traceUrl)
+  }
+  if (traceUrl) {
     params.append('trace', traceUrl);
-  if (options?.isServer)
+  }
+  if (options?.isServer) {
     params.append('isServer', '');
-  if (isUnderTest())
+  }
+  if (isUnderTest()) {
     params.append('isUnderTest', 'true');
-  for (const arg of options.args || [])
+  }
+  for (const arg of options.args || []) {
     params.append('arg', arg);
-  if (options.grep)
+  }
+  if (options.grep) {
     params.append('grep', options.grep);
-  if (options.grepInvert)
+  }
+  if (options.grepInvert) {
     params.append('grepInvert', options.grepInvert);
-  for (const project of options.project || [])
+  }
+  for (const project of options.project || []) {
     params.append('project', project);
-  for (const reporter of options.reporter || [])
+  }
+  for (const reporter of options.reporter || []) {
     params.append('reporter', reporter);
+  }
 
   return `/trace/${options.webApp || 'index.html'}?${params.toString()}`;
 }
 
-export async function runTraceViewerApp(traceUrl: string | undefined, browserName: string, options: TraceViewerServerOptions & { headless?: boolean }) {
+export async function runTraceViewerApp(
+  traceUrl: string | undefined,
+  browserName: string,
+  options: TraceViewerServerOptions & { headless?: boolean }
+) {
   traceUrl = validateTraceUrlOrPath(traceUrl);
   const allowedFileRoots = traceFileRoots(traceUrl);
   const server = await startTraceViewerServer({ ...options, allowedFileRoots: () => allowedFileRoots });
@@ -206,15 +235,13 @@ function traceFileRoots(traceUrl: string | undefined): string[] {
   if (traceUrl?.startsWith('file://')) {
     try {
       return [path.dirname(url.fileURLToPath(traceUrl))];
-    } catch {
-    }
+    } catch {}
   }
   if (traceUrl?.startsWith('file?path=')) {
     try {
       const url = new URL(traceUrl, 'http://localhost');
       return [path.dirname(url.searchParams.get('path')!)];
-    } catch {
-    }
+    } catch {}
   }
   return [process.cwd()];
 }
@@ -243,11 +270,13 @@ export async function openTraceViewerApp(url: string, browserName: string, optio
       process.stderr.write('DevTools listening on: ' + context._browser.options.wsEndpoint + '\n');
     }
 
-    if (!isUnderTest())
+    if (!isUnderTest()) {
       await progress.race(syncLocalStorageWithSettings(page, 'traceviewer'));
+    }
 
-    if (isUnderTest())
+    if (isUnderTest()) {
       page.on('close', () => context.close(nullProgress, { reason: 'Trace viewer closed' }).catch(() => {}));
+    }
 
     await page.mainFrame().goto(progress, url);
   });
@@ -257,8 +286,9 @@ export async function openTraceViewerApp(url: string, browserName: string, optio
 export async function openTraceInBrowser(url: string) {
   // eslint-disable-next-line no-console
   console.log('\nListening on ' + url);
-  if (!isUnderTest() && !isCodingAgent())
+  if (!isUnderTest() && !isCodingAgent()) {
     await open(url.replace('0.0.0.0', 'localhost')).catch(() => {});
+  }
 }
 
 class StdinServer implements Transport {
@@ -268,28 +298,29 @@ class StdinServer implements Transport {
   constructor() {
     process.stdin.on('data', data => {
       const url = validateTraceUrlOrPath(data.toString().trim());
-      if (!url || url === this._traceUrl)
+      if (!url || url === this._traceUrl) {
         return;
-      if (url.endsWith('.json'))
+      }
+      if (url.endsWith('.json')) {
         this._pollLoadTrace(url);
-      else
+      } else {
         this._loadTrace(url);
+      }
     });
     process.stdin.on('close', () => gracefullyProcessExitDoNotHang(0));
   }
 
-  onconnect() {
-  }
+  onconnect() {}
 
-  async dispatch(method: string, params: any) {
+  async dispatch(method: string, _params: any) {
     if (method === 'initialize') {
-      if (this._traceUrl)
+      if (this._traceUrl) {
         this._loadTrace(this._traceUrl);
+      }
     }
   }
 
-  onclose() {
-  }
+  onclose() {}
 
   sendEvent?: (method: string, params: any) => void;
   close?: () => void;
@@ -316,25 +347,26 @@ function sendTraceDescriptor(response: http.ServerResponse, traceDir: string, tr
 }
 
 function traceDescriptor(traceDir: string, tracePrefix: string | undefined) {
-  const result: { entries: { name: string, path: string }[] } = {
-    entries: []
+  const result: { entries: { name: string; path: string }[] } = {
+    entries: [],
   };
 
   for (const name of fs.readdirSync(traceDir)) {
-    if (!tracePrefix || name.startsWith(tracePrefix))
+    if (!tracePrefix || name.startsWith(tracePrefix)) {
       result.entries.push({ name, path: toFilePathUrl(path.join(traceDir, name)) });
+    }
   }
 
   for (const dir of ['resources', 'screencast', 'screenshots', 'aria', 'attachments', 'src']) {
     const dirPath = path.join(traceDir, dir);
     if (fs.existsSync(dirPath)) {
-      for (const name of fs.readdirSync(dirPath))
+      for (const name of fs.readdirSync(dirPath)) {
         result.entries.push({ name: dir + '/' + name, path: toFilePathUrl(path.join(dirPath, name)) });
+      }
     }
   }
   return result;
 }
-
 
 function toFilePathUrl(filePath: string): string {
   return `file?path=${encodeURIComponent(filePath)}`;

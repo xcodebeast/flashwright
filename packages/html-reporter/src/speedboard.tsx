@@ -22,57 +22,70 @@ import { TestCaseSummary } from './types';
 import { AutoChip } from './chip';
 import { formatDuration, GanttChart, GanttEntry } from './gantt';
 
-export function Speedboard({ report, tests }: { report: LoadedReport, tests: TestCaseSummary[] }) {
-  return <>
-    <Shards report={report} />
-    <SlowestTests report={report} tests={tests} />
-  </>;
+export function Speedboard({ report, tests }: { report: LoadedReport; tests: TestCaseSummary[] }) {
+  return (
+    <>
+      <Shards report={report} />
+      <SlowestTests report={report} tests={tests} />
+    </>
+  );
 }
 
-export function SlowestTests({ report, tests }: { report: LoadedReport, tests: TestCaseSummary[] }) {
+export function SlowestTests({ report, tests }: { report: LoadedReport; tests: TestCaseSummary[] }) {
   const [length, setLength] = React.useState(50);
-  return <TestFileView
-    file={{
-      fileId: 'slowest',
-      fileName: 'Slowest Tests',
-      tests: tests.slice(0, length),
-      stats: null as any,
-    }}
-    projectNames={report.json().projectNames}
-    footer={
-      length < tests.length
-        ? <button className='link-badge fullwidth-link' style={{ padding: '8px 5px' }} onClick={() => setLength(l => l + 50)}>
-          {icons.downArrow()}
-          Show {Math.min(50, tests.length - length)} more
-        </button>
-        : undefined
-    }
-  />;
+  return (
+    <TestFileView
+      file={{
+        fileId: 'slowest',
+        fileName: 'Slowest Tests',
+        tests: tests.slice(0, length),
+        stats: null as any,
+      }}
+      projectNames={report.json().projectNames}
+      footer={
+        length < tests.length ? (
+          <button className='link-badge fullwidth-link' style={{ padding: '8px 5px' }} onClick={() => setLength(l => l + 50)}>
+            {icons.downArrow()}
+            Show {Math.min(50, tests.length - length)} more
+          </button>
+        ) : undefined
+      }
+    />
+  );
 }
 
 export function Shards({ report }: { report: LoadedReport }) {
   const machines = report.json().machines;
-  if (machines.length === 0)
+  if (machines.length === 0) {
     return null;
+  }
 
   const entries: GanttEntry[] = machines
-      .map(machine => {
-        const label = machine.tag.join(' ');
-        const startTimeFormatted = new Date(machine.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
-        let tooltip = `${label} started at ${startTimeFormatted}, runs ${formatDuration(machine.duration)}`;
-        if (machine.shardIndex)
-          tooltip += ` (shard ${machine.shardIndex})`;
-        return {
-          label,
-          tooltip,
-          startTime: machine.startTime,
-          duration: machine.duration,
-          shardIndex: machine.shardIndex ?? 1,
-        };
-      })
-      .sort((a, b) => a.label.localeCompare(b.label) || a.shardIndex - b.shardIndex);
+    .map(machine => {
+      const label = machine.tag.join(' ');
+      const startTimeFormatted = new Date(machine.startTime).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName: 'short',
+      });
+      let tooltip = `${label} started at ${startTimeFormatted}, runs ${formatDuration(machine.duration)}`;
+      if (machine.shardIndex) {
+        tooltip += ` (shard ${machine.shardIndex})`;
+      }
+      return {
+        label,
+        tooltip,
+        startTime: machine.startTime,
+        duration: machine.duration,
+        shardIndex: machine.shardIndex ?? 1,
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label) || a.shardIndex - b.shardIndex);
 
-  return <AutoChip header='Timeline'>
-    <GanttChart entries={entries} />
-  </AutoChip>;
+  return (
+    <AutoChip header='Timeline'>
+      <GanttChart entries={entries} />
+    </AutoChip>
+  );
 }

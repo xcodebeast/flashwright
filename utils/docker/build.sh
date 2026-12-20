@@ -10,8 +10,8 @@ if [[ ($1 == '--help') || ($1 == '-h') || ($1 == '') || ($2 == '') ]]; then
   echo ""
   echo "  docker run --rm -it playwright:localbuild-noble /bin/bash"
   echo ""
-  echo "NOTE: this requires on Playwright dependencies to be installed with 'npm install'"
-  echo "      and Playwright itself being built with 'npm run build'"
+  echo "NOTE: this requires on Playwright dependencies to be installed with 'bun ci'"
+  echo "      and Playwright itself being built with 'bun run build'"
   echo ""
   exit 0
 fi

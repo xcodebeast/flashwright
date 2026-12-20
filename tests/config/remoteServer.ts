@@ -27,26 +27,33 @@ export class RunServer implements PlaywrightServer {
   private _process!: TestChildProcess;
   _wsEndpoint!: string;
 
-  async start(childProcess: CommonFixtures['childProcess'], options?: { mode?: 'extension' | 'default', env?: NodeJS.ProcessEnv, artifactsDir?: string, unsafe?: boolean }) {
+  async start(
+    childProcess: CommonFixtures['childProcess'],
+    options?: { mode?: 'extension' | 'default'; env?: NodeJS.ProcessEnv; artifactsDir?: string; unsafe?: boolean }
+  ) {
     const command = ['node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server'];
-    if (options?.mode === 'extension')
+    if (options?.mode === 'extension') {
       command.push('--mode=extension');
-    if (options?.artifactsDir)
+    }
+    if (options?.artifactsDir) {
       command.push(`--artifacts-dir=${options.artifactsDir}`);
-    if (options?.unsafe)
+    }
+    if (options?.unsafe) {
       command.push('--unsafe');
+    }
     this._process = childProcess({
       command,
       env: { NODE_OPTIONS: process.env.NODE_OPTIONS, ...options?.env },
     });
 
     let wsEndpointCallback: (value: string) => void;
-    const wsEndpointPromise = new Promise<string>(f => wsEndpointCallback = f);
+    const wsEndpointPromise = new Promise<string>(f => (wsEndpointCallback = f));
     this._process.onOutput = data => {
       const prefix = 'Listening on ';
       const line = data.toString();
-      if (line.startsWith(prefix))
+      if (line.startsWith(prefix)) {
         wsEndpointCallback(line.substr(prefix.length));
+      }
     };
 
     this._wsEndpoint = await wsEndpointPromise;
@@ -71,9 +78,9 @@ export type RemoteServerOptions = {
   startStopAndRunHttp?: boolean;
   sharedBrowser?: boolean;
   artifactsDir?: string;
-  // Only supported by the 'run-server' kind.
+  /** Only supported by the 'run-server' kind. */
   unsafe?: boolean;
-  // Only supported by the 'run-server' kind.
+  /** Only supported by the 'run-server' kind. */
   env?: NodeJS.ProcessEnv;
 };
 
@@ -86,11 +93,18 @@ export class RemoteServer implements PlaywrightServer {
   _browser: Browser | undefined;
   _wsEndpoint!: string;
 
-  async _start(childProcess: CommonFixtures['childProcess'], browserType: BrowserType, channel: string, remoteServerOptions: RemoteServerOptions = {}) {
+  async _start(
+    childProcess: CommonFixtures['childProcess'],
+    browserType: BrowserType,
+    channel: string,
+    remoteServerOptions: RemoteServerOptions = {}
+  ) {
     this._browserType = browserType;
     const browserOptions = (browserType as any)._playwright._defaultLaunchOptions;
-    // Copy options to prevent a large JSON string when launching subprocess.
-    // Otherwise, we get `Error: spawn ENAMETOOLONG` on Windows.
+    /**
+     * Copy options to prevent a large JSON string when launching subprocess.
+     * Otherwise, we get `Error: spawn ENAMETOOLONG` on Windows.
+     */
     const launchOptions: Parameters<BrowserType['launchServer']>[0] = {
       args: browserOptions.args,
       headless: browserOptions.headless,
@@ -101,10 +115,12 @@ export class RemoteServer implements PlaywrightServer {
       handleSIGHUP: true,
       logger: undefined,
     };
-    if (remoteServerOptions.sharedBrowser)
+    if (remoteServerOptions.sharedBrowser) {
       (launchOptions as any)._sharedBrowser = true;
-    if (remoteServerOptions.artifactsDir)
+    }
+    if (remoteServerOptions.artifactsDir) {
       launchOptions.artifactsDir = remoteServerOptions.artifactsDir;
+    }
     const options = {
       browserTypeName: browserType.name(),
       channel,
@@ -118,8 +134,11 @@ export class RemoteServer implements PlaywrightServer {
 
     let index = 0;
     this._process.onOutput = () => {
-      let match;
-      while ((match = this._process.output.substring(index).match(/\(([^()]+)=>([^()]+)\)/))) {
+      while (true) {
+        const match = this._process.output.substring(index).match(/\(([^()]+)=>([^()]+)\)/);
+        if (!match) {
+          break;
+        }
         const key = match[1];
         const value = match[2];
         this._addOutput(key, value);
@@ -140,13 +159,15 @@ export class RemoteServer implements PlaywrightServer {
     this._output.set(key, value);
     const cb = this._outputCallback.get(key);
     this._outputCallback.delete(key);
-    if (cb)
+    if (cb) {
       cb();
+    }
   }
 
   async out(key: string): Promise<string> {
-    if (!this._output.has(key))
+    if (!this._output.has(key)) {
       await new Promise<void>(f => this._outputCallback.set(key, f));
+    }
     return this._output.get(key)!;
   }
 

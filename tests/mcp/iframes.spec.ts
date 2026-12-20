@@ -17,12 +17,14 @@
 import { test, expect } from './fixtures';
 
 test('stitched aria frames', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: `data:text/html,<h1>Hello</h1><iframe src="data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>"></iframe><iframe src="data:text/html,<h1>Should be invisible</h1>" style="display: none;"></iframe>`,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: `data:text/html,<h1>Hello</h1><iframe src="data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>"></iframe><iframe src="data:text/html,<h1>Should be invisible</h1>" style="display: none;"></iframe>`,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]:
   - heading "Hello" [level=1] [ref=e2]
   - iframe [ref=e3]:
@@ -33,13 +35,15 @@ test('stitched aria frames', async ({ client }) => {
           - paragraph [ref=f3e2]: Nested`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'World',
-      target: 'f1e2',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'World',
+        target: 'f1e2',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.locator('iframe').first().contentFrame().getByRole('button', { name: 'World' }).click();`,
   });
 });

@@ -21,7 +21,7 @@ import zlib from 'zlib';
 import { expect, test as it } from './pageTest';
 
 it('should work @smoke', async ({ page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('foo', 'bar');
     res.setHeader('BaZ', 'bAz');
     res.end();
@@ -33,7 +33,7 @@ it('should work @smoke', async ({ page, server }) => {
 });
 
 it('should return a header named __proto__', async ({ page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('__proto__', 'value');
     res.end();
   });
@@ -44,9 +44,11 @@ it('should return a header named __proto__', async ({ page, server }) => {
 it('should return multiple header value', async ({ page, server, browserName, platform }) => {
   it.skip(browserName === 'webkit' && platform === 'win32', 'libcurl does not support non-set-cookie multivalue headers');
 
-  server.setRoute('/headers', (req, res) => {
-    // Headers array is only supported since Node v14.14.0 so we write directly to the socket.
-    // res.writeHead(200, ['name-a', 'v1','name-b', 'v4','Name-a', 'v2', 'name-A', 'v3']);
+  server.setRoute('/headers', (_req, res) => {
+    /**
+     * Headers array is only supported since Node v14.14.0 so we write directly to the socket.
+     * res.writeHead(200, ['name-a', 'v1','name-b', 'v4','Name-a', 'v2', 'name-A', 'v3']);
+     */
     const conn = res.connection;
     conn.write('HTTP/1.1 200 OK\r\n');
     conn.write('Name-A: v1\r\n');
@@ -73,40 +75,48 @@ it('should return uncompressed text', async ({ page, server }) => {
   expect(await response.text()).toBe('{"foo": "bar"}\n');
 });
 
-it('should return uncompressed text for brotli encoding', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39160' },
-}, async ({ page, server, browserName, isAndroid }) => {
-  it.fixme(isAndroid, 'net::ERR_CONTENT_DECODING_FAILED');
+it(
+  'should return uncompressed text for brotli encoding',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39160' },
+  },
+  async ({ page, server, browserName: _browserName, isAndroid }) => {
+    it.fixme(isAndroid, 'net::ERR_CONTENT_DECODING_FAILED');
 
-  const text = '{"foo": "bar"}\n';
-  const compressed = zlib.brotliCompressSync(Buffer.from(text));
-  server.setRoute('/brotli.json', (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'application/json',
-      'Content-Encoding': 'br',
+    const text = '{"foo": "bar"}\n';
+    const compressed = zlib.brotliCompressSync(Buffer.from(text));
+    server.setRoute('/brotli.json', (_req, res) => {
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'br',
+      });
+      res.end(compressed);
     });
-    res.end(compressed);
-  });
-  const response = await page.goto(server.PREFIX + '/brotli.json');
-  expect(response.headers()['content-encoding']).toBe('br');
-  expect(await response.text()).toBe(text);
-});
+    const response = await page.goto(server.PREFIX + '/brotli.json');
+    expect(response.headers()['content-encoding']).toBe('br');
+    expect(await response.text()).toBe(text);
+  }
+);
 
-it('should return text for identity encoding', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42501' },
-}, async ({ page, server }) => {
-  const text = '<div>hello</div>';
-  server.setRoute('/identity.html', (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Encoding': 'Identity',
+it(
+  'should return text for identity encoding',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42501' },
+  },
+  async ({ page, server }) => {
+    const text = '<div>hello</div>';
+    server.setRoute('/identity.html', (_req, res) => {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Encoding': 'Identity',
+      });
+      res.end(text);
     });
-    res.end(text);
-  });
-  const response = await page.goto(server.PREFIX + '/identity.html');
-  expect(response.headers()['content-encoding']).toBe('Identity');
-  expect(await response.text()).toBe(text);
-});
+    const response = await page.goto(server.PREFIX + '/identity.html');
+    expect(response.headers()['content-encoding']).toBe('Identity');
+    expect(await response.text()).toBe(text);
+  }
+);
 
 it('should throw when requesting body of redirected response', async ({ page, server }) => {
   server.setRedirect('/foo.html', '/empty.html');
@@ -116,25 +126,27 @@ it('should throw when requesting body of redirected response', async ({ page, se
   const redirected = await redirectedFrom.response();
   expect(redirected.status()).toBe(302);
   let error = null;
-  await redirected.text().catch(e => error = e);
+  await redirected.text().catch(e => (error = e));
   expect(error.message).toContain('Response body is unavailable for redirect responses');
 });
 
 it('should wait until response completes', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // Setup server to trap request.
+  /** Setup server to trap request. */
   let serverResponse = null;
-  server.setRoute('/get', (req, res) => {
+  server.setRoute('/get', (_req, res) => {
     serverResponse = res;
-    // In Firefox, |fetch| will be hanging until it receives |Content-Type| header
-    // from server.
+    /**
+     * In Firefox, |fetch| will be hanging until it receives |Content-Type| header
+     * from server.
+     */
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.write('hello ');
   });
-  // Setup page to trap response.
+  /** Setup page to trap response. */
   let requestFinished = false;
-  page.on('requestfinished', r => requestFinished = requestFinished || r.url().includes('/get'));
-  // send request and wait for server response
+  page.on('requestfinished', r => (requestFinished = requestFinished || r.url().includes('/get')));
+  /** send request and wait for server response */
   const [pageResponse] = await Promise.all([
     page.waitForEvent('response'),
     page.evaluate(() => fetch('./get', { method: 'GET' })),
@@ -147,9 +159,9 @@ it('should wait until response completes', async ({ page, server }) => {
   expect(requestFinished).toBe(false);
 
   const responseText = pageResponse.text();
-  // Write part of the response and wait for it to be flushed.
+  /** Write part of the response and wait for it to be flushed. */
   await new Promise(x => serverResponse.write('wor', x));
-  // Finish response.
+  /** Finish response. */
   await new Promise(x => serverResponse.end('ld!', x));
   expect(await responseText).toBe('hello world!');
 });
@@ -174,34 +186,41 @@ it('should return body with compression', async ({ page, server, asset }) => {
   expect(responseBuffer.equals(imageBuffer)).toBe(true);
 });
 
-it('should return non-utf8 body even when content-type says utf8', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40510' },
-}, async ({ page, server, browserName, browserMajorVersion }) => {
-  it.fixme(browserName === 'webkit', 'webkit encodes the response body');
-  it.fixme(browserName === 'chromium' && browserMajorVersion < 151, 'older chromium re-encodes the non-utf8 response body and lacks Response.bytes()');
+it(
+  'should return non-utf8 body even when content-type says utf8',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40510' },
+  },
+  async ({ page, server, browserName, browserMajorVersion }) => {
+    it.fixme(browserName === 'webkit', 'webkit encodes the response body');
+    it.fixme(
+      browserName === 'chromium' && browserMajorVersion < 151,
+      'older chromium re-encodes the non-utf8 response body and lacks Response.bytes()'
+    );
 
-  // Binary data with bytes that are invalid UTF-8.
-  const bytes = [0x80, 0x81, 0x82, 0xFF, 0xFE, 0x00, 0x01, 0x02];
-  const buffer = Buffer.from(bytes);
-  server.setRoute('/binary-as-text', (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/plain;charset=UTF-8',
-      'Content-Length': buffer.length,
+    /** Binary data with bytes that are invalid UTF-8. */
+    const bytes = [0x80, 0x81, 0x82, 0xff, 0xfe, 0x00, 0x01, 0x02];
+    const buffer = Buffer.from(bytes);
+    server.setRoute('/binary-as-text', (_req, res) => {
+      res.writeHead(200, {
+        'Content-Type': 'text/plain;charset=UTF-8',
+        'Content-Length': buffer.length,
+      });
+      res.end(buffer);
     });
-    res.end(buffer);
-  });
-  await page.goto(server.EMPTY_PAGE);
-  const [response, bytesReceived] = await Promise.all([
-    page.waitForResponse(server.PREFIX + '/binary-as-text'),
-    page.evaluate(url => fetch(url).then(r => r.bytes()), server.PREFIX + '/binary-as-text'),
-  ]);
-  const body = await response.body();
-  expect(body.equals(buffer)).toBe(true);
-  expect(Array.from(bytesReceived)).toEqual(bytes);
-});
+    await page.goto(server.EMPTY_PAGE);
+    const [response, bytesReceived] = await Promise.all([
+      page.waitForResponse(server.PREFIX + '/binary-as-text'),
+      page.evaluate(url => fetch(url).then(r => r.bytes()), server.PREFIX + '/binary-as-text'),
+    ]);
+    const body = await response.body();
+    expect(body.equals(buffer)).toBe(true);
+    expect(Array.from(bytesReceived)).toEqual(bytes);
+  }
+);
 
 it('should return status text', async ({ page, server }) => {
-  server.setRoute('/cool', (req, res) => {
+  server.setRoute('/cool', (_req, res) => {
     res.writeHead(200, 'cool!');
     res.end();
   });
@@ -217,21 +236,19 @@ it('should report all headers', async ({ page, server, browserName, platform, is
     'header-a': ['value-a', 'value-a-1', 'value-a-2'],
     'header-b': ['value-b'],
   };
-  server.setRoute('/headers', (req, res) => {
+  server.setRoute('/headers', (_req, res) => {
     res.writeHead(200, expectedHeaders);
     res.end();
   });
 
   await page.goto(server.EMPTY_PAGE);
-  const [response] = await Promise.all([
-    page.waitForResponse('**/*'),
-    page.evaluate(() => fetch('/headers'))
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/*'), page.evaluate(() => fetch('/headers'))]);
   const headers = await response.headersArray();
   const actualHeaders = {};
   for (const { name, value } of headers) {
-    if (!actualHeaders[name])
+    if (!actualHeaders[name]) {
       actualHeaders[name] = [];
+    }
     actualHeaders[name].push(value);
   }
   delete actualHeaders['Keep-Alive'];
@@ -248,19 +265,16 @@ it('should report all headers', async ({ page, server, browserName, platform, is
 it('should report multiple set-cookie headers', async ({ page, server, isElectron, browserMajorVersion }) => {
   it.skip(isElectron && browserMajorVersion < 99, 'This needs Chromium >= 99');
 
-  server.setRoute('/headers', (req, res) => {
+  server.setRoute('/headers', (_req, res) => {
     res.writeHead(200, {
-      'Set-Cookie': ['a=b', 'c=d']
+      'Set-Cookie': ['a=b', 'c=d'],
     });
     res.write('\r\n');
     res.end();
   });
 
   await page.goto(server.EMPTY_PAGE);
-  const [response] = await Promise.all([
-    page.waitForResponse('**/*'),
-    page.evaluate(() => fetch('/headers'))
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/*'), page.evaluate(() => fetch('/headers'))]);
   const headers = await response.headersArray();
   const cookies = headers.filter(({ name }) => name.toLowerCase() === 'set-cookie').map(({ value }) => value);
   expect(cookies).toEqual(['a=b', 'c=d']);
@@ -271,7 +285,7 @@ it('should report multiple set-cookie headers', async ({ page, server, isElectro
 
 it('should behave the same way for headers and allHeaders', async ({ page, server, browserName, platform }) => {
   it.skip(browserName === 'webkit' && platform === 'win32', 'libcurl does not support non-set-cookie multivalue headers');
-  server.setRoute('/headers', (req, res) => {
+  server.setRoute('/headers', (_req, res) => {
     const headers = {
       'Set-Cookie': ['a=b', 'c=d'],
       'header-a': ['a=b', 'c=d'],
@@ -280,9 +294,10 @@ it('should behave the same way for headers and allHeaders', async ({ page, serve
       'Name-a': 'v2',
       'name-A': 'v3',
     };
-    // Chromium does not report set-cookie headers immediately, so they are missing from .headers()
-    if (browserName === 'chromium')
+    /** Chromium does not report set-cookie headers immediately, so they are missing from .headers() */
+    if (browserName === 'chromium') {
       delete headers['Set-Cookie'];
+    }
 
     res.writeHead(200, headers);
     res.write('\r\n');
@@ -290,10 +305,7 @@ it('should behave the same way for headers and allHeaders', async ({ page, serve
   });
 
   await page.goto(server.EMPTY_PAGE);
-  const [response] = await Promise.all([
-    page.waitForResponse('**/*'),
-    page.evaluate(() => fetch('/headers'))
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/*'), page.evaluate(() => fetch('/headers'))]);
   const allHeaders = await response.allHeaders();
   expect(response.headers()).toEqual(allHeaders);
   expect(allHeaders['header-a']).toEqual('a=b, c=d');
@@ -301,17 +313,18 @@ it('should behave the same way for headers and allHeaders', async ({ page, serve
   expect(allHeaders['name-b']).toEqual('v4');
 });
 
-it('should provide a Response with a file URL', async ({ page, asset, isAndroid, isElectron, isWindows, browserName, mode, channel }) => {
+it('should provide a Response with a file URL', async ({ page, asset, isAndroid, isElectron, isWindows, browserName, mode: _mode, channel }) => {
   it.skip(isAndroid, 'No files on Android');
   it.skip(browserName === 'firefox', 'Firefox does return null for file:// URLs');
   it.skip(channel === 'webkit-wsl');
 
   const fileurl = url.pathToFileURL(asset('frames/two-frames.html')).href;
   const response = await page.goto(fileurl);
-  if (isElectron || (browserName === 'chromium') || (browserName === 'webkit' && isWindows))
+  if (isElectron || browserName === 'chromium' || (browserName === 'webkit' && isWindows)) {
     expect(response.status()).toBe(200);
-  else
+  } else {
     expect(response.status()).toBe(0);
+  }
   expect(response.ok()).toBe(true);
 });
 
@@ -321,10 +334,10 @@ it('should return set-cookie header after route.fulfill', async ({ page, server,
     await route.fulfill({
       status: 200,
       headers: {
-        'set-cookie': 'a=b'
+        'set-cookie': 'a=b',
       },
       contentType: 'text/plain',
-      body: ''
+      body: '',
     });
   });
   const response = await page.goto(server.EMPTY_PAGE);
@@ -338,10 +351,10 @@ it('should return headers after route.fulfill', async ({ page, server }) => {
       status: 200,
       headers: {
         'foo': 'bar',
-        'content-language': 'en'
+        'content-language': 'en',
       },
       contentType: 'text/plain',
-      body: 'done'
+      body: 'done',
     });
   });
   const response = await page.goto(server.EMPTY_PAGE);
@@ -349,7 +362,7 @@ it('should return headers after route.fulfill', async ({ page, server }) => {
     'foo': 'bar',
     'content-type': 'text/plain',
     'content-length': '4',
-    'content-language': 'en'
+    'content-language': 'en',
   });
 });
 
@@ -361,10 +374,7 @@ it('should report if request was fromServiceWorker', async ({ page, server, isAn
   }
   await page.evaluate(() => window['activationPromise']);
   {
-    const [res] = await Promise.all([
-      page.waitForResponse(/example\.txt/),
-      page.evaluate(() => fetch('/example.txt')),
-    ]);
+    const [res] = await Promise.all([page.waitForResponse(/example\.txt/), page.evaluate(() => fetch('/example.txt'))]);
     expect(res.fromServiceWorker()).toBe(true);
   }
 });
@@ -372,34 +382,33 @@ it('should report if request was fromServiceWorker', async ({ page, server, isAn
 it('should return body for prefetch script', async ({ page, server, browserName, browserMajorVersion }) => {
   it.skip(browserName === 'webkit', 'No prefetch in WebKit: https://caniuse.com/link-rel-prefetch');
   it.skip(browserName === 'chromium' && browserMajorVersion < 138, 'Requires Sec-Purpose header, shipped in Chrome 138');
-  const [response] = await Promise.all([
-    page.waitForResponse('**/prefetch.js'),
-    page.goto(server.PREFIX + '/prefetch.html')
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/prefetch.js'), page.goto(server.PREFIX + '/prefetch.html')]);
   const body = await response.body();
   expect(body.toString()).toBe('// Scripts will be pre-fetched');
 });
 
-it('should return body for image with evicted body', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42002' },
-}, async ({ page, server, isMac, browserName }) => {
-  it.fixme(isMac && browserName === 'webkit', 'WebKit on Mac evicts the body and returns empty buffer');
-  const imageBase64 = 'R0lGODlhAQABAAAAACw='; // truncated 1x1 gif, Chromium evicts its body
-  server.setRoute('/pixel.gif', (req, res) => {
-    res.setHeader('content-type', 'image/gif');
-    res.end(Buffer.from(imageBase64, 'base64'));
-  });
-  server.setRoute('/page.html', (req, res) => {
-    res.setHeader('content-type', 'text/html');
-    res.end('<html><body><img src="/pixel.gif"></body></html>');
-  });
-  const [response] = await Promise.all([
-    page.waitForResponse('**/pixel.gif'),
-    page.goto(server.PREFIX + '/page.html'),
-  ]);
-  const body = await response.body();
-  expect(body.toString('base64')).toBe(imageBase64);
-});
+it(
+  'should return body for image with evicted body',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42002' },
+  },
+  async ({ page, server, isMac, browserName }) => {
+    it.fixme(isMac && browserName === 'webkit', 'WebKit on Mac evicts the body and returns empty buffer');
+    /** truncated 1x1 gif, Chromium evicts its body */
+    const imageBase64 = 'R0lGODlhAQABAAAAACw=';
+    server.setRoute('/pixel.gif', (_req, res) => {
+      res.setHeader('content-type', 'image/gif');
+      res.end(Buffer.from(imageBase64, 'base64'));
+    });
+    server.setRoute('/page.html', (_req, res) => {
+      res.setHeader('content-type', 'text/html');
+      res.end('<html><body><img src="/pixel.gif"></body></html>');
+    });
+    const [response] = await Promise.all([page.waitForResponse('**/pixel.gif'), page.goto(server.PREFIX + '/page.html')]);
+    const body = await response.body();
+    expect(body.toString('base64')).toBe(imageBase64);
+  }
+);
 
 it('should bypass disk cache when page interception is enabled', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30000' });
@@ -455,26 +464,28 @@ it('should bypass disk cache when page interception is enabled', async ({ page, 
 it('request.existingResponse should return null before response is received', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let serverResponse = null;
-  server.setRoute('/get', (req, res) => {
+  server.setRoute('/get', (_req, res) => {
     serverResponse = res;
-    // Don't end the response yet
+    /** Don't end the response yet */
   });
 
   const [request] = await Promise.all([
     page.waitForEvent('request'),
     server.waitForRequest('/get'),
-    page.evaluate(() => { void fetch('./get', { method: 'GET' }); }),
+    page.evaluate(() => {
+      void fetch('./get', { method: 'GET' });
+    }),
   ]);
 
-  // Response hasn't been received yet
+  /** Response hasn't been received yet */
   expect(request.existingResponse()).toBe(null);
 
-  // Now send the response
+  /** Now send the response */
   serverResponse.setHeader('Content-Type', 'text/plain; charset=utf-8');
   serverResponse.end('done');
   await page.waitForEvent('response');
 
-  // After response is received, existingResponse should return the response
+  /** After response is received, existingResponse should return the response */
   const existingResponse = request.existingResponse();
   expect(existingResponse).not.toBe(null);
   expect(existingResponse.status()).toBe(200);
@@ -491,7 +502,7 @@ it('should return http version', async ({ page, server }) => {
   expect(await response.httpVersion()).toBe('HTTP/1.1');
 });
 
-it('Response.formData() should parse multipart/form-data in page context', async ({ page, server, browserName }) => {
+it('Response.formData() should parse multipart/form-data in page context', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40244' });
   await page.goto(server.EMPTY_PAGE);
   const result = await page.evaluate(async () => {
@@ -527,12 +538,11 @@ it('Response.formData() should parse multipart/form-data in page context', async
 it('should give a readable error when response.body() races with navigation', async ({ page, server, browserName }) => {
   it.skip(browserName === 'firefox', 'Firefox keeps the response body available after navigating away, so it never throws');
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41512' });
-  const [response] = await Promise.all([
-    page.waitForResponse(server.PREFIX + '/title.html'),
-    page.goto(server.PREFIX + '/title.html'),
-  ]);
-  // Navigate away — the browser frees the network resource from the first page load.
-  // The first page must have a non-empty body, otherwise WebKit returns an empty buffer instead of throwing.
+  const [response] = await Promise.all([page.waitForResponse(server.PREFIX + '/title.html'), page.goto(server.PREFIX + '/title.html')]);
+  /**
+   * Navigate away — the browser frees the network resource from the first page load.
+   * The first page must have a non-empty body, otherwise WebKit returns an empty buffer instead of throwing.
+   */
   await page.goto(server.PREFIX + '/grid.html');
   const error = await response.body().catch(e => e);
   expect(error).toBeInstanceOf(Error);

@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// Flashwright: group only diagnostics that identify the same error at the same source.
-// Use the full error here, before the agent summary truncates long messages.
+/**
+ * Flashwright: group only diagnostics that identify the same error at the same source.
+ * Use the full error here, before the agent summary truncates long messages.
+ */
 import { stripAnsiEscapes } from '@isomorphic/stringUtils';
 import { formatResultFailure, prepareErrorStack } from './base';
 
@@ -49,7 +51,8 @@ export function groupFailures(screen: Screen, failures: TestCase[]) {
   failures.forEach((test, index) => {
     const result = test.results[test.results.length - 1];
     const error = result?.errors.length === 1 ? result.errors[0] : undefined;
-    const details = error && (result.status === 'failed' || result.status === 'timedOut') ? formatResultFailure(screen, test, result, '    ')[0] : undefined;
+    const details =
+      error && (result.status === 'failed' || result.status === 'timedOut') ? formatResultFailure(screen, test, result, '    ')[0] : undefined;
     const location = details?.location;
     if (!error || !details || !location?.file || !location.line || !normalize(error.message ?? error.value ?? '').trim()) {
       groups.push({ failureIndices: [index], messages: [] });
@@ -68,14 +71,17 @@ export function groupFailures(screen: Screen, failures: TestCase[]) {
   return groups;
 }
 
-// The helper and its source excerpt can be shared even when its callers differ.
-// Only take complete lines that all members actually printed.
+/**
+ * The helper and its source excerpt can be shared even when its callers differ.
+ * Only take complete lines that all members actually printed.
+ */
 export function splitDiagnostic(diagnostics: string[]) {
   const messages = diagnostics.map(message => normalize(message).split('\n'));
   const first = messages[0];
   let end = 0;
-  while (end < first.length && messages.every(lines => lines[end] === first[end]))
+  while (end < first.length && messages.every(lines => lines[end] === first[end])) {
     ++end;
+  }
   return {
     common: first.slice(0, end).join('\n'),
     individual: messages.map(lines => lines.slice(end).join('\n')),

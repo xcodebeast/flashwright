@@ -48,11 +48,7 @@ test('test.describe.serial should work', async ({ runInlineTest }) => {
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(2);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'test2',
-    'test3',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'test2', 'test3']);
 });
 
 test('test.describe.serial should work in describe', async ({ runInlineTest }) => {
@@ -88,16 +84,13 @@ test('test.describe.serial should work in describe', async ({ runInlineTest }) =
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(2);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'test2',
-    'test3',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'test2', 'test3']);
 });
 
 test('test.describe.serial should work with retry', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('serial suite', () => {
         test('test1', async ({}) => {
@@ -123,26 +116,21 @@ test('test.describe.serial should work with retry', async ({ runInlineTest }) =>
         });
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
   expect(result.flaky).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'test2',
-    'test3',
-    'test1',
-    'test2',
-    'test3',
-    'test4',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'test2', 'test3', 'test1', 'test2', 'test3', 'test4']);
 });
 
 test('test.describe.serial should work with retry and beforeAll failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('serial suite', () => {
         test('test1', async ({}) => {
@@ -160,24 +148,21 @@ test('test.describe.serial should work with retry and beforeAll failure', async 
         });
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.flaky).toBe(1);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'beforeAll',
-    'test1',
-    'beforeAll',
-    'test2',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'beforeAll', 'test1', 'beforeAll', 'test2']);
 });
 
 test('test.describe.serial should work with retry and afterAll failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('serial suite', () => {
         test.describe('inner suite', () => {
@@ -197,19 +182,15 @@ test('test.describe.serial should work with retry and afterAll failure', async (
         });
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.flaky).toBe(1);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'afterAll',
-    'test1',
-    'afterAll',
-    'test2',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'afterAll', 'test1', 'afterAll', 'test2']);
 });
 
 test('test.describe.serial.only should work', async ({ runInlineTest }) => {
@@ -236,15 +217,13 @@ test('test.describe.serial.only should work', async ({ runInlineTest }) => {
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'test2',
-    'test3',
-  ]);
+  expect(result.outputLines).toEqual(['test2', 'test3']);
 });
 
 test('test.describe.serial should work with test.fail', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('suite', () => {
         test('zero', () => {
@@ -268,21 +247,20 @@ test('test.describe.serial should work with test.fail', async ({ runInlineTest }
         });
       });
     `,
-  }, { retries: 0 });
+    },
+    { retries: 0 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'zero',
-    'one',
-    'two',
-  ]);
+  expect(result.outputLines).toEqual(['zero', 'one', 'two']);
 });
 
 test('test.describe.serial should work with test.fail and retries', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('suite', () => {
         test('zero', () => {
@@ -306,26 +284,21 @@ test('test.describe.serial should work with test.fail and retries', async ({ run
         });
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.flaky).toBe(1);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'zero',
-    'one',
-    'two',
-    'zero',
-    'one',
-    'two',
-    'three',
-  ]);
+  expect(result.outputLines).toEqual(['zero', 'one', 'two', 'zero', 'one', 'two', 'three']);
 });
 
 test('test.describe.serial should work inside test.describe.parallel', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.parallel('parallel suite', () => {
         test.describe.serial('serial suite', () => {
@@ -351,29 +324,29 @@ test('test.describe.serial should work inside test.describe.parallel', async ({ 
         });
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(result.output).toContain('Running 4 tests using 2 workers');
   const lines = result.outputLines;
-  // First test in each worker started before the second test in the other.
-  // This means they were actually running in parallel.
+  /**
+   * First test in each worker started before the second test in the other.
+   * This means they were actually running in parallel.
+   */
   expect(lines.indexOf('1-one')).toBeLessThan(lines.indexOf('2-two'));
   expect(lines.indexOf('2-one')).toBeLessThan(lines.indexOf('1-two'));
-  expect(lines.sort()).toEqual([
-    '1-one',
-    '1-two',
-    '2-one',
-    '2-two',
-  ]);
+  expect(lines.sort()).toEqual(['1-one', '1-two', '2-one', '2-two']);
 });
 
 test('test.describe.serial should work with fullyParallel', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.serial('serial suite', () => {
         test('one', async ({}) => {
@@ -386,18 +359,18 @@ test('test.describe.serial should work with fullyParallel', async ({ runInlineTe
         });
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
-  expect(result.outputLines).toEqual([
-    'one',
-    'two',
-  ]);
+  expect(result.outputLines).toEqual(['one', 'two']);
 });
 
 test('serial fail + skip is failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'serial', retries: 1 });
       test.describe.serial('serial suite', () => {
@@ -411,7 +384,9 @@ test('serial fail + skip is failed', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.skipped).toBe(0);
@@ -422,8 +397,9 @@ test('serial fail + skip is failed', async ({ runInlineTest }) => {
 });
 
 test('serial skip + fail is failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'serial', retries: 1 });
       test.describe.serial('serial suite', () => {
@@ -437,7 +413,9 @@ test('serial skip + fail is failed', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.skipped).toBe(0);

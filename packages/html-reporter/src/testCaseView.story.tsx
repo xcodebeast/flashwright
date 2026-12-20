@@ -17,17 +17,12 @@
 import { annotationLinksTest, attachmentLinksTest, basicTest, loadedReport, nextTest, twoAttemptsTest } from './sampleReport';
 import { TestCaseView } from './testCaseView';
 
-export const Default = () =>
-  <TestCaseView report={loadedReport} test={basicTest} prev={undefined} next={undefined} run={0} />;
+export const Default = () => <TestCaseView report={loadedReport} test={basicTest} prev={undefined} next={undefined} run={0} />;
 
-export const AnnotationLinks = () =>
-  <TestCaseView report={loadedReport} test={annotationLinksTest} prev={undefined} next={undefined} run={0} />;
+export const AnnotationLinks = () => <TestCaseView report={loadedReport} test={annotationLinksTest} prev={undefined} next={undefined} run={0} />;
 
-export const AttachmentLinks = () =>
-  <TestCaseView report={loadedReport} test={attachmentLinksTest} prev={undefined} next={undefined} run={0} />;
+export const AttachmentLinks = () => <TestCaseView report={loadedReport} test={attachmentLinksTest} prev={undefined} next={undefined} run={0} />;
 
-export const PrevNext = () =>
-  <TestCaseView report={loadedReport} test={attachmentLinksTest} prev={nextTest} next={nextTest} run={0} />;
+export const PrevNext = () => <TestCaseView report={loadedReport} test={attachmentLinksTest} prev={nextTest} next={nextTest} run={0} />;
 
-export const TwoAttempts = () =>
-  <TestCaseView report={loadedReport} test={twoAttemptsTest} prev={undefined} next={undefined} run={0} />;
+export const TwoAttempts = () => <TestCaseView report={loadedReport} test={twoAttemptsTest} prev={undefined} next={undefined} run={0} />;

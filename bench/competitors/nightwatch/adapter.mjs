@@ -1,5 +1,7 @@
-// Nightwatch port: Nightwatch's commands wait for their element (waitForConditionTimeout) and
-// its `expect` assertions retry until it passes, so the tests need no waits of their own.
+/**
+ * Nightwatch port: Nightwatch's commands wait for their element (waitForConditionTimeout) and
+ * its `expect` assertions retry until it passes, so the tests need no waits of their own.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const xpathString = text => text.includes("'") ? `concat('${text.split("'").join(`', "'", '`)}')` : `'${text}'`;
@@ -22,8 +24,10 @@ function emitTest(scenario) {
   const lines = scenario.steps.flatMap(([action, name, value]) => {
     switch (action) {
       case 'add': return [`await browser.setValue(${q(selectors.new)}, [${q(name)}, browser.Keys.ENTER]);`];
-      // setValue() clears with WebDriver's Element Clear, which blurs the field: blur ends
-      // TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+      /**
+       * setValue() clears with WebDriver's Element Clear, which blurs the field: blur ends
+       * TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+       */
       case 'fill': return name === 'edit'
         ? [`await browser.sendKeys(${element(name)}, [browser.Keys.CONTROL, 'a', browser.Keys.NULL, ${value ? q(value) : 'browser.Keys.BACK_SPACE'}]);`]
         : [`await browser.setValue(${element(name)}, ${q(value)});`];
@@ -38,8 +42,10 @@ function emitTest(scenario) {
       case 'visible': return parseTarget(name).kind === 'counter'
         ? [`await browser.expect.element(${element(name)}).text.to.equal(${q(parseTarget(name).text)});`]
         : [`await browser.expect.element(${element(name)}).to.be.visible;`];
-      // Every hidden target in the suite leaves the DOM; Nightwatch's visible assertion fails on a
-      // missing element, so "not present" is its way to say it.
+      /**
+       * Every hidden target in the suite leaves the DOM; Nightwatch's visible assertion fails on a
+       * missing element, so "not present" is its way to say it.
+       */
       case 'hidden': return [`await browser.expect.element(${element(name)}).to.not.be.present;`];
       case 'value': return [`await browser.expect.element(${element(name)}).to.have.value.that.equals(${q(value)});`];
       case 'checked': return [`await browser.expect.element(${element(name)}).to.be.selected;`];
@@ -59,9 +65,11 @@ ${lines.map(line => `    ${line}\n`).join('')}  });
 `;
 }
 
-// One test file per `file`, with its scenarios in order. Nightwatch runs a file as one suite in
-// one browser session, so a file holds a single describe block. Tests that share the session start
-// from empty storage: navigate, clear (the previous page may save todos as it unloads), reload.
+/**
+ * One test file per `file`, with its scenarios in order. Nightwatch runs a file as one suite in
+ * one browser session, so a file holds a single describe block. Tests that share the session start
+ * from empty storage: navigate, clear (the previous page may save todos as it unloads), reload.
+ */
 function emitFile(file, scenarios) {
   const describes = new Set(scenarios.map(scenario => scenario.describe ?? 'Seed'));
   if (describes.size !== 1)
@@ -129,7 +137,9 @@ export default {
     { path: 'nightwatch.conf.js', contents: config },
   ],
   command: ({ node }) => ({ command: node, args: ['node_modules/nightwatch/bin/nightwatch'], env: {} }),
-  // Nightwatch's summary counts assertions; each passed test prints a "✔ [Suite] title" line
-  // ("✔ default [Suite] title" with test workers).
+  /**
+   * Nightwatch's summary counts assertions; each passed test prints a "✔ [Suite] title" line
+   * ("✔ default [Suite] title" with test workers).
+   */
   passed: output => (output.match(/^\s*✔ (?:default )?\[.*\] /gm) ?? []).length,
 };

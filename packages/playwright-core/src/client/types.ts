@@ -26,28 +26,28 @@ export interface Logger {
   log(name: string, severity: LoggerSeverity, message: string | Error, args: any[], hints: { color?: string }): void;
 }
 
-export type TimeoutOptions = { timeout?: number, signal?: AbortSignal };
+export type TimeoutOptions = { timeout?: number; signal?: AbortSignal };
 export type StrictOptions = { strict?: boolean };
 export type Headers = { [key: string]: string };
 
-export type WaitForEventOptions = Function | TimeoutOptions & { predicate?: Function };
+export type WaitForEventOptions = Function | (TimeoutOptions & { predicate?: Function });
 export type WaitForFunctionOptions = TimeoutOptions & { polling?: 'raf' | number };
 
-export type SelectOption = { value?: string, label?: string, index?: number, valueOrLabel?: string };
+export type SelectOption = { value?: string; label?: string; index?: number; valueOrLabel?: string };
 export type SelectOptionOptions = TimeoutOptions & { force?: boolean };
-export type FilePayload = { name: string, mimeType: string, buffer: Buffer };
+export type FilePayload = { name: string; mimeType: string; buffer: Buffer };
 export type DropPayload = {
-  files?: string | FilePayload | string[] | FilePayload[],
-  data?: { [mimeType: string]: string },
+  files?: string | FilePayload | string[] | FilePayload[];
+  data?: { [mimeType: string]: string };
 };
 export type StorageState = {
-  cookies: channels.NetworkCookie[],
-  origins: (Omit<channels.OriginStorage, 'indexedDB'>)[],
+  cookies: channels.NetworkCookie[];
+  origins: Omit<channels.OriginStorage, 'indexedDB'>[];
 };
 export type SetStorageState = {
-  cookies?: channels.SetNetworkCookie[],
-  origins?: (Omit<channels.SetOriginStorage, 'indexedDB'> & { indexedDB?: unknown[] })[],
-  credentials?: unknown[],
+  cookies?: channels.SetNetworkCookie[];
+  origins?: (Omit<channels.SetOriginStorage, 'indexedDB'> & { indexedDB?: unknown[] })[];
+  credentials?: unknown[];
 };
 
 export type LifecycleEvent = channels.LifecycleEvent;
@@ -64,7 +64,22 @@ export type ClientCertificate = {
   passphrase?: string;
 };
 
-export type BrowserContextOptions = Omit<channels.BrowserNewContextOptions, 'viewport' | 'noDefaultViewport' | 'extraHTTPHeaders' | 'clientCertificates' | 'storageState' | 'recordHar' | 'colorScheme' | 'reducedMotion' | 'forcedColors' | 'acceptDownloads' | 'contrast' | 'agent' | 'httpCredentials'> & {
+export type BrowserContextOptions = Omit<
+  channels.BrowserNewContextOptions,
+  | 'viewport'
+  | 'noDefaultViewport'
+  | 'extraHTTPHeaders'
+  | 'clientCertificates'
+  | 'storageState'
+  | 'recordHar'
+  | 'colorScheme'
+  | 'reducedMotion'
+  | 'forcedColors'
+  | 'acceptDownloads'
+  | 'contrast'
+  | 'agent'
+  | 'httpCredentials'
+> & {
   viewport?: Size | null;
   extraHTTPHeaders?: Headers;
   httpCredentials?: HttpCredentials | HttpCredentials[];
@@ -72,15 +87,15 @@ export type BrowserContextOptions = Omit<channels.BrowserNewContextOptions, 'vie
   storageState?: string | SetStorageState;
   har?: {
     path: string;
-    fallback?: 'abort'|'continue';
-    urlFilter?: string|RegExp;
+    fallback?: 'abort' | 'continue';
+    urlFilter?: string | RegExp;
   };
   recordHar?: {
-    path: string,
-    omitContent?: boolean,
-    content?: 'omit' | 'embed' | 'attach',
-    mode?: 'full' | 'minimal',
-    urlFilter?: string | RegExp,
+    path: string;
+    omitContent?: boolean;
+    content?: 'omit' | 'embed' | 'attach';
+    mode?: 'full' | 'minimal';
+    urlFilter?: string | RegExp;
   };
   colorScheme?: 'dark' | 'light' | 'no-preference' | null;
   reducedMotion?: 'reduce' | 'no-preference' | null;
@@ -97,39 +112,40 @@ type LaunchOverrides = {
   firefoxUserPrefs?: { [key: string]: string | number | boolean };
 } & TimeoutOptions;
 
-export type LaunchOptions = Omit<channels.BrowserTypeLaunchOptions, 'ignoreAllDefaultArgs' | 'ignoreDefaultArgs' | 'env' | 'firefoxUserPrefs'> & LaunchOverrides;
+export type LaunchOptions = Omit<channels.BrowserTypeLaunchOptions, 'ignoreAllDefaultArgs' | 'ignoreDefaultArgs' | 'env' | 'firefoxUserPrefs'> &
+  LaunchOverrides;
 export type LaunchPersistentContextOptions = Omit<LaunchOptions & BrowserContextOptions, 'storageState'>;
 
 export type ConnectOptions = {
   endpoint: string;
   browserName?: string;
-  headers?: { [key: string]: string; };
+  headers?: { [key: string]: string };
   exposeNetwork?: string;
   slowMo?: number;
   timeout?: number;
 };
 export type LaunchServerOptions = LaunchOptions & {
-  host?: string,
-  port?: number,
-  wsPath?: string,
+  host?: string;
+  port?: number;
+  wsPath?: string;
 };
 
 export type LaunchAndroidServerOptions = {
-  deviceSerialNumber?: string,
-  adbHost?: string,
-  adbPort?: number,
-  omitDriverInstall?: boolean,
-  host?: string,
-  port?: number,
-  wsPath?: string,
+  deviceSerialNumber?: string;
+  adbHost?: string;
+  adbPort?: number;
+  omitDriverInstall?: boolean;
+  host?: string;
+  port?: number;
+  wsPath?: string;
 };
 
 export type StartServerOptions = {
-  host?: string,
-  port?: number,
-  wsPath?: string,
-  workspaceDir?: string,
-  metadata?: Record<string, any>,
+  host?: string;
+  port?: number;
+  wsPath?: string;
+  workspaceDir?: string;
+  metadata?: Record<string, any>;
 };
 
 export type SelectorEngine = {
@@ -144,9 +160,14 @@ export type SelectorEngine = {
 };
 
 export type AnnotatePosition = 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right';
-export type AnnotateOptions = { duration?: number, position?: AnnotatePosition, fontSize?: number };
+export type AnnotateOptions = { duration?: number; position?: AnnotatePosition; fontSize?: number };
 
 export type RemoteAddr = channels.RemoteAddr;
 export type SecurityDetails = channels.SecurityDetails;
 
-export type FrameExpectParams = Omit<channels.FrameExpectParams, 'selector'|'expression'|'expectedValue'> & { expectedValue?: any, timeout: number, signal?: AbortSignal, title?: string };
+export type FrameExpectParams = Omit<channels.FrameExpectParams, 'selector' | 'expression' | 'expectedValue'> & {
+  expectedValue?: any;
+  timeout: number;
+  signal?: AbortSignal;
+  title?: string;
+};

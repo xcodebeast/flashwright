@@ -22,10 +22,10 @@ import { getMetainfo } from '@isomorphic/protocolMetainfo';
 import { assert } from '@isomorphic/assert';
 import { monotonicTime } from '@isomorphic/time';
 import { ManualPromise } from '@isomorphic/manualPromise';
-import { eventsHelper  } from '@utils/eventsHelper';
+import { eventsHelper } from '@utils/eventsHelper';
 import { createGuid } from '@utils/crypto';
-import { removeFolders  } from '@utils/fileUtils';
-import { SerializedFS  } from '@utils/serializedFS';
+import { removeFolders } from '@utils/fileUtils';
+import { SerializedFS } from '@utils/serializedFS';
 import { getPlaywrightVersion } from '../../userAgent';
 import { Snapshotter } from './snapshotter';
 import { Artifact } from '../../artifact';
@@ -69,17 +69,19 @@ export type TracerOptions = {
 };
 
 type RecordingState = {
-  options: TracerOptions,
-  traceName: string,
-  networkFile: string,
-  traceFile: string,
-  tracesDir: string,
-  chunkOrdinal: number,
-  // Blobs referenced by the network stream. The network file is preserved between
-  // chunks (for browser contexts), so these are included in every chunk's archive.
-  crossChunkFiles: Set<string>,
-  // Blobs referenced by the current chunk's trace stream, reset on every stopChunk.
-  chunkFiles: Set<string>,
+  options: TracerOptions;
+  traceName: string;
+  networkFile: string;
+  traceFile: string;
+  tracesDir: string;
+  chunkOrdinal: number;
+  /**
+   * Blobs referenced by the network stream. The network file is preserved between
+   * chunks (for browser contexts), so these are included in every chunk's archive.
+   */
+  crossChunkFiles: Set<string>;
+  /** Blobs referenced by the current chunk's trace stream, reset on every stopChunk. */
+  chunkFiles: Set<string>;
   recording: boolean;
   callsInProgress: Set<string>;
   groupStack: string[];
@@ -91,11 +93,11 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   private _harTracer: HarTracer;
   private _screencastListeners: RegisteredListener[] = [];
   private _pageTracingRecorders = new Map<Page, ScreencastTracingRecorder>();
-  // Flashwright: DOM snapshots that the calls did not wait for, by page (see _captureSnapshot).
+  /** Flashwright: DOM snapshots that the calls did not wait for, by page (see _captureSnapshot). */
   private _pendingSnapshots = new Map<Page, Set<Promise<void>>>();
   private _eventListeners: RegisteredListener[] = [];
   private _context: BrowserContext | APIRequestContext;
-  // Note: state should only be touched inside API methods, but not inside trace operations.
+  /** Note: state should only be touched inside API methods, but not inside trace operations. */
   private _state: RecordingState | undefined;
   private _isStopping = false;
   private _precreatedTracesDir: string | undefined;
@@ -116,7 +118,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       recordRequestOverrides: false,
       waitForContentOnStop: false,
     });
-    const testIdAttributeName = ('selectors' in context) ? context.selectors().testIdAttributeName() : undefined;
+    const testIdAttributeName = 'selectors' in context ? context.selectors().testIdAttributeName() : undefined;
     this._contextCreatedEvent = {
       version,
       type: 'context-options',
@@ -144,34 +146,40 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     return this._context instanceof BrowserContext ? this._context._browser.sdkLanguage() : this._context.attribution.playwright.options.sdkLanguage;
   }
 
-  // Flashwright: see BrowserContext.outputDirsChanged.
+  /** Flashwright: see BrowserContext.outputDirsChanged. */
   setTracesDir(tracesDir: string | undefined) {
-    if (!this._state)
+    if (!this._state) {
       this._precreatedTracesDir = tracesDir;
+    }
   }
 
   async resetForReuse(progress: Progress) {
     await this.stop(progress);
-    if (this._snapshotter)
+    if (this._snapshotter) {
       await progress.race(this._snapshotter.resetForReuse());
+    }
   }
 
-  start(progress: Progress, options: TracerOptions) {
-    if (this._isStopping)
+  start(_progress: Progress, options: TracerOptions) {
+    if (this._isStopping) {
       throw new Error('Cannot start tracing while stopping');
-    if (this._state)
+    }
+    if (this._state) {
       throw new Error('Tracing has been already started');
+    }
 
-    // Re-write for testing.
+    /** Re-write for testing. */
     this._contextCreatedEvent.sdkLanguage = this._sdkLanguage();
 
-    // TODO: passing the same name for two contexts makes them write into a single file
-    // and conflict.
+    /**
+     * TODO: passing the same name for two contexts makes them write into a single file
+     * and conflict.
+     */
     const traceName = options.name || createGuid();
 
     const tracesDir = this._createTracesDirIfNeeded();
 
-    // Init the state synchronously.
+    /** Init the state synchronously. */
     this._state = {
       options,
       traceName,
@@ -186,41 +194,52 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       groupStack: [],
     };
     this._fs.mkdir(path.join(tracesDir, 'resources'));
-    if (options.screencast)
+    if (options.screencast) {
       this._fs.mkdir(path.join(tracesDir, 'screencast'));
-    if (options.snapshotScreen)
+    }
+    if (options.snapshotScreen) {
       this._fs.mkdir(path.join(tracesDir, 'screenshots'));
-    if (options.snapshotAria)
+    }
+    if (options.snapshotAria) {
       this._fs.mkdir(path.join(tracesDir, 'aria'));
+    }
     this._fs.writeFile(this._state.networkFile, '');
-    // Tracing is 10x bigger if we include scripts in every trace.
-    if (options.snapshotDom)
+    /** Tracing is 10x bigger if we include scripts in every trace. */
+    if (options.snapshotDom) {
       this._harTracer.start({ omitScripts: !options.live });
-    if (options.coverage && this._context instanceof BrowserContext)
+    }
+    if (options.coverage && this._context instanceof BrowserContext) {
       this._coverageRecorder = new CoverageRecorder(this._context);
+    }
     this._started = true;
   }
 
-  async startChunk(progress: Progress, options: { name?: string, title?: string } = {}): Promise<{ traceName: string }> {
-    if (this._state && this._state.recording)
+  async startChunk(progress: Progress, options: { name?: string; title?: string } = {}): Promise<{ traceName: string }> {
+    if (this._state && this._state.recording) {
       await this.stopChunk(progress, { mode: 'discard' });
+    }
 
-    if (!this._state)
+    if (!this._state) {
       throw new Error('Must start tracing before starting a new chunk');
-    if (this._isStopping)
+    }
+    if (this._isStopping) {
       throw new Error('Cannot start a trace chunk while stopping');
+    }
 
     this._state.recording = true;
     this._state.callsInProgress.clear();
 
-    // - Browser context network trace is shared across chunks as it contains resources
-    // used to serve page snapshots, so make a copy with the new name.
-    // - APIRequestContext network traces are chunk-specific, always start from scratch.
+    /**
+     * - Browser context network trace is shared across chunks as it contains resources
+     * used to serve page snapshots, so make a copy with the new name.
+     * - APIRequestContext network traces are chunk-specific, always start from scratch.
+     */
     const preserveNetworkResources = this._context instanceof BrowserContext;
-    if (options.name && options.name !== this._state.traceName)
+    if (options.name && options.name !== this._state.traceName) {
       this._changeTraceName(this._state, options.name, preserveNetworkResources);
-    else
+    } else {
       this._allocateNewTraceFile(this._state);
+    }
     if (!preserveNetworkResources) {
       this._state.crossChunkFiles = new Set();
       this._fs.writeFile(this._state.networkFile, '');
@@ -231,26 +250,30 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       ...this._contextCreatedEvent,
       title: options.title,
       wallTime: Date.now(),
-      monotonicTime: monotonicTime()
+      monotonicTime: monotonicTime(),
     };
     this._appendTraceEvent(event);
 
     this._context.instrumentation.addListener(this, this._context);
     this._eventListeners.push(
-        eventsHelper.addEventListener(this._context, BrowserContext.Events.Console, this._onConsoleMessage.bind(this)),
-        eventsHelper.addEventListener(this._context, BrowserContext.Events.PageError, this._onPageError.bind(this)),
+      eventsHelper.addEventListener(this._context, BrowserContext.Events.Console, this._onConsoleMessage.bind(this)),
+      eventsHelper.addEventListener(this._context, BrowserContext.Events.PageError, this._onPageError.bind(this))
     );
     if (this._context instanceof BrowserContext) {
-      for (const page of this._context.announcedPages())
+      for (const page of this._context.announcedPages()) {
         this.onPageOpen(page);
+      }
     }
-    if (this._state.options.screencast)
+    if (this._state.options.screencast) {
       this._startScreencast();
+    }
     this._harTracer.setOmitWebSocketFrames(!!process.env.PLAYWRIGHT_TRACING_NO_WEBSOCKET_FRAMES);
-    if (this._state.options.snapshotDom)
+    if (this._state.options.snapshotDom) {
       await this._snapshotter?.start(progress);
-    if (this._state.options.coverage)
+    }
+    if (this._state.options.coverage) {
       await this._coverageRecorder?.install(progress);
+    }
     return { traceName: this._state.traceName };
   }
 
@@ -258,9 +281,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     return this._state?.groupStack.length ? this._state.groupStack[this._state.groupStack.length - 1] : undefined;
   }
 
-  group(progress: Progress, name: string, location: { file: string, line?: number, column?: number } | undefined) {
-    if (!this._state)
+  group(progress: Progress, name: string, location: { file: string; line?: number; column?: number } | undefined) {
+    if (!this._state) {
       return;
+    }
     const metadata = progress.metadata;
     const stackFrames: StackFrame[] = [];
     const { file, line, column } = location ?? metadata.location ?? {};
@@ -278,25 +302,28 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       title: name,
       class: 'Tracing',
       method: 'tracingGroup',
-      params: { },
+      params: {},
       stack: stackFrames,
     };
-    if (this._currentGroupId())
+    if (this._currentGroupId()) {
       event.parentId = this._currentGroupId();
+    }
     this._state.groupStack.push(event.callId);
     this._appendTraceEvent(event);
   }
 
-  groupEnd(progress: Progress) {
+  groupEnd(_progress: Progress) {
     this._groupEnd();
   }
 
   private _groupEnd() {
-    if (!this._state)
+    if (!this._state) {
       return;
+    }
     const callId = this._state.groupStack.pop();
-    if (!callId)
+    if (!callId) {
       return;
+    }
     const event: trace.AfterActionTraceEvent = {
       type: 'after',
       callId,
@@ -306,19 +333,20 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   private _startScreencast() {
-    if (!(this._context instanceof BrowserContext))
+    if (!(this._context instanceof BrowserContext)) {
       return;
-    for (const page of this._context.announcedPages())
+    }
+    for (const page of this._context.announcedPages()) {
       this._startScreencastInPage(page);
-    this._screencastListeners.push(
-        eventsHelper.addEventListener(this._context, BrowserContext.Events.Page, this._startScreencastInPage.bind(this)),
-    );
+    }
+    this._screencastListeners.push(eventsHelper.addEventListener(this._context, BrowserContext.Events.Page, this._startScreencastInPage.bind(this)));
   }
 
   private _stopScreencast() {
     eventsHelper.removeEventListeners(this._screencastListeners);
-    for (const recorder of this._pageTracingRecorders.values())
+    for (const recorder of this._pageTracingRecorders.values()) {
       recorder.dispose();
+    }
     this._pageTracingRecorders.clear();
   }
 
@@ -330,28 +358,33 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
   private _changeTraceName(state: RecordingState, name: string, preserveNetworkResources: boolean) {
     state.traceName = name;
-    state.chunkOrdinal = 0;  // Reset ordinal for the new name.
+    /** Reset ordinal for the new name. */
+    state.chunkOrdinal = 0;
     this._allocateNewTraceFile(state);
 
     const newNetworkFile = path.join(state.tracesDir, name + '.network');
-    if (preserveNetworkResources)
+    if (preserveNetworkResources) {
       this._fs.copyFile(state.networkFile, newNetworkFile);
+    }
     state.networkFile = newNetworkFile;
   }
 
   async stop(progress: Progress) {
-    // Discard the chunk if the client failed to stop it, so that tracing can be restarted.
+    /** Discard the chunk if the client failed to stop it, so that tracing can be restarted. */
     await this.stopChunk(progress, { mode: 'discard' }).catch(() => {});
     await progress.race(this._stop());
   }
 
   private async _stop() {
-    if (!this._state)
+    if (!this._state) {
       return;
-    if (this._isStopping)
+    }
+    if (this._isStopping) {
       throw new Error(`Tracing is already stopping`);
-    if (this._state.recording)
+    }
+    if (this._state.recording) {
       throw new Error(`Must stop trace file before stopping tracing`);
+    }
     this._closeAllGroups();
     this._harTracer.stop();
     this.flushHarEntries();
@@ -364,13 +397,15 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   async deleteTmpTracesDir() {
-    if (this._tracesTmpDir)
+    if (this._tracesTmpDir) {
       await removeFolders([this._tracesTmpDir]);
+    }
   }
 
   private _createTracesDirIfNeeded() {
-    if (this._precreatedTracesDir)
+    if (this._precreatedTracesDir) {
       return this._precreatedTracesDir;
+    }
     this._tracesTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'playwright-tracing-'));
     return this._tracesTmpDir;
   }
@@ -382,8 +417,9 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
   async flush() {
     this.abort();
-    for (const harRecorder of this.harRecorders.values())
+    for (const harRecorder of this.harRecorders.values()) {
       await harRecorder.flush();
+    }
     await this._fs.sync();
   }
 
@@ -394,7 +430,11 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     return harId;
   }
 
-  async harExport(progress: Progress, harId: string | undefined, mode: 'archive' | 'entries'): Promise<{ artifact?: Artifact, entries?: NameValue[] }> {
+  async harExport(
+    progress: Progress,
+    harId: string | undefined,
+    mode: 'archive' | 'entries'
+  ): Promise<{ artifact?: Artifact; entries?: NameValue[] }> {
     const recorder = this.harRecorders.get(harId || '')!;
     const result = await progress.race(recorder.export(mode));
     this.harRecorders.delete(harId || '');
@@ -402,26 +442,30 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   private _closeAllGroups() {
-    while (this._currentGroupId())
+    while (this._currentGroupId()) {
       this._groupEnd();
+    }
   }
 
-  // Collected before the chunk stops, while the pages can still be evaluated in.
+  /** Collected before the chunk stops, while the pages can still be evaluated in. */
   private async _takeCoverage(progress: Progress, mode: TracingTracingStopChunkParams['mode']): Promise<string | undefined> {
     const recorder = this._coverageRecorder;
-    if (!this._state?.recording || !recorder)
+    if (!this._state?.recording || !recorder) {
       return;
+    }
     const coverageJson = await recorder.take(progress, mode === 'discard' ? 'discard' : 'keep');
-    if (coverageJson === undefined)
+    if (coverageJson === undefined) {
       return;
+    }
     const coverageFile = path.join(this._state.tracesDir, `${this._state.traceName}-coverage-${this._state.chunkOrdinal}.json`);
     this._fs.writeFile(coverageFile, coverageJson);
     return coverageFile;
   }
 
-  async stopChunk(progress: Progress, params: TracingTracingStopChunkParams): Promise<{ artifact?: Artifact, entries?: NameValue[] }> {
-    if (this._isStopping)
+  async stopChunk(progress: Progress, params: TracingTracingStopChunkParams): Promise<{ artifact?: Artifact; entries?: NameValue[] }> {
+    if (this._isStopping) {
       throw new Error(`Tracing is already stopping`);
+    }
     this._isStopping = true;
     try {
       await progress.race(this._flushPendingSnapshots());
@@ -432,42 +476,53 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       } catch (error) {
         coverageError = error;
       }
-      // The chunk is torn down either way, the coverage error is reported after.
+      /** The chunk is torn down either way, the coverage error is reported after. */
       const result = this._stopChunk(params, coverageFile);
-      if (coverageError)
+      if (coverageError) {
         throw coverageError;
-      if (!result)
+      }
+      if (!result) {
         return {};
+      }
 
-      // Make sure all file operations complete.
+      /** Make sure all file operations complete. */
       try {
         await progress.race(this._fs.sync());
       } catch (error) {
-        // This check is here because closing the browser removes the tracesDir and tracing
-        // cannot access removed files. Clients are ready for the missing artifact.
-        if (!isAbortError(error) && this._context.attribution.browser && !this._context.attribution.browser.isConnected())
+        /**
+         * This check is here because closing the browser removes the tracesDir and tracing
+         * cannot access removed files. Clients are ready for the missing artifact.
+         */
+        if (!isAbortError(error) && this._context.attribution.browser && !this._context.attribution.browser.isConnected()) {
           return {};
+        }
         throw error;
       }
 
-      if (params.mode === 'entries')
+      if (params.mode === 'entries') {
         return { entries: result.entries };
+      }
 
       const artifact = new Artifact(this._context, result.zipFileName);
       artifact.reportFinished();
       return { artifact };
     } finally {
-      // Always release the recording state, even when saving the chunk failed.
+      /** Always release the recording state, even when saving the chunk failed. */
       this._isStopping = false;
-      if (this._state)
+      if (this._state) {
         this._state.recording = false;
+      }
     }
   }
 
-  private _stopChunk(params: TracingTracingStopChunkParams, coverageFile: string | undefined): { entries: NameValue[], zipFileName: string } | undefined {
+  private _stopChunk(
+    params: TracingTracingStopChunkParams,
+    coverageFile: string | undefined
+  ): { entries: NameValue[]; zipFileName: string } | undefined {
     if (!this._state || !this._state.recording) {
-      if (params.mode !== 'discard')
+      if (params.mode !== 'discard') {
         throw new Error(`Must start tracing before stopping`);
+      }
       return undefined;
     }
 
@@ -475,144 +530,177 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
     this._context.instrumentation.removeListener(this);
     eventsHelper.removeEventListeners(this._eventListeners);
-    if (this._state.options.screencast)
+    if (this._state.options.screencast) {
       this._stopScreencast();
-    // We don't need websocket frames outside of the recording window. This also
-    // stops updating websocket content blobs, which we want to stay unchanged for zipping.
+    }
+    /**
+     * We don't need websocket frames outside of the recording window. This also
+     * stops updating websocket content blobs, which we want to stay unchanged for zipping.
+     */
     this._harTracer.setOmitWebSocketFrames(true);
-    if (this._state.options.snapshotDom)
+    if (this._state.options.snapshotDom) {
       this._snapshotter?.stop();
+    }
 
     this.flushHarEntries();
 
-    // Network file survives across chunks, make a snapshot before returning the resulting entries.
-    // We should pick a name starting with "traceName" and ending with .network.
-    // Something like <traceName>someSuffixHere.network.
-    // However, this name must not clash with any other "traceName".network in the same tracesDir.
-    // We can use <traceName>-<guid>.network, but "-pwnetcopy-0" suffix is more readable
-    // and makes it easier to debug future issues.
+    /**
+     * Network file survives across chunks, make a snapshot before returning the resulting entries.
+     * We should pick a name starting with "traceName" and ending with .network.
+     * Something like <traceName>someSuffixHere.network.
+     * However, this name must not clash with any other "traceName".network in the same tracesDir.
+     * We can use <traceName>-<guid>.network, but "-pwnetcopy-0" suffix is more readable
+     * and makes it easier to debug future issues.
+     */
     const newNetworkFile = path.join(this._state.tracesDir, this._state.traceName + `-pwnetcopy-${this._state.chunkOrdinal}.network`);
 
     const entries: NameValue[] = [];
     entries.push({ name: 'trace.trace', value: this._state.traceFile });
     entries.push({ name: 'trace.network', value: newNetworkFile });
-    if (coverageFile)
+    if (coverageFile) {
       entries.push({ name: 'trace.coverage', value: coverageFile });
-    for (const file of new Set([...this._state.chunkFiles, ...this._state.crossChunkFiles]))
+    }
+    for (const file of new Set([...this._state.chunkFiles, ...this._state.crossChunkFiles])) {
       entries.push({ name: file, value: path.join(this._state.tracesDir, file) });
+    }
 
     this._state.chunkFiles = new Set();
 
-    if (params.mode === 'discard')
+    if (params.mode === 'discard') {
       return undefined;
+    }
 
     this._fs.copyFile(this._state.networkFile, newNetworkFile);
 
     const zipFileName = this._state.traceFile + '.zip';
-    if (params.mode === 'archive')
+    if (params.mode === 'archive') {
       this._fs.zip(entries, zipFileName);
+    }
 
     return { entries, zipFileName };
   }
 
-  // Flashwright: the DOM snapshots before and after a call are sent to the page before what comes
-  // next, which the page runs in order: they show the same document without the call waiting for
-  // them. The call waits for the snapshot before input, the ones around a navigation or closing the
-  // page and the one after page scripts (see kEvaluateMethods). It waits for all of them when the
-  // trace also records screenshots, aria snapshots or coverage, on a page with frames (a frame can go
-  // away before its snapshot is taken), while tracing stops, and once a page has
-  // kMaxPendingSnapshots that have not answered.
+  /**
+   * Flashwright: the DOM snapshots before and after a call are sent to the page before what comes
+   * next, which the page runs in order: they show the same document without the call waiting for
+   * them. The call waits for the snapshot before input, the ones around a navigation or closing the
+   * page and the one after page scripts (see kEvaluateMethods). It waits for all of them when the
+   * trace also records screenshots, aria snapshots or coverage, on a page with frames (a frame can go
+   * away before its snapshot is taken), while tracing stops, and once a page has
+   * kMaxPendingSnapshots that have not answered.
+   */
   private _captureSnapshot(progress: Progress, sdkObject: SdkObject, phase: trace.ActionPhase): Promise<void> {
     const page = sdkObject.attribution.page;
-    // Closing the context closes its pages without closing them one by one.
-    if (!page && phase === 'before' && kWaitForSnapshotsMethods.has(progress.metadata.method))
+    /** Closing the context closes its pages without closing them one by one. */
+    if (!page && phase === 'before' && kWaitForSnapshotsMethods.has(progress.metadata.method)) {
       return this._flushPendingSnapshots();
-    if (!page || !this._shouldCaptureAtPhase(progress.metadata, phase))
+    }
+    if (!page || !this._shouldCaptureAtPhase(progress.metadata, phase)) {
       return Promise.resolve();
+    }
     const options = this._state?.options;
     const domOnly = !options?.snapshotScreen && !options?.snapshotAria && !this._coverageRecorder;
-    const waits = !domOnly || phase === 'action' || this._isStopping || page.frames().length > 1 || (this._pendingSnapshots.get(page)?.size ?? 0) >= kMaxPendingSnapshots ||
-        (phase === 'before' && kWaitForSnapshotsMethods.has(progress.metadata.method)) ||
-        (phase === 'after' && kEvaluateMethods.has(progress.metadata.method));
+    const waits =
+      !domOnly ||
+      phase === 'action' ||
+      this._isStopping ||
+      page.frames().length > 1 ||
+      (this._pendingSnapshots.get(page)?.size ?? 0) >= kMaxPendingSnapshots ||
+      (phase === 'before' && kWaitForSnapshotsMethods.has(progress.metadata.method)) ||
+      (phase === 'after' && kEvaluateMethods.has(progress.metadata.method));
     if (waits || !this._snapshotter?.started()) {
-      // The page runs the snapshots in the order they were sent: the earlier ones end first.
-      return Promise.all([progress.race(this._flushPendingSnapshots(page)).catch(() => {}), this._captureSnapshotNow(progress, page, phase)]).then(() => {});
+      /** The page runs the snapshots in the order they were sent: the earlier ones end first. */
+      return Promise.all([progress.race(this._flushPendingSnapshots(page)).catch(() => {}), this._captureSnapshotNow(progress, page, phase)]).then(
+        () => {}
+      );
     }
     const resetTargets = phase === 'before';
     const snapshot = this._snapshotter.captureSnapshot(page, progress.metadata.id, phase, resetTargets).catch(() => {});
     let pending = this._pendingSnapshots.get(page);
-    if (!pending)
-      this._pendingSnapshots.set(page, pending = new Set());
+    if (!pending) {
+      this._pendingSnapshots.set(page, (pending = new Set()));
+    }
     pending.add(snapshot);
     void snapshot.then(() => {
       pending.delete(snapshot);
-      if (!pending.size && this._pendingSnapshots.get(page) === pending)
+      if (!pending.size && this._pendingSnapshots.get(page) === pending) {
         this._pendingSnapshots.delete(page);
+      }
     });
     return Promise.resolve();
   }
 
-  // Snapshots are best-effort: one that a frame running a script without end never answers is not
-  // waited for longer than a call waits for its own (see kFlushTimeout).
+  /**
+   * Snapshots are best-effort: one that a frame running a script without end never answers is not
+   * waited for longer than a call waits for its own (see kFlushTimeout).
+   */
   private async _flushPendingSnapshots(page?: Page) {
     const deadline = monotonicTime() + kFlushTimeout;
-    // Calls still running may add snapshots while the earlier ones are waited for.
+    /** Calls still running may add snapshots while the earlier ones are waited for. */
     while (true) {
-      const pending = page ? [...this._pendingSnapshots.get(page) ?? []] : [...this._pendingSnapshots.values()].flatMap(set => [...set]);
+      const pending = page ? [...(this._pendingSnapshots.get(page) ?? [])] : [...this._pendingSnapshots.values()].flatMap(set => [...set]);
       const timeout = deadline - monotonicTime();
-      if (!pending.length || timeout <= 0)
+      if (!pending.length || timeout <= 0) {
         return;
+      }
       let timer: NodeJS.Timeout | undefined;
-      await Promise.race([Promise.all(pending), new Promise(resolve => timer = setTimeout(resolve, timeout))]);
+      await Promise.race([Promise.all(pending), new Promise(resolve => (timer = setTimeout(resolve, timeout)))]);
       clearTimeout(timer);
     }
   }
 
   private async _captureSnapshotNow(progress: Progress, page: Page, phase: trace.ActionPhase): Promise<void> {
     if (this._snapshotter?.started()) {
-      // Node references are only reset by the first snapshot of the action.
+      /** Node references are only reset by the first snapshot of the action. */
       const resetTargets = phase === 'before';
       try {
         await progress.race(this._snapshotter.captureSnapshot(page, progress.metadata.id, phase, resetTargets));
-      } catch {
-      }
+      } catch {}
     }
 
     const options = this._state?.options;
-    if (options?.snapshotScreen)
+    if (options?.snapshotScreen) {
       await this._captureScreenshot(progress, page, phase);
-    if (options?.snapshotAria)
+    }
+    if (options?.snapshotAria) {
       await this._captureAriaSnapshot(progress, page, phase);
-    if (phase === 'after')
+    }
+    if (phase === 'after') {
       await this._captureCoverage(progress, page);
+    }
   }
 
   private async _captureCoverage(progress: Progress, page: Page): Promise<void> {
     const recorder = this._coverageRecorder;
-    if (!recorder)
+    if (!recorder) {
       return;
+    }
     try {
       await progress.race(recorder.collectFromPage(page));
-    } catch {
-    }
+    } catch {}
   }
 
   private _shouldCaptureAtPhase(metadata: CallMetadata, phase: trace.ActionPhase) {
     const metainfo = getMetainfo(metadata);
-    if (!metainfo?.snapshot)
+    if (!metainfo?.snapshot) {
       return false;
+    }
 
     switch (phase) {
-      case 'before': return !metainfo.input || !!metainfo.isAutoWaiting;
-      case 'action': return !!metainfo.input;
-      case 'after': return true;
+      case 'before':
+        return !metainfo.input || !!metainfo.isAutoWaiting;
+      case 'action':
+        return !!metainfo.input;
+      case 'after':
+        return true;
     }
   }
 
   private async _captureScreenshot(progress: Progress, page: Page, phase: trace.ActionPhase): Promise<void> {
     const buffer = await page.screenshot(progress, { type: 'png', scale: 'css' }).catch(() => undefined);
-    if (!buffer || !this._state?.recording)
+    if (!buffer || !this._state?.recording) {
       return;
+    }
     const file = `screenshots/${progress.metadata.id}-${phase}.png`;
     this._state.chunkFiles.add(file);
     this._appendResource(file, buffer);
@@ -621,8 +709,9 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
   private async _captureAriaSnapshot(progress: Progress, page: Page, phase: trace.ActionPhase): Promise<void> {
     const snapshot = await ariaSnapshotJSONForFrame(progress, page.mainFrame(), undefined, { mode: 'default', boxes: true }).catch(() => null);
-    if (!snapshot || !this._state?.recording)
+    if (!snapshot || !this._state?.recording) {
       return;
+    }
     const buffer = Buffer.from(JSON.stringify(snapshot), 'utf8');
     const file = `aria/${progress.metadata.id}-${phase}.json`;
     this._state.chunkFiles.add(file);
@@ -631,11 +720,12 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   onBeforeCall(progress: Progress, sdkObject: SdkObject, parentId?: string) {
-    // IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously.
+    /** IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously. */
     const { metadata } = progress;
     const event = createBeforeActionTraceEvent(metadata, parentId ?? this._currentGroupId());
-    if (!event)
+    if (!event) {
       return Promise.resolve();
+    }
     this._temporarilyDisableThrottling(sdkObject.attribution.page);
     this._state?.callsInProgress.add(metadata.id);
     this._appendTraceEvent(event);
@@ -644,38 +734,46 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
   onBeforeInputAction(progress: Progress, sdkObject: SdkObject, point?: types.Point, box?: types.Rect) {
     const { metadata } = progress;
-    // IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously.
-    if (!this._state?.callsInProgress.has(metadata.id))
+    /** IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously. */
+    if (!this._state?.callsInProgress.has(metadata.id)) {
       return Promise.resolve();
+    }
     const event = createInputActionTraceEvent(metadata, point, box);
-    if (!event)
+    if (!event) {
       return Promise.resolve();
+    }
     this._temporarilyDisableThrottling(sdkObject.attribution.page);
     this._appendTraceEvent(event);
     return this._captureSnapshot(progress, sdkObject, 'action');
   }
 
-  onCallLog(sdkObject: SdkObject, metadata: CallMetadata, logName: string, message: string) {
-    if (!this._state?.callsInProgress.has(metadata.id))
+  onCallLog(_sdkObject: SdkObject, metadata: CallMetadata, logName: string, message: string) {
+    if (!this._state?.callsInProgress.has(metadata.id)) {
       return;
-    if (metadata.internal)
+    }
+    if (metadata.internal) {
       return;
-    if (logName !== 'api')
+    }
+    if (logName !== 'api') {
       return;
+    }
     const event = createActionLogTraceEvent(metadata, message);
-    if (event)
+    if (event) {
       this._appendTraceEvent(event);
+    }
   }
 
   onAfterCall(progress: Progress, sdkObject: SdkObject) {
-    // IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously.
+    /** IMPORTANT: no awaits in this method, this._appendTraceEvent must be called synchronously. */
     const { metadata } = progress;
-    if (!this._state?.callsInProgress.has(metadata.id))
+    if (!this._state?.callsInProgress.has(metadata.id)) {
       return Promise.resolve();
+    }
     this._state?.callsInProgress.delete(metadata.id);
     const event = createAfterActionTraceEvent(metadata);
-    if (!event)
+    if (!event) {
       return Promise.resolve();
+    }
     this._temporarilyDisableThrottling(sdkObject.attribution.page);
     this._appendTraceEvent(event);
     return this._captureSnapshot(progress, sdkObject, 'after');
@@ -694,7 +792,8 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     this._pendingHarEntries.delete(entry);
     const event: trace.ResourceSnapshotTraceEvent = { type: 'resource-snapshot', snapshot: entry };
     const visited = visitTraceEvent(event);
-    this._fs.appendFile(this._state!.networkFile, JSON.stringify(visited) + '\n', true /* flush */);
+    /** flush = true */
+    this._fs.appendFile(this._state!.networkFile, JSON.stringify(visited) + '\n', true);
   }
 
   flushHarEntries() {
@@ -705,8 +804,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       harLines.push(JSON.stringify(visited));
     }
     this._pendingHarEntries.clear();
-    if (harLines.length)
-      this._fs.appendFile(this._state!.networkFile, harLines.join('\n') + '\n', true /* flush */);
+    if (harLines.length) {
+      /** flush = true */
+      this._fs.appendFile(this._state!.networkFile, harLines.join('\n') + '\n', true);
+    }
   }
 
   onContentBlob(shortName: string, buffer: Buffer) {
@@ -719,9 +820,11 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   onContentBlobAppend(shortName: string, text: string) {
     const file = `resources/${shortName}`;
     this._state!.crossChunkFiles.add(file);
-    if (!this._allResources.has(file))
+    if (!this._allResources.has(file)) {
       this._allResources.add(file);
-    this._fs.appendFile(path.join(this._state!.tracesDir, file), text, this._state!.options.live /* flush */);
+    }
+    /** flush */
+    this._fs.appendFile(path.join(this._state!.tracesDir, file), text, this._state!.options.live);
     return file;
   }
 
@@ -796,9 +899,12 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   dispose(params: TracingTracingStopChunkParams) {
-    // Avoid protocol calls for the closed context.
-    if (this._started)
-      this.stopChunk(nullProgress, params).then(() => this._stop()).catch(() => {});
+    /** Avoid protocol calls for the closed context. */
+    if (this._started) {
+      this.stopChunk(nullProgress, params)
+        .then(() => this._stop())
+        .catch(() => {});
+    }
     this._started = false;
   }
 
@@ -822,8 +928,9 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   private _temporarilyDisableThrottling(page: Page | undefined) {
-    if (page)
+    if (page) {
       this._pageTracingRecorders.get(page)?.temporarilyDisableThrottling();
+    }
   }
 
   private _startScreencastInPage(page: Page) {
@@ -840,7 +947,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
         timestamp: monotonicTime(),
         frameSwapWallTime: params.frameSwapWallTime,
       };
-      // Make sure to write the screencast frame before adding a reference to it.
+      /** Make sure to write the screencast frame before adding a reference to it. */
       this._state!.chunkFiles.add(file);
       this._appendResource(file, params.buffer);
       this._appendTraceEvent(event);
@@ -850,41 +957,49 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
 
   private _appendTraceEvent(event: trace.TraceEvent) {
     const visited = visitTraceEvent(event);
-    // Do not flush (console) events, they are too noisy, unless we are in ui mode (live).
+    /** Do not flush (console) events, they are too noisy, unless we are in ui mode (live). */
     const flush = this._state!.options.live || (event.type !== 'event' && event.type !== 'console' && event.type !== 'log');
     this._fs.appendFile(this._state!.traceFile, JSON.stringify(visited) + '\n', flush);
   }
 
   private _appendResource(file: string, buffer: Buffer) {
-    if (this._allResources.has(file))
+    if (this._allResources.has(file)) {
       return;
+    }
     this._allResources.add(file);
     const resourcePath = path.join(this._state!.tracesDir, file);
-    this._fs.writeFile(resourcePath, buffer, true /* skipIfExists */);
+    /** skipIfExists = true */
+    this._fs.writeFile(resourcePath, buffer, true);
   }
 }
 
 function visitTraceEvent(object: any): any {
-  if (Array.isArray(object))
+  if (Array.isArray(object)) {
     return object.map(o => visitTraceEvent(o));
-  if (object instanceof Dispatcher)
+  }
+  if (object instanceof Dispatcher) {
     return `<${(object as Dispatcher<any, any, any>)._type}>`;
-  if (object instanceof Buffer)
+  }
+  if (object instanceof Buffer) {
     return `<Buffer>`;
-  if (object instanceof Date)
+  }
+  if (object instanceof Date) {
     return object;
+  }
   if (typeof object === 'object') {
     const result: any = {};
-    for (const key in object)
+    for (const key in object) {
       result[key] = visitTraceEvent(object[key]);
+    }
     return result;
   }
   return object;
 }
 
 function createBeforeActionTraceEvent(metadata: CallMetadata, parentId?: string): trace.BeforeActionTraceEvent | null {
-  if (metadata.internal || metadata.method.startsWith('tracing'))
+  if (metadata.internal || metadata.method.startsWith('tracing')) {
     return null;
+  }
   const event: trace.BeforeActionTraceEvent = {
     type: 'before',
     callId: metadata.id,
@@ -894,14 +1009,20 @@ function createBeforeActionTraceEvent(metadata: CallMetadata, parentId?: string)
     method: metadata.method,
     params: metadata.timeout ? { ...metadata.params, timeout: metadata.timeout } : metadata.params,
   };
-  if (parentId)
+  if (parentId) {
     event.parentId = parentId;
+  }
   return event;
 }
 
-function createInputActionTraceEvent(metadata: CallMetadata, point: types.Point | undefined, box: types.Rect | undefined): trace.InputActionTraceEvent | null {
-  if (metadata.internal || metadata.method.startsWith('tracing'))
+function createInputActionTraceEvent(
+  metadata: CallMetadata,
+  point: types.Point | undefined,
+  box: types.Rect | undefined
+): trace.InputActionTraceEvent | null {
+  if (metadata.internal || metadata.method.startsWith('tracing')) {
     return null;
+  }
   return {
     type: 'input',
     callId: metadata.id,
@@ -911,8 +1032,9 @@ function createInputActionTraceEvent(metadata: CallMetadata, point: types.Point 
 }
 
 function createActionLogTraceEvent(metadata: CallMetadata, message: string): trace.LogTraceEvent | null {
-  if (metadata.internal || metadata.method.startsWith('tracing'))
+  if (metadata.internal || metadata.method.startsWith('tracing')) {
     return null;
+  }
   return {
     type: 'log',
     callId: metadata.id,
@@ -922,8 +1044,9 @@ function createActionLogTraceEvent(metadata: CallMetadata, message: string): tra
 }
 
 function createAfterActionTraceEvent(metadata: CallMetadata): trace.AfterActionTraceEvent | null {
-  if (metadata.internal || metadata.method.startsWith('tracing'))
+  if (metadata.internal || metadata.method.startsWith('tracing')) {
     return null;
+  }
   return {
     type: 'after',
     callId: metadata.id,
@@ -933,11 +1056,13 @@ function createAfterActionTraceEvent(metadata: CallMetadata): trace.AfterActionT
   };
 }
 
-// Flashwright: calls that navigate or close the page, which wait for the snapshots before them (see _captureSnapshot).
+/** Flashwright: calls that navigate or close the page, which wait for the snapshots before them (see _captureSnapshot). */
 const kWaitForSnapshotsMethods = new Set(['goto', 'reload', 'goBack', 'goForward', 'setContent', 'close', 'waitForNavigation', 'waitForURL']);
-// The time a call waits for its tracing before and after it, see DispatcherConnection.dispatch.
-// Calls that run page scripts, which wait for the snapshot after them: it answers after the console
-// messages and other events the scripts caused, which then come before what the test does next.
+/**
+ * The time a call waits for its tracing before and after it, see DispatcherConnection.dispatch.
+ * Calls that run page scripts, which wait for the snapshot after them: it answers after the console
+ * messages and other events the scripts caused, which then come before what the test does next.
+ */
 const kEvaluateMethods = new Set(['evaluateExpression', 'evaluateExpressionHandle', 'evalOnSelector', 'evalOnSelectorAll']);
 const kFlushTimeout = 3000;
 const kMaxPendingSnapshots = 20;
@@ -963,9 +1088,10 @@ class ScreencastTracingRecorder {
           return;
         }
 
-        // We are throttling, but frames are coming => there is another client.
-        if (this._pendingAck)
+        /** We are throttling, but frames are coming => there is another client. */
+        if (this._pendingAck) {
           return;
+        }
 
         onFrame(frame);
         this._pendingAck = new ManualPromise<void>();

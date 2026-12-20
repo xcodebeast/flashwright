@@ -32,32 +32,39 @@ export async function mergeReports(reportDir: string | undefined, opts: { [key: 
   const config = configFile ? await configLoader.loadConfigFromFile(configFile) : await configLoader.loadEmptyConfigForMergeReports();
 
   const dir = path.resolve(process.cwd(), reportDir || '');
-  const dirStat = await fs.promises.stat(dir).catch(e => null);
-  if (!dirStat)
+  const dirStat = await fs.promises.stat(dir).catch(_e => null);
+  if (!dirStat) {
     throw new Error('Directory does not exist: ' + dir);
-  if (!dirStat.isDirectory())
+  }
+  if (!dirStat.isDirectory()) {
     throw new Error(`"${dir}" is not a directory`);
+  }
   let reporterDescriptions: ReporterDescription[] | undefined = resolveReporterOption(opts.reporter);
-  if (!reporterDescriptions && configFile)
+  if (!reporterDescriptions && configFile) {
     reporterDescriptions = config.config.reporter;
-  if (!reporterDescriptions)
+  }
+  if (!reporterDescriptions) {
     reporterDescriptions = [[commonConfig.defaultReporter]];
+  }
   const rootDirOverride = configFile ? config.config.rootDir : undefined;
   const result = await merge.createMergedReport(config, dir, reporterDescriptions!, rootDirOverride);
   gracefullyProcessExitDoNotHang(result === 'failed' ? 1 : 0);
 }
 
 function resolveReporterOption(reporter?: string): ReporterDescription[] | undefined {
-  if (!reporter || !reporter.length)
+  if (!reporter || !reporter.length) {
     return undefined;
+  }
   return reporter.split(',').map((r: string) => [resolveReporter(r)]);
 }
 
 function resolveReporter(id: string) {
-  if (builtInReporters.includes(id as any))
+  if (builtInReporters.includes(id as any)) {
     return id;
+  }
   const localPath = path.resolve(process.cwd(), id);
-  if (fs.existsSync(localPath))
+  if (fs.existsSync(localPath)) {
     return localPath;
+  }
   return require.resolve(id, { paths: [process.cwd()] });
 }

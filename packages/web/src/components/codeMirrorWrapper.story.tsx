@@ -19,18 +19,23 @@ import type { SourceHighlight, SourceProps } from './codeMirrorWrapper';
 import { CodeMirrorWrapper } from './codeMirrorWrapper';
 
 type StoryProps = {
-  text?: string,
-  highlighter?: SourceProps['highlighter'],
-  highlight?: SourceHighlight[],
+  text?: string;
+  highlighter?: SourceProps['highlighter'];
+  highlight?: SourceHighlight[];
 };
 
-export const Default = ({ text, highlighter, highlight }: StoryProps) =>
-  <CodeMirrorWrapper text={text ?? ''} highlighter={highlighter} highlight={highlight} />;
+export const Default = ({ text, highlighter, highlight }: StoryProps) => (
+  <CodeMirrorWrapper text={text ?? ''} highlighter={highlighter} highlight={highlight} />
+);
 
 export const Editable = ({ readOnly }: { readOnly?: boolean }) => {
   const [value, setValue] = React.useState('');
-  return <>
-    <CodeMirrorWrapper text='initial' readOnly={readOnly} onChange={setValue} />
-    <form hidden><input data-testid='value' readOnly value={value} /></form>
-  </>;
+  return (
+    <>
+      <CodeMirrorWrapper text='initial' readOnly={readOnly} onChange={setValue} />
+      <form hidden>
+        <input data-testid='value' readOnly value={value} />
+      </form>
+    </>
+  );
 };

@@ -31,8 +31,9 @@ export class SnapshotServer {
 
   serveSnapshot(callId: string, searchParams: URLSearchParams, snapshotUrl: string): Response {
     const snapshot = this._snapshot(callId, searchParams);
-    if (!snapshot)
+    if (!snapshot) {
       return new Response(null, { status: 404 });
+    }
 
     const renderedSnapshot = snapshot.render();
     this._snapshotIds.set(snapshotUrl, snapshot);
@@ -40,7 +41,7 @@ export class SnapshotServer {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        // Only allow our own bootstrap script.
+        /** Only allow our own bootstrap script. */
         'Content-Security-Policy': `script-src 'nonce-${renderedSnapshot.scriptNonce}'; object-src 'none'`,
       },
     });
@@ -49,21 +50,26 @@ export class SnapshotServer {
   async serveClosestScreenshot(callId: string, searchParams: URLSearchParams): Promise<Response> {
     const snapshot = this._snapshot(callId, searchParams);
     const file = snapshot?.closestScreenshot();
-    if (!file)
+    if (!file) {
       return new Response(null, { status: 404 });
+    }
     return new Response(await this._resourceLoader(file));
   }
 
   serveSnapshotInfo(callId: string, searchParams: URLSearchParams): Response {
     const snapshot = this._snapshot(callId, searchParams);
-    return this._respondWithJson(snapshot ? {
-      viewport: snapshot.viewport(),
-      url: snapshot.snapshot().frameUrl,
-      timestamp: snapshot.snapshot().timestamp,
-      wallTime: snapshot.snapshot().wallTime,
-    } : {
-      error: 'No snapshot found'
-    });
+    return this._respondWithJson(
+      snapshot
+        ? {
+            viewport: snapshot.viewport(),
+            url: snapshot.snapshot().frameUrl,
+            timestamp: snapshot.snapshot().timestamp,
+            wallTime: snapshot.snapshot().wallTime,
+          }
+        : {
+            error: 'No snapshot found',
+          }
+    );
   }
 
   private _snapshot(callId: string, params: URLSearchParams) {
@@ -75,8 +81,8 @@ export class SnapshotServer {
       status: 200,
       headers: {
         'Cache-Control': 'public, max-age=31536000',
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
   }
 
@@ -85,35 +91,41 @@ export class SnapshotServer {
     const snapshot = this._snapshotIds.get(snapshotUrl)!;
     for (const requestUrl of requestUrlAlternatives) {
       resource = snapshot?.resourceByUrl(removeHash(requestUrl), method);
-      if (resource)
+      if (resource) {
         break;
+      }
     }
-    if (!resource)
+    if (!resource) {
       return new Response(null, { status: 404 });
+    }
 
     const file = resource.response.content._file;
-    const content = file ? await this._resourceLoader(file) || new Blob([]) : new Blob([]);
+    const content = file ? (await this._resourceLoader(file)) || new Blob([]) : new Blob([]);
 
     let contentType = resource.response.content.mimeType;
     const isTextEncoding = /^text\/|^application\/(javascript|json)/.test(contentType);
-    if (isTextEncoding && !contentType.includes('charset'))
+    if (isTextEncoding && !contentType.includes('charset')) {
       contentType = `${contentType}; charset=utf-8`;
+    }
 
     const headers = new Headers();
-    // "x-unknown" in the har means "no content type".
-    if (contentType !== 'x-unknown')
+    /** "x-unknown" in the har means "no content type". */
+    if (contentType !== 'x-unknown') {
       headers.set('Content-Type', contentType);
-    for (const { name, value } of resource.response.headers)
+    }
+    for (const { name, value } of resource.response.headers) {
       headers.set(name, value);
+    }
     headers.delete('Content-Encoding');
     headers.delete('Access-Control-Allow-Origin');
     headers.set('Access-Control-Allow-Origin', '*');
     headers.delete('Content-Length');
     headers.set('Content-Length', String(content.size));
-    if (this._snapshotStorage.hasResourceOverride(resource.request.url))
+    if (this._snapshotStorage.hasResourceOverride(resource.request.url)) {
       headers.set('Cache-Control', 'no-store, no-cache, max-age=0');
-    else
+    } else {
       headers.set('Cache-Control', 'public, max-age=31536000');
+    }
     const { status } = resource.response;
     const isNullBodyStatus = status === 101 || status === 204 || status === 205 || status === 304;
     return new Response(isNullBodyStatus ? null : content, {
@@ -129,7 +141,7 @@ function removeHash(url: string) {
     const u = new URL(url);
     u.hash = '';
     return u.toString();
-  } catch (e) {
+  } catch {
     return url;
   }
 }

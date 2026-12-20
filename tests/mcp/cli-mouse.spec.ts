@@ -38,7 +38,7 @@ test('mousedown mouseup', async ({ cli, server }) => {
 test('mousewheel', async ({ cli, server }) => {
   server.setContent('/', eventsPage, 'text/html');
   await cli('open', server.PREFIX);
-  // click to focus
+  /** click to focus */
   await cli('mousemove', '50', '50');
   await cli('mousedown');
   await cli('mouseup');

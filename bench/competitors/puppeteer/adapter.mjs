@@ -1,6 +1,8 @@
-// Puppeteer + Jest (jest-puppeteer) port of the scenarios. Actions use Puppeteer's Locator API,
-// which waits for elements to be visible, enabled and stable; assertions wait with
-// page.waitForSelector / page.waitForFunction, the way Puppeteer documents waiting.
+/**
+ * Puppeteer + Jest (jest-puppeteer) port of the scenarios. Actions use Puppeteer's Locator API,
+ * which waits for elements to be visible, enabled and stable; assertions wait with
+ * page.waitForSelector / page.waitForFunction, the way Puppeteer documents waiting.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const json = JSON.stringify;
@@ -8,7 +10,7 @@ const json = JSON.stringify;
 function emitTest(scenario) {
   let hovered;
   const css = name => json(selectors[name] ?? selectors[parseTarget(name).kind]);
-  // Locators for actions: CSS for plain targets, an XPath that matches the todo's exact title otherwise.
+  /** Locators for actions: CSS for plain targets, an XPath that matches the todo's exact title otherwise. */
   const locator = name => {
     const { kind, text } = parseTarget(name);
     if (kind === 'toggle' && text !== undefined)
@@ -23,7 +25,7 @@ function emitTest(scenario) {
     const { kind, text } = typeof name === 'string' ? parseTarget(name) : {};
     switch (action) {
       case 'add': return `await page.locator(${json(selectors.new)}).fill(${json(name)});\n    await page.keyboard.press('Enter');`;
-      // fill('') leaves React's state unchanged, so an empty value is selected and deleted instead.
+      /** fill('') leaves React's state unchanged, so an empty value is selected and deleted instead. */
       case 'fill': return value === ''
         ? `await ${locator(name)}.click({ count: 3 });\n    await page.keyboard.press('Backspace');`
         : `await ${locator(name)}.fill(${json(value)});`;
@@ -60,7 +62,7 @@ function emitTest(scenario) {
 
 const indent = text => text.replace(/^(?=.)/gm, '  ');
 
-// One spec file for the scenarios that share a file, in scenario order, each under its describe.
+/** One spec file for the scenarios that share a file, in scenario order, each under its describe. */
 function emitFile(file, group) {
   const depth = file.split('/').length - 1;
   const helpers = depth ? '../'.repeat(depth) + 'helpers' : './helpers';
@@ -72,8 +74,10 @@ function emitFile(file, group) {
     else
       blocks.push({ describe: scenario.describe, tests: [emitTest(scenario)] });
   }
-  // jest-puppeteer opens a new incognito context and page for each test file; files with several
-  // tests reset them before each test, as jest-puppeteer documents, so no test sees another's todos.
+  /**
+   * jest-puppeteer opens a new incognito context and page for each test file; files with several
+   * tests reset them before each test, as jest-puppeteer documents, so no test sees another's todos.
+   */
   const reset = group.length > 1 ? '  await jestPuppeteer.resetBrowser();\n' : '';
   return `const { timeout, itemOf, todoOf, toggleOf, deleteOf, expectText, expectValue, expectChecked, expectFocused, expectCount, expectTexts, expectUrlEnding } = require(${json(helpers)});
 

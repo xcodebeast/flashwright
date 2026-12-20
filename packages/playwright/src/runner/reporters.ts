@@ -40,29 +40,37 @@ import type { CommonReporterOptions, Screen } from '../reporters/base';
 import type { ReporterV2 } from '../reporters/reporterV2';
 import type { TestRunOptions } from './tasks';
 
-export async function createReporters(config: FullConfigInternal, mode: 'list' | 'test' | 'merge', descriptions?: ReporterDescription[], runOptions?: TestRunOptions): Promise<ReporterV2[]> {
-  const defaultReporters: { [key in commonConfig.BuiltInReporter]: new(arg: any) => ReporterV2 } = {
-    'agent': mode === 'list' ? ListModeReporter : AgentReporter,
-    'blob': BlobReporter,
-    'perfetto': PerfettoReporter,
-    'dot': mode === 'list' ? ListModeReporter : DotReporter,
-    'line': mode === 'list' ? ListModeReporter : LineReporter,
-    'list': mode === 'list' ? ListModeReporter : ListReporter,
-    'github': GitHubReporter,
-    'json': JSONReporter,
-    'junit': JUnitReporter,
-    'null': EmptyReporter,
-    'html': HtmlReporter,
-    'coverage': CoverageReporter,
+export async function createReporters(
+  config: FullConfigInternal,
+  mode: 'list' | 'test' | 'merge',
+  descriptions?: ReporterDescription[],
+  runOptions?: TestRunOptions
+): Promise<ReporterV2[]> {
+  const defaultReporters: { [key in commonConfig.BuiltInReporter]: new (arg: any) => ReporterV2 } = {
+    agent: mode === 'list' ? ListModeReporter : AgentReporter,
+    blob: BlobReporter,
+    perfetto: PerfettoReporter,
+    dot: mode === 'list' ? ListModeReporter : DotReporter,
+    line: mode === 'list' ? ListModeReporter : LineReporter,
+    list: mode === 'list' ? ListModeReporter : ListReporter,
+    github: GitHubReporter,
+    json: JSONReporter,
+    junit: JUnitReporter,
+    null: EmptyReporter,
+    html: HtmlReporter,
+    coverage: CoverageReporter,
   };
   const reporters: ReporterV2[] = [];
   const agentMode = mode === 'test' && config.config.agentMode;
   if (!descriptions) {
     descriptions = config.config.reporter;
-    // Flashwright: agent mode swaps the terminal reporters for the agent one, unless the command
-    // line asked for a reporter.
-    if (agentMode && !config.configCLIOverrides.reporter)
+    /**
+     * Flashwright: agent mode swaps the terminal reporters for the agent one, unless the command
+     * line asked for a reporter.
+     */
+    if (agentMode && !config.configCLIOverrides.reporter) {
       descriptions = forAgents(descriptions);
+    }
   }
   const reportOptions = reporterCommandOptions(config, mode, runOptions);
   for (const r of descriptions) {
@@ -85,14 +93,17 @@ export async function createReporters(config: FullConfigInternal, mode: 'list' |
     }
   }
 
-  const someReporterPrintsToStdio = reporters.some(r => r.printsToStdio ? r.printsToStdio() : true);
+  const someReporterPrintsToStdio = reporters.some(r => (r.printsToStdio ? r.printsToStdio() : true));
   if (reporters.length && !someReporterPrintsToStdio) {
-    // Add a line/dot/list-mode reporter for convenience.
-    // Important to put it first, just in case some other reporter stalls onEnd.
-    if (mode === 'list')
+    /**
+     * Add a line/dot/list-mode reporter for convenience.
+     * Important to put it first, just in case some other reporter stalls onEnd.
+     */
+    if (mode === 'list') {
       reporters.unshift(new ListModeReporter());
-    else if (mode !== 'merge')
+    } else if (mode !== 'merge') {
       reporters.unshift(agentMode ? new AgentReporter(reportOptions) : !process.env.CI ? new LineReporter() : new DotReporter());
+    }
   }
   return reporters;
 }
@@ -102,10 +113,11 @@ const kTerminalReporters = new Set(['list', 'line', 'dot']);
 function forAgents(descriptions: ReporterDescription[]): ReporterDescription[] {
   const result: ReporterDescription[] = [];
   for (const description of descriptions) {
-    if (!kTerminalReporters.has(description[0]))
+    if (!kTerminalReporters.has(description[0])) {
       result.push(description);
-    else if (!result.some(d => d[0] === 'agent'))
+    } else if (!result.some(d => d[0] === 'agent')) {
       result.push(['agent']);
+    }
   }
   return result;
 }
@@ -136,25 +148,34 @@ function reporterCommandOptions(config: FullConfigInternal, mode: 'list' | 'test
 
 function computeCommandHash(config: FullConfigInternal, runOptions?: TestRunOptions) {
   const parts = [];
-  // Include project names for readability.
-  if (runOptions?.projectFilter)
+  /** Include project names for readability. */
+  if (runOptions?.projectFilter) {
     parts.push(...runOptions.projectFilter);
+  }
   const command = {} as any;
-  if (runOptions?.locations?.length)
+  if (runOptions?.locations?.length) {
     command.locations = runOptions.locations;
-  if (runOptions?.grep)
+  }
+  if (runOptions?.grep) {
     command.grep = runOptions.grep;
-  if (runOptions?.grepInvert)
+  }
+  if (runOptions?.grepInvert) {
     command.grepInvert = runOptions.grepInvert;
-  if (runOptions?.onlyChanged)
+  }
+  if (runOptions?.onlyChanged) {
     command.onlyChanged = runOptions.onlyChanged;
-  if (config.config.tags.length)
+  }
+  if (config.config.tags.length) {
     command.tags = config.config.tags.join(' ');
-  if (runOptions?.testList)
+  }
+  if (runOptions?.testList) {
     command.testList = calculateSha1(fs.readFileSync(runOptions.testList));
-  if (runOptions?.testListInvert)
+  }
+  if (runOptions?.testListInvert) {
     command.testListInvert = calculateSha1(fs.readFileSync(runOptions.testListInvert));
-  if (Object.keys(command).length)
+  }
+  if (Object.keys(command).length) {
     parts.push(calculateSha1(JSON.stringify(command)).substring(0, 7));
+  }
   return parts.join('-');
 }

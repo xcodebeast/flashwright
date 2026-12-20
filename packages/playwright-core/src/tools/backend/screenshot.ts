@@ -27,20 +27,42 @@ import type * as playwright from '../../..';
 type ImageFormat = 'png' | 'jpeg' | 'webp';
 
 const screenshotSchema = optionalElementSchema.extend({
-  type: z.enum(['png', 'jpeg', 'webp']).optional().describe('Image format for the screenshot. If unset, inferred from the filename extension, otherwise png.'),
-  filename: z.string().optional().describe('File name to save the screenshot to. Relative file names are resolved against the workspace root. If not specified, the screenshot is saved into the output directory as `page-{timestamp}.{png|jpeg|webp}`.'),
-  fullPage: z.boolean().optional().describe('When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport. Cannot be used with element screenshots.'),
-  scale: z.enum(['css', 'device']).default('css').describe('Image resolution scale. "css" produces a screenshot sized in CSS pixels (smaller, consistent across devices). "device" produces a high-resolution screenshot using device pixels (larger, accounts for the device pixel ratio). Default is css.'),
+  type: z
+    .enum(['png', 'jpeg', 'webp'])
+    .optional()
+    .describe('Image format for the screenshot. If unset, inferred from the filename extension, otherwise png.'),
+  filename: z
+    .string()
+    .optional()
+    .describe(
+      'File name to save the screenshot to. Relative file names are resolved against the workspace root. If not specified, the screenshot is saved into the output directory as `page-{timestamp}.{png|jpeg|webp}`.'
+    ),
+  fullPage: z
+    .boolean()
+    .optional()
+    .describe(
+      'When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport. Cannot be used with element screenshots.'
+    ),
+  scale: z
+    .enum(['css', 'device'])
+    .default('css')
+    .describe(
+      'Image resolution scale. "css" produces a screenshot sized in CSS pixels (smaller, consistent across devices). "device" produces a high-resolution screenshot using device pixels (larger, accounts for the device pixel ratio). Default is css.'
+    ),
 });
 
 function inferTypeFromFilename(filename: string | undefined): ImageFormat | undefined {
-  if (!filename)
+  if (!filename) {
     return undefined;
+  }
   switch (path.extname(filename).toLowerCase()) {
-    case '.png': return 'png';
+    case '.png':
+      return 'png';
     case '.jpg':
-    case '.jpeg': return 'jpeg';
-    case '.webp': return 'webp';
+    case '.jpeg':
+      return 'jpeg';
+    case '.webp':
+      return 'webp';
   }
   return undefined;
 }
@@ -56,8 +78,9 @@ const screenshot = defineTabTool({
   },
 
   handle: async (tab, params, response) => {
-    if (params.fullPage && params.target)
+    if (params.fullPage && params.target) {
       throw new Error('fullPage cannot be used with element screenshots.');
+    }
 
     const fileType: ImageFormat = params.type ?? inferTypeFromFilename(params.filename) ?? 'png';
     const options: playwright.PageScreenshotOptions = {
@@ -65,27 +88,30 @@ const screenshot = defineTabTool({
       quality: fileType === 'jpeg' ? 90 : undefined,
       scale: params.scale,
       ...tab.actionTimeoutOptions,
-      ...(params.fullPage !== undefined && { fullPage: params.fullPage })
+      ...(params.fullPage !== undefined && { fullPage: params.fullPage }),
     };
 
-    const screenshotTargetLabel = params.target ? params.element || 'element' : (params.fullPage ? 'full page' : 'viewport');
+    const screenshotTargetLabel = params.target ? params.element || 'element' : params.fullPage ? 'full page' : 'viewport';
     const target = params.target ? await tab.targetLocator({ element: params.element, target: params.target }) : null;
     const data = target ? await target.locator.screenshot(options) : await tab.page.screenshot(options);
 
-    const resolvedFile = await response.resolveClientOutputFile({ prefix: target ? 'element' : 'page', ext: fileType, suggestedFilename: params.filename }, `Screenshot of ${screenshotTargetLabel}`);
+    const resolvedFile = await response.resolveClientOutputFile(
+      { prefix: target ? 'element' : 'page', ext: fileType, suggestedFilename: params.filename },
+      `Screenshot of ${screenshotTargetLabel}`
+    );
 
     response.addCode(`// Screenshot ${screenshotTargetLabel} and save it as ${resolvedFile.relativeName}`);
-    if (target)
+    if (target) {
       response.addCode(`await page.${target.resolved}.screenshot(${formatObject({ ...options, path: resolvedFile.relativeName })});`);
-    else
+    } else {
       response.addCode(`await page.screenshot(${formatObject({ ...options, path: resolvedFile.relativeName })});`);
+    }
 
     await response.addFileResult(resolvedFile, data);
-    if (!params.filename)
+    if (!params.filename) {
       await response.registerImageResult(data, fileType);
-  }
+    }
+  },
 });
 
-export default [
-  screenshot,
-];
+export default [screenshot];

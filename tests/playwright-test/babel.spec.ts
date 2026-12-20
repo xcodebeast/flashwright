@@ -30,18 +30,21 @@ test('should succeed', async ({ runInlineTest }) => {
       test('succeeds', () => {
         expect(new Foo().value()).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(0);
 });
 
-test('should support declare class fields', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38586' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'one-success.spec.ts': `
+test(
+  'should support declare class fields',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38586' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'one-success.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       class Base {
@@ -61,12 +64,13 @@ test('should support declare class fields', {
         expect(d.p1).toBe(undefined);
         expect(d.p2).toBe('value2');
       })
-    `
-  });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  expect(result.failed).toBe(0);
-});
+    `,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    expect(result.failed).toBe(0);
+  }
+);
 
 test('should treat enums equally', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -156,7 +160,7 @@ test('should not read browserslist file', async ({ runInlineTest }) => {
     'one-success.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('succeeds', () => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -181,37 +185,41 @@ test('should not transform external', async ({ runInlineTest }) => {
       test('succeeds', () => {
         expect(MyEnum.Value).toBe('value');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toMatch(/(SyntaxError: Unexpected token ':')|(SyntaxError: TypeScript enum is not supported)/);
 });
 
 for (const type of ['module', undefined]) {
-  test(`should support import assertions with type=${type} in the package.json`, {
-    annotation: {
-      type: 'issue',
-      description: 'https://github.com/microsoft/playwright/issues/32659'
-    }
-  }, async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'playwright.config.ts': `
+  test(
+    `should support import assertions with type=${type} in the package.json`,
+    {
+      annotation: {
+        type: 'issue',
+        description: 'https://github.com/microsoft/playwright/issues/32659',
+      },
+    },
+    async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
       import packageJSON from './package.json' assert { type: 'json' };
       console.log('imported value: ' + packageJSON.foo);
       export default { };
     `,
-      'package.json': JSON.stringify({ foo: 'bar', type }),
-      'a.test.ts': `
+        'package.json': JSON.stringify({ foo: 'bar', type }),
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('check project name', ({}, testInfo) => {
         expect(1).toBe(1);
       });
-    `
-    });
+    `,
+      });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.passed).toBe(1);
-    expect(result.stdout).toContain('imported value: bar');
-  });
+      expect(result.exitCode).toBe(0);
+      expect(result.passed).toBe(1);
+      expect(result.stdout).toContain('imported value: bar');
+    }
+  );
 }

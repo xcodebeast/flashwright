@@ -15,72 +15,84 @@
  */
 
 export type WebSocketMessage = string | ArrayBuffer | Blob | ArrayBufferView<ArrayBuffer>;
-export type WSData = { data: string, isBase64: boolean };
+export type WSData = { data: string; isBase64: boolean };
 
-export type OnCreatePayload = { type: 'onCreate', id: string, url: string, protocols: string[] };
-export type OnMessageFromPagePayload = { type: 'onMessageFromPage', id: string, data: WSData };
-export type OnClosePagePayload = { type: 'onClosePage', id: string, code: number | undefined, reason: string | undefined, wasClean: boolean };
-export type OnMessageFromServerPayload = { type: 'onMessageFromServer', id: string, data: WSData };
-export type OnCloseServerPayload = { type: 'onCloseServer', id: string, code: number | undefined, reason: string | undefined, wasClean: boolean };
+export type OnCreatePayload = { type: 'onCreate'; id: string; url: string; protocols: string[] };
+export type OnMessageFromPagePayload = { type: 'onMessageFromPage'; id: string; data: WSData };
+export type OnClosePagePayload = { type: 'onClosePage'; id: string; code: number | undefined; reason: string | undefined; wasClean: boolean };
+export type OnMessageFromServerPayload = { type: 'onMessageFromServer'; id: string; data: WSData };
+export type OnCloseServerPayload = { type: 'onCloseServer'; id: string; code: number | undefined; reason: string | undefined; wasClean: boolean };
 export type BindingPayload = OnCreatePayload | OnMessageFromPagePayload | OnMessageFromServerPayload | OnClosePagePayload | OnCloseServerPayload;
 
-export type ConnectRequest = { type: 'connect', id: string };
-export type PassthroughRequest = { type: 'passthrough', id: string };
-export type EnsureOpenedRequest = { type: 'ensureOpened', id: string };
-export type SendToPageRequest = { type: 'sendToPage', id: string, data: WSData };
-export type SendToServerRequest = { type: 'sendToServer', id: string, data: WSData };
-export type ClosePageRequest = { type: 'closePage', id: string, code: number | undefined, reason: string | undefined, wasClean: boolean };
-export type CloseServerRequest = { type: 'closeServer', id: string, code: number | undefined, reason: string | undefined, wasClean: boolean };
-export type APIRequest = ConnectRequest | PassthroughRequest | EnsureOpenedRequest | SendToPageRequest | SendToServerRequest | ClosePageRequest | CloseServerRequest;
+export type ConnectRequest = { type: 'connect'; id: string };
+export type PassthroughRequest = { type: 'passthrough'; id: string };
+export type EnsureOpenedRequest = { type: 'ensureOpened'; id: string };
+export type SendToPageRequest = { type: 'sendToPage'; id: string; data: WSData };
+export type SendToServerRequest = { type: 'sendToServer'; id: string; data: WSData };
+export type ClosePageRequest = { type: 'closePage'; id: string; code: number | undefined; reason: string | undefined; wasClean: boolean };
+export type CloseServerRequest = { type: 'closeServer'; id: string; code: number | undefined; reason: string | undefined; wasClean: boolean };
+export type APIRequest =
+  ConnectRequest | PassthroughRequest | EnsureOpenedRequest | SendToPageRequest | SendToServerRequest | ClosePageRequest | CloseServerRequest;
 
 type GlobalThis = typeof globalThis;
 
 // eslint-disable-next-line no-shadow-restricted-names -- the injected function receives the page global to patch.
 export function inject(globalThis: GlobalThis) {
-  if ((globalThis as any).__pwWebSocketDispatch)
+  if ((globalThis as any).__pwWebSocketDispatch) {
     return;
+  }
 
   function generateId() {
     const bytes = new Uint8Array(32);
     globalThis.crypto.getRandomValues(bytes);
     const hex = '0123456789abcdef';
-    return [...bytes].map(value => {
-      const high = Math.floor(value / 16);
-      const low = value % 16;
-      return hex[high] + hex[low];
-    }).join('');
+    return [...bytes]
+      .map(value => {
+        const high = Math.floor(value / 16);
+        const low = value % 16;
+        return hex[high] + hex[low];
+      })
+      .join('');
   }
 
   function bufferToData(b: Uint8Array): WSData {
     let s = '';
-    for (let i = 0; i < b.length; i++)
+    for (let i = 0; i < b.length; i++) {
       s += String.fromCharCode(b[i]);
+    }
     return { data: globalThis.btoa(s), isBase64: true };
   }
 
   function stringToBuffer(s: string): ArrayBuffer {
     s = globalThis.atob(s);
     const b = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++)
+    for (let i = 0; i < s.length; i++) {
       b[i] = s.charCodeAt(i);
+    }
     return b.buffer;
   }
 
-  // Note: this function tries to be synchronous when it can to preserve the ability to send
-  // multiple messages synchronously in the same order and then synchronously close.
+  /**
+   * Note: this function tries to be synchronous when it can to preserve the ability to send
+   * multiple messages synchronously in the same order and then synchronously close.
+   */
   function messageToData(message: WebSocketMessage, cb: (data: WSData) => any) {
-    if (message instanceof globalThis.Blob)
+    if (message instanceof globalThis.Blob) {
       return message.arrayBuffer().then(buffer => cb(bufferToData(new Uint8Array(buffer))));
-    if (typeof message === 'string')
+    }
+    if (typeof message === 'string') {
       return cb({ data: message, isBase64: false });
-    if (ArrayBuffer.isView(message))
+    }
+    if (ArrayBuffer.isView(message)) {
       return cb(bufferToData(new Uint8Array(message.buffer, message.byteOffset, message.byteLength)));
+    }
     return cb(bufferToData(new Uint8Array(message)));
   }
 
   function dataToMessage(data: WSData, binaryType: 'blob' | 'arraybuffer'): WebSocketMessage {
-    if (!data.isBase64)
+    if (!data.isBase64) {
       return data.data;
+    }
     const buffer = stringToBuffer(data.data);
     return binaryType === 'arraybuffer' ? buffer : new Blob([buffer]);
   }
@@ -90,34 +102,50 @@ export function inject(globalThis: GlobalThis) {
   const idToWebSocket = new Map<string, WebSocketMock>();
   (globalThis as any).__pwWebSocketDispatch = (request: APIRequest) => {
     const ws = idToWebSocket.get(request.id);
-    if (!ws)
+    if (!ws) {
       return;
-    if (request.type === 'connect')
+    }
+    if (request.type === 'connect') {
       ws._apiConnect();
-    if (request.type === 'passthrough')
+    }
+    if (request.type === 'passthrough') {
       ws._apiPassThrough();
-    if (request.type === 'ensureOpened')
+    }
+    if (request.type === 'ensureOpened') {
       ws._apiEnsureOpened();
-    if (request.type === 'sendToPage')
+    }
+    if (request.type === 'sendToPage') {
       ws._apiSendToPage(dataToMessage(request.data, ws.binaryType));
-    if (request.type === 'closePage')
+    }
+    if (request.type === 'closePage') {
       ws._apiClosePage(request.code, request.reason, request.wasClean);
-    if (request.type === 'sendToServer')
+    }
+    if (request.type === 'sendToServer') {
       ws._apiSendToServer(dataToMessage(request.data, ws.binaryType));
-    if (request.type === 'closeServer')
+    }
+    if (request.type === 'closeServer') {
       ws._apiCloseServer(request.code, request.reason, request.wasClean);
+    }
   };
 
   class WebSocketMock extends EventTarget {
-    static readonly CONNECTING: 0 = 0; // WebSocket.CONNECTING
-    static readonly OPEN: 1 = 1; // WebSocket.OPEN
-    static readonly CLOSING: 2 = 2; // WebSocket.CLOSING
-    static readonly CLOSED: 3 = 3; // WebSocket.CLOSED
+    /** WebSocket.CONNECTING */
+    static readonly CONNECTING: 0 = 0;
+    /** WebSocket.OPEN */
+    static readonly OPEN: 1 = 1;
+    /** WebSocket.CLOSING */
+    static readonly CLOSING: 2 = 2;
+    /** WebSocket.CLOSED */
+    static readonly CLOSED: 3 = 3;
 
-    CONNECTING: 0 = 0; // WebSocket.CONNECTING
-    OPEN: 1 = 1; // WebSocket.OPEN
-    CLOSING: 2 = 2; // WebSocket.CLOSING
-    CLOSED: 3 = 3; // WebSocket.CLOSED
+    /** WebSocket.CONNECTING */
+    CONNECTING: 0 = 0;
+    /** WebSocket.OPEN */
+    OPEN: 1 = 1;
+    /** WebSocket.CLOSING */
+    CLOSING: 2 = 2;
+    /** WebSocket.CLOSED */
+    CLOSED: 3 = 3;
 
     private _oncloseListener: WebSocket['onclose'] = null;
     private _onerrorListener: WebSocket['onerror'] = null;
@@ -141,18 +169,18 @@ export function inject(globalThis: GlobalThis) {
     constructor(url: string | URL, protocols?: string | string[]) {
       super();
 
-      // https://github.com/whatwg/websockets/issues/20
+      /** https://github.com/whatwg/websockets/issues/20 */
       this.url = new URL(url, globalThis.window.document.baseURI).href.replace(/^http/, 'ws');
       this._origin = URL.parse(this.url)?.origin ?? '';
       this._protocols = protocols;
 
       this._id = generateId();
       idToWebSocket.set(this._id, this);
-      const protocolsList = Array.isArray(protocols) ? [...protocols] : (protocols ? [protocols] : []);
+      const protocolsList = Array.isArray(protocols) ? [...protocols] : protocols ? [protocols] : [];
       binding({ type: 'onCreate', id: this._id, url: this.url, protocols: protocolsList });
     }
 
-    // --- native WebSocket implementation ---
+    /** --- native WebSocket implementation --- */
 
     get binaryType() {
       return this._binaryType;
@@ -160,8 +188,9 @@ export function inject(globalThis: GlobalThis) {
 
     set binaryType(type) {
       this._binaryType = type;
-      if (this._ws)
+      if (this._ws) {
         this._ws.binaryType = type;
+      }
     }
 
     get onclose() {
@@ -169,11 +198,13 @@ export function inject(globalThis: GlobalThis) {
     }
 
     set onclose(listener) {
-      if (this._oncloseListener)
+      if (this._oncloseListener) {
         this.removeEventListener('close', this._oncloseListener as any);
+      }
       this._oncloseListener = listener;
-      if (this._oncloseListener)
+      if (this._oncloseListener) {
         this.addEventListener('close', this._oncloseListener as any);
+      }
     }
 
     get onerror() {
@@ -181,11 +212,13 @@ export function inject(globalThis: GlobalThis) {
     }
 
     set onerror(listener) {
-      if (this._onerrorListener)
+      if (this._onerrorListener) {
         this.removeEventListener('error', this._onerrorListener);
+      }
       this._onerrorListener = listener;
-      if (this._onerrorListener)
+      if (this._onerrorListener) {
         this.addEventListener('error', this._onerrorListener);
+      }
     }
 
     get onopen() {
@@ -193,11 +226,13 @@ export function inject(globalThis: GlobalThis) {
     }
 
     set onopen(listener) {
-      if (this._onopenListener)
+      if (this._onopenListener) {
         this.removeEventListener('open', this._onopenListener);
+      }
       this._onopenListener = listener;
-      if (this._onopenListener)
+      if (this._onopenListener) {
         this.addEventListener('open', this._onopenListener);
+      }
     }
 
     get onmessage() {
@@ -205,74 +240,92 @@ export function inject(globalThis: GlobalThis) {
     }
 
     set onmessage(listener) {
-      if (this._onmessageListener)
+      if (this._onmessageListener) {
         this.removeEventListener('message', this._onmessageListener as any);
+      }
       this._onmessageListener = listener;
-      if (this._onmessageListener)
+      if (this._onmessageListener) {
         this.addEventListener('message', this._onmessageListener as any);
+      }
     }
 
     send(message: WebSocketMessage): void {
-      if (this.readyState === WebSocketMock.CONNECTING)
+      if (this.readyState === WebSocketMock.CONNECTING) {
         throw new DOMException(`Failed to execute 'send' on 'WebSocket': Still in CONNECTING state.`);
-      if (this.readyState !== WebSocketMock.OPEN)
+      }
+      if (this.readyState !== WebSocketMock.OPEN) {
         throw new DOMException(`WebSocket is already in CLOSING or CLOSED state.`);
+      }
       if (this._passthrough) {
-        if (this._ws)
+        if (this._ws) {
           this._apiSendToServer(message);
+        }
       } else {
         messageToData(message, data => binding({ type: 'onMessageFromPage', id: this._id, data }));
       }
     }
 
     close(code?: number, reason?: string): void {
-      if (code !== undefined && code !== 1000 && (code < 3000 || code > 4999))
-        throw new DOMException(`Failed to execute 'close' on 'WebSocket': The close code must be either 1000, or between 3000 and 4999. ${code} is neither.`);
-      if (this.readyState === WebSocketMock.OPEN || this.readyState === WebSocketMock.CONNECTING)
+      if (code !== undefined && code !== 1000 && (code < 3000 || code > 4999)) {
+        throw new DOMException(
+          `Failed to execute 'close' on 'WebSocket': The close code must be either 1000, or between 3000 and 4999. ${code} is neither.`
+        );
+      }
+      if (this.readyState === WebSocketMock.OPEN || this.readyState === WebSocketMock.CONNECTING) {
         this.readyState = WebSocketMock.CLOSING;
-      if (this._passthrough)
+      }
+      if (this._passthrough) {
         this._apiCloseServer(code, reason, true);
-      else
+      } else {
         binding({ type: 'onClosePage', id: this._id, code, reason, wasClean: true });
+      }
     }
 
-    // --- methods called from the routing API ---
+    /** --- methods called from the routing API --- */
 
     _apiEnsureOpened() {
-      // This is called at the end of the route handler. If we did not connect to the server,
-      // assume that websocket will be fully mocked. In this case, pretend that server
-      // connection is established right away.
-      if (!this._ws)
+      /**
+       * This is called at the end of the route handler. If we did not connect to the server,
+       * assume that websocket will be fully mocked. In this case, pretend that server
+       * connection is established right away.
+       */
+      if (!this._ws) {
         this._ensureOpened();
+      }
     }
 
     _apiSendToPage(message: WebSocketMessage) {
-      // Calling "sendToPage()" from the route handler. Allow this for easier testing.
+      /** Calling "sendToPage()" from the route handler. Allow this for easier testing. */
       this._ensureOpened();
-      if (this.readyState !== WebSocketMock.OPEN)
+      if (this.readyState !== WebSocketMock.OPEN) {
         throw new DOMException(`WebSocket is already in CLOSING or CLOSED state.`);
+      }
       this.dispatchEvent(new MessageEvent('message', { data: message, origin: this._origin, cancelable: true }));
     }
 
     _apiSendToServer(message: WebSocketMessage) {
-      if (!this._ws)
+      if (!this._ws) {
         throw new Error('Cannot send a message before connecting to the server');
-      if (this._ws.readyState === WebSocketMock.CONNECTING)
+      }
+      if (this._ws.readyState === WebSocketMock.CONNECTING) {
         this._wsBufferedMessages.push(message);
-      else
+      } else {
         this._ws.send(message);
+      }
     }
 
     _apiConnect() {
-      if (this._ws)
+      if (this._ws) {
         throw new Error('Can only connect to the server once');
+      }
 
       this._ws = new NativeWebSocket(this.url, this._protocols);
       this._ws.binaryType = this._binaryType;
 
       this._ws.onopen = () => {
-        for (const message of this._wsBufferedMessages)
+        for (const message of this._wsBufferedMessages) {
           this._ws!.send(message);
+        }
         this._wsBufferedMessages = [];
         this._ensureOpened();
       };
@@ -282,21 +335,24 @@ export function inject(globalThis: GlobalThis) {
       };
 
       this._ws.onmessage = event => {
-        if (this._passthrough)
+        if (this._passthrough) {
           this._apiSendToPage(event.data);
-        else
+        } else {
           messageToData(event.data, data => binding({ type: 'onMessageFromServer', id: this._id, data }));
+        }
       };
 
       this._ws.onerror = () => {
-        // We do not expose errors in the API, so short-curcuit the error event.
+        /** We do not expose errors in the API, so short-curcuit the error event. */
         const event = new Event('error', { cancelable: true });
         this.dispatchEvent(event);
       };
     }
 
-    // This method connects to the server, and passes all messages through,
-    // as if WebSocketMock was not engaged.
+    /**
+     * This method connects to the server, and passes all messages through,
+     * as if WebSocketMock was not engaged.
+     */
     _apiPassThrough() {
       this._passthrough = true;
       this._apiConnect();
@@ -304,47 +360,53 @@ export function inject(globalThis: GlobalThis) {
 
     _apiCloseServer(code: number | undefined, reason: string | undefined, wasClean: boolean) {
       if (!this._ws) {
-        // Short-curcuit when there is no server.
+        /** Short-curcuit when there is no server. */
         this._onWSClose(code, reason, wasClean);
         return;
       }
-      if (this._ws.readyState === WebSocketMock.CONNECTING || this._ws.readyState === WebSocketMock.OPEN)
+      if (this._ws.readyState === WebSocketMock.CONNECTING || this._ws.readyState === WebSocketMock.OPEN) {
         this._ws.close(code, reason);
+      }
     }
 
     _apiClosePage(code: number | undefined, reason: string | undefined, wasClean: boolean) {
-      if (this.readyState === WebSocketMock.CLOSED)
+      if (this.readyState === WebSocketMock.CLOSED) {
         return;
+      }
       this.readyState = WebSocketMock.CLOSED;
       this.dispatchEvent(new CloseEvent('close', { code, reason, wasClean, cancelable: true }));
       this._maybeCleanup();
-      if (this._passthrough)
+      if (this._passthrough) {
         this._apiCloseServer(code, reason, wasClean);
-      else
+      } else {
         binding({ type: 'onClosePage', id: this._id, code, reason, wasClean });
+      }
     }
 
-    // --- internals ---
+    /** --- internals --- */
 
     _ensureOpened() {
-      if (this.readyState !== WebSocketMock.CONNECTING)
+      if (this.readyState !== WebSocketMock.CONNECTING) {
         return;
+      }
       this.extensions = this._ws?.extensions || '';
-      if (this._ws)
+      if (this._ws) {
         this.protocol = this._ws.protocol;
-      else if (Array.isArray(this._protocols))
+      } else if (Array.isArray(this._protocols)) {
         this.protocol = this._protocols[0] || '';
-      else
+      } else {
         this.protocol = this._protocols || '';
+      }
       this.readyState = WebSocketMock.OPEN;
       this.dispatchEvent(new Event('open', { cancelable: true }));
     }
 
     private _onWSClose(code: number | undefined, reason: string | undefined, wasClean: boolean) {
-      if (this._passthrough)
+      if (this._passthrough) {
         this._apiClosePage(code, reason, wasClean);
-      else
+      } else {
         binding({ type: 'onCloseServer', id: this._id, code, reason, wasClean });
+      }
       if (this._ws) {
         this._ws.onopen = null;
         this._ws.onclose = null;
@@ -357,8 +419,9 @@ export function inject(globalThis: GlobalThis) {
     }
 
     private _maybeCleanup() {
-      if (this.readyState === WebSocketMock.CLOSED && !this._ws)
+      if (this.readyState === WebSocketMock.CLOSED && !this._ws) {
         idToWebSocket.delete(this._id);
+      }
     }
   }
   globalThis.WebSocket = class WebSocket extends WebSocketMock {} as typeof globalThis.WebSocket;

@@ -1,4 +1,5 @@
 {
+  "packageManager": "bun@1.5.0",
   "name": "playwright-internal",
   "private": true,
   "version": "1.64.1",
@@ -32,13 +33,12 @@
     "test-mcp": "playwright test --config=tests/mcp/playwright.config.ts",
     "ctest-mcp": "playwright test --config=tests/mcp/playwright.config.ts --project=chrome",
     "test-extension": "playwright test --config=tests/extension/playwright.config.ts",
-    "eslint": "eslint --cache",
     "tsc": "node node_modules/typescript7/bin/tsc -p . && node node_modules/typescript7/bin/tsc -p packages/extension/tsconfig.json && node node_modules/typescript7/bin/tsc -p packages/extension/tsconfig.ui.json",
     "doc": "node utils/doclint/cli.js",
-    "lint": "npm run eslint && npm run tsc && npm run doc && npm run check-deps && node utils/generate_channels.js && node utils/generate_types/ && npm run lint-tests && npm run test-types && npm run lint-packages",
+    "lint": "bun lint --max-warnings=0",
     "lint-packages": "node utils/workspace.js --ensure-consistent",
     "lint-tests": "node utils/lint_tests.js",
-    "flint": "node utils/concurrently.js \"npm run eslint\" \"npm run tsc\" \"npm run doc\" \"npm run check-deps\" \"node utils/generate_channels.js\" \"npm run lint-tests\" \"npm run test-types\" \"npm run lint-packages\" \"node utils/doclint/linting-code-snippets/cli.js --js-only\"",
+    "flint": "node utils/concurrently.js \"bun lint\" \"bun run format-check\" \"node utils/lint/progress.mjs\" \"bun run tsc\" \"bun run doc\" \"bun run check-deps\" \"node utils/generate_channels.js\" \"bun run lint-tests\" \"bun run test-types\" \"bun run lint-packages\" \"node utils/doclint/linting-code-snippets/cli.js --js-only\"",
     "clean": "node utils/build/clean.js",
     "release": "node utils/flashwright/release.mjs",
     "build": "node utils/build/build.js",
@@ -50,7 +50,9 @@
     "innerloop": "playwright run-server --reuse-browser",
     "test-playwright-cli": "playwright test --config=tests/mcp/playwright.config.ts --project=chrome cli-",
     "playwright-cli": "node packages/playwright-core/lib/tools/cli-client/cli.js",
-    "playwright-cli-readme": "node utils/generate_cli_help.js --readme"
+    "playwright-cli-readme": "node utils/generate_cli_help.js --readme",
+    "format": "bun fmt eslint.config.mjs utils/lint \"{packages,tests}/**/*.{ts,tsx}\"",
+    "format-check": "bun fmt --check eslint.config.mjs utils/lint \"{packages,tests}/**/*.{ts,tsx}\""
   },
   "workspaces": [
     "packages/*"
@@ -80,12 +82,8 @@
     "@babel/traverse": "8.1.0",
     "@babel/types": "8.1.0",
     "@duckdb/node-api": "2.0.0-r.1",
-    "@eslint/compat": "2.1.1",
-    "@eslint/eslintrc": "3.3.7",
-    "@eslint/js": "10.0.1",
     "@jest/expect-utils": "30.5.2",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@stylistic/eslint-plugin": "5.10.0",
     "@types/chrome": "0.3.7",
     "@types/codemirror": "5.60.18",
     "@types/debug": "4.1.13",
@@ -105,9 +103,6 @@
     "@types/xml2js": "0.4.14",
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
-    "@typescript-eslint/eslint-plugin": "8.72.1",
-    "@typescript-eslint/parser": "8.72.1",
-    "@typescript-eslint/utils": "8.72.1",
     "@vitejs/plugin-basic-ssl": "2.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "@zip.js/zip.js": "2.24.0",
@@ -121,11 +116,6 @@
     "dotenv": "18.0.9",
     "electron": "45.2.3",
     "esbuild": "0.28.2",
-    "eslint": "10.14.0",
-    "eslint-plugin-import": "2.32.0",
-    "eslint-plugin-notice": "1.0.0",
-    "eslint-plugin-react": "7.37.5",
-    "eslint-plugin-react-hooks": "7.1.1",
     "formidable": "3.5.4",
     "get-east-asian-width": "1.7.0",
     "get-stream": "9.0.1",
@@ -158,18 +148,7 @@
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
   },
-  "overrides": {
-    "eslint-plugin-import": {
-      "eslint": "$eslint"
-    },
-    "eslint-plugin-react": {
-      "eslint": "$eslint"
-    },
-    "eslint-plugin-react-hooks": {
-      "eslint": "$eslint"
-    }
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true
-  }
+  "trustedDependencies": [
+    "esbuild"
+  ]
 }

@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import './filmStrip.css';
 import type { Boundaries, Size } from './geometry';
@@ -35,8 +35,8 @@ const frameMargin = 2.5;
 const rowHeight = tileSize.height + frameMargin * 2;
 
 export const FilmStrip: React.FunctionComponent<{
-  boundaries: Boundaries,
-  previewPoint?: FilmStripPreviewPoint,
+  boundaries: Boundaries;
+  previewPoint?: FilmStripPreviewPoint;
 }> = ({ boundaries, previewPoint }) => {
   const model = useTraceModel();
   const [measure, ref] = useMeasure<HTMLDivElement>();
@@ -52,13 +52,16 @@ export const FilmStrip: React.FunctionComponent<{
   }
 
   const pageLanes = (model?.pages ?? []).filter(page => page.screencastFrames.length);
-  const videoLanes = videoLanesByPage(videos.map(({ video }) => video), videoSources);
+  const videoLanes = videoLanesByPage(
+    videos.map(({ video }) => video),
+    videoSources
+  );
 
-  // The thumbnails only index the lanes, the preview renders the video itself.
+  /** The thumbnails only index the lanes, the preview renders the video itself. */
   let preview: React.ReactNode | undefined;
   let previewSize: Size | undefined;
   if (model && previewPoint !== undefined) {
-    const previewTime = boundaries.minimum + (boundaries.maximum - boundaries.minimum) * previewPoint.x / measure.width;
+    const previewTime = boundaries.minimum + ((boundaries.maximum - boundaries.minimum) * previewPoint.x) / measure.width;
     const fitInto = {
       width: Math.min(800, (window.innerWidth / 2) | 0),
       height: Math.min(800, (window.innerHeight / 2) | 0),
@@ -78,32 +81,31 @@ export const FilmStrip: React.FunctionComponent<{
     }
   }
 
-  return <div className='film-strip' ref={ref}>
-    <div className='film-strip-lanes' ref={lanesRef}>
-      {pageLanes.map((page, index) => <FilmStripLane
-        boundaries={boundaries}
-        page={page}
-        width={measure.width}
-        key={index}
-      />)}
-      {videoLanes.map((lane, index) => <VideoFilmStripLane
-        boundaries={boundaries}
-        thumbnails={lane.thumbnails}
-        width={measure.width}
-        key={'video-' + index}
-      />)}
-    </div>
-    {previewPoint && preview && previewSize &&
-      <div className='film-strip-hover' style={{
-        top: measure.bottom + 5,
-        left: Math.min(previewPoint.x, measure.width - previewSize.width - 10),
-        width: previewSize.width,
-        height: previewSize.height,
-      }}>
-        {preview}
+  return (
+    <div className='film-strip' ref={ref}>
+      <div className='film-strip-lanes' ref={lanesRef}>
+        {pageLanes.map((page, index) => (
+          <FilmStripLane boundaries={boundaries} page={page} width={measure.width} key={index} />
+        ))}
+        {videoLanes.map((lane, index) => (
+          <VideoFilmStripLane boundaries={boundaries} thumbnails={lane.thumbnails} width={measure.width} key={'video-' + index} />
+        ))}
       </div>
-    }
-  </div>;
+      {previewPoint && preview && previewSize && (
+        <div
+          className='film-strip-hover'
+          style={{
+            top: measure.bottom + 5,
+            left: Math.min(previewPoint.x, measure.width - previewSize.width - 10),
+            width: previewSize.width,
+            height: previewSize.height,
+          }}
+        >
+          {preview}
+        </div>
+      )}
+    </div>
+  );
 };
 
 type VideoLane = {
@@ -124,16 +126,18 @@ function videoLanesByPage(videos: trace.VideoTraceEvent[], sources: VideoSource[
     lane.sources.push(sources[index]);
     lane.thumbnails.push(...sources[index].thumbnails);
   });
-  return [...lanes.values()].filter(lane => lane.thumbnails.length).map(lane => {
-    lane.thumbnails.sort((a, b) => a.timestamp - b.timestamp);
-    return lane;
-  });
+  return [...lanes.values()]
+    .filter(lane => lane.thumbnails.length)
+    .map(lane => {
+      lane.thumbnails.sort((a, b) => a.timestamp - b.timestamp);
+      return lane;
+    });
 }
 
 const VideoFilmStripLane: React.FunctionComponent<{
-  boundaries: Boundaries,
-  thumbnails: VideoThumbnail[],
-  width: number,
+  boundaries: Boundaries;
+  thumbnails: VideoThumbnail[];
+  width: number;
 }> = ({ boundaries, thumbnails, width }) => {
   const viewportSize = { width: 0, height: 0 };
   for (const thumbnail of thumbnails) {
@@ -145,9 +149,9 @@ const VideoFilmStripLane: React.FunctionComponent<{
   const endTime = thumbnails[thumbnails.length - 1].timestamp;
 
   const boundariesDuration = boundaries.maximum - boundaries.minimum;
-  const gapLeft = (startTime - boundaries.minimum) / boundariesDuration * width;
-  const gapRight = (boundaries.maximum - endTime) / boundariesDuration * width;
-  const effectiveWidth = (endTime - startTime) / boundariesDuration * width;
+  const gapLeft = ((startTime - boundaries.minimum) / boundariesDuration) * width;
+  const gapRight = ((boundaries.maximum - endTime) / boundariesDuration) * width;
+  const effectiveWidth = ((endTime - startTime) / boundariesDuration) * width;
   const frameCount = (effectiveWidth / (frameSize.width + 2 * frameMargin)) | 0;
   const frameDuration = (endTime - startTime) / frameCount;
 
@@ -155,34 +159,53 @@ const VideoFilmStripLane: React.FunctionComponent<{
   for (let i = 0; startTime && frameDuration && i < frameCount; ++i) {
     const time = startTime + frameDuration * i;
     const index = upperBound(thumbnails, time, timeComparator) - 1;
-    frames.push(<div className='film-strip-frame' key={i} style={{
-      width: frameSize.width,
-      height: frameSize.height,
-      backgroundImage: `url(${thumbnails[index].url})`,
-      backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
-      margin: frameMargin,
-      marginRight: frameMargin,
-    }} />);
+    frames.push(
+      <div
+        className='film-strip-frame'
+        key={i}
+        style={{
+          width: frameSize.width,
+          height: frameSize.height,
+          backgroundImage: `url(${thumbnails[index].url})`,
+          backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
+          margin: frameMargin,
+          marginRight: frameMargin,
+        }}
+      />
+    );
   }
-  frames.push(<div className='film-strip-frame' key={frames.length} style={{
-    width: frameSize.width,
-    height: frameSize.height,
-    backgroundImage: `url(${thumbnails[thumbnails.length - 1].url})`,
-    backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
-    margin: frameMargin,
-    marginRight: frameMargin,
-  }} />);
+  frames.push(
+    <div
+      className='film-strip-frame'
+      key={frames.length}
+      style={{
+        width: frameSize.width,
+        height: frameSize.height,
+        backgroundImage: `url(${thumbnails[thumbnails.length - 1].url})`,
+        backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
+        margin: frameMargin,
+        marginRight: frameMargin,
+      }}
+    />
+  );
 
-  return <div className='film-strip-lane' style={{
-    marginLeft: gapLeft + 'px',
-    marginRight: gapRight + 'px',
-  }}>{frames}</div>;
+  return (
+    <div
+      className='film-strip-lane'
+      style={{
+        marginLeft: gapLeft + 'px',
+        marginRight: gapRight + 'px',
+      }}
+    >
+      {frames}
+    </div>
+  );
 };
 
 const FilmStripLane: React.FunctionComponent<{
-  boundaries: Boundaries,
-  page: PageEntry,
-  width: number,
+  boundaries: Boundaries;
+  page: PageEntry;
+  width: number;
 }> = ({ boundaries, page, width }) => {
   const model = useTraceModel();
   const viewportSize = { width: 0, height: 0 };
@@ -196,9 +219,9 @@ const FilmStripLane: React.FunctionComponent<{
   const endTime = screencastFrames[screencastFrames.length - 1].timestamp;
 
   const boundariesDuration = boundaries.maximum - boundaries.minimum;
-  const gapLeft = (startTime - boundaries.minimum) / boundariesDuration * width;
-  const gapRight = (boundaries.maximum - endTime) / boundariesDuration * width;
-  const effectiveWidth = (endTime - startTime) / boundariesDuration * width;
+  const gapLeft = ((startTime - boundaries.minimum) / boundariesDuration) * width;
+  const gapRight = ((boundaries.maximum - endTime) / boundariesDuration) * width;
+  const effectiveWidth = ((endTime - startTime) / boundariesDuration) * width;
   const frameCount = (effectiveWidth / (frameSize.width + 2 * frameMargin)) | 0;
   const frameDuration = (endTime - startTime) / frameCount;
 
@@ -206,29 +229,48 @@ const FilmStripLane: React.FunctionComponent<{
   for (let i = 0; startTime && frameDuration && i < frameCount; ++i) {
     const time = startTime + frameDuration * i;
     const index = upperBound(screencastFrames, time, timeComparator) - 1;
-    frames.push(<div className='film-strip-frame' key={i} style={{
-      width: frameSize.width,
-      height: frameSize.height,
-      backgroundImage: `url(${model?.createRelativeUrl('file/' + screencastFrames[index].file)})`,
-      backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
-      margin: frameMargin,
-      marginRight: frameMargin,
-    }} />);
+    frames.push(
+      <div
+        className='film-strip-frame'
+        key={i}
+        style={{
+          width: frameSize.width,
+          height: frameSize.height,
+          backgroundImage: `url(${model?.createRelativeUrl('file/' + screencastFrames[index].file)})`,
+          backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
+          margin: frameMargin,
+          marginRight: frameMargin,
+        }}
+      />
+    );
   }
-  // Always append last frame to show endgame.
-  frames.push(<div className='film-strip-frame' key={frames.length} style={{
-    width: frameSize.width,
-    height: frameSize.height,
-    backgroundImage: `url(${model?.createRelativeUrl('file/' + screencastFrames[screencastFrames.length - 1].file)})`,
-    backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
-    margin: frameMargin,
-    marginRight: frameMargin,
-  }} />);
+  /** Always append last frame to show endgame. */
+  frames.push(
+    <div
+      className='film-strip-frame'
+      key={frames.length}
+      style={{
+        width: frameSize.width,
+        height: frameSize.height,
+        backgroundImage: `url(${model?.createRelativeUrl('file/' + screencastFrames[screencastFrames.length - 1].file)})`,
+        backgroundSize: `${frameSize.width}px ${frameSize.height}px`,
+        margin: frameMargin,
+        marginRight: frameMargin,
+      }}
+    />
+  );
 
-  return <div className='film-strip-lane' style={{
-    marginLeft: gapLeft + 'px',
-    marginRight: gapRight + 'px',
-  }}>{frames}</div>;
+  return (
+    <div
+      className='film-strip-lane'
+      style={{
+        marginLeft: gapLeft + 'px',
+        marginRight: gapRight + 'px',
+      }}
+    >
+      {frames}
+    </div>
+  );
 };
 
 function timeComparator(time: number, frame: { timestamp: number }): number {
@@ -238,7 +280,7 @@ function timeComparator(time: number, frame: { timestamp: number }): number {
 function inscribe(object: Size, area: Size): Size {
   const scale = Math.max(object.width / area.width, object.height / area.height);
   return {
-    width: object.width / scale | 0,
-    height: object.height / scale | 0
+    width: (object.width / scale) | 0,
+    height: (object.height / scale) | 0,
   };
 }

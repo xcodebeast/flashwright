@@ -17,12 +17,16 @@
 import { test, expect } from './fixtures';
 
 test('browser_type', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <input type='keypress' onkeypress="console.log('Key pressed:', event.key, ', Text:', event.target.value)"></input>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -48,17 +52,23 @@ await page.getByRole('textbox').press('Enter');`,
     });
   }
 
-  expect(await client.callTool({
-    name: 'browser_console_messages',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_console_messages',
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`[LOG] Key pressed: Enter , Text: Hi!`),
   });
 });
 
 test('browser_type (slowly)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <input type='text' onkeydown="console.log('Key pressed:', event.key, 'Text:', event.target.value)"></input>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -97,9 +107,13 @@ test('browser_type (slowly)', async ({ client, server }) => {
 });
 
 test('browser_type (no submit)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <input type='text' oninput="console.log('New value: ' + event.target.value)"></input>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   {
     const response = await client.callTool({
@@ -123,7 +137,7 @@ test('browser_type (no submit)', async ({ client, server }) => {
     });
     expect(response).toHaveResponse({
       code: expect.stringContaining(`fill('Hi!')`),
-      // Should yield no snapshot.
+      /** Should yield no snapshot. */
       snapshot: expect.not.stringContaining(`- textbox`),
     });
   }

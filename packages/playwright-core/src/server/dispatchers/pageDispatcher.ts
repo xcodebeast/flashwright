@@ -75,17 +75,20 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   static fromNullable(parentScope: BrowserContextDispatcher, page: Page | null | undefined): PageDispatcher | undefined {
-    if (!page)
+    if (!page) {
       return undefined;
+    }
     const result = parentScope.connection.existingDispatcher<PageDispatcher>(page);
     return result || new PageDispatcher(parentScope, page);
   }
 
   private constructor(parentScope: BrowserContextDispatcher, page: Page) {
-    // TODO: theoretically, there could be more than one frame already.
-    // If we split pageCreated and pageReady, there should be no main frame during pageCreated.
+    /**
+     * TODO: theoretically, there could be more than one frame already.
+     * If we split pageCreated and pageReady, there should be no main frame during pageCreated.
+     */
 
-    // We will reparent it to the page below using adopt.
+    /** We will reparent it to the page below using adopt. */
     const mainFrame = FrameDispatcher.from(parentScope, page.mainFrame());
 
     super(parentScope, page, 'Page', {
@@ -93,14 +96,16 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       viewportSize: page.emulatedSize()?.viewport,
       isClosed: page.isClosed(),
       opener: PageDispatcher.fromNullable(parentScope, page.opener()),
-      video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined
+      video: page.video ? createVideoDispatcher(parentScope, page.video) : undefined,
     });
 
     this.adopt(mainFrame);
 
     this._page = page;
     this._requestInterceptor = (route, request) => {
-      const matchesSome = this._interceptionUrlMatchers.some(urlMatch => urlMatches(this._page.browserContext._options.baseURL, request.url(), urlMatch));
+      const matchesSome = this._interceptionUrlMatchers.some(urlMatch =>
+        urlMatches(this._page.browserContext._options.baseURL, request.url(), urlMatch)
+      );
       if (!matchesSome) {
         route.continue({ isFallback: true }).catch(() => {});
         return;
@@ -114,44 +119,62 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     });
     this.addObjectListener(Page.Events.Crash, () => this._dispatchEvent('crash'));
     this.addObjectListener(Page.Events.Download, (download: Download) => {
-      // Artifact can outlive the page, so bind to the context scope.
-      this._dispatchEvent('download', { url: download.url, suggestedFilename: download.suggestedFilename(), artifact: ArtifactDispatcher.from(parentScope, download.artifact) });
+      /** Artifact can outlive the page, so bind to the context scope. */
+      this._dispatchEvent('download', {
+        url: download.url,
+        suggestedFilename: download.suggestedFilename(),
+        artifact: ArtifactDispatcher.from(parentScope, download.artifact),
+      });
     });
-    this.addObjectListener(Page.Events.EmulatedSizeChanged, () => this._dispatchEvent('viewportSizeChanged', { viewportSize: page.emulatedSize()?.viewport }));
-    this.addObjectListener(Page.Events.FileChooser, (fileChooser: FileChooser) => this._dispatchEvent('fileChooser', {
-      element: ElementHandleDispatcher.from(mainFrame, fileChooser.element()),
-      isMultiple: fileChooser.isMultiple()
-    }));
+    this.addObjectListener(Page.Events.EmulatedSizeChanged, () =>
+      this._dispatchEvent('viewportSizeChanged', { viewportSize: page.emulatedSize()?.viewport })
+    );
+    this.addObjectListener(Page.Events.FileChooser, (fileChooser: FileChooser) =>
+      this._dispatchEvent('fileChooser', {
+        element: ElementHandleDispatcher.from(mainFrame, fileChooser.element()),
+        isMultiple: fileChooser.isMultiple(),
+      })
+    );
     this.addObjectListener(Page.Events.FrameAttached, frame => this._onFrameAttached(frame));
     this.addObjectListener(Page.Events.FrameDetached, frame => this._onFrameDetached(frame));
     this.addObjectListener(Page.Events.LocatorHandlerTriggered, (uid: number) => this._dispatchEvent('locatorHandlerTriggered', { uid }));
-    this.addObjectListener(Page.Events.WebSocket, webSocket => this._dispatchEvent('webSocket', { webSocket: new WebSocketDispatcher(this, webSocket) }));
+    this.addObjectListener(Page.Events.WebSocket, webSocket =>
+      this._dispatchEvent('webSocket', { webSocket: new WebSocketDispatcher(this, webSocket) })
+    );
     this.addObjectListener(Page.Events.Worker, worker => {
-      if (!this._page.preload)
+      if (!this._page.preload) {
         this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) });
+      }
     });
-    // Flashwright: the frames and workers of a preloaded document are reported when its goto shows
-    // it (see pagePreload.ts).
+    /**
+     * Flashwright: the frames and workers of a preloaded document are reported when its goto shows
+     * it (see pagePreload.ts).
+     */
     this.addObjectListener(Page.Events.PreloadShown, () => this._showPreloadedDocument());
-    // Ensure client knows about all frames.
+    /** Ensure client knows about all frames. */
     if (!page.preload) {
       const frames = page.frameManager.frames();
-      for (let i = 1; i < frames.length; i++)
+      for (let i = 1; i < frames.length; i++) {
         this._onFrameAttached(frames[i]);
+      }
     }
   }
 
-  // Reports what the preloaded document's navigation would have, in that order: the main frame's
-  // new document, its child frames, its load states, its workers and page errors.
+  /**
+   * Reports what the preloaded document's navigation would have, in that order: the main frame's
+   * new document, its child frames, its load states, its workers and page errors.
+   */
   private _showPreloadedDocument() {
     const mainFrame = this.connection.existingDispatcher<FrameDispatcher>(this._page.mainFrame());
     mainFrame?._showNavigatedDocument();
     const frames = this._page.frameManager.frames();
-    for (let i = 1; i < frames.length; i++)
+    for (let i = 1; i < frames.length; i++) {
       this._onFrameAttached(frames[i]);
+    }
     mainFrame?._showLoadStates();
-    for (const worker of this._page.workers())
+    for (const worker of this._page.workers()) {
       this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) });
+    }
     this.parentScope()._showPageErrors(this._page);
   }
 
@@ -160,15 +183,23 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   async exposeBinding(params: channels.PageExposeBindingParams, progress: Progress): Promise<channels.PageExposeBindingResult> {
-    const binding = await this._page.exposeBinding(progress, params.name, (source, ...args) => {
-      // When reusing the context, we might have some bindings called late enough,
-      // after context and page dispatchers have been disposed.
-      if (this._disposed)
-        return;
-      const binding = new BindingCallDispatcher(this, params.name, source, args);
-      this._dispatchEvent('bindingCall', { binding });
-      return binding.promise();
-    }, params.noGlobal);
+    const binding = await this._page.exposeBinding(
+      progress,
+      params.name,
+      (source, ...args) => {
+        /**
+         * When reusing the context, we might have some bindings called late enough,
+         * after context and page dispatchers have been disposed.
+         */
+        if (this._disposed) {
+          return;
+        }
+        const binding = new BindingCallDispatcher(this, params.name, source, args);
+        this._dispatchEvent('bindingCall', { binding });
+        return binding.promise();
+      },
+      params.noGlobal
+    );
     this._disposables.push(binding);
     return { disposable: new DisposableDispatcher(this, binding) };
   }
@@ -189,21 +220,24 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     return { response: ResponseDispatcher.fromNullable(this.parentScope(), await this._page.goForward(progress, params)) };
   }
 
-  async requestGC(params: channels.PageRequestGCParams, progress: Progress): Promise<channels.PageRequestGCResult> {
+  async requestGC(_params: channels.PageRequestGCParams, progress: Progress): Promise<channels.PageRequestGCResult> {
     await this._page.requestGC(progress);
   }
 
-  async registerLocatorHandler(params: channels.PageRegisterLocatorHandlerParams, progress: Progress): Promise<channels.PageRegisterLocatorHandlerResult> {
+  async registerLocatorHandler(
+    params: channels.PageRegisterLocatorHandlerParams,
+    _progress: Progress
+  ): Promise<channels.PageRegisterLocatorHandlerResult> {
     const uid = this._page.registerLocatorHandler(params.selector, params.noWaitAfter);
     this._locatorHandlers.add(uid);
     return { uid };
   }
 
-  async resolveLocatorHandlerNoReply(params: channels.PageResolveLocatorHandlerNoReplyParams, progress: Progress): Promise<void> {
+  async resolveLocatorHandlerNoReply(params: channels.PageResolveLocatorHandlerNoReplyParams, _progress: Progress): Promise<void> {
     this._page.resolveLocatorHandler(params.uid, params.remove);
   }
 
-  async unregisterLocatorHandler(params: channels.PageUnregisterLocatorHandlerParams, progress: Progress): Promise<void> {
+  async unregisterLocatorHandler(params: channels.PageUnregisterLocatorHandlerParams, _progress: Progress): Promise<void> {
     this._page.unregisterLocatorHandler(params.uid);
     this._locatorHandlers.delete(params.uid);
   }
@@ -232,32 +266,41 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     const hadMatchers = this._interceptionUrlMatchers.length > 0;
     this._interceptionUrlMatchers = params.patterns.map(deserializeURLMatch);
     if (!params.patterns.length) {
-      // Note: it is important to remove the interceptor when there are no patterns,
-      // because that disables the slow-path interception in the browser itself.
-      if (hadMatchers)
+      /**
+       * Note: it is important to remove the interceptor when there are no patterns,
+       * because that disables the slow-path interception in the browser itself.
+       */
+      if (hadMatchers) {
         await progress.race(this._page.removeRequestInterceptor(this._requestInterceptor));
+      }
     } else {
-      if (!hadMatchers)
+      if (!hadMatchers) {
         await this._page.addRequestInterceptor(progress, this._requestInterceptor);
+      }
     }
   }
 
   async setWebSocketInterceptionPatterns(params: channels.PageSetWebSocketInterceptionPatternsParams, progress: Progress): Promise<void> {
     this._webSocketInterceptionPatterns = params.patterns;
-    if (params.patterns.length && !this._routeWebSocketInitScript)
+    if (params.patterns.length && !this._routeWebSocketInitScript) {
       this._routeWebSocketInitScript = await WebSocketRouteDispatcher.install(progress, this.connection, this._page);
+    }
   }
 
   async expectScreenshot(params: channels.PageExpectScreenshotParams, progress: Progress): Promise<channels.PageExpectScreenshotResult> {
-    const mask: { frame: Frame, selector: string }[] = (params.mask || []).map(({ frame, selector }) => ({
+    const mask: { frame: Frame; selector: string }[] = (params.mask || []).map(({ frame, selector }) => ({
       frame: (frame as FrameDispatcher)._object,
       selector,
     }));
-    const locator: { frame: Frame, selector: string } | undefined = params.locator ? {
-      frame: (params.locator.frame as FrameDispatcher)._object,
-      selector: params.locator.selector,
-    } : undefined;
-    progress.log(`${renderFullTitleForCall(progress.metadata, this._page.browserContext._browser.sdkLanguage())}${progress.timeout ? ` with timeout ${progress.timeout}ms` : ''}`);
+    const locator: { frame: Frame; selector: string } | undefined = params.locator
+      ? {
+          frame: (params.locator.frame as FrameDispatcher)._object,
+          selector: params.locator.selector,
+        }
+      : undefined;
+    progress.log(
+      `${renderFullTitleForCall(progress.metadata, this._page.browserContext._browser.sdkLanguage())}${progress.timeout ? ` with timeout ${progress.timeout}ms` : ''}`
+    );
     return await this._page.expectScreenshot(progress, {
       ...params,
       locator,
@@ -266,7 +309,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   async screenshot(params: channels.PageScreenshotParams, progress: Progress): Promise<channels.PageScreenshotResult> {
-    const mask: { frame: Frame, selector: string }[] = (params.mask || []).map(({ frame, selector }) => ({
+    const mask: { frame: Frame; selector: string }[] = (params.mask || []).map(({ frame, selector }) => ({
       frame: (frame as FrameDispatcher)._object,
       selector,
     }));
@@ -277,18 +320,20 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     await this._page.close(progress, params);
   }
 
-  async runBeforeUnload(params: channels.PageRunBeforeUnloadParams, progress: Progress): Promise<void> {
+  async runBeforeUnload(_params: channels.PageRunBeforeUnloadParams, progress: Progress): Promise<void> {
     await this._page.runBeforeUnload(progress);
   }
 
   async updateSubscription(params: channels.PageUpdateSubscriptionParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
-    if (params.event === 'fileChooser')
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
+    if (params.event === 'fileChooser') {
       await this._page.setFileChooserInterceptedBy(progress, params.enabled, this);
-    if (params.enabled)
+    }
+    if (params.enabled) {
       this._subscriptions.add(params.event);
-    else
+    } else {
       this._subscriptions.delete(params.event);
+    }
   }
 
   async keyboardDown(params: channels.PageKeyboardDownParams, progress: Progress): Promise<void> {
@@ -311,23 +356,28 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     await this._page.keyboard.apiPress(progress, params.key, params);
   }
 
-  async clearConsoleMessages(params: channels.PageClearConsoleMessagesParams, progress: Progress): Promise<channels.PageClearConsoleMessagesResult> {
+  async clearConsoleMessages(
+    _params: channels.PageClearConsoleMessagesParams,
+    _progress: Progress
+  ): Promise<channels.PageClearConsoleMessagesResult> {
     this._page.clearConsoleMessages();
   }
 
-  async consoleMessages(params: channels.PageConsoleMessagesParams, progress: Progress): Promise<channels.PageConsoleMessagesResult> {
-    // Send all future console messages to the client, so that it can reliably receive all of them.
-    // Otherwise, if subscription is added in a different task from this call (either before or after),
-    // there is a chance for a duplicate or a lost console message.
+  async consoleMessages(params: channels.PageConsoleMessagesParams, _progress: Progress): Promise<channels.PageConsoleMessagesResult> {
+    /**
+     * Send all future console messages to the client, so that it can reliably receive all of them.
+     * Otherwise, if subscription is added in a different task from this call (either before or after),
+     * there is a chance for a duplicate or a lost console message.
+     */
     this._subscriptions.add('console');
     return { messages: this._page.consoleMessages(params.filter).map(message => this.parentScope().serializeConsoleMessage(message, this)) };
   }
 
-  async clearPageErrors(params: channels.PageClearPageErrorsParams, progress: Progress): Promise<channels.PageClearPageErrorsResult> {
+  async clearPageErrors(_params: channels.PageClearPageErrorsParams, _progress: Progress): Promise<channels.PageClearPageErrorsResult> {
     this._page.clearPageErrors();
   }
 
-  async pageErrors(params: channels.PagePageErrorsParams, progress: Progress): Promise<channels.PagePageErrorsResult> {
+  async pageErrors(params: channels.PagePageErrorsParams, _progress: Progress): Promise<channels.PagePageErrorsResult> {
     return { errors: this._page.pageErrors(params.filter).map(error => serializeError(error)) };
   }
 
@@ -356,37 +406,41 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   async pdf(params: channels.PagePdfParams, progress: Progress): Promise<channels.PagePdfResult> {
-    if (!this._page.pdf)
+    if (!this._page.pdf) {
       throw new Error('PDF generation is only supported for Headless Chromium');
+    }
     const buffer = await progress.race(this._page.pdf(params));
     return { pdf: buffer };
   }
 
-  async requests(params: channels.PageRequestsParams, progress: Progress): Promise<channels.PageRequestsResult> {
-    // Send all future requests to the client, so that it can reliably receive all of them.
-    // Otherwise, if subscription is added in a different task from this call (either before or after),
-    // there is a chance for a duplicate or a lost request.
+  async requests(_params: channels.PageRequestsParams, _progress: Progress): Promise<channels.PageRequestsResult> {
+    /**
+     * Send all future requests to the client, so that it can reliably receive all of them.
+     * Otherwise, if subscription is added in a different task from this call (either before or after),
+     * there is a chance for a duplicate or a lost request.
+     */
     this._subscriptions.add('request');
     return { requests: this._page.networkRequests().map(request => RequestDispatcher.from(this.parentScope(), request)) };
   }
 
-  async bringToFront(params: channels.PageBringToFrontParams, progress: Progress): Promise<void> {
+  async bringToFront(_params: channels.PageBringToFrontParams, progress: Progress): Promise<void> {
     await this._page.bringToFront(progress);
   }
 
-  async pickLocator(params: channels.PagePickLocatorParams, progress: Progress): Promise<channels.PagePickLocatorResult> {
+  async pickLocator(_params: channels.PagePickLocatorParams, progress: Progress): Promise<channels.PagePickLocatorResult> {
     const recorder = await progress.race(Recorder.forContext(this._page.browserContext, { omitCallTracking: true, hideToolbar: true }));
     const selector = await recorder.pickLocator(progress, this._page);
     return { selector };
   }
 
-  async cancelPickLocator(params: channels.PageCancelPickLocatorParams, progress: Progress): Promise<void> {
+  async cancelPickLocator(_params: channels.PageCancelPickLocatorParams, progress: Progress): Promise<void> {
     const recorder = await progress.race(Recorder.existingForContext(this._page.browserContext));
-    if (recorder)
+    if (recorder) {
       await progress.race(recorder.setMode('none'));
+    }
   }
 
-  async hideHighlight(params: channels.PageHideHighlightParams, progress: Progress): Promise<void> {
+  async hideHighlight(_params: channels.PageHideHighlightParams, progress: Progress): Promise<void> {
     await progress.race(this._page.highlightController.hideHighlights());
   }
 
@@ -408,18 +462,26 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   async screencastShowActions(params: channels.PageScreencastShowActionsParams): Promise<channels.PageScreencastShowActionsResult> {
-    this._page.screencast.showActions({ duration: params.duration, position: params.position, fontSize: params.fontSize, cursor: params.cursor, style: params.style });
+    this._page.screencast.showActions({
+      duration: params.duration,
+      position: params.position,
+      fontSize: params.fontSize,
+      cursor: params.cursor,
+      style: params.style,
+    });
   }
 
   async screencastHideActions(): Promise<channels.PageScreencastHideActionsResult> {
     this._page.screencast.hideActions();
   }
 
-  async screencastStart(params: channels.PageScreencastStartParams, progress?: Progress): Promise<channels.PageScreencastStartResult> {
-    if (this._screencastClient || this._videoRecorder)
+  async screencastStart(params: channels.PageScreencastStartParams, _progress?: Progress): Promise<channels.PageScreencastStartResult> {
+    if (this._screencastClient || this._videoRecorder) {
       throw new Error('Screencast is already running');
-    if (params.fps !== undefined && params.fps <= 0)
+    }
+    if (params.fps !== undefined && params.fps <= 0) {
       throw new Error(`"fps" must be a positive number, got ${params.fps}`);
+    }
 
     if (params.sendFrames) {
       this._screencastClient = {
@@ -427,7 +489,13 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
           const frameId = ++this._screencastFrameId;
           const promise = new ManualPromise<void>();
           this._screencastFrameAcks.set(frameId, promise);
-          this._dispatchEvent('screencastFrame', { frameId, data: frame.buffer, timestamp: frame.frameSwapWallTime, viewportWidth: frame.viewportWidth, viewportHeight: frame.viewportHeight });
+          this._dispatchEvent('screencastFrame', {
+            frameId,
+            data: frame.buffer,
+            timestamp: frame.frameSwapWallTime,
+            viewportWidth: frame.viewportWidth,
+            viewportHeight: frame.viewportHeight,
+          });
           await promise;
         },
         onInputAction: params.followActions ? action => this._dispatchEvent('screencastInputAction', action) : undefined,
@@ -450,13 +518,14 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
 
   async screencastFrameAck(params: channels.PageScreencastFrameAckParams): Promise<channels.PageScreencastFrameAckResult> {
     const promise = this._screencastFrameAcks.get(params.frameId);
-    if (!promise)
+    if (!promise) {
       return;
+    }
     this._screencastFrameAcks.delete(params.frameId);
     promise.resolve();
   }
 
-  async screencastStop(params: channels.PageScreencastStopParams, progress?: Progress): Promise<channels.PageScreencastStopResult> {
+  async screencastStop(_params: channels.PageScreencastStopParams, _progress?: Progress): Promise<channels.PageScreencastStopResult> {
     if (this._videoRecorder) {
       await this._videoRecorder.stop();
       this._videoRecorder = undefined;
@@ -471,8 +540,9 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 
   private _clearScreencastFrameAcks() {
-    for (const promise of this._screencastFrameAcks.values())
+    for (const promise of this._screencastFrameAcks.values()) {
       promise.resolve();
+    }
     this._screencastFrameAcks.clear();
   }
 
@@ -482,7 +552,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     this._jsCoverageActive = true;
   }
 
-  async stopJSCoverage(params: channels.PageStopJSCoverageParams, progress: Progress): Promise<channels.PageStopJSCoverageResult> {
+  async stopJSCoverage(_params: channels.PageStopJSCoverageParams, progress: Progress): Promise<channels.PageStopJSCoverageResult> {
     this._jsCoverageActive = false;
     const coverage = this._page.coverage as CRCoverage;
     return await progress.race(coverage.stopJSCoverage());
@@ -494,45 +564,52 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     this._cssCoverageActive = true;
   }
 
-  async stopCSSCoverage(params: channels.PageStopCSSCoverageParams, progress: Progress): Promise<channels.PageStopCSSCoverageResult> {
+  async stopCSSCoverage(_params: channels.PageStopCSSCoverageParams, progress: Progress): Promise<channels.PageStopCSSCoverageResult> {
     this._cssCoverageActive = false;
     const coverage = this._page.coverage as CRCoverage;
     return await progress.race(coverage.stopCSSCoverage());
   }
 
   _onFrameAttached(frame: Frame) {
-    if (this._page.preload)
+    if (this._page.preload) {
       return;
+    }
     this._dispatchEvent('frameAttached', { frame: FrameDispatcher.from(this.parentScope(), frame) });
   }
 
   _onFrameDetached(frame: Frame) {
-    if (this._page.preload)
+    if (this._page.preload) {
       return;
+    }
     this._dispatchEvent('frameDetached', { frame: FrameDispatcher.from(this.parentScope(), frame) });
   }
 
   override _onDispose() {
-    // Avoid protocol calls for the closed page.
-    if (this._page.isClosedOrClosingOrCrashed())
+    /** Avoid protocol calls for the closed page. */
+    if (this._page.isClosedOrClosingOrCrashed()) {
       return;
+    }
 
-    // Cleanup properly and leave the page in a good state. Other clients may still connect and use it.
+    /** Cleanup properly and leave the page in a good state. Other clients may still connect and use it. */
     this._interceptionUrlMatchers = [];
     this._page.removeRequestInterceptor(this._requestInterceptor).catch(() => {});
     disposeAll(this._disposables).catch(() => {});
-    if (this._routeWebSocketInitScript)
+    if (this._routeWebSocketInitScript) {
       WebSocketRouteDispatcher.uninstall(this.connection, this._page, this._routeWebSocketInitScript).catch(() => {});
+    }
     this._routeWebSocketInitScript = undefined;
-    for (const uid of this._locatorHandlers)
+    for (const uid of this._locatorHandlers) {
       this._page.unregisterLocatorHandler(uid);
+    }
     this._locatorHandlers.clear();
     this._page.setFileChooserInterceptedBy(nullProgress, false, this).catch(() => {});
-    if (this._jsCoverageActive)
+    if (this._jsCoverageActive) {
       (this._page.coverage as CRCoverage).stopJSCoverage().catch(() => {});
+    }
     this._jsCoverageActive = false;
-    if (this._cssCoverageActive)
+    if (this._cssCoverageActive) {
       (this._page.coverage as CRCoverage).stopCSSCoverage().catch(() => {});
+    }
     this._cssCoverageActive = false;
     this.screencastStop({}, undefined).catch(() => {});
   }
@@ -562,26 +639,30 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   }
 }
 
-
-export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel, PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher> implements channels.WorkerChannel {
+export class WorkerDispatcher
+  extends Dispatcher<Worker, channels.WorkerChannel, PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher>
+  implements channels.WorkerChannel
+{
   _type_Worker = true;
 
   readonly _subscriptions = new Set<channels.WorkerUpdateSubscriptionParams['event']>();
 
   static fromNullable(scope: PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher, worker: Worker | null): WorkerDispatcher | undefined {
-    if (!worker)
+    if (!worker) {
       return undefined;
+    }
     const result = scope.connection.existingDispatcher<WorkerDispatcher>(worker);
     return result || new WorkerDispatcher(scope, worker);
   }
 
   constructor(scope: PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher, worker: Worker) {
     super(scope, worker, 'Worker', {
-      url: worker.url
+      url: worker.url,
     });
     this.addObjectListener(Worker.Events.Console, (message: ConsoleMessage) => {
-      if (!this._subscriptions.has('console'))
+      if (!this._subscriptions.has('console')) {
         return;
+      }
       this._dispatchEvent('console', {
         type: message.type(),
         text: message.text(),
@@ -601,28 +682,42 @@ export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel,
   }
 
   async evaluateExpression(params: channels.WorkerEvaluateExpressionParams, progress: Progress): Promise<channels.WorkerEvaluateExpressionResult> {
-    return { value: serializeResult(await this._object.evaluateExpression(progress, params.expression, params.isFunction, parseArgument(params.arg))) };
+    return {
+      value: serializeResult(await this._object.evaluateExpression(progress, params.expression, params.isFunction, parseArgument(params.arg))),
+    };
   }
 
-  async evaluateExpressionHandle(params: channels.WorkerEvaluateExpressionHandleParams, progress: Progress): Promise<channels.WorkerEvaluateExpressionHandleResult> {
-    return { handle: JSHandleDispatcher.fromJSHandle(this, await this._object.evaluateExpressionHandle(progress, params.expression, params.isFunction, parseArgument(params.arg))) };
+  async evaluateExpressionHandle(
+    params: channels.WorkerEvaluateExpressionHandleParams,
+    progress: Progress
+  ): Promise<channels.WorkerEvaluateExpressionHandleResult> {
+    return {
+      handle: JSHandleDispatcher.fromJSHandle(
+        this,
+        await this._object.evaluateExpressionHandle(progress, params.expression, params.isFunction, parseArgument(params.arg))
+      ),
+    };
   }
 
-  async updateSubscription(params: channels.WorkerUpdateSubscriptionParams, progress: Progress): Promise<void> {
-    if (params.enabled)
+  async updateSubscription(params: channels.WorkerUpdateSubscriptionParams, _progress: Progress): Promise<void> {
+    if (params.enabled) {
       this._subscriptions.add(params.event);
-    else
+    } else {
       this._subscriptions.delete(params.event);
+    }
   }
 }
 
-export class BindingCallDispatcher extends Dispatcher<SdkObject, channels.BindingCallChannel, PageDispatcher | BrowserContextDispatcher> implements channels.BindingCallChannel {
+export class BindingCallDispatcher
+  extends Dispatcher<SdkObject, channels.BindingCallChannel, PageDispatcher | BrowserContextDispatcher>
+  implements channels.BindingCallChannel
+{
   _type_BindingCall = true;
   private _resolve: ((arg: any) => void) | undefined;
   private _reject: ((error: any) => void) | undefined;
   private _promise: Promise<any>;
 
-  constructor(scope: PageDispatcher, name: string, source: { context: BrowserContext, page: Page, frame: Frame }, args: any[]) {
+  constructor(scope: PageDispatcher, name: string, source: { context: BrowserContext; page: Page; frame: Frame }, args: any[]) {
     const frameDispatcher = FrameDispatcher.from(scope.parentScope(), source.frame);
     super(scope, new SdkObject(scope._object, 'bindingCall'), 'BindingCall', {
       frame: frameDispatcher,
@@ -639,19 +734,21 @@ export class BindingCallDispatcher extends Dispatcher<SdkObject, channels.Bindin
     return this._promise;
   }
 
-  async resolve(params: channels.BindingCallResolveParams, progress: Progress): Promise<void> {
+  async resolve(params: channels.BindingCallResolveParams, _progress: Progress): Promise<void> {
     this._resolve!(parseArgument(params.result));
     this._dispose();
   }
 
-  async reject(params: channels.BindingCallRejectParams, progress: Progress): Promise<void> {
+  async reject(params: channels.BindingCallRejectParams, _progress: Progress): Promise<void> {
     this._reject!(parseError(params.error));
     this._dispose();
   }
 }
 
 function createVideoDispatcher(parentScope: BrowserContextDispatcher, video: Artifact): ArtifactDispatcher {
-  // Note: Video must outlive Page and BrowserContext, so that client can saveAs it
-  // after closing the context. We use |scope| for it.
+  /**
+   * Note: Video must outlive Page and BrowserContext, so that client can saveAs it
+   * after closing the context. We use |scope| for it.
+   */
   return ArtifactDispatcher.from(parentScope.parentScope(), video);
 }

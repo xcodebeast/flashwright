@@ -17,7 +17,7 @@
 import net from 'net';
 import { resolveGlobToRegexPattern } from '@isomorphic/urlMatch';
 import { asLocatorDescription } from '@isomorphic/locatorGenerators';
-import { deviceDescriptors as descriptors }  from '@isomorphic/deviceDescriptors';
+import { deviceDescriptors as descriptors } from '@isomorphic/deviceDescriptors';
 import { fetchData } from '../utils';
 import { getUserAgent } from '../userAgent';
 import { Dispatcher } from './dispatcher';
@@ -44,8 +44,7 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
   constructor(scope: RootDispatcher, playwright: Playwright) {
     const localUtils = new SdkObject(playwright, 'localUtils', 'localUtils');
     localUtils.logName = 'browser';
-    const deviceDescriptors = Object.entries(descriptors)
-        .map(([name, descriptor]) => ({ name, descriptor }));
+    const deviceDescriptors = Object.entries(descriptors).map(([name, descriptor]) => ({ name, descriptor }));
     super(scope, localUtils, 'LocalUtils', {
       deviceDescriptors,
     });
@@ -64,7 +63,7 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
     return await localUtils.harLookup(progress, this._harBackends, params);
   }
 
-  async harClose(params: channels.LocalUtilsHarCloseParams, progress: Progress): Promise<void> {
+  async harClose(params: channels.LocalUtilsHarCloseParams, _progress: Progress): Promise<void> {
     localUtils.harClose(this._harBackends, params);
   }
 
@@ -80,13 +79,14 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
     return await localUtils.traceDiscarded(progress, this._stackSessions, params);
   }
 
-  async addStackToTracingNoReply(params: channels.LocalUtilsAddStackToTracingNoReplyParams, progress: Progress): Promise<void> {
+  async addStackToTracingNoReply(params: channels.LocalUtilsAddStackToTracingNoReplyParams, _progress: Progress): Promise<void> {
     localUtils.addStackToTracingNoReply(this._stackSessions, params);
   }
 
   async connect(params: channels.LocalUtilsConnectParams, progress: Progress): Promise<channels.LocalUtilsConnectResult> {
-    if (URL.canParse(params.endpoint))
+    if (URL.canParse(params.endpoint)) {
       return await this._connectOverWebSocket(progress, params);
+    }
     return await progress.race(this._connectOverPipe(params));
   }
 
@@ -98,23 +98,29 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
     };
     const wsEndpoint = await urlToWSEndpoint(progress, params.endpoint);
 
-    const transport = await WebSocketTransport.connect(progress, wsEndpoint, { headers: wsHeaders, followRedirects: true, debugLogHeader: 'x-playwright-debug-log' });
+    const transport = await WebSocketTransport.connect(progress, wsEndpoint, {
+      headers: wsHeaders,
+      followRedirects: true,
+      debugLogHeader: 'x-playwright-debug-log',
+    });
     const socksInterceptor = new SocksInterceptor(transport, params.exposeNetwork, params.socksProxyRedirectPortForTest);
     const pipe = new JsonPipeDispatcher(this);
     transport.onmessage = json => {
-      if (socksInterceptor.interceptMessage(json))
+      if (socksInterceptor.interceptMessage(json)) {
         return;
+      }
       const cb = () => {
         try {
           pipe.dispatch(json);
-        } catch (e) {
+        } catch {
           transport.close();
         }
       };
-      if (params.slowMo)
+      if (params.slowMo) {
         setTimeout(cb, params.slowMo);
-      else
+      } else {
         cb();
+      }
     };
     pipe.on('message', message => {
       transport.send(message);
@@ -138,14 +144,15 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
       const cb = () => {
         try {
           pipe.dispatch(json);
-        } catch (e) {
+        } catch {
           transport.close();
         }
       };
-      if (params.slowMo)
+      if (params.slowMo) {
         setTimeout(cb, params.slowMo);
-      else
+      } else {
         cb();
+      }
     };
     pipe.on('message', message => {
       transport.send(message);
@@ -157,41 +164,54 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
     return { pipe, headers: [] };
   }
 
-  async globToRegex(params: channels.LocalUtilsGlobToRegexParams, progress: Progress): Promise<channels.LocalUtilsGlobToRegexResult> {
+  async globToRegex(params: channels.LocalUtilsGlobToRegexParams, _progress: Progress): Promise<channels.LocalUtilsGlobToRegexResult> {
     const regex = resolveGlobToRegexPattern(params.baseURL, params.glob, params.webSocketUrl);
     return { regex };
   }
 
-  async asLocatorDescription(params: channels.LocalUtilsAsLocatorDescriptionParams, progress: Progress): Promise<channels.LocalUtilsAsLocatorDescriptionResult> {
+  async asLocatorDescription(
+    params: channels.LocalUtilsAsLocatorDescriptionParams,
+    _progress: Progress
+  ): Promise<channels.LocalUtilsAsLocatorDescriptionResult> {
     const description = asLocatorDescription(params.sdkLanguage, params.selector);
     return { description };
   }
 }
 
 async function urlToWSEndpoint(progress: Progress, endpointURL: string): Promise<string> {
-  if (endpointURL.startsWith('ws'))
+  if (endpointURL.startsWith('ws')) {
     return endpointURL;
+  }
 
   progress.log(`<ws preparing> retrieving websocket url from ${endpointURL}`);
   const fetchUrl = new URL(endpointURL);
-  if (!fetchUrl.pathname.endsWith('/'))
+  if (!fetchUrl.pathname.endsWith('/')) {
     fetchUrl.pathname += '/';
+  }
   fetchUrl.pathname += 'json';
-  const json = await fetchData(progress, {
-    url: fetchUrl.toString(),
-    method: 'GET',
-    headers: { 'User-Agent': getUserAgent() },
-  }, async (params: HTTPRequestParams, response: http.IncomingMessage) => {
-    return new Error(`Unexpected status ${response.statusCode} when connecting to ${fetchUrl.toString()}.\n` +
-        `This does not look like a Playwright server, try connecting via ws://.`);
-  });
+  const json = await fetchData(
+    progress,
+    {
+      url: fetchUrl.toString(),
+      method: 'GET',
+      headers: { 'User-Agent': getUserAgent() },
+    },
+    async (_params: HTTPRequestParams, response: http.IncomingMessage) => {
+      return new Error(
+        `Unexpected status ${response.statusCode} when connecting to ${fetchUrl.toString()}.\n` +
+          `This does not look like a Playwright server, try connecting via ws://.`
+      );
+    }
+  );
 
   const wsUrl = new URL(endpointURL);
   let wsEndpointPath = JSON.parse(json).wsEndpointPath;
-  if (wsEndpointPath.startsWith('/'))
+  if (wsEndpointPath.startsWith('/')) {
     wsEndpointPath = wsEndpointPath.substring(1);
-  if (!wsUrl.pathname.endsWith('/'))
+  }
+  if (!wsUrl.pathname.endsWith('/')) {
     wsUrl.pathname += '/';
+  }
   wsUrl.pathname += wsEndpointPath;
   wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   return wsUrl.toString();

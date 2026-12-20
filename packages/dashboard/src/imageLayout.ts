@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// Geometry of an `object-fit: contain` <img>: the rendered image's size and
-// offset relative to the element's bounding box.
+/**
+ * Geometry of an `object-fit: contain` <img>: the rendered image's size and
+ * offset relative to the element's bounding box.
+ */
 export type ImageLayout = {
   rect: DOMRect;
   renderW: number;
@@ -25,8 +27,9 @@ export type ImageLayout = {
 };
 
 export function getImageLayout(display: HTMLImageElement | null): ImageLayout | null {
-  if (!display || !display.naturalWidth || !display.naturalHeight)
+  if (!display || !display.naturalWidth || !display.naturalHeight) {
     return null;
+  }
   const rect = display.getBoundingClientRect();
   const imgAspect = display.naturalWidth / display.naturalHeight;
   const elemAspect = rect.width / rect.height;

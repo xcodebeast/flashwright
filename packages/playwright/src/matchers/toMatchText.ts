@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { expectTypes, formatMatcherMessage, printReceivedStringContainExpectedResult, printReceivedStringContainExpectedSubstring } from './matcherHint';
+import {
+  expectTypes,
+  formatMatcherMessage,
+  printReceivedStringContainExpectedResult,
+  printReceivedStringContainExpectedSubstring,
+} from './matcherHint';
 
 import type { MatcherResult } from './matcherHint';
 import type { Page, Locator } from 'playwright-core';
@@ -28,17 +33,23 @@ export async function toMatchText(
   receiverType: 'Locator' | 'Page',
   query: (isNot: boolean, timeout: number, signal?: AbortSignal) => Promise<ExpectResult>,
   expected: string | RegExp,
-  options: { timeout?: number, matchSubstring?: boolean, signal?: AbortSignal } = {},
+  options: { timeout?: number; matchSubstring?: boolean; signal?: AbortSignal } = {}
 ): Promise<MatcherResult<string | RegExp, string>> {
   expectTypes(receiver, [receiverType], matcherName);
-  const locator = receiverType === 'Locator' ? receiver as Locator : undefined;
+  const locator = receiverType === 'Locator' ? (receiver as Locator) : undefined;
 
-  if (
-    !(typeof expected === 'string') &&
-    !(expected && typeof expected.test === 'function')
-  ) {
+  if (!(typeof expected === 'string') && !(expected && typeof expected.test === 'function')) {
     const errorMessage = `Error: ${this.utils.EXPECTED_COLOR('expected')} value must be a string or regular expression\n${this.utils.printWithType('Expected', expected, this.utils.printExpected)}`;
-    throw new Error(formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, locator: locator?.toString(), matcherName, expectation: 'expected', errorMessage }));
+    throw new Error(
+      formatMatcherMessage(this.utils, {
+        promise: this.promise,
+        isNot: this.isNot,
+        locator: locator?.toString(),
+        matcherName,
+        expectation: 'expected',
+        errorMessage,
+      })
+    );
   }
 
   const timeout = options.timeout ?? this.timeout;
@@ -50,7 +61,7 @@ export async function toMatchText(
       name: matcherName,
       message: () => '',
       pass,
-      expected
+      expected,
     };
   }
 
@@ -65,21 +76,31 @@ export async function toMatchText(
     if (typeof expected === 'string') {
       printedExpected = `Expected${expectedSuffix}: not ${this.utils.printExpected(expected)}`;
       if (!errorMessage) {
-        const formattedReceived = printReceivedStringContainExpectedSubstring(this.utils, receivedString, receivedString.indexOf(expected), expected.length);
+        const formattedReceived = printReceivedStringContainExpectedSubstring(
+          this.utils,
+          receivedString,
+          receivedString.indexOf(expected),
+          expected.length
+        );
         printedReceived = `Received${receivedSuffix}: ${formattedReceived}`;
       }
     } else {
       printedExpected = `Expected${expectedSuffix}: not ${this.utils.printExpected(expected)}`;
       if (!errorMessage) {
-        const formattedReceived = printReceivedStringContainExpectedResult(this.utils, receivedString, typeof expected.exec === 'function' ? expected.exec(receivedString) : null);
+        const formattedReceived = printReceivedStringContainExpectedResult(
+          this.utils,
+          receivedString,
+          typeof expected.exec === 'function' ? expected.exec(receivedString) : null
+        );
         printedReceived = `Received${receivedSuffix}: ${formattedReceived}`;
       }
     }
   } else {
-    if (errorMessage)
+    if (errorMessage) {
       printedExpected = `Expected${expectedSuffix}: ${this.utils.printExpected(expected)}`;
-    else
+    } else {
       printedDiff = this.utils.printDiffOrStringify(expected, receivedString, `Expected${expectedSuffix}`, `Received${receivedSuffix}`, false);
+    }
   }
 
   const message = () => {

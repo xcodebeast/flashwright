@@ -30,7 +30,7 @@ it('should click the button @smoke', async ({ page, server }) => {
 it('should click button inside frameset', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/frameset.html');
   const frameElement = await page.$('frame');
-  await frameElement.evaluate((frame: HTMLFrameElement) => frame.src = '/input/button.html');
+  await frameElement.evaluate((frame: HTMLFrameElement) => (frame.src = '/input/button.html'));
   const frame = await frameElement.contentFrame();
   await frame.click('button');
   expect(await frame.evaluate('result')).toBe('Clicked');
@@ -38,16 +38,14 @@ it('should click button inside frameset', async ({ page, server }) => {
 
 it('should issue clicks in parallel in page and popup', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/counter.html');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('/counter.html')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('/counter.html'))]);
   const clickPromises = [];
   for (let i = 0; i < 21; ++i) {
-    if (i % 3 === 0)
+    if (i % 3 === 0) {
       clickPromises.push(popup.locator('button').click());
-    else
+    } else {
       clickPromises.push(page.locator('button').click());
+    }
   }
   await Promise.all(clickPromises);
   expect(await page.evaluate(() => window['count'])).toBe(14);
@@ -71,7 +69,7 @@ it('should click the button if window.Node is removed', async ({ page, server })
   expect(await page.evaluate('result')).toBe('Clicked');
 });
 
-// @see https://github.com/GoogleChrome/puppeteer/issues/4281
+/** @see https://github.com/GoogleChrome/puppeteer/issues/4281 */
 it('should click on a span with an inline element inside', async ({ page }) => {
   await page.setContent(`
     <style>
@@ -153,21 +151,23 @@ it('should click when one of inline box children is outside of viewport', async 
 
 it('should select the text by triple clicking', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
-  const text = 'This is the text that we are going to try to select. Let\'s see how it goes.';
+  const text = "This is the text that we are going to try to select. Let's see how it goes.";
   await page.fill('textarea', text);
   await page.click('textarea', { clickCount: 3 });
-  expect(await page.evaluate(() => {
-    const textarea = document.querySelector('textarea');
-    return textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
-  })).toBe(text);
+  expect(
+    await page.evaluate(() => {
+      const textarea = document.querySelector('textarea');
+      return textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+    })
+  ).toBe(text);
 });
 
-it('should click offscreen buttons', async ({ page, server, browserName, headless }) => {
+it('should click offscreen buttons', async ({ page, server, browserName: _browserName, headless: _headless }) => {
   await page.goto(server.PREFIX + '/offscreenbuttons.html');
   const messages = [];
   page.on('console', msg => messages.push(msg.text()));
   for (let i = 0; i < 11; ++i) {
-    // We might've scrolled to click a button - reset to (0, 0).
+    /** We might've scrolled to click a button - reset to (0, 0). */
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.click(`#btn${i}`);
   }
@@ -182,7 +182,7 @@ it('should click offscreen buttons', async ({ page, server, browserName, headles
     'button #7 clicked',
     'button #8 clicked',
     'button #9 clicked',
-    'button #10 clicked'
+    'button #10 clicked',
   ]);
 });
 
@@ -195,8 +195,8 @@ it('should waitFor visible when already visible', async ({ page, server }) => {
 it('should not wait with force', async ({ page, server }) => {
   let error = null;
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.style.display = 'none');
-  await page.click('button', { force: true }).catch(e => error = e);
+  await page.$eval('button', b => (b.style.display = 'none'));
+  await page.click('button', { force: true }).catch(e => (error = e));
   expect(error.message).toContain('Element is not visible');
   expect(await page.evaluate('result')).toBe('Was not clicked');
 });
@@ -204,12 +204,12 @@ it('should not wait with force', async ({ page, server }) => {
 it('should waitFor display:none to be gone', async ({ page, server }) => {
   let done = false;
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.style.display = 'none');
-  const clicked = page.click('button', { timeout: 0 }).then(() => done = true);
+  await page.$eval('button', b => (b.style.display = 'none'));
+  const clicked = page.click('button', { timeout: 0 }).then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('result')).toBe('Was not clicked');
   expect(done).toBe(false);
-  await page.$eval('button', b => b.style.display = 'block');
+  await page.$eval('button', b => (b.style.display = 'block'));
   await clicked;
   expect(done).toBe(true);
   expect(await page.evaluate('result')).toBe('Clicked');
@@ -218,12 +218,12 @@ it('should waitFor display:none to be gone', async ({ page, server }) => {
 it('should waitFor visibility:hidden to be gone', async ({ page, server }) => {
   let done = false;
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.style.visibility = 'hidden');
-  const clicked = page.click('button', { timeout: 0 }).then(() => done = true);
+  await page.$eval('button', b => (b.style.visibility = 'hidden'));
+  const clicked = page.click('button', { timeout: 0 }).then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('result')).toBe('Was not clicked');
   expect(done).toBe(false);
-  await page.$eval('button', b => b.style.visibility = 'visible');
+  await page.$eval('button', b => (b.style.visibility = 'visible'));
   await clicked;
   expect(done).toBe(true);
   expect(await page.evaluate('result')).toBe('Clicked');
@@ -232,11 +232,11 @@ it('should waitFor visibility:hidden to be gone', async ({ page, server }) => {
 it('should waitFor visible when parent is hidden', async ({ page, server }) => {
   let done = false;
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.parentElement.style.display = 'none');
-  const clicked = page.click('button', { timeout: 0 }).then(() => done = true);
+  await page.$eval('button', b => (b.parentElement.style.display = 'none'));
+  const clicked = page.click('button', { timeout: 0 }).then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(done).toBe(false);
-  await page.$eval('button', b => b.parentElement.style.display = 'block');
+  await page.$eval('button', b => (b.parentElement.style.display = 'block'));
   await clicked;
   expect(done).toBe(true);
   expect(await page.evaluate('result')).toBe('Clicked');
@@ -254,18 +254,10 @@ it('should click on checkbox input and toggle', async ({ page, server, headless 
   await page.click('input#agree');
   expect(await page.evaluate(() => window['result'].check)).toBe(true);
   let events: string[] = await page.evaluate(() => window['result'].events);
-  if (!headless)
+  if (!headless) {
     events = events.filter(e => e !== 'mouseout' && e !== 'mouseleave');
-  expect(events).toEqual([
-    'mouseover',
-    'mouseenter',
-    'mousemove',
-    'mousedown',
-    'mouseup',
-    'click',
-    'input',
-    'change',
-  ]);
+  }
+  expect(events).toEqual(['mouseover', 'mouseenter', 'mousemove', 'mousedown', 'mouseup', 'click', 'input', 'change']);
   await page.click('input#agree');
   expect(await page.evaluate(() => window['result'].check)).toBe(false);
 });
@@ -275,11 +267,7 @@ it('should click on checkbox label and toggle', async ({ page, server }) => {
   expect(await page.evaluate(() => window['result'].check)).toBe(null);
   await page.click('label[for="agree"]');
   expect(await page.evaluate(() => window['result'].check)).toBe(true);
-  expect(await page.evaluate(() => window['result'].events)).toEqual([
-    'click',
-    'input',
-    'change',
-  ]);
+  expect(await page.evaluate(() => window['result'].events)).toEqual(['click', 'input', 'change']);
   await page.click('label[for="agree"]');
   expect(await page.evaluate(() => window['result'].check)).toBe(false);
 });
@@ -309,7 +297,7 @@ it('should double click the button', async ({ page, server }) => {
   await page.evaluate(() => {
     window['double'] = false;
     const button = document.querySelector('button');
-    button.addEventListener('dblclick', event => {
+    button.addEventListener('dblclick', _event => {
       window['double'] = true;
     });
   });
@@ -343,24 +331,28 @@ it('should fire contextmenu event on right click', async ({ page, server }) => {
 });
 
 it('should click links which cause navigation', async ({ page, server }) => {
-  // @see https://github.com/GoogleChrome/puppeteer/issues/206
+  /** @see https://github.com/GoogleChrome/puppeteer/issues/206 */
   await page.setContent(`<a href="${server.EMPTY_PAGE}">empty.html</a>`);
-  // This await should not hang.
+  /** This await should not hang. */
   await page.click('a');
 });
 
-it('should not wait for navigation after clicking a link answered with 204', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43279' },
-}, async ({ page, server }) => {
-  server.setRoute('/204', (req, res) => {
-    res.statusCode = 204;
-    res.end();
-  });
-  await page.goto(server.EMPTY_PAGE);
-  await page.setContent(`<a href="${server.PREFIX}/204">link</a>`);
-  await page.click('a', { timeout: 5000 });
-  expect(page.url()).toBe(server.EMPTY_PAGE);
-});
+it(
+  'should not wait for navigation after clicking a link answered with 204',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43279' },
+  },
+  async ({ page, server }) => {
+    server.setRoute('/204', (_req, res) => {
+      res.statusCode = 204;
+      res.end();
+    });
+    await page.goto(server.EMPTY_PAGE);
+    await page.setContent(`<a href="${server.PREFIX}/204">link</a>`);
+    await page.click('a', { timeout: 5000 });
+    expect(page.url()).toBe(server.EMPTY_PAGE);
+  }
+);
 
 it('should click the button inside an iframe', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
@@ -375,9 +367,11 @@ it('should click the button inside an iframe', async ({ page, server }) => {
 it('should click the button with fixed position inside an iframe', async ({ page, server, browserName }) => {
   it.fixme(browserName === 'chromium');
 
-  // @see https://github.com/GoogleChrome/puppeteer/issues/4110
-  // @see https://bugs.chromium.org/p/chromium/issues/detail?id=986390
-  // @see https://chromium-review.googlesource.com/c/chromium/src/+/1742784
+  /**
+   * @see https://github.com/GoogleChrome/puppeteer/issues/4110
+   * @see https://bugs.chromium.org/p/chromium/issues/detail?id=986390
+   * @see https://chromium-review.googlesource.com/c/chromium/src/+/1742784
+   */
   await page.goto(server.EMPTY_PAGE);
   await page.setViewportSize({ width: 500, height: 500 });
   await page.setContent('<div style="width:100px;height:2000px">spacer</div>');
@@ -425,11 +419,14 @@ it('should click the button behind sticky header', async ({ page }) => {
   expect(await page.evaluate(() => window['__clicked'])).toBe(true);
 });
 
-it('should click the button behind position:absolute header', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36339' },
-}, async ({ page }) => {
-  await page.setViewportSize({ width: 500, height: 240 });
-  await page.setContent(`
+it(
+  'should click the button behind position:absolute header',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36339' },
+  },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 240 });
+    await page.setContent(`
     <style>
     * {
       padding: 0;
@@ -465,21 +462,22 @@ it('should click the button behind position:absolute header', {
 
     <div class=fixed>Overlay</div>
   `);
-  await page.$eval('ol', e => {
-    const target = document.querySelector('#target') as HTMLElement;
-    e.scrollTo({ top: target.offsetTop, behavior: 'instant' });
-  });
-  await page.click('#target');
-  expect(await page.evaluate(() => window['__clicked'])).toBe(true);
-});
+    await page.$eval('ol', e => {
+      const target = document.querySelector('#target') as HTMLElement;
+      e.scrollTo({ top: target.offsetTop, behavior: 'instant' });
+    });
+    await page.click('#target');
+    expect(await page.evaluate(() => window['__clicked'])).toBe(true);
+  }
+);
 
 it('should click the button with px border with offset', async ({ page, server, isFrozenWebkit }) => {
   it.skip(isFrozenWebkit, 'needs recent webkit');
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', button => button.style.borderWidth = '8px');
+  await page.$eval('button', button => (button.style.borderWidth = '8px'));
   await page.click('button', { position: { x: 20, y: 10 } });
   expect(await page.evaluate('result')).toBe('Clicked');
-  // Safari reports border-relative offsetX/offsetY.
+  /** Safari reports border-relative offsetX/offsetY. */
   expect(await page.evaluate('offsetX')).toBe(20);
   expect(await page.evaluate('offsetY')).toBe(10);
 });
@@ -487,11 +485,11 @@ it('should click the button with px border with offset', async ({ page, server, 
 it('should click the button with em border with offset', async ({ page, server, isFrozenWebkit }) => {
   it.skip(isFrozenWebkit, 'needs recent webkit');
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', button => button.style.borderWidth = '2em');
-  await page.$eval('button', button => button.style.fontSize = '12px');
+  await page.$eval('button', button => (button.style.borderWidth = '2em'));
+  await page.$eval('button', button => (button.style.fontSize = '12px'));
   await page.click('button', { position: { x: 20, y: 10 } });
   expect(await page.evaluate('result')).toBe('Clicked');
-  // Safari reports border-relative offsetX/offsetY.
+  /** Safari reports border-relative offsetX/offsetY. */
   expect(await page.evaluate('offsetX')).toBe(20);
   expect(await page.evaluate('offsetY')).toBe(10);
 });
@@ -500,11 +498,11 @@ it('should click a very large button with offset', async ({ page, server, isFroz
   it.fixme(isAndroid, 'Failed to scroll to a particular point');
   it.skip(isFrozenWebkit, 'needs recent webkit');
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', button => button.style.borderWidth = '8px');
-  await page.$eval('button', button => button.style.height = button.style.width = '2000px');
+  await page.$eval('button', button => (button.style.borderWidth = '8px'));
+  await page.$eval('button', button => (button.style.height = button.style.width = '2000px'));
   await page.click('button', { position: { x: 1900, y: 1910 } });
   expect(await page.evaluate(() => window['result'])).toBe('Clicked');
-  // Safari reports border-relative offsetX/offsetY.
+  /** Safari reports border-relative offsetX/offsetY. */
   expect(await page.evaluate('offsetX')).toBe(1900);
   expect(await page.evaluate('offsetY')).toBe(1910);
 });
@@ -526,13 +524,13 @@ it('should click a button in scrolling container with offset', async ({ page, se
   });
   await page.click('button', { position: { x: 1900, y: 1910 } });
   expect(await page.evaluate(() => window['result'])).toBe('Clicked');
-  // Safari reports border-relative offsetX/offsetY.
+  /** Safari reports border-relative offsetX/offsetY. */
   expect(await page.evaluate('offsetX')).toBe(1900);
   expect(await page.evaluate('offsetY')).toBe(1910);
 });
 
 it.describe(() => {
-  // Flashwright: actions do not wait for animations unless asked to; this test checks the wait.
+  /** Flashwright: actions do not wait for animations unless asked to; this test checks the wait. */
   it.use({ waitForAnimations: true });
 
   it('should wait for stable position', async ({ page, server }) => {
@@ -543,12 +541,14 @@ it.describe(() => {
       button.style.borderWidth = '0';
       button.style.width = '200px';
       button.style.height = '20px';
-      // Set display to "block" - otherwise Firefox layouts with non-even
-      // values on Linux.
+      /**
+       * Set display to "block" - otherwise Firefox layouts with non-even
+       * values on Linux.
+       */
       button.style.display = 'block';
       document.body.style.margin = '0';
     });
-    // rafraf for Firefox to kick in the animation.
+    /** rafraf for Firefox to kick in the animation. */
     await rafraf(page);
     await page.click('button');
     expect(await page.evaluate(() => window['result'])).toBe('Clicked');
@@ -576,14 +576,14 @@ it('should wait for becoming hit target', async ({ page, server }) => {
     document.body.appendChild(flyOver);
   });
   let clicked = false;
-  const clickPromise = page.click('button').then(() => clicked = true);
+  const clickPromise = page.click('button').then(() => (clicked = true));
   expect(clicked).toBe(false);
 
-  await page.$eval('.flyover', flyOver => flyOver.style.left = '0');
+  await page.$eval('.flyover', flyOver => (flyOver.style.left = '0'));
   await giveItAChanceToClick(page);
   expect(clicked).toBe(false);
 
-  await page.$eval('.flyover', flyOver => flyOver.style.left = '200px');
+  await page.$eval('.flyover', flyOver => (flyOver.style.left = '200px'));
   await clickPromise;
   expect(clicked).toBe(true);
   expect(await page.evaluate(() => window['result'])).toBe('Clicked');
@@ -608,24 +608,24 @@ it('should wait for becoming hit target with trial run', async ({ page, server }
     document.body.appendChild(flyOver);
   });
   let clicked = false;
-  const clickPromise = page.click('button', { trial: true }).then(() => clicked = true);
+  const clickPromise = page.click('button', { trial: true }).then(() => (clicked = true));
   expect(clicked).toBe(false);
 
-  await page.$eval('.flyover', flyOver => flyOver.style.left = '0');
+  await page.$eval('.flyover', flyOver => (flyOver.style.left = '0'));
   await giveItAChanceToClick(page);
   expect(clicked).toBe(false);
 
-  await page.$eval('.flyover', flyOver => flyOver.style.left = '200px');
+  await page.$eval('.flyover', flyOver => (flyOver.style.left = '200px'));
   await clickPromise;
   expect(clicked).toBe(true);
 
-  // Should not actually click.
+  /** Should not actually click. */
   expect(await page.evaluate(() => window['result'])).toBe('Was not clicked');
 });
 
 it('trial run should work with short timeout', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', button => button.disabled = true);
+  await page.$eval('button', button => (button.disabled = true));
   const error = await page.click('button', { trial: true, timeout: 2000 }).catch(e => e);
   expect(error.message).toContain('click action (trial run)');
   expect(await page.evaluate(() => window['result'])).toBe('Was not clicked');
@@ -642,7 +642,7 @@ it('trial run should not double click', async ({ page, server }) => {
   await page.evaluate(() => {
     window['double'] = false;
     const button = document.querySelector('button');
-    button.addEventListener('dblclick', event => {
+    button.addEventListener('dblclick', _event => {
       window['double'] = true;
     });
   });
@@ -671,7 +671,7 @@ it('should fail when obscured and not waiting for hit target', async ({ page, se
 it('should wait for button to be enabled', async ({ page }) => {
   await page.setContent('<button onclick="window.__CLICKED=true;" disabled><span>Click target</span></button>');
   let done = false;
-  const clickPromise = page.click('text=Click target').then(() => done = true);
+  const clickPromise = page.click('text=Click target').then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('window.__CLICKED')).toBe(undefined);
   expect(done).toBe(false);
@@ -683,7 +683,7 @@ it('should wait for button to be enabled', async ({ page }) => {
 it('should wait for input to be enabled', async ({ page }) => {
   await page.setContent('<input onclick="window.__CLICKED=true;" disabled>');
   let done = false;
-  const clickPromise = page.click('input').then(() => done = true);
+  const clickPromise = page.click('input').then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('window.__CLICKED')).toBe(undefined);
   expect(done).toBe(false);
@@ -703,7 +703,7 @@ it('should wait for select to be enabled', async ({ page }) => {
     </script>
   `);
   let done = false;
-  const clickPromise = page.click('select').then(() => done = true);
+  const clickPromise = page.click('select').then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('window.__CLICKED')).toBe(undefined);
   expect(done).toBe(false);
@@ -721,7 +721,7 @@ it('should click disabled div', async ({ page }) => {
 it('should wait for BUTTON to be clickable when it has pointer-events:none', async ({ page }) => {
   await page.setContent('<button onclick="window.__CLICKED=true" style="pointer-events:none"><span>Click target</span></button>');
   let done = false;
-  const clickPromise = page.click('text=Click target').then(() => done = true);
+  const clickPromise = page.click('text=Click target').then(() => (done = true));
   await giveItAChanceToClick(page);
   expect(await page.evaluate('window.__CLICKED')).toBe(undefined);
   expect(done).toBe(false);
@@ -733,10 +733,11 @@ it('should wait for BUTTON to be clickable when it has pointer-events:none', asy
 it('should wait for LABEL to be clickable when it has pointer-events:none', async ({ page }) => {
   await page.setContent('<label onclick="window.__CLICKED=true" style="pointer-events:none"><span>Click target</span></label>');
   const clickPromise = page.click('text=Click target');
-  // Do a few roundtrips to the page.
-  for (let i = 0; i < 5; ++i)
+  /** Do a few roundtrips to the page. */
+  for (let i = 0; i < 5; ++i) {
     expect(await page.evaluate('window.__CLICKED')).toBe(undefined);
-  // remove `pointer-events: none` css from button.
+  }
+  /** remove `pointer-events: none` css from button. */
   await page.evaluate(() => document.querySelector('label').style.removeProperty('pointer-events'));
   await clickPromise;
   expect(await page.evaluate('__CLICKED')).toBe(true);
@@ -775,14 +776,18 @@ const scrollingPage = `
 `;
 const scrollAfterAWhile = (page: Page) => page.evaluate(() => new Promise<number>(f => setTimeout(() => f(Math.round(scrollY)), 1000)));
 
-it('should not click while a key press scrolls the page', {
-  annotation: { type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/8' },
-}, async ({ page }) => {
-  await page.setContent(scrollingPage);
-  await page.keyboard.press('End');
-  await page.click('button');
-  expect(await page.evaluate('window.clickedAt')).toBe(await scrollAfterAWhile(page));
-});
+it(
+  'should not click while a key press scrolls the page',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/8' },
+  },
+  async ({ page }) => {
+    await page.setContent(scrollingPage);
+    await page.keyboard.press('End');
+    await page.click('button');
+    expect(await page.evaluate('window.clickedAt')).toBe(await scrollAfterAWhile(page));
+  }
+);
 
 it('should not click while a wheel scrolls the page', async ({ page }) => {
   await page.setContent(scrollingPage);
@@ -793,7 +798,7 @@ it('should not click while a wheel scrolls the page', async ({ page }) => {
 });
 
 it.describe(() => {
-  // Flashwright: waitForAnimations brings back Playwright's frame-sampled check.
+  /** Flashwright: waitForAnimations brings back Playwright's frame-sampled check. */
   it.use({ waitForAnimations: true });
 
   it('should wait for a script that moves the element', async ({ page }) => {
@@ -844,7 +849,7 @@ it('should retry when element detaches after animation', async ({ page, server }
   await page.goto(server.PREFIX + '/input/animating-button.html');
   await page.evaluate('addButton()');
   let clicked = false;
-  const promise = page.click('button').then(() => clicked = true);
+  const promise = page.click('button').then(() => (clicked = true));
   expect(clicked).toBe(false);
   expect(await page.evaluate('window.clicked')).toBe(undefined);
   await page.evaluate('stopButton(true)');
@@ -884,7 +889,7 @@ it('should retry when element is animating from outside the viewport', async ({ 
   `);
   const handle = await page.$('button');
   const promise = handle.click();
-  await handle.evaluate(button => button.className = 'animated');
+  await handle.evaluate(button => (button.className = 'animated'));
   await promise;
   expect(await page.evaluate('clicked')).toBe(true);
 });
@@ -912,7 +917,7 @@ it('should fail when element is animating from outside the viewport with force',
   `);
   const handle = await page.$('button');
   const promise = handle.click({ force: true }).catch(e => e);
-  await handle.evaluate(button => button.className = 'animated');
+  await handle.evaluate(button => (button.className = 'animated'));
   const error = await promise;
   expect(await page.evaluate('window.clicked')).toBe(undefined);
   expect(error.message).toContain('Element is outside of the viewport');
@@ -965,8 +970,9 @@ it('should not throw protocol error when navigating during the click', async ({ 
   await page.goto(server.PREFIX + '/input/button.html');
   let firstTime = true;
   const __testHookBeforeStable = async () => {
-    if (!firstTime)
+    if (!firstTime) {
       return;
+    }
     firstTime = false;
     await page.goto(server.PREFIX + '/input/button.html');
   };
@@ -981,8 +987,9 @@ it('should retry when navigating during the click', async ({ page, server, mode,
   await page.goto(server.PREFIX + '/input/button.html');
   let firstTime = true;
   const __testHookBeforeStable = async () => {
-    if (!firstTime)
+    if (!firstTime) {
       return;
+    }
     firstTime = false;
     await page.goto(server.EMPTY_PAGE);
   };
@@ -991,7 +998,7 @@ it('should retry when navigating during the click', async ({ page, server, mode,
 });
 
 it.describe(() => {
-  // Flashwright: actions do not wait for animations unless asked to; this test checks the wait.
+  /** Flashwright: actions do not wait for animations unless asked to; this test checks the wait. */
   it.use({ waitForAnimations: true });
 
   it('should not hang when frame is detached', async ({ page, server, mode }) => {
@@ -1001,19 +1008,20 @@ it.describe(() => {
     const frame = page.frames()[1];
     await frame.goto(server.PREFIX + '/input/button.html');
 
-    // Start moving the button.
+    /** Start moving the button. */
     await frame.$eval('button', button => {
       button.style.transition = 'margin 5s linear 0s';
       button.style.marginLeft = '200px';
     });
 
     let resolveDetachPromise;
-    const detachPromise = new Promise(resolve => resolveDetachPromise = resolve);
+    const detachPromise = new Promise(resolve => (resolveDetachPromise = resolve));
     let firstTime = true;
     const __testHookBeforeStable = () => {
-      // Detach the frame after "waiting for stable" has started.
-      if (!firstTime)
+      /** Detach the frame after "waiting for stable" has started. */
+      if (!firstTime) {
         return;
+      }
       firstTime = false;
       setTimeout(async () => {
         await detachFrame(page, 'frame1');
@@ -1036,15 +1044,21 @@ it('should climb dom for inner label with pointer-events:none', async ({ page })
 });
 
 it('should climb up to [role=button]', async ({ page }) => {
-  await page.setContent('<div role=button onclick="window.__CLICKED=true;"><div style="pointer-events:none"><span><div>Click target</div></span></div>');
+  await page.setContent(
+    '<div role=button onclick="window.__CLICKED=true;"><div style="pointer-events:none"><span><div>Click target</div></span></div>'
+  );
   await page.click('text=Click target');
   expect(await page.evaluate('__CLICKED')).toBe(true);
 });
 
 it('should climb up to a anchor', async ({ page }) => {
-  // For Firefox its not allowed to return anything: https://bugzilla.mozilla.org/show_bug.cgi?id=1392046
-  // Note the intermediate div - it is necessary, otherwise <a><non-clickable/></a> is not recognized as a clickable link.
-  await page.setContent(`<a href="#" onclick="window.__CLICKED=true" id="outer"><div id="intermediate"><div id="inner" style="pointer-events: none">Inner</div></div></a>`);
+  /**
+   * For Firefox its not allowed to return anything: https://bugzilla.mozilla.org/show_bug.cgi?id=1392046
+   * Note the intermediate div - it is necessary, otherwise <a><non-clickable/></a> is not recognized as a clickable link.
+   */
+  await page.setContent(
+    `<a href="#" onclick="window.__CLICKED=true" id="outer"><div id="intermediate"><div id="inner" style="pointer-events: none">Inner</div></div></a>`
+  );
   await page.click('#inner');
   expect(await page.evaluate('__CLICKED')).toBe(true);
 });
@@ -1110,7 +1124,7 @@ it('should not retain removed iframe after clicking inside it', async ({ page, i
   });
   await button.click();
   await page.evaluate(() => document.querySelector('iframe')!.remove());
-  // Move the mouse away to release Chromium's own last-hovered-node retention.
+  /** Move the mouse away to release Chromium's own last-hovered-node retention. */
   await page.mouse.move(500, 500);
   await page.requestGC();
   const retained = await page.evaluate(() => Boolean((window as any).iframeRef.deref()));
@@ -1166,15 +1180,18 @@ it('should click a button that is overlaid by a permission popup', async ({ page
       }, false);
     </script>
   `);
-  // Issue a geolocation request. This should show a browser popup.
-  // NOTE: this is a bit racy since we can't wait for the geolocation
-  // popup to be shown.
+  /**
+   * Issue a geolocation request. This should show a browser popup.
+   * NOTE: this is a bit racy since we can't wait for the geolocation
+   * popup to be shown.
+   */
   await page.evaluate(() => {
-    navigator.geolocation.getCurrentPosition(position => { });
+    navigator.geolocation.getCurrentPosition(_position => {});
   });
-  // If popup blocks the click, then some of the `page.click` calls below will hang.
-  for (let i = 0; i < 30; ++i)
+  /** If popup blocks the click, then some of the `page.click` calls below will hang. */
+  for (let i = 0; i < 30; ++i) {
     await page.click(`text=${i}`);
+  }
 });
 
 it('should click in a transformed iframe with force', async ({ page }) => {
@@ -1220,13 +1237,13 @@ it('should click in a nested transformed iframe', async ({ page }) => {
   `);
   const locator = page.frameLocator('iframe').frameLocator('iframe').locator('div');
   await locator.evaluate(div => {
-    div.addEventListener('click', () => window.top['_clicked'] = true);
+    div.addEventListener('click', () => (window.top['_clicked'] = true));
   });
   await locator.click();
   expect(await page.evaluate('window._clicked')).toBe(true);
 });
 
-it('ensure events are dispatched in the individual tasks', async ({ page, browserName }) => {
+it('ensure events are dispatched in the individual tasks', async ({ page, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/19685' });
   await page.setContent(`
     <div id="outer" style="background: #d4d4d4; width: 60px; height: 60px;">
@@ -1238,11 +1255,11 @@ it('ensure events are dispatched in the individual tasks', async ({ page, browse
     function onClick(name) {
       console.log(`click ${name}`);
 
-      window.builtins.setTimeout(function() {
+      window.builtins.setTimeout(function () {
         console.log(`timeout ${name}`);
       }, 0);
 
-      void Promise.resolve().then(function() {
+      void Promise.resolve().then(function () {
         console.log(`promise ${name}`);
       });
     }
@@ -1251,21 +1268,14 @@ it('ensure events are dispatched in the individual tasks', async ({ page, browse
     document.getElementById('outer').addEventListener('click', () => onClick('outer'));
   });
 
-  // Capture console messages
+  /** Capture console messages */
   const messages: Array<string> = [];
   page.on('console', msg => messages.push(msg.text()));
 
-  // Click on the inner div element
+  /** Click on the inner div element */
   await page.locator('#inner').click();
 
-  await expect.poll(() => messages).toEqual([
-    'click inner',
-    'promise inner',
-    'click outer',
-    'promise outer',
-    'timeout inner',
-    'timeout outer',
-  ]);
+  await expect.poll(() => messages).toEqual(['click inner', 'promise inner', 'click outer', 'promise outer', 'timeout inner', 'timeout outer']);
 });
 
 it('should click if opened select covers the button', async ({ page }) => {
@@ -1305,26 +1315,31 @@ it('should fire contextmenu event on right click in correct order', async ({ pag
   const entries = [];
   page.on('console', message => entries.push(message.text()));
   await page.getByRole('button', { name: 'Click me' }).click({ button: 'right' });
-  if (browserName === 'chromium' && isWindows)
+  if (browserName === 'chromium' && isWindows) {
     await expect.poll(() => entries).toEqual(['mousedown', 'mouseup', 'contextmenu']);
-  else
+  } else {
     await expect.poll(() => entries).toEqual(['mousedown', 'contextmenu', 'mouseup']);
+  }
 });
 
-it('should click after a right click', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39246' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should click after a right click',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39246' } },
+  async ({ page }) => {
+    await page.setContent(`
     <button>Click me</button>
     <script>
       const button = document.querySelector('button');
       button.addEventListener('click', () => button.textContent = 'Clicked!');
     </script>
   `);
-  await page.getByRole('button').click({ button: 'right' });
-  await page.getByRole('button').click();
-  await expect(page.getByRole('button')).toHaveText('Clicked!');
-});
+    await page.getByRole('button').click({ button: 'right' });
+    await page.getByRole('button').click();
+    await expect(page.getByRole('button')).toHaveText('Clicked!');
+  }
+);
 
-it('should set PointerEvent.pressure on pointerdown', async ({ page, isLinux, headless }) => {
+it('should set PointerEvent.pressure on pointerdown', async ({ page, isLinux: _isLinux, headless: _headless }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35844' });
   await page.setContent(`
     <button id="target">Click me</button>
@@ -1335,13 +1350,22 @@ it('should set PointerEvent.pressure on pointerdown', async ({ page, isLinux, he
     </script>
   `);
   await page.click('button');
-  expect(await page.evaluate(() => window['pressures'])).toEqual(expect.arrayContaining([
-    ['pointerdown', 0.5],
-    ['pointerup', 0],
-  ]));
+  expect(await page.evaluate(() => window['pressures'])).toEqual(
+    expect.arrayContaining([
+      ['pointerdown', 0.5],
+      ['pointerup', 0],
+    ])
+  );
 });
 
-it('should set PointerEvent.pressure on pointermove', async ({ page, isLinux, headless, isWindows, browserName, isAndroid }) => {
+it('should set PointerEvent.pressure on pointermove', async ({
+  page,
+  isLinux: _isLinux,
+  headless: _headless,
+  isWindows: _isWindows,
+  browserName: _browserName,
+  isAndroid,
+}) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35844' });
   it.fixme(isAndroid, 'Android coordinates seem to have rounding issues.');
   await page.setContent(`
@@ -1359,16 +1383,21 @@ it('should set PointerEvent.pressure on pointermove', async ({ page, isLinux, he
   await page.mouse.move(250, 250);
   await page.mouse.up();
   await page.mouse.move(50, 50);
-  expect(await page.evaluate(() => window['pressures'])).toEqual(expect.arrayContaining([
-    [0, 250, 250],
-    [0, 10, 10],
-    [0.5, 250, 250],
-    [0, 50, 50],
-  ]));
+  expect(await page.evaluate(() => window['pressures'])).toEqual(
+    expect.arrayContaining([
+      [0, 250, 250],
+      [0, 10, 10],
+      [0.5, 250, 250],
+      [0, 50, 50],
+    ])
+  );
 });
 
-it('should click into shadow root with slotted div', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should click into shadow root with slotted div',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } },
+  async ({ page }) => {
+    await page.setContent(`
     <my-button>
       <template shadowrootmode="open">
         <button><slot></slot></button>
@@ -1377,11 +1406,15 @@ it('should click into shadow root with slotted div', { annotation: { type: 'issu
     </my-button>
   `);
 
-  await page.getByRole('button', { name: 'Foo' }).click();
-});
+    await page.getByRole('button', { name: 'Foo' }).click();
+  }
+);
 
-it('should click shadow root button', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should click shadow root button',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } },
+  async ({ page }) => {
+    await page.setContent(`
     <my-button>
       <template shadowrootmode="open">
         <button><slot></slot></button>
@@ -1390,8 +1423,9 @@ it('should click shadow root button', { annotation: { type: 'issue', description
     </my-button>
   `);
 
-  await page.locator('my-button').click();
-});
+    await page.locator('my-button').click();
+  }
+);
 
 it('should click with tweened mouse movement', async ({ page, browserName, isAndroid, headless }) => {
   it.skip(isAndroid, 'Bad rounding');
@@ -1403,9 +1437,10 @@ it('should click with tweened mouse movement', async ({ page, browserName, isAnd
     </body>
   `);
 
-  // The test becomes flaky on WebKit without next line.
-  if (browserName === 'webkit')
+  /** The test becomes flaky on WebKit without next line. */
+  if (browserName === 'webkit') {
     await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
   await page.mouse.move(100, 100);
   await page.evaluate(() => {
     window['result'] = [];
@@ -1413,22 +1448,25 @@ it('should click with tweened mouse movement', async ({ page, browserName, isAnd
       window['result'].push([event.clientX, event.clientY]);
     });
   });
-  // Centerpoint at 150 + 100/2, 280 + 40/2 = 200, 300
+  /** Centerpoint at 150 + 100/2, 280 + 40/2 = 200, 300 */
   await page.locator('div').click({ steps: 5 });
   expect(await page.evaluate('result')).toEqual([
     [120, 140],
     [140, 180],
     [160, 220],
     [180, 260],
-    [200, 300]
+    [200, 300],
   ]);
 });
 
 it('should abort via signal', async ({ page }) => {
   await page.setContent(`<button style="display:none">click me</button>`);
   const controller = new AbortController();
-  const promise = page.locator('button').click({ signal: controller.signal, timeout: 0 }).catch(e => e);
-  // Give the action time to start and emit call log entries before aborting.
+  const promise = page
+    .locator('button')
+    .click({ signal: controller.signal, timeout: 0 })
+    .catch(e => e);
+  /** Give the action time to start and emit call log entries before aborting. */
   await page.waitForTimeout(500);
 
   const reason = new Error('foo bar');
@@ -1457,7 +1495,10 @@ it('should abort via already-aborted signal', async ({ page }) => {
   const controller = new AbortController();
   const reason = new Error('Already aborted');
   controller.abort(reason);
-  const error = await page.locator('button').click({ signal: controller.signal }).catch(e => e);
+  const error = await page
+    .locator('button')
+    .click({ signal: controller.signal })
+    .catch(e => e);
   expect(error.message).toContain('The operation was aborted');
   expect(error.name).toBe('AbortError');
   expect(error.cause).toBe(reason);
@@ -1467,7 +1508,10 @@ it('should throw an Error when aborted via an already-aborted signal with a stri
   await page.setContent(`<button>click me</button>`);
   const controller = new AbortController();
   controller.abort('already aborted');
-  const error = await page.locator('button').click({ signal: controller.signal }).catch(e => e);
+  const error = await page
+    .locator('button')
+    .click({ signal: controller.signal })
+    .catch(e => e);
   expect(error).toBeInstanceOf(Error);
   expect(error.name).toBe('AbortError');
   expect(error.cause).toBe('already aborted');

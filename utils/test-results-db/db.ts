@@ -22,18 +22,22 @@ import type { DuckDBConnection } from '@duckdb/node-api';
 
 const TABLE_NAME = 'test_results';
 
-// The parquet already carries the full per-result schema (see
-// tests/config/parquetReporter.ts). We deliberately do not re-declare those
-// columns here: the table is created lazily from the first parquet we ingest,
-// so it always matches whatever the reporter currently emits, plus these two
-// trailing columns we add ourselves:
-//   - artifact_id: the GitHub artifact this row came from (our dedupe key)
-//   - ingested_at: when we imported it (debug only)
+/**
+ * The parquet already carries the full per-result schema (see
+ * tests/config/parquetReporter.ts). We deliberately do not re-declare those
+ * columns here: the table is created lazily from the first parquet we ingest,
+ * so it always matches whatever the reporter currently emits, plus these two
+ * trailing columns we add ourselves:
+ *   - artifact_id: the GitHub artifact this row came from (our dedupe key)
+ *   - ingested_at: when we imported it (debug only)
+ */
 const INGEST_SELECT =
   `SELECT *, $id AS artifact_id, now() AS ingested_at FROM read_parquet($file)`;
 
-// A row lives in the `test_results` table and originates from a GitHub artifact
-// identified by an opaque string id.
+/**
+ * A row lives in the `test_results` table and originates from a GitHub artifact
+ * identified by an opaque string id.
+ */
 export class TestResultsDb {
   private _instance: DuckDBInstance;
   private _conn: DuckDBConnection;
@@ -58,7 +62,7 @@ export class TestResultsDb {
     return reader.getRows().length > 0;
   }
 
-  // The set of artifact ids already imported. Empty on a fresh (table-less) db.
+  /** The set of artifact ids already imported. Empty on a fresh (table-less) db. */
   async ingestedArtifactIds(): Promise<Set<string>> {
     const ids = new Set<string>();
     if (!await this._tableExists())
@@ -70,9 +74,11 @@ export class TestResultsDb {
     return ids;
   }
 
-  // Ingest one parquet file, tagging every row with `artifactId`. The table is
-  // created (schema inferred) on the first ingest; later ingests are matched by
-  // column name, so a reordered/extended parquet schema still lands correctly.
+  /**
+   * Ingest one parquet file, tagging every row with `artifactId`. The table is
+   * created (schema inferred) on the first ingest; later ingests are matched by
+   * column name, so a reordered/extended parquet schema still lands correctly.
+   */
   async ingestParquet(parquetFile: string, artifactId: string): Promise<void> {
     const params = { id: artifactId, file: parquetFile };
     if (!await this._tableExists())
@@ -95,8 +101,10 @@ export class TestResultsDb {
     return Number(reader.getRows()[0][0]);
   }
 
-  // Keep the newest `maxRuns` runs (a run is a (run_id, run_attempt) pair,
-  // ordered by run_started_at), delete the rest, then compact to reclaim disk.
+  /**
+   * Keep the newest `maxRuns` runs (a run is a (run_id, run_attempt) pair,
+   * ordered by run_started_at), delete the rest, then compact to reclaim disk.
+   */
   async truncateToRuns(maxRuns: number): Promise<void> {
     if (!await this._tableExists())
       return;
@@ -111,8 +119,10 @@ export class TestResultsDb {
     await this._compact();
   }
 
-  // Copy the live rows into a fresh database file and swap it in — DuckDB's
-  // DELETE leaves the space allocated, so this is what actually shrinks the file.
+  /**
+   * Copy the live rows into a fresh database file and swap it in — DuckDB's
+   * DELETE leaves the space allocated, so this is what actually shrinks the file.
+   */
   private async _compact(): Promise<void> {
     const tmpPath = `${this.path}.compact.tmp`;
     for (const p of [tmpPath, `${tmpPath}.wal`]) {

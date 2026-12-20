@@ -20,7 +20,7 @@ test.skip(!!process.env.PW_CLOCK);
 
 declare global {
   interface Window {
-    stub: (param?: any) => void
+    stub: (param?: any) => void;
   }
 }
 
@@ -31,7 +31,7 @@ const it = test.extend<{ calls: { params: any[] }[] }>({
       calls.push({ params });
     });
     await use(calls);
-  }
+  },
 });
 
 it.describe('runFor', () => {
@@ -97,7 +97,9 @@ it.describe('runFor', () => {
 
   it('triggers event when some throw', async ({ page, calls }) => {
     await page.evaluate(async () => {
-      setTimeout(() => { throw new Error(); }, 100);
+      setTimeout(() => {
+        throw new Error();
+      }, 100);
       setTimeout(window.stub, 120);
     });
     await expect(page.clock.runFor(120)).rejects.toThrow();
@@ -144,33 +146,41 @@ it.describe('runFor', () => {
     expect(calls.length).toBe(10);
   });
 
-  it('passes 2 hours, 34 minutes and 10 seconds', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43452' },
-  }, async ({ page, calls }) => {
-    await page.evaluate(async () => {
-      setInterval(window.stub, 10000);
-    });
+  it(
+    'passes 2 hours, 34 minutes and 10 seconds',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43452' },
+    },
+    async ({ page, calls }) => {
+      await page.evaluate(async () => {
+        setInterval(window.stub, 10000);
+      });
 
-    const start = performance.now();
-    await page.clock.runFor('02:34:10');
-    expect(calls.length).toBe(925);
-    // Nested setTimeout(fn, 0) is clamped to 4ms, so firing 925 timers used to take over 4 seconds.
-    expect(performance.now() - start).toBeLessThan(2000);
-  });
+      const start = performance.now();
+      await page.clock.runFor('02:34:10');
+      expect(calls.length).toBe(925);
+      /** Nested setTimeout(fn, 0) is clamped to 4ms, so firing 925 timers used to take over 4 seconds. */
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
+  );
 
-  it('throws for invalid format', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43783' },
-  }, async ({ page, calls, server }) => {
-    await page.evaluate(async () => {
-      setInterval(window.stub, 10000);
-    });
-    await expect(page.clock.runFor('12:02:34:10')).rejects.toThrow();
-    await expect(page.clock.runFor(NaN)).rejects.toThrow('clock.runFor: Invalid ticks: NaN');
-    await expect(page.clock.fastForward(Infinity)).rejects.toThrow('clock.fastForward: Invalid ticks: Infinity');
-    expect(calls).toEqual([]);
-    await page.goto(server.EMPTY_PAGE);
-    expect(await page.evaluate(() => Date.now())).toBe(1000);
-  });
+  it(
+    'throws for invalid format',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43783' },
+    },
+    async ({ page, calls, server }) => {
+      await page.evaluate(async () => {
+        setInterval(window.stub, 10000);
+      });
+      await expect(page.clock.runFor('12:02:34:10')).rejects.toThrow();
+      await expect(page.clock.runFor(NaN)).rejects.toThrow('clock.runFor: Invalid ticks: NaN');
+      await expect(page.clock.fastForward(Infinity)).rejects.toThrow('clock.fastForward: Invalid ticks: Infinity');
+      expect(calls).toEqual([]);
+      await page.goto(server.EMPTY_PAGE);
+      expect(await page.evaluate(() => Date.now())).toBe(1000);
+    }
+  );
 
   it('returns the current now value', async ({ page }) => {
     await page.clock.setSystemTime(0);
@@ -196,29 +206,34 @@ it.describe('fastForward', () => {
     expect(calls).toEqual([]);
   });
 
-  it('pushes back execution time for skipped timers', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43783' },
-  }, async ({ page, calls, server }) => {
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(async () => {
-      setTimeout(() => {
-        window.stub(Date.now());
-      }, 1000);
-    });
+  it(
+    'pushes back execution time for skipped timers',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43783' },
+    },
+    async ({ page, calls, server }) => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(async () => {
+        setTimeout(() => {
+          window.stub(Date.now());
+        }, 1000);
+      });
 
-    const fiftyDays = 50 * 24 * 60 * 60 * 1000;
-    await page.clock.fastForward(fiftyDays);
-    expect(calls).toEqual([{ params: [1000 + fiftyDays] }]);
-    expect(await page.evaluate(() => Date.now())).toBe(1000 + fiftyDays);
-    await page.reload();
-    expect(await page.evaluate(() => Date.now())).toBe(1000 + fiftyDays);
-  });
+      const fiftyDays = 50 * 24 * 60 * 60 * 1000;
+      await page.clock.fastForward(fiftyDays);
+      expect(calls).toEqual([{ params: [1000 + fiftyDays] }]);
+      expect(await page.evaluate(() => Date.now())).toBe(1000 + fiftyDays);
+      await page.reload();
+      expect(await page.evaluate(() => Date.now())).toBe(1000 + fiftyDays);
+    }
+  );
 
   it('supports string time arguments', async ({ page, calls }) => {
     await page.evaluate(async () => {
       setTimeout(() => {
         window.stub(Date.now());
-      }, 100000);  // 100000 = 1:40
+        /** 100000 = 1:40 */
+      }, 100000);
     });
     await page.clock.fastForward('01:50');
     expect(calls).toEqual([{ params: [1000 + 110000] }]);
@@ -230,7 +245,7 @@ it.describe('stubTimers', () => {
     await page.clock.install({ time: 0 });
     await page.clock.pauseAt(1000);
   });
-  it('sets initial timestamp', async ({ page, calls }) => {
+  it('sets initial timestamp', async ({ page, calls: _calls }) => {
     await page.clock.setSystemTime(1400);
     expect(await page.evaluate(() => Date.now())).toBe(1400);
   });
@@ -248,7 +263,7 @@ it.describe('stubTimers', () => {
     expect(calls.length).toBe(1);
   });
 
-  it('global fake setTimeout should return id', async ({ page, calls }) => {
+  it('global fake setTimeout should return id', async ({ page, calls: _calls }) => {
     const to = await page.evaluate(() => setTimeout(window.stub, 1000));
     expect(typeof to).toBe('number');
   });
@@ -317,10 +332,7 @@ it.describe('popup', () => {
     await page.clock.install({ time: 0 });
     const now = new Date('2015-09-25');
     await page.clock.pauseAt(now);
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(() => window.open('about:blank')),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank'))]);
     const popupTime = await popup.evaluate(() => Date.now());
     expect(popupTime).toBe(now.getTime());
     await page.clock.runFor(1000);
@@ -334,44 +346,35 @@ it.describe('popup', () => {
     await page.clock.pauseAt(now);
     await page.clock.runFor(1000);
 
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(() => window.open('about:blank')),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank'))]);
     const popupTime = await popup.evaluate(() => Date.now());
     expect(popupTime).toBe(now.getTime() + 1000);
   });
 
   it('should run time before popup', async ({ page, server }) => {
-    server.setRoute('/popup.html', async (req, res) => {
+    server.setRoute('/popup.html', async (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<script>window.time = Date.now()</script>`);
     });
     await page.goto(server.EMPTY_PAGE);
-    // Wait for 2 second in real life to check that it is past in popup.
+    /** Wait for 2 second in real life to check that it is past in popup. */
     await page.waitForTimeout(2000);
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(url => window.open(url), server.PREFIX + '/popup.html'),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url), server.PREFIX + '/popup.html')]);
     const popupTime = await popup.evaluate('time');
     expect(popupTime).toBeGreaterThanOrEqual(2000);
   });
 
   it('should not run time before popup on pause', async ({ page, server }) => {
-    server.setRoute('/popup.html', async (req, res) => {
+    server.setRoute('/popup.html', async (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<script>window.time = Date.now()</script>`);
     });
     await page.clock.install({ time: 0 });
     await page.clock.pauseAt(1000);
     await page.goto(server.EMPTY_PAGE);
-    // Wait for 2 second in real life to check that it is past in popup.
+    /** Wait for 2 second in real life to check that it is past in popup. */
     await page.waitForTimeout(2000);
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(url => window.open(url), server.PREFIX + '/popup.html'),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url), server.PREFIX + '/popup.html')]);
     await popup.waitForLoadState();
     const popupTime = await popup.evaluate('time');
     expect(popupTime).toBe(1000);
@@ -382,7 +385,7 @@ it.describe('setFixedTime', () => {
   it('does not fake methods', async ({ page }) => {
     await page.clock.setFixedTime(0);
 
-    // Should not stall.
+    /** Should not stall. */
     await page.evaluate(() => {
       return new Promise(f => setTimeout(f, 1));
     });
@@ -452,23 +455,27 @@ it.describe('while running', () => {
     await page.clock.install({ time: 0 });
     await page.goto('data:text/html,');
     await page.clock.pauseAt(60000);
-    // Internally wait to make sure the clock is paused and not running.
+    /** Internally wait to make sure the clock is paused and not running. */
     await page.waitForTimeout(1111);
     const now = await page.evaluate(() => Date.now());
     expect(now).toBe(60000);
   });
 
-  it('should reject an invalid target time with an active requestAnimationFrame loop', {
-    annotation: {
-      type: 'issue',
-      description: 'https://github.com/microsoft/playwright-python/issues/3137',
+  it(
+    'should reject an invalid target time with an active requestAnimationFrame loop',
+    {
+      annotation: {
+        type: 'issue',
+        description: 'https://github.com/microsoft/playwright-python/issues/3137',
+      },
+    },
+    async ({ page }) => {
+      await page.clock.install();
+      await page.setContent(`<script>function tick() { requestAnimationFrame(tick); } requestAnimationFrame(tick);</script>`);
+      const invalidTime = (await page.evaluate(() => Date.now())) * 1_000_000;
+      await expect(page.clock.pauseAt(invalidTime)).rejects.toThrow(`clock.pauseAt: Invalid date: ${invalidTime}`);
     }
-  }, async ({ page }) => {
-    await page.clock.install();
-    await page.setContent(`<script>function tick() { requestAnimationFrame(tick); } requestAnimationFrame(tick);</script>`);
-    const invalidTime = await page.evaluate(() => Date.now()) * 1_000_000;
-    await expect(page.clock.pauseAt(invalidTime)).rejects.toThrow(`clock.pauseAt: Invalid date: ${invalidTime}`);
-  });
+  );
 
   it('should pause and fastForward', async ({ page }) => {
     await page.clock.install({ time: 0 });
@@ -537,54 +544,66 @@ it.describe('while on pause', () => {
     expect(calls).toEqual([{ params: ['outer'] }, { params: ['inner'] }]);
   });
 
-  it('should stay paused on the next page when an init script reads the time', {
-    annotation: [
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43214' },
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
-    ],
-  }, async ({ page, server }) => {
-    server.setRoute('/timer.html', (req, res) => {
-      res.setHeader('Content-Type', 'text/html');
-      res.end(`<script>setTimeout(() => document.documentElement.dataset.fired = 'true', 0);</script>`);
-    });
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(1000);
-    await page.addInitScript(() => Date.now());
-    await page.goto(server.EMPTY_PAGE);
-    await page.clock.runFor(1000);
-    await page.goto(server.PREFIX + '/timer.html');
-    expect(await page.evaluate(() => Date.now())).toBe(2000);
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => Date.now())).toBe(2000);
-    expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBeUndefined();
-    await page.clock.runFor(0);
-    expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBe('true');
-  });
+  it(
+    'should stay paused on the next page when an init script reads the time',
+    {
+      annotation: [
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43214' },
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
+      ],
+    },
+    async ({ page, server }) => {
+      server.setRoute('/timer.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html');
+        res.end(`<script>setTimeout(() => document.documentElement.dataset.fired = 'true', 0);</script>`);
+      });
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await page.addInitScript(() => Date.now());
+      await page.goto(server.EMPTY_PAGE);
+      await page.clock.runFor(1000);
+      await page.goto(server.PREFIX + '/timer.html');
+      expect(await page.evaluate(() => Date.now())).toBe(2000);
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => Date.now())).toBe(2000);
+      expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBeUndefined();
+      await page.clock.runFor(0);
+      expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBe('true');
+    }
+  );
 
-  it('should not advance performance.now() before the first clock call on a new page', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43214' },
-  }, async ({ page, server }) => {
-    await page.clock.pauseAt(1000);
-    await page.goto(server.EMPTY_PAGE);
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => [performance.now(), Date.now()])).toEqual([0, 1000]);
-  });
+  it(
+    'should not advance performance.now() before the first clock call on a new page',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43214' },
+    },
+    async ({ page, server }) => {
+      await page.clock.pauseAt(1000);
+      await page.goto(server.EMPTY_PAGE);
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => [performance.now(), Date.now()])).toEqual([0, 1000]);
+    }
+  );
 
-  it('should keep timers scheduled during load pending when paused', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
-  }, async ({ page, server }) => {
-    server.setRoute('/timer.html', (req, res) => {
-      res.setHeader('Content-Type', 'text/html');
-      res.end(`<script>setTimeout(() => document.documentElement.dataset.fired = 'true', 0);</script>`);
-    });
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(1000);
-    await page.goto(server.PREFIX + '/timer.html');
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBeUndefined();
-    await page.clock.runFor(0);
-    expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBe('true');
-  });
+  it(
+    'should keep timers scheduled during load pending when paused',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
+    },
+    async ({ page, server }) => {
+      server.setRoute('/timer.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html');
+        res.end(`<script>setTimeout(() => document.documentElement.dataset.fired = 'true', 0);</script>`);
+      });
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await page.goto(server.PREFIX + '/timer.html');
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBeUndefined();
+      await page.clock.runFor(0);
+      expect(await page.evaluate(() => document.documentElement.dataset.fired)).toBe('true');
+    }
+  );
 });
 
 it.describe('Date.now', () => {
@@ -611,22 +630,24 @@ it.describe('Date.now', () => {
 
 it.describe('Temporal.Now', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42830' } }, () => {
   it.beforeEach(async ({ page }) => {
-    it.skip(!await page.evaluate(() => 'Temporal' in globalThis), 'Temporal is not supported');
+    it.skip(!(await page.evaluate(() => 'Temporal' in globalThis)), 'Temporal is not supported');
   });
 
   it('should follow fixed time', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2020-01-01T00:00:00Z'));
     await page.goto('data:text/html,');
-    expect(await page.evaluate(() => {
-      const Temporal = (globalThis as any).Temporal;
-      return {
-        instant: Temporal.Now.instant().toString(),
-        zonedDateTime: Temporal.Now.zonedDateTimeISO('UTC').toString(),
-        plainDateTime: Temporal.Now.plainDateTimeISO('UTC').toString(),
-        plainDate: Temporal.Now.plainDateISO('UTC').toString(),
-        plainTime: Temporal.Now.plainTimeISO('UTC').toString(),
-      };
-    })).toEqual({
+    expect(
+      await page.evaluate(() => {
+        const Temporal = (globalThis as any).Temporal;
+        return {
+          instant: Temporal.Now.instant().toString(),
+          zonedDateTime: Temporal.Now.zonedDateTimeISO('UTC').toString(),
+          plainDateTime: Temporal.Now.plainDateTimeISO('UTC').toString(),
+          plainDate: Temporal.Now.plainDateISO('UTC').toString(),
+          plainTime: Temporal.Now.plainTimeISO('UTC').toString(),
+        };
+      })
+    ).toEqual({
       instant: '2020-01-01T00:00:00Z',
       zonedDateTime: '2020-01-01T00:00:00+00:00[UTC]',
       plainDateTime: '2020-01-01T00:00:00',
@@ -648,14 +669,16 @@ it.describe('Temporal.Now', { annotation: { type: 'issue', description: 'https:/
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date('2020-01-01T00:00:00Z'));
     await page.goto('data:text/html,');
-    expect(await page.evaluate(() => {
-      const Temporal = (globalThis as any).Temporal;
-      return {
-        timeZoneId: Temporal.Now.timeZoneId(),
-        zonedDateTime: Temporal.Now.zonedDateTimeISO().toString(),
-        plainDateTime: Temporal.Now.plainDateTimeISO().toString(),
-      };
-    })).toEqual({
+    expect(
+      await page.evaluate(() => {
+        const Temporal = (globalThis as any).Temporal;
+        return {
+          timeZoneId: Temporal.Now.timeZoneId(),
+          zonedDateTime: Temporal.Now.zonedDateTimeISO().toString(),
+          plainDateTime: Temporal.Now.plainDateTimeISO().toString(),
+        };
+      })
+    ).toEqual({
       timeZoneId: 'America/Los_Angeles',
       zonedDateTime: '2019-12-31T16:00:00-08:00[America/Los_Angeles]',
       plainDateTime: '2019-12-31T16:00:00',
@@ -666,15 +689,17 @@ it.describe('Temporal.Now', { annotation: { type: 'issue', description: 'https:/
   it('should keep the rest of Temporal intact', async ({ page }) => {
     await page.clock.install({ time: 0 });
     await page.goto('data:text/html,');
-    expect(await page.evaluate(() => {
-      const Temporal = (globalThis as any).Temporal;
-      return {
-        tag: Object.prototype.toString.call(Temporal.Now),
-        enumerable: Object.keys(Temporal).concat(Object.keys(Temporal.Now)),
-        isInstant: Temporal.Now.instant() instanceof Temporal.Instant,
-        duration: Temporal.Duration.from({ hours: 1 }).toString(),
-      };
-    })).toEqual({
+    expect(
+      await page.evaluate(() => {
+        const Temporal = (globalThis as any).Temporal;
+        return {
+          tag: Object.prototype.toString.call(Temporal.Now),
+          enumerable: Object.keys(Temporal).concat(Object.keys(Temporal.Now)),
+          isInstant: Temporal.Now.instant() instanceof Temporal.Instant,
+          duration: Temporal.Duration.from({ hours: 1 }).toString(),
+        };
+      })
+    ).toEqual({
       tag: '[object Temporal.Now]',
       enumerable: [],
       isInstant: true,
@@ -683,63 +708,72 @@ it.describe('Temporal.Now', { annotation: { type: 'issue', description: 'https:/
   });
 });
 
-it('AbortSignal.timeout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39293' } }, async ({ page, browserName }) => {
-  await page.clock.install({ time: 0 });
-  const controller = await page.evaluateHandle(() => {
-    const signal = AbortSignal.any([
-      AbortSignal.timeout(100)
-    ]);
-    const handle = {
-      signal,
+it(
+  'AbortSignal.timeout',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39293' } },
+  async ({ page, browserName }) => {
+    await page.clock.install({ time: 0 });
+    const controller = await page.evaluateHandle(() => {
+      const signal = AbortSignal.any([AbortSignal.timeout(100)]);
+      const handle = {
+        signal,
+        event: false,
+        handler: false,
+      };
+      signal.addEventListener('abort', () => (handle.event = true));
+      signal.onabort = () => (handle.handler = true);
+      return handle;
+    });
+    expect(
+      await controller.evaluate(handle => ({
+        signal: handle.signal.aborted,
+        event: handle.event,
+        handler: handle.handler,
+      }))
+    ).toEqual({
+      signal: false,
       event: false,
       handler: false,
-    };
-    signal.addEventListener('abort', () => handle.event = true);
-    signal.onabort = () => handle.handler = true;
-    return handle;
-  });
-  expect(await controller.evaluate(handle => ({
-    signal: handle.signal.aborted,
-    event: handle.event,
-    handler: handle.handler,
-  }))).toEqual({
-    signal: false,
-    event: false,
-    handler: false,
-  });
-  await page.clock.runFor(200);
-  expect(await controller.evaluate(handle => ({
-    signal: handle.signal.aborted,
-    event: handle.event,
-    handler: handle.handler,
-    reason: {
-      name: handle.signal.reason.name,
-      message: handle.signal.reason.message,
-      code: handle.signal.reason.code,
-    },
-  }))).toEqual({
-    signal: true,
-    event: true,
-    handler: true,
-    reason: {
-      name: 'TimeoutError',
-      message: browserName === 'chromium' ? 'signal timed out' : 'The operation timed out.',
-      code: 23,
-    },
-  });
-  expect(await page.evaluate(() => AbortSignal.abort().aborted)).toBe(true);
-});
-
-it('correctly increments Date.now()/performance.now() during blocking execution', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/35362',
+    });
+    await page.clock.runFor(200);
+    expect(
+      await controller.evaluate(handle => ({
+        signal: handle.signal.aborted,
+        event: handle.event,
+        handler: handle.handler,
+        reason: {
+          name: handle.signal.reason.name,
+          message: handle.signal.reason.message,
+          code: handle.signal.reason.code,
+        },
+      }))
+    ).toEqual({
+      signal: true,
+      event: true,
+      handler: true,
+      reason: {
+        name: 'TimeoutError',
+        message: browserName === 'chromium' ? 'signal timed out' : 'The operation timed out.',
+        code: 23,
+      },
+    });
+    expect(await page.evaluate(() => AbortSignal.abort().aborted)).toBe(true);
   }
-}, async ({ page, server }) => {
-  await page.clock.setSystemTime(new Date('2026-01-01'));
-  server.setRoute('/repro.html', (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`
+);
+
+it(
+  'correctly increments Date.now()/performance.now() during blocking execution',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/35362',
+    },
+  },
+  async ({ page, server }) => {
+    await page.clock.setSystemTime(new Date('2026-01-01'));
+    server.setRoute('/repro.html', (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`
       <html>
         <body>
           <script>
@@ -756,8 +790,9 @@ it('correctly increments Date.now()/performance.now() during blocking execution'
         </body>
       </html>
     `);
-  });
-  const waitForDone = page.waitForEvent('console', msg => msg.text() === 'done');
-  await page.goto(server.PREFIX + '/repro.html');
-  await waitForDone;
-});
+    });
+    const waitForDone = page.waitForEvent('console', msg => msg.text() === 'done');
+    await page.goto(server.PREFIX + '/repro.html');
+    await waitForDone;
+  }
+);

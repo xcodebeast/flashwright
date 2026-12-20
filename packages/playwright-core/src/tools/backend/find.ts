@@ -18,7 +18,7 @@ import * as z from 'zod';
 
 import { defineTabTool } from './tool';
 
-// Number of context lines to show around each match, like `grep -C`.
+/** Number of context lines to show around each match, like `grep -C`. */
 const contextLines = 3;
 
 const find = defineTabTool({
@@ -26,12 +26,25 @@ const find = defineTabTool({
   schema: {
     name: 'browser_find',
     title: 'Find in page snapshot',
-    description: 'Search the accessibility snapshot of the current page for text or a regular expression. Returns matching snapshot nodes with a few lines of surrounding context (like search snippets), each shown under its path from the root of the tree, which is cheaper than capturing the whole snapshot when you only need to locate an element and its ref.',
+    description:
+      'Search the accessibility snapshot of the current page for text or a regular expression. Returns matching snapshot nodes with a few lines of surrounding context (like search snippets), each shown under its path from the root of the tree, which is cheaper than capturing the whole snapshot when you only need to locate an element and its ref.',
     inputSchema: z.object({
-      text: z.string().optional().describe('Plain text to search for in the page snapshot (case-insensitive substring match). Provide either text or regex, not both.'),
-      regex: z.string().optional().refine(v => !v || isValidRegex(v), { message: 'Invalid regular expression' }).describe('Regular expression to search for in the page snapshot. Matching is case-sensitive by default; wrap the pattern in slashes to add flags, e.g. "/error/i" for case-insensitive. Provide either text or regex, not both.'),
+      text: z
+        .string()
+        .optional()
+        .describe('Plain text to search for in the page snapshot (case-insensitive substring match). Provide either text or regex, not both.'),
+      regex: z
+        .string()
+        .optional()
+        .refine(v => !v || isValidRegex(v), { message: 'Invalid regular expression' })
+        .describe(
+          'Regular expression to search for in the page snapshot. Matching is case-sensitive by default; wrap the pattern in slashes to add flags, e.g. "/error/i" for case-insensitive. Provide either text or regex, not both.'
+        ),
       maxResults: z.number().optional().describe('Maximum number of matching items to return. Defaults to returning all matches.'),
-      filename: z.string().optional().describe('Save results to a file instead of returning them in the response. Relative file names are resolved against the workspace root.'),
+      filename: z
+        .string()
+        .optional()
+        .describe('Save results to a file instead of returning them in the response. Relative file names are resolved against the workspace root.'),
     }),
     type: 'readOnly',
   },
@@ -70,8 +83,9 @@ const find = defineTabTool({
     const indents = lines.map(indentOf);
     const matchedLines: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (matches(lines[i]))
+      if (matches(lines[i])) {
         matchedLines.push(i);
+      }
     }
 
     if (!matchedLines.length) {
@@ -80,47 +94,55 @@ const find = defineTabTool({
     }
 
     const totalMatches = matchedLines.length;
-    const matchesToRender = params.maxResults !== undefined && params.maxResults < totalMatches
-      ? matchedLines.slice(0, params.maxResults)
-      : matchedLines;
+    const matchesToRender =
+      params.maxResults !== undefined && params.maxResults < totalMatches ? matchedLines.slice(0, params.maxResults) : matchedLines;
 
-    // Merge matched lines into windows of context, coalescing overlapping ones.
-    const windows: { start: number, end: number }[] = [];
+    /** Merge matched lines into windows of context, coalescing overlapping ones. */
+    const windows: { start: number; end: number }[] = [];
     for (const line of matchesToRender) {
       const start = Math.max(0, line - contextLines);
       const end = Math.min(lines.length - 1, line + contextLines);
       const last = windows[windows.length - 1];
-      if (last && start <= last.end + 1)
+      if (last && start <= last.end + 1) {
         last.end = Math.max(last.end, end);
-      else
+      } else {
         windows.push({ start, end });
+      }
     }
 
     const path = new Set<number>();
     for (const match of matchesToRender) {
       path.add(match);
-      for (const ancestor of ancestorIndices(lines, indents, match))
+      for (const ancestor of ancestorIndices(lines, indents, match)) {
         path.add(ancestor);
+      }
     }
 
     const snippets = windows.map(window => {
       const indices = ancestorIndices(lines, indents, window.start);
-      for (let i = window.start; i <= window.end; i++)
+      for (let i = window.start; i <= window.end; i++) {
         indices.push(i);
+      }
       const out: string[] = [];
       for (let i = 0; i < indices.length; i++) {
         const index = indices[i];
-        if (i > 0 && index > indices[i - 1] + 1 && !path.has(index) && !path.has(indices[i - 1]))
+        if (i > 0 && index > indices[i - 1] + 1 && !path.has(index) && !path.has(indices[i - 1])) {
           out.push(' '.repeat(indents[index]) + '...');
+        }
         out.push(lines[index]);
       }
       return out.join('\n');
     });
     const matchWord = totalMatches === 1 ? 'match' : 'matches';
-    const header = matchesToRender.length < totalMatches
-      ? `Found ${totalMatches} ${matchWord} for ${query} (showing first ${matchesToRender.length}):`
-      : `Found ${totalMatches} ${matchWord} for ${query}:`;
-    await response.addResult('Find results', `${header}\n\n${snippets.join('\n\n----\n\n')}`, { prefix: 'find', ext: 'md', suggestedFilename: params.filename });
+    const header =
+      matchesToRender.length < totalMatches
+        ? `Found ${totalMatches} ${matchWord} for ${query} (showing first ${matchesToRender.length}):`
+        : `Found ${totalMatches} ${matchWord} for ${query}:`;
+    await response.addResult('Find results', `${header}\n\n${snippets.join('\n\n----\n\n')}`, {
+      prefix: 'find',
+      ext: 'md',
+      suggestedFilename: params.filename,
+    });
   },
 });
 
@@ -148,8 +170,9 @@ function ancestorIndices(lines: string[], indents: number[], index: number): num
   const result: number[] = [];
   let indent = indents[index];
   for (let i = index - 1; i >= 0 && indent > 0; i--) {
-    if (!lines[i].trim())
+    if (!lines[i].trim()) {
       continue;
+    }
     if (indents[i] < indent) {
       result.push(i);
       indent = indents[i];
@@ -158,6 +181,4 @@ function ancestorIndices(lines: string[], indents: number[], index: number): num
   return result.reverse();
 }
 
-export default [
-  find,
-];
+export default [find];

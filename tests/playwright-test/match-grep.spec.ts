@@ -62,21 +62,21 @@ const files = {
 };
 
 test('should grep test name', async ({ runInlineTest }) => {
-  const result = await runInlineTest(files, { 'grep': 'test [A-B]' });
+  const result = await runInlineTest(files, { grep: 'test [A-B]' });
   expect(result.passed).toBe(6);
   expect(result.skipped).toBe(0);
   expect(result.exitCode).toBe(0);
 });
 
 test('should grep test name with regular expression', async ({ runInlineTest }) => {
-  const result = await runInlineTest(files, { 'grep': '/B$/' });
+  const result = await runInlineTest(files, { grep: '/B$/' });
   expect(result.passed).toBe(3);
   expect(result.skipped).toBe(0);
   expect(result.exitCode).toBe(0);
 });
 
 test('should grep test name with regular expression and a space', async ({ runInlineTest }) => {
-  const result = await runInlineTest(files, { 'grep': '/TesT c/i' });
+  const result = await runInlineTest(files, { grep: '/TesT c/i' });
   expect(result.passed).toBe(3);
   expect(result.exitCode).toBe(0);
 });
@@ -96,18 +96,18 @@ test('should grep invert test name with short option', async ({ runInlineTest })
 });
 
 test('should be case insensitive by default', async ({ runInlineTest }) => {
-  const result = await runInlineTest(files, { 'grep': 'TesT Cc' });
+  const result = await runInlineTest(files, { grep: 'TesT Cc' });
   expect(result.passed).toBe(3);
   expect(result.skipped).toBe(0);
   expect(result.exitCode).toBe(0);
 });
 
 test('should be case sensitive by default with a regex', async ({ runInlineTest }) => {
-  const result = await runInlineTest(files, { 'grep': '/TesT Cc/' });
+  const result = await runInlineTest(files, { grep: '/TesT Cc/' });
   expect(result.passed).toBe(0);
 });
 
-test('excluded tests should not be shown in UI', async ({ runInlineTest, runTSC }) => {
-  const result = await runInlineTest(files, { 'grep': 'Test AA' });
+test('excluded tests should not be shown in UI', async ({ runInlineTest, runTSC: _runTSC }) => {
+  const result = await runInlineTest(files, { grep: 'Test AA' });
   expect(result.passed).toBe(3);
 });

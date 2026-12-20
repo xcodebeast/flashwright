@@ -19,7 +19,7 @@ import { contextTest as test, expect } from '../../config/browserTest';
 test.use({
   launchOptions: async ({ launchOptions }, use) => {
     await use({ ...launchOptions, ignoreDefaultArgs: ['--disable-back-forward-cache'] });
-  }
+  },
 });
 
 test('bindings should work after restoring from bfcache', async ({ page, server }) => {

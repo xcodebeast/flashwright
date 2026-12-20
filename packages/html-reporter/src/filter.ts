@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import type { TestCaseSummary } from './types';
 
@@ -29,10 +29,7 @@ export class Filter {
   annotations: FilterToken[] = [];
 
   empty(): boolean {
-    return (
-      this.project.length + this.status.length + this.text.length +
-      this.labels.length + this.annotations.length
-    ) === 0;
+    return this.project.length + this.status.length + this.text.length + this.labels.length + this.annotations.length === 0;
   }
 
   static parse(expression: string): Filter {
@@ -44,8 +41,9 @@ export class Filter {
     const annotations = new Set<FilterToken>();
     for (let token of tokens) {
       const not = token.startsWith('!');
-      if (not)
+      if (not) {
         token = token.slice(1);
+      }
 
       if (token.startsWith('p:')) {
         project.add({ name: token.slice(2), not });
@@ -77,7 +75,7 @@ export class Filter {
 
   private static tokenize(expression: string): string[] {
     const result: string[] = [];
-    let quote: '\'' | '"' | undefined;
+    let quote: "'" | '"' | undefined;
     let token: string[] = [];
     for (let i = 0; i < expression.length; ++i) {
       const c = expression[i];
@@ -86,7 +84,7 @@ export class Filter {
         ++i;
         continue;
       }
-      if (c === '"' || c === '\'') {
+      if (c === '"' || c === "'") {
         if (quote === c) {
           result.push(token.join('').toLowerCase());
           token = [];
@@ -111,8 +109,9 @@ export class Filter {
       }
       token.push(c);
     }
-    if (token.length)
+    if (token.length) {
       result.push(token.join('').toLowerCase());
+    }
     return result;
   }
 
@@ -123,49 +122,57 @@ export class Filter {
         const match = searchValues.project.includes(p.name);
         return p.not ? !match : match;
       });
-      if (!matches)
+      if (!matches) {
         return false;
+      }
     }
     if (this.status.length) {
       const matches = !!this.status.find(s => {
         const match = searchValues.status.includes(s.name);
         return s.not ? !match : match;
       });
-      if (!matches)
+      if (!matches) {
         return false;
+      }
     } else {
-      if (searchValues.status === 'skipped')
+      if (searchValues.status === 'skipped') {
         return false;
+      }
     }
     if (this.text.length) {
       const matches = this.text.every(text => {
-        if (searchValues.text.includes(text.name))
+        if (searchValues.text.includes(text.name)) {
           return text.not ? false : true;
+        }
 
         const [fileName, line, column] = text.name.split(':');
-        if (searchValues.file.includes(fileName) && searchValues.line === line && (column === undefined || searchValues.column === column))
+        if (searchValues.file.includes(fileName) && searchValues.line === line && (column === undefined || searchValues.column === column)) {
           return text.not ? false : true;
+        }
 
         return text.not ? true : false;
       });
-      if (!matches)
+      if (!matches) {
         return false;
+      }
     }
     if (this.labels.length) {
       const matches = this.labels.every(l => {
         const match = searchValues.labels.includes(l.name);
         return l.not ? !match : match;
       });
-      if (!matches)
+      if (!matches) {
         return false;
+      }
     }
     if (this.annotations.length) {
       const matches = this.annotations.every(annotation => {
         const match = searchValues.annotations.some(a => a.includes(annotation.name));
         return annotation.not ? !match : match;
       });
-      if (!matches)
+      if (!matches) {
         return false;
+      }
     }
     return true;
   }
@@ -186,31 +193,47 @@ const searchValuesSymbol = Symbol('searchValues');
 
 function cacheSearchValues(test: TestCaseSummary & { [searchValuesSymbol]?: SearchValues }): SearchValues {
   const cached = test[searchValuesSymbol];
-  if (cached)
+  if (cached) {
     return cached;
+  }
 
   let status: SearchValues['status'] = 'passed';
-  if (test.outcome === 'unexpected')
+  if (test.outcome === 'unexpected') {
     status = 'failed';
-  if (test.outcome === 'flaky')
+  }
+  if (test.outcome === 'flaky') {
     status = 'flaky';
-  if (test.outcome === 'skipped')
+  }
+  if (test.outcome === 'skipped') {
     status = 'skipped';
+  }
   const searchValues: SearchValues = {
-    text: (status + ' ' + test.projectName + ' ' + test.tags.join(' ') + ' ' + test.location.file + ' ' + test.path.join(' ') + ' ' + test.title).toLowerCase(),
+    text: (
+      status +
+      ' ' +
+      test.projectName +
+      ' ' +
+      test.tags.join(' ') +
+      ' ' +
+      test.location.file +
+      ' ' +
+      test.path.join(' ') +
+      ' ' +
+      test.title
+    ).toLowerCase(),
     project: test.projectName.toLowerCase(),
     status,
     file: test.location.file,
     line: String(test.location.line),
     column: String(test.location.column),
     labels: test.tags.map(tag => tag.toLowerCase()),
-    annotations: test.annotations.map(a => a.type.toLowerCase() + '=' + (a.description ?? '').toLowerCase())
+    annotations: test.annotations.map(a => a.type.toLowerCase() + '=' + (a.description ?? '').toLowerCase()),
   };
   test[searchValuesSymbol] = searchValues;
   return searchValues;
 }
 
-// Extract quoted groups of search params, or tokens separated by whitespace
+/** Extract quoted groups of search params, or tokens separated by whitespace */
 const SEARCH_PARAM_GROUP_REGEX = /("[^"]*"|"[^"]*$|\S+)/g;
 
 export function filterWithQuery(searchParams: URLSearchParams, token: string, append: boolean): string {
@@ -225,14 +248,17 @@ export function filterWithQuery(searchParams: URLSearchParams, token: string, ap
     return '#?' + result;
   }
 
-  // if metaKey or ctrlKey is not pressed, replace existing token with new token
+  /** if metaKey or ctrlKey is not pressed, replace existing token with new token */
   let prefix: 's:' | 'p:' | '@';
-  if (token.startsWith('s:'))
+  if (token.startsWith('s:')) {
     prefix = 's:';
-  if (token.startsWith('p:'))
+  }
+  if (token.startsWith('p:')) {
     prefix = 'p:';
-  if (token.startsWith('@'))
+  }
+  if (token.startsWith('@')) {
     prefix = '@';
+  }
 
   const newTokens = tokens.filter(t => !t.startsWith(prefix));
   newTokens.push(token);
@@ -242,5 +268,8 @@ export function filterWithQuery(searchParams: URLSearchParams, token: string, ap
 }
 
 function joinTokens(tokens: string[]): string {
-  return tokens.map(token => /\s/.test(token) ? `"${token}"` : token).join(' ').trim();
+  return tokens
+    .map(token => (/\s/.test(token) ? `"${token}"` : token))
+    .join(' ')
+    .trim();
 }

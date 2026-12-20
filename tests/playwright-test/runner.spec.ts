@@ -28,7 +28,7 @@ test('it should not allow multiple tests with the same name per suite', async ({
       test.describe('suite', () => {
         test('i-am-a-duplicate', async () => {});
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Error: duplicate test title`);
@@ -69,10 +69,12 @@ test('it should not allow a focused test when forbid-only is used', async ({ run
     'tests/focused-test.spec.js': `
       import { test, expect } from '@playwright/test';
       test.only('i-am-focused', async () => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
-  expect(result.output).toContain(`Error: item focused with '.only' is not allowed due to the 'forbidOnly' option in 'playwright.config.ts': \"tests${path.sep}focused-test.spec.js i-am-focused\"`);
+  expect(result.output).toContain(
+    `Error: item focused with '.only' is not allowed due to the 'forbidOnly' option in 'playwright.config.ts': \"tests${path.sep}focused-test.spec.js i-am-focused\"`
+  );
   expect(result.output).toContain(`test.only('i-am-focused'`);
   expect(result.output).toContain(`tests${path.sep}focused-test.spec.js:3`);
 });
@@ -86,7 +88,7 @@ test('should continue with other tests after worker process suddenly exits', asy
       test('failed1', () => { process.exit(0); });
       test('passed3', () => {});
       test('passed4', () => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(4);
@@ -106,7 +108,7 @@ test('should report subprocess creation error', async ({ runInlineTest }, testIn
       test('does not run', () => {});
       // Infect subprocesses to immediately exit when spawning a worker.
       process.env.NODE_OPTIONS = '--require ${JSON.stringify(testInfo.outputPath('preload.js').replace(/\\/g, '\\\\'))}';
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -118,8 +120,9 @@ test('should report subprocess creation error', async ({ runInlineTest }, testIn
 test('sigint should stop workers', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'a.spec.js': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('interrupted1', async () => {
         console.log('\\n%%SEND-SIGINT%%1');
@@ -129,7 +132,7 @@ test('sigint should stop workers', async ({ interactWithTestRunner }) => {
         console.log('\\n%%skipped1');
       });
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       import { test, expect } from '@playwright/test';
       test('interrupted2', async () => {
         console.log('\\n%%SEND-SIGINT%%2');
@@ -139,10 +142,13 @@ test('sigint should stop workers', async ({ interactWithTestRunner }) => {
         console.log('\\n%%skipped2');
       });
     `,
-  }, { 'workers': 2, 'reporter': 'line,json' }, {
-    PW_TEST_REPORTER: 'json',
-    PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json',
-  });
+    },
+    { workers: 2, reporter: 'line,json' },
+    {
+      PW_TEST_REPORTER: 'json',
+      PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json',
+    }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%', 2);
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -192,7 +198,7 @@ test('should use the first occurring error when an unhandled exception was throw
       });
 
       test('my-test', async ({ page }) => { });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -233,8 +239,9 @@ test('worker interrupt should report errors', async ({ interactWithTestRunner })
 });
 
 test('should not stall when workers are available', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       const { writeFile, waitForFile } = require('./utils.js');
       test('fails-1', async ({}, testInfo) => {
@@ -249,7 +256,7 @@ test('should not stall when workers are available', async ({ runInlineTest }) =>
         writeFile(testInfo, 'lockC');
       });
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       import { test, expect } from '@playwright/test';
       const { writeFile, waitForFile } = require('./utils.js');
       test('passes-2', async ({}, testInfo) => {
@@ -260,7 +267,7 @@ test('should not stall when workers are available', async ({ runInlineTest }) =>
         console.log('\\n%%passes-2-done');
       });
     `,
-    'utils.js': `
+      'utils.js': `
       const fs = require('fs');
       const path = require('path');
 
@@ -285,22 +292,19 @@ test('should not stall when workers are available', async ({ runInlineTest }) =>
 
       module.exports = { writeFile, waitForFile };
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'passes-2-started',
-    'fails-1-started',
-    'fails-1-done',
-    'passes-1',
-    'passes-2-done',
-  ]);
+  expect(result.outputLines).toEqual(['passes-2-started', 'fails-1-started', 'fails-1-done', 'passes-1', 'passes-2-done']);
 });
 
 test('should teardown workers that are redundant', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.js': `
+  const result = await runInlineTest(
+    {
+      'helper.js': `
       const { test: base, expect } = require('@playwright/test');
       module.exports = base.extend({
         w: [async ({}, use) => {
@@ -310,39 +314,35 @@ test('should teardown workers that are redundant', async ({ runInlineTest }) => 
         }, { scope: 'worker' }],
       });
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       const test = require('./helper');
       test('test1', async ({ w }) => {
         await new Promise(f => setTimeout(f, 1500));
         console.log('\\n%%test-done');
       });
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       const test = require('./helper');
       test('test2', async ({ w }) => {
         await new Promise(f => setTimeout(f, 3000));
         console.log('\\n%%test-done');
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
-  expect(result.outputLines).toEqual([
-    'worker setup',
-    'worker setup',
-    'test-done',
-    'worker teardown',
-    'test-done',
-    'worker teardown',
-  ]);
+  expect(result.outputLines).toEqual(['worker setup', 'worker setup', 'test-done', 'worker teardown', 'test-done', 'worker teardown']);
 });
 
 test('should not hang if test suites in worker are inconsistent with runner', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { name: 'project-name' };
     `,
-    'names.js': `
+      'names.js': `
     exports.getNames = () => {
       const inWorker = process.env.TEST_WORKER_INDEX !== undefined;
       if (inWorker)
@@ -350,7 +350,7 @@ test('should not hang if test suites in worker are inconsistent with runner', as
       return ['foo', 'bar', 'baz'];
     };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       const { getNames } = require('./names');
       const names = getNames();
@@ -359,21 +359,26 @@ test('should not hang if test suites in worker are inconsistent with runner', as
         });
       }
     `,
-  }, { 'workers': 1 }, { TEST_WORKER_INDEX: undefined });
+    },
+    { workers: 1 },
+    { TEST_WORKER_INDEX: undefined }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(2);
   expect(result.skipped).toBe(0);
   const expectedError = 'Test not found in the worker process. Make sure test title does not change.';
-  expect(countTimes(result.output, expectedError)).toBe(2);  // Once per each test that was missing.
+  /** Once per each test that was missing. */
+  expect(countTimes(result.output, expectedError)).toBe(2);
 });
 
 test('should throw in serial mode if test suites in worker are inconsistent with runner', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { name: 'project-name' };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from "@playwright/test";
 
       test.describe.configure({ mode: "serial" });
@@ -388,7 +393,10 @@ test('should throw in serial mode if test suites in worker are inconsistent with
 
       test("test - " + inWorker, async () => {});
     `,
-  }, { 'workers': 1 }, { TEST_WORKER_INDEX: undefined });
+    },
+    { workers: 1 },
+    { TEST_WORKER_INDEX: undefined }
+  );
   expect.soft(result.exitCode).toBe(1);
   expect.soft(result.passed).toBe(0);
   expect.soft(result.failed).toBe(1);
@@ -400,30 +408,33 @@ test('should throw in serial mode if test suites in worker are inconsistent with
 test('sigint should stop global setup', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'playwright.config.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'playwright.config.ts': `
       module.exports = {
         globalSetup: './globalSetup',
         globalTeardown: './globalTeardown.ts',
       };
     `,
-    'globalSetup.ts': `
+      'globalSetup.ts': `
       module.exports = () => {
         console.log('Global setup');
         console.log('%%SEND-SIGINT%%');
         return new Promise(f => setTimeout(f, 30000));
       };
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       module.exports = () => {
         console.log('Global teardown');
       };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test', async () => { });
     `,
-  }, { 'workers': 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -438,8 +449,9 @@ test('sigint should stop global setup', async ({ interactWithTestRunner }) => {
 test('sigint should stop plugins', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'playwright.config.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'playwright.config.ts': `
       const plugins = [];
       plugins.push(() => ({
         setup: async () => {
@@ -464,13 +476,15 @@ test('sigint should stop plugins', async ({ interactWithTestRunner }) => {
         '@playwright/test': { plugins }
       };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test', async () => {
         console.log('testing!');
       });
     `,
-  }, { 'workers': 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -488,8 +502,9 @@ test('sigint should stop plugins', async ({ interactWithTestRunner }) => {
 test('sigint should stop plugins 2', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'playwright.config.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'playwright.config.ts': `
       const plugins = [];
       plugins.push(() => ({
         setup: async () => {
@@ -512,13 +527,15 @@ test('sigint should stop plugins 2', async ({ interactWithTestRunner }) => {
       }));
       module.exports = { '@playwright/test': { plugins } };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test', async () => {
         console.log('testing!');
       });
     `,
-  }, { 'workers': 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -540,7 +557,7 @@ test('should not crash with duplicate titles and .only', async ({ runInlineTest 
       test('non unique title', () => { console.log('do not run me'); });
       test.skip('non unique title', () => { console.log('do not run me'); });
       test.only('non unique title', () => { console.log('do run me'); });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Error: duplicate test title`);
@@ -553,14 +570,19 @@ test('should not crash with duplicate titles and .only', async ({ runInlineTest 
 });
 
 test('should not crash with duplicate titles and line filter', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'example.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'example.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('non unique title', () => { console.log('do not run me'); });
       test.skip('non unique title', () => { console.log('do not run me'); });
       test('non unique title', () => { console.log('do run me'); });
-    `
-  }, {}, {}, { additionalArgs: ['example.spec.ts:6'] });
+    `,
+    },
+    {},
+    {},
+    { additionalArgs: ['example.spec.ts:6'] }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Error: duplicate test title`);
   expect(result.output).toContain(`test('non unique title'`);
@@ -570,41 +592,50 @@ test('should not crash with duplicate titles and line filter', async ({ runInlin
 });
 
 test('should not load tests not matching filter', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       console.log('in a.spec.ts');
       test('test1', () => {});
     `,
-    'example.spec.ts': `
+      'example.spec.ts': `
       import { test, expect } from '@playwright/test';
       console.log('in example.spec.ts');
       test('test2', () => {});
-  `
-
-  }, {}, {}, { additionalArgs: ['a.spec.ts'] });
+  `,
+    },
+    {},
+    {},
+    { additionalArgs: ['a.spec.ts'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).not.toContain('in example.spec.ts');
   expect(result.output).toContain('in a.spec.ts');
 });
 
 test('should filter by sourcemapped file names', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'gherkin.spec.js': `
+  const result = await runInlineTest(
+    {
+      'gherkin.spec.js': `
 
 import { test } from '@playwright/test';
 test('should run', () => {});
 //# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImdoZXJraW4uZmVhdHVyZSJdLCJuYW1lcyI6WyJOb25lIl0sIm1hcHBpbmdzIjoiQUFBQUE7QUFBQUE7QUFBQUE7QUFBQUE7QUFBQUE7QUFBQUEiLCJmaWxlIjoiZ2hlcmtpbi5mZWF0dXJlIiwic291cmNlc0NvbnRlbnQiOlsiVGVzdCJdfQ==`,
 
-    'another.spec.js': `
+      'another.spec.js': `
 
 throw new Error('should not load another.spec.js');
 //# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImFub3RoZXIuZmVhdHVyZSJdLCJuYW1lcyI6WyJOb25lIl0sIm1hcHBpbmdzIjoiQUFBQUE7QUFBQUE7QUFBQUE7QUFBQUE7QUFBQUE7QUFBQUEiLCJmaWxlIjoiZ2hlcmtpbi5mZWF0dXJlIiwic291cmNlc0NvbnRlbnQiOlsiVGVzdCJdfQ==`,
 
-    'nomap.spec.js': `
+      'nomap.spec.js': `
 
 throw new Error('should not load nomap.spec.js');`,
-  }, {}, {}, { additionalArgs: ['gherkin.feature'] });
+    },
+    {},
+    {},
+    { additionalArgs: ['gherkin.feature'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).not.toContain('spec.js');
@@ -614,15 +645,18 @@ throw new Error('should not load nomap.spec.js');`,
 });
 
 test('should not hang on worker error in test file', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'example.spec.js': `
+  const result = await runInlineTest(
+    {
+      'example.spec.js': `
       import { test, expect } from '@playwright/test';
       if (process.env.TEST_WORKER_INDEX)
         process.exit(1);
       test('test 1', async () => {});
       test('test 2', async () => {});
     `,
-  }, { 'timeout': 3000 });
+    },
+    { timeout: 3000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.results[0].status).toBe('failed');
   expect(result.results[0].error.message).toContain('Error: worker process exited unexpectedly');
@@ -652,7 +686,7 @@ test('fast double SIGINT should be ignored', async ({ interactWithTestRunner }) 
     `,
   });
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
-  // Send SIGINT twice in quick succession.
+  /** Send SIGINT twice in quick succession. */
   process.kill(-testProcess.process.pid!, 'SIGINT');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -700,11 +734,12 @@ test('slow double SIGINT should be respected', async ({ interactWithTestRunner }
 test('slow double SIGINT should be respected in reporter.onExit', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'playwright.config.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'playwright.config.ts': `
       export default { reporter: './reporter' }
     `,
-    'reporter.ts': `
+      'reporter.ts': `
       export default class MyReporter {
         onStdOut(chunk) {
           process.stdout.write(chunk);
@@ -718,14 +753,16 @@ test('slow double SIGINT should be respected in reporter.onExit', async ({ inter
         }
       }
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('interrupted', async ({ }) => {
         console.log('\\n%%SEND-SIGINT%%');
         await new Promise(() => {});
       });
     `,
-  }, { reporter: '' });
+    },
+    { reporter: '' }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   await new Promise(f => setTimeout(f, 2000));
@@ -733,7 +770,8 @@ test('slow double SIGINT should be respected in reporter.onExit', async ({ inter
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode, signal } = await testProcess.exited;
   expect(exitCode).toBe(null);
-  expect(signal).toBe('SIGINT');  // Default handler should report the signal.
+  /** Default handler should report the signal. */
+  expect(signal).toBe('SIGINT');
 
   const result = parseTestRunnerOutput(testProcess.output);
   expect(result.output).toContain('MyReporter.onExit started');
@@ -769,8 +807,9 @@ test('unhandled exception in test.fail should restart worker and continue', asyn
   for (const parallel of [true, false]) {
     await test.step(`parallel=${parallel}`, async () => {
       const options = { retries: 1, reporter: 'list', workers: 1 };
-      if (parallel)
+      if (parallel) {
         options['fully-parallel'] = true;
+      }
       const result = await runInlineTest(files, options);
       expect(result.exitCode).toBe(0);
       expect(result.passed).toBe(2);
@@ -783,15 +822,16 @@ test('unhandled exception in test.fail should restart worker and continue', asyn
 test('wait for workers to finish before reporter.onEnd', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30550' });
   test.fixme();
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default {
         globalTimeout: 2000,
         fullyParallel: true,
         reporter: './reporter'
       }
     `,
-    'reporter.ts': `
+      'reporter.ts': `
       export default class MyReporter {
         onTestEnd(test) {
           console.log('MyReporter.onTestEnd', test.title);
@@ -804,7 +844,7 @@ test('wait for workers to finish before reporter.onEnd', async ({ runInlineTest 
         }
       }
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('first', async ({ }) => {
         await new Promise(() => {});
@@ -813,7 +853,9 @@ test('wait for workers to finish before reporter.onEnd', async ({ runInlineTest 
         expect(1).toBe(2);
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   const endIndex = result.output.indexOf('MyReporter.onEnd');
@@ -834,7 +876,7 @@ test('should run last failed tests', async ({ runInlineTest }) => {
       test('fail', async () => {
         expect(1).toBe(2);
       });
-    `
+    `,
   };
   const result1 = await runInlineTest(workspace);
   expect(result1.exitCode).toBe(1);
@@ -853,7 +895,7 @@ test('should run nothing with --last-failed when previous run had no failures', 
       import { test, expect } from '@playwright/test';
       test('a', async () => {});
       test('b', async () => {});
-    `
+    `,
   };
   const result1 = await runInlineTest(workspace);
   expect(result1.exitCode).toBe(0);
@@ -879,7 +921,7 @@ test('should run last failed tests that did not run because a beforeAll hook fai
       });
       test('one', () => {});
       test('two', () => {});
-    `
+    `,
   };
   const result1 = await runInlineTest(workspace);
   expect(result1.exitCode).toBe(1);
@@ -902,7 +944,7 @@ test('should not run intentionally skipped tests with --last-failed', async ({ r
       test('skipped', () => {
         test.skip();
       });
-    `
+    `,
   };
   const result1 = await runInlineTest(workspace);
   expect(result1.exitCode).toBe(1);

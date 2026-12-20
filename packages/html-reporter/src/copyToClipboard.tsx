@@ -29,31 +29,40 @@ export const CopyToClipboard: React.FunctionComponent<CopyToClipboardProps> = ({
   type IconType = 'copy' | 'check' | 'cross';
   const [icon, setIcon] = React.useState<IconType>('copy');
   const handleCopy = React.useCallback(() => {
-    navigator.clipboard.writeText(value).then(() => {
-      setIcon('check');
-      setTimeout(() => {
-        setIcon('copy');
-      }, 3000);
-    }, () => {
-      setIcon('cross');
-    });
+    navigator.clipboard.writeText(value).then(
+      () => {
+        setIcon('check');
+        setTimeout(() => {
+          setIcon('copy');
+        }, 3000);
+      },
+      () => {
+        setIcon('cross');
+      }
+    );
   }, [value]);
   const iconElement = icon === 'check' ? icons.check() : icon === 'cross' ? icons.cross() : icons.copy();
-  return <button className='copy-icon' title='Copy to clipboard' aria-label='Copy to clipboard' onClick={handleCopy}>{iconElement}</button>;
+  return (
+    <button className='copy-icon' title='Copy to clipboard' aria-label='Copy to clipboard' onClick={handleCopy}>
+      {iconElement}
+    </button>
+  );
 };
 
 type CopyToClipboardContainerProps = CopyToClipboardProps & {
-  children: React.ReactNode
+  children: React.ReactNode;
 };
 
 /**
  * Container for displaying a copy to clipboard button alongside children.
  */
 export const CopyToClipboardContainer: React.FunctionComponent<CopyToClipboardContainerProps> = ({ children, value }) => {
-  return <span className='copy-value-container'>
-    {children}
-    <span className='copy-button-container'>
-      <CopyToClipboard value={value} />
+  return (
+    <span className='copy-value-container'>
+      {children}
+      <span className='copy-button-container'>
+        <CopyToClipboard value={value} />
+      </span>
     </span>
-  </span>;
+  );
 };

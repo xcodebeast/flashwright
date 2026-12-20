@@ -16,8 +16,10 @@
 
 import path from 'path';
 
-// Use a dynamic path so esbuild does not statically resolve and inline
-// package.json into coreBundle.js.
+/**
+ * Use a dynamic path so esbuild does not statically resolve and inline
+ * package.json into coreBundle.js.
+ */
 export const packageRoot = path.join(__dirname, '..');
 export const packageJSON = require(path.join(packageRoot, 'package.json'));
 

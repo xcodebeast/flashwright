@@ -24,10 +24,12 @@ test.describe.configure({
 test('cdp server', async ({ cdpServer, startClient, server }) => {
   await cdpServer.start();
   const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
 });
@@ -39,20 +41,24 @@ test('cdp server reuse tab', async ({ cdpServer, startClient, server }) => {
   const [page] = browserContext.pages();
   await page.goto(server.HELLO_WORLD);
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Hello, world!',
-      target: 'f0',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Hello, world!',
+        target: 'f0',
+      },
+    })
+  ).toHaveResponse({
     error: `Error: "f0" does not match any elements.`,
     isError: true,
   });
 
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_snapshot',
+    })
+  ).toHaveResponse({
     page: `- Page URL: ${server.HELLO_WORLD}
 - Page Title: Title`,
     inlineSnapshot: `- generic [active] [ref=e1]: Hello, world!`,
@@ -75,23 +81,31 @@ test('cdp connection uses noDefaults', async ({ cdpServer, startClient }) => {
 test('should throw connection error and allow re-connecting', async ({ cdpServer, startClient, server }) => {
   const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
 
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <body>Hello, world!</body>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`connect ECONNREFUSED`),
     isError: true,
   });
   await cdpServer.start();
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
 });
@@ -100,32 +114,42 @@ test('auto-recover when remote browser disconnects mid-session', async ({ cdpSer
   const browserContext = await cdpServer.start();
   const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`Hello, world!`),
   });
 
-  // Simulate the remote browser dying mid-session (e.g. CDP endpoint session timeout).
+  /** Simulate the remote browser dying mid-session (e.g. CDP endpoint session timeout). */
   await browserContext.close();
 
-  // The next call hits the dead backend; it must error and let the MCP server discard
-  // the backend so the next call can transparently establish a fresh connection.
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  /**
+   * The next call hits the dead backend; it must error and let the MCP server discard
+   * the backend so the next call can transparently establish a fresh connection.
+   */
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     isError: true,
   });
 
-  // Bring the CDP endpoint back. The next call should reconnect transparently —
-  // no manual browser_close needed (regression test for playwright-mcp#1588).
+  /**
+   * Bring the CDP endpoint back. The next call should reconnect transparently —
+   * no manual browser_close needed (regression test for playwright-mcp#1588).
+   */
   await cdpServer.start();
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`Hello, world!`),
   });
 });
@@ -137,10 +161,12 @@ test('transparently reconnects when the remote browser is restarted', async ({ c
     env: { DEBUG: 'pw:mcp:backend' },
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`Hello, world!`),
   });
 
@@ -148,19 +174,19 @@ test('transparently reconnects when the remote browser is restarted', async ({ c
   await expect.poll(() => stderr()).toContain('browser disconnected');
   await cdpServer.start();
 
-  // The very next tool call must reconnect, with no failed call in between.
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  /** The very next tool call must reconnect, with no failed call in between. */
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`Hello, world!`),
   });
 });
 
 test('does not support --device', async () => {
-  const result = spawnSync('node', [
-    ...mcpServerPath, '--device=Pixel 5', '--cdp-endpoint=http://localhost:1234',
-  ]);
+  const result = spawnSync('node', [...mcpServerPath, '--device=Pixel 5', '--cdp-endpoint=http://localhost:1234']);
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(1);
   expect(result.stderr.toString()).toContain('Device emulation is not supported with cdpEndpoint.');
@@ -174,10 +200,12 @@ test('cdp server with headers', async ({ startClient, server }) => {
   });
 
   const { client } = await startClient({ args: [`--cdp-endpoint=${server.PREFIX}`, '--cdp-header', 'Authorization: Bearer 1234567890'] });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     isError: true,
   });
   expect(authHeader).toBe('Bearer 1234567890');
@@ -193,16 +221,14 @@ test('cdp server with empty and complex headers', async ({ startClient, server }
   });
 
   const { client } = await startClient({
-    args: [
-      `--cdp-endpoint=${server.PREFIX}`,
-      '--cdp-header', 'X-Forwarded-Proto: value:with:colons',
-      '--cdp-header', 'X-Empty'
-    ]
+    args: [`--cdp-endpoint=${server.PREFIX}`, '--cdp-header', 'X-Forwarded-Proto: value:with:colons', '--cdp-header', 'X-Empty'],
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     isError: true,
   });
   expect(customHeader).toBe('value:with:colons');

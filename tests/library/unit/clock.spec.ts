@@ -22,8 +22,9 @@ import type { Builtins } from '../../../packages/injected/src/utilityScript';
 const createClock = (now?: number): ClockController & Builtins => {
   const { clock, api } = rawCreateClock(globalThis);
   clock.setSystemTime(now || 0);
-  for (const key of Object.keys(api))
+  for (const key of Object.keys(api)) {
     clock[key] = api[key];
+  }
   return clock as ClockController & Builtins;
 };
 
@@ -31,7 +32,7 @@ type ClockFixtures = {
   clock: ClockController & Builtins;
   now: number | undefined;
   install: (now?: number) => ClockController & Builtins;
-  installEx: (config?: InstallConfig) => { clock: ClockController, api: Builtins, originals: Builtins };
+  installEx: (config?: InstallConfig) => { clock: ClockController; api: Builtins; originals: Builtins };
 };
 
 const it = test.extend<ClockFixtures>({
@@ -46,10 +47,12 @@ const it = test.extend<ClockFixtures>({
     let clockObject: ClockController & Builtins;
     const install = (now?: number) => {
       const { clock, api } = rawInstall(globalThis);
-      if (now)
+      if (now) {
         clock.setSystemTime(now);
-      for (const key of Object.keys(api))
+      }
+      for (const key of Object.keys(api)) {
         clock[key] = api[key];
+      }
       clockObject = clock as ClockController & Builtins;
       return clockObject;
     };
@@ -85,22 +88,22 @@ it.describe('setTimeout', () => {
   });
 
   it('returns numeric id or object with numeric id', async ({ clock }) => {
-    const result = clock.setTimeout(() => { }, 10);
+    const result = clock.setTimeout(() => {}, 10);
     expect(result).toEqual(expect.any(Number));
   });
 
   it('returns unique id', async ({ clock }) => {
-    const id1 = clock.setTimeout(() => { }, 10);
-    const id2 = clock.setTimeout(() => { }, 10);
+    const id1 = clock.setTimeout(() => {}, 10);
+    const id2 = clock.setTimeout(() => {}, 10);
     expect(id2).not.toBe(id1);
   });
 
   it('starts id from a large number', async ({ clock }) => {
-    const timer = clock.setTimeout(() => { }, 10);
+    const timer = clock.setTimeout(() => {}, 10);
     expect(timer).toBeGreaterThanOrEqual(1e12);
   });
 
-  it('sets timers on instance', async ({ clock }) => {
+  it('sets timers on instance', async ({ clock: _clock }) => {
     const clock1 = createClock();
     const clock2 = createClock();
     const stubs = [createStub(), createStub()];
@@ -265,7 +268,7 @@ it.describe('runFor', () => {
       createStub(),
     ];
 
-    // First spy calls another setTimeout with delay=0
+    /** First spy calls another setTimeout with delay=0 */
     clock.setTimeout(spies[0], 0);
     clock.setTimeout(spies[2], 10);
     await clock.runFor(10);
@@ -407,8 +410,9 @@ it.describe('runFor', () => {
     // eslint-disable-next-line prefer-const
     let id;
     const callback = createStub(() => {
-      if (callback.callCount === 3)
+      if (callback.callCount === 3) {
         clock.clearInterval(id);
+      }
     });
     id = clock.setInterval(callback, 10);
     await clock.runFor(100);
@@ -557,7 +561,7 @@ it.describe('runFor', () => {
   });
 
   it('does not fire intervals canceled in a promise', async ({ clock }) => {
-    // ESLint fails to detect this correctly
+    /** ESLint fails to detect this correctly */
     /* eslint-disable prefer-const */
     let id;
     const callback = createStub(() => {
@@ -589,7 +593,7 @@ it.describe('runFor', () => {
 
     callback();
 
-    // Clock API is async.
+    /** Clock API is async. */
     await new Promise(setImmediate);
     await clock.runFor(1000);
     expect(i).toBe(11);
@@ -626,10 +630,7 @@ it.describe('runFor', () => {
     const spies = [createStub(), createStub(), createStub()];
 
     clock.setTimeout(() => {
-      void Promise.resolve()
-          .then(spies[0])
-          .then(spies[1])
-          .then(spies[2]);
+      void Promise.resolve().then(spies[0]).then(spies[1]).then(spies[2]);
     }, 100);
 
     await clock.runFor(100);
@@ -706,7 +707,7 @@ it.describe('runFor', () => {
     void Promise.resolve().then(spies[0]);
     clock.setTimeout(spies[1], 100);
 
-    // Clock API is async.
+    /** Clock API is async. */
     await new Promise(setImmediate);
 
     await clock.runFor(100);
@@ -724,7 +725,7 @@ it.describe('runFor', () => {
 
     clock.setTimeout(spies[1], 100);
 
-    // Clock API is async.
+    /** Clock API is async. */
     await new Promise(setImmediate);
     await clock.runFor(100);
 
@@ -742,8 +743,10 @@ it.describe('runFor', () => {
       }, 10);
       clock.resume();
       setTimeout(async () => {
-        // Call fast-forward right after the real time sync happens,
-        // but before all the callbacks are processed.
+        /**
+         * Call fast-forward right after the real time sync happens,
+         * but before all the callbacks are processed.
+         */
         await clock.runFor(1000);
         setTimeout(() => {
           done(clock.Date.now());
@@ -754,30 +757,34 @@ it.describe('runFor', () => {
     expect(gotTime).toBeGreaterThan(1010);
   });
 
-  it('should wait for an in-progress timer after replay pauses the clock', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
-  }, async ({ clock }) => {
-    const times: number[] = [];
-    let pausePromise: Promise<number> | undefined;
-    const replayed = new Promise<void>(resolve => {
-      for (let i = 0; i < 6; i++) {
-        clock.setTimeout(() => {
-          if (i === 1) {
-            void clock.log('pauseAt', Date.now(), 1000);
-            clock.now();
-            pausePromise = clock.pauseAt(9000);
-            resolve();
-          }
-          times.push(clock.Date.now());
-        }, 0);
-      }
-    });
-    clock.resume();
-    await replayed;
-    await pausePromise;
-    expect(times.slice(1)).toEqual([1000, 1000, 1000, 1000, 1000]);
-    expect(clock.Date.now()).toBe(9000);
-  });
+  it(
+    'should wait for an in-progress timer after replay pauses the clock',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43869' },
+    },
+    async ({ clock }) => {
+      const times: number[] = [];
+      let pausePromise: Promise<number> | undefined;
+      const replayed = new Promise<void>(resolve => {
+        for (let i = 0; i < 6; i++) {
+          clock.setTimeout(() => {
+            if (i === 1) {
+              void clock.log('pauseAt', Date.now(), 1000);
+              clock.now();
+              pausePromise = clock.pauseAt(9000);
+              resolve();
+            }
+            times.push(clock.Date.now());
+          }, 0);
+        }
+      });
+      clock.resume();
+      await replayed;
+      await pausePromise;
+      expect(times.slice(1)).toEqual([1000, 1000, 1000, 1000, 1000]);
+      expect(clock.Date.now()).toBe(9000);
+    }
+  );
 });
 
 it.describe('clearTimeout', () => {
@@ -871,8 +878,9 @@ it.describe('setInterval', () => {
 
   it('does not schedule recurring timeout when cleared', async ({ clock }) => {
     const stub = createStub(() => {
-      if (stub.callCount === 3)
+      if (stub.callCount === 3) {
         clock.clearInterval(id);
+      }
     });
 
     const id = clock.setInterval(stub, 10);
@@ -1225,7 +1233,7 @@ it.describe('stubTimers', () => {
   });
 
   it('restores global property on uninstall if it was inherited onto the global object', ({}) => {
-    // Give the global object an inherited 'setTimeout' method
+    /** Give the global object an inherited 'setTimeout' method */
     const proto = {
       Date,
       Intl,
@@ -1282,7 +1290,7 @@ it.describe('stubTimers', () => {
     expect(Date).not.toBe(originals.Date);
   });
 
-  it('resets faked methods', async ({ }) => {
+  it('resets faked methods', async ({}) => {
     const { clock, originals } = rawInstall(globalThis, {
       now: 0,
       toFake: ['setTimeout', 'Date'],
@@ -1420,7 +1428,7 @@ it.describe('cancelAnimationFrame', () => {
 });
 
 it.describe('fastForward', () => {
-  it('ignores timers which wouldn\'t be run', async ({ clock }) => {
+  it("ignores timers which wouldn't be run", async ({ clock }) => {
     const stub = createStub();
     clock.setTimeout(stub, 1000);
     await clock.fastForward(500);
@@ -1464,8 +1472,10 @@ it.describe('fastForward', () => {
       }, 10);
       clock.resume();
       setTimeout(async () => {
-        // Call fast-forward right after the real time sync happens,
-        // but before all the callbacks are processed.
+        /**
+         * Call fast-forward right after the real time sync happens,
+         * but before all the callbacks are processed.
+         */
         await clock.fastForward(1000);
         setTimeout(() => {
           done(clock.Date.now());
@@ -1613,14 +1623,10 @@ it.describe('cancelIdleCallback', () => {
 
 it.describe('Intl API', () => {
   function isFirstOfMonth(ianaTimeZone, timestamp?: number) {
-    return (
-      new Intl.DateTimeFormat(undefined, { timeZone: ianaTimeZone })
-          .formatToParts(timestamp)
-          .find(part => part.type === 'day').value === '1'
-    );
+    return new Intl.DateTimeFormat(undefined, { timeZone: ianaTimeZone }).formatToParts(timestamp).find(part => part.type === 'day').value === '1';
   }
 
-  it('Executes formatRange like normal', async ({ clock }) => {
+  it('Executes formatRange like normal', async ({ clock: _clock }) => {
     const start = new Date(Date.UTC(2020, 0, 1, 0, 0));
     const end = new Date(Date.UTC(2020, 0, 1, 0, 1));
     const options: Intl.DateTimeFormatOptions = {
@@ -1629,12 +1635,10 @@ it.describe('Intl API', () => {
       hour: 'numeric',
       minute: 'numeric',
     };
-    expect(
-        new Intl.DateTimeFormat('en-GB', options).formatRange(start, end),
-    ).toBe('00:00–00:01');
+    expect(new Intl.DateTimeFormat('en-GB', options).formatRange(start, end)).toBe('00:00–00:01');
   });
 
-  it('Executes formatRangeToParts like normal', async ({ clock }) => {
+  it('Executes formatRangeToParts like normal', async ({ clock: _clock }) => {
     const start = new Date(Date.UTC(2020, 0, 1, 0, 0));
     const end = new Date(Date.UTC(2020, 0, 1, 0, 1));
     const options: Intl.DateTimeFormatOptions = {
@@ -1654,7 +1658,7 @@ it.describe('Intl API', () => {
     ]);
   });
 
-  it('Executes resolvedOptions like normal', async ({ clock }) => {
+  it('Executes resolvedOptions like normal', async ({ clock: _clock }) => {
     const options: Intl.DateTimeFormatOptions = {
       timeZone: 'UTC',
       hour12: false,
@@ -1673,44 +1677,48 @@ it.describe('Intl API', () => {
     });
   });
 
-  it('formatToParts via isFirstOfMonth -> Returns true when passed a timestamp argument that is first of the month', async ({ clock }) => {
-    // June 1 04:00 UTC - Toronto is June 1 00:00
+  it('formatToParts via isFirstOfMonth -> Returns true when passed a timestamp argument that is first of the month', async ({ clock: _clock }) => {
+    /** June 1 04:00 UTC - Toronto is June 1 00:00 */
     expect(isFirstOfMonth('America/Toronto', Date.UTC(2022, 5, 1, 4))).toBeTruthy();
   });
 
-  it('formatToParts via isFirstOfMonth -> Returns false when passed a timestamp argument that is not first of the month', async ({ clock }) => {
-    // June 1 00:00 UTC - Toronto is May 31 20:00
+  it('formatToParts via isFirstOfMonth -> Returns false when passed a timestamp argument that is not first of the month', async ({
+    clock: _clock,
+  }) => {
+    /** June 1 00:00 UTC - Toronto is May 31 20:00 */
     expect(isFirstOfMonth('America/Toronto', Date.UTC(2022, 5, 1))).toBeFalsy();
   });
 
   it('formatToParts via isFirstOfMonth -> Returns true when passed no timestamp and system time is first of the month', async ({ install }) => {
-    // June 1 04:00 UTC - Toronto is June 1 00:00
+    /** June 1 04:00 UTC - Toronto is June 1 00:00 */
     install(Date.UTC(2022, 5, 1, 4));
     expect(isFirstOfMonth('America/Toronto')).toBeTruthy();
-    // A timestamp of 0 is the epoch, not "use the system time".
-    // https://github.com/microsoft/playwright/issues/43424
+    /**
+     * A timestamp of 0 is the epoch, not "use the system time".
+     * https://github.com/microsoft/playwright/issues/43424
+     */
     expect(isFirstOfMonth('America/Toronto', 0)).toBeFalsy();
-    // Formatters are real Intl.DateTimeFormat instances and the prototype keeps its own members.
-    // https://github.com/microsoft/playwright/issues/43492
+    /**
+     * Formatters are real Intl.DateTimeFormat instances and the prototype keeps its own members.
+     * https://github.com/microsoft/playwright/issues/43492
+     */
     const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' });
     expect(formatter).toBeInstanceOf(Intl.DateTimeFormat);
     expect(Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format').get.call(formatter)()).toBe('01/06/2022');
   });
 
   it('formatToParts via isFirstOfMonth -> Returns false when passed no timestamp and system time is not first of the month', async ({ install }) => {
-    // June 1 00:00 UTC - Toronto is May 31 20:00
+    /** June 1 00:00 UTC - Toronto is May 31 20:00 */
     install(Date.UTC(2022, 5, 1));
     expect(isFirstOfMonth('America/Toronto')).toBeFalsy();
   });
 
   it('Executes supportedLocalesOf like normal', async ({ installEx }) => {
     const { originals } = installEx();
-    expect(Intl.DateTimeFormat.supportedLocalesOf([])).toEqual(
-        originals.Intl.DateTimeFormat.supportedLocalesOf([]),
-    );
+    expect(Intl.DateTimeFormat.supportedLocalesOf([])).toEqual(originals.Intl.DateTimeFormat.supportedLocalesOf([]));
   });
 
-  it('Creates a RelativeTimeFormat like normal', async ({ clock }) => {
+  it('Creates a RelativeTimeFormat like normal', async ({ clock: _clock }) => {
     const rtf = new Intl.RelativeTimeFormat('en-GB', {
       numeric: 'auto',
     });
@@ -1739,13 +1747,7 @@ it('works with slow setTimeout in busy embedder', async ({ installEx }) => {
   };
 
   await clock.runFor(500);
-  expect(log).toEqual([
-    `100: 100`,
-    `100+10: 110`,
-    `200: 200`,
-    `300: 300`,
-    `400: 400`,
-  ]);
+  expect(log).toEqual([`100: 100`, `100+10: 110`, `200: 200`, `300: 300`, `400: 400`]);
 });
 
 it('works with slow setTimeout in busy embedder when not paused', async ({ installEx }) => {
@@ -1769,19 +1771,13 @@ it('works with slow setTimeout in busy embedder when not paused', async ({ insta
   };
 
   await clock.runFor(5000);
-  expect(log).toEqual([
-    `200: 200`,
-    `200+10: 210`,
-    `400: 400`,
-    `600: 600`,
-    `800: 800`,
-  ]);
+  expect(log).toEqual([`200: 200`, `200+10: 210`, `400: 400`, `600: 600`, `800: 800`]);
 });
 
 interface Stub {
   called: boolean;
   callCount: number;
-  calls: { receiver: any, args: any[], time: bigint }[];
+  calls: { receiver: any; args: any[]; time: bigint }[];
   firstCall: { args: any[] } | undefined;
   calledOn: (thisObj: any) => boolean;
   calledBefore: (other: Stub) => boolean;
@@ -1793,11 +1789,12 @@ interface Stub {
 
 const createStub = (body?: () => void): Stub => {
   const allFirstArgs = new Set<any>();
-  const stub: Stub = function(this: any, ...args: any[]) {
+  const stub: Stub = function (this: any, ...args: any[]) {
     stub.calls.push({ receiver: this, args, time: process.hrtime.bigint() });
     allFirstArgs.add(args[0]);
-    if (body)
+    if (body) {
       body();
+    }
   } as any;
 
   stub.calls = [];
@@ -1820,7 +1817,10 @@ const createStub = (body?: () => void): Stub => {
     expect(other.calls[0].time).toBeGreaterThan(stub.calls[0].time);
     return true;
   };
-  stub.throws = () => createStub(() => { throw new Error(''); });
+  stub.throws = () =>
+    createStub(() => {
+      throw new Error('');
+    });
   return stub;
 };
 

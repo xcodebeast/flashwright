@@ -27,17 +27,18 @@ export type ProtocolRequest = {
 export type ProtocolResponse = {
   id?: number;
   method?: string;
-  error?: { message: string; data: any; };
+  error?: { message: string; data: any };
   params?: any;
   result?: any;
 };
 
 export interface ConnectionTransport {
   send(s: ProtocolRequest): void;
-  close(): void;  // Note: calling close is expected to issue onclose at some point.
-  isClosed(): boolean,
-  onmessage?: (message: ProtocolResponse) => void,
-  onclose?: () => void,
+  /** Note: calling close is expected to issue onclose at some point. */
+  close(): void;
+  isClosed(): boolean;
+  onmessage?: (message: ProtocolResponse) => void;
+  onclose?: () => void;
 }
 
 class WebSocketTransport implements ConnectionTransport {
@@ -65,25 +66,28 @@ class WebSocketTransport implements ConnectionTransport {
     this.wsEndpoint = url;
     this._ws = new WebSocket(url, [], {
       perMessageDeflate: false,
-      maxPayload: 256 * 1024 * 1024, // 256Mb,
+      /** 256Mb, */
+      maxPayload: 256 * 1024 * 1024,
       handshakeTimeout: 30000,
-      headers
+      headers,
     });
 
     this._ws.addEventListener('message', event => {
       try {
-        if (this.onmessage)
+        if (this.onmessage) {
           this.onmessage.call(null, JSON.parse(event.data.toString()));
-      } catch (e) {
+        }
+      } catch {
         this._ws.close();
       }
     });
 
-    this._ws.addEventListener('close', event => {
-      if (this.onclose)
+    this._ws.addEventListener('close', _event => {
+      if (this.onclose) {
         this.onclose.call(null);
+      }
     });
-    // Prevent Error: read ECONNRESET.
+    /** Prevent Error: read ECONNRESET. */
     this._ws.addEventListener('error', () => {});
   }
 
@@ -102,13 +106,14 @@ class WebSocketTransport implements ConnectionTransport {
   async closeAndWait() {
     const promise = new Promise(f => this._ws.once('close', f));
     this.close();
-    await promise; // Make sure to await the actual disconnect.
+    /** Make sure to await the actual disconnect. */
+    await promise;
   }
 }
 
 export class Backend extends EventEmitter {
   private static _lastId = 0;
-  private _callbacks = new Map<number, { fulfill: (a: any) => void, reject: (e: Error) => void }>();
+  private _callbacks = new Map<number, { fulfill: (a: any) => void; reject: (e: Error) => void }>();
   private _transport!: WebSocketTransport;
   channel: channels.DebugControllerChannel;
 
@@ -124,8 +129,9 @@ export class Backend extends EventEmitter {
         return;
       }
       const pair = this._callbacks.get(message.id);
-      if (!pair)
+      if (!pair) {
         return;
+      }
       this._callbacks.delete(message.id);
       if (message.error) {
         const error = new Error(message.error.error?.message || message.error.value);
@@ -137,10 +143,11 @@ export class Backend extends EventEmitter {
     };
     this.channel = new Proxy(this, {
       get: (target, propKey) => {
-        if (['on', 'once'].includes(String(propKey)))
+        if (['on', 'once'].includes(String(propKey))) {
           return target[propKey].bind(target);
+        }
         return (...args: any) => this._send(String(propKey), ...args);
-      }
+      },
     }) as any;
   }
 

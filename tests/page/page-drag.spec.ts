@@ -29,7 +29,10 @@ it.describe('Drag and drop', () => {
     await page.mouse.down();
     await page.hover('#target');
     await page.mouse.up();
-    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+      true
+      /** could not find source in target */
+    );
   });
 
   it('should send the right events', async ({ server, page, browserName }) => {
@@ -68,7 +71,7 @@ it.describe('Drag and drop', () => {
     ]);
   });
 
-  it('should work inside iframe', async ({ page, server, browserName, isElectron, isWindows }) => {
+  it('should work inside iframe', async ({ page, server, browserName, isElectron: _isElectron, isWindows: _isWindows }) => {
     await page.goto(server.EMPTY_PAGE);
     const frame = await attachFrame(page, 'myframe', server.PREFIX + '/drag-n-drop.html');
     await page.$eval('iframe', iframe => {
@@ -83,7 +86,10 @@ it.describe('Drag and drop', () => {
     await page.mouse.down();
     await frame.hover('#target');
     await page.mouse.up();
-    expect(await frame.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+    expect(await frame.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+      true
+      /** could not find source in target */
+    );
     expect(await frameEvents.jsonValue()).toEqual([
       'mousemove at 120;86',
       'mousedown at 120;86',
@@ -105,17 +111,20 @@ it.describe('Drag and drop', () => {
     await page.hover('#target');
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(false); // found source in target
-    expect(await events.jsonValue()).toEqual([
-      'mousemove at 120;86',
-      'mousedown at 120;86',
-      browserName === 'firefox' ? 'dragstart at 120;86' : 'mousemove at 240;350',
-      browserName === 'firefox' ? 'mousemove at 240;350' : 'dragstart at 120;86',
-      'dragenter at 240;350',
-      browserName === 'chromium' ? null : 'dragover at 240;350',
-      'dragend',
-      'mouseup at 240;350',
-    ].filter(Boolean));
+    /** found source in target */
+    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(false);
+    expect(await events.jsonValue()).toEqual(
+      [
+        'mousemove at 120;86',
+        'mousedown at 120;86',
+        browserName === 'firefox' ? 'dragstart at 120;86' : 'mousemove at 240;350',
+        browserName === 'firefox' ? 'mousemove at 240;350' : 'dragstart at 120;86',
+        'dragenter at 240;350',
+        browserName === 'chromium' ? null : 'dragover at 240;350',
+        'dragend',
+        'mouseup at 240;350',
+      ].filter(Boolean)
+    );
   });
 
   it.describe('iframe', () => {
@@ -136,18 +145,17 @@ it.describe('Drag and drop', () => {
       await page.mouse.down();
       await frame.hover('#target');
       await page.mouse.up();
-      expect(await frame.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+      expect(await frame.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+        true
+        /** could not find source in target */
+      );
       expect(await pageEvents.jsonValue()).toEqual([
         'mousemove',
         'mousedown',
         browserName === 'firefox' ? 'dragstart' : 'mousemove',
         browserName === 'firefox' ? 'mousemove' : 'dragstart',
       ]);
-      expect(await frameEvents.jsonValue()).toEqual([
-        'dragenter',
-        'dragover',
-        'drop',
-      ]);
+      expect(await frameEvents.jsonValue()).toEqual(['dragenter', 'dragover', 'drop']);
     });
 
     it('should drag out of an iframe', async ({ server, page }) => {
@@ -159,23 +167,17 @@ it.describe('Drag and drop', () => {
       await page.mouse.down();
       await page.hover('#target');
       await page.mouse.up();
-      expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
-      expect(await frameEvents.jsonValue()).toEqual([
-        'mousemove',
-        'mousedown',
-        'dragstart',
-        'dragend',
-      ]);
-      expect(await pageEvents.jsonValue()).toEqual([
-        'dragenter',
-        'dragover',
-        'drop',
-      ]);
+      expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+        true
+        /** could not find source in target */
+      );
+      expect(await frameEvents.jsonValue()).toEqual(['mousemove', 'mousedown', 'dragstart', 'dragend']);
+      expect(await pageEvents.jsonValue()).toEqual(['dragenter', 'dragover', 'drop']);
     });
   });
 
   it('should respect the drop effect', async ({ page, browserName, isLinux, isMac, headless, trace }) => {
-    it.fixme(browserName === 'webkit' && !isLinux, 'WebKit doesn\'t handle the drop effect correctly outside of linux.');
+    it.fixme(browserName === 'webkit' && !isLinux, "WebKit doesn't handle the drop effect correctly outside of linux.");
     it.fixme(browserName === 'webkit' && isLinux && !headless, 'https://github.com/microsoft/playwright/issues/21646');
     it.fixme(browserName === 'chromium' && !isMac && !headless, 'https://github.com/microsoft/playwright/issues/21646');
     it.slow(trace === 'on');
@@ -204,23 +206,26 @@ it.describe('Drag and drop', () => {
         <div draggable="true">drag target</div>
         <drop-target>this is the drop target</drop-target>
       `);
-      await page.evaluate(({ effectAllowed, dropEffect }) => {
-        window['dropped'] = false;
+      await page.evaluate(
+        ({ effectAllowed, dropEffect }) => {
+          window['dropped'] = false;
 
-        document.querySelector('div').addEventListener('dragstart', event => {
-          event.dataTransfer.effectAllowed = effectAllowed as any;
-          event.dataTransfer.setData('text/plain', 'drag data');
-        });
+          document.querySelector('div').addEventListener('dragstart', event => {
+            event.dataTransfer.effectAllowed = effectAllowed as any;
+            event.dataTransfer.setData('text/plain', 'drag data');
+          });
 
-        const dropTarget: HTMLElement = document.querySelector('drop-target');
-        dropTarget.addEventListener('dragover', event => {
-          event.dataTransfer.dropEffect = dropEffect as any;
-          event.preventDefault();
-        });
-        dropTarget.addEventListener('drop', event => {
-          window['dropped'] = true;
-        });
-      }, { effectAllowed, dropEffect });
+          const dropTarget: HTMLElement = document.querySelector('drop-target');
+          dropTarget.addEventListener('dragover', event => {
+            event.dataTransfer.dropEffect = dropEffect as any;
+            event.preventDefault();
+          });
+          dropTarget.addEventListener('drop', _event => {
+            window['dropped'] = true;
+          });
+        },
+        { effectAllowed, dropEffect }
+      );
       await page.hover('div');
       await page.mouse.down();
       await page.hover('drop-target');
@@ -231,9 +236,13 @@ it.describe('Drag and drop', () => {
   it('should work if the drag is canceled', async ({ page, server }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     await page.evaluate(() => {
-      document.body.addEventListener('dragstart', event => {
-        event.preventDefault();
-      }, false);
+      document.body.addEventListener(
+        'dragstart',
+        event => {
+          event.preventDefault();
+        },
+        false
+      );
     });
     await page.hover('#source');
     await page.mouse.down();
@@ -245,9 +254,13 @@ it.describe('Drag and drop', () => {
   it('should work if the drag event is captured but not canceled', async ({ page, server }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     await page.evaluate(() => {
-      document.body.addEventListener('dragstart', event => {
-        event.stopImmediatePropagation();
-      }, false);
+      document.body.addEventListener(
+        'dragstart',
+        event => {
+          event.stopImmediatePropagation();
+        },
+        false
+      );
     });
     await page.hover('#source');
     await page.mouse.down();
@@ -266,11 +279,11 @@ it.describe('Drag and drop', () => {
     expect(await eventsHandle.jsonValue()).toEqual(['mousemove at 20;20', 'mousedown at 20;20', 'mousemove at 50;50', 'mouseup at 50;50']);
   });
 
-  it('should work if a frame is stalled', async ({ page, server, toImpl }) => {
+  it('should work if a frame is stalled', async ({ page, server, toImpl: _toImpl }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     let madeRequest;
-    const routePromise = new Promise<Route>(x => madeRequest = x);
-    await page.route('**/empty.html', async (route, request) => {
+    const routePromise = new Promise<Route>(x => (madeRequest = x));
+    await page.route('**/empty.html', async (route, _request) => {
       madeRequest(route);
     });
     attachFrame(page, 'frame', server.EMPTY_PAGE).catch(() => {});
@@ -280,22 +293,31 @@ it.describe('Drag and drop', () => {
     await page.hover('#target');
     await page.mouse.up();
     await route.abort();
-    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+      true
+      /** could not find source in target */
+    );
   });
 
   it('should work with the helper method', async ({ page, server }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     await page.dragAndDrop('#source', '#target');
-    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+      true
+      /** could not find source in target */
+    );
   });
 
-  [{
-    title: 'dragAndDrop',
-    drag: (page: Page, steps?: number) => page.dragAndDrop('#red', '#blue', { steps }),
-  }, {
-    title: 'dragTo',
-    drag: (page: Page, steps?: number) => page.locator('#red').dragTo(page.locator('#blue'), { steps }),
-  }].forEach(({ title, drag }) => {
+  [
+    {
+      title: 'dragAndDrop',
+      drag: (page: Page, steps?: number) => page.dragAndDrop('#red', '#blue', { steps }),
+    },
+    {
+      title: 'dragTo',
+      drag: (page: Page, steps?: number) => page.locator('#red').dragTo(page.locator('#blue'), { steps }),
+    },
+  ].forEach(({ title, drag }) => {
     it(`should ${title} with tweened mouse movement`, async ({ page, headless }) => {
       it.skip(!headless, 'actual mouse interferes with the exact mousemove events');
 
@@ -331,19 +353,21 @@ it.describe('Drag and drop', () => {
         return events;
       });
       await drag(page, 4);
-      await expect.poll(() => eventsHandle.jsonValue()).toEqual([
-        { type: 'mousemove', x: 50, y: 50 },
-        { type: 'mousedown', x: 50, y: 50 },
-        { type: 'mousemove', x: 75, y: 75 },
-        { type: 'mousemove', x: 100, y: 100 },
-        { type: 'mousemove', x: 125, y: 125 },
-        { type: 'mousemove', x: 150, y: 150 },
-        { type: 'mouseup', x: 150, y: 150 },
-      ]);
+      await expect
+        .poll(() => eventsHandle.jsonValue())
+        .toEqual([
+          { type: 'mousemove', x: 50, y: 50 },
+          { type: 'mousedown', x: 50, y: 50 },
+          { type: 'mousemove', x: 75, y: 75 },
+          { type: 'mousemove', x: 100, y: 100 },
+          { type: 'mousemove', x: 125, y: 125 },
+          { type: 'mousemove', x: 150, y: 150 },
+          { type: 'mouseup', x: 150, y: 150 },
+        ]);
     });
   });
 
-  it('should allow specifying the position', async ({ page, server }) => {
+  it('should allow specifying the position', async ({ page, server: _server }) => {
     await page.setContent(`
       <div style="width:100px;height:100px;background:red;" id="red">
       </div>
@@ -381,11 +405,14 @@ it.describe('Drag and drop', () => {
   it('should work with locators', async ({ page, server }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     await page.locator('#source').dragTo(page.locator('#target'));
-    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+    expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(
+      true
+      /** could not find source in target */
+    );
   });
 });
 
-it('should work if not doing a drag', async ({ page, isLinux, headless }) => {
+it('should work if not doing a drag', async ({ page, isLinux: _isLinux, headless: _headless }) => {
   const eventsHandle = await trackEvents(await page.$('html'));
   await page.mouse.move(50, 50);
   await page.mouse.down();
@@ -394,7 +421,7 @@ it('should work if not doing a drag', async ({ page, isLinux, headless }) => {
   expect(await eventsHandle.jsonValue()).toEqual(['mousemove at 50;50', 'mousedown at 50;50', 'mousemove at 100;100', 'mouseup at 100;100']);
 });
 
-it('should report event.buttons', async ({ page, browserName }) => {
+it('should report event.buttons', async ({ page, browserName: _browserName }) => {
   const logsHandle = await page.evaluateHandle(async () => {
     const div = document.createElement('div');
     document.body.appendChild(div);
@@ -427,19 +454,20 @@ it('should report event.buttons', async ({ page, browserName }) => {
 async function trackEvents(target: ElementHandle) {
   const eventsHandle = await target.evaluateHandle(target => {
     const events: string[] = [];
-    for (const event of [
-      'mousedown', 'mousemove', 'mouseup',
-      'dragstart', 'dragend', 'dragover', 'dragenter', 'dragleave', 'dragexit',
-      'drop'
-    ]) {
-      target.addEventListener(event, e => {
-        const pe = e as PointerEvent;
-        // Browsers are all over the place with dragend position.
-        if (event === 'dragend')
-          events.push('dragend');
-        else
-          events.push(`${event} at ${pe.clientX};${pe.clientY}`);
-      }, false);
+    for (const event of ['mousedown', 'mousemove', 'mouseup', 'dragstart', 'dragend', 'dragover', 'dragenter', 'dragleave', 'dragexit', 'drop']) {
+      target.addEventListener(
+        event,
+        e => {
+          const pe = e as PointerEvent;
+          /** Browsers are all over the place with dragend position. */
+          if (event === 'dragend') {
+            events.push('dragend');
+          } else {
+            events.push(`${event} at ${pe.clientX};${pe.clientY}`);
+          }
+        },
+        false
+      );
     }
     return events;
   });
@@ -451,27 +479,44 @@ it('should handle custom dataTransfer', async ({ page, browserName, isWindows })
   it.fixme(browserName === 'webkit' && isWindows);
   await page.setContent(`<button draggable="true">Draggable</button>`);
 
-  const resultPromise = page.evaluate(() =>
-    new Promise(resolve => {
-      document.addEventListener('dragstart', event => {
-        event.dataTransfer!.setData('custom-type', 'Hello World');
-      }, false);
+  const resultPromise = page.evaluate(
+    () =>
+      new Promise(resolve => {
+        document.addEventListener(
+          'dragstart',
+          event => {
+            event.dataTransfer!.setData('custom-type', 'Hello World');
+          },
+          false
+        );
 
-      document.addEventListener('dragenter', event => {
-        event.preventDefault();
-      }, false);
-      document.addEventListener('dragover', event => {
-        event.preventDefault();
-      }, false);
+        document.addEventListener(
+          'dragenter',
+          event => {
+            event.preventDefault();
+          },
+          false
+        );
+        document.addEventListener(
+          'dragover',
+          event => {
+            event.preventDefault();
+          },
+          false
+        );
 
-      document.addEventListener('drop', event => {
-        event.preventDefault();
-        resolve({
-          types: event.dataTransfer!.types,
-          data: event.dataTransfer!.getData('custom-type'),
-        });
-      }, false);
-    })
+        document.addEventListener(
+          'drop',
+          event => {
+            event.preventDefault();
+            resolve({
+              types: event.dataTransfer!.types,
+              data: event.dataTransfer!.getData('custom-type'),
+            });
+          },
+          false
+        );
+      })
   );
 
   await page.hover('[draggable="true"]');
@@ -485,7 +530,7 @@ it('should handle custom dataTransfer', async ({ page, browserName, isWindows })
   });
 });
 
-it('what happens when dragging element is destroyed', async ({ page, browserName }) => {
+it('what happens when dragging element is destroyed', async ({ page, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/21621' });
 
   await page.setContent(`
@@ -494,13 +539,21 @@ it('what happens when dragging element is destroyed', async ({ page, browserName
   `);
 
   await page.evaluate(() => {
-    document.querySelector('#target').addEventListener('dragover', event => {
-      document.querySelector('button')?.remove();
-    }, false);
+    document.querySelector('#target').addEventListener(
+      'dragover',
+      _event => {
+        document.querySelector('button')?.remove();
+      },
+      false
+    );
 
-    document.querySelector('#target').addEventListener('drop', event => {
-      document.querySelector('#target').textContent = 'dropped';
-    }, false);
+    document.querySelector('#target').addEventListener(
+      'drop',
+      _event => {
+        document.querySelector('#target').textContent = 'dropped';
+      },
+      false
+    );
   });
 
   await page.locator('button').dragTo(page.locator('div'));

@@ -27,8 +27,10 @@ import type { ProtocolLogger } from '../types';
 import type * as bidiCommands from './third_party/bidiCommands';
 import type * as bidi from './third_party/bidiProtocol';
 
-// BidiPlaywright uses this special id to issue Browser.close command which we
-// should ignore.
+/**
+ * BidiPlaywright uses this special id to issue Browser.close command which we
+ * should ignore.
+ */
 export const kBrowserCloseMessageId = Number.MAX_SAFE_INTEGER - 1;
 export const kShutdownSessionNewMessageId = kBrowserCloseMessageId - 1;
 
@@ -43,7 +45,7 @@ export class BidiConnection {
   readonly browserSession: BidiSession;
   readonly _browsingContextToSession = new Map<string, BidiSession>();
   readonly _realmToBrowsingContext = new Map<string, string>();
-  // TODO: shared/service workers might have multiple owner realms.
+  /** TODO: shared/service workers might have multiple owner realms. */
   readonly _realmToOwnerRealm = new Map<string, string>();
 
   constructor(transport: ConnectionTransport, onDisconnect: () => void, protocolLogger: ProtocolLogger, browserLogsCollector: RecentLogsCollector) {
@@ -55,7 +57,7 @@ export class BidiConnection {
       this.rawSend(message);
     });
     this._transport.onmessage = this._dispatchMessage.bind(this);
-    // onclose should be set last, since it can be immediately called.
+    /** onclose should be set last, since it can be immediately called. */
     this._transport.onclose = this._onClose.bind(this);
   }
 
@@ -71,21 +73,27 @@ export class BidiConnection {
   private _dispatchMessage(message: ProtocolResponse) {
     this._protocolLogger('receive', message);
     const object = message as bidi.Message;
-    // Bidi messages do not have a common session identifier, so we
-    // route them based on BrowsingContext.
+    /**
+     * Bidi messages do not have a common session identifier, so we
+     * route them based on BrowsingContext.
+     */
     if (object.type === 'event') {
-      // Track realms to context as well as realm ownership to later resolve
-      // non-window realms to a browsing context.
+      /**
+       * Track realms to context as well as realm ownership to later resolve
+       * non-window realms to a browsing context.
+       */
       if (object.method === 'script.realmCreated') {
-        if ('context' in object.params)
+        if ('context' in object.params) {
           this._realmToBrowsingContext.set(object.params.realm, object.params.context);
-        if (object.params.type === 'dedicated-worker')
+        }
+        if (object.params.type === 'dedicated-worker') {
           this._realmToOwnerRealm.set(object.params.realm, object.params.owners[0]);
+        }
       } else if (object.method === 'script.realmDestroyed') {
         this._realmToBrowsingContext.delete(object.params.realm);
         this._realmToOwnerRealm.delete(object.params.realm);
       }
-      // Route page events to the right session.
+      /** Route page events to the right session. */
       let context;
       let realm;
       if ('context' in object.params) {
@@ -97,9 +105,10 @@ export class BidiConnection {
         realm = object.params.owners[0];
       }
       if (!context && realm) {
-        // Find parent realm and its browing context if it is a window realm.
-        while (this._realmToOwnerRealm.get(realm))
+        /** Find parent realm and its browing context if it is a window realm. */
+        while (this._realmToOwnerRealm.get(realm)) {
           realm = this._realmToOwnerRealm.get(realm)!;
+        }
         context = this._realmToBrowsingContext.get(realm);
       }
 
@@ -111,7 +120,7 @@ export class BidiConnection {
         }
       }
     } else if (message.id) {
-      // Find caller session.
+      /** Find caller session. */
       for (const session of this._browsingContextToSession.values()) {
         if (session.hasCallback(message.id)) {
           session.dispatchMessage(message);
@@ -136,8 +145,9 @@ export class BidiConnection {
   }
 
   close() {
-    if (!this._closed)
+    if (!this._closed) {
       this._transport.close();
+    }
   }
 
   createMainFrameBrowsingContextSession(browsingContextId: bidi.BrowsingContext.BrowsingContext): BidiSession {
@@ -149,7 +159,7 @@ export class BidiConnection {
 }
 
 type BidiEvents = {
-  [K in bidi.Event['method']]: Extract<bidi.Event, {method: K}>;
+  [K in bidi.Event['method']]: Extract<bidi.Event, { method: K }>;
 };
 
 export class BidiSession extends EventEmitter {
@@ -158,15 +168,30 @@ export class BidiSession extends EventEmitter {
 
   private _disposed = false;
   private readonly _rawSend: (message: any) => void;
-  private readonly _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: ProtocolError) => void, error: ProtocolError }>();
+  private readonly _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: ProtocolError) => void; error: ProtocolError }>();
   private _crashed: boolean = false;
   readonly _browsingContexts = new Set<string>();
 
-  override on: <T extends keyof BidiEvents | symbol>(event: T, listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void) => this;
-  override addListener: <T extends keyof BidiEvents | symbol>(event: T, listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void) => this;
-  override off: <T extends keyof BidiEvents | symbol>(event: T, listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void) => this;
-  override removeListener: <T extends keyof BidiEvents | symbol>(event: T, listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void) => this;
-  override once: <T extends keyof BidiEvents | symbol>(event: T, listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void) => this;
+  override on: <T extends keyof BidiEvents | symbol>(
+    event: T,
+    listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void
+  ) => this;
+  override addListener: <T extends keyof BidiEvents | symbol>(
+    event: T,
+    listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void
+  ) => this;
+  override off: <T extends keyof BidiEvents | symbol>(
+    event: T,
+    listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void
+  ) => this;
+  override removeListener: <T extends keyof BidiEvents | symbol>(
+    event: T,
+    listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void
+  ) => this;
+  override once: <T extends keyof BidiEvents | symbol>(
+    event: T,
+    listener: (payload: T extends symbol ? any : BidiEvents[T extends keyof BidiEvents ? T : never]['params']) => void
+  ) => this;
 
   constructor(connection: BidiConnection, sessionId: string, rawSend: (message: any) => void) {
     super();
@@ -196,8 +221,9 @@ export class BidiSession extends EventEmitter {
     method: T,
     params?: bidiCommands.Commands[T]['params']
   ): Promise<bidiCommands.Commands[T]['returnType']> {
-    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs)
+    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs) {
       throw new ProtocolError(this._crashed ? 'crashed' : 'closed', undefined, this.connection._browserDisconnectedLogs);
+    }
     const id = this.connection.nextMessageId();
     const messageObj = { id, method, params };
     this._rawSend(messageObj);
@@ -206,7 +232,10 @@ export class BidiSession extends EventEmitter {
     });
   }
 
-  sendMayFail<T extends keyof bidiCommands.Commands>(method: T, params?: bidiCommands.Commands[T]['params']): Promise<bidiCommands.Commands[T]['returnType'] | void> {
+  sendMayFail<T extends keyof bidiCommands.Commands>(
+    method: T,
+    params?: bidiCommands.Commands[T]['params']
+  ): Promise<bidiCommands.Commands[T]['returnType'] | void> {
     return this.send(method, params).catch(error => debugLogger.log('error', error));
   }
 
@@ -219,8 +248,9 @@ export class BidiSession extends EventEmitter {
   }
 
   dispose() {
-    if (this._disposed)
+    if (this._disposed) {
       return;
+    }
     this._disposed = true;
     this.connection._browsingContextToSession.delete(this.sessionId);
     for (const context of this._browsingContexts) {
@@ -243,14 +273,16 @@ export class BidiSession extends EventEmitter {
 
   dispatchMessage(message: any) {
     const object = message as bidi.Message;
-    if (object.id === kBrowserCloseMessageId || object.id === kShutdownSessionNewMessageId)
+    if (object.id === kBrowserCloseMessageId || object.id === kShutdownSessionNewMessageId) {
       return;
+    }
     if (object.id && this._callbacks.has(object.id)) {
       const callback = this._callbacks.get(object.id)!;
       this._callbacks.delete(object.id);
       if (object.type === 'error') {
-        if (object.error === 'no such frame')
+        if (object.error === 'no such frame') {
           callback.error.type = 'closed';
+        }
         callback.error.setMessage(object.error + '\nMessage: ' + object.message);
         callback.reject(callback.error);
       } else if (object.type === 'success') {
@@ -260,7 +292,7 @@ export class BidiSession extends EventEmitter {
         callback.reject(callback.error);
       }
     } else if (object.id) {
-      // Response might come after session has been disposed and rejected all callbacks.
+      /** Response might come after session has been disposed and rejected all callbacks. */
     } else {
       Promise.resolve().then(() => this.emit(object.method, object.params));
     }

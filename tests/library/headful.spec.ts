@@ -35,8 +35,10 @@ it('should close browser with beforeunload page', async ({ launchPersistent, ser
   const { context } = await launchPersistent();
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
   await context.close();
 });
@@ -44,16 +46,14 @@ it('should close browser with beforeunload page', async ({ launchPersistent, ser
 it('should close browsercontext with pending beforeunload dialog', async ({ server, context }) => {
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
-  await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true }),
-  ]);
+  await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
   await context.close();
 });
-
 
 it('should not crash when creating second context', async ({ browser }) => {
   {
@@ -85,7 +85,7 @@ it('should click when viewport size is larger than screen', async ({ page }) => 
 
 it('should dispatch click events to oversized viewports', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22082' });
-  // Some prime numbers for width/height.
+  /** Some prime numbers for width/height. */
   const width = 2971;
   const height = 3067;
   await page.setViewportSize({ width, height });
@@ -94,7 +94,7 @@ it('should dispatch click events to oversized viewports', async ({ page }) => {
     window.addEventListener('click', event => window['events'].push({ x: event.clientX, y: event.clientY }), false);
   });
   const expectedEvents = [];
-  // Allow a little padding from the edges of viewport.
+  /** Allow a little padding from the edges of viewport. */
   for (let i = 3; i < 23; ++i) {
     const x = width - i;
     const y = height - i;
@@ -125,7 +125,7 @@ it('should(not) block third party cookies', async ({ page, server, allowsThirdPa
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(src => {
     let fulfill;
-    const promise = new Promise(x => fulfill = x);
+    const promise = new Promise(x => (fulfill = x));
     const iframe = document.createElement('iframe');
     document.body.appendChild(iframe);
     iframe.onload = fulfill;
@@ -142,15 +142,15 @@ it('should(not) block third party cookies', async ({ page, server, allowsThirdPa
   if (allowsThirdParty) {
     expect(cookies).toEqual([
       {
-        'domain': '127.0.0.1',
-        'expires': -1,
-        'httpOnly': false,
-        'name': 'username',
-        'path': '/',
-        'sameSite': defaultSameSiteCookieValue,
-        'secure': false,
-        'value': 'John Doe'
-      }
+        domain: '127.0.0.1',
+        expires: -1,
+        httpOnly: false,
+        name: 'username',
+        path: '/',
+        sameSite: defaultSameSiteCookieValue,
+        secure: false,
+        value: 'John Doe',
+      },
     ]);
   } else {
     expect(cookies).toEqual([]);
@@ -164,17 +164,17 @@ it('should not block third party SameSite=None cookies', async ({ httpsServer, b
     ignoreHTTPSErrors: true,
   });
 
-  httpsServer.setRoute('/empty.html', (req, res) => {
+  httpsServer.setRoute('/empty.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<iframe src="${httpsServer.CROSS_PROCESS_PREFIX}/grid.html"></iframe>`);
   });
 
-  httpsServer.setRoute('/grid.html', (req, res) => {
+  httpsServer.setRoute('/grid.html', (_req, res) => {
     res.writeHead(200, {
       'Set-Cookie': ['a=b; Path=/; Max-Age=3600; SameSite=None; Secure'],
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`Hello world
     <script>
@@ -194,7 +194,7 @@ it('should not block third party SameSite=None cookies', async ({ httpsServer, b
   await page.close();
 });
 
-it('should not override viewport size when passed null', async function({ browserName, server, browser }) {
+it('should not override viewport size when passed null', async function ({ browserName, server, browser }) {
   it.skip(browserName === 'webkit', 'Our WebKit embedder does not respect window features');
 
   const context = await browser.newContext({ viewport: null });
@@ -203,7 +203,11 @@ it('should not override viewport size when passed null', async function({ browse
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
     page.evaluate(() => {
-      const win = window.open(window.location.href, 'Title', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=600,height=300,top=0,left=0');
+      const win = window.open(
+        window.location.href,
+        'Title',
+        'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=600,height=300,top=0,left=0'
+      );
       win.resizeTo(500, 450);
     }),
   ]);
@@ -224,20 +228,18 @@ it('Page.bringToFront should work', async ({ browser }) => {
 
   await page2.bringToFront();
   expect(await page1.evaluate('document.visibilityState')).toBe('visible');
-  expect(await page2.evaluate('document.visibilityState')).toBe(
-      'visible'
-  );
+  expect(await page2.evaluate('document.visibilityState')).toBe('visible');
 
   await page1.close();
   await page2.close();
 });
 
-it('should click in OOPIF', async ({ browserName, launchPersistent, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+it('should click in OOPIF', async ({ browserName: _browserName, launchPersistent, server }) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<iframe src="${server.CROSS_PROCESS_PREFIX}/iframe.html"></iframe>`);
   });
-  server.setRoute('/iframe.html', (req, res) => {
+  server.setRoute('/iframe.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<button id="button" onclick="console.log('ok')">Submit</button>
     <script>console.log('frame loaded')</script>`);
@@ -252,7 +254,7 @@ it('should click in OOPIF', async ({ browserName, launchPersistent, server }) =>
 });
 
 it('should click bottom row w/ infobar in OOPIF', async ({ browserName, launchPersistent, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`
       <style>
@@ -263,7 +265,7 @@ it('should click bottom row w/ infobar in OOPIF', async ({ browserName, launchPe
     `);
   });
 
-  server.setRoute('/iframe.html', (req, res) => {
+  server.setRoute('/iframe.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`
       <style>
@@ -276,14 +278,16 @@ it('should click bottom row w/ infobar in OOPIF', async ({ browserName, launchPe
   const { page } = await launchPersistent();
   await page.goto(server.EMPTY_PAGE);
   if (browserName === 'chromium') {
-    // CHROME BUG:
-    //   Unfortunately, on some platforms the automation infobar is shown up late or animates in.
-    //   Upon showing, it triggers a resize of WebContentsView and RenderWidgetHostView
-    //   through the native view hierarchy. This in turn resizes the compositor to the visible view size
-    //   instead of the emulated size specified in Emulation.setDeviceMetricsOverride.
-    //   Hit testing for OOPIFs is affected by the new size, and clicks do not reach the iframe.
-    //
-    //   The workaround is to re-apply the viewport after a delay, in this case after the navigation.
+    /**
+     * CHROME BUG:
+     *   Unfortunately, on some platforms the automation infobar is shown up late or animates in.
+     *   Upon showing, it triggers a resize of WebContentsView and RenderWidgetHostView
+     *   through the native view hierarchy. This in turn resizes the compositor to the visible view size
+     *   instead of the emulated size specified in Emulation.setDeviceMetricsOverride.
+     *   Hit testing for OOPIFs is affected by the new size, and clicks do not reach the iframe.
+     *
+     *   The workaround is to re-apply the viewport after a delay, in this case after the navigation.
+     */
     await page.setViewportSize({ width: 800, height: 600 });
   }
   await page.frames()[1].click('text=Submit');
@@ -294,15 +298,7 @@ it('headless and headful should use same default fonts', async ({ page, browserN
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/11177' });
   it.skip(browserName === 'firefox' && !isBidi, 'Text is misaligned in headed vs headless');
 
-  const genericFontFamilies = [
-    'standard',
-    'serif',
-    'sans-serif',
-    'monospace',
-    'cursive',
-    'fantasy',
-    'emoji'
-  ];
+  const genericFontFamilies = ['standard', 'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'emoji'];
   const headlessBrowser = await browserType.launch({ headless: true });
   const headlessPage = await headlessBrowser.newPage();
   for (const family of genericFontFamilies) {
@@ -311,22 +307,23 @@ it('headless and headful should use same default fonts', async ({ page, browserN
       <div/>
     `;
     await Promise.all([page.setContent(content), headlessPage.setContent(content)]);
-    const [image1, image2] = (await Promise.all([
-      page.screenshot(), headlessPage.screenshot()
-    ])).map(buffer => PNG.sync.read(buffer));
+    const [image1, image2] = (await Promise.all([page.screenshot(), headlessPage.screenshot()])).map(buffer => PNG.sync.read(buffer));
     const count = compare(image1.data, image2.data, null, image1.width, image2.height);
     expect(count).toBe(0);
   }
   await headlessBrowser.close();
 });
 
-it('should have the same hyphen rendering on headless and headed', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/33590'
-  }
-}, async ({ browserType, page, headless, server }) => {
-  const content = `
+it(
+  'should have the same hyphen rendering on headless and headed',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/33590',
+    },
+  },
+  async ({ browserType, page, headless, server }) => {
+    const content = `
     <!DOCTYPE html>
     <html lang="en">
     <head>
@@ -346,19 +343,20 @@ it('should have the same hyphen rendering on headless and headed', {
     </body>
     </html>
   `;
-  server.setRoute('/hyphenated.html', (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(content);
-  });
-  const oppositeBrowser = await browserType.launch({ headless: !headless });
-  const oppositePage = await oppositeBrowser.newPage();
-  await oppositePage.goto(server.PREFIX + '/hyphenated.html');
-  await page.goto(server.PREFIX + '/hyphenated.html');
+    server.setRoute('/hyphenated.html', (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(content);
+    });
+    const oppositeBrowser = await browserType.launch({ headless: !headless });
+    const oppositePage = await oppositeBrowser.newPage();
+    await oppositePage.goto(server.PREFIX + '/hyphenated.html');
+    await page.goto(server.PREFIX + '/hyphenated.html');
 
-  const [divHeight1, divHeight2] = await Promise.all([
-    page.evaluate(() => document.querySelector('.hyphenated').getBoundingClientRect().height),
-    oppositePage.evaluate(() => document.querySelector('.hyphenated').getBoundingClientRect().height),
-  ]);
-  expect(divHeight1).toBe(divHeight2);
-  await oppositeBrowser.close();
-});
+    const [divHeight1, divHeight2] = await Promise.all([
+      page.evaluate(() => document.querySelector('.hyphenated').getBoundingClientRect().height),
+      oppositePage.evaluate(() => document.querySelector('.hyphenated').getBoundingClientRect().height),
+    ]);
+    expect(divHeight1).toBe(divHeight2);
+    await oppositeBrowser.close();
+  }
+);

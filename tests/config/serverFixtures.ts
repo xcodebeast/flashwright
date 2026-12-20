@@ -39,40 +39,38 @@ export type ServerFixtures = {
 
 export const serverFixtures: Fixtures<ServerFixtures, ServerWorkerOptions> = {
   loopback: [undefined, { scope: 'worker', option: true }],
-  __servers: [async ({ loopback }, run, workerInfo) => {
-    const assetsPath = path.join(__dirname, '..', 'assets');
-    const cachedPath = path.join(__dirname, '..', 'assets', 'cached');
+  __servers: [
+    async ({ loopback }, run, workerInfo) => {
+      const assetsPath = path.join(__dirname, '..', 'assets');
+      const cachedPath = path.join(__dirname, '..', 'assets', 'cached');
 
-    const port = 8907 + workerInfo.workerIndex * 4;
-    const server = await TestServer.create(assetsPath, port, loopback);
-    server.enableHTTPCache(cachedPath);
+      const port = 8907 + workerInfo.workerIndex * 4;
+      const server = await TestServer.create(assetsPath, port, loopback);
+      server.enableHTTPCache(cachedPath);
 
-    const httpsPort = port + 1;
-    const httpsServer = await TestServer.createHTTPS(assetsPath, httpsPort, loopback);
-    httpsServer.enableHTTPCache(cachedPath);
+      const httpsPort = port + 1;
+      const httpsServer = await TestServer.createHTTPS(assetsPath, httpsPort, loopback);
+      httpsServer.enableHTTPCache(cachedPath);
 
-    const socksServer = new MockSocksServer();
-    const socksPort = port + 2;
-    await socksServer.listen(socksPort);
+      const socksServer = new MockSocksServer();
+      const socksPort = port + 2;
+      await socksServer.listen(socksPort);
 
-    const proxyPort = port + 3;
-    const proxyServer = await TestProxy.create(proxyPort);
+      const proxyPort = port + 3;
+      const proxyServer = await TestProxy.create(proxyPort);
 
-    await run({
-      asset: (p: string) => path.join(__dirname, '..', 'assets', ...p.split('/')),
-      server,
-      httpsServer,
-      socksPort,
-      proxyServer,
-    });
+      await run({
+        asset: (p: string) => path.join(__dirname, '..', 'assets', ...p.split('/')),
+        server,
+        httpsServer,
+        socksPort,
+        proxyServer,
+      });
 
-    await Promise.all([
-      server.stop(),
-      httpsServer.stop(),
-      socksServer.close(),
-      proxyServer.stop(),
-    ]);
-  }, { scope: 'worker' }],
+      await Promise.all([server.stop(), httpsServer.stop(), socksServer.close(), proxyServer.stop()]);
+    },
+    { scope: 'worker' },
+  ],
 
   server: async ({ __servers }, run) => {
     __servers.server.reset();
@@ -113,14 +111,9 @@ export class MockSocksServer {
     });
     this._socksProxy.addListener(SocksProxy.Events.SocksData, async (payload: SocksSocketRequestedPayload) => {
       const body = '<html><title>Served by the SOCKS proxy</title></html>';
-      const data = Buffer.from([
-        'HTTP/1.1 200 OK',
-        'Connection: close',
-        'Content-Type: text/html',
-        'Content-Length: ' + Buffer.byteLength(body),
-        '',
-        body
-      ].join('\r\n'));
+      const data = Buffer.from(
+        ['HTTP/1.1 200 OK', 'Connection: close', 'Content-Type: text/html', 'Content-Length: ' + Buffer.byteLength(body), '', body].join('\r\n')
+      );
       this._socksProxy.sendSocketData({ uid: payload.uid, data });
       this._socksProxy.sendSocketEnd({ uid: payload.uid });
     });

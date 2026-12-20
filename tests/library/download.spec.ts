@@ -25,25 +25,25 @@ it.describe('download event', () => {
   it.skip(({ mode }) => mode !== 'default', 'download.path() is not available in remote mode');
 
   it.beforeEach(async ({ server }) => {
-    server.setRoute('/download', (req, res) => {
+    server.setRoute('/download', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment');
       res.end(`Hello world`);
     });
-    server.setRoute('/downloadWithFilename', (req, res) => {
+    server.setRoute('/downloadWithFilename', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
       res.end(`Hello world`);
     });
-    server.setRoute('/downloadWithDelay', (req, res) => {
+    server.setRoute('/downloadWithDelay', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
-      // Chromium requires a large enough payload to trigger the download event soon enough
+      /** Chromium requires a large enough payload to trigger the download event soon enough */
       res.write('a'.repeat(4096));
       res.write('foo');
       res.uncork();
     });
-    server.setRoute('/downloadWithCOOP', (req, res) => {
+    server.setRoute('/downloadWithCOOP', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment');
       res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -52,12 +52,12 @@ it.describe('download event', () => {
   });
 
   it('should report download when navigation turns into download @smoke', async ({ browser, server, browserName, browserMajorVersion, isBidi }) => {
-    it.skip(browserName === 'chromium' && browserMajorVersion < 140, 'old chromium throws net::ERR_ABORTED, depends on https://chromium-review.googlesource.com/c/chromium/src/+/6696011');
+    it.skip(
+      browserName === 'chromium' && browserMajorVersion < 140,
+      'old chromium throws net::ERR_ABORTED, depends on https://chromium-review.googlesource.com/c/chromium/src/+/6696011'
+    );
     const page = await browser.newPage();
-    const [download, responseOrError] = await Promise.all([
-      page.waitForEvent('download'),
-      page.goto(server.PREFIX + '/download').catch(e => e)
-    ]);
+    const [download, responseOrError] = await Promise.all([page.waitForEvent('download'), page.goto(server.PREFIX + '/download').catch(e => e)]);
     expect(download.page()).toBe(page);
     expect(download.url()).toBe(`${server.PREFIX}/download`);
     const path = await download.path();
@@ -67,17 +67,21 @@ it.describe('download event', () => {
     expect(responseOrError instanceof Error).toBeTruthy();
     expect(responseOrError.message).toContain('Download is starting');
 
-    if (browserName !== 'firefox' || isBidi)
+    if (browserName !== 'firefox' || isBidi) {
       expect(page.url()).toBe('about:blank');
+    }
     await page.close();
   });
 
   it('should work with Cross-Origin-Opener-Policy', async ({ browser, server, browserName, browserMajorVersion, isBidi }) => {
-    it.skip(browserName === 'chromium' && browserMajorVersion < 140, 'old chromium throws net::ERR_ABORTED, depends on https://chromium-review.googlesource.com/c/chromium/src/+/6696011');
+    it.skip(
+      browserName === 'chromium' && browserMajorVersion < 140,
+      'old chromium throws net::ERR_ABORTED, depends on https://chromium-review.googlesource.com/c/chromium/src/+/6696011'
+    );
     const page = await browser.newPage();
     const [download, responseOrError] = await Promise.all([
       page.waitForEvent('download'),
-      page.goto(server.PREFIX + '/downloadWithCOOP').catch(e => e)
+      page.goto(server.PREFIX + '/downloadWithCOOP').catch(e => e),
     ]);
     expect(download.page()).toBe(page);
     expect(download.url()).toBe(`${server.PREFIX}/downloadWithCOOP`);
@@ -86,23 +90,21 @@ it.describe('download event', () => {
     expect(fs.readFileSync(path).toString()).toBe('Hello world');
     expect(responseOrError instanceof Error).toBeTruthy();
     expect(responseOrError.message).toContain('Download is starting');
-    if (browserName !== 'firefox' || isBidi)
+    if (browserName !== 'firefox' || isBidi) {
       expect(page.url()).toBe('about:blank');
+    }
     await page.close();
   });
 
   it('should report downloads with acceptDownloads: false', async ({ browser, server }) => {
     const page = await browser.newPage({ acceptDownloads: false });
     await page.setContent(`<a href="${server.PREFIX}/downloadWithFilename">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     let error;
     expect(download.page()).toBe(page);
     expect(download.url()).toBe(`${server.PREFIX}/downloadWithFilename`);
     expect(download.suggestedFilename()).toBe(`file.txt`);
-    await download.path().catch(e => error = e);
+    await download.path().catch(e => (error = e));
     expect(await download.failure()).toContain('acceptDownloads');
     expect(error!.message).toContain('acceptDownloads: true');
     await page.close();
@@ -111,24 +113,18 @@ it.describe('download event', () => {
   it('should report downloads with acceptDownloads: true', async ({ browser, server }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     expect(fs.readFileSync(path).toString()).toBe('Hello world');
     await page.close();
   });
 
-  it('should report proper download url when download is from download attribute', async ({ browser, server, browserName }) => {
+  it('should report proper download url when download is from download attribute', async ({ browser, server, browserName: _browserName }) => {
     const page = await browser.newPage();
     await page.goto(server.PREFIX + '/empty.html');
     await page.setContent(`<a href="${server.PREFIX}/chromium-linux.zip" download="foo.zip">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.url()).toBe(`${server.PREFIX}/chromium-linux.zip`);
     await page.close();
   });
@@ -137,10 +133,7 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.goto(server.PREFIX + '/empty.html');
     await page.setContent(`<a href="${server.PREFIX}/chromium-linux.zip" download="foo.zip">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.suggestedFilename()).toBe(`foo.zip`);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
@@ -150,10 +143,7 @@ it.describe('download event', () => {
   it('should save to user-specified path without updating original path', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const userPath = testInfo.outputPath('download.txt');
     await download.saveAs(userPath);
     expect(fs.existsSync(userPath)).toBeTruthy();
@@ -168,10 +158,7 @@ it.describe('download event', () => {
   it('should save to two different paths with multiple saveAs calls', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const userPath = testInfo.outputPath('download.txt');
     await download.saveAs(userPath);
     expect(fs.existsSync(userPath)).toBeTruthy();
@@ -187,10 +174,7 @@ it.describe('download event', () => {
   it('should save to overwritten filepath', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const dir = testInfo.outputPath('downloads');
     const userPath = path.join(dir, 'download.txt');
     await download.saveAs(userPath);
@@ -205,10 +189,7 @@ it.describe('download event', () => {
   it('should create subdirectories when saving to non-existent user-specified path', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const nestedPath = testInfo.outputPath(path.join('these', 'are', 'directories', 'download.txt'));
     await download.saveAs(nestedPath);
     expect(fs.existsSync(nestedPath)).toBeTruthy();
@@ -219,10 +200,7 @@ it.describe('download event', () => {
   it('should error when saving with downloads disabled', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage({ acceptDownloads: false });
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const userPath = testInfo.outputPath('download.txt');
     const { message } = await download.saveAs(userPath).catch(e => e);
     expect(message).toContain('Pass { acceptDownloads: true } when you are creating your browser context');
@@ -232,10 +210,7 @@ it.describe('download event', () => {
   it('should error when saving after deletion', async ({ browser, server }, testInfo) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const userPath = testInfo.outputPath('download.txt');
     await download.delete();
     const { message } = await download.saveAs(userPath).catch(e => e);
@@ -244,8 +219,8 @@ it.describe('download event', () => {
   });
 
   it('should report non-navigation downloads', async ({ browser, server }) => {
-    // Mac WebKit embedder does not download in this case, although Safari does.
-    server.setRoute('/download', (req, res) => {
+    /** Mac WebKit embedder does not download in this case, although Safari does. */
+    server.setRoute('/download', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.end(`Hello world`);
     });
@@ -253,10 +228,7 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.goto(server.EMPTY_PAGE);
     await page.setContent(`<a download="file.txt" href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.suggestedFilename()).toBe(`file.txt`);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
@@ -295,7 +267,7 @@ it.describe('download event', () => {
   it('should report alt-click downloads', async ({ browser, server, browserName }) => {
     it.skip(browserName === 'firefox', 'Firefox does not download on alt-click.');
 
-    server.setRoute('/download', (req, res) => {
+    server.setRoute('/download', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.end(`Hello world`);
     });
@@ -303,10 +275,7 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.goto(server.EMPTY_PAGE);
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a', { modifiers: ['Alt'] })
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a', { modifiers: ['Alt'] })]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     expect(fs.readFileSync(path).toString()).toBe('Hello world');
@@ -316,10 +285,7 @@ it.describe('download event', () => {
   it('should report new window downloads', async ({ browser, server }) => {
     const page = await browser.newPage();
     await page.setContent(`<a target=_blank href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     await page.close();
@@ -328,10 +294,7 @@ it.describe('download event', () => {
   it('should delete file', async ({ browser, server }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     await download.delete();
@@ -342,13 +305,10 @@ it.describe('download event', () => {
   it('should expose stream', async ({ browser, server }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const stream = await download.createReadStream();
     let content = '';
-    stream.on('data', data => content += data.toString());
+    stream.on('data', data => (content += data.toString()));
     await new Promise(f => stream.on('end', f));
     expect(content).toBe('Hello world');
     await page.close();
@@ -357,14 +317,8 @@ it.describe('download event', () => {
   it('should delete downloads on context destruction', async ({ browser, server }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download1] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
-    const [download2] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download1] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
+    const [download2] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path1 = await download1.path();
     const path2 = await download2.path();
     expect(fs.existsSync(path1)).toBeTruthy();
@@ -378,14 +332,8 @@ it.describe('download event', () => {
     const browser = await browserType.launch({ artifactsDir: undefined });
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download1] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
-    const [download2] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download1] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
+    const [download2] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path1 = await download1.path();
     const path2 = await download2.path();
     expect(fs.existsSync(path1)).toBeTruthy();
@@ -402,19 +350,22 @@ it.describe('download event', () => {
     const browser = await browserType.launch({ artifactsDir });
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const downloadPath = await download.path();
     expect(downloadPath.startsWith(artifactsDir)).toBeTruthy();
     expect(fs.existsSync(downloadPath)).toBeTruthy();
     await browser.close();
-    // User-provided artifactsDir should not be cleaned up.
+    /** User-provided artifactsDir should not be cleaned up. */
     expect(fs.existsSync(artifactsDir)).toBeTruthy();
   });
 
-  it('should close the context without awaiting the failed download', async ({ browser, server, httpsServer, browserName, headless }, testInfo) => {
+  it('should close the context without awaiting the failed download', async ({
+    browser,
+    server,
+    httpsServer,
+    browserName,
+    headless: _headless,
+  }, testInfo) => {
     it.skip(browserName !== 'chromium', 'Only Chromium downloads on alt-click');
 
     const page = await browser.newPage();
@@ -422,9 +373,11 @@ it.describe('download event', () => {
     await page.setContent(`<a href="${httpsServer.PREFIX}/downloadWithFilename" download="file.txt">click me</a>`);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      // Use alt-click to force the download. Otherwise browsers might try to navigate first,
-      // probably because of http -> https link.
-      page.click('a', { modifiers: ['Alt'] })
+      /**
+       * Use alt-click to force the download. Otherwise browsers might try to navigate first,
+       * probably because of http -> https link.
+       */
+      page.click('a', { modifiers: ['Alt'] }),
     ]);
     const [downloadError, saveError] = await Promise.all([
       download.path().catch(e => e),
@@ -432,16 +385,18 @@ it.describe('download event', () => {
       page.context().close(),
     ]);
     expect(downloadError.message).toBe('download.path: canceled');
-    expect([
-      'download.saveAs: File not found on disk. Check download.failure() for details.',
-      'download.saveAs: canceled',
-    ]).toContain(saveError.message);
+    expect(['download.saveAs: File not found on disk. Check download.failure() for details.', 'download.saveAs: canceled']).toContain(
+      saveError.message
+    );
   });
 
   it('should close the context without awaiting the download', async ({ browser, server, browserName, platform, channel }, testInfo) => {
-    it.skip(browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl'), 'WebKit on linux does not convert to the download immediately upon receiving headers');
+    it.skip(
+      browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl'),
+      'WebKit on linux does not convert to the download immediately upon receiving headers'
+    );
 
-    server.setRoute('/downloadStall', (req, res) => {
+    server.setRoute('/downloadStall', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
       res.writeHead(200);
@@ -452,30 +407,26 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.goto(server.EMPTY_PAGE);
     await page.setContent(`<a href="${server.PREFIX}/downloadStall" download="file.txt">click me</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const [downloadError, saveError] = await Promise.all([
       download.path().catch(e => e),
       download.saveAs(testInfo.outputPath('download.txt')).catch(e => e),
       page.context().close(),
     ]);
-    // The exact error message is racy, because sometimes browser is fast enough
-    // to cancel the download.
-    expect([
-      'download.path: canceled',
-      'download.path: ' + kTargetClosedErrorMessage,
-    ]).toContain(downloadError.message);
-    expect([
-      'download.saveAs: canceled',
-      'download.saveAs: ' + kTargetClosedErrorMessage,
-    ]).toContain(saveError.message);
+    /**
+     * The exact error message is racy, because sometimes browser is fast enough
+     * to cancel the download.
+     */
+    expect(['download.path: canceled', 'download.path: ' + kTargetClosedErrorMessage]).toContain(downloadError.message);
+    expect(['download.saveAs: canceled', 'download.saveAs: ' + kTargetClosedErrorMessage]).toContain(saveError.message);
   });
 
   it('should throw if browser dies', async ({ server, browserType, browserName, platform, channel }, testInfo) => {
-    it.skip(browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl'), 'WebKit on linux does not convert to the download immediately upon receiving headers');
-    server.setRoute('/downloadStall', (req, res) => {
+    it.skip(
+      browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl'),
+      'WebKit on linux does not convert to the download immediately upon receiving headers'
+    );
+    server.setRoute('/downloadStall', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
       res.writeHead(200);
@@ -486,10 +437,7 @@ it.describe('download event', () => {
     const browser = await browserType.launch();
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/downloadStall">click me</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const [downloadError, saveError] = await Promise.all([
       download.path().catch(e => e),
       download.saveAs(testInfo.outputPath('download.txt')).catch(e => e),
@@ -500,7 +448,7 @@ it.describe('download event', () => {
     await browser.close();
   });
 
-  it('should download large binary.zip', async ({ browser, server, browserName }, testInfo) => {
+  it('should download large binary.zip', async ({ browser, server, browserName: _browserName }, testInfo) => {
     const zipFile = testInfo.outputPath('binary.zip');
     const content = crypto.randomBytes(1 << 20);
     fs.writeFileSync(zipFile, content);
@@ -509,10 +457,7 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.goto(server.PREFIX + '/empty.html');
     await page.setContent(`<a href="${server.PREFIX}/binary.zip" download="binary.zip">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const downloadPath = await download.path();
     const fileContent = fs.readFileSync(downloadPath);
     expect(fileContent.byteLength).toBe(content.byteLength);
@@ -530,26 +475,25 @@ it.describe('download event', () => {
     await page.close();
   });
 
-  it('should be able to cancel pending downloads', async ({ browser, server, browserName, browserVersion }) => {
+  it('should be able to cancel pending downloads', async ({ browser, server, browserName: _browserName, browserVersion: _browserVersion }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/downloadWithDelay">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     await download.cancel();
     const failure = await download.failure();
     expect(failure).toBe('canceled');
     await page.close();
   });
 
-  it('should not fail explicitly to cancel a download even if that is already finished', async ({ browser, server, browserName, browserVersion }) => {
+  it('should not fail explicitly to cancel a download even if that is already finished', async ({
+    browser,
+    server,
+    browserName: _browserName,
+    browserVersion: _browserVersion,
+  }) => {
     const page = await browser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     expect(fs.readFileSync(path).toString()).toBe('Hello world');
@@ -563,27 +507,24 @@ it.describe('download event', () => {
     const page = await browser.newPage();
     await page.route(/.*/, r => r.continue());
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     expect(fs.readFileSync(path).toString()).toBe('Hello world');
     await page.close();
   });
 
-  it('should emit download event from nested iframes', async ({ server, browser, browserName }, testInfo) => {
+  it('should emit download event from nested iframes', async ({ server, browser, browserName: _browserName }, testInfo) => {
     const page = await browser.newPage();
-    server.setRoute('/1', (req, res) => {
+    server.setRoute('/1', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<iframe src="${server.PREFIX}/2"></iframe>`);
     });
-    server.setRoute('/2', (req, res) => {
+    server.setRoute('/2', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<iframe src="${server.PREFIX}/3"></iframe>`);
     });
-    server.setRoute('/3', (req, res) => {
+    server.setRoute('/3', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(` <a href="${server.PREFIX}/download">download</a>`);
     });
@@ -591,9 +532,11 @@ it.describe('download event', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.frame({
-        url: server.PREFIX + '/3'
-      })!.click('text=download')
+      page
+        .frame({
+          url: server.PREFIX + '/3',
+        })!
+        .click('text=download'),
     ]);
     const userPath = testInfo.outputPath('download.txt');
     await download.saveAs(userPath);
@@ -609,10 +552,7 @@ it('should be able to download a PDF file', async ({ browser, server, asset }) =
   await page.setContent(`
     <a href="/empty.pdf" download>download</a>
   `);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a'),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   await assertDownloadToPDF(download, asset('empty.pdf'));
   await page.close();
 });
@@ -628,16 +568,13 @@ it('should be able to download a inline PDF file via response interception', asy
       headers: {
         ...response.headers(),
         'Content-Disposition': 'attachment',
-      }
+      },
     });
   });
   await page.setContent(`
     <a href="/empty.pdf">open</a>
   `);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a'),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   await assertDownloadToPDF(download, asset('empty.pdf'));
   await page.close();
 });
@@ -651,16 +588,13 @@ it('should be able to download a inline PDF file via navigation', async ({ brows
   await page.setContent(`
     <a href="/empty.pdf">open</a>
   `);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a'),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   await assertDownloadToPDF(download, asset('empty.pdf'));
   await page.close();
 });
 
-it('should save to user-specified path', async ({ browser, server, mode }, testInfo) => {
-  server.setRoute('/download', (req, res) => {
+it('should save to user-specified path', async ({ browser, server, mode: _mode }, testInfo) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end(`Hello world`);
@@ -668,10 +602,7 @@ it('should save to user-specified path', async ({ browser, server, mode }, testI
 
   const page = await browser.newPage();
   await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a')
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   const userPath = testInfo.outputPath('download.txt');
   await download.saveAs(userPath);
   expect(fs.existsSync(userPath)).toBeTruthy();
@@ -681,33 +612,27 @@ it('should save to user-specified path', async ({ browser, server, mode }, testI
 
 it('should download even if there is no "attachment" value', async ({ browser, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/19939' });
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
-    // Do not set the "attachment" value.
+    /** Do not set the "attachment" value. */
     res.setHeader('Content-Disposition', 'filename=foo.txt');
     res.end(`Hello world`);
   });
 
   const page = await browser.newPage();
   await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a')
-  ]);
+  await Promise.all([page.waitForEvent('download'), page.click('a')]);
   await page.close();
 });
 
 it('should convert navigation to a resource with unsupported mime type into download', async ({ browser, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/19939' });
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.end(`Hello world`);
   });
   const page = await browser.newPage();
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.goto(`${server.PREFIX}/download`).catch(() => {})
-  ]);
+  await Promise.all([page.waitForEvent('download'), page.goto(`${server.PREFIX}/download`).catch(() => {})]);
   await page.close();
 });
 
@@ -725,10 +650,7 @@ it('should download successfully when routing', async ({ browser, server }) => {
   await page.context().route('**/*', route => route.continue());
   await page.goto(server.PREFIX + '/empty.html');
   await page.setContent(`<a href="${server.PREFIX}/chromium-linux.zip" download="foo.zip">download</a>`);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a')
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   expect(download.suggestedFilename()).toBe('foo.zip');
   expect(download.url()).toBe(`${server.PREFIX}/chromium-linux.zip`);
   expect(await download.failure()).toBe(null);
@@ -746,13 +668,15 @@ async function assertDownloadToPDF(download: Download, filePath: string) {
   });
   expect(download.url().endsWith('/' + path.basename(filePath))).toBeTruthy();
   const expectedPrefix = '%PDF';
-  for (let i = 0; i < expectedPrefix.length; i++)
+  for (let i = 0; i < expectedPrefix.length; i++) {
     expect(data[i]).toBe(expectedPrefix.charCodeAt(i));
+  }
   assertBuffer(data, fs.readFileSync(filePath));
 }
 
 function assertBuffer(expected: Buffer, actual: Buffer) {
   expect(expected.byteLength).toBe(actual.byteLength);
-  for (let i = 0; i < expected.byteLength; i++)
+  for (let i = 0; i < expected.byteLength; i++) {
     expect(expected[i]).toBe(actual[i]);
+  }
 }

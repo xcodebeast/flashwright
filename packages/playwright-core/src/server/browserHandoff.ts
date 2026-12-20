@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-// Flashwright: a warm test session (FLASHWRIGHT_SESSION, see the test runner's session.ts) keeps
-// a test worker's browser running after the worker exits and hands it to a worker of the next
-// run, renderer and compiled application code included. What moves between the processes is the
-// browser's DevTools pipe, plus this description of it. The browser hands over one recycled
-// context, already reset, with the tab that keeps its renderer alive; the worker that adopts it
-// attaches to that context, resets it once more and gives its first test a new tab.
+/**
+ * Flashwright: a warm test session (FLASHWRIGHT_SESSION, see the test runner's session.ts) keeps
+ * a test worker's browser running after the worker exits and hands it to a worker of the next
+ * run, renderer and compiled application code included. What moves between the processes is the
+ * browser's DevTools pipe, plus this description of it. The browser hands over one recycled
+ * context, already reset, with the tab that keeps its renderer alive; the worker that adopts it
+ * attaches to that context, resets it once more and gives its first test a new tab.
+ */
 
 import type * as types from './types';
 import type * as channels from './channels';
@@ -28,46 +30,60 @@ export type BrowserHandoffMetadata = {
   browserName: string;
   launchKey: string;
   pid: number;
-  // Whether the DevTools pipe speaks CBOR rather than JSON.
+  /** Whether the DevTools pipe speaks CBOR rather than JSON. */
   cbor?: boolean;
-  // Removed by whoever ends the browser.
+  /** Removed by whoever ends the browser. */
   tempDirectories: string[];
-  // The recycled context of each slot (see Browser.newContextForReuse).
+  /** The recycled context of each slot (see Browser.newContextForReuse). */
   contexts: {
     slot: string;
     id: string;
-    // The recycled context's options, without its storage state.
+    /** The recycled context's options, without its storage state. */
     params: channels.BrowserNewContextForReuseParams;
-    // Origins whose storage the next reset clears again.
+    /** Origins whose storage the next reset clears again. */
     origins: string[];
   }[];
 };
 
 export type BrowserHandoff = {
-  // The browser reads commands from `write` and answers on `read`.
+  /** The browser reads commands from `write` and answers on `read`. */
   write: NodeJS.WritableStream;
   read: NodeJS.ReadableStream;
   metadata: BrowserHandoffMetadata;
 };
 
-// The test runner's worker leaves the browser it was offered here, before launching.
+/** The test runner's worker leaves the browser it was offered here, before launching. */
 const offerKey = Symbol.for('flashwright.browserOffer');
 
-// What decides whether a running browser can stand in for a launch: everything that changes the
-// browser process, but not where this worker writes its files or how it handles signals.
-const kIgnoredLaunchOptions = new Set(['artifactsDir', 'tracesDir', 'downloadsPath', 'timeout', 'slowMo', 'handleSIGINT', 'handleSIGTERM', 'handleSIGHUP']);
+/**
+ * What decides whether a running browser can stand in for a launch: everything that changes the
+ * browser process, but not where this worker writes its files or how it handles signals.
+ */
+const kIgnoredLaunchOptions = new Set([
+  'artifactsDir',
+  'tracesDir',
+  'downloadsPath',
+  'timeout',
+  'slowMo',
+  'handleSIGINT',
+  'handleSIGTERM',
+  'handleSIGHUP',
+]);
 
 export function browserLaunchKey(browserName: string, options: types.LaunchOptions): string {
-  const entries = Object.entries(options).filter(([key, value]) => value !== undefined && !kIgnoredLaunchOptions.has(key) && !key.startsWith('__testHook'));
-  entries.sort(([a], [b]) => a < b ? -1 : 1);
+  const entries = Object.entries(options).filter(
+    ([key, value]) => value !== undefined && !kIgnoredLaunchOptions.has(key) && !key.startsWith('__testHook')
+  );
+  entries.sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([browserName, entries]);
 }
 
-// Called by BrowserType before it launches a browser.
+/** Called by BrowserType before it launches a browser. */
 export function takeBrowserOffer(browserName: string, options: types.LaunchOptions): BrowserHandoff | undefined {
   const offer = (globalThis as any)[offerKey] as BrowserHandoff | undefined;
-  if (!offer || offer.metadata.browserName !== browserName || offer.metadata.launchKey !== browserLaunchKey(browserName, options))
+  if (!offer || offer.metadata.browserName !== browserName || offer.metadata.launchKey !== browserLaunchKey(browserName, options)) {
     return;
+  }
   delete (globalThis as any)[offerKey];
   return offer;
 }

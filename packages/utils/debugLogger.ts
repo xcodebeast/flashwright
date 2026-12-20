@@ -18,19 +18,32 @@ import fs from 'fs';
 
 import debug from 'debug';
 const debugLoggerColorMap = {
-  'api': 45, // cyan
-  'protocol': 34, // green
-  'install': 34, // green
-  'download': 34, // green
-  'browser': 0, // reset
-  'socks': 92, // purple
-  'client-certificates': 92, // purple
-  'error': 160, // red,
-  'channel': 33, // blue
-  'server': 45, // cyan
-  'server:channel': 34, // green
-  'server:metadata': 33, // blue,
-  'recorder': 45, // cyan
+  /** cyan = 45 */
+  'api': 45,
+  /** green = 34 */
+  'protocol': 34,
+  /** green = 34 */
+  'install': 34,
+  /** green = 34 */
+  'download': 34,
+  /** reset = 0 */
+  'browser': 0,
+  /** purple = 92 */
+  'socks': 92,
+  /** purple = 92 */
+  'client-certificates': 92,
+  /** red, */
+  'error': 160,
+  /** blue = 33 */
+  'channel': 33,
+  /** cyan = 45 */
+  'server': 45,
+  /** green = 34 */
+  'server:channel': 34,
+  /** blue, */
+  'server:metadata': 33,
+  /** cyan = 45 */
+  'recorder': 45,
 };
 export type LogName = keyof typeof debugLoggerColorMap;
 
@@ -39,10 +52,13 @@ class DebugLogger {
 
   constructor() {
     if (process.env.DEBUG_FILE) {
-      const ansiRegex = new RegExp([
-        '[\\u001B\\u009B][[\\]()#;?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)',
-        '(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))'
-      ].join('|'), 'g');
+      const ansiRegex = new RegExp(
+        [
+          '[\\u001B\\u009B][[\\]()#;?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)',
+          '(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))',
+        ].join('|'),
+        'g'
+      );
       const stream = fs.createWriteStream(process.env.DEBUG_FILE);
       (debug as any).log = (data: string) => {
         stream.write(data.replace(ansiRegex, ''));
@@ -75,21 +91,25 @@ export class RecentLogsCollector {
 
   log(message: string) {
     this._logs.push(message);
-    if (this._logs.length === kLogCount * 2)
+    if (this._logs.length === kLogCount * 2) {
       this._logs.splice(0, kLogCount);
-    for (const listener of this._listeners)
+    }
+    for (const listener of this._listeners) {
       listener(message);
+    }
   }
 
   recentLogs(): string[] {
-    if (this._logs.length > kLogCount)
+    if (this._logs.length > kLogCount) {
       return this._logs.slice(-kLogCount);
+    }
     return this._logs;
   }
 
   onMessage(listener: (message: string) => void) {
-    for (const message of this._logs)
+    for (const message of this._logs) {
       listener(message);
+    }
     this._listeners.push(listener);
   }
 }

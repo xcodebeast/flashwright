@@ -132,7 +132,6 @@ test('should filter by status', async ({ runUITest }) => {
         ✅ passes
         ❌ fails
   `);
-
 });
 
 test('should filter by project', async ({ runUITest }) => {
@@ -146,7 +145,7 @@ test('should filter by project', async ({ runUITest }) => {
           { name: 'bar' },
         ],
       });
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -208,16 +207,11 @@ test('should list projects in config order', async ({ runUITest }) => {
           { name: 'staging', dependencies: ['staging-setup'] },
         ],
       });
-    `
+    `,
   });
 
   await page.getByText('Status:').click();
-  await expect(page.getByTestId('project-filters').locator('.filter-entry')).toHaveText([
-    'dev-setup',
-    'dev',
-    'staging-setup',
-    'staging',
-  ]);
+  await expect(page.getByTestId('project-filters').locator('.filter-entry')).toHaveText(['dev-setup', 'dev', 'staging-setup', 'staging']);
 });
 
 test('should not hide filtered while running', async ({ runUITest, createLatch }) => {
@@ -250,7 +244,7 @@ test('should not hide filtered while running', async ({ runUITest, createLatch }
   `);
 });
 
-test('should filter skipped', async ({ runUITest, createLatch }) => {
+test('should filter skipped', async ({ runUITest, createLatch: _createLatch }) => {
   const { page } = await runUITest({
     'a.test.ts': `
       import { test, expect } from '@playwright/test';

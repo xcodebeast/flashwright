@@ -25,23 +25,23 @@ it('should work', async ({ page, server }) => {
       void fetch('/digits/1.png');
       void fetch('/digits/2.png');
       void fetch('/digits/3.png');
-    })
+    }),
   ]);
   expect(response.url()).toBe(server.PREFIX + '/digits/2.png');
 });
 
 it('should respect timeout', async ({ page, playwright }) => {
   let error = null;
-  await page.waitForEvent('response', { predicate: () => false, timeout: 1 }).catch(e => error = e);
+  await page.waitForEvent('response', { predicate: () => false, timeout: 1 }).catch(e => (error = e));
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
 
 it('should respect default timeout', async ({ page, playwright }) => {
   let error = null;
   page.setDefaultTimeout(1);
-  await page.waitForResponse(() => false).catch(e => error = e);
+  await page.waitForResponse(() => false).catch(e => (error = e));
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
-  // Error stack should point to the api call.
+  /** Error stack should point to the api call. */
   const firstFrame = error.stack.split('\n').find(line => line.startsWith('    at '));
   expect(firstFrame).toContain(__filename);
 });
@@ -61,7 +61,7 @@ it('should work with predicate', async ({ page, server }) => {
       void fetch('/digits/1.png');
       void fetch('/digits/2.png');
       void fetch('/digits/3.png');
-    })
+    }),
   ]);
   expect(response.url()).toBe(server.PREFIX + '/digits/2.png');
 });
@@ -80,7 +80,7 @@ it('should work with async predicate', async ({ page, server }) => {
     page.evaluate(() => {
       void fetch('/simple.json').then(r => r.json());
       void fetch('/file-to-upload.txt').then(r => r.text());
-    })
+    }),
   ]);
   expect(response1.url()).toBe(server.PREFIX + '/file-to-upload.txt');
   expect(response2.url()).toBe(server.PREFIX + '/simple.json');
@@ -98,7 +98,7 @@ it('sync predicate should be only called once', async ({ page, server }) => {
       await fetch('/digits/1.png');
       await fetch('/digits/2.png');
       await fetch('/digits/3.png');
-    })
+    }),
   ]);
   expect(response.url()).toBe(server.PREFIX + '/digits/1.png');
   expect(counter).toBe(1);
@@ -108,11 +108,13 @@ it('should work with no timeout', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [response] = await Promise.all([
     page.waitForResponse(server.PREFIX + '/digits/2.png', { timeout: 0 }),
-    page.evaluate(() => window.builtins.setTimeout(() => {
-      void fetch('/digits/1.png');
-      void fetch('/digits/2.png');
-      void fetch('/digits/3.png');
-    }, 50))
+    page.evaluate(() =>
+      window.builtins.setTimeout(() => {
+        void fetch('/digits/1.png');
+        void fetch('/digits/2.png');
+        void fetch('/digits/3.png');
+      }, 50)
+    ),
   ]);
   expect(response.url()).toBe(server.PREFIX + '/digits/2.png');
 });

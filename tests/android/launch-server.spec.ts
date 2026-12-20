@@ -18,7 +18,7 @@ import { WebSocket, WebSocketServer, type AddressInfo } from 'ws';
 import { androidTest as test, expect } from './androidTest';
 import { kTargetClosedErrorMessage } from '../config/errors';
 
-// Force a separate worker to avoid messing up with `androidDevice` fixture.
+/** Force a separate worker to avoid messing up with `androidDevice` fixture. */
 test.use({ launchOptions: [async ({ launchOptions }, use) => use(launchOptions), { scope: 'worker' }] });
 
 test('android.launchServer should connect to a device', async ({ playwright }) => {
@@ -78,7 +78,7 @@ test('android.launchServer should be able to reconnect to a device', async ({ pl
       await device.close();
     }
   } finally {
-    // Cleanup
+    /** Cleanup */
     const device = await playwright._android.connect(browserServer.wsEndpoint());
     await device.shell('rm /data/local/tmp/hello-world');
     await device.close();
@@ -87,16 +87,20 @@ test('android.launchServer should be able to reconnect to a device', async ({ pl
 });
 
 test('android.launchServer should throw if there is no device with a specified serial number', async ({ playwright }) => {
-  await expect(playwright._android.launchServer({
-    deviceSerialNumber: 'does-not-exist',
-  })).rejects.toThrow(`No device with serial number 'does-not-exist'`);
+  await expect(
+    playwright._android.launchServer({
+      deviceSerialNumber: 'does-not-exist',
+    })
+  ).rejects.toThrow(`No device with serial number 'does-not-exist'`);
 });
 
 test('android.launchServer should not allow multiple connections', async ({ playwright }) => {
   const browserServer = await playwright._android.launchServer();
   try {
     await playwright._android.connect(browserServer.wsEndpoint());
-    await expect(playwright._android.connect(browserServer.wsEndpoint(), { timeout: 2_000 })).rejects.toThrow('android.connect: Timeout 2000ms exceeded');
+    await expect(playwright._android.connect(browserServer.wsEndpoint(), { timeout: 2_000 })).rejects.toThrow(
+      'android.connect: Timeout 2000ms exceeded'
+    );
   } finally {
     await browserServer.close();
   }
@@ -113,7 +117,7 @@ test('android.launchServer BrowserServer.close() will disconnect the device', as
   }
 });
 
-test('android.launchServer BrowserServer.kill() will disconnect the device',  async ({ playwright }) => {
+test('android.launchServer BrowserServer.kill() will disconnect the device', async ({ playwright }) => {
   const browserServer = await playwright._android.launchServer();
   try {
     const device = await playwright._android.connect(browserServer.wsEndpoint());
@@ -124,17 +128,19 @@ test('android.launchServer BrowserServer.kill() will disconnect the device',  as
   }
 });
 
-test('android.launchServer should terminate WS connection when device gets disconnected', async  ({ playwright }) => {
+test('android.launchServer should terminate WS connection when device gets disconnected', async ({ playwright }) => {
   const browserServer = await playwright._android.launchServer();
   const forwardingServer = new WebSocketServer({ port: 0, path: '/connect' });
   let receivedConnection: WebSocket | undefined;
   forwardingServer.on('connection', connection => {
-    // Pause the connection until we establish the actual connection to the browser server.
-    // Someone is using non-existing api
+    /**
+     * Pause the connection until we establish the actual connection to the browser server.
+     * Someone is using non-existing api
+     */
     (connection as any).pause();
     receivedConnection = connection;
     const actualConnection = new WebSocket(browserServer.wsEndpoint());
-    // We need to wait for the actual connection to be established before resuming
+    /** We need to wait for the actual connection to be established before resuming */
     actualConnection.on('open', () => (connection as any).resume());
     actualConnection.on('message', message => connection.send(message));
     connection.on('message', message => actualConnection.send(message));
@@ -155,14 +161,18 @@ test('android.launchServer should terminate WS connection when device gets disco
   }
 });
 
-test('android.launchServer should be able to launch browser', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36911' } }, async ({ playwright }) => {
-  const browserServer = await playwright._android.launchServer();
-  const device = await playwright._android.connect(browserServer.wsEndpoint());
-  const context = await device.launchBrowser();
-  const [page] = context.pages();
-  await page.goto('data:text/html,<title>Hello world!</title>');
-  expect(await page.title()).toBe('Hello world!');
-  await context.close();
-  await device.close();
-  await browserServer.close();
-});
+test(
+  'android.launchServer should be able to launch browser',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36911' } },
+  async ({ playwright }) => {
+    const browserServer = await playwright._android.launchServer();
+    const device = await playwright._android.connect(browserServer.wsEndpoint());
+    const context = await device.launchBrowser();
+    const [page] = context.pages();
+    await page.goto('data:text/html,<title>Hello world!</title>');
+    expect(await page.title()).toBe('Hello world!');
+    await context.close();
+    await device.close();
+    await browserServer.close();
+  }
+);

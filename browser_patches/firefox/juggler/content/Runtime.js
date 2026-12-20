@@ -1,13 +1,15 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 "use strict";
-// Note: this file should be loadabale with eval() into worker environment.
-// Avoid Components.*, ChromeUtils and global const variables.
+/**
+ * Note: this file should be loadabale with eval() into worker environment.
+ * Avoid Components.*, ChromeUtils and global const variables.
+ */
 
 if (!this.Debugger) {
-  // Worker has a Debugger defined already.
+  /** Worker has a Debugger defined already. */
   const {addDebuggerToGlobal} = ChromeUtils.importESModule("resource://gre/modules/jsdebugger.sys.mjs");
   addDebuggerToGlobal(Components.utils.getGlobalForObject(globalThis));
 }
@@ -56,8 +58,10 @@ const disallowedMessageCategories = new Set([
 class Runtime {
   constructor(isWorker = false) {
     this._debugger = new Debugger();
-    // A debuggee global with these flags unset is pinned to the debuggable wasm/asm.js
-    // baseline tier, with the optimizing compiler disabled entirely.
+    /**
+     * A debuggee global with these flags unset is pinned to the debuggable wasm/asm.js
+     * baseline tier, with the optimizing compiler disabled entirely.
+     */
     this._debugger.allowUnobservedWasm = true;
     this._debugger.allowUnobservedAsmJS = true;
     this._pendingPromises = new Map();
@@ -70,8 +74,10 @@ class Runtime {
       this._registerConsoleServiceListener(Services);
       this._registerConsoleAPIListener(Services);
     }
-    // We can't use event listener here to be compatible with Worker Global Context.
-    // Use plain callbacks instead.
+    /**
+     * We can't use event listener here to be compatible with Worker Global Context.
+     * Use plain callbacks instead.
+     */
     this.events = {
       onConsoleMessage: createEvent(),
       onRuntimeError: createEvent(),
@@ -137,8 +143,10 @@ class Runtime {
           return;
         }
         const errorWindow = Services.wm.getOuterWindowWithId(message.outerWindowID);
-        // Note: error locations are one-based, while console locations are zero-based in Firefox.
-        // We want to report all of them as zero-based.
+        /**
+         * Note: error locations are one-based, while console locations are zero-based in Firefox.
+         * We want to report all of them as zero-based.
+         */
         const errorLocation = {
           lineNumber: message.lineNumber - 1,
           columnNumber: message.columnNumber - 1,
@@ -191,14 +199,18 @@ class Runtime {
     const ConsoleAPIStorage = Cc["@mozilla.org/consoleAPI-storage;1"].getService(Ci.nsIConsoleAPIStorage);
     const onMessage = ({ wrappedJSObject }) => {
       const executionContext = Array.from(this._executionContexts.values()).find(context => {
-        // There is no easy way to determine isolated world context and we normally don't write
-        // objects to console from utility worlds so we always return main world context here.
+        /**
+         * There is no easy way to determine isolated world context and we normally don't write
+         * objects to console from utility worlds so we always return main world context here.
+         */
         if (context._isIsolatedWorldContext())
           return false;
         const domWindow = context._domWindow;
         try {
-          // `windowGlobalChild` might be dead already; accessing it will throw an error, message in a console,
-          // and infinite recursion.
+          /**
+           * `windowGlobalChild` might be dead already; accessing it will throw an error, message in a console,
+           * and infinite recursion.
+           */
           return domWindow && domWindow.windowGlobalChild.innerWindowId === wrappedJSObject.innerID;
         } catch (e) {
           return false;
@@ -259,11 +271,13 @@ class Runtime {
       reject = b;
     });
     this._pendingPromises.set(obj.promiseID, {resolve, reject, executionContext, exceptionDetails, promiseObj: obj});
-    // Debugger.onPromiseSettled hook was removed in Bug 2044167. Instead, attach
-    // reactions inside the debuggee that run a `debugger;` statement upon settling,
-    // and sweep pending promises from the onDebuggerStatement hook. Unlike
-    // dereferencing the promise and adding reactions from the privileged
-    // compartment, this also works in workers where there are no Xrays.
+    /**
+     * Debugger.onPromiseSettled hook was removed in Bug 2044167. Instead, attach
+     * reactions inside the debuggee that run a `debugger;` statement upon settling,
+     * and sweep pending promises from the onDebuggerStatement hook. Unlike
+     * dereferencing the promise and adding reactions from the privileged
+     * compartment, this also works in workers where there are no Xrays.
+     */
     if (this._pendingPromises.size === 1)
       this._debugger.onDebuggerStatement = this._onDebuggerStatement.bind(this);
     executionContext._debuggee.executeInGlobalWithBindings(
@@ -289,7 +303,7 @@ class Runtime {
   }
 
   createExecutionContext(domWindow, contextGlobal, auxData) {
-    // Note: domWindow is null for workers.
+    /** Note: domWindow is null for workers. */
     const context = new ExecutionContext(this, domWindow, contextGlobal, auxData);
     this._executionContexts.set(context._id, context);
     if (domWindow)
@@ -412,7 +426,7 @@ class ExecutionContext {
     const userInputHelper = this._domWindow ? this._domWindow.windowUtils.setHandlingUserInput(true) : null;
     if (this._domWindow && this._domWindow.document)
       this._domWindow.document.notifyUserGestureActivation();
-    // Invoke via executeInGlobalWithBindings so bypassCSP scopes the call (Debugger.Object.apply has no bypassCSP option).
+    /** Invoke via executeInGlobalWithBindings so bypassCSP scopes the call (Debugger.Object.apply has no bypassCSP option). */
     const callBindings = {};
     const argNames = [];
     for (let i = 0; i < args.length; i++) {
@@ -579,8 +593,10 @@ class ExecutionContext {
   }
 
   _fillExceptionDetails(thrown, exceptionDetails) {
-    // Always populate `text`, so that the client reports something for any thrown
-    // value. Evaluate inside the debuggee and guard against throwing getters/toString.
+    /**
+     * Always populate `text`, so that the client reports something for any thrown
+     * value. Evaluate inside the debuggee and guard against throwing getters/toString.
+     */
     const info = this._debuggee.executeInGlobalWithBindings(`(() => {
       try {
         if (e instanceof Error)
@@ -599,7 +615,7 @@ class ExecutionContext {
     try {
       exceptionDetails.value = this._serialize(thrown);
     } catch (e) {
-      // Not serializable (bigint, symbol, cyclic object): `text` is all we have.
+      /** Not serializable (bigint, symbol, cyclic object): `text` is all we have. */
     }
   }
 }
@@ -625,5 +641,5 @@ function emitEvent(event, ...args) {
     listener.call(null, ...args);
 }
 
-// Export Runtime to global.
+/** Export Runtime to global. */
 globalThis.Runtime = Runtime;

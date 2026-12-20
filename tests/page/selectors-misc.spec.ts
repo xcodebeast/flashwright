@@ -27,7 +27,7 @@ it('should work for open shadow roots', async ({ page, server }) => {
   expect(await page.$$(`data-testid:light=foo`)).toEqual([]);
 });
 
-it('should click on links in shadow dom', async ({ page, server, browserName, browserMajorVersion }) => {
+it('should click on links in shadow dom', async ({ page, server, browserName: _browserName, browserMajorVersion: _browserMajorVersion }) => {
   await page.goto(server.PREFIX + '/shadow-dom-link.html');
   expect(await page.evaluate(() => (window as any).clickCount)).toBe(0);
   await page.click('#inner-link');
@@ -47,7 +47,7 @@ it('should work with :visible', async ({ page }) => {
   expect(error.message).toContain('1000ms');
 
   const promise = page.waitForSelector(`div:visible`, { state: 'attached' });
-  await page.$eval('#target2', div => div.textContent = 'Now visible');
+  await page.$eval('#target2', div => (div.textContent = 'Now visible'));
   const element = await promise;
   expect(await element.evaluate(e => e.id)).toBe('target2');
 
@@ -67,7 +67,7 @@ it('should work with >> visible=', async ({ page }) => {
   expect(error.message).toContain('1000ms');
 
   const promise = page.waitForSelector(`div >> visible=true`, { state: 'attached' });
-  await page.$eval('#target2', div => div.textContent = 'Now visible');
+  await page.$eval('#target2', div => (div.textContent = 'Now visible'));
   const element = await promise;
   expect(await element.evaluate(e => e.id)).toBe('target2');
 
@@ -82,7 +82,7 @@ it('should work with >> visible=false', async ({ page }) => {
     </section>
   `);
   await expect(page.locator('div >> visible=false')).toHaveCount(2);
-  await page.locator('#target2').evaluate(div => div.textContent = 'Now visible');
+  await page.locator('#target2').evaluate(div => (div.textContent = 'Now visible'));
   await expect(page.locator('div >> visible=false')).toHaveCount(1);
 });
 
@@ -173,7 +173,7 @@ it('should work with strict mode and chaining', async ({ page }) => {
 it('should work with layout selectors', async ({ page, trace }) => {
   it.skip(trace === 'on');
 
-  /*
+  /**
 
        +--+  +--+
        | 1|  | 2|
@@ -195,7 +195,7 @@ it('should work with layout selectors', async ({ page, trace }) => {
   */
 
   const boxes = [
-    // x, y, width, height
+    /** x, y, width, height */
     [0, 0, 150, 150],
     [100, 200, 50, 50],
     [200, 200, 50, 50],
@@ -208,27 +208,31 @@ it('should work with layout selectors', async ({ page, trace }) => {
     [201, -101, 50, 50],
   ];
   await page.setContent(`<container style="width: 500px; height: 500px; position: relative;"></container>`);
-  await page.$eval('container', (container, boxes) => {
-    for (let i = 0; i < boxes.length; i++) {
-      const div = document.createElement('div');
-      div.style.position = 'absolute';
-      div.style.overflow = 'hidden';
-      div.style.boxSizing = 'border-box';
-      div.style.border = '1px solid black';
-      div.id = 'id' + i;
-      div.textContent = 'id' + i;
-      const box = boxes[i];
-      div.style.left = box[0] + 'px';
-      // Note that top is a flipped y coordinate.
-      div.style.top = (250 - box[1] - box[3]) + 'px';
-      div.style.width = box[2] + 'px';
-      div.style.height = box[3] + 'px';
-      container.appendChild(div);
-      const span = document.createElement('span');
-      span.textContent = '' + i;
-      div.appendChild(span);
-    }
-  }, boxes);
+  await page.$eval(
+    'container',
+    (container, boxes) => {
+      for (let i = 0; i < boxes.length; i++) {
+        const div = document.createElement('div');
+        div.style.position = 'absolute';
+        div.style.overflow = 'hidden';
+        div.style.boxSizing = 'border-box';
+        div.style.border = '1px solid black';
+        div.id = 'id' + i;
+        div.textContent = 'id' + i;
+        const box = boxes[i];
+        div.style.left = box[0] + 'px';
+        /** Note that top is a flipped y coordinate. */
+        div.style.top = 250 - box[1] - box[3] + 'px';
+        div.style.width = box[2] + 'px';
+        div.style.height = box[3] + 'px';
+        container.appendChild(div);
+        const span = document.createElement('span');
+        span.textContent = '' + i;
+        div.appendChild(span);
+      }
+    },
+    boxes
+  );
 
   expect(await page.$eval('div:right-of(#id6)', e => e.id)).toBe('id7');
   expect(await page.$eval('div:right-of(#id1)', e => e.id)).toBe('id2');
@@ -309,7 +313,7 @@ it('xpath should be relative', async ({ page }) => {
   expect(await page.$eval(`div >> xpath=/*[@class="find-me"]`, e => e.id)).toBe('target2');
 });
 
-it('should work with pipe in xpath', async ({ page, server }) => {
+it('should work with pipe in xpath', async ({ page, server: _server }) => {
   await page.setContent(`
     <span class="find-me" id=t1>1</span>
     <div>
@@ -330,10 +334,13 @@ it('should work with pipe in xpath', async ({ page, server }) => {
   await page.click(`//code|//span[@id="t2"]`);
 });
 
-it('should print original xpath in error', async ({ page, browserName }) => {
-  const error = await page.locator(`//*[contains(@Class, 'foo']`).isVisible().catch(e => e);
-  expect(error.message).toContain('//*[contains(@Class, \\\'foo\\\']');
-  expect(error.message).not.toContain('.//*[contains(@Class, \'foo\']');
+it('should print original xpath in error', async ({ page, browserName: _browserName }) => {
+  const error = await page
+    .locator(`//*[contains(@Class, 'foo']`)
+    .isVisible()
+    .catch(e => e);
+  expect(error.message).toContain("//*[contains(@Class, \\'foo\\']");
+  expect(error.message).not.toContain(".//*[contains(@Class, 'foo']");
 });
 
 it('data-testid on the handle should be relative', async ({ page }) => {
@@ -427,7 +434,7 @@ it('should work with internal:has-not=', async ({ page }) => {
   expect(await page.$$eval(`section >> internal:has-not="article"`, els => els.length)).toBe(2);
 });
 
-it('should work with internal:and=', async ({ page, server }) => {
+it('should work with internal:and=', async ({ page, server: _server }) => {
   await page.setContent(`
     <div class=foo>hello</div><div class=bar>world</div>
     <span class=foo>hello2</span><span class=bar>world2</span>
@@ -440,7 +447,7 @@ it('should work with internal:and=', async ({ page, server }) => {
   expect(await page.$$eval(`.bar >> internal:and="span"`, els => els.map(e => e.textContent))).toEqual(['world2']);
 });
 
-it('should work with internal:or=', async ({ page, server }) => {
+it('should work with internal:or=', async ({ page, server: _server }) => {
   await page.setContent(`
     <div>hello</div>
     <span>world</span>
@@ -454,7 +461,7 @@ it('should work with internal:or=', async ({ page, server }) => {
   expect(await page.locator(`span >> internal:or="article"`).textContent()).toBe('world');
 });
 
-it('should work with internal:chain=', async ({ page, server }) => {
+it('should work with internal:chain=', async ({ page, server: _server }) => {
   await page.setContent(`
     <div>one <span>two</span> <button>three</button> </div>
     <span>four</span>
@@ -464,7 +471,7 @@ it('should work with internal:chain=', async ({ page, server }) => {
   expect(await page.$$eval(`div >> internal:chain="span >> internal:or=\\"button\\""`, els => els.map(e => e.textContent))).toEqual(['two', 'three']);
 });
 
-it('chaining should work with large DOM @smoke', async ({ page, server }) => {
+it('chaining should work with large DOM @smoke', async ({ page, server: _server }) => {
   await page.evaluate(() => {
     let last = document.body;
     for (let i = 0; i < 100; i++) {
@@ -477,7 +484,7 @@ it('chaining should work with large DOM @smoke', async ({ page, server }) => {
     last.appendChild(target);
   });
 
-  // Naive implementation generates C(100, 9) ~= 1.9*10^12 entries.
+  /** Naive implementation generates C(100, 9) ~= 1.9*10^12 entries. */
   const selectors = [
     'div >> div >> div >> div >> div >> div >> div >> div >> span',
     'div div div div div div div div span',
@@ -492,6 +499,8 @@ it('chaining should work with large DOM @smoke', async ({ page, server }) => {
     times.push({ selector, time: Date.now() - time });
   }
   expect(counts).toEqual([1, 1, 1]);
-  // Uncomment to see performance results.
-  // console.log(times);
+  /**
+   * Uncomment to see performance results.
+   * console.log(times);
+   */
 });

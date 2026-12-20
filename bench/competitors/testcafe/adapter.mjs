@@ -1,5 +1,7 @@
-// TestCafe port of the scenarios: one fixture file per test, Selector properties in t.expect
-// assertions, which TestCafe retries until they pass.
+/**
+ * TestCafe port of the scenarios: one fixture file per test, Selector properties in t.expect
+ * assertions, which TestCafe retries until they pass.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const selector = css => `Selector(${JSON.stringify(css)})`;
@@ -22,7 +24,7 @@ function emitTest(scenario) {
   const lines = scenario.steps.map(([action, name, value]) => {
     switch (action) {
       case 'add': return `await t.typeText(${selector(selectors.new)}, ${JSON.stringify(name)}).pressKey('enter');`;
-      // typeText needs text; an empty value clears the field by selecting it and pressing Delete.
+      /** typeText needs text; an empty value clears the field by selecting it and pressing Delete. */
       case 'fill': return value
         ? `await t.typeText(${target(name)}, ${JSON.stringify(value)}, { replace: true });`
         : `await t.selectText(${target(name)}).pressKey('delete');`;
@@ -33,8 +35,10 @@ function emitTest(scenario) {
       case 'visible': return parseTarget(name).kind === 'counter'
         ? `await t.expect(${target(name)}.innerText).eql(${JSON.stringify(parseTarget(name).text)});`
         : `await t.expect(${target(name)}.visible).ok();`;
-      // The app removes hidden todos from the DOM. `.visible` waits the whole selector timeout for
-      // an element that never appears, so absence is asserted with `.exists`, which does not.
+      /**
+       * The app removes hidden todos from the DOM. `.visible` waits the whole selector timeout for
+       * an element that never appears, so absence is asserted with `.exists`, which does not.
+       */
       case 'hidden': return `await t.expect(${target(name)}.exists).notOk();`;
       case 'value': return `await t.expect(${target(name)}.value).eql(${JSON.stringify(value)});`;
       case 'checked': return `await t.expect(${target(name)}.checked).ok();`;
@@ -52,8 +56,10 @@ function emitTest(scenario) {
   return { usesUrl, code: `test(${JSON.stringify(scenario.title)}, async t => {\n${lines.map(line => `    ${line}\n`).join('')}});\n` };
 }
 
-// One file per distinct `file`; its tests stay in scenario order, consecutive tests with the same
-// describe share one fixture. TestCafe starts every test with clean cookies and storage.
+/**
+ * One file per distinct `file`; its tests stay in scenario order, consecutive tests with the same
+ * describe share one fixture. TestCafe starts every test with clean cookies and storage.
+ */
 function emitFile(scenarios) {
   const fixtures = [];
   for (const scenario of scenarios) {

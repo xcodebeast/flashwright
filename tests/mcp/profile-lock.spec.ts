@@ -77,7 +77,7 @@ test('locked profile produces actionable error on navigate', async ({ mcpBrowser
 test('stale profile does not prevent browser launch', async ({ mcpBrowser, startClient, server }, testInfo) => {
   test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Chromium-only');
   const userDataDir = testInfo.outputPath('user-data-dir');
-  // Launch and close a browser to leave behind a stale user data dir.
+  /** Launch and close a browser to leave behind a stale user data dir. */
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: mcpBrowser,
     headless: true,
@@ -87,10 +87,12 @@ test('stale profile does not prevent browser launch', async ({ mcpBrowser, start
   const { client } = await startClient({
     args: [`--user-data-dir=${userDataDir}`],
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining('Hello, world!'),
   });
 });

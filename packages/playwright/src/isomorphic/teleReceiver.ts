@@ -21,20 +21,23 @@ import type { ReporterV2 } from '../reporters/reporterV2';
 export type StringIntern = (s: string) => string;
 export type JsonLocation = reporterTypes.Location;
 export type JsonError = string;
-export type JsonStackFrame = { file: string, line: number, column: number };
+export type JsonStackFrame = { file: string; line: number; column: number };
 
 export type JsonStdIOType = 'stdout' | 'stderr';
 
-export type JsonConfig = Pick<reporterTypes.FullConfig, 'configFile' | 'globalTimeout' | 'maxFailures' | 'metadata' | 'rootDir' | 'version' | 'workers' | 'globalSetup' | 'globalTeardown' | 'shard'> & {
-  // optional for backwards compatibility
-  tags?: reporterTypes.FullConfig['tags'],
-  webServer?: reporterTypes.FullConfig['webServer'],
-  failOnFlakyTests?: reporterTypes.FullConfig['failOnFlakyTests'],
+export type JsonConfig = Pick<
+  reporterTypes.FullConfig,
+  'configFile' | 'globalTimeout' | 'maxFailures' | 'metadata' | 'rootDir' | 'version' | 'workers' | 'globalSetup' | 'globalTeardown' | 'shard'
+> & {
+  /** optional for backwards compatibility */
+  tags?: reporterTypes.FullConfig['tags'];
+  webServer?: reporterTypes.FullConfig['webServer'];
+  failOnFlakyTests?: reporterTypes.FullConfig['failOnFlakyTests'];
 };
 
 export type JsonPattern = {
   s?: string;
-  r?: { source: string, flags: string };
+  r?: { source: string; flags: string };
 };
 
 export type JsonProject = {
@@ -43,15 +46,15 @@ export type JsonProject = {
   metadata: Metadata;
   name: string;
   dependencies: string[];
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   snapshotDir: string;
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   outputDir: string;
   repeatEach: number;
   retries: number;
   suites: JsonSuite[];
   teardown?: string;
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   testDir: string;
   testIgnore: JsonPattern[];
   testMatch: JsonPattern[];
@@ -80,7 +83,7 @@ export type JsonTestEnd = {
   testId: string;
   expectedStatus: reporterTypes.TestStatus;
   timeout: number;
-  // Dropped in 1.52. Kept as empty array for backwards compatibility.
+  /** Dropped in 1.52. Kept as empty array for backwards compatibility. */
   annotations: [];
 };
 
@@ -92,7 +95,7 @@ export type JsonTestResultStart = {
   startTime: number;
 };
 
-export type JsonAttachment = Omit<reporterTypes.TestResult['attachments'][0], 'body'> & { base64?: string; };
+export type JsonAttachment = Omit<reporterTypes.TestResult['attachments'][0], 'body'> & { base64?: string };
 
 export type JsonTestResultEnd = {
   id: string;
@@ -109,7 +112,7 @@ export type JsonTestStepStart = {
   parentStepId?: string;
   title: string;
   subtitle?: string;
-  category: string,
+  category: string;
   params?: Record<string, any>;
   startTime: number;
   location?: reporterTypes.Location;
@@ -119,7 +122,8 @@ export type JsonTestStepEnd = {
   id: string;
   duration: number;
   error?: reporterTypes.TestError;
-  attachments?: number[]; // index of JsonTestResultEnd.attachments
+  /** index of JsonTestResultEnd.attachments */
+  attachments?: number[];
   annotations?: TestAnnotation[];
 };
 
@@ -135,8 +139,21 @@ export type JsonFullResult = {
   duration: number;
 };
 
-export type JsonEvent = JsonOnConfigureEvent | JsonOnBlobReportMetadataEvent | JsonOnEndEvent | JsonOnExitEvent | JsonOnProjectEvent | JsonOnBeginEvent | JsonOnTestBeginEvent
-  | JsonOnTestEndEvent | JsonOnStepBeginEvent | JsonOnStepEndEvent | JsonOnAttachEvent | JsonOnErrorEvent | JsonOnTestPausedEvent | JsonOnStdIOEvent;
+export type JsonEvent =
+  | JsonOnConfigureEvent
+  | JsonOnBlobReportMetadataEvent
+  | JsonOnEndEvent
+  | JsonOnExitEvent
+  | JsonOnProjectEvent
+  | JsonOnBeginEvent
+  | JsonOnTestBeginEvent
+  | JsonOnTestEndEvent
+  | JsonOnStepBeginEvent
+  | JsonOnStepEndEvent
+  | JsonOnAttachEvent
+  | JsonOnErrorEvent
+  | JsonOnTestPausedEvent
+  | JsonOnStdIOEvent;
 
 export type JsonOnConfigureEvent = {
   method: 'onConfigure';
@@ -215,7 +232,7 @@ export type JsonOnErrorEvent = {
   method: 'onError';
   params: {
     error: reporterTypes.TestError;
-    workerInfo?: { workerIndex: number, parallelIndex: number, projectName: string };
+    workerInfo?: { workerIndex: number; parallelIndex: number; projectName: string };
   };
 };
 
@@ -246,7 +263,7 @@ export type BlobReportMetadata = {
   version: number;
   userAgent: string;
   name?: string;
-  shard?: { total: number, current: number };
+  shard?: { total: number; current: number };
   pathSeparator?: string;
 };
 
@@ -324,10 +341,12 @@ export class TeleReporterReceiver {
       this._onStdIO(params.type, params.testId, params.resultId, params.data, params.isBase64);
       return;
     }
-    if (method === 'onEnd')
+    if (method === 'onEnd') {
       return this._onEnd(params.result);
-    if (method === 'onExit')
+    }
+    if (method === 'onExit') {
       return this._onExit();
+    }
   }
 
   private _onConfigure(config: JsonConfig) {
@@ -344,19 +363,22 @@ export class TeleReporterReceiver {
     }
 
     const parsed = this._parseProject(project);
-    // Always update project in watch mode.
+    /** Always update project in watch mode. */
     projectSuite._project = parsed;
 
     let index = -1;
-    if (this._options.mergeProjects)
+    if (this._options.mergeProjects) {
       index = this._config.projects.findIndex(p => p.name === project.name);
-    if (index === -1)
+    }
+    if (index === -1) {
       this._config.projects.push(parsed);
-    else
+    } else {
       this._config.projects[index] = parsed;
+    }
 
-    for (const suite of project.suites)
+    for (const suite of project.suites) {
       this._mergeSuiteInto(suite, projectSuite);
+    }
   }
 
   private _onBegin() {
@@ -365,8 +387,9 @@ export class TeleReporterReceiver {
 
   private _onTestBegin(testId: string, payload: JsonTestResultStart) {
     const test = this._tests.get(testId)!;
-    if (this._options.clearPreviousResultsWhenTestBegins)
+    if (this._options.clearPreviousResultsWhenTestBegins) {
       test.results = [];
+    }
     const testResult = test._createTestResult(payload.id);
     testResult.retry = payload.retry;
     testResult.workerIndex = payload.workerIndex;
@@ -391,18 +414,19 @@ export class TeleReporterReceiver {
     const result = test.results.find(r => r._id === payload.id)!;
     result.duration = payload.duration;
     result.status = payload.status;
-    result.errors.push(...payload.errors ?? []);
+    result.errors.push(...(payload.errors ?? []));
     result.error = result.errors[0];
-    // Attachments are only present here from legacy blobs. These override all _onAttach events
-    if (!!payload.attachments)
+    /** Attachments are only present here from legacy blobs. These override all _onAttach events */
+    if (!!payload.attachments) {
       result.attachments = this._parseAttachments(payload.attachments);
+    }
     if (payload.annotations) {
       this._absoluteAnnotationLocationsInplace(payload.annotations);
       result.annotations = payload.annotations;
       test.annotations = payload.annotations;
     }
     this._reporter.onTestEnd?.(test, result);
-    // Free up the memory as won't see these step ids.
+    /** Free up the memory as won't see these step ids. */
     result._stepMap = new Map();
   }
 
@@ -413,10 +437,11 @@ export class TeleReporterReceiver {
 
     const location = this._absoluteLocation(payload.location);
     const step = new TeleTestStep(payload, parentStep, location, result);
-    if (parentStep)
+    if (parentStep) {
       parentStep.steps.push(step);
-    else
+    } else {
       result.steps.push(step);
+    }
     result._stepMap.set(payload.id, step);
     this._reporter.onStepBegin?.(test, result, step);
   }
@@ -434,15 +459,17 @@ export class TeleReporterReceiver {
   private _onAttach(testId: string, resultId: string, attachments: JsonAttachment[]) {
     const test = this._tests.get(testId)!;
     const result = test.results.find(r => r._id === resultId)!;
-    result.attachments.push(...attachments.map(a => ({
-      name: a.name,
-      contentType: a.contentType,
-      path: a.path,
-      body: a.base64 && (globalThis as any).Buffer ? Buffer.from(a.base64, 'base64') : undefined,
-    })));
+    result.attachments.push(
+      ...attachments.map(a => ({
+        name: a.name,
+        contentType: a.contentType,
+        path: a.path,
+        body: a.base64 && (globalThis as any).Buffer ? Buffer.from(a.base64, 'base64') : undefined,
+      }))
+    );
   }
 
-  private _onError(error: reporterTypes.TestError, workerInfo?: { workerIndex: number, parallelIndex: number, projectName: string }) {
+  private _onError(error: reporterTypes.TestError, workerInfo?: { workerIndex: number; parallelIndex: number; projectName: string }) {
     let fullWorkerInfo: reporterTypes.WorkerInfo | undefined;
     if (workerInfo) {
       const project = this._config.projects.find(p => p.name === workerInfo.projectName);
@@ -528,15 +555,18 @@ export class TeleReporterReceiver {
     }
     targetSuite.location = this._absoluteLocation(jsonSuite.location);
     jsonSuite.entries.forEach(e => {
-      if ('testId' in e)
+      if ('testId' in e) {
         this._mergeTestInto(e, targetSuite!);
-      else
+      } else {
         this._mergeSuiteInto(e, targetSuite!);
+      }
     });
   }
 
   private _mergeTestInto(jsonTest: JsonTestCase, parent: TeleSuite) {
-    let targetTest = this._options.mergeTestCases ? parent.tests.find(s => s.title === jsonTest.title && s.repeatEachIndex === jsonTest.repeatEachIndex) : undefined;
+    let targetTest = this._options.mergeTestCases
+      ? parent.tests.find(s => s.title === jsonTest.title && s.repeatEachIndex === jsonTest.repeatEachIndex)
+      : undefined;
     if (!targetTest) {
       targetTest = new TeleTestCase(jsonTest.testId, jsonTest.title, this._absoluteLocation(jsonTest.location), jsonTest.repeatEachIndex);
       parent._addTest(targetTest);
@@ -557,16 +587,18 @@ export class TeleReporterReceiver {
 
   private _absoluteAnnotationLocationsInplace(annotations: TestAnnotation[]) {
     for (const annotation of annotations) {
-      if (annotation.location)
+      if (annotation.location) {
         annotation.location = this._absoluteLocation(annotation.location);
+      }
     }
   }
 
   private _absoluteLocation(location: reporterTypes.Location): reporterTypes.Location;
   private _absoluteLocation(location?: reporterTypes.Location): reporterTypes.Location | undefined;
   private _absoluteLocation(location: reporterTypes.Location | undefined): reporterTypes.Location | undefined {
-    if (!location)
+    if (!location) {
       return location;
+    }
     return {
       ...location,
       file: this._absolutePath(location.file),
@@ -576,8 +608,9 @@ export class TeleReporterReceiver {
   private _absolutePath(relativePath: string): string;
   private _absolutePath(relativePath?: string): string | undefined;
   private _absolutePath(relativePath?: string): string | undefined {
-    if (relativePath === undefined)
+    if (relativePath === undefined) {
       return;
+    }
     return this._options.resolvePath ? this._options.resolvePath(this._rootDir, relativePath) : this._rootDir + '/' + relativePath;
   }
 }
@@ -619,10 +652,11 @@ export class TeleSuite implements reporterTypes.Suite {
     const result: reporterTypes.TestCase[] = [];
     const visit = (suite: reporterTypes.Suite) => {
       for (const entry of suite.entries()) {
-        if (entry.type === 'test')
+        if (entry.type === 'test') {
           result.push(entry);
-        else
+        } else {
           visit(entry);
+        }
       }
     };
     visit(this);
@@ -631,9 +665,10 @@ export class TeleSuite implements reporterTypes.Suite {
 
   titlePath(): string[] {
     const titlePath = this.parent ? this.parent.titlePath() : [];
-    // Ignore anonymous describe blocks.
-    if (this.title || this._type !== 'describe')
+    /** Ignore anonymous describe blocks. */
+    if (this.title || this._type !== 'describe') {
       titlePath.push(this.title);
+    }
     return titlePath;
   }
 
@@ -739,7 +774,12 @@ class TeleTestStep implements reporterTypes.TestStep {
 
   private _startTime: number = 0;
 
-  constructor(payload: JsonTestStepStart, parentStep: reporterTypes.TestStep | undefined, location: reporterTypes.Location | undefined, result: TeleTestResult) {
+  constructor(
+    payload: JsonTestStepStart,
+    parentStep: reporterTypes.TestStep | undefined,
+    location: reporterTypes.Location | undefined,
+    result: TeleTestResult
+  ) {
     this.title = payload.title;
     this.subtitle = payload.subtitle;
     this.category = payload.category;
@@ -830,7 +870,8 @@ export const baseFullConfig: reporterTypes.FullConfig = {
   projects: [],
   filteredProjects: [],
   reporter: [[process.env.CI ? 'dot' : 'list']],
-  reportSlowTests: { max: 5, threshold: 300_000 /* 5 minutes */ },
+  /** 5 minutes */
+  reportSlowTests: { max: 5, threshold: 300_000 },
   configFile: '',
   rootDir: '',
   quiet: false,
@@ -845,19 +886,22 @@ export const baseFullConfig: reporterTypes.FullConfig = {
 };
 
 export function serializeRegexPatterns(patterns: string | RegExp | (string | RegExp)[]): JsonPattern[] {
-  if (!Array.isArray(patterns))
+  if (!Array.isArray(patterns)) {
     patterns = [patterns];
+  }
   return patterns.map(s => {
-    if (typeof s === 'string')
+    if (typeof s === 'string') {
       return { s };
+    }
     return { r: { source: s.source, flags: s.flags } };
   });
 }
 
 export function parseRegexPatterns(patterns: JsonPattern[]): (string | RegExp)[] {
   return patterns.map(p => {
-    if (p.s !== undefined)
+    if (p.s !== undefined) {
       return p.s;
+    }
     return new RegExp(p.r!.source, p.r!.flags);
   });
 }
@@ -872,38 +916,51 @@ export function computeTestCaseOutcome(test: reporterTypes.TestCase) {
     if (result.status === 'interrupted') {
       ++interrupted; // eslint-disable-line @typescript-eslint/no-unused-vars
     } else if (result.status === 'skipped' && test.expectedStatus === 'skipped') {
-      // Only tests "expected to be skipped" are skipped. These were specifically
-      // marked with test.skip or test.fixme.
+      /**
+       * Only tests "expected to be skipped" are skipped. These were specifically
+       * marked with test.skip or test.fixme.
+       */
       ++skipped;
     } else if (result.status === 'skipped') {
-      // Tests that were expected to run, but were skipped are "did not run".
-      // This happens when:
-      // - testing finished early;
-      // - test failure prevented other tests in the serial suite to run;
-      // - probably more cases!
+      /**
+       * Tests that were expected to run, but were skipped are "did not run".
+       * This happens when:
+       * - testing finished early;
+       * - test failure prevented other tests in the serial suite to run;
+       * - probably more cases!
+       */
       ++didNotRun; // eslint-disable-line @typescript-eslint/no-unused-vars
     } else if (result.status === test.expectedStatus) {
-      // Either passed and expected to pass, or failed and expected to fail.
+      /** Either passed and expected to pass, or failed and expected to fail. */
       ++expected;
     } else {
       ++unexpected;
     }
   }
 
-  // Tests that were "skipped as expected" are considered equal to "expected" below,
-  // because that's the expected outcome.
-  //
-  // However, we specifically differentiate the case of "only skipped"
-  // and show it as "skipped" in all reporters.
-  //
-  // More exotic cases like "failed on first run and skipped on retry" are flaky.
-  if (expected === 0 && unexpected === 0)
-    return 'skipped';  // all results were skipped or interrupted
-  if (unexpected === 0)
-    return 'expected';  // no failures, just expected+skipped
-  if (expected === 0 && skipped === 0)
-    return 'unexpected';  // only failures
-  return 'flaky';  // expected+unexpected or skipped+unexpected
+  /**
+   * Tests that were "skipped as expected" are considered equal to "expected" below,
+   * because that's the expected outcome.
+   *
+   * However, we specifically differentiate the case of "only skipped"
+   * and show it as "skipped" in all reporters.
+   *
+   * More exotic cases like "failed on first run and skipped on retry" are flaky.
+   */
+  if (expected === 0 && unexpected === 0) {
+    return 'skipped';
+    /** all results were skipped or interrupted */
+  }
+  if (unexpected === 0) {
+    return 'expected';
+    /** no failures, just expected+skipped */
+  }
+  if (expected === 0 && skipped === 0) {
+    return 'unexpected';
+    /** only failures */
+  }
+  /** expected+unexpected or skipped+unexpected */
+  return 'flaky';
 }
 
 export function asFullResult(result: JsonFullResult): reporterTypes.FullResult {

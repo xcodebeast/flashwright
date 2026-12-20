@@ -21,18 +21,18 @@ import type * as actions from '@isomorphic/codegen/actions';
 import type { BrowserContextInternalApi } from '../../../packages/playwright-core/src/tools/backend/browserContextEx';
 
 class RecorderLog {
-  actions: { action: actions.Action, code: string }[] = [];
-  signals: { signal: actions.Signal, code: string }[] = [];
+  actions: { action: actions.Action; code: string }[] = [];
+  signals: { signal: actions.Signal; code: string }[] = [];
 
-  actionAdded(page: Page, action: actions.Action, code: string): void {
+  actionAdded(_page: Page, action: actions.Action, code: string): void {
     this.actions.push({ action, code });
   }
 
-  actionUpdated(page: Page, action: actions.Action, code: string): void {
+  actionUpdated(_page: Page, action: actions.Action, code: string): void {
     this.actions[this.actions.length - 1] = { action, code };
   }
 
-  signalAdded(page: Page, signal: actions.Signal, code: string): void {
+  signalAdded(_page: Page, signal: actions.Signal, code: string): void {
     this.signals.push({ signal, code });
   }
 }
@@ -51,13 +51,14 @@ function normalizeCode(code: string): string {
 }
 
 test('context should implement the internal api used by the tools', async ({ context }) => {
-  // Listing a method here is enforced by the type, so adding one to the interface breaks compilation until it is covered.
+  /** Listing a method here is enforced by the type, so adding one to the interface breaks compilation until it is covered. */
   const methods: Record<keyof BrowserContextInternalApi, true> = {
     _startRecording: true,
     _stopRecording: true,
   };
-  for (const method of Object.keys(methods))
+  for (const method of Object.keys(methods)) {
     expect(typeof context[method], method).toBe('function');
+  }
 });
 
 test('should click', async ({ context, browserName, platform, channel }) => {
@@ -66,17 +67,22 @@ test('should click', async ({ context, browserName, platform, channel }) => {
   await page.setContent(`<button onclick="console.log('click')">Submit</button>`);
   await page.getByRole('button', { name: 'Submit' }).click();
 
-  await expect.poll(() => log.action('click')).toEqual([
-    expect.objectContaining({
-      action: expect.objectContaining({
-        name: 'click',
-        selector: 'internal:role=button[name="Submit"i]',
-        ref: 'e2',
-        // Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
-        ariaSnapshot: (browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))) ? '- button "Submit" [ref=e2]' : '- button "Submit" [active] [ref=e2]',
+  await expect
+    .poll(() => log.action('click'))
+    .toEqual([
+      expect.objectContaining({
+        action: expect.objectContaining({
+          name: 'click',
+          selector: 'internal:role=button[name="Submit"i]',
+          ref: 'e2',
+          /** Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus */
+          ariaSnapshot:
+            browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))
+              ? '- button "Submit" [ref=e2]'
+              : '- button "Submit" [active] [ref=e2]',
+        }),
       }),
-    })
-  ]);
+    ]);
 
   expect(normalizeCode(log.action('click')[0].code)).toEqual(`await page.getByRole('button', { name: 'Submit' }).click();`);
 });
@@ -87,18 +93,23 @@ test('should double click', async ({ context, browserName, platform, channel }) 
   await page.setContent(`<button onclick="console.log('click')" ondblclick="console.log('dblclick')">Submit</button>`);
   await page.getByRole('button', { name: 'Submit' }).dblclick();
 
-  await expect.poll(() => log.action('click')).toEqual([
-    expect.objectContaining({
-      action: expect.objectContaining({
-        name: 'click',
-        clickCount: 2,
-        selector: 'internal:role=button[name="Submit"i]',
-        ref: 'e2',
-        // Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
-        ariaSnapshot: (browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))) ? '- button "Submit" [ref=e2]' : '- button "Submit" [active] [ref=e2]',
+  await expect
+    .poll(() => log.action('click'))
+    .toEqual([
+      expect.objectContaining({
+        action: expect.objectContaining({
+          name: 'click',
+          clickCount: 2,
+          selector: 'internal:role=button[name="Submit"i]',
+          ref: 'e2',
+          /** Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus */
+          ariaSnapshot:
+            browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))
+              ? '- button "Submit" [ref=e2]'
+              : '- button "Submit" [active] [ref=e2]',
+        }),
       }),
-    })
-  ]);
+    ]);
 
   expect(normalizeCode(log.action('click')[0].code)).toEqual(`await page.getByRole('button', { name: 'Submit' }).dblclick();`);
 });
@@ -117,10 +128,13 @@ test('should right click', async ({ context, browserName, platform, channel }) =
         button: 'right',
         selector: 'internal:role=button[name="Submit"i]',
         ref: 'e2',
-        // Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
-        ariaSnapshot: (browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))) ? '- button "Submit" [ref=e2]' : '- button "Submit" [active] [ref=e2]',
+        /** Safari does not focus after a click: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus */
+        ariaSnapshot:
+          browserName === 'webkit' && (platform === 'darwin' || (platform === 'win32' && channel !== 'webkit-wsl'))
+            ? '- button "Submit" [ref=e2]'
+            : '- button "Submit" [active] [ref=e2]',
       }),
-    })
+    }),
   ]);
 
   expect(normalizeCode(clickActions[0].code)).toEqual(`await page.getByRole('button', { name: 'Submit' }).click({ button: 'right' });`);
@@ -132,7 +146,7 @@ test('should send updated code with the signal', async ({ context, server }) => 
   await page.setContent(`<a target=_blank rel=noopener href="${server.EMPTY_PAGE}">link</a>`);
   await page.getByRole('link', { name: 'link' }).click();
 
-  // The popup signal attaches to the click, so the click's code is re-generated to await it.
+  /** The popup signal attaches to the click, so the click's code is re-generated to await it. */
   await expect.poll(() => recorder.signals().map(s => s.signal.name)).toContain('popup');
   const code = recorder.signals().find(s => s.signal.name === 'popup')!.code;
   expect(normalizeCode(code)).toContain(`const page1Promise = page.waitForEvent('popup');`);
@@ -150,7 +164,7 @@ test('should not amend the last action with a signal from another page', async (
   await page1.getByRole('button', { name: 'Submit' }).click();
   await expect.poll(() => recorder.action('click').length).toBe(1);
 
-  // Dialog on page2 must not attach to the click on page1.
+  /** Dialog on page2 must not attach to the click on page1. */
   void page2.evaluate(() => alert('hello')).catch(() => {});
   await expect.poll(() => recorder.signals().map(s => s.signal.name)).toContain('dialog');
   expect(recorder.signals().find(s => s.signal.name === 'dialog')!.code).toBe('');
@@ -163,16 +177,18 @@ test('should type', async ({ context }) => {
 
   await page.getByRole('textbox').pressSequentially('Hello');
 
-  await expect.poll(() => log.action('fill')).toEqual([
-    expect.objectContaining({
-      action: expect.objectContaining({
-        name: 'fill',
-        selector: 'internal:role=textbox',
-        ref: 'e2',
-        ariaSnapshot: '- textbox [active] [ref=e2]: Hello',
+  await expect
+    .poll(() => log.action('fill'))
+    .toEqual([
+      expect.objectContaining({
+        action: expect.objectContaining({
+          name: 'fill',
+          selector: 'internal:role=textbox',
+          ref: 'e2',
+          ariaSnapshot: '- textbox [active] [ref=e2]: Hello',
+        }),
       }),
-    })
-  ]);
+    ]);
 
   expect(normalizeCode(log.action('fill')[0].code)).toEqual(`await page.getByRole('textbox').fill('Hello');`);
 });
@@ -186,7 +202,7 @@ test('should stop recording', async ({ context }) => {
   await expect.poll(() => log.action('click').length).toBe(2);
   await (context as any)._stopRecording();
   await page.getByRole('button', { name: 'Submit' }).click();
-  // Give it some time to produce more actions - there should be none.
+  /** Give it some time to produce more actions - there should be none. */
   await page.waitForTimeout(2000);
   expect(log.action('click')).toHaveLength(2);
 });
@@ -202,7 +218,7 @@ test('should record again after stop', async ({ context }) => {
   const log2 = await startRecording(context);
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect.poll(() => log2.action('click').length).toBe(1);
-  // Give it some time to produce duplicate actions - there should be none.
+  /** Give it some time to produce duplicate actions - there should be none. */
   await page.waitForTimeout(1000);
   expect(log2.action('click')).toHaveLength(1);
 });
@@ -211,16 +227,25 @@ test('should not start recording while the recorder is shown', async ({ context,
   const { recorder } = await openRecorder();
   await expect(startRecording(context)).rejects.toThrow('Recorder is shown, close it before starting a recording.');
 
-  // With the window closed, programmatic recording can start on the same context.
+  /** With the window closed, programmatic recording can start on the same context. */
   await recorder.recorderPage.close();
-  await expect.poll(() => startRecording(context).then(() => true, () => false)).toBe(true);
+  await expect
+    .poll(() =>
+      startRecording(context).then(
+        () => true,
+        () => false
+      )
+    )
+    .toBe(true);
 });
 
 test('should not show the recorder while recording', async ({ context }) => {
   await startRecording(context);
-  await expect((context as any)._showRecorder({ mode: 'recording' })).rejects.toThrow('Recording is in progress, stop it before showing the recorder.');
+  await expect((context as any)._showRecorder({ mode: 'recording' })).rejects.toThrow(
+    'Recording is in progress, stop it before showing the recorder.'
+  );
 
-  // Stopping the recording allows showing the recorder again.
+  /** Stopping the recording allows showing the recorder again. */
   await (context as any)._stopRecording();
   await (context as any)._showRecorder({ mode: 'recording' });
 });
@@ -246,10 +271,7 @@ test('page.pickLocator should return locator for picked element', async ({ page 
 
 test('page.cancelPickLocator should cancel ongoing pickLocator', async ({ page }) => {
   const pickPromise = page.pickLocator();
-  await Promise.all([
-    page.cancelPickLocator(),
-    expect(pickPromise).rejects.toThrow('Locator picking was cancelled')
-  ]);
+  await Promise.all([page.cancelPickLocator(), expect(pickPromise).rejects.toThrow('Locator picking was cancelled')]);
 });
 
 test('closing page should cancel ongoing pickLocator', async ({ page }) => {

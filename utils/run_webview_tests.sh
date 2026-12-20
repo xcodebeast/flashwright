@@ -31,7 +31,7 @@ PROXY_LOG="$(mktemp -t iwdp.XXXXXX.log)"
 ios_webkit_debug_proxy -F -d -s "unix:$SOCK" -c "null:9221,:9222-9322" >"$PROXY_LOG" 2>&1 &
 PROXY_PID=$!
 # Only clean up on a forced abort. A clean exit leaves the proxy running so
-# subsequent `npm run wvtest` invocations can use it; stop manually with
+# subsequent `bun run wvtest` invocations can use it; stop manually with
 # `kill <pid>` printed below.
 trap 'kill "$PROXY_PID" 2>/dev/null || true' INT TERM
 disown "$PROXY_PID" 2>/dev/null || true

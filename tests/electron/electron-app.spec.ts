@@ -27,11 +27,12 @@ test('should fire close event via ElectronApplication.close();', async ({ launch
   electronApp.context().on('close', () => events.push('context(close)'));
   electronApp.process().on('exit', () => events.push('process(exit)'));
   await electronApp.close();
-  // Close one more time - this should be a noop.
+  /** Close one more time - this should be a noop. */
   await electronApp.close();
-  events.sort(); // we don't care about the order
+  /** we don't care about the order */
+  events.sort();
   expect(events).toEqual(['application(close)', 'context(close)', 'process(exit)']);
-  // Give it some time to fire more events - there should not be any.
+  /** Give it some time to fire more events - there should not be any. */
   await new Promise(f => setTimeout(f, 1000));
   expect(events).toEqual(['application(close)', 'context(close)', 'process(exit)']);
 });
@@ -43,11 +44,12 @@ test('should fire close event via BrowserContext.close()', async ({ launchElectr
   electronApp.context().on('close', () => events.push('context(close)'));
   electronApp.process().on('exit', () => events.push('process(exit)'));
   await electronApp.context().close();
-  // Close one more time - this should be a noop.
+  /** Close one more time - this should be a noop. */
   await electronApp.context().close();
-  events.sort(); // we don't care about the order
+  /** we don't care about the order */
+  events.sort();
   expect(events).toEqual(['application(close)', 'context(close)', 'process(exit)']);
-  // Give it some time to fire more events - there should not be any.
+  /** Give it some time to fire more events - there should not be any. */
   await new Promise(f => setTimeout(f, 1000));
   expect(events).toEqual(['application(close)', 'context(close)', 'process(exit)']);
 });
@@ -64,7 +66,7 @@ test('should fire close event when the app quits itself', async ({ launchElectro
     await waitForAppClose;
   }
   await expect.poll(() => [...events].sort()).toEqual(['application(close)', 'context(close)', 'process(exit)']);
-  // Give it some time to fire more events - there should not be any.
+  /** Give it some time to fire more events - there should not be any. */
   await new Promise(f => setTimeout(f, 1000));
   expect([...events].sort()).toEqual(['application(close)', 'context(close)', 'process(exit)']);
 });
@@ -95,7 +97,11 @@ test('should fire console events with handles and complex objects', async ({ lau
   const messages: ConsoleMessage[] = [];
   electronApp.on('console', message => messages.push(message));
   await electronApp.evaluate(() => {
-    globalThis.complexObject = [{ a: 1, b: 2, c: 3 }, { a: 4, b: 5, c: 6 }, { a: 7, b: 8, c: 9 }];
+    globalThis.complexObject = [
+      { a: 1, b: 2, c: 3 },
+      { a: 4, b: 5, c: 6 },
+      { a: 7, b: 8, c: 9 },
+    ];
     console.log(globalThis.complexObject[0], globalThis.complexObject[1], globalThis.complexObject[2]);
   });
   expect(messages.length).toBe(1);
@@ -114,13 +120,7 @@ test('should fire console events with handles and complex objects', async ({ lau
 test('should dispatch ready event', async ({ launchElectronApp }) => {
   const electronApp = await launchElectronApp('electron-app-ready-event.js');
   const events = await electronApp.evaluate(() => globalThis.__playwrightLog);
-  expect(events).toEqual([
-    'isReady == false',
-    'will-finish-launching fired',
-    'ready fired',
-    'whenReady resolved',
-    'isReady == true',
-  ]);
+  expect(events).toEqual(['isReady == false', 'will-finish-launching fired', 'ready fired', 'whenReady resolved', 'isReady == true']);
 });
 
 test('should script application', async ({ launchElectronApp }) => {
@@ -133,7 +133,13 @@ test('should preserve args', async ({ launchElectronApp, isMac }) => {
   const electronApp = await launchElectronApp('electron-app-args.js', ['foo', 'bar', '& <>^|\\"']);
   const argv = await electronApp.evaluate(async () => globalThis.argv);
   const electronPath = isMac ? path.join('dist', 'Electron.app') : path.join('dist', 'electron');
-  expect(argv).toEqual([expect.stringContaining(electronPath), expect.stringContaining(path.join('electron', 'electron-app-args.js')), 'foo', 'bar', '& <>^|\\"']);
+  expect(argv).toEqual([
+    expect.stringContaining(electronPath),
+    expect.stringContaining(path.join('electron', 'electron-app-args.js')),
+    'foo',
+    'bar',
+    '& <>^|\\"',
+  ]);
 });
 
 test('should return windows', async ({ launchElectronApp, newWindow }) => {
@@ -150,42 +156,44 @@ test('should evaluate handle', async ({ launchElectronApp }) => {
 
 test('should infer evaluate types', async ({ launchElectronApp }) => {
   const app = await launchElectronApp('electron-app.js');
-  // No-arg evaluate, returning a primitive.
+  /** No-arg evaluate, returning a primitive. */
   const appPath: string = await app.evaluate(({ app }) => app.getAppPath());
   expect(typeof appPath).toBe('string');
 
-  // Arg evaluate with explicit typing on both sides.
+  /** Arg evaluate with explicit typing on both sides. */
   const sum: number = await app.evaluate(({}, { a, b }) => a + b, { a: 1, b: 2 });
   expect(sum).toBe(3);
 
-  // Async evaluate returning an object literal.
+  /** Async evaluate returning an object literal. */
   const info = await app.evaluate(async ({ app }) => ({ name: app.getName(), version: app.getVersion() }));
   const name: string = info.name;
   const version: string = info.version;
   expect(typeof name).toBe('string');
   expect(typeof version).toBe('string');
 
-  // evaluateHandle returns JSHandle<R>; jsonValue() preserves R.
+  /** evaluateHandle returns JSHandle<R>; jsonValue() preserves R. */
   const handle = await app.evaluateHandle(({ app }) => ({ path: app.getAppPath() }));
   const jsonValue = await handle.jsonValue();
   const path: string = jsonValue.path;
   expect(typeof path).toBe('string');
 
-  // Passing a JSHandle as an arg unwraps it on the worker side.
+  /** Passing a JSHandle as an arg unwraps it on the worker side. */
   const numberHandle = await app.evaluateHandle(() => 42);
   const doubled: number = await app.evaluate(({}, n) => n * 2, numberHandle);
   expect(doubled).toBe(84);
-
 });
 
 test('should register custom selector engine', async ({ launchElectronApp, newWindow, server }) => {
   const app = await launchElectronApp('electron-app.js');
   const page = await newWindow(app);
   const tag = `electron-tag-${test.info().workerIndex}`;
-  await selectors.register(tag, `({
+  await selectors.register(
+    tag,
+    `({
     query(root, selector) { return root.querySelector(selector); },
     queryAll(root, selector) { return Array.from(root.querySelectorAll(selector)); },
-  })`);
+  })`
+  );
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<div><span></span></div><div></div>');
   expect(await page.$eval(`${tag}=DIV`, e => e.nodeName)).toBe('DIV');
@@ -195,7 +203,7 @@ test('should register custom selector engine', async ({ launchElectronApp, newWi
 test('should route network', async ({ launchElectronApp, newWindow }) => {
   const app = await launchElectronApp('electron-app.js');
   const page = await newWindow(app);
-  await app.context().route('**/empty.html', async (route, request) => {
+  await app.context().route('**/empty.html', async (route, _request) => {
     await route.fulfill({
       status: 200,
       contentType: 'text/html',
@@ -252,14 +260,14 @@ test('should return browser window', async ({ launchElectronApp }) => {
 });
 
 test('should set timezone via process.env.TZ', async ({ launchElectronApp }) => {
-  // Migrated from the removed timezoneId launch option, see packages/playwright-electron/README.md.
+  /** Migrated from the removed timezoneId launch option, see packages/playwright-electron/README.md. */
   const app = await launchElectronApp('electron-options-app.js', [], { env: { PWTEST_OPTION_TZ: 'Europe/London' } });
   const page = await app.firstWindow();
   expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Europe/London');
 });
 
 test('should ignore https errors via --ignore-certificate-errors switch', async ({ launchElectronApp, httpsServer }) => {
-  // Migrated from the removed ignoreHTTPSErrors launch option, see packages/playwright-electron/README.md.
+  /** Migrated from the removed ignoreHTTPSErrors launch option, see packages/playwright-electron/README.md. */
   const app = await launchElectronApp('electron-options-app.js', [], { env: { PWTEST_OPTION_IGNORE_HTTPS_ERRORS: '1' } });
   const page = await app.firstWindow();
   const response = await page.goto(httpsServer.EMPTY_PAGE);
@@ -291,11 +299,11 @@ test('should return same browser window for browser view pages', async ({ launch
   });
   await expect.poll(() => app.windows().length).toBe(2);
   const [firstWindowId, secondWindowId] = await Promise.all(
-      app.windows().map(async page => {
-        const bwHandle = await app.browserWindow(page);
-        const id = await bwHandle.evaluate((bw: BrowserWindow) => bw.id);
-        return id;
-      })
+    app.windows().map(async page => {
+      const bwHandle = await app.browserWindow(page);
+      const id = await bwHandle.evaluate((bw: BrowserWindow) => bw.id);
+      return id;
+    })
   );
   expect(firstWindowId).toEqual(secondWindowId);
 });
@@ -334,15 +342,19 @@ test('should be able to get the first window when with a delayed navigation', as
   await expect(page.locator('h1')).toHaveText('Foobar');
 });
 
-test('should be able to get the first window with a delayed navigation when launched via executablePath', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43247' },
-}, async ({ launchElectronApp }) => {
-  // Like a packaged app: without our loader, the window is created while Playwright is still connecting.
-  const app = await launchElectronApp('electron-window-app-delayed-loadURL.js', [], { executablePath: require('electron/index.js') });
-  const page = await app.firstWindow();
-  await expect(page).toHaveURL('data:text/html,<h1>Foobar</h1>');
-  await expect(page.locator('h1')).toHaveText('Foobar');
-});
+test(
+  'should be able to get the first window with a delayed navigation when launched via executablePath',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43247' },
+  },
+  async ({ launchElectronApp }) => {
+    /** Like a packaged app: without our loader, the window is created while Playwright is still connecting. */
+    const app = await launchElectronApp('electron-window-app-delayed-loadURL.js', [], { executablePath: require('electron/index.js') });
+    const page = await app.firstWindow();
+    await expect(page).toHaveURL('data:text/html,<h1>Foobar</h1>');
+    await expect(page.locator('h1')).toHaveText('Foobar');
+  }
+);
 
 test('should detach debugger on app-initiated exit', async ({ launchElectronApp }) => {
   const electronApp = await launchElectronApp('electron-app.js');
@@ -373,14 +385,14 @@ test('should return app name / version from manifest', async ({ launchElectronAp
   });
   expect(data).toEqual({
     name: 'my-electron-app',
-    version: '1.0.0'
+    version: '1.0.0',
   });
 });
 
 test('should report downloads', async ({ launchElectronApp, electronMajorVersion, server }) => {
   test.skip(electronMajorVersion < 30, 'Depends on https://github.com/electron/electron/pull/41718');
 
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end(`Hello world`);
@@ -389,10 +401,7 @@ test('should report downloads', async ({ launchElectronApp, electronMajorVersion
   const app = await launchElectronApp('electron-window-app.js', [], { acceptDownloads: true });
   const window = await app.firstWindow();
   await window.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  const [download] = await Promise.all([
-    window.waitForEvent('download'),
-    window.click('a')
-  ]);
+  const [download] = await Promise.all([window.waitForEvent('download'), window.click('a')]);
   const path = await download.path();
   expect(fs.existsSync(path)).toBeTruthy();
   expect(fs.readFileSync(path).toString()).toBe('Hello world');

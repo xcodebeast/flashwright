@@ -25,31 +25,41 @@ import { suppressCertificateWarning } from '../../config/utils';
 const { WebSocketTransport, nullProgress } = coreServer;
 type Frame = coreServer.Frame;
 
-test('should connect to an existing cdp session', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43880' },
-}, async ({ browserType, createUserDataDir, childProcess }, testInfo) => {
-  const configHome = await createUserDataDir();
-  const userDataDir = path.join(configHome, 'google-chrome');
-  const browserServer = await browserType.launchPersistentContext(userDataDir, {
-    args: ['--remote-debugging-port=0']
-  });
-  try {
-    const [port] = (await fs.promises.readFile(path.join(userDataDir, 'DevToolsActivePort'), 'utf-8')).split('\n');
-    const cdpBrowser = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
+test(
+  'should connect to an existing cdp session',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43880' },
+  },
+  async ({ browserType, createUserDataDir, childProcess }, testInfo) => {
+    const configHome = await createUserDataDir();
+    const userDataDir = path.join(configHome, 'google-chrome');
+    const browserServer = await browserType.launchPersistentContext(userDataDir, {
+      args: ['--remote-debugging-port=0'],
     });
-    const contexts = cdpBrowser.contexts();
-    expect(contexts.length).toBe(1);
-    await cdpBrowser.close();
+    try {
+      const [port] = (await fs.promises.readFile(path.join(userDataDir, 'DevToolsActivePort'), 'utf-8')).split('\n');
+      const cdpBrowser = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const contexts = cdpBrowser.contexts();
+      expect(contexts.length).toBe(1);
+      await cdpBrowser.close();
 
-    if (process.platform === 'linux') {
-      for (const env of [
-        { CHROME_USER_DATA_DIR: '', CHROME_CONFIG_HOME: '', XDG_CONFIG_HOME: configHome },
-        { CHROME_USER_DATA_DIR: '', CHROME_CONFIG_HOME: configHome, XDG_CONFIG_HOME: testInfo.outputPath('unused-config') },
-        { CHROME_USER_DATA_DIR: userDataDir, CHROME_CONFIG_HOME: testInfo.outputPath('unused-config'), XDG_CONFIG_HOME: testInfo.outputPath('unused-xdg-config') },
-      ]) {
-        const child = childProcess({
-          command: [process.execPath, '-e', `
+      if (process.platform === 'linux') {
+        for (const env of [
+          { CHROME_USER_DATA_DIR: '', CHROME_CONFIG_HOME: '', XDG_CONFIG_HOME: configHome },
+          { CHROME_USER_DATA_DIR: '', CHROME_CONFIG_HOME: configHome, XDG_CONFIG_HOME: testInfo.outputPath('unused-config') },
+          {
+            CHROME_USER_DATA_DIR: userDataDir,
+            CHROME_CONFIG_HOME: testInfo.outputPath('unused-config'),
+            XDG_CONFIG_HOME: testInfo.outputPath('unused-xdg-config'),
+          },
+        ]) {
+          const child = childProcess({
+            command: [
+              process.execPath,
+              '-e',
+              `
             const { chromium } = require(${JSON.stringify(require.resolve('playwright-core'))});
             (async () => {
               const browser = await chromium.connectOverCDP('chrome');
@@ -59,180 +69,203 @@ test('should connect to an existing cdp session', {
               console.error(error);
               process.exitCode = 1;
             });
-          `],
-          env,
-        });
-        await child.cleanExit();
-        expect(child.stdout).toContain('contexts: 1');
+          `,
+            ],
+            env,
+          });
+          await child.cleanExit();
+          expect(child.stdout).toContain('contexts: 1');
+        }
       }
+    } finally {
+      await browserServer.close();
     }
-  } finally {
-    await browserServer.close();
   }
-});
+);
 
-test('should connect when an existing page has no renderer', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ browserType, server }, testInfo) => {
+test(
+  'should connect when an existing page has no renderer',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
+  },
+  async ({ browserType, server }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const browserServer = await browserType.launch({
+      args: ['--remote-debugging-port=' + port],
+    });
+    try {
+      /** Prepare a page without a renderer, e.g. one discarded by the Memory Saver. */
+      const cdpBrowser1 = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const context1 = cdpBrowser1.contexts()[0];
+      const healthyPage1 = await context1.newPage();
+      await healthyPage1.goto(server.PREFIX + '/title.html');
+      const crashedPage1 = await context1.newPage();
+      await crashedPage1.goto(server.EMPTY_PAGE);
+      crashedPage1.goto('chrome://crash').catch(() => {});
+      await crashedPage1.waitForEvent('crash');
+      await cdpBrowser1.close();
+
+      /**
+       * Connecting again should not hang on the page without a renderer,
+       * and should not report it at all.
+       */
+      const cdpBrowser2 = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const pages = cdpBrowser2.contexts()[0].pages();
+      expect(pages.map(page => page.url())).toEqual([server.PREFIX + '/title.html']);
+      expect(await pages[0].title()).toBe('Woof-Woof');
+      await cdpBrowser2.close();
+    } finally {
+      await browserServer.close();
+    }
+  }
+);
+
+test(
+  'should connect when the opener of an existing page has no renderer',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
+  },
+  async ({ browserType, server }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const browserServer = await browserType.launch({
+      /** The popup should be in a different process to survive the crash of the opener. */
+      args: ['--remote-debugging-port=' + port, '--site-per-process'],
+    });
+    try {
+      const cdpBrowser1 = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const crashedPage1 = await cdpBrowser1.contexts()[0].newPage();
+      await crashedPage1.goto(server.EMPTY_PAGE);
+      const [popup1] = await Promise.all([
+        crashedPage1.waitForEvent('popup'),
+        crashedPage1.evaluate(url => {
+          window.open(url);
+        }, server.CROSS_PROCESS_PREFIX + '/title.html'),
+      ]);
+      await popup1.waitForLoadState();
+      crashedPage1.goto('chrome://crash').catch(() => {});
+      await crashedPage1.waitForEvent('crash');
+      await cdpBrowser1.close();
+
+      /** Connecting again should not report the opener, and should not wait for it. */
+      const cdpBrowser2 = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const pages = cdpBrowser2.contexts()[0].pages();
+      expect(pages.map(page => page.url())).toEqual([server.CROSS_PROCESS_PREFIX + '/title.html']);
+      expect(await pages[0].title()).toBe('Woof-Woof');
+      expect(await pages[0].opener()).toBe(null);
+      await cdpBrowser2.close();
+    } finally {
+      await browserServer.close();
+    }
+  }
+);
+
+test(
+  'should connect when an existing page has been discarded',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
+  },
+  async ({ browserType, createUserDataDir, server }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const userDataDir = await createUserDataDir();
+    /** chrome://discards is an internal debug page that is only available with this pref. */
+    fs.writeFileSync(path.join(userDataDir, 'Local State'), JSON.stringify({ internal_only_uis_enabled: true }));
+    const context = await browserType.launchPersistentContext(userDataDir, {
+      headless: false,
+      /**
+       * Emulating the viewport of a discarded tab crashes the browser in
+       * WebContentsImpl::SetDeviceEmulationSize, because it has no view.
+       */
+      viewport: null,
+      args: [
+        '--remote-debugging-port=' + port,
+        /** Chrome refuses to discard tabs with DevTools attached, and we attach to all of them. */
+        '--enable-features=AllowDevtoolsConnectedDiscard',
+      ],
+    });
+    try {
+      const victimUrl = server.PREFIX + '/title.html';
+      const victim = await context.newPage();
+      await victim.goto(victimUrl);
+      const discards = await context.newPage();
+      await discards.goto('chrome://discards/');
+      /** Discarding replaces the tab's WebContents, but the url in the table survives. */
+      const row = discards.getByRole('row', { name: victimUrl });
+      await row.getByText('Urgent Discard').click();
+      await expect(row).toContainText('discarded');
+      /** The renderer process is shut down asynchronously after the discard. */
+      await discards.waitForTimeout(3000);
+      await testInfo.attach('discards rows', {
+        body: (await discards.getByRole('row').allInnerTexts()).map(text => text.replace(/\s+/g, ' ')).join('\n'),
+      });
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      await testInfo.attach('targets', { body: JSON.stringify(targets, null, 2), contentType: 'application/json' });
+
+      /** Connecting should not hang on the discarded page, and the page should not be reported. */
+      const cdpBrowser = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+      });
+      const pages = cdpBrowser.contexts()[0].pages();
+      expect(pages.map(page => page.url()).sort()).toEqual(['about:blank', discards.url()].sort());
+      await cdpBrowser.close();
+    } finally {
+      await context.close();
+    }
+  }
+);
+
+test('should cleanup artifacts dir after connectOverCDP disconnects due to ws close', async ({ browserType, toImpl, mode: _mode }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
-  });
-  try {
-    // Prepare a page without a renderer, e.g. one discarded by the Memory Saver.
-    const cdpBrowser1 = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-    });
-    const context1 = cdpBrowser1.contexts()[0];
-    const healthyPage1 = await context1.newPage();
-    await healthyPage1.goto(server.PREFIX + '/title.html');
-    const crashedPage1 = await context1.newPage();
-    await crashedPage1.goto(server.EMPTY_PAGE);
-    crashedPage1.goto('chrome://crash').catch(() => {});
-    await crashedPage1.waitForEvent('crash');
-    await cdpBrowser1.close();
-
-    // Connecting again should not hang on the page without a renderer,
-    // and should not report it at all.
-    const cdpBrowser2 = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-    });
-    const pages = cdpBrowser2.contexts()[0].pages();
-    expect(pages.map(page => page.url())).toEqual([server.PREFIX + '/title.html']);
-    expect(await pages[0].title()).toBe('Woof-Woof');
-    await cdpBrowser2.close();
-  } finally {
-    await browserServer.close();
-  }
-});
-
-test('should connect when the opener of an existing page has no renderer', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ browserType, server }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launch({
-    // The popup should be in a different process to survive the crash of the opener.
-    args: ['--remote-debugging-port=' + port, '--site-per-process']
-  });
-  try {
-    const cdpBrowser1 = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-    });
-    const crashedPage1 = await cdpBrowser1.contexts()[0].newPage();
-    await crashedPage1.goto(server.EMPTY_PAGE);
-    const [popup1] = await Promise.all([
-      crashedPage1.waitForEvent('popup'),
-      crashedPage1.evaluate(url => { window.open(url); }, server.CROSS_PROCESS_PREFIX + '/title.html'),
-    ]);
-    await popup1.waitForLoadState();
-    crashedPage1.goto('chrome://crash').catch(() => {});
-    await crashedPage1.waitForEvent('crash');
-    await cdpBrowser1.close();
-
-    // Connecting again should not report the opener, and should not wait for it.
-    const cdpBrowser2 = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-    });
-    const pages = cdpBrowser2.contexts()[0].pages();
-    expect(pages.map(page => page.url())).toEqual([server.CROSS_PROCESS_PREFIX + '/title.html']);
-    expect(await pages[0].title()).toBe('Woof-Woof');
-    expect(await pages[0].opener()).toBe(null);
-    await cdpBrowser2.close();
-  } finally {
-    await browserServer.close();
-  }
-});
-
-test('should connect when an existing page has been discarded', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ browserType, createUserDataDir, server }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const userDataDir = await createUserDataDir();
-  // chrome://discards is an internal debug page that is only available with this pref.
-  fs.writeFileSync(path.join(userDataDir, 'Local State'), JSON.stringify({ internal_only_uis_enabled: true }));
-  const context = await browserType.launchPersistentContext(userDataDir, {
-    headless: false,
-    // Emulating the viewport of a discarded tab crashes the browser in
-    // WebContentsImpl::SetDeviceEmulationSize, because it has no view.
-    viewport: null,
-    args: [
-      '--remote-debugging-port=' + port,
-      // Chrome refuses to discard tabs with DevTools attached, and we attach to all of them.
-      '--enable-features=AllowDevtoolsConnectedDiscard',
-    ],
-  });
-  try {
-    const victimUrl = server.PREFIX + '/title.html';
-    const victim = await context.newPage();
-    await victim.goto(victimUrl);
-    const discards = await context.newPage();
-    await discards.goto('chrome://discards/');
-    // Discarding replaces the tab's WebContents, but the url in the table survives.
-    const row = discards.getByRole('row', { name: victimUrl });
-    await row.getByText('Urgent Discard').click();
-    await expect(row).toContainText('discarded');
-    // The renderer process is shut down asynchronously after the discard.
-    await discards.waitForTimeout(3000);
-    await testInfo.attach('discards rows', { body: (await discards.getByRole('row').allInnerTexts()).map(text => text.replace(/\s+/g, ' ')).join('\n') });
-    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    await testInfo.attach('targets', { body: JSON.stringify(targets, null, 2), contentType: 'application/json' });
-
-    // Connecting should not hang on the discarded page, and the page should not be reported.
-    const cdpBrowser = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-    });
-    const pages = cdpBrowser.contexts()[0].pages();
-    expect(pages.map(page => page.url()).sort()).toEqual(['about:blank', discards.url()].sort());
-    await cdpBrowser.close();
-  } finally {
-    await context.close();
-  }
-});
-
-test('should cleanup artifacts dir after connectOverCDP disconnects due to ws close', async ({ browserType, toImpl, mode }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   const cdpBrowser = await browserType.connectOverCDP({
     endpointURL: `http://127.0.0.1:${port}/`,
   });
   const dir = toImpl(cdpBrowser).options.artifactsDir;
   const exists1 = fs.existsSync(dir);
-  await Promise.all([
-    new Promise(f => cdpBrowser.on('disconnected', f)),
-    browserServer.close()
-  ]);
+  await Promise.all([new Promise(f => cdpBrowser.on('disconnected', f)), browserServer.close()]);
   const exists2 = fs.existsSync(dir);
   expect(exists1).toBe(true);
   expect(exists2).toBe(false);
 });
 
-test('should reject pending CDPSession calls when the browser is killed', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43200' },
-}, async ({ browserType }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launchServer({
-    args: ['--remote-debugging-port=' + port]
-  });
-  const cdpBrowser = await browserType.connectOverCDP({
-    endpointURL: `http://127.0.0.1:${port}/`,
-  });
-  const context = cdpBrowser.contexts()[0];
-  const page = await context.newPage();
-  const session = await context.newCDPSession(page);
-  const sendPromise = session.send('Runtime.evaluate', { expression: 'new Promise(() => {})', awaitPromise: true }).catch(e => e);
-  await browserServer.kill();
-  const error = await sendPromise;
-  expect(error.message).toContain('Target page, context or browser has been closed');
-});
+test(
+  'should reject pending CDPSession calls when the browser is killed',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43200' },
+  },
+  async ({ browserType }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const browserServer = await browserType.launchServer({
+      args: ['--remote-debugging-port=' + port],
+    });
+    const cdpBrowser = await browserType.connectOverCDP({
+      endpointURL: `http://127.0.0.1:${port}/`,
+    });
+    const context = cdpBrowser.contexts()[0];
+    const page = await context.newPage();
+    const session = await context.newCDPSession(page);
+    const sendPromise = session.send('Runtime.evaluate', { expression: 'new Promise(() => {})', awaitPromise: true }).catch(e => e);
+    await browserServer.kill();
+    const error = await sendPromise;
+    expect(error.message).toContain('Target page, context or browser has been closed');
+  }
+);
 
 test('should write traces to provided artifactsDir on connectOverCDP', async ({ browserType, toImpl, trace }, testInfo) => {
   test.skip(trace === 'on');
 
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   const artifactsDir = testInfo.outputPath('custom-artifacts');
   try {
@@ -253,10 +286,7 @@ test('should write traces to provided artifactsDir on connectOverCDP', async ({ 
     expect(fs.existsSync(path.join(artifactsDir, 'cdp-trace.network'))).toBe(true);
     expect(fs.existsSync(path.join(artifactsDir, 'resources'))).toBe(true);
 
-    await Promise.all([
-      new Promise(f => cdpBrowser.on('disconnected', f)),
-      browserServer.close()
-    ]);
+    await Promise.all([new Promise(f => cdpBrowser.on('disconnected', f)), browserServer.close()]);
 
     expect(fs.existsSync(artifactsDir)).toBe(true);
   } finally {
@@ -264,8 +294,8 @@ test('should write traces to provided artifactsDir on connectOverCDP', async ({ 
   }
 });
 
-test('should connectOverCDP and manage downloads in default context', async ({ browserType, mode, server }, testInfo) => {
-  server.setRoute('/downloadWithFilename', (req, res) => {
+test('should connectOverCDP and manage downloads in default context', async ({ browserType, mode: _mode, server }, testInfo) => {
+  server.setRoute('/downloadWithFilename', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
     res.end(`Hello world`);
@@ -273,7 +303,7 @@ test('should connectOverCDP and manage downloads in default context', async ({ b
 
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
 
   try {
@@ -283,10 +313,7 @@ test('should connectOverCDP and manage downloads in default context', async ({ b
     const page = await browser.contexts()[0].newPage();
     await page.setContent(`<a href="${server.PREFIX}/downloadWithFilename">download</a>`);
 
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.page()).toBe(page);
     expect(download.url()).toBe(`${server.PREFIX}/downloadWithFilename`);
     expect(download.suggestedFilename()).toBe(`file.txt`);
@@ -300,10 +327,10 @@ test('should connectOverCDP and manage downloads in default context', async ({ b
   }
 });
 
-test('should connect to an existing cdp session twice', async ({ browserType, mode, server }, testInfo) => {
+test('should connect to an existing cdp session twice', async ({ browserType, mode: _mode, server }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser1 = await browserType.connectOverCDP({
@@ -337,10 +364,10 @@ test('should connect to an existing cdp session twice', async ({ browserType, mo
   }
 });
 
-test('should connect to existing page with iframe and navigate', async ({ browserType, mode, server }, testInfo) => {
+test('should connect to existing page with iframe and navigate', async ({ browserType, mode: _mode, server }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     {
@@ -358,10 +385,10 @@ test('should connect to existing page with iframe and navigate', async ({ browse
   }
 });
 
-test('should connect to existing service workers', async ({ browserType, mode, server }, testInfo) => {
+test('should connect to existing service workers', async ({ browserType, mode: _mode, server }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser1 = await browserType.connectOverCDP({
@@ -369,10 +396,7 @@ test('should connect to existing service workers', async ({ browserType, mode, s
     });
     const context = cdpBrowser1.contexts()[0];
     const page = await cdpBrowser1.contexts()[0].newPage();
-    const [worker] = await Promise.all([
-      context.waitForEvent('serviceworker'),
-      page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-    ]);
+    const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
     expect(await worker.evaluate(() => self.toString())).toBe('[object ServiceWorkerGlobalScope]');
     await cdpBrowser1.close();
 
@@ -387,18 +411,20 @@ test('should connect to existing service workers', async ({ browserType, mode, s
   }
 });
 
-test('should connect over a ws endpoint', async ({ browserType, server }, testInfo) => {
+test('should connect over a ws endpoint', async ({ browserType, server: _server }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const json = await new Promise<string>((resolve, reject) => {
-      http.get(`http://127.0.0.1:${port}/json/version/`, resp => {
-        let data = '';
-        resp.on('data', chunk => data += chunk);
-        resp.on('end', () => resolve(data));
-      }).on('error', reject);
+      http
+        .get(`http://127.0.0.1:${port}/json/version/`, resp => {
+          let data = '';
+          resp.on('data', chunk => (data += chunk));
+          resp.on('end', () => resolve(data));
+        })
+        .on('error', reject);
     });
     const cdpBrowser = await browserType.connectOverCDP({
       endpointURL: JSON.parse(json).webSocketDebuggerUrl,
@@ -407,7 +433,7 @@ test('should connect over a ws endpoint', async ({ browserType, server }, testIn
     expect(contexts.length).toBe(1);
     await cdpBrowser.close();
 
-    // also connect with the deprecated wsEndpoint option
+    /** also connect with the deprecated wsEndpoint option */
     const cdpBrowser2 = await browserType.connectOverCDP({
       wsEndpoint: JSON.parse(json).webSocketDebuggerUrl,
     });
@@ -419,18 +445,20 @@ test('should connect over a ws endpoint', async ({ browserType, server }, testIn
   }
 });
 
-test('should send extra headers with connect request', async ({ browserType, server }, testInfo) => {
+test('should send extra headers with connect request', async ({ browserType, server }, _testInfo) => {
   {
     const [request] = await Promise.all([
       server.waitForWebSocketConnectionRequest(),
-      browserType.connectOverCDP({
-        wsEndpoint: `ws://localhost:${server.PORT}/ws`,
-        headers: {
-          'User-Agent': 'Playwright',
-          'foo': 'bar',
-        },
-        timeout: 100,
-      }).catch(() => {})
+      browserType
+        .connectOverCDP({
+          wsEndpoint: `ws://localhost:${server.PORT}/ws`,
+          headers: {
+            'User-Agent': 'Playwright',
+            'foo': 'bar',
+          },
+          timeout: 100,
+        })
+        .catch(() => {}),
     ]);
     expect(request.headers['user-agent']).toBe('Playwright');
     expect(request.headers['foo']).toBe('bar');
@@ -438,55 +466,67 @@ test('should send extra headers with connect request', async ({ browserType, ser
   {
     const [request] = await Promise.all([
       server.waitForRequest('/json/version/'),
-      browserType.connectOverCDP({
-        endpointURL: `http://localhost:${server.PORT}`,
-        headers: {
-          'User-Agent': 'Playwright',
-          'foo': 'bar',
-        },
-        timeout: 100,
-      }).catch(() => {})
+      browserType
+        .connectOverCDP({
+          endpointURL: `http://localhost:${server.PORT}`,
+          headers: {
+            'User-Agent': 'Playwright',
+            'foo': 'bar',
+          },
+          timeout: 100,
+        })
+        .catch(() => {}),
     ]);
     expect(request.headers['user-agent']).toBe('Playwright');
     expect(request.headers['foo']).toBe('bar');
   }
 });
 
-test('should keep URL parameters when adding json/version', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/36097'
+test(
+  'should keep URL parameters when adding json/version',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/36097',
+    },
+  },
+  async ({ browserType, server }) => {
+    await Promise.all([
+      server.waitForRequest('/browser/json/version/?foo=bar'),
+      browserType.connectOverCDP(`http://localhost:${server.PORT}/browser/?foo=bar`).catch(() => {}),
+    ]);
   }
-}, async ({ browserType, server }) => {
-  await Promise.all([
-    server.waitForRequest('/browser/json/version/?foo=bar'),
-    browserType.connectOverCDP(`http://localhost:${server.PORT}/browser/?foo=bar`).catch(() => {})
-  ]);
-});
+);
 
-test('should append /json/version with a slash if there isnt one', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/36378'
+test(
+  'should append /json/version with a slash if there isnt one',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/36378',
+    },
+  },
+  async ({ browserType, server }) => {
+    await Promise.all([
+      server.waitForRequest('/browser/json/version/?foo=bar'),
+      browserType.connectOverCDP(`http://localhost:${server.PORT}/browser?foo=bar`).catch(() => {}),
+    ]);
   }
-}, async ({ browserType, server }) => {
-  await Promise.all([
-    server.waitForRequest('/browser/json/version/?foo=bar'),
-    browserType.connectOverCDP(`http://localhost:${server.PORT}/browser?foo=bar`).catch(() => {})
-  ]);
-});
+);
 
-test('should send default User-Agent header with connect request', async ({ browserType, server }, testInfo) => {
+test('should send default User-Agent header with connect request', async ({ browserType, server }, _testInfo) => {
   {
     const [request] = await Promise.all([
       server.waitForWebSocketConnectionRequest(),
-      browserType.connectOverCDP({
-        wsEndpoint: `ws://localhost:${server.PORT}/ws`,
-        headers: {
-          'foo': 'bar',
-        },
-        timeout: 100,
-      }).catch(() => {})
+      browserType
+        .connectOverCDP({
+          wsEndpoint: `ws://localhost:${server.PORT}/ws`,
+          headers: {
+            foo: 'bar',
+          },
+          timeout: 100,
+        })
+        .catch(() => {}),
     ]);
     expect(request.headers['user-agent']).toBe(getUserAgent());
     expect(request.headers['foo']).toBe('bar');
@@ -496,7 +536,7 @@ test('should send default User-Agent header with connect request', async ({ brow
 test('should report all pages in an existing browser', async ({ browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP({
@@ -504,8 +544,9 @@ test('should report all pages in an existing browser', async ({ browserType }, t
     });
     const contexts = cdpBrowser.contexts();
     expect(contexts.length).toBe(1);
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       await contexts[0].newPage();
+    }
     await cdpBrowser.close();
 
     const cdpBrowser2 = await browserType.connectOverCDP({
@@ -520,33 +561,37 @@ test('should report all pages in an existing browser', async ({ browserType }, t
 });
 
 test('should connect via https', async ({ browserType, httpsServer, mode }, testInfo) => {
-  test.skip(mode !== 'default'); // Out of process transport does not allow us to set env vars dynamically.
+  /** Out of process transport does not allow us to set env vars dynamically. */
+  test.skip(mode !== 'default');
 
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   const json = await new Promise<string>((resolve, reject) => {
-    http.get(`http://127.0.0.1:${port}/json/version/`, resp => {
-      let data = '';
-      resp.on('data', chunk => data += chunk);
-      resp.on('end', () => resolve(data));
-    }).on('error', reject);
+    http
+      .get(`http://127.0.0.1:${port}/json/version/`, resp => {
+        let data = '';
+        resp.on('data', chunk => (data += chunk));
+        resp.on('end', () => resolve(data));
+      })
+      .on('error', reject);
   });
-  httpsServer.setRoute('/json/version/', (req, res) => {
+  httpsServer.setRoute('/json/version/', (_req, res) => {
     res.writeHead(200);
     res.end(json);
   });
   const oldValue = process.env['NODE_TLS_REJECT_UNAUTHORIZED'];
-  // https://stackoverflow.com/a/21961005/552185
+  /** https://stackoverflow.com/a/21961005/552185 */
   process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
   suppressCertificateWarning();
   try {
     const cdpBrowser = await browserType.connectOverCDP(`https://localhost:${httpsServer.PORT}/`);
     const contexts = cdpBrowser.contexts();
     expect(contexts.length).toBe(1);
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       await contexts[0].newPage();
+    }
     await cdpBrowser.close();
   } finally {
     process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = oldValue;
@@ -557,7 +602,7 @@ test('should connect via https', async ({ browserType, httpsServer, mode }, test
 test('should return valid browser from context.browser()', async ({ browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP({
@@ -577,32 +622,40 @@ test('should return valid browser from context.browser()', async ({ browserType 
 });
 
 test('should report an expected error when the endpointURL returns a non-expected status code', async ({ browserType, server }) => {
-  server.setRoute('/json/version/', (req, resp) => {
+  server.setRoute('/json/version/', (_req, resp) => {
     resp.statusCode = 404;
-    resp.end(JSON.stringify({
-      webSocketDebuggerUrl: 'dont-use-me',
-    }));
+    resp.end(
+      JSON.stringify({
+        webSocketDebuggerUrl: 'dont-use-me',
+      })
+    );
   });
-  await expect(browserType.connectOverCDP({
-    endpointURL: server.PREFIX,
-  })).rejects.toThrowError(`browserType.connectOverCDP: Unexpected status 404 when connecting to ${server.PREFIX}/json/version/`);
+  await expect(
+    browserType.connectOverCDP({
+      endpointURL: server.PREFIX,
+    })
+  ).rejects.toThrowError(`browserType.connectOverCDP: Unexpected status 404 when connecting to ${server.PREFIX}/json/version/`);
 });
 
 test('should report an expected error when the endpoint URL JSON webSocketDebuggerUrl is undefined', async ({ browserType, server }) => {
-  server.setRoute('/json/version/', (req, resp) => {
-    resp.end(JSON.stringify({
-      webSocketDebuggerUrl: undefined,
-    }));
+  server.setRoute('/json/version/', (_req, resp) => {
+    resp.end(
+      JSON.stringify({
+        webSocketDebuggerUrl: undefined,
+      })
+    );
   });
-  await expect(browserType.connectOverCDP({
-    endpointURL: server.PREFIX,
-  })).rejects.toThrowError('browserType.connectOverCDP: Invalid URL');
+  await expect(
+    browserType.connectOverCDP({
+      endpointURL: server.PREFIX,
+    })
+  ).rejects.toThrowError('browserType.connectOverCDP: Invalid URL');
 });
 
 test('should connect to an existing cdp session when passed as a first argument', async ({ browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
@@ -615,17 +668,17 @@ test('should connect to an existing cdp session when passed as a first argument'
 });
 
 test('should use proxy with connectOverCDP', async ({ browserType, server }, testInfo) => {
-  server.setRoute('/target.html', async (req, res) => {
+  server.setRoute('/target.html', async (_req, res) => {
     res.end('<html><title>Served by the proxy</title></html>');
   });
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
     const context = await cdpBrowser.newContext({
-      proxy: { server: `localhost:${server.PORT}` }
+      proxy: { server: `localhost:${server.PORT}` },
     });
     const page = await context.newPage();
     await page.goto('http://non-existent.com/target.html');
@@ -638,7 +691,8 @@ test('should use proxy with connectOverCDP', async ({ browserType, server }, tes
 
 test('should use env proxy with connectOverCDP discovery request', async ({ browserType, server, proxyServer, mode }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40394' });
-  test.skip(mode !== 'default'); // Out of process transport does not allow us to set env vars dynamically.
+  /** Out of process transport does not allow us to set env vars dynamically. */
+  test.skip(mode !== 'default');
   proxyServer.forwardTo(server.PORT);
 
   const oldValue = process.env.HTTP_PROXY;
@@ -648,16 +702,18 @@ test('should use env proxy with connectOverCDP discovery request', async ({ brow
     expect(error.message).toContain(`Unexpected status 404 when connecting to ${server.PREFIX}/json/version/`);
     expect(proxyServer.requestUrls).toEqual([`${server.PREFIX}/json/version/`]);
   } finally {
-    if (oldValue === undefined)
+    if (oldValue === undefined) {
       delete process.env.HTTP_PROXY;
-    else
+    } else {
       process.env.HTTP_PROXY = oldValue;
+    }
   }
 });
 
 test('should send target Host header when using env HTTP proxy with connectOverCDP', async ({ browserType, server, proxyServer, mode }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40811' });
-  test.skip(mode !== 'default'); // Out of process transport does not allow us to set env vars dynamically.
+  /** Out of process transport does not allow us to set env vars dynamically. */
+  test.skip(mode !== 'default');
   proxyServer.forwardTo(server.PORT);
 
   const oldValue = process.env.HTTP_PROXY;
@@ -667,17 +723,18 @@ test('should send target Host header when using env HTTP proxy with connectOverC
     expect(error.message).toContain(`Unexpected status 404 when connecting to ${server.PREFIX}/json/version/`);
     expect(proxyServer.requestHosts).toEqual([new URL(server.PREFIX).host]);
   } finally {
-    if (oldValue === undefined)
+    if (oldValue === undefined) {
       delete process.env.HTTP_PROXY;
-    else
+    } else {
       process.env.HTTP_PROXY = oldValue;
+    }
   }
 });
 
 test('should be able to connect via localhost', async ({ browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP(`http://localhost:${port}`);
@@ -693,7 +750,7 @@ test('emulate media should not be affected by second connectOverCDP with noDefau
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/24109' });
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     async function isPrint(page) {
@@ -707,10 +764,7 @@ test('emulate media should not be affected by second connectOverCDP with noDefau
     expect(await isPrint(page1)).toBe(true);
     const browser2 = await browserType.connectOverCDP(`http://localhost:${port}`, { noDefaults: true });
     expect(await isPrint(page1)).toBe(true);
-    await Promise.all([
-      browser1.close(),
-      browser2.close()
-    ]);
+    await Promise.all([browser1.close(), browser2.close()]);
   } finally {
     await browserServer.close();
   }
@@ -721,7 +775,7 @@ test('should allow tracing over cdp session', async ({ browserType, trace }, tes
 
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP({
@@ -745,7 +799,7 @@ test('setInputFiles should preserve lastModified timestamp', async ({ browserTyp
 
   const port = 9339 + test.info().workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP({
@@ -760,10 +814,13 @@ test('setInputFiles should preserve lastModified timestamp', async ({ browserTyp
     expect(await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.name))).toEqual(files);
     const timestamps = await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.lastModified));
     const expectedTimestamps = files.map(file => Math.round(fs.statSync(asset(file)).mtimeMs));
-    // On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
-    // rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
-    for (let i = 0; i < timestamps.length; i++)
+    /**
+     * On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
+     * rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
+     */
+    for (let i = 0; i < timestamps.length; i++) {
       expect(Math.abs(timestamps[i] - expectedTimestamps[i]), `expected: ${expectedTimestamps}; actual: ${timestamps}`).toBeLessThanOrEqual(1000);
+    }
     await cdpBrowser.close();
   } finally {
     await browserServer.close();
@@ -773,7 +830,7 @@ test('setInputFiles should preserve lastModified timestamp', async ({ browserTyp
 test('setInputFiles should use local path when isLocal is set', async ({ browserType, toImpl }) => {
   const port = 9339 + test.info().workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser1 = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
@@ -787,8 +844,8 @@ test('setInputFiles should use local path when isLocal is set', async ({ browser
 });
 
 test('should print custom ws close error', async ({ browserType, server }) => {
-  server.onceWebSocketConnection((ws, request) => {
-    ws.on('message', message => {
+  server.onceWebSocketConnection((ws, _request) => {
+    ws.on('message', _message => {
       ws.close(4123, 'Oh my!');
     });
   });
@@ -799,7 +856,7 @@ test('should print custom ws close error', async ({ browserType, server }) => {
 test('should not reuse utility worlds between two clients', async ({ browserType, toImpl }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const browser1 = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
@@ -824,10 +881,10 @@ test('should not reuse utility worlds between two clients', async ({ browserType
   }
 });
 
-test('should get title and URL of existing page', async ({ browserType, mode, server }, testInfo) => {
+test('should get title and URL of existing page', async ({ browserType, mode: _mode, server }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   const browsers = [];
   try {
@@ -839,7 +896,7 @@ test('should get title and URL of existing page', async ({ browserType, mode, se
       const [context] = cdpBrowser.contexts();
       const page = await context.newPage();
       await page.goto(server.EMPTY_PAGE);
-      await page.evaluate(() => document.title = 'my title');
+      await page.evaluate(() => (document.title = 'my title'));
     }
 
     {
@@ -853,62 +910,68 @@ test('should get title and URL of existing page', async ({ browserType, mode, se
       expect(page.url()).toBe(server.EMPTY_PAGE);
       expect(await page.title()).toBe('my title');
     }
-
   } finally {
-    for (const browser of browsers)
+    for (const browser of browsers) {
       await browser.close();
+    }
     await browserServer.close();
   }
 });
 
-test('should skip default overrides with noDefaults', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43715' },
-}, async ({ browserType, mode, server }, testInfo) => {
+test(
+  'should skip default overrides with noDefaults',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43715' },
+  },
+  async ({ browserType, mode: _mode, server }, testInfo) => {
+    test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40158' });
+    const port = 9339 + testInfo.workerIndex;
+    const browserServer = await browserType.launch({
+      args: ['--remote-debugging-port=' + port],
+    });
+    try {
+      const browser = await browserType.connectOverCDP({
+        endpointURL: `http://127.0.0.1:${port}/`,
+        noDefaults: true,
+      });
+      const defaultContext = browser.contexts()[0];
+      const page = await defaultContext.newPage();
+
+      /** Browser.setDownloadBehavior was not sent, so no Playwright download event fires. */
+      server.setRoute('/download', (_req, res) => {
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
+        res.end('Hello world');
+      });
+      await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
+      let sawDownload = false;
+      page.on('download', () => {
+        sawDownload = true;
+      });
+      await page.click('a');
+      await page.waitForTimeout(500);
+      expect(sawDownload).toBe(false);
+
+      await browser.close();
+    } finally {
+      await browserServer.close();
+    }
+  }
+);
+
+test('noDefaults should not affect new contexts', async ({ browserType, mode: _mode, server: _server }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40158' });
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const browser = await browserType.connectOverCDP({
       endpointURL: `http://127.0.0.1:${port}/`,
       noDefaults: true,
     });
-    const defaultContext = browser.contexts()[0];
-    const page = await defaultContext.newPage();
 
-    // Browser.setDownloadBehavior was not sent, so no Playwright download event fires.
-    server.setRoute('/download', (req, res) => {
-      res.setHeader('Content-Type', 'application/octet-stream');
-      res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
-      res.end('Hello world');
-    });
-    await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    let sawDownload = false;
-    page.on('download', () => { sawDownload = true; });
-    await page.click('a');
-    await page.waitForTimeout(500);
-    expect(sawDownload).toBe(false);
-
-    await browser.close();
-  } finally {
-    await browserServer.close();
-  }
-});
-
-test('noDefaults should not affect new contexts', async ({ browserType, mode, server }, testInfo) => {
-  test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40158' });
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
-  });
-  try {
-    const browser = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-      noDefaults: true,
-    });
-
-    // New contexts should still get normal Playwright defaults.
+    /** New contexts should still get normal Playwright defaults. */
     const newContext = await browser.newContext();
     const page = await newContext.newPage();
     const hasFocus = await page.evaluate(() => document.hasFocus());
@@ -926,15 +989,17 @@ test('should connect over CDP using a ConnectionTransport', async ({ browserType
 
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const json = await new Promise<string>((resolve, reject) => {
-      http.get(`http://127.0.0.1:${port}/json/version/`, resp => {
-        let data = '';
-        resp.on('data', chunk => data += chunk);
-        resp.on('end', () => resolve(data));
-      }).on('error', reject);
+      http
+        .get(`http://127.0.0.1:${port}/json/version/`, resp => {
+          let data = '';
+          resp.on('data', chunk => (data += chunk));
+          resp.on('end', () => resolve(data));
+        })
+        .on('error', reject);
     });
     const wsEndpoint = JSON.parse(json).webSocketDebuggerUrl;
     const transport = await WebSocketTransport.connect(undefined, wsEndpoint);
@@ -950,42 +1015,53 @@ test('should connect over CDP using a ConnectionTransport', async ({ browserType
   }
 });
 
-test.fixme('should connect when another client inspects a terminated shared worker', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43638' },
-    { type: 'issue', description: 'https://issues.chromium.org/issues/578393908' },
-  ],
-}, async ({ browserType, server }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browser = await browserType.launch({ args: ['--remote-debugging-port=' + port] });
-  try {
-    // Another client inspects the shared worker.
-    const page = await browser.newPage();
-    const inspector = await browser.newBrowserCDPSession();
-    const workerCreated = new Promise<string>(resolve => inspector.on('Target.targetCreated', event => {
-      if (event.targetInfo.type === 'shared_worker')
-        resolve(event.targetInfo.targetId);
-    }));
-    await inspector.send('Target.setDiscoverTargets', { discover: true });
-    await page.goto(server.PREFIX + '/shared-worker/shared-worker.html');
-    expect(await page.evaluate('window.sharedWorkerResponsePromise')).toBe('echo:hello');
-    const workerTargetId = await workerCreated;
-    await inspector.send('Target.attachToTarget', { targetId: workerTargetId, flatten: true });
+test.fixme(
+  'should connect when another client inspects a terminated shared worker',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43638' },
+      { type: 'issue', description: 'https://issues.chromium.org/issues/578393908' },
+    ],
+  },
+  async ({ browserType, server }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const browser = await browserType.launch({ args: ['--remote-debugging-port=' + port] });
+    try {
+      /** Another client inspects the shared worker. */
+      const page = await browser.newPage();
+      const inspector = await browser.newBrowserCDPSession();
+      const workerCreated = new Promise<string>(resolve =>
+        inspector.on('Target.targetCreated', event => {
+          if (event.targetInfo.type === 'shared_worker') {
+            resolve(event.targetInfo.targetId);
+          }
+        })
+      );
+      await inspector.send('Target.setDiscoverTargets', { discover: true });
+      await page.goto(server.PREFIX + '/shared-worker/shared-worker.html');
+      expect(await page.evaluate('window.sharedWorkerResponsePromise')).toBe('echo:hello');
+      const workerTargetId = await workerCreated;
+      await inspector.send('Target.attachToTarget', { targetId: workerTargetId, flatten: true });
 
-    // The last client of the shared worker goes away, so the worker is terminated.
-    // The inspector stays attached, so the worker target lingers without a browser context.
-    await page.close();
-    await expect.poll(async () => {
-      const { targetInfos } = await inspector.send('Target.getTargets');
-      return targetInfos.some(info => info.targetId === workerTargetId);
-    }).toBe(false);
+      /**
+       * The last client of the shared worker goes away, so the worker is terminated.
+       * The inspector stays attached, so the worker target lingers without a browser context.
+       */
+      await page.close();
+      await expect
+        .poll(async () => {
+          const { targetInfos } = await inspector.send('Target.getTargets');
+          return targetInfos.some(info => info.targetId === workerTargetId);
+        })
+        .toBe(false);
 
-    // A new client auto-attaches to the lingering worker target.
-    const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
-    const page2 = await cdpBrowser.contexts()[0].newPage();
-    expect(await page2.evaluate('1 + 1')).toBe(2);
-    await cdpBrowser.close();
-  } finally {
-    await browser.close();
+      /** A new client auto-attaches to the lingering worker target. */
+      const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
+      const page2 = await cdpBrowser.contexts()[0].newPage();
+      expect(await page2.evaluate('1 + 1')).toBe(2);
+      await cdpBrowser.close();
+    } finally {
+      await browser.close();
+    }
   }
-});
+);

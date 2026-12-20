@@ -24,7 +24,7 @@ import chokidar from 'chokidar';
 import { packageJSON, packageRoot } from './package';
 
 import type { FSWatcher } from 'chokidar';
-// Only client depenencies with backward compatibility guarantees should be imported here.
+/** Only client depenencies with backward compatibility guarantees should be imported here. */
 import type { LaunchOptions } from '../types/types';
 
 const packageVersion = packageJSON.version;
@@ -73,16 +73,19 @@ class ServerRegistry extends EventEmitter {
 
   watch(): () => void {
     this._watcherRefs++;
-    if (!this._watcher)
+    if (!this._watcher) {
       this._startWatcher();
+    }
     let disposed = false;
     return () => {
-      if (disposed)
+      if (disposed) {
         return;
+      }
       disposed = true;
       this._watcherRefs--;
-      if (this._watcherRefs === 0)
+      if (this._watcherRefs === 0) {
         this._stopWatcher();
+      }
     };
   }
 
@@ -93,15 +96,16 @@ class ServerRegistry extends EventEmitter {
   async list(): Promise<Map<string, BrowserDescriptor[]>> {
     const ownWatcher = !this._watcher;
     let dispose: (() => void) | undefined;
-    if (ownWatcher)
+    if (ownWatcher) {
       dispose = this.watch();
+    }
     try {
       await this._ready;
       const statuses = await Promise.all(
-          [...this._descriptors.values()].map(async descriptor => {
-            const canConnect = await canConnectTo(descriptor);
-            return { descriptor, canConnect };
-          }),
+        [...this._descriptors.values()].map(async descriptor => {
+          const canConnect = await canConnectTo(descriptor);
+          return { descriptor, canConnect };
+        })
       );
       const result = new Map<string, BrowserDescriptor[]>();
       for (const { descriptor, canConnect } of statuses) {
@@ -146,15 +150,17 @@ class ServerRegistry extends EventEmitter {
     const filePath = path.join(this._browsersDir(), guid);
     const content = await fs.promises.readFile(filePath, 'utf-8');
     const descriptor: BrowserDescriptor = JSON.parse(content);
-    if (descriptor.browser.userDataDir)
+    if (descriptor.browser.userDataDir) {
       await fs.promises.rm(descriptor.browser.userDataDir, { recursive: true, force: true });
+    }
     await fs.promises.unlink(filePath);
   }
 
   readDescriptor(guid: string): BrowserDescriptor {
     const cached = this._descriptors.get(guid);
-    if (cached)
+    if (cached) {
       return cached;
+    }
     const filePath = path.join(this._browsersDir(), guid);
     const content = fs.readFileSync(filePath, 'utf-8');
     return JSON.parse(content);
@@ -164,8 +170,9 @@ class ServerRegistry extends EventEmitter {
     const entries = await this.list();
     for (const [, browsers] of entries) {
       for (const browser of browsers) {
-        if (browser.title === name)
+        if (browser.title === name) {
           return browser;
+        }
       }
     }
     return null;
@@ -179,8 +186,7 @@ class ServerRegistry extends EventEmitter {
     const dir = this._browsersDir();
     try {
       fs.mkdirSync(dir, { recursive: true });
-    } catch {
-    }
+    } catch {}
     const watcher = chokidar.watch(dir, {
       ignoreInitial: false,
       depth: 0,
@@ -195,8 +201,9 @@ class ServerRegistry extends EventEmitter {
     watcher.on('change', file => this._onAddOrChange(file, 'changed'));
     watcher.on('unlink', file => {
       const guid = path.basename(file);
-      if (this._descriptors.delete(guid))
+      if (this._descriptors.delete(guid)) {
         this.emit('removed', guid);
+      }
     });
   }
 
@@ -222,8 +229,9 @@ class ServerRegistry extends EventEmitter {
 }
 
 async function canConnectTo(descriptor: BrowserDescriptor): Promise<boolean> {
-  if (!descriptor.endpoint)
+  if (!descriptor.endpoint) {
     return false;
+  }
   if (descriptor.endpoint.startsWith('ws://') || descriptor.endpoint.startsWith('wss://')) {
     return await new Promise(resolve => {
       const url = new URL(descriptor.endpoint!);
@@ -244,19 +252,22 @@ async function canConnectTo(descriptor: BrowserDescriptor): Promise<boolean> {
 }
 
 function computeDefaultCacheDirectory(): string {
-  if (process.platform === 'linux')
+  if (process.platform === 'linux') {
     return process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
-  if (process.platform === 'darwin')
+  }
+  if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'Caches');
-  if (process.platform === 'win32')
+  }
+  if (process.platform === 'win32') {
     return process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  }
   throw new Error('Unsupported platform: ' + process.platform);
 }
 
 let _defaultCacheDirectory: string | undefined;
 
 function defaultCacheDirectory(): string {
-  return _defaultCacheDirectory ??= computeDefaultCacheDirectory();
+  return (_defaultCacheDirectory ??= computeDefaultCacheDirectory());
 }
 
 function registryDirectory(): string {

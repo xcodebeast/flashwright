@@ -17,7 +17,7 @@
 
 import { contextTest as it, expect } from '../config/browserTest';
 
-it('should return no cookies in pristine browser context', async ({ context, page, server }) => {
+it('should return no cookies in pristine browser context', async ({ context, page: _page, server: _server }) => {
   expect(await context.cookies()).toEqual([]);
 });
 
@@ -28,22 +28,24 @@ it('should get a cookie @smoke', async ({ context, page, server, defaultSameSite
     return document.cookie;
   });
   expect(documentCookie).toBe('username=John Doe');
-  expect(await context.cookies()).toEqual([{
-    name: 'username',
-    value: 'John Doe',
-    domain: server.HOSTNAME,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: defaultSameSiteCookieValue,
-  }]);
+  expect(await context.cookies()).toEqual([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: server.HOSTNAME,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: defaultSameSiteCookieValue,
+    },
+  ]);
 });
 
 it('should get a non-session cookie', async ({ context, page, server, defaultSameSiteCookieValue }) => {
   await page.goto(server.EMPTY_PAGE);
-  // @see https://en.wikipedia.org/wiki/Year_2038_problem
-  const date = +(new Date('1/1/2038'));
+  /** @see https://en.wikipedia.org/wiki/Year_2038_problem */
+  const date = +new Date('1/1/2038');
   const documentCookie = await page.evaluate(timestamp => {
     const date = new Date(timestamp);
     document.cookie = `username=John Doe;expires=${date.toUTCString()}`;
@@ -57,55 +59,66 @@ it('should get a non-session cookie', async ({ context, page, server, defaultSam
     value: 'John Doe',
     domain: server.HOSTNAME,
     path: '/',
-    // We will check this separately.
+    /** We will check this separately. */
     expires: expect.anything(),
     httpOnly: false,
     secure: false,
     sameSite: defaultSameSiteCookieValue,
   });
-  // Browsers start to cap cookies with 400 days max expires value.
-  // See https://github.com/httpwg/http-extensions/pull/1732
-  // Chromium patch: https://chromium.googlesource.com/chromium/src/+/aaa5d2b55478eac2ee642653dcd77a50ac3faff6
-  // We want to make sure that expires date is at least 400 days in future.
+  /**
+   * Browsers start to cap cookies with 400 days max expires value.
+   * See https://github.com/httpwg/http-extensions/pull/1732
+   * Chromium patch: https://chromium.googlesource.com/chromium/src/+/aaa5d2b55478eac2ee642653dcd77a50ac3faff6
+   * We want to make sure that expires date is at least 400 days in future.
+   */
   const FOUR_HUNDRED_DAYS = 1000 * 60 * 60 * 24 * 400;
-  const FIVE_MINUTES = 1000 * 60 * 5; // relax condition a bit to make sure test is not flaky.
+  /** relax condition a bit to make sure test is not flaky. */
+  const FIVE_MINUTES = 1000 * 60 * 5;
   expect(cookies[0].expires).toBeGreaterThan((Date.now() + FOUR_HUNDRED_DAYS - FIVE_MINUTES) / 1000);
 });
 
-it('should allow adding cookies with >400 days expiration', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37903' }
-}, async ({ context, server }) => {
-  // Browsers start to cap cookies with 400 days max expires value.
-  // See https://github.com/httpwg/http-extensions/pull/1732
-  // Chromium patch: https://chromium.googlesource.com/chromium/src/+/aaa5d2b55478eac2ee642653dcd77a50ac3faff6
-  const expire = Date.now() / 1000 + 401 * 24 * 3600;
-  await context.addCookies([
-    {
-      name: 'username',
-      value: 'John Doe',
-      domain: server.HOSTNAME,
-      path: '/',
-      expires: expire,
-      httpOnly: false,
-      secure: false,
-      sameSite: 'Lax',
-    }
-  ]);
+it(
+  'should allow adding cookies with >400 days expiration',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37903' },
+  },
+  async ({ context, server }) => {
+    /**
+     * Browsers start to cap cookies with 400 days max expires value.
+     * See https://github.com/httpwg/http-extensions/pull/1732
+     * Chromium patch: https://chromium.googlesource.com/chromium/src/+/aaa5d2b55478eac2ee642653dcd77a50ac3faff6
+     */
+    const expire = Date.now() / 1000 + 401 * 24 * 3600;
+    await context.addCookies([
+      {
+        name: 'username',
+        value: 'John Doe',
+        domain: server.HOSTNAME,
+        path: '/',
+        expires: expire,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ]);
 
-  const cookies = await context.cookies();
-  expect(cookies.length).toBe(1);
-  expect(cookies[0]).toEqual(expect.objectContaining({
-    name: 'username',
-    value: 'John Doe',
-    domain: server.HOSTNAME,
-    path: '/'
-  }));
-  expect(cookies[0].expires).toBeGreaterThan(0);
-  expect(cookies[0].expires).toBeLessThanOrEqual(expire);
-});
+    const cookies = await context.cookies();
+    expect(cookies.length).toBe(1);
+    expect(cookies[0]).toEqual(
+      expect.objectContaining({
+        name: 'username',
+        value: 'John Doe',
+        domain: server.HOSTNAME,
+        path: '/',
+      })
+    );
+    expect(cookies[0].expires).toBeGreaterThan(0);
+    expect(cookies[0].expires).toBeLessThanOrEqual(expire);
+  }
+);
 
 it('should properly report httpOnly cookie', async ({ context, page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'name=value;HttpOnly; Path=/');
     res.end();
   });
@@ -118,7 +131,7 @@ it('should properly report httpOnly cookie', async ({ context, page, server }) =
 it('should properly report "Strict" sameSite cookie', async ({ context, page, server, browserName, platform, channel }) => {
   it.fail(browserName === 'webkit' && platform === 'win32' && channel !== 'webkit-wsl');
 
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'name=value;SameSite=Strict');
     res.end();
   });
@@ -131,7 +144,7 @@ it('should properly report "Strict" sameSite cookie', async ({ context, page, se
 it('should properly report "Lax" sameSite cookie', async ({ context, page, server, browserName, platform, channel }) => {
   it.fail(browserName === 'webkit' && platform === 'win32' && channel !== 'webkit-wsl');
 
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'name=value;SameSite=Lax');
     res.end();
   });
@@ -150,102 +163,119 @@ it('should get multiple cookies', async ({ context, page, server, defaultSameSit
   });
   const cookies = new Set(await context.cookies());
   expect(documentCookie).toBe('password=1234; username=John Doe');
-  expect(cookies).toEqual(new Set([
-    {
-      name: 'password',
-      value: '1234',
-      domain: server.HOSTNAME,
-      path: '/',
-      expires: -1,
-      httpOnly: false,
-      secure: false,
-      sameSite: defaultSameSiteCookieValue,
-    },
-    {
-      name: 'username',
-      value: 'John Doe',
-      domain: server.HOSTNAME,
-      path: '/',
-      expires: -1,
-      httpOnly: false,
-      secure: false,
-      sameSite: defaultSameSiteCookieValue,
-    },
-  ]));
+  expect(cookies).toEqual(
+    new Set([
+      {
+        name: 'password',
+        value: '1234',
+        domain: server.HOSTNAME,
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: defaultSameSiteCookieValue,
+      },
+      {
+        name: 'username',
+        value: 'John Doe',
+        domain: server.HOSTNAME,
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: defaultSameSiteCookieValue,
+      },
+    ])
+  );
 });
 
 it('should get cookies from multiple urls', async ({ context, browserName, isWindows, channel }) => {
-  await context.addCookies([{
-    url: 'https://foo.com',
-    name: 'doggo',
-    value: 'woofs',
-    sameSite: 'None',
-  }, {
-    url: 'https://bar.com',
-    name: 'catto',
-    value: 'purrs',
-    sameSite: 'Lax',
-  }, {
-    url: 'https://baz.com',
-    name: 'birdo',
-    value: 'tweets',
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      url: 'https://foo.com',
+      name: 'doggo',
+      value: 'woofs',
+      sameSite: 'None',
+    },
+    {
+      url: 'https://bar.com',
+      name: 'catto',
+      value: 'purrs',
+      sameSite: 'Lax',
+    },
+    {
+      url: 'https://baz.com',
+      name: 'birdo',
+      value: 'tweets',
+      sameSite: 'Lax',
+    },
+  ]);
   const cookies = new Set(await context.cookies(['https://foo.com', 'https://baz.com']));
-  expect(cookies).toEqual(new Set([{
-    name: 'birdo',
-    value: 'tweets',
-    domain: 'baz.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }, {
-    name: 'doggo',
-    value: 'woofs',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: 'None',
-  }]));
+  expect(cookies).toEqual(
+    new Set([
+      {
+        name: 'birdo',
+        value: 'tweets',
+        domain: 'baz.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: true,
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+      },
+      {
+        name: 'doggo',
+        value: 'woofs',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: true,
+        sameSite: 'None',
+      },
+    ])
+  );
 });
 
 it('should work with subdomain cookie', async ({ context, browserName, isWindows, channel }) => {
-  await context.addCookies([{
-    domain: '.foo.com',
-    path: '/',
-    name: 'doggo',
-    value: 'woofs',
-    sameSite: 'Lax',
-    secure: true
-  }]);
-  expect(await context.cookies('https://foo.com')).toEqual([{
-    name: 'doggo',
-    value: 'woofs',
-    domain: '.foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
-  expect(await context.cookies('https://sub.foo.com')).toEqual([{
-    name: 'doggo',
-    value: 'woofs',
-    domain: '.foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      domain: '.foo.com',
+      path: '/',
+      name: 'doggo',
+      value: 'woofs',
+      sameSite: 'Lax',
+      secure: true,
+    },
+  ]);
+  expect(await context.cookies('https://foo.com')).toEqual([
+    {
+      name: 'doggo',
+      value: 'woofs',
+      domain: '.foo.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: true,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
+  expect(await context.cookies('https://sub.foo.com')).toEqual([
+    {
+      name: 'doggo',
+      value: 'woofs',
+      domain: '.foo.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: true,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
 });
 
 it('should return cookies with empty value', async ({ context, page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'name=;Path=/');
     res.end();
   });
@@ -254,121 +284,160 @@ it('should return cookies with empty value', async ({ context, page, server }) =
   expect(cookies).toEqual([
     expect.objectContaining({
       name: 'name',
-      value: ''
-    })
+      value: '',
+    }),
   ]);
 });
 
 it('should return secure cookies based on HTTP(S) protocol', async ({ context, browserName, isWindows, channel }) => {
-  await context.addCookies([{
-    url: 'https://foo.com',
-    name: 'doggo',
-    value: 'woofs',
-    sameSite: 'Lax',
-    secure: true
-  }, {
-    url: 'http://foo.com',
-    name: 'catto',
-    value: 'purrs',
-    sameSite: 'Lax',
-    secure: false
-  }]);
+  await context.addCookies([
+    {
+      url: 'https://foo.com',
+      name: 'doggo',
+      value: 'woofs',
+      sameSite: 'Lax',
+      secure: true,
+    },
+    {
+      url: 'http://foo.com',
+      name: 'catto',
+      value: 'purrs',
+      sameSite: 'Lax',
+      secure: false,
+    },
+  ]);
   const cookies = new Set(await context.cookies('https://foo.com'));
-  expect(cookies).toEqual(new Set([{
-    name: 'catto',
-    value: 'purrs',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }, {
-    name: 'doggo',
-    value: 'woofs',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]));
-  expect(await context.cookies('http://foo.com/')).toEqual([{
-    name: 'catto',
-    value: 'purrs',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
+  expect(cookies).toEqual(
+    new Set([
+      {
+        name: 'catto',
+        value: 'purrs',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+      },
+      {
+        name: 'doggo',
+        value: 'woofs',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: true,
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+      },
+    ])
+  );
+  expect(await context.cookies('http://foo.com/')).toEqual([
+    {
+      name: 'catto',
+      value: 'purrs',
+      domain: 'foo.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
 });
 
 for (const host of ['127.0.0.1', '[::1]']) {
-  it(`should return secure cookies for http ${host}`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43115' } }, async ({ context }) => {
-    await context.addCookies([{ name: 'a', value: 'v', domain: host, path: '/', secure: true }]);
-    expect((await context.cookies(`http://${host}/`)).map(c => c.name)).toEqual(['a']);
-  });
+  it(
+    `should return secure cookies for http ${host}`,
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43115' } },
+    async ({ context }) => {
+      await context.addCookies([{ name: 'a', value: 'v', domain: host, path: '/', secure: true }]);
+      expect((await context.cookies(`http://${host}/`)).map(c => c.name)).toEqual(['a']);
+    }
+  );
 }
 
 it('should add cookies with an expiration', async ({ context }) => {
-  const expires = Math.floor((Date.now() / 1000)) + 3600;
-  await context.addCookies([{
-    url: 'https://foo.com',
-    name: 'doggo',
-    value: 'woofs',
-    sameSite: 'None',
-    expires,
-  }]);
+  const expires = Math.floor(Date.now() / 1000) + 3600;
+  await context.addCookies([
+    {
+      url: 'https://foo.com',
+      name: 'doggo',
+      value: 'woofs',
+      sameSite: 'None',
+      expires,
+    },
+  ]);
   const cookies = await context.cookies(['https://foo.com']);
   expect(cookies.length).toBe(1);
-  expect(cookies).toEqual([{
-    name: 'doggo',
-    value: 'woofs',
-    domain: 'foo.com',
-    path: '/',
-    expires,
-    httpOnly: false,
-    secure: true,
-    sameSite: 'None',
-  }]);
+  expect(cookies).toEqual([
+    {
+      name: 'doggo',
+      value: 'woofs',
+      domain: 'foo.com',
+      path: '/',
+      expires,
+      httpOnly: false,
+      secure: true,
+      sameSite: 'None',
+    },
+  ]);
   {
-    // Rollover to 5-digit year
-    await context.addCookies([{
-      url: 'https://foo.com',
-      name: 'doggo',
-      value: 'woofs',
-      sameSite: 'None',
-      expires: 253402300799, // Fri, 31 Dec 9999 23:59:59 +0000 (UTC)
-    }]);
-    await expect(context.addCookies([{
-      url: 'https://foo.com',
-      name: 'doggo',
-      value: 'woofs',
-      sameSite: 'None',
-      expires: 253402300800, // Sat,  1 Jan 1000 00:00:00 +0000 (UTC)
-    }])).rejects.toThrow(/Cookie should have a valid expires/);
+    /** Rollover to 5-digit year */
+    await context.addCookies([
+      {
+        url: 'https://foo.com',
+        name: 'doggo',
+        value: 'woofs',
+        sameSite: 'None',
+        /** Fri, 31 Dec 9999 23:59:59 +0000 (UTC) */
+        expires: 253402300799,
+      },
+    ]);
+    await expect(
+      context.addCookies([
+        {
+          url: 'https://foo.com',
+          name: 'doggo',
+          value: 'woofs',
+          sameSite: 'None',
+          /** Sat,  1 Jan 1000 00:00:00 +0000 (UTC) */
+          expires: 253402300800,
+        },
+      ])
+    ).rejects.toThrow(/Cookie should have a valid expires/);
   }
 
-  await expect(context.addCookies([{
-    url: 'https://foo.com',
-    name: 'doggo',
-    value: 'woofs',
-    sameSite: 'None',
-    expires: -42,
-  }])).rejects.toThrow(/Cookie should have a valid expires/);
+  await expect(
+    context.addCookies([
+      {
+        url: 'https://foo.com',
+        name: 'doggo',
+        value: 'woofs',
+        sameSite: 'None',
+        expires: -42,
+      },
+    ])
+  ).rejects.toThrow(/Cookie should have a valid expires/);
 });
 
-it('should support requestStorageAccess', async ({ page, server, channel, browserName, isMac, isLinux, isWindows, macVersion }) => {
+it('should support requestStorageAccess', async ({
+  page,
+  server,
+  channel,
+  browserName,
+  isMac: _isMac,
+  isLinux,
+  isWindows,
+  macVersion: _macVersion,
+}) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/17285' });
   it.skip(browserName === 'chromium', 'requestStorageAccess API is not available in Chromium');
 
-  server.setRoute('/set-cookie.html', (req, res) => {
+  server.setRoute('/set-cookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'name=value; Path=/');
     res.end();
   });
-  // Navigate once to the domain as top level.
+  /** Navigate once to the domain as top level. */
   await page.goto(server.CROSS_PROCESS_PREFIX + '/set-cookie.html');
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<iframe src="${server.CROSS_PROCESS_PREFIX + '/empty.html'}"></iframe>`);
@@ -377,49 +446,54 @@ it('should support requestStorageAccess', async ({ page, server, channel, browse
   if (browserName === 'firefox') {
     expect(await frame.evaluate(() => document.hasStorageAccess())).toBeTruthy();
     {
-      const [serverRequest] = await Promise.all([
-        server.waitForRequest('/title.html'),
-        frame.evaluate(() => fetch('/title.html'))
-      ]);
+      const [serverRequest] = await Promise.all([server.waitForRequest('/title.html'), frame.evaluate(() => fetch('/title.html'))]);
       expect(serverRequest.headers.cookie).toBe('name=value');
     }
   } else {
-    if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl'))
+    if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl')) {
       expect(await frame.evaluate(() => document.hasStorageAccess())).toBeTruthy();
-    else
+    } else {
       expect(await frame.evaluate(() => document.hasStorageAccess())).toBeFalsy();
-    {
-      const [serverRequest] = await Promise.all([
-        server.waitForRequest('/title.html'),
-        frame.evaluate(() => fetch('/title.html'))
-      ]);
-      if (isWindows && browserName === 'webkit' && channel !== 'webkit-wsl')
-        expect(serverRequest.headers.cookie).toBe('name=value');
-      else
-        expect(serverRequest.headers.cookie).toBeFalsy();
     }
-    expect(await frame.evaluate(() => document.requestStorageAccess().then(() => true, e => false))).toBeTruthy();
+    {
+      const [serverRequest] = await Promise.all([server.waitForRequest('/title.html'), frame.evaluate(() => fetch('/title.html'))]);
+      if (isWindows && browserName === 'webkit' && channel !== 'webkit-wsl') {
+        expect(serverRequest.headers.cookie).toBe('name=value');
+      } else {
+        expect(serverRequest.headers.cookie).toBeFalsy();
+      }
+    }
+    expect(
+      await frame.evaluate(() =>
+        document.requestStorageAccess().then(
+          () => true,
+          _e => false
+        )
+      )
+    ).toBeTruthy();
     expect(await frame.evaluate(() => document.hasStorageAccess())).toBeTruthy();
     {
-      const [serverRequest] = await Promise.all([
-        server.waitForRequest('/title.html'),
-        frame.evaluate(() => fetch('/title.html'))
-      ]);
-      if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl'))
+      const [serverRequest] = await Promise.all([server.waitForRequest('/title.html'), frame.evaluate(() => fetch('/title.html'))]);
+      if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl')) {
         expect(serverRequest.headers.cookie).toBe(undefined);
-      else
+      } else {
         expect(serverRequest.headers.cookie).toBe('name=value');
+      }
     }
   }
 });
 
-it('should parse cookie with large Max-Age correctly', async ({ server, page, defaultSameSiteCookieValue, browserName, platform }) => {
+it('should parse cookie with large Max-Age correctly', async ({
+  server,
+  page,
+  defaultSameSiteCookieValue,
+  browserName: _browserName,
+  platform: _platform,
+}) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30305' });
 
-  server.setRoute('/foobar', (req, res) => {
-    res.setHeader('set-cookie', [
-      'cookie1=value1; Path=/; Expires=Thu, 08 Sep 2270 15:06:12 GMT; Max-Age=7776000000'
-    ]);
+  server.setRoute('/foobar', (_req, res) => {
+    res.setHeader('set-cookie', ['cookie1=value1; Path=/; Expires=Thu, 08 Sep 2270 15:06:12 GMT; Max-Age=7776000000']);
     res.statusCode = 200;
     res.end();
   });
@@ -439,31 +513,35 @@ it('should parse cookie with large Max-Age correctly', async ({ server, page, de
   ]);
 });
 
-it('iframe should inherit cookies from parent', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35439' } }, async ({ page, isLinux, browserName }) => {
-  await page.route('**/*', async (route, request) => {
-    if (request.url().includes('sub.example.test')) {
-      await route.fulfill({
-        body: `
+it(
+  'iframe should inherit cookies from parent',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35439' } },
+  async ({ page, isLinux: _isLinux, browserName: _browserName }) => {
+    await page.route('**/*', async (route, request) => {
+      if (request.url().includes('sub.example.test')) {
+        await route.fulfill({
+          body: `
             <p id="result"></p>
             <script>document.getElementById('result').textContent = document.cookie || 'no cookies';</script>
         `,
+          contentType: 'text/html',
+        });
+        return;
+      }
+      await route.fulfill({
+        headers: { 'set-cookie': 'testCookie=value; SameSite=Lax; Domain=example.test' },
         contentType: 'text/html',
-      });
-      return;
-    }
-    await route.fulfill({
-      headers: { 'set-cookie': 'testCookie=value; SameSite=Lax; Domain=example.test' },
-      contentType: 'text/html',
-      body: `
+        body: `
           <p id="result"></p>
           <script>document.getElementById('result').textContent = document.cookie || 'no cookies';</script>
           <iframe src="http://sub.example.test"></iframe>
-      `
+      `,
+      });
     });
-  });
 
-  await page.goto('http://example.test');
+    await page.goto('http://example.test');
 
-  await expect(page.locator('body')).toContainText('testCookie=value');
-  await expect(page.frameLocator('iframe').locator('body')).toContainText('testCookie=value');
-});
+    await expect(page.locator('body')).toContainText('testCookie=value');
+    await expect(page.frameLocator('iframe').locator('body')).toContainText('testCookie=value');
+  }
+);

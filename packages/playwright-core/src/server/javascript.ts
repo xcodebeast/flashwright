@@ -30,17 +30,25 @@ interface TaggedAsJSHandle<T> {
 interface TaggedAsElementHandle<T> {
   __elementhandle: T;
 }
-type NoHandles<Arg> = Arg extends TaggedAsJSHandle<any> ? never : (Arg extends object ? { [Key in keyof Arg]: NoHandles<Arg[Key]> } : Arg);
+type NoHandles<Arg> = Arg extends TaggedAsJSHandle<any> ? never : Arg extends object ? { [Key in keyof Arg]: NoHandles<Arg[Key]> } : Arg;
 export type Unboxed<Arg> =
-  Arg extends TaggedAsElementHandle<infer T> ? T :
-    Arg extends TaggedAsJSHandle<infer T> ? T :
-      Arg extends NoHandles<Arg> ? Arg :
-        Arg extends [infer A0] ? [Unboxed<A0>] :
-          Arg extends [infer A0, infer A1] ? [Unboxed<A0>, Unboxed<A1>] :
-            Arg extends [infer A0, infer A1, infer A2] ? [Unboxed<A0>, Unboxed<A1>, Unboxed<A2>] :
-              Arg extends Array<infer T> ? Array<Unboxed<T>> :
-                Arg extends object ? { [Key in keyof Arg]: Unboxed<Arg[Key]> } :
-                  Arg;
+  Arg extends TaggedAsElementHandle<infer T>
+    ? T
+    : Arg extends TaggedAsJSHandle<infer T>
+      ? T
+      : Arg extends NoHandles<Arg>
+        ? Arg
+        : Arg extends [infer A0]
+          ? [Unboxed<A0>]
+          : Arg extends [infer A0, infer A1]
+            ? [Unboxed<A0>, Unboxed<A1>]
+            : Arg extends [infer A0, infer A1, infer A2]
+              ? [Unboxed<A0>, Unboxed<A1>, Unboxed<A2>]
+              : Arg extends Array<infer T>
+                ? Array<Unboxed<T>>
+                : Arg extends object
+                  ? { [Key in keyof Arg]: Unboxed<Arg[Key]> }
+                  : Arg;
 export type Func0<R> = string | (() => R | Promise<R>);
 export type Func1<Arg, R> = string | ((arg: Unboxed<Arg>) => R | Promise<R>);
 export type FuncOn<On, Arg2, R> = string | ((on: On, arg2: Unboxed<Arg2>) => R | Promise<R>);
@@ -98,7 +106,7 @@ export class ExecutionContext extends SdkObject {
     return this.delegate.releaseHandle(handle);
   }
 
-  adoptIfNeeded(handle: JSHandle): Promise<JSHandle> | null {
+  adoptIfNeeded(_handle: JSHandle): Promise<JSHandle> | null {
     return null;
   }
 
@@ -112,11 +120,10 @@ export class ExecutionContext extends SdkObject {
         ${rawUtilityScriptSource.source}
         return new (module.exports.UtilityScript())(globalThis, ${isUnderTest()});
       })();`;
-      this._utilityScriptPromise = this.raceAgainstContextDestroyed(this.delegate.rawEvaluateHandle(this, source))
-          .then(handle => {
-            handle._setPreview('UtilityScript');
-            return handle;
-          });
+      this._utilityScriptPromise = this.raceAgainstContextDestroyed(this.delegate.rawEvaluateHandle(this, source)).then(handle => {
+        handle._setPreview('UtilityScript');
+        return handle;
+      });
     }
     return this._utilityScriptPromise;
   }
@@ -139,8 +146,9 @@ export class JSHandle<T = any> extends SdkObject {
     this._value = value;
     this._objectType = type;
     this._preview = this._objectId ? preview || `JSHandle@${this._objectType}` : String(value);
-    if (this._objectId && (globalThis as any).leakedJSHandles)
+    if (this._objectId && (globalThis as any).leakedJSHandles) {
       (globalThis as any).leakedJSHandles.set(this, new Error('Leaked JSHandle'));
+    }
   }
 
   async evaluateExpression(progress: Progress, expression: string, options: { isFunction?: boolean }, arg: any) {
@@ -164,11 +172,13 @@ export class JSHandle<T = any> extends SdkObject {
   }
 
   async evaluate<R, Arg>(pageFunction: FuncOn<T, Arg, R>, arg?: Arg): Promise<R> {
-    return evaluate(this._context, true /* returnByValue */, pageFunction, this, arg);
+    /** returnByValue = true */
+    return evaluate(this._context, true, pageFunction, this, arg);
   }
 
   async evaluateHandle<R, Arg>(pageFunction: FuncOn<T, Arg, R>, arg?: Arg): Promise<SmartHandle<R>> {
-    return evaluate(this._context, false /* returnByValue */, pageFunction, this, arg);
+    /** returnByValue = false */
+    return evaluate(this._context, false, pageFunction, this, arg);
   }
 
   async internalEvaluateExpression(expression: string, options: { isFunction?: boolean }, arg: any) {
@@ -192,8 +202,9 @@ export class JSHandle<T = any> extends SdkObject {
   }
 
   async internalGetProperties(): Promise<Map<string, JSHandle>> {
-    if (!this._objectId)
+    if (!this._objectId) {
       return new Map();
+    }
     return this._context.getProperties(this);
   }
 
@@ -202,8 +213,9 @@ export class JSHandle<T = any> extends SdkObject {
   }
 
   private async _jsonValue(): Promise<T> {
-    if (!this._objectId)
+    if (!this._objectId) {
       return this._value;
+    }
     const script = `(utilityScript, ...args) => utilityScript.jsonValue(...args)`;
     return this._context._evaluateWithArguments(script, true, [true], [this]);
   }
@@ -213,13 +225,15 @@ export class JSHandle<T = any> extends SdkObject {
   }
 
   dispose() {
-    if (this._disposed)
+    if (this._disposed) {
       return;
+    }
     this._disposed = true;
     if (this._objectId) {
-      this._context._releaseHandle(this).catch(e => {});
-      if ((globalThis as any).leakedJSHandles)
+      this._context._releaseHandle(this).catch(_e => {});
+      if ((globalThis as any).leakedJSHandles) {
         (globalThis as any).leakedJSHandles.delete(this);
+      }
     }
   }
 
@@ -245,8 +259,9 @@ export class JSHandle<T = any> extends SdkObject {
 
   _setPreview(preview: string) {
     this._preview = preview;
-    if (this._previewCallback)
+    if (this._previewCallback) {
       this._previewCallback(preview);
+    }
   }
 }
 
@@ -254,38 +269,49 @@ export async function evaluate(context: ExecutionContext, returnByValue: boolean
   return evaluateExpression(context, String(pageFunction), { returnByValue, isFunction: typeof pageFunction === 'function' }, ...args);
 }
 
-export async function evaluateExpression(context: ExecutionContext, expression: string, options: { returnByValue?: boolean, isFunction?: boolean }, ...args: any[]): Promise<any> {
+export async function evaluateExpression(
+  context: ExecutionContext,
+  expression: string,
+  options: { returnByValue?: boolean; isFunction?: boolean },
+  ...args: any[]
+): Promise<any> {
   expression = normalizeEvaluationExpression(expression, options.isFunction);
-  const handles: (Promise<JSHandle>)[] = [];
+  const handles: Promise<JSHandle>[] = [];
   const toDispose: Promise<JSHandle>[] = [];
   const pushHandle = (handle: Promise<JSHandle>): number => {
     handles.push(handle);
     return handles.length - 1;
   };
 
-  args = args.map(arg => serializeAsCallArgument(arg, handle => {
-    if (handle instanceof JSHandle) {
-      if (!handle._objectId)
-        return { fallThrough: handle._value };
-      if (handle._disposed)
-        throw new JavaScriptErrorInEvaluate('JSHandle is disposed!');
-      const adopted = context.adoptIfNeeded(handle);
-      if (adopted === null)
-        return { h: pushHandle(Promise.resolve(handle)) };
-      toDispose.push(adopted);
-      return { h: pushHandle(adopted) };
-    }
-    return { fallThrough: handle };
-  }));
+  args = args.map(arg =>
+    serializeAsCallArgument(arg, handle => {
+      if (handle instanceof JSHandle) {
+        if (!handle._objectId) {
+          return { fallThrough: handle._value };
+        }
+        if (handle._disposed) {
+          throw new JavaScriptErrorInEvaluate('JSHandle is disposed!');
+        }
+        const adopted = context.adoptIfNeeded(handle);
+        if (adopted === null) {
+          return { h: pushHandle(Promise.resolve(handle)) };
+        }
+        toDispose.push(adopted);
+        return { h: pushHandle(adopted) };
+      }
+      return { fallThrough: handle };
+    })
+  );
 
   const utilityScriptObjects: JSHandle[] = [];
   for (const handle of await Promise.all(handles)) {
-    if (handle._context !== context)
+    if (handle._context !== context) {
       throw new JavaScriptErrorInEvaluate('JSHandles can be evaluated only in the context they were created!');
+    }
     utilityScriptObjects.push(handle);
   }
 
-  // See UtilityScript for arguments.
+  /** See UtilityScript for arguments. */
   const utilityScriptValues = [options.isFunction, options.returnByValue, expression, args.length, ...args];
 
   const script = `(utilityScript, ...args) => utilityScript.evaluate(...args)`;
@@ -297,30 +323,39 @@ export async function evaluateExpression(context: ExecutionContext, expression: 
 }
 
 export function parseUnserializableValue(unserializableValue: string): any {
-  if (unserializableValue === 'NaN')
+  if (unserializableValue === 'NaN') {
     return NaN;
-  if (unserializableValue === 'Infinity')
+  }
+  if (unserializableValue === 'Infinity') {
     return Infinity;
-  if (unserializableValue === '-Infinity')
+  }
+  if (unserializableValue === '-Infinity') {
     return -Infinity;
-  if (unserializableValue === '-0')
+  }
+  if (unserializableValue === '-0') {
     return -0;
+  }
 }
 
-// Flashwright: the same functions are evaluated again and again (Playwright's own on every action, a
-// test's in its loops). Their normal form is remembered instead of compiling them again to find it.
+/**
+ * Flashwright: the same functions are evaluated again and again (Playwright's own on every action, a
+ * test's in its loops). Their normal form is remembered instead of compiling them again to find it.
+ */
 const normalizedFunctions = new Map<string, string>();
 
 export function normalizeEvaluationExpression(expression: string, isFunction: boolean | undefined): string {
-  if (!isFunction)
+  if (!isFunction) {
     return normalizeExpression(expression, isFunction);
+  }
   let normalized = normalizedFunctions.get(expression);
   if (normalized === undefined) {
     normalized = normalizeExpression(expression, isFunction);
-    if (normalizedFunctions.size >= 500)
+    if (normalizedFunctions.size >= 500) {
       normalizedFunctions.clear();
-    if (expression.length <= 10_000)
+    }
+    if (expression.length <= 10_000) {
       normalizedFunctions.set(expression, normalized);
+    }
   }
   return normalized;
 }
@@ -331,41 +366,45 @@ function normalizeExpression(expression: string, isFunction: boolean | undefined
   if (isFunction) {
     try {
       new Function('(' + expression + ')');
-    } catch (e1) {
-      // This means we might have a function shorthand. Try another
-      // time prefixing 'function '.
-      if (expression.startsWith('async '))
+    } catch {
+      /**
+       * This means we might have a function shorthand. Try another
+       * time prefixing 'function '.
+       */
+      if (expression.startsWith('async ')) {
         expression = 'async function ' + expression.substring('async '.length);
-      else
+      } else {
         expression = 'function ' + expression;
+      }
       try {
-        new Function('(' + expression  + ')');
-      } catch (e2) {
-        // We tried hard to serialize, but there's a weird beast here.
+        new Function('(' + expression + ')');
+      } catch {
+        /** We tried hard to serialize, but there's a weird beast here. */
         throw new Error('Passed function is not well-serializable!');
       }
     }
   }
 
-  if (/^(async)?\s*function(\s|\()/.test(expression))
+  if (/^(async)?\s*function(\s|\()/.test(expression)) {
     expression = '(' + expression + ')';
+  }
   return expression;
 }
 
-// Error inside the expression evaluation as opposed to a protocol error.
-export class JavaScriptErrorInEvaluate extends Error {
-}
+/** Error inside the expression evaluation as opposed to a protocol error. */
+export class JavaScriptErrorInEvaluate extends Error {}
 
 export function isJavaScriptErrorInEvaluate(error: Error) {
   return error instanceof JavaScriptErrorInEvaluate;
 }
 
-export function sparseArrayToString(entries: { name: string, value?: any }[]): string {
+export function sparseArrayToString(entries: { name: string; value?: any }[]): string {
   const arrayEntries = [];
   for (const { name, value } of entries) {
     const index = +name;
-    if (isNaN(index) || index < 0)
+    if (isNaN(index) || index < 0) {
       continue;
+    }
     arrayEntries.push({ index, value });
   }
   arrayEntries.sort((a, b) => a.index - b.index);
@@ -373,10 +412,11 @@ export function sparseArrayToString(entries: { name: string, value?: any }[]): s
   const tokens = [];
   for (const { index, value } of arrayEntries) {
     const emptyItems = index - lastIndex - 1;
-    if (emptyItems === 1)
+    if (emptyItems === 1) {
       tokens.push(`empty`);
-    else if (emptyItems > 1)
+    } else if (emptyItems > 1) {
       tokens.push(`empty x ${emptyItems}`);
+    }
     tokens.push(String(value));
     lastIndex = index;
   }
@@ -384,25 +424,46 @@ export function sparseArrayToString(entries: { name: string, value?: any }[]): s
   return '[' + tokens.join(', ') + ']';
 }
 
-// Builtins that are frequently replaced or polyfilled by libraries (Prototype.js, MooTools,
-// core-js, es6-shim, Sentry/Bugsnag, XRegExp, Web Components / Promise polyfills, etc.).
-// Snapshotting the constructor reference protects the injected bundle from those overrides.
+/**
+ * Builtins that are frequently replaced or polyfilled by libraries (Prototype.js, MooTools,
+ * core-js, es6-shim, Sentry/Bugsnag, XRegExp, Web Components / Promise polyfills, etc.).
+ * Snapshotting the constructor reference protects the injected bundle from those overrides.
+ */
 const snapshottedFunctionBuiltins = [
-  // DOM
-  'Node', 'Element', 'NodeFilter', 'HTMLElement', 'Document', 'ShadowRoot',
-  'MutationObserver', 'Event', 'CustomEvent', 'EventTarget',
-  // JS standard
-  'Map', 'Set', 'WeakMap', 'WeakSet', 'Promise', 'Symbol',
-  'Error', 'TypeError', 'RegExp', 'Array', 'Object',
+  /** DOM */
+  'Node',
+  'Element',
+  'NodeFilter',
+  'HTMLElement',
+  'Document',
+  'ShadowRoot',
+  'MutationObserver',
+  'Event',
+  'CustomEvent',
+  'EventTarget',
+  /** JS standard */
+  'Map',
+  'Set',
+  'WeakMap',
+  'WeakSet',
+  'Promise',
+  'Symbol',
+  'Error',
+  'TypeError',
+  'RegExp',
+  'Array',
+  'Object',
 ];
 
-// Non-callable globals (objects) — Prototype.js historically replaced JSON.
+/** Non-callable globals (objects) — Prototype.js historically replaced JSON. */
 const snapshottedObjectBuiltins = ['JSON', 'Math'];
 
-// Timer builtins are routinely overridden by frameworks and fake-timer shims; the
-// snapshot lets injected code schedule real tasks regardless. They are only added
-// to the snapshot object below, not to the main-world `const` block, so they never
-// shadow timers inside the injected bundle.
+/**
+ * Timer builtins are routinely overridden by frameworks and fake-timer shims; the
+ * snapshot lets injected code schedule real tasks regardless. They are only added
+ * to the snapshot object below, not to the main-world `const` block, so they never
+ * shadow timers inside the injected bundle.
+ */
 const snapshottedTimerBuiltins = ['setTimeout'];
 
 export const saveGlobalsSnapshotSource = `window.__pwSnapshotGlobals = {

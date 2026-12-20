@@ -35,13 +35,15 @@ test('seed test runs in first top-level project by default', async ({ startClien
 
   const { client } = await startClient();
 
-  // Call planner_setup_page without specifying a project - should use first top-level project
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  /** Call planner_setup_page without specifying a project - should use first top-level project */
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {},
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
-  // Verify seed.spec.ts was created in the first project's testDir
+  /** Verify seed.spec.ts was created in the first project's testDir */
   expect(fs.existsSync(path.join(baseDir, 'first', 'seed.spec.ts'))).toBe(true);
   expect(fs.existsSync(path.join(baseDir, 'second', 'seed.spec.ts'))).toBe(false);
   expect(fs.existsSync(path.join(baseDir, 'third', 'seed.spec.ts'))).toBe(false);
@@ -56,12 +58,14 @@ test('respects provided seed test', async ({ startClient }) => {
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'a.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'a.test.ts',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 });
 
 test('seed test runs in first top-level project with dependencies', async ({ startClient }) => {
@@ -80,14 +84,18 @@ test('seed test runs in first top-level project with dependencies', async ({ sta
 
   const { client } = await startClient();
 
-  // Call planner_setup_page without specifying a project
-  // Should use the first top-level project (first-top-level, not setup which is a dependency)
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  /**
+   * Call planner_setup_page without specifying a project
+   * Should use the first top-level project (first-top-level, not setup which is a dependency)
+   */
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {},
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
-  // Verify seed.spec.ts was created in the first top-level project's testDir
+  /** Verify seed.spec.ts was created in the first top-level project's testDir */
   expect(fs.existsSync(path.join(baseDir, 'setup', 'seed.spec.ts'))).toBe(false);
   expect(fs.existsSync(path.join(baseDir, 'first', 'seed.spec.ts'))).toBe(true);
   expect(fs.existsSync(path.join(baseDir, 'second', 'seed.spec.ts'))).toBe(false);
@@ -109,15 +117,17 @@ test('generator_setup_page uses first top-level project by default', async ({ st
 
   const { client } = await startClient();
 
-  // Call generator_setup_page without specifying a project - should use first top-level project
-  expect(await client.callTool({
-    name: 'generator_setup_page',
-    arguments: {
-      plan: 'Test plan for verification',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  /** Call generator_setup_page without specifying a project - should use first top-level project */
+  expect(
+    await client.callTool({
+      name: 'generator_setup_page',
+      arguments: {
+        plan: 'Test plan for verification',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
-  // Verify seed.spec.ts was created in the first project's testDir
+  /** Verify seed.spec.ts was created in the first project's testDir */
   expect(fs.existsSync(path.join(baseDir, 'alpha', 'seed.spec.ts'))).toBe(false);
   expect(fs.existsSync(path.join(baseDir, 'beta', 'seed.spec.ts'))).toBe(true);
   expect(fs.existsSync(path.join(baseDir, 'gamma', 'seed.spec.ts'))).toBe(false);

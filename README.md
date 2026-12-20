@@ -144,10 +144,12 @@ Timing-sensitive tests can produce different results between runs in both versio
 
 ## Building from source
 
+Use Bun 1.5.0 and Node 26.
+
 ```bash
-npm ci
-npm run build
-npx playwright install chromium
+bun ci
+bun run build
+bun run playwright install chromium
 ```
 
 - `packages/`, `tests/`, `docs/`, `utils/`: Playwright 1.64.1 with Flashwright's changes.

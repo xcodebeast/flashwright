@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -6,8 +6,10 @@
 loadSubScript('chrome://juggler/content/content/Runtime.js');
 loadSubScript('chrome://juggler/content/SimpleChannel.js');
 
-// SimpleChannel in worker is never replaced: its lifetime matches the lifetime
-// of the worker itself, so anything would work as a unique identifier.
+/**
+ * SimpleChannel in worker is never replaced: its lifetime matches the lifetime
+ * of the worker itself, so anything would work as a unique identifier.
+ */
 const channel = new SimpleChannel('worker::content', 'unique_identifier');
 const eventListener = event => channel._onMessage(JSON.parse(event.data));
 this.addEventListener('message', eventListener);
@@ -16,23 +18,30 @@ channel.setTransport({
   dispose: () => this.removeEventListener('message', eventListener),
 });
 
-const runtime = new Runtime(true /* isWorker */);
+/** isWorker = true */
+const runtime = new Runtime(true);
 
 (() => {
-  // Create execution context in the runtime only when the script
-  // source was actually evaluated in it.
+  /**
+   * Create execution context in the runtime only when the script
+   * source was actually evaluated in it.
+   */
   const dbg = new Debugger(global);
-  // A debuggee global with these flags unset is pinned to the debuggable wasm/asm.js
-  // baseline tier, with the optimizing compiler disabled entirely.
+  /**
+   * A debuggee global with these flags unset is pinned to the debuggable wasm/asm.js
+   * baseline tier, with the optimizing compiler disabled entirely.
+   */
   dbg.allowUnobservedWasm = true;
   dbg.allowUnobservedAsmJS = true;
   if (dbg.findScripts({global}).length) {
-    runtime.createExecutionContext(null /* domWindow */, global, {});
+    /** domWindow = null */
+    runtime.createExecutionContext(null, global, {});
   } else {
     dbg.onNewScript = function(s) {
       dbg.onNewScript = undefined;
       dbg.removeAllDebuggees();
-      runtime.createExecutionContext(null /* domWindow */, global, {});
+      /** domWindow = null */
+      runtime.createExecutionContext(null, global, {});
     };
   }
 })();

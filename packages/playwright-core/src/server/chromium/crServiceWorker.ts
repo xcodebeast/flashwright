@@ -35,19 +35,22 @@ export class CRServiceWorker extends Worker {
     super(browserContext, url);
     this._session = session;
     this.browserContext = browserContext;
-    if (!process.env.PLAYWRIGHT_DISABLE_SERVICE_WORKER_NETWORK)
+    if (!process.env.PLAYWRIGHT_DISABLE_SERVICE_WORKER_NETWORK) {
       this._networkManager = new CRNetworkManager(null, this);
+    }
 
     session.on('Inspector.targetCrashed', () => this.destroyExecutionContext('Service worker restarted'));
 
     session.on('Runtime.executionContextCreated', (event: Protocol.Runtime.executionContextCreatedPayload) => {
       this.createExecutionContext(new CRExecutionContext(session, event.context));
-      if (this.browserContext._browser.majorVersion() < 143)
+      if (this.browserContext._browser.majorVersion() < 143) {
         this.workerScriptLoaded();
+      }
     });
 
-    if (this.browserContext._browser.majorVersion() >= 143)
+    if (this.browserContext._browser.majorVersion() >= 143) {
       session.on('Inspector.workerScriptLoaded', () => this.workerScriptLoaded());
+    }
 
     if (this._networkManager && this._isNetworkInspectionEnabled()) {
       this.updateRequestInterception();
@@ -55,21 +58,23 @@ export class CRServiceWorker extends Worker {
       this.updateHttpCredentials();
       this.updateOffline();
       this.updateUserAgent();
-      this._networkManager.addSession(session, undefined, true /* isMain */).catch(() => {});
+      /** isMain = true */
+      this._networkManager.addSession(session, undefined, true).catch(() => {});
     }
 
     session.on('Runtime.consoleAPICalled', event => {
-      if (!this.existingExecutionContext || process.env.PLAYWRIGHT_DISABLE_SERVICE_WORKER_CONSOLE)
+      if (!this.existingExecutionContext || process.env.PLAYWRIGHT_DISABLE_SERVICE_WORKER_CONSOLE) {
         return;
+      }
       const args = event.args.map(o => createHandle(this.existingExecutionContext!, o));
       const message = new ConsoleMessage(null, this, event.type, undefined, args, stackTraceToLocation(event.stackTrace), event.timestamp);
       this.browserContext.emit(BrowserContext.Events.Console, message);
     });
 
-    session.send('Runtime.enable', {}).catch(e => {});
-    session.send('Runtime.runIfWaitingForDebugger').catch(e => {});
+    session.send('Runtime.enable', {}).catch(_e => {});
+    session.send('Runtime.runIfWaitingForDebugger').catch(_e => {});
     session.on('Inspector.targetReloadedAfterCrash', () => {
-      // Resume service worker after restart.
+      /** Resume service worker after restart. */
       session._sendMayFail('Runtime.runIfWaitingForDebugger', {});
     });
   }
@@ -81,35 +86,41 @@ export class CRServiceWorker extends Worker {
   }
 
   async updateOffline(): Promise<void> {
-    if (!this._isNetworkInspectionEnabled())
+    if (!this._isNetworkInspectionEnabled()) {
       return;
+    }
     await this._networkManager?.setOffline(!!this.browserContext._options.offline).catch(() => {});
   }
 
   async updateHttpCredentials(): Promise<void> {
-    if (!this._isNetworkInspectionEnabled())
+    if (!this._isNetworkInspectionEnabled()) {
       return;
+    }
     await this._networkManager?.authenticate(this.browserContext._options.httpCredentials, this.browserContext.proxyCredentials()).catch(() => {});
   }
 
   async updateExtraHTTPHeaders(): Promise<void> {
-    if (!this._isNetworkInspectionEnabled())
+    if (!this._isNetworkInspectionEnabled()) {
       return;
+    }
     await this._networkManager?.setExtraHTTPHeaders(this.browserContext._options.extraHTTPHeaders || []).catch(() => {});
   }
 
   async updateUserAgent(): Promise<void> {
     const options = this.browserContext._options;
-    await this._session.send('Emulation.setUserAgentOverride', {
-      userAgent: options.userAgent || '',
-      acceptLanguage: options.locale,
-      userAgentMetadata: calculateUserAgentMetadata(options),
-    }).catch(() => {});
+    await this._session
+      .send('Emulation.setUserAgentOverride', {
+        userAgent: options.userAgent || '',
+        acceptLanguage: options.locale,
+        userAgentMetadata: calculateUserAgentMetadata(options),
+      })
+      .catch(() => {});
   }
 
   async updateRequestInterception(): Promise<void> {
-    if (!this._isNetworkInspectionEnabled())
+    if (!this._isNetworkInspectionEnabled()) {
       return;
+    }
     await this._networkManager?.setRequestInterception(this.needsRequestInterception()).catch(() => {});
   }
 
@@ -131,8 +142,9 @@ export class CRServiceWorker extends Worker {
 
   requestStarted(request: network.Request, route?: network.RouteDelegate) {
     this.browserContext.emit(BrowserContext.Events.Request, request);
-    if (route)
+    if (route) {
       new network.Route(request, route).handle(this.browserContext.requestInterceptors);
+    }
   }
 
   private _isNetworkInspectionEnabled(): boolean {

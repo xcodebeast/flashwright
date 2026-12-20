@@ -23,7 +23,7 @@ import { MultiMap } from '@isomorphic/multimap';
 
 import { config as commonConfig, FullConfigInternal } from '../common';
 import type * as BabelBundle from '../transform/babelBundle';
-// Flashwright: Babel loads on first use; most runs never need it here.
+/** Flashwright: Babel loads on first use; most runs never need it here. */
 const babel = new Proxy({}, { get: (_, name) => (require('../transform/babelBundle') as any)[name] }) as typeof BabelBundle;
 
 import type { InternalReporter } from '../reporters/internalReporter';
@@ -37,7 +37,7 @@ type Location = {
 };
 
 type Replacement = {
-  // Points to the call expression.
+  /** Points to the call expression. */
   location: Location;
   code: string;
 };
@@ -52,14 +52,21 @@ export function clearSuggestedRebaselines() {
   suggestedRebaselines.clear();
 }
 
-export async function applySuggestedRebaselines(config: FullConfigInternal, reporter: InternalReporter, filteredProjects: commonConfig.FullProjectInternal[]) {
-  if (config.config.updateSnapshots === 'none')
+export async function applySuggestedRebaselines(
+  config: FullConfigInternal,
+  reporter: InternalReporter,
+  filteredProjects: commonConfig.FullProjectInternal[]
+) {
+  if (config.config.updateSnapshots === 'none') {
     return;
-  if (!suggestedRebaselines.size)
+  }
+  if (!suggestedRebaselines.size) {
     return;
+  }
   const [project] = filteredProjects;
-  if (!project)
+  if (!project) {
     return;
+  }
 
   const patches: string[] = [];
   const files: string[] = [];
@@ -72,44 +79,55 @@ export async function applySuggestedRebaselines(config: FullConfigInternal, repo
     const lines = source.split('\n');
     const replacements = suggestedRebaselines.get(fileName);
     const fileNode = babel.babelParse(source, fileName, true);
-    const ranges: { start: number, end: number, oldText: string, newText: string }[] = [];
+    const ranges: { start: number; end: number; oldText: string; newText: string }[] = [];
 
     babel.traverse(fileNode, {
       CallExpression: path => {
         const node = path.node;
-        if (node.arguments.length < 1)
+        if (node.arguments.length < 1) {
           return;
-        if (!t.isMemberExpression(node.callee))
+        }
+        if (!t.isMemberExpression(node.callee)) {
           return;
+        }
         const argument = node.arguments[0];
-        if (!t.isStringLiteral(argument) && !t.isTemplateLiteral(argument))
+        if (!t.isStringLiteral(argument) && !t.isTemplateLiteral(argument)) {
           return;
+        }
         const prop = node.callee.property;
-        if (!prop.loc || !argument.start || !argument.end)
+        if (!prop.loc || !argument.start || !argument.end) {
           return;
-        // Replacements are anchored by the location of the call expression.
-        // However, replacement text is meant to only replace the first argument.
+        }
+        /**
+         * Replacements are anchored by the location of the call expression.
+         * However, replacement text is meant to only replace the first argument.
+         */
         for (const replacement of replacements) {
-          // In Babel, rows are 1-based, columns are 0-based.
-          if (prop.loc.start.line !== replacement.location.line)
+          /** In Babel, rows are 1-based, columns are 0-based. */
+          if (prop.loc.start.line !== replacement.location.line) {
             continue;
-          if (prop.loc.start.column + 1 !== replacement.location.column)
+          }
+          if (prop.loc.start.column + 1 !== replacement.location.column) {
             continue;
+          }
           const indent = lines[prop.loc.start.line - 1].match(/^\s*/)![0];
           const newText = replacement.code.replace(/\{indent\}/g, indent);
           ranges.push({ start: argument.start, end: argument.end, oldText: source.substring(argument.start, argument.end), newText });
-          // We can have multiple, hopefully equal, replacements for the same location,
-          // for example when a single test runs multiple times because of projects or retries.
-          // Do not apply multiple replacements for the same assertion.
+          /**
+           * We can have multiple, hopefully equal, replacements for the same location,
+           * for example when a single test runs multiple times because of projects or retries.
+           * Do not apply multiple replacements for the same assertion.
+           */
           break;
         }
-      }
+      },
     });
 
     ranges.sort((a, b) => b.start - a.start);
     let result = source;
-    for (const range of ranges)
+    for (const range of ranges) {
       result = result.substring(0, range.start) + range.newText + result.substring(range.end);
+    }
 
     const relativeName = path.relative(process.cwd(), fileName);
     files.push(relativeName);
@@ -137,18 +155,14 @@ export async function applySuggestedRebaselines(config: FullConfigInternal, repo
 function createPatch(fileName: string, before: string, after: string) {
   const file = fileName.replace(/\\/g, '/');
   const text = diff.createPatch(file, before, after, undefined, undefined, { context: 3 });
-  return [
-    'diff --git a/' + file + ' b/' + file,
-    '--- a/' + file,
-    '+++ b/' + file,
-    ...text.split('\n').slice(4)
-  ].join('\n');
+  return ['diff --git a/' + file + ' b/' + file, '--- a/' + file, '+++ b/' + file, ...text.split('\n').slice(4)].join('\n');
 }
 
 function findGitRoot(dir: string, cache: Map<string, string | null>): string | null {
   const result = cache.get(dir);
-  if (result !== undefined)
+  if (result !== undefined) {
     return result;
+  }
 
   const gitPath = path.join(dir, '.git');
   if (fs.existsSync(gitPath) && fs.lstatSync(gitPath).isDirectory()) {
@@ -199,7 +213,8 @@ function applyPatchWithConflictMarkers(oldText: string, newText: string) {
     }
   });
 
-  if (conflict)
+  if (conflict) {
     result += '>>>>>>> SNAPSHOT\n';
+  }
   return result;
 }

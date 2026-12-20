@@ -17,7 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 
-// Also pinned via the "key" field in packages/extension/manifest.json.
+/** Also pinned via the "key" field in packages/extension/manifest.json. */
 export const playwrightExtensionId = 'mmlmfjhmonkocbjadbfplnigmagldckm';
 
 export const playwrightExtensionInstallUrl = `https://chromewebstore.google.com/detail/playwright-extension/${playwrightExtensionId}`;
@@ -25,12 +25,11 @@ export const playwrightExtensionInstallUrl = `https://chromewebstore.google.com/
 export async function findPlaywrightExtensionProfile(userDataDir: string): Promise<string | undefined> {
   const profiles = await listProfileDirectories(userDataDir);
   const lastUsed = await readLastUsedProfile(userDataDir);
-  const ordered = lastUsed && profiles.includes(lastUsed)
-    ? [lastUsed, ...profiles.filter(profile => profile !== lastUsed)]
-    : profiles;
+  const ordered = lastUsed && profiles.includes(lastUsed) ? [lastUsed, ...profiles.filter(profile => profile !== lastUsed)] : profiles;
   for (const profile of ordered) {
-    if (await isExtensionInstalledInProfile(path.join(userDataDir, profile)))
+    if (await isExtensionInstalledInProfile(path.join(userDataDir, profile))) {
       return profile;
+    }
   }
   return undefined;
 }
@@ -62,18 +61,22 @@ async function readLastUsedProfile(userDataDir: string): Promise<string | undefi
 }
 
 export async function isPlaywrightExtensionInstalled(userDataDir: string): Promise<boolean> {
-  return await findPlaywrightExtensionProfile(userDataDir) !== undefined;
+  return (await findPlaywrightExtensionProfile(userDataDir)) !== undefined;
 }
 
 export async function isExtensionInstalledInProfile(profileDir: string): Promise<boolean> {
-  // Web store installs unpack into <profile>/Extensions/<id>; `--load-extension` only
-  // leaves a settings record in the preferences.
-  if (await pathExists(path.join(profileDir, 'Extensions', playwrightExtensionId)))
+  /**
+   * Web store installs unpack into <profile>/Extensions/<id>; `--load-extension` only
+   * leaves a settings record in the preferences.
+   */
+  if (await pathExists(path.join(profileDir, 'Extensions', playwrightExtensionId))) {
     return true;
-  // `extensions.settings` lives in Preferences or Secure Preferences depending on the platform.
+  }
+  /** `extensions.settings` lives in Preferences or Secure Preferences depending on the platform. */
   for (const fileName of ['Preferences', 'Secure Preferences']) {
-    if (await hasExtensionSettingsRecord(path.join(profileDir, fileName)))
+    if (await hasExtensionSettingsRecord(path.join(profileDir, fileName))) {
       return true;
+    }
   }
   return false;
 }
@@ -85,7 +88,7 @@ async function hasExtensionSettingsRecord(prefsPath: string): Promise<boolean> {
   } catch {
     return false;
   }
-  // Uninstalling leaves an orphaned empty settings record behind, so require a populated one.
+  /** Uninstalling leaves an orphaned empty settings record behind, so require a populated one. */
   const record = prefs?.extensions?.settings?.[playwrightExtensionId];
   return !!record && typeof record === 'object' && Object.keys(record).length > 0;
 }

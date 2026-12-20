@@ -26,14 +26,20 @@ import type { ServerFixtures, ServerWorkerOptions } from '../config/serverFixtur
 import { expect as baseExpect } from '@playwright/test';
 export { rafraf } from '../config/utils';
 
-let impl: TestType<PageTestFixtures & ServerFixtures & TestModeTestFixtures, PageWorkerFixtures & PlatformWorkerFixtures & TestModeWorkerFixtures & TestModeWorkerOptions & ServerWorkerOptions> = browserTest;
+let impl: TestType<
+  PageTestFixtures & ServerFixtures & TestModeTestFixtures,
+  PageWorkerFixtures & PlatformWorkerFixtures & TestModeWorkerFixtures & TestModeWorkerOptions & ServerWorkerOptions
+> = browserTest;
 
-if (process.env.PWPAGE_IMPL === 'android')
+if (process.env.PWPAGE_IMPL === 'android') {
   impl = androidTest;
-if (process.env.PWPAGE_IMPL === 'electron')
+}
+if (process.env.PWPAGE_IMPL === 'electron') {
   impl = electronTest;
-if (process.env.PWPAGE_IMPL === 'webkit-webview')
+}
+if (process.env.PWPAGE_IMPL === 'webkit-webview') {
   impl = webviewTest;
+}
 
 export const test = impl;
 
@@ -43,10 +49,11 @@ export const expect = baseExpect.extend({
     const maxPrefixLength = Math.min(...trimmed.map(line => line.match(/^\s*/)[0].length));
     const trimmedExpected = trimmed.map(line => line.substring(maxPrefixLength)).join('\n');
     try {
-      if (this.isNot)
+      if (this.isNot) {
         expect(received).not.toContain(trimmedExpected);
-      else
+      } else {
         expect(received).toContain(trimmedExpected);
+      }
       return {
         pass: !this.isNot,
         message: () => '',
@@ -57,5 +64,5 @@ export const expect = baseExpect.extend({
         message: () => e.message,
       };
     }
-  }
+  },
 });

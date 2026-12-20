@@ -20,16 +20,18 @@ export async function buildAnnotatedImage(
   img: HTMLImageElement,
   viewportWidth: number,
   viewportHeight: number,
-  annotations: RectAnnotation[],
+  annotations: RectAnnotation[]
 ): Promise<Blob | null> {
-  if (!img.naturalWidth || !img.naturalHeight || !viewportWidth || !viewportHeight)
+  if (!img.naturalWidth || !img.naturalHeight || !viewportWidth || !viewportHeight) {
     return null;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d');
-  if (!ctx)
+  if (!ctx) {
     return null;
+  }
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   const sx = canvas.width / viewportWidth;
   const sy = canvas.height / viewportHeight;
@@ -70,14 +72,22 @@ export async function saveAnnotationAsDownload(blob: Blob, suggestedName?: strin
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const name = suggestedName ?? `annotations-${stamp}.png`;
   const ext = (name.match(/\.[^./\\]+$/)?.[0] ?? '.bin').toLowerCase();
-  const mime = blob.type || ({
-    '.png': 'image/png',
-    '.zip': 'application/zip',
-  } as Record<string, string>)[ext] || 'application/octet-stream';
-  const description = ({
-    '.png': 'PNG image',
-    '.zip': 'Zip archive',
-  } as Record<string, string>)[ext] || 'File';
+  const mime =
+    blob.type ||
+    (
+      {
+        '.png': 'image/png',
+        '.zip': 'application/zip',
+      } as Record<string, string>
+    )[ext] ||
+    'application/octet-stream';
+  const description =
+    (
+      {
+        '.png': 'PNG image',
+        '.zip': 'Zip archive',
+      } as Record<string, string>
+    )[ext] || 'File';
   const picker = (window as any).showSaveFilePicker as undefined | ((opts: any) => Promise<any>);
   if (picker) {
     try {
@@ -90,8 +100,9 @@ export async function saveAnnotationAsDownload(blob: Blob, suggestedName?: strin
       await writable.write(blob);
       await writable.close();
     } catch (e: any) {
-      if (e?.name === 'AbortError')
+      if (e?.name === 'AbortError') {
         return false;
+      }
       throw e;
     }
     return true;

@@ -41,8 +41,9 @@ export function renderCode(items: CodeItem[], language: CodegenLanguage): string
       continue;
     }
     const text = generator.generateAction(item, options);
-    if (text)
+    if (text) {
       lines.push(...dedent(text).split('\n'));
+    }
   }
   return lines;
 }
@@ -57,21 +58,28 @@ export function codeframeForLanguage(language: CodegenLanguage): 'js' | 'python'
 
 export function secretCode(language: CodegenLanguage, secretName: string): string {
   switch (language) {
-    case 'typescript': return `process.env['${secretName}']`;
-    case 'python': return `os.environ["${secretName}"]`;
-    case 'java': return `System.getenv("${secretName}")`;
-    case 'csharp': return `Environment.GetEnvironmentVariable("${secretName}")`;
-    default: return `"SECRET_${secretName}"`;
+    case 'typescript':
+      return `process.env['${secretName}']`;
+    case 'python':
+      return `os.environ["${secretName}"]`;
+    case 'java':
+      return `System.getenv("${secretName}")`;
+    case 'csharp':
+      return `Environment.GetEnvironmentVariable("${secretName}")`;
+    default:
+      return `"SECRET_${secretName}"`;
   }
 }
 
 export function substituteSecrets(lines: string[], language: CodegenLanguage, secretNames: string[]): string[] {
-  if (!secretNames.length)
+  if (!secretNames.length) {
     return lines;
+  }
   return lines.map(line => {
     for (const name of secretNames) {
-      for (const quote of [`'`, `"`])
+      for (const quote of [`'`, `"`]) {
         line = line.replaceAll(`${quote}SECRET_${name}${quote}`, secretCode(language, name));
+      }
     }
     return line;
   });
@@ -79,10 +87,17 @@ export function substituteSecrets(lines: string[], language: CodegenLanguage, se
 
 function createGenerator(language: CodegenLanguage): LanguageGenerator {
   switch (language) {
-    case 'typescript': return new JavaScriptLanguageGenerator(/* isTest */ true);
-    case 'python': return new PythonLanguageGenerator(/* isAsync */ false, /* isPyTest */ false);
-    case 'java': return new JavaLanguageGenerator('library');
-    case 'csharp': return new CSharpLanguageGenerator('library');
+    case 'typescript':
+      /** isTest */
+      return new JavaScriptLanguageGenerator(true);
+    case 'python':
+      /** isAsync */
+      /** isPyTest */
+      return new PythonLanguageGenerator(false, false);
+    case 'java':
+      return new JavaLanguageGenerator('library');
+    case 'csharp':
+      return new CSharpLanguageGenerator('library');
   }
 }
 

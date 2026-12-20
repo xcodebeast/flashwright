@@ -18,143 +18,178 @@ import fs from 'fs';
 
 import { test, expect, parseResponse, consoleEntries } from './fixtures';
 
-test('browser_run_code_unsafe', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1803' },
-}, async ({ client, server }) => {
-  server.setContent('/', `
+test(
+  'browser_run_code_unsafe',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1803' },
+  },
+  async ({ client, server }) => {
+    server.setContent(
+      '/',
+      `
     <button onclick="console.log('Submit')">Submit</button>
-  `, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
+  `,
+      'text/html'
+    );
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    });
 
-  const code = 'async (page) => await page.getByRole("button", { name: "Submit" }).click()';
-  const response = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code,
-    },
-  }));
-  const content = await consoleEntries(response);
-  expect(content).toContain('[LOG] Submit');
+    const code = 'async (page) => await page.getByRole("button", { name: "Submit" }).click()';
+    const response = parseResponse(
+      await client.callTool({
+        name: 'browser_run_code_unsafe',
+        arguments: {
+          code,
+        },
+      })
+    );
+    const content = await consoleEntries(response);
+    expect(content).toContain('[LOG] Submit');
 
-  await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code: `(page) => {
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: {
+        code: `(page) => {
         page.once('requestfinished', () => { throw new TypeError('page listener failed'); });
         page.context().once('requestfinished', () => { throw new Error('context listener failed'); });
         page.once('requestfinished', async () => { throw new TypeError('async page listener failed'); });
         page.context().once('requestfinished', async () => { throw new Error('async context listener failed'); });
       }`,
-    },
-  });
+      },
+    });
 
-  const listenerResponse = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code: `async (page) => {
+    const listenerResponse = parseResponse(
+      await client.callTool({
+        name: 'browser_run_code_unsafe',
+        arguments: {
+          code: `async (page) => {
         await Promise.all([
           page.waitForEvent('requestfinished'),
           page.evaluate(() => fetch('/empty.html').then(response => response.text())),
         ]);
       }`,
-    },
-  }));
-  const listenerErrors = await consoleEntries(listenerResponse);
-  expect(listenerErrors).toContain('TypeError: page listener failed');
-  expect(listenerErrors).toContain('Error: context listener failed');
-  expect(listenerErrors).toContain('TypeError: async page listener failed');
-  expect(listenerErrors).toContain('Error: async context listener failed');
+        },
+      })
+    );
+    const listenerErrors = await consoleEntries(listenerResponse);
+    expect(listenerErrors).toContain('TypeError: page listener failed');
+    expect(listenerErrors).toContain('Error: context listener failed');
+    expect(listenerErrors).toContain('TypeError: async page listener failed');
+    expect(listenerErrors).toContain('Error: async context listener failed');
 
-  expect(await client.callTool({ name: 'browser_console_messages', arguments: { level: 'error' } })).toHaveResponse({
-    result: expect.stringContaining('Total messages: 5 (Errors: 4, Warnings: 0)'),
-  });
-  const consoleResponse = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
-  expect(consoleResponse.result).toContain('TypeError: page listener failed');
-  expect(consoleResponse.result).toContain('Error: context listener failed');
-  expect(consoleResponse.result).toContain('TypeError: async page listener failed');
-  expect(consoleResponse.result).toContain('Error: async context listener failed');
+    expect(await client.callTool({ name: 'browser_console_messages', arguments: { level: 'error' } })).toHaveResponse({
+      result: expect.stringContaining('Total messages: 5 (Errors: 4, Warnings: 0)'),
+    });
+    const consoleResponse = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
+    expect(consoleResponse.result).toContain('TypeError: page listener failed');
+    expect(consoleResponse.result).toContain('Error: context listener failed');
+    expect(consoleResponse.result).toContain('TypeError: async page listener failed');
+    expect(consoleResponse.result).toContain('Error: async context listener failed');
 
-  server.setContent('/next', '<!DOCTYPE html><title>Next</title>', 'text/html');
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/next' } });
-  const afterNavigation = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
-  expect(afterNavigation.result).toContain('Total messages: 4 (Errors: 4, Warnings: 0)');
-  expect(afterNavigation.result).toContain('TypeError: page listener failed');
-  expect(afterNavigation.result).toContain('Error: context listener failed');
-  expect(afterNavigation.result).toContain('TypeError: async page listener failed');
-  expect(afterNavigation.result).toContain('Error: async context listener failed');
-  expect(await client.callTool({ name: 'browser_console_messages', arguments: { all: true } })).toHaveResponse({
-    result: expect.stringContaining('Returning 5 messages for level "info"'),
-  });
-});
+    server.setContent('/next', '<!DOCTYPE html><title>Next</title>', 'text/html');
+    await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/next' } });
+    const afterNavigation = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
+    expect(afterNavigation.result).toContain('Total messages: 4 (Errors: 4, Warnings: 0)');
+    expect(afterNavigation.result).toContain('TypeError: page listener failed');
+    expect(afterNavigation.result).toContain('Error: context listener failed');
+    expect(afterNavigation.result).toContain('TypeError: async page listener failed');
+    expect(afterNavigation.result).toContain('Error: async context listener failed');
+    expect(await client.callTool({ name: 'browser_console_messages', arguments: { all: true } })).toHaveResponse({
+      result: expect.stringContaining('Returning 5 messages for level "info"'),
+    });
+  }
+);
 
 test('browser_run_code_unsafe block', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="console.log('Submit')">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  const response = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code: 'async (page) => { await page.getByRole("button", { name: "Submit" }).click(); await page.getByRole("button", { name: "Submit" }).click(); }',
-    },
-  }));
+  const response = parseResponse(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: {
+        code: 'async (page) => { await page.getByRole("button", { name: "Submit" }).click(); await page.getByRole("button", { name: "Submit" }).click(); }',
+      },
+    })
+  );
 
-  expect(response).toEqual(expect.objectContaining({
-    code: expect.stringContaining(`await page.getByRole(\"button\", { name: \"Submit\" }).click()`),
-  }));
+  expect(response).toEqual(
+    expect.objectContaining({
+      code: expect.stringContaining(`await page.getByRole(\"button\", { name: \"Submit\" }).click()`),
+    })
+  );
 
   const content = await consoleEntries(response);
   expect(content).toMatch(/\[LOG\] Submit.*\n.*\[LOG\] Submit/);
 });
 
 test('browser_run_code_unsafe no-require', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="console.log('Submit')">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code: `(page) => { require('fs'); }`,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: {
+        code: `(page) => { require('fs'); }`,
+      },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`ReferenceError: require is not defined`),
     isError: true,
   });
 });
 
 test('browser_run_code_unsafe return value', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="console.log('Submit')">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  const code = 'async (page) => { await page.getByRole("button", { name: "Submit" }).click(); return { message: "Hello, world!" }; await page.getByRole("banner").click(); }';
+  const code =
+    'async (page) => { await page.getByRole("button", { name: "Submit" }).click(); return { message: "Hello, world!" }; await page.getByRole("banner").click(); }';
 
-  const response = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {
-      code,
-    },
-  }));
-  expect(response).toEqual(expect.objectContaining({
-    code: `await (${code})(page);`,
-    result: '{"message":"Hello, world!"}',
-  }));
+  const response = parseResponse(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: {
+        code,
+      },
+    })
+  );
+  expect(response).toEqual(
+    expect.objectContaining({
+      code: `await (${code})(page);`,
+      result: '{"message":"Hello, world!"}',
+    })
+  );
 
   const content = await consoleEntries(response);
   expect(content).toContain('[LOG] Submit');
@@ -177,15 +212,17 @@ test('browser_run_code_unsafe route handler exception keeps server alive', async
       return response.text();
     });
   }`;
-  expect(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: { code },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: { code },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining('route handler failed'),
     isError: true,
   });
 
-  // Subsequent tool calls should still work because the transport remains alive.
+  /** Subsequent tool calls should still work because the transport remains alive. */
   const followUp = await client.callTool({
     name: 'browser_tabs',
     arguments: { action: 'list' },
@@ -213,10 +250,12 @@ test('browser_run_code_unsafe exposes benign globals', async ({ client, server }
       process: typeof process,
     };
   }`;
-  expect(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: { code },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: { code },
+    })
+  ).toHaveResponse({
     result: JSON.stringify({
       setTimeout: 'function',
       URL: 'function',
@@ -248,18 +287,24 @@ test('browser_run_code_unsafe delayed route with setTimeout', async ({ client, s
       return response.json();
     });
   }`;
-  expect(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: { code },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: { code },
+    })
+  ).toHaveResponse({
     result: JSON.stringify({ path: '/api/slow' }),
   });
 });
 
 test('browser_run_code_unsafe with filename', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="console.log('Clicked')">Click</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
@@ -269,31 +314,40 @@ test('browser_run_code_unsafe with filename', async ({ client, server }) => {
   const filePath = test.info().outputPath('test-code.js');
   await fs.promises.writeFile(filePath, code);
 
-  const response = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: { filename: 'test-code.js' },
-  }));
+  const response = parseResponse(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: { filename: 'test-code.js' },
+    })
+  );
   const content = await consoleEntries(response);
   expect(content).toContain('[LOG] Clicked');
 });
 
 test('browser_run_code_unsafe with filename containing template literals', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="console.log('Done')">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  const code = 'async (page) => {\n  const title = `Page: ${await page.title()}`;\n  await page.getByRole("button", { name: "Submit" }).click();\n  return title;\n}';
+  const code =
+    'async (page) => {\n  const title = `Page: ${await page.title()}`;\n  await page.getByRole("button", { name: "Submit" }).click();\n  return title;\n}';
   const filePath = test.info().outputPath('template-code.js');
   await fs.promises.writeFile(filePath, code);
 
-  const response = parseResponse(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: { filename: 'template-code.js' },
-  }));
+  const response = parseResponse(
+    await client.callTool({
+      name: 'browser_run_code_unsafe',
+      arguments: { filename: 'template-code.js' },
+    })
+  );
   const content = await consoleEntries(response);
   expect(content).toContain('[LOG] Done');
 });

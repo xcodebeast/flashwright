@@ -20,9 +20,10 @@ import { processExit } from '../../bootstrap';
 
 export function setupExitWatchdog() {
   let isExiting = false;
-  const handleExit = async (signal: string) => {
-    if (isExiting)
+  const handleExit = async (_signal: string) => {
+    if (isExiting) {
       return;
+    }
     isExiting = true;
     // eslint-disable-next-line no-restricted-syntax
     setTimeout(() => processExit(0), 15000);

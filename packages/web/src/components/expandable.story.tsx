@@ -17,32 +17,56 @@
 import * as React from 'react';
 import { Expandable } from './expandable';
 
-export const Collapsed = () =>
-  <Expandable expanded={false} setExpanded={() => {}} title='Title'>Details text</Expandable>;
+export const Collapsed = () => (
+  <Expandable expanded={false} setExpanded={() => {}} title='Title'>
+    Details text
+  </Expandable>
+);
 
-export const Expanded = () =>
-  <Expandable expanded={true} setExpanded={() => {}} title='Title'>Details text</Expandable>;
+export const Expanded = () => (
+  <Expandable expanded={true} setExpanded={() => {}} title='Title'>
+    Details text
+  </Expandable>
+);
 
 export const Stateful = () => {
   const [expanded, setExpanded] = React.useState(false);
-  return <>
-    <Expandable expanded={expanded} setExpanded={setExpanded} title={<span>Title</span>}>Details text</Expandable>
-    <form hidden><input data-testid='expanded' readOnly value={String(expanded)} /></form>
-  </>;
+  return (
+    <>
+      <Expandable expanded={expanded} setExpanded={setExpanded} title={<span>Title</span>}>
+        Details text
+      </Expandable>
+      <form hidden>
+        <input data-testid='expanded' readOnly value={String(expanded)} />
+      </form>
+    </>
+  );
 };
 
 export const StatefulTitleClick = () => {
   const [expanded, setExpanded] = React.useState(false);
-  return <>
-    <Expandable expanded={expanded} setExpanded={setExpanded} expandOnTitleClick title='Title'>Details text</Expandable>
-    <form hidden><input data-testid='expanded' readOnly value={String(expanded)} /></form>
-  </>;
+  return (
+    <>
+      <Expandable expanded={expanded} setExpanded={setExpanded} expandOnTitleClick title='Title'>
+        Details text
+      </Expandable>
+      <form hidden>
+        <input data-testid='expanded' readOnly value={String(expanded)} />
+      </form>
+    </>
+  );
 };
 
 export const StatefulTitleSuffix = () => {
   const [expanded, setExpanded] = React.useState(false);
-  return <>
-    <Expandable expanded={expanded} setExpanded={setExpanded} expandOnTitleClick title='Title' titleSuffix={<a href='#suffix'>download</a>}>Details text</Expandable>
-    <form hidden><input data-testid='expanded' readOnly value={String(expanded)} /></form>
-  </>;
+  return (
+    <>
+      <Expandable expanded={expanded} setExpanded={setExpanded} expandOnTitleClick title='Title' titleSuffix={<a href='#suffix'>download</a>}>
+        Details text
+      </Expandable>
+      <form hidden>
+        <input data-testid='expanded' readOnly value={String(expanded)} />
+      </form>
+    </>
+  );
 };

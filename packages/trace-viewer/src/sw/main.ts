@@ -54,11 +54,11 @@ type FetchEvent = {
 
 declare const self: ServiceWorkerGlobalScope;
 
-self.addEventListener('install', function(event: any) {
+self.addEventListener('install', function (_event: any) {
   self.skipWaiting();
 });
 
-self.addEventListener('activate', function(event: any) {
+self.addEventListener('activate', function (event: any) {
   event.waitUntil(self.clients.claim());
 });
 
@@ -77,7 +77,7 @@ function simulateRestart() {
   clientIdToTraceUrls.clear();
 }
 
-async function loadTraceOrError(clientId: string, url: URL, progress: Progress): Promise<{ loadedTrace?: LoadedTrace, errorResponse?: Response }> {
+async function loadTraceOrError(clientId: string, url: URL, progress: Progress): Promise<{ loadedTrace?: LoadedTrace; errorResponse?: Response }> {
   try {
     const loadedTrace = await loadTrace(clientId, url, progress);
     return { loadedTrace };
@@ -85,21 +85,23 @@ async function loadTraceOrError(clientId: string, url: URL, progress: Progress):
     return {
       errorResponse: new Response(JSON.stringify({ error: error?.message }), {
         status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      })
+        headers: { 'Content-Type': 'application/json' },
+      }),
     };
   }
 }
 
 function loadTrace(clientId: string, url: URL, progress: Progress): Promise<LoadedTrace> {
   const traceUri = url.searchParams.get('trace')!;
-  if (!traceUri)
+  if (!traceUri) {
     throw new Error('trace parameter is missing');
+  }
 
   clientIdToTraceUrls.set(clientId, traceUri);
   const loadedTrace = loadedTraces.get(traceUri);
-  if (loadedTrace)
+  if (loadedTrace) {
     return loadedTrace;
+  }
   const promise = innerLoadTrace(traceUri, progress);
   loadedTraces.set(traceUri, promise);
   promise.catch(() => loadedTraces.delete(traceUri));
@@ -111,23 +113,32 @@ async function innerLoadTrace(traceUri: string, progress: Progress): Promise<Loa
 
   const traceLoader = new TraceLoader();
   try {
-    // Allow 10% to hop from sw to page.
+    /** Allow 10% to hop from sw to page. */
     const [fetchProgress, unzipProgress] = splitProgress(progress, [0.5, 0.4, 0.1]);
-    const backend = isLiveTrace(traceUri) || traceUri.endsWith('traces.dir') ? new FetchTraceLoaderBackend(traceUri) : new ZipTraceLoaderBackend(traceUri, fetchProgress);
+    const backend =
+      isLiveTrace(traceUri) || traceUri.endsWith('traces.dir')
+        ? new FetchTraceLoaderBackend(traceUri)
+        : new ZipTraceLoaderBackend(traceUri, fetchProgress);
     await traceLoader.load(backend, undefined, unzipProgress);
   } catch (error: any) {
     // eslint-disable-next-line no-console
     console.error(error);
-    if (error?.message?.includes('Cannot find .trace file') && await traceLoader.hasEntry('index.html'))
-      throw new Error('Could not load trace. Did you upload a Playwright HTML report instead? Make sure to extract the archive first and then double-click the index.html file or put it on a web server.');
-    if (error instanceof TraceVersionError)
+    if (error?.message?.includes('Cannot find .trace file') && (await traceLoader.hasEntry('index.html'))) {
+      throw new Error(
+        'Could not load trace. Did you upload a Playwright HTML report instead? Make sure to extract the archive first and then double-click the index.html file or put it on a web server.'
+      );
+    }
+    if (error instanceof TraceVersionError) {
       throw new Error(`Could not load trace from ${traceUri}. ${error.message}`);
+    }
 
     let message = `Could not load trace from ${traceUri}. Make sure a valid Playwright Trace is accessible over this url.`;
 
-    const lnaPermission = await navigator.permissions.query({ name: 'local-network-access' as PermissionName }).catch(() => { });
-    if (lnaPermission && lnaPermission.state !== 'granted')
-      message += `\n\nIf your trace is in a local or private network, please grant permission for Local Network Access.`; // workbenchLoader.tsx opens the prompt when it sees this message.
+    const lnaPermission = await navigator.permissions.query({ name: 'local-network-access' as PermissionName }).catch(() => {});
+    if (lnaPermission && lnaPermission.state !== 'granted') {
+      message += `\n\nIf your trace is in a local or private network, please grant permission for Local Network Access.`;
+      /** workbenchLoader.tsx opens the prompt when it sees this message. */
+    }
 
     throw new Error(message);
   }
@@ -138,82 +149,100 @@ async function innerLoadTrace(traceUri: string, progress: Progress): Promise<Loa
 async function doFetch(event: FetchEvent): Promise<Response> {
   const request = event.request;
 
-  // In order to make Accessibility Insights for Web work.
-  if (request.url.startsWith('chrome-extension://'))
+  /** In order to make Accessibility Insights for Web work. */
+  if (request.url.startsWith('chrome-extension://')) {
     return fetch(request);
+  }
 
   const url = new URL(request.url);
   let relativePath: string | undefined;
-  if (request.url.startsWith(self.registration.scope))
+  if (request.url.startsWith(self.registration.scope)) {
     relativePath = url.pathname.substring(scopePath.length - 1);
+  }
 
   if (relativePath === '/restartServiceWorker') {
     simulateRestart();
     return new Response(null, { status: 200 });
   }
 
-  if (relativePath === '/ping')
+  if (relativePath === '/ping') {
     return new Response(null, { status: 200 });
+  }
 
-  if (relativePath === '/coverage')
+  if (relativePath === '/coverage') {
     return new Response(JSON.stringify(takeCoverage()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
 
   const isNavigation = !!event.resultingClientId;
   const client = event.clientId ? await self.clients.get(event.clientId) : undefined;
 
   if (isNavigation && !relativePath?.startsWith('/file/')) {
-    // Navigation request. Download is a /file/ navigation, ignore them here.
+    /** Navigation request. Download is a /file/ navigation, ignore them here. */
 
-    // Snapshot iframe navigation request.
+    /** Snapshot iframe navigation request. */
     if (relativePath?.startsWith('/snapshot/')) {
-      // It is Ok to pass noop progress as the trace is likely already loaded.
+      /** It is Ok to pass noop progress as the trace is likely already loaded. */
       const { errorResponse, loadedTrace } = await loadTraceOrError(event.resultingClientId!, url, noopProgress);
-      if (errorResponse)
+      if (errorResponse) {
         return errorResponse;
+      }
       const callId = decodeURIComponent(relativePath.substring('/snapshot/'.length));
       const response = loadedTrace!.snapshotServer.serveSnapshot(callId, url.searchParams, url.href);
-      if (isDeployedAsHttps)
+      if (isDeployedAsHttps) {
         response.headers.append('Content-Security-Policy', 'upgrade-insecure-requests');
+      }
       return response;
     }
 
-    // Static content navigation request for trace viewer or popout.
+    /** Static content navigation request for trace viewer or popout. */
     return fetch(event.request);
   }
 
   if (!relativePath) {
-    // Out-of-scope sub-resource request => iframe snapshot sub-resources.
-    if (!client)
+    /** Out-of-scope sub-resource request => iframe snapshot sub-resources. */
+    if (!client) {
       return new Response('Sub-resource without a client', { status: 500 });
+    }
 
     const { snapshotServer } = await loadTrace(client.id, new URL(client.url), clientProgress(client));
-    if (!snapshotServer)
+    if (!snapshotServer) {
       return new Response(null, { status: 404 });
+    }
 
-    // When trace viewer is deployed over https, we will force upgrade
-    // insecure http sub-resources to https. Otherwise, these will fail
-    // to load inside our https snapshots.
-    // In this case, we also match http resources from the archive by
-    // the https urls.
+    /**
+     * When trace viewer is deployed over https, we will force upgrade
+     * insecure http sub-resources to https. Otherwise, these will fail
+     * to load inside our https snapshots.
+     * In this case, we also match http resources from the archive by
+     * the https urls.
+     */
     const lookupUrls = [request.url];
-    if (isDeployedAsHttps && request.url.startsWith('https://'))
+    if (isDeployedAsHttps && request.url.startsWith('https://')) {
       lookupUrls.push(request.url.replace(/^https/, 'http'));
+    }
     return snapshotServer.serveResource(lookupUrls, request.method, client.url);
   }
 
-  // These commands all require a loaded trace.
-  if (relativePath === '/contexts' || relativePath.startsWith('/snapshotInfo/') || relativePath.startsWith('/closest-screenshot/') || relativePath.startsWith('/file/')) {
-    if (!client)
+  /** These commands all require a loaded trace. */
+  if (
+    relativePath === '/contexts' ||
+    relativePath.startsWith('/snapshotInfo/') ||
+    relativePath.startsWith('/closest-screenshot/') ||
+    relativePath.startsWith('/file/')
+  ) {
+    if (!client) {
       return new Response('Sub-resource without a client', { status: 500 });
+    }
 
     const { errorResponse, loadedTrace } = await loadTraceOrError(client.id, url, clientProgress(client));
-    if (errorResponse)
+    if (errorResponse) {
       return errorResponse;
+    }
 
     if (relativePath === '/contexts') {
       return new Response(JSON.stringify(loadedTrace!.traceLoader.contextEntries), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
       });
     }
 
@@ -229,17 +258,18 @@ async function doFetch(event: FetchEvent): Promise<Response> {
 
     if (relativePath.startsWith('/file/')) {
       const blob = await loadedTrace!.traceLoader.resourceEntry(relativePath.slice('/file/'.length));
-      if (blob)
+      if (blob) {
         return new Response(blob, { status: 200, headers: downloadHeaders(url.searchParams) });
+      }
       return new Response(null, { status: 404 });
     }
   }
 
-  // Pass through to the server for file requests and static content.
+  /** Pass through to the server for file requests and static content. */
   return fetch(event.request);
 }
 
-// Reading resets the counters, so every response is a delta.
+/** Reading resets the counters, so every response is a delta. */
 function takeCoverage(): IstanbulCoverage {
   const coverage: IstanbulCoverage = (self as any).__coverage__ || {};
   const result = JSON.parse(JSON.stringify(coverage));
@@ -254,12 +284,14 @@ function takeCoverage(): IstanbulCoverage {
 function downloadHeaders(searchParams: URLSearchParams): Headers | undefined {
   const name = searchParams.get('dn');
   const contentType = searchParams.get('dct');
-  if (!name)
+  if (!name) {
     return;
+  }
   const headers = new Headers();
   headers.set('Content-Disposition', `attachment; filename="attachment"; filename*=UTF-8''${encodeURIComponent(name)}`);
-  if (contentType)
+  if (contentType) {
     headers.set('Content-Type', contentType);
+  }
   return headers;
 }
 
@@ -276,8 +308,9 @@ async function gc() {
   }
 
   for (const traceUrl of loadedTraces.keys()) {
-    if (!usedTraces.has(traceUrl))
+    if (!usedTraces.has(traceUrl)) {
       loadedTraces.delete(traceUrl);
+    }
   }
 }
 
@@ -287,7 +320,7 @@ function clientProgress(client: Client): Progress {
   };
 }
 
-function noopProgress(done: number, total: number): undefined { }
+function noopProgress(_done: number, _total: number): undefined {}
 
 function isLiveTrace(traceUri: string): boolean {
   const url = new URL(traceUri, 'http://localhost');
@@ -295,9 +328,10 @@ function isLiveTrace(traceUri: string): boolean {
   return !!path?.endsWith('.json');
 }
 
-self.addEventListener('fetch', function(event: FetchEvent) {
-  if (event.request.headers.get('x-pw-serviceworker') === 'skip')
+self.addEventListener('fetch', function (event: FetchEvent) {
+  if (event.request.headers.get('x-pw-serviceworker') === 'skip') {
     return false;
+  }
 
   event.respondWith(doFetch(event));
 });

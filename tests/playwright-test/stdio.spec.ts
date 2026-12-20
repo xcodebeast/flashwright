@@ -26,9 +26,9 @@ test('should get top level stdio', async ({ runInlineTest }) => {
         console.log('\\n%% stdout in a test');
         console.error('\\n%% stderr in a test');
       });
-    `
+    `,
   });
-  // top level logs appear twice, because the file is required twice
+  /** top level logs appear twice, because the file is required twice */
   expect(result.outputLines.sort()).toEqual([
     'stderr in a test',
     'stdout in a test',
@@ -54,40 +54,43 @@ test('should get stdio from worker fixture teardown', async ({ runInlineTest }) 
     'a.spec.js': `
       const { test } = require('./helper');
       test('is a test', async ({fixture}) => {});
-    `
+    `,
   });
-  expect(result.outputLines).toEqual([
-    'worker setup',
-    'worker teardown'
-  ]);
+  expect(result.outputLines).toEqual(['worker setup', 'worker teardown']);
 });
 
 test('should ignore stdio when quiet', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { quiet: true };
     `,
-    'a.spec.js': `
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('is a test', () => {
         console.log('\\n%% stdout in a test');
         console.error('\\n%% stderr in a test');
       });
-    `
-  }, { reporter: 'list' });
+    `,
+    },
+    { reporter: 'list' }
+  );
   expect(result.output).not.toContain('%%');
 });
 
-test('should support console colors but not tty', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15366' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29839' },
-  ],
-}, async ({ runInlineTest, nodeVersion }) => {
-  test.skip(nodeVersion.major < 18, 'Node16 does not respect FORCE_COLOR in onsole');
+test(
+  'should support console colors but not tty',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15366' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29839' },
+    ],
+  },
+  async ({ runInlineTest, nodeVersion }) => {
+    test.skip(nodeVersion.major < 18, 'Node16 does not respect FORCE_COLOR in onsole');
 
-  const result = await runInlineTest({
-    'a.spec.js': `
+    const result = await runInlineTest({
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('console log', () => {
         console.log('process.stdout.isTTY = ' + process.stdout.isTTY);
@@ -95,14 +98,15 @@ test('should support console colors but not tty', {
         console.log({ b: true, n: 123, s: 'abc' });
         console.error({ b: false, n: 123, s: 'abc' });
       });
-    `
-  });
-  expect(result.output).toContain(`process.stdout.isTTY = undefined`);
-  expect(result.output).toContain(`process.stderr.isTTY = undefined`);
-  // The output should have colors.
-  expect(result.rawOutput).toContain(`{ b: \x1b[33mtrue\x1b[39m, n: \x1b[33m123\x1b[39m, s: \x1b[32m'abc'\x1b[39m }`);
-  expect(result.rawOutput).toContain(`{ b: \x1b[33mfalse\x1b[39m, n: \x1b[33m123\x1b[39m, s: \x1b[32m'abc'\x1b[39m }`);
-});
+    `,
+    });
+    expect(result.output).toContain(`process.stdout.isTTY = undefined`);
+    expect(result.output).toContain(`process.stderr.isTTY = undefined`);
+    /** The output should have colors. */
+    expect(result.rawOutput).toContain(`{ b: \x1b[33mtrue\x1b[39m, n: \x1b[33m123\x1b[39m, s: \x1b[32m'abc'\x1b[39m }`);
+    expect(result.rawOutput).toContain(`{ b: \x1b[33mfalse\x1b[39m, n: \x1b[33m123\x1b[39m, s: \x1b[32m'abc'\x1b[39m }`);
+  }
+);
 
 test('should not throw type error when using assert', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -112,7 +116,7 @@ test('should not throw type error when using assert', async ({ runInlineTest }) 
       test('assert no type error', () => {
         assert.strictEqual(1, 2);
       });
-    `
+    `,
   });
   expect(result.output).not.toContain(`TypeError: process.stderr.hasColors is not a function`);
   expect(result.output).toContain(`AssertionError`);
@@ -128,7 +132,7 @@ test('should have debug colors by default, but respect DEBUG_COLORS=0', async ({
         dbg.color = 34;  // red
         dbg('some text');
       });
-    `
+    `,
   };
 
   const result1 = await runInlineTest(files, {}, { DEBUG: 'example', DEBUG_COLORS: undefined });

@@ -24,9 +24,20 @@ const console = defineTabTool({
     title: 'Get console messages',
     description: 'Returns all console messages',
     inputSchema: z.object({
-      level: z.enum(['error', 'warning', 'info', 'debug']).default('info').describe('Level of the console messages to return. Each level includes the messages of more severe levels. Defaults to "info".'),
-      all: z.boolean().optional().describe('Return all console messages since the beginning of the session, not just since the last navigation. Defaults to false.'),
-      filename: z.string().optional().describe('File name to save the console messages to. Relative file names are resolved against the workspace root. If not provided, messages are returned as text.'),
+      level: z
+        .enum(['error', 'warning', 'info', 'debug'])
+        .default('info')
+        .describe('Level of the console messages to return. Each level includes the messages of more severe levels. Defaults to "info".'),
+      all: z
+        .boolean()
+        .optional()
+        .describe('Return all console messages since the beginning of the session, not just since the last navigation. Defaults to false.'),
+      filename: z
+        .string()
+        .optional()
+        .describe(
+          'File name to save the console messages to. Relative file names are resolved against the workspace root. If not provided, messages are returned as text.'
+        ),
     }),
     type: 'readOnly',
   },
@@ -34,8 +45,9 @@ const console = defineTabTool({
     const count = await tab.consoleMessageCount();
     const header = [`Total messages: ${count.total} (Errors: ${count.errors}, Warnings: ${count.warnings})`];
     const messages = await tab.consoleMessages(params.level, params.all);
-    if (messages.length !== count.total)
+    if (messages.length !== count.total) {
       header.push(`Returning ${messages.length} messages for level "${params.level}"`);
+    }
     const text = [...header, '', ...messages.map(message => message.toString())].join('\n');
     await response.addResult('Console', text, { prefix: 'console', ext: 'log', suggestedFilename: params.filename });
   },
@@ -56,7 +68,4 @@ const consoleClear = defineTabTool({
   },
 });
 
-export default [
-  console,
-  consoleClear,
-];
+export default [console, consoleClear];

@@ -45,8 +45,8 @@ class GitHubLogger {
 
   private _log(message: string, type: GitHubLogType = 'notice', options: GitHubLogOptions = {}) {
     const configs = Object.entries(options)
-        .map(([key, option]) => `${key}=${escapeProperty(String(option))}`)
-        .join(',');
+      .map(([key, option]) => `${key}=${escapeProperty(String(option))}`)
+      .join(',');
     // eslint-disable-next-line no-restricted-properties
     process.stdout.write(stripAnsiEscapes(`::${type} ${configs}::${escapeData(message)}\n`));
   }
@@ -68,7 +68,7 @@ class GitHubLogger {
   }
 }
 
-// Same escaping as @actions/core, see https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts.
+/** Same escaping as @actions/core, see https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts. */
 function escapeData(s: string): string {
   return s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 }
@@ -92,14 +92,17 @@ export class GitHubReporter extends TerminalReporter {
 
   override onTestEnd(test: TestCase, result: TestResult) {
     super.onTestEnd(test, result);
-    if (this.willRetry(test))
+    if (this.willRetry(test)) {
       return;
-    if (!this._shouldPrintFailureAnnotations(test))
+    }
+    if (!this._shouldPrintFailureAnnotations(test)) {
       return;
+    }
     this._failedTestCount++;
     this.githubLogger.newLine();
-    for (const r of test.results)
+    for (const r of test.results) {
       this._printFailureAnnotation(test, r, this._failedTestCount);
+    }
   }
 
   private _shouldPrintFailureAnnotations(test: TestCase): boolean {
@@ -141,9 +144,9 @@ export class GitHubReporter extends TerminalReporter {
     });
   }
 
-  private _printSummaryAnnotation(summary: string){
+  private _printSummaryAnnotation(summary: string) {
     this.githubLogger.notice(summary, {
-      title: '🎭 Playwright Run Summary'
+      title: '🎭 Playwright Run Summary',
     });
   }
 

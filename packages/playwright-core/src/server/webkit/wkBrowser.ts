@@ -44,11 +44,10 @@ export class WKBrowser extends Browser {
 
   static async connect(parent: SdkObject, transport: ConnectionTransport, options: BrowserOptions): Promise<WKBrowser> {
     const browser = new WKBrowser(parent, transport, options);
-    if ((options as any).__testHookOnConnectToBrowser)
+    if ((options as any).__testHookOnConnectToBrowser) {
       await (options as any).__testHookOnConnectToBrowser();
-    const promises: Promise<any>[] = [
-      browser._browserSession.send('Playwright.enable'),
-    ];
+    }
+    const promises: Promise<any>[] = [browser._browserSession.send('Playwright.enable')];
     if (options.persistent) {
       options.persistent.userAgent ||= DEFAULT_USER_AGENT;
       browser._defaultContext = new WKBrowserContext(browser, undefined, options.persistent);
@@ -73,20 +72,28 @@ export class WKBrowser extends Browser {
   }
 
   _onDisconnect() {
-    for (const wkPage of this._wkPages.values())
+    for (const wkPage of this._wkPages.values()) {
       wkPage.didClose();
+    }
     this._wkPages.clear();
     this.didClose();
   }
 
   async doCreateNewContext(options: types.BrowserContextOptions): Promise<BrowserContext> {
     const proxy = options.proxyOverride || options.proxy;
-    const createOptions = proxy ? {
-      // Enable socks5 hostname resolution on Windows.
-      // See https://github.com/microsoft/playwright/issues/20451
-      proxyServer: process.platform === 'win32' && this.attribution.browser?.options.channel !== 'webkit-wsl' ? proxy.server.replace(/^socks5:\/\//, 'socks5h://') : proxy.server,
-      proxyBypassList: proxy.bypass
-    } : undefined;
+    const createOptions = proxy
+      ? {
+          /**
+           * Enable socks5 hostname resolution on Windows.
+           * See https://github.com/microsoft/playwright/issues/20451
+           */
+          proxyServer:
+            process.platform === 'win32' && this.attribution.browser?.options.channel !== 'webkit-wsl'
+              ? proxy.server.replace(/^socks5:\/\//, 'socks5h://')
+              : proxy.server,
+          proxyBypassList: proxy.bypass,
+        }
+      : undefined;
     const { browserContextId } = await this._browserSession.send('Playwright.createContext', createOptions);
     options.userAgent = options.userAgent || DEFAULT_USER_AGENT;
     const context = new WKBrowserContext(this, browserContextId, options);
@@ -109,34 +116,42 @@ export class WKBrowser extends Browser {
 
   _onDownloadCreated(payload: Protocol.Playwright.downloadCreatedPayload) {
     const page = this._wkPages.get(payload.pageProxyId);
-    if (!page)
+    if (!page) {
       return;
-    // In some cases, e.g. blob url download, we receive only frameScheduledNavigation
-    // but no signals that the navigation was canceled and replaced by download. Fix it
-    // here by simulating cancelled provisional load which matches downloads from network.
-    //
-    // TODO: this is racy, because download might be unrelated any navigation, and we will
-    // abort navigation that is still running. We should be able to fix this by
-    // instrumenting policy decision start/proceed/cancel.
-    //
-    // Since https://commits.webkit.org/298732@main, WebKit doesn't provide frame id for
-    // navigations converted into downloads and the download has a fake frameId. We map it
-    // to the main frame.
+    }
+    /**
+     * In some cases, e.g. blob url download, we receive only frameScheduledNavigation
+     * but no signals that the navigation was canceled and replaced by download. Fix it
+     * here by simulating cancelled provisional load which matches downloads from network.
+     *
+     * TODO: this is racy, because download might be unrelated any navigation, and we will
+     * abort navigation that is still running. We should be able to fix this by
+     * instrumenting policy decision start/proceed/cancel.
+     *
+     * Since https://commits.webkit.org/298732@main, WebKit doesn't provide frame id for
+     * navigations converted into downloads and the download has a fake frameId. We map it
+     * to the main frame.
+     */
     let frameId = payload.frameId;
-    if (!page._page.frameManager.frame(frameId))
+    if (!page._page.frameManager.frame(frameId)) {
       frameId = page._page.mainFrame()._id;
+    }
     page._page.frameManager.frameAbortedNavigation(frameId, 'Download is starting');
     let originPage = page._page.initializedOrUndefined();
-    // If it's a new window download, report it on the opener page.
+    /** If it's a new window download, report it on the opener page. */
     if (!originPage) {
-      // Resume the page creation with an error. The page will automatically close right
-      // after the download begins.
+      /**
+       * Resume the page creation with an error. The page will automatically close right
+       * after the download begins.
+       */
       page._firstNonInitialNavigationCommittedReject(new Error('Starting new page download'));
-      if (page._opener)
+      if (page._opener) {
         originPage = page._opener._page.initializedOrUndefined();
+      }
     }
-    if (!originPage)
+    if (!originPage) {
       return;
+    }
     this.downloadCreated(originPage, payload.uuid, payload.url);
   }
 
@@ -152,16 +167,20 @@ export class WKBrowser extends Browser {
     const pageProxyId = event.pageProxyId;
     let context: WKBrowserContext | null = null;
     if (event.browserContextId) {
-      // FIXME: we don't know about the default context id, so assume that all targets from
-      // unknown contexts are created in the 'default' context which can in practice be represented
-      // by multiple actual contexts in WebKit. Solving this properly will require adding context
-      // lifecycle events.
+      /**
+       * FIXME: we don't know about the default context id, so assume that all targets from
+       * unknown contexts are created in the 'default' context which can in practice be represented
+       * by multiple actual contexts in WebKit. Solving this properly will require adding context
+       * lifecycle events.
+       */
       context = this._contexts.get(event.browserContextId) || null;
     }
-    if (!context)
+    if (!context) {
       context = this._defaultContext as WKBrowserContext;
-    if (!context)
+    }
+    if (!context) {
       return;
+    }
     const pageProxySession = new WKSession(this._connection, pageProxyId, (message: any) => {
       this._connection.rawSend({ ...message, pageProxyId });
     });
@@ -173,30 +192,34 @@ export class WKBrowser extends Browser {
   _onPageProxyDestroyed(event: Protocol.Playwright.pageProxyDestroyedPayload) {
     const pageProxyId = event.pageProxyId;
     const wkPage = this._wkPages.get(pageProxyId);
-    if (!wkPage)
+    if (!wkPage) {
       return;
+    }
     this._wkPages.delete(pageProxyId);
     wkPage.didClose();
   }
 
   _onPageProxyMessageReceived(event: PageProxyMessageReceivedPayload) {
     const wkPage = this._wkPages.get(event.pageProxyId);
-    if (!wkPage)
+    if (!wkPage) {
       return;
+    }
     wkPage.dispatchMessageToSession(event.message);
   }
 
   _onProvisionalLoadFailed(event: Protocol.Playwright.provisionalLoadFailedPayload) {
     const wkPage = this._wkPages.get(event.pageProxyId);
-    if (!wkPage)
+    if (!wkPage) {
       return;
+    }
     wkPage.handleProvisionalLoadFailed(event);
   }
 
   _onWindowOpen(event: Protocol.Playwright.windowOpenPayload) {
     const wkPage = this._wkPages.get(event.pageProxyId);
-    if (!wkPage)
+    if (!wkPage) {
       return;
+    }
     wkPage.handleWindowOpen(event);
   }
 
@@ -218,21 +241,31 @@ export class WKBrowserContext extends BrowserContext {
     assert(!this._wkPages().length);
     const browserContextId = this._browserContextId;
     const promises: Promise<any>[] = [super.initialize()];
-    promises.push(this._browser._browserSession.send('Playwright.setDownloadBehavior', {
-      behavior: this._options.acceptDownloads === 'accept' ? 'allow' : 'deny',
-      downloadPath: this._browser.options.channel === 'webkit-wsl' ? await translatePathToWSL(this._browser.options.downloadsPath) : this._browser.options.downloadsPath,
-      browserContextId
-    }));
-    if (this._options.ignoreHTTPSErrors || this._options.internalIgnoreHTTPSErrors)
+    promises.push(
+      this._browser._browserSession.send('Playwright.setDownloadBehavior', {
+        behavior: this._options.acceptDownloads === 'accept' ? 'allow' : 'deny',
+        downloadPath:
+          this._browser.options.channel === 'webkit-wsl'
+            ? await translatePathToWSL(this._browser.options.downloadsPath)
+            : this._browser.options.downloadsPath,
+        browserContextId,
+      })
+    );
+    if (this._options.ignoreHTTPSErrors || this._options.internalIgnoreHTTPSErrors) {
       promises.push(this._browser._browserSession.send('Playwright.setIgnoreCertificateErrors', { browserContextId, ignore: true }));
-    if (this._options.locale)
+    }
+    if (this._options.locale) {
       promises.push(this._browser._browserSession.send('Playwright.setLanguages', { browserContextId, languages: [this._options.locale] }));
-    if (this._options.geolocation)
+    }
+    if (this._options.geolocation) {
       promises.push(this.setGeolocation(this._options.geolocation));
-    if (this._options.offline)
+    }
+    if (this._options.offline) {
       promises.push(this.doUpdateOffline());
-    if (this._options.httpCredentials)
+    }
+    if (this._options.httpCredentials) {
       promises.push(this.innerSetHTTPCredentials(this._options.httpCredentials));
+    }
     await Promise.all(promises);
   }
 
@@ -251,22 +284,26 @@ export class WKBrowserContext extends BrowserContext {
 
   async doGetCookies(urls: string[]): Promise<channels.NetworkCookie[]> {
     const { cookies } = await this._browser._browserSession.send('Playwright.getAllCookies', { browserContextId: this._browserContextId });
-    return network.filterCookies(cookies.map((c: channels.NetworkCookie) => {
-      const { name, value, domain, path, expires, httpOnly, secure, sameSite, partitionKey } = c;
-      const copy: channels.NetworkCookie = {
-        name,
-        value,
-        domain,
-        path,
-        expires: expires === -1 ? -1 : expires / 1000,
-        httpOnly,
-        secure,
-        sameSite,
-      };
-      if (partitionKey)
-        copy.partitionKey = partitionKey;
-      return copy;
-    }), urls);
+    return network.filterCookies(
+      cookies.map((c: channels.NetworkCookie) => {
+        const { name, value, domain, path, expires, httpOnly, secure, sameSite, partitionKey } = c;
+        const copy: channels.NetworkCookie = {
+          name,
+          value,
+          domain,
+          path,
+          expires: expires === -1 ? -1 : expires / 1000,
+          httpOnly,
+          secure,
+          sameSite,
+        };
+        if (partitionKey) {
+          copy.partitionKey = partitionKey;
+        }
+        return copy;
+      }),
+      urls
+    );
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]) {
@@ -283,8 +320,9 @@ export class WKBrowserContext extends BrowserContext {
         sameSite,
         session: expires === -1 || expires === undefined,
       };
-      if (partitionKey)
+      if (partitionKey) {
         copy.partitionKey = partitionKey;
+      }
       return copy;
     });
     await this._browser._browserSession.send('Playwright.setCookies', { cookies: cc, browserContextId: this._browserContextId });
@@ -310,65 +348,73 @@ export class WKBrowserContext extends BrowserContext {
   }
 
   async doUpdateExtraHTTPHeaders(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).updateExtraHTTPHeaders();
+    }
   }
 
   async setUserAgent(userAgent: string | undefined): Promise<void> {
     this._options.userAgent = userAgent;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).updateUserAgent();
+    }
   }
 
   async doUpdateOffline(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).updateOffline();
+    }
   }
 
   async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> {
     this._options.httpCredentials = httpCredentials;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).updateHttpCredentials();
+    }
   }
 
-  async doAddInitScript(initScript: InitScript) {
-    for (const page of this.pages())
+  async doAddInitScript(_initScript: InitScript) {
+    for (const page of this.pages()) {
       await (page.delegate as WKPage)._updateBootstrapScript();
+    }
   }
 
-  async doRemoveInitScripts(initScripts: InitScript[]) {
-    for (const page of this.pages())
+  async doRemoveInitScripts(_initScripts: InitScript[]) {
+    for (const page of this.pages()) {
       await (page.delegate as WKPage)._updateBootstrapScript();
+    }
   }
 
   async doUpdateRequestInterception(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).updateRequestInterception();
+    }
   }
 
   override async doUpdateDefaultViewport() {
-    // No-op, because each page resets its own viewport.
+    /** No-op, because each page resets its own viewport. */
   }
 
   override async doUpdateDefaultEmulatedMedia() {
-    // No-op, because each page resets its own color scheme.
+    /** No-op, because each page resets its own color scheme. */
   }
 
   override async doExposePlaywrightBinding() {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WKPage).exposePlaywrightBinding();
+    }
   }
 
   override async clearCache(): Promise<void> {
-    // We use ephemeral contexts so there is no disk cache.
+    /** We use ephemeral contexts so there is no disk cache. */
     await this._browser._browserSession.send('Playwright.clearMemoryCache', {
-      browserContextId: this._browserContextId!
+      browserContextId: this._browserContextId!,
     });
   }
 
-  async doClose(reason: string | undefined): Promise<void | 'close-browser'> {
+  async doClose(_reason: string | undefined): Promise<void | 'close-browser'> {
     if (!this._browserContextId) {
-      // Closing persistent context should close the browser.
+      /** Closing persistent context should close the browser. */
       return 'close-browser';
     } else {
       await this._browser._browserSession.send('Playwright.deleteContext', { browserContextId: this._browserContextId });
@@ -381,9 +427,11 @@ export class WKBrowserContext extends BrowserContext {
   }
 
   _validateEmulatedViewport(viewportSize: types.Size | undefined) {
-    if (!viewportSize)
+    if (!viewportSize) {
       return;
-    if (process.platform === 'win32' && this._browser.options.headful && (viewportSize.width < 250 || viewportSize.height < 240))
+    }
+    if (process.platform === 'win32' && this._browser.options.headful && (viewportSize.width < 250 || viewportSize.height < 240)) {
       throw new Error(`WebKit on Windows has a minimal viewport of 250x240.`);
+    }
   }
 }

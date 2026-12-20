@@ -23,22 +23,28 @@ test('browser_take_screenshot (viewport)', async ({ startClient, server }, testI
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.screenshot`),
-    attachments: [{
-      data: expect.any(String),
-      mimeType: 'image/png',
-      type: 'image',
-    }],
+    attachments: [
+      {
+        data: expect.any(String),
+        mimeType: 'image/png',
+        type: 'image',
+      },
+    ],
   });
 });
 
@@ -46,20 +52,24 @@ test('browser_take_screenshot (element)', async ({ startClient, server }, testIn
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`[ref=e1]`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: {
-      element: 'hello button',
-      target: 'e1',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: {
+        element: 'hello button',
+        target: 'e1',
+      },
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining(`page.getByText('Hello, world!').screenshot`),
@@ -79,10 +89,12 @@ test('--output-dir should work', async ({ startClient, server }, testInfo) => {
   const { client } = await startClient({
     config: { outputDir },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
@@ -102,22 +114,24 @@ for (const type of ['png', 'jpeg', 'webp']) {
     const { client } = await startClient({
       config: { outputDir },
     });
-    expect(await client.callTool({
-      name: 'browser_navigate',
-      arguments: { url: server.PREFIX },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.PREFIX },
+      })
+    ).toHaveResponse({
       code: expect.stringContaining(`page.goto('http://localhost`),
     });
 
-    expect(await client.callTool({
-      name: 'browser_take_screenshot',
-      arguments: { type },
-    })).toEqual({
+    expect(
+      await client.callTool({
+        name: 'browser_take_screenshot',
+        arguments: { type },
+      })
+    ).toEqual({
       content: [
         {
-          text: expect.stringMatching(
-              new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.${type}`)
-          ),
+          text: expect.stringMatching(new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.${type}`)),
           type: 'text',
         },
         {
@@ -132,11 +146,8 @@ for (const type of ['png', 'jpeg', 'webp']) {
 
     expect(fs.existsSync(outputDir)).toBeTruthy();
     expect(files).toHaveLength(1);
-    expect(files[0]).toMatch(
-        new RegExp(`^page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z\\.${type}$`)
-    );
+    expect(files[0]).toMatch(new RegExp(`^page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z\\.${type}$`));
   });
-
 }
 
 test('browser_take_screenshot (default type should be png)', async ({ startClient, server }, testInfo) => {
@@ -144,21 +155,23 @@ test('browser_take_screenshot (default type should be png)', async ({ startClien
   const { client } = await startClient({
     config: { outputDir },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    })
+  ).toHaveResponse({
     code: `await page.goto('${server.PREFIX}');`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toEqual({
     content: [
       {
-        text: expect.stringMatching(
-            new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.png`)
-        ),
+        text: expect.stringMatching(new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.png`)),
         type: 'text',
       },
       {
@@ -181,24 +194,26 @@ test('browser_take_screenshot (filename is empty string)', async ({ startClient,
   const { client } = await startClient({
     config: { outputDir },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: {
-      filename: '',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: {
+        filename: '',
+      },
+    })
+  ).toEqual({
     content: [
       {
-        text: expect.stringMatching(
-            new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.png`)
-        ),
+        text: expect.stringMatching(new RegExp(`page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\-\\d{3}Z\\.png`)),
         type: 'text',
       },
       {
@@ -213,26 +228,27 @@ test('browser_take_screenshot (filename is empty string)', async ({ startClient,
 
   expect(fs.existsSync(outputDir)).toBeTruthy();
   expect(files).toHaveLength(1);
-  expect(files[0]).toMatch(
-      new RegExp(`^page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z\\.png$`)
-  );
+  expect(files[0]).toMatch(new RegExp(`^page-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z\\.png$`));
 });
 
-
 test('browser_take_screenshot (filename: "output.png")', async ({ client, server }, testInfo) => {
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: {
-      filename: 'output.png',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: {
+        filename: 'output.png',
+      },
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining(`output.png`),
@@ -247,19 +263,23 @@ test('browser_take_screenshot (filename: "output.png")', async ({ client, server
 });
 
 test('browser_take_screenshot (filename: "sub/dir/output.png")', async ({ client, server }, testInfo) => {
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: {
-      filename: 'sub/dir/output.png',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: {
+        filename: 'sub/dir/output.png',
+      },
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining(`output.png`),
@@ -280,10 +300,12 @@ test('browser_take_screenshot (imageResponses=omit)', async ({ startClient, serv
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
@@ -291,9 +313,11 @@ test('browser_take_screenshot (imageResponses=omit)', async ({ startClient, serv
     name: 'browser_take_screenshot',
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining(`await page.screenshot`),
@@ -315,9 +339,11 @@ test('browser_take_screenshot (imageResponses=only)', async ({ startClient, serv
     arguments: { url: server.HELLO_WORLD },
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toEqual({
     content: [
       {
         data: expect.any(String),
@@ -328,10 +354,12 @@ test('browser_take_screenshot (imageResponses=only)', async ({ startClient, serv
   });
   expect(fs.readdirSync(outputDir).filter(f => f.endsWith('.png'))).toHaveLength(1);
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: { filename: 'screenshot.png' },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: { filename: 'screenshot.png' },
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining('[Screenshot of viewport](./screenshot.png)'),
@@ -345,17 +373,21 @@ test('browser_take_screenshot (fullPage: true)', async ({ startClient, server },
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: { fullPage: true },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: { fullPage: true },
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining('fullPage: true'),
@@ -385,7 +417,11 @@ test('browser_take_screenshot preserves image dimensions', async ({ startClient,
 
   for (const expectation of expectations) {
     await test.step(expectation.title, async () => {
-      server.setContent('/', `<body style="width: ${expectation.pageWidth}px; height: ${expectation.pageHeight}px; background: red; margin: 0;"></body>`, 'text/html');
+      server.setContent(
+        '/',
+        `<body style="width: ${expectation.pageWidth}px; height: ${expectation.pageHeight}px; background: red; margin: 0;"></body>`,
+        'text/html'
+      );
       await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
 
       const pngResult = await client.callTool({
@@ -445,10 +481,12 @@ test('browser_take_screenshot (fullPage with element should error)', async ({ st
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },
   });
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`[ref=e1]`),
   });
 
@@ -465,25 +503,29 @@ test('browser_take_screenshot (fullPage with element should error)', async ({ st
   expect(result.content?.[0]?.text).toContain('fullPage cannot be used with element screenshots');
 });
 
-test('browser_take_screenshot (viewport without snapshot)', async ({ startClient, server }, testInfo) => {
+test('browser_take_screenshot (viewport without snapshot)', async ({ startClient, server: _server }, testInfo) => {
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },
   });
 
-  // Ensure we have a tab but don't navigate anywhere (no snapshot captured)
-  expect(await client.callTool({
-    name: 'browser_tabs',
-    arguments: {
-      action: 'list',
-    },
-  })).toHaveResponse({
+  /** Ensure we have a tab but don't navigate anywhere (no snapshot captured) */
+  expect(
+    await client.callTool({
+      name: 'browser_tabs',
+      arguments: {
+        action: 'list',
+      },
+    })
+  ).toHaveResponse({
     result: `- 0: (current) [](about:blank)`,
   });
 
-  // This should work without requiring a snapshot since it's a viewport screenshot
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toEqual({
+  /** This should work without requiring a snapshot since it's a viewport screenshot */
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toEqual({
     content: [
       {
         text: expect.stringContaining(`page.screenshot`),

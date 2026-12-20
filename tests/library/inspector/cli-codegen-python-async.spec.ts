@@ -77,7 +77,7 @@ async def run(playwright: Playwright) -> None:
   await cli.waitFor(expectedResult);
 });
 
-test('should save the codegen output to a file if specified', async ({ browserName, channel, runCLI, server }, testInfo) => {
+test('should save the codegen output to a file if specified', async ({ browserName, channel, runCLI, server }, _testInfo) => {
   const cli = runCLI(['--target=python-async', server.EMPTY_PAGE]);
   await cli.waitFor(`import asyncio
 import re

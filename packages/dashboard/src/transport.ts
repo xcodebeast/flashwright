@@ -28,11 +28,13 @@ export class Transport {
   constructor(url: string) {
     this._ws = new WebSocket(url);
     this._ws.onopen = () => {
-      for (const message of this._sendQueue || [])
+      for (const message of this._sendQueue || []) {
         this._ws.send(message);
+      }
       this._sendQueue = undefined;
-      if (this.onopen)
+      if (this.onopen) {
         this.onopen();
+      }
     };
     this._ws.onmessage = (event: MessageEvent) => {
       let msg: any;
@@ -46,24 +48,28 @@ export class Transport {
         const pending = this._pending.get(msg.id);
         if (pending) {
           this._pending.delete(msg.id);
-          if (msg.error)
+          if (msg.error) {
             pending.reject(new Error(msg.error));
-          else
+          } else {
             pending.resolve(msg.result);
+          }
         }
       } else if (msg.method) {
-        if (this.onevent)
+        if (this.onevent) {
           this.onevent(msg.method, msg.params);
+        }
       }
     };
     this._ws.onclose = (event: CloseEvent) => {
       this._closed = true;
       this._sendQueue = undefined;
-      for (const { reject } of this._pending.values())
+      for (const { reject } of this._pending.values()) {
         reject(new Error('Connection closed'));
+      }
       this._pending.clear();
-      if (this.onclose)
+      if (this.onclose) {
         this.onclose(event.reason);
+      }
     };
     this._ws.onerror = () => {};
   }
@@ -73,14 +79,16 @@ export class Transport {
   }
 
   send(method: string, params?: any): Promise<any> {
-    if (this._closed)
+    if (this._closed) {
       return Promise.reject(new Error('Connection closed'));
+    }
     const id = ++this._lastId;
     const message = JSON.stringify({ id, method, params });
-    if (this._sendQueue)
+    if (this._sendQueue) {
       this._sendQueue.push(message);
-    else
+    } else {
       this._ws.send(message);
+    }
     return new Promise((resolve, reject) => {
       this._pending.set(id, { resolve, reject });
     });

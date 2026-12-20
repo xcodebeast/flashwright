@@ -40,17 +40,26 @@ const snapshot = defineTabTool({
     description: 'Capture accessibility snapshot of the current page, this is better than screenshot',
     inputSchema: z.object({
       target: z.string().optional().describe(elementTargetDescription),
-      filename: z.string().optional().describe('Save snapshot to a file instead of returning it in the response. Relative file names are resolved against the workspace root.'),
+      filename: z
+        .string()
+        .optional()
+        .describe('Save snapshot to a file instead of returning it in the response. Relative file names are resolved against the workspace root.'),
       depth: z.number().optional().describe('Limit the depth of the snapshot tree'),
-      boxes: z.boolean().optional().describe('Include each element\'s bounding box as [box=x,y,width,height] in the snapshot. Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect)'),
+      boxes: z
+        .boolean()
+        .optional()
+        .describe(
+          "Include each element's bounding box as [box=x,y,width,height] in the snapshot. Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect)"
+        ),
     }),
     type: 'readOnly',
   },
 
   handle: async (tab, params, response) => {
-    let resolved: { locator: playwright.Locator | undefined, resolved: string } = { locator: undefined, resolved: '' };
-    if (params.target)
+    let resolved: { locator: playwright.Locator | undefined; resolved: string } = { locator: undefined, resolved: '' };
+    if (params.target) {
       resolved = await tab.targetLocator({ target: params.target });
+    }
     response.setIncludeFullSnapshot(params.filename, resolved.locator, params.depth, params.boxes);
   },
 });
@@ -58,7 +67,10 @@ const snapshot = defineTabTool({
 const clickSchema = elementSchema.extend({
   doubleClick: z.boolean().optional().describe('Whether to perform a double click instead of a single click'),
   button: z.enum(['left', 'right', 'middle']).optional().describe('Button to click, defaults to left'),
-  modifiers: z.array(z.enum(['Alt', 'Control', 'ControlOrMeta', 'Meta', 'Shift'])).optional().describe('Modifier keys to press'),
+  modifiers: z
+    .array(z.enum(['Alt', 'Control', 'ControlOrMeta', 'Meta', 'Shift']))
+    .optional()
+    .describe('Modifier keys to press'),
 });
 
 const click = defineTabTool({
@@ -89,10 +101,11 @@ const click = defineTabTool({
     });
 
     await tab.waitForCompletion(async () => {
-      if (params.doubleClick)
+      if (params.doubleClick) {
         await locator.dblclick(options);
-      else
+      } else {
         await locator.click(options);
+      }
     });
   },
 });
@@ -104,9 +117,15 @@ const drag = defineTabTool({
     title: 'Drag mouse',
     description: 'Perform drag and drop between two elements',
     inputSchema: z.object({
-      startElement: z.string().optional().describe('Human-readable source element description used to obtain the permission to interact with the element'),
+      startElement: z
+        .string()
+        .optional()
+        .describe('Human-readable source element description used to obtain the permission to interact with the element'),
       startTarget: z.string().describe(elementTargetDescription),
-      endElement: z.string().optional().describe('Human-readable target element description used to obtain the permission to interact with the element'),
+      endElement: z
+        .string()
+        .optional()
+        .describe('Human-readable target element description used to obtain the permission to interact with the element'),
       endTarget: z.string().describe(elementTargetDescription),
     }),
     type: 'input',
@@ -225,13 +244,4 @@ const uncheck = defineTabTool({
   },
 });
 
-export default [
-  snapshot,
-  click,
-  drag,
-  hover,
-  selectOption,
-  generateLocator,
-  check,
-  uncheck,
-];
+export default [snapshot, click, drag, hover, selectOption, generateLocator, check, uncheck];

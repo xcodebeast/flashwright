@@ -34,11 +34,14 @@ export class PortTransport {
       }
 
       const handlerResult = await handler(method, params);
-      if (id)
+      if (id) {
         this._port.postMessage({ ackId: id, result: handlerResult });
+      }
     });
-    // Make sure to unref **after** adding a 'message' event listener.
-    // https://nodejs.org/api/worker_threads.html#portref
+    /**
+     * Make sure to unref **after** adding a 'message' event listener.
+     * https://nodejs.org/api/worker_threads.html#portref
+     */
     this._resetRef();
   }
 
@@ -57,11 +60,13 @@ export class PortTransport {
 
   private _resetRef() {
     if (this._callbacks.size) {
-      // When we are waiting for a response, ref the port to prevent this process from exiting.
+      /** When we are waiting for a response, ref the port to prevent this process from exiting. */
       (this._port as any).ref();
     } else {
-      // When we are not waiting for a response, unref the port to prevent this process
-      // from hanging forever.
+      /**
+       * When we are not waiting for a response, unref the port to prevent this process
+       * from hanging forever.
+       */
       (this._port as any).unref();
     }
   }

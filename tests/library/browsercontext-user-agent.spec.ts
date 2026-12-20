@@ -29,10 +29,7 @@ it('should work', async ({ browser, server }) => {
   {
     const context = await browser.newContext({ userAgent: 'foobar' });
     const page = await context.newPage();
-    const [request] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      page.goto(server.EMPTY_PAGE),
-    ]);
+    const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
     expect(request.headers['user-agent']).toBe('foobar');
     await context.close();
   }
@@ -48,10 +45,7 @@ it('should work for subframes', async ({ browser, server }) => {
   {
     const context = await browser.newContext({ userAgent: 'foobar' });
     const page = await context.newPage();
-    const [request] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      attachFrame(page, 'frame1', server.EMPTY_PAGE),
-    ]);
+    const [request] = await Promise.all([server.waitForRequest('/empty.html'), attachFrame(page, 'frame1', server.EMPTY_PAGE)]);
     expect(request.headers['user-agent']).toBe('foobar');
     await context.close();
   }
@@ -79,19 +73,19 @@ it('should make a copy of default options', async ({ browser, server }) => {
   const context = await browser.newContext(options);
   options.userAgent = 'wrong';
   const page = await context.newPage();
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
   expect(request.headers['user-agent']).toBe('foobar');
   await context.close();
 });
 
 it('custom user agent for download', async ({ server, contextFactory, browserVersion, browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22843' });
-  it.skip(browserName === 'chromium' && chromiumVersionLessThan(browserVersion, '116.0.0.0'), 'https://chromium-review.googlesource.com/c/chromium/src/+/4554578');
+  it.skip(
+    browserName === 'chromium' && chromiumVersionLessThan(browserVersion, '116.0.0.0'),
+    'https://chromium-review.googlesource.com/c/chromium/src/+/4554578'
+  );
 
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end(`Hello world`);
@@ -102,7 +96,7 @@ it('custom user agent for download', async ({ server, contextFactory, browserVer
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<a id="download" download="name" href="/download">Download</a>`);
   const serverRequest = server.waitForRequest('/download');
-  page.click('#download').catch(e => {});
+  page.click('#download').catch(_e => {});
   const req = await serverRequest;
   expect(req.headers['user-agent']).toBe('MyCustomUA');
 });
@@ -113,32 +107,24 @@ it('should work for navigator.userAgentData and sec-ch-ua headers', async ({ pla
   {
     const context = await browser.newContext();
     const page = await context.newPage();
-    const [request] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      page.goto(server.EMPTY_PAGE),
-    ]);
+    const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
     expect.soft(request.headers['sec-ch-ua']).toContain(`"Chromium"`);
     expect.soft(request.headers['sec-ch-ua-mobile']).toBe(`?0`);
     expect.soft(request.headers['sec-ch-ua-platform']).toBeTruthy();
-    expect.soft(await page.evaluate(() => (window.navigator as any).userAgentData.toJSON())).toEqual(
-        expect.objectContaining({ mobile: false })
-    );
+    expect.soft(await page.evaluate(() => (window.navigator as any).userAgentData.toJSON())).toEqual(expect.objectContaining({ mobile: false }));
     await context.close();
   }
 
   {
     const context = await browser.newContext(playwright.devices['Pixel 7']);
     const page = await context.newPage();
-    const [request] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      page.goto(server.EMPTY_PAGE),
-    ]);
+    const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
     expect.soft(request.headers['sec-ch-ua']).toContain(`"Chromium"`);
     expect.soft(request.headers['sec-ch-ua-mobile']).toBe(`?1`);
     expect.soft(request.headers['sec-ch-ua-platform']).toBe(`"Android"`);
-    expect.soft(await page.evaluate(() => (window.navigator as any).userAgentData.toJSON())).toEqual(
-        expect.objectContaining({ mobile: true, platform: 'Android' })
-    );
+    expect
+      .soft(await page.evaluate(() => (window.navigator as any).userAgentData.toJSON()))
+      .toEqual(expect.objectContaining({ mobile: true, platform: 'Android' }));
     await context.close();
   }
 });

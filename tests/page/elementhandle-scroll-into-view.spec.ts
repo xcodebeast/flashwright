@@ -36,7 +36,7 @@ it('should work @smoke', async ({ page, server, isAndroid }) => {
   }
 });
 
-it('should throw for detached element', async ({ page, server }) => {
+it('should throw for detached element', async ({ page, server: _server }) => {
   await page.setContent('<div>Hello</div>');
   const div = await page.$('div');
   await div.evaluate(div => div.remove());
@@ -47,7 +47,7 @@ it('should throw for detached element', async ({ page, server }) => {
 async function testWaiting(page, after) {
   const div = await page.$('div');
   let done = false;
-  const promise = div.scrollIntoViewIfNeeded().then(() => done = true);
+  const promise = div.scrollIntoViewIfNeeded().then(() => (done = true));
   await page.waitForTimeout(1000);
   expect(done).toBe(false);
   await div.evaluate(after);
@@ -55,9 +55,9 @@ async function testWaiting(page, after) {
   expect(done).toBe(true);
 }
 
-it('should wait for display:none to become visible', async ({ page, server }) => {
+it('should wait for display:none to become visible', async ({ page, server: _server }) => {
   await page.setContent('<div style="display:none">Hello</div>');
-  await testWaiting(page, div => div.style.display = 'block');
+  await testWaiting(page, div => (div.style.display = 'block'));
 });
 
 it('should scroll display:contents into view', async ({ page, browserName, browserMajorVersion }) => {
@@ -81,7 +81,7 @@ it('should scroll display:contents into view', async ({ page, browserName, brows
   const div = await page.$('#target');
   await div.scrollIntoViewIfNeeded();
   const scrollTop = await page.$eval('#container', e => e.scrollTop);
-  // On Android the value is not exact due to various scale conversions.
+  /** On Android the value is not exact due to various scale conversions. */
   expect(Math.abs(scrollTop - 350)).toBeLessThan(1);
 });
 
@@ -97,12 +97,12 @@ it('should work for zero-sized element', async ({ page }) => {
   await div.scrollIntoViewIfNeeded();
 });
 
-it('should wait for nested display:none to become visible', async ({ page, server }) => {
+it('should wait for nested display:none to become visible', async ({ page, server: _server }) => {
   await page.setContent('<span style="display:none"><div>Hello</div></span>');
-  await testWaiting(page, div => div.parentElement.style.display = 'block');
+  await testWaiting(page, div => (div.parentElement.style.display = 'block'));
 });
 
-it('should wait for element to stop moving', async ({ page, server }) => {
+it('should wait for element to stop moving', async ({ page, server: _server }) => {
   await page.setContent(`
     <style>
       @keyframes move {
@@ -118,7 +118,7 @@ it('should wait for element to stop moving', async ({ page, server }) => {
   await testWaiting(page, div => div.classList.remove('animated'));
 });
 
-it('should timeout waiting for visible', async ({ page, server }) => {
+it('should timeout waiting for visible', async ({ page, server: _server }) => {
   await page.setContent('<div style="display:none">Hello</div>');
   const div = await page.$('div');
   const error = await div.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(e => e);

@@ -26,63 +26,66 @@ import { processExit } from '../playwright-core/src/bootstrap';
 import type { SpawnOptions } from 'child_process';
 
 export type LaunchProcessOptions = {
-  command: string,
-  args?: string[],
-  env?: NodeJS.ProcessEnv,
-  shell?: boolean,
-  windowsHide?: boolean,
+  command: string;
+  args?: string[];
+  env?: NodeJS.ProcessEnv;
+  shell?: boolean;
+  windowsHide?: boolean;
 
-  handleSIGINT?: boolean,
-  handleSIGTERM?: boolean,
-  handleSIGHUP?: boolean,
-  stdio: 'pipe' | 'stdin',
-  tempDirectories: string[],
+  handleSIGINT?: boolean;
+  handleSIGTERM?: boolean;
+  handleSIGHUP?: boolean;
+  stdio: 'pipe' | 'stdin';
+  tempDirectories: string[];
 
-  cwd?: string,
+  cwd?: string;
 
-  // Note: attemptToGracefullyClose should reject if it does not close the browser.
-  attemptToGracefullyClose: () => Promise<any>,
-  onExit: (exitCode: number | null, signal: string | null) => void,
-  log: (message: string) => void,
+  /** Note: attemptToGracefullyClose should reject if it does not close the browser. */
+  attemptToGracefullyClose: () => Promise<any>;
+  onExit: (exitCode: number | null, signal: string | null) => void;
+  log: (message: string) => void;
 };
 
 type LaunchResult = {
-  launchedProcess: childProcess.ChildProcess,
-  gracefullyClose: () => Promise<void>,
-  kill: () => Promise<void>,
-  killAndCleanup: () => void,
-  // Flashwright: hands the process over to another Node process (see adoptProcess): this one
-  // stops tracking it and no longer kills it or removes its directories when it exits.
-  release: () => { pid: number, tempDirectories: string[] },
+  launchedProcess: childProcess.ChildProcess;
+  gracefullyClose: () => Promise<void>;
+  kill: () => Promise<void>;
+  killAndCleanup: () => void;
+  /**
+   * Flashwright: hands the process over to another Node process (see adoptProcess): this one
+   * stops tracking it and no longer kills it or removes its directories when it exits.
+   */
+  release: () => { pid: number; tempDirectories: string[] };
 };
 
 export const gracefullyCloseSet = new Set<() => Promise<void>>();
 const killSet = new Set<() => void>();
 
 export async function gracefullyCloseAll() {
-  await Promise.all(Array.from(gracefullyCloseSet).map(gracefullyClose => gracefullyClose().catch(e => {})));
+  await Promise.all(Array.from(gracefullyCloseSet).map(gracefullyClose => gracefullyClose().catch(_e => {})));
 }
 
 export function gracefullyProcessExitDoNotHang(code: number, onExit?: () => Promise<void>) {
-  // Force exit after 30 seconds.
+  /** Force exit after 30 seconds. */
   const beforeExit = onExit ? () => onExit().catch(() => {}) : () => Promise.resolve();
   // eslint-disable-next-line no-restricted-syntax
   const callback = () => beforeExit().then(() => processExit(code));
 
   setTimeout(callback, 30000);
-  // Meanwhile, try to gracefully close all browsers.
+  /** Meanwhile, try to gracefully close all browsers. */
   gracefullyCloseAll().then(callback);
 }
 
 function exitHandler() {
-  for (const kill of killSet)
+  for (const kill of killSet) {
     kill();
+  }
 }
 
 let sigintHandlerCalled = false;
 function sigintHandler() {
   const exitWithCode130 = () => {
-    // Give tests a chance to see that launched process did exit and dispatch any async calls.
+    /** Give tests a chance to see that launched process did exit and dispatch any async calls. */
     if (isUnderTest()) {
       // eslint-disable-next-line no-restricted-syntax
       setTimeout(() => processExit(130), 1000);
@@ -93,13 +96,16 @@ function sigintHandler() {
   };
 
   if (sigintHandlerCalled) {
-    // Resort to default handler from this point on, just in case we hang/stall.
+    /** Resort to default handler from this point on, just in case we hang/stall. */
     process.off('SIGINT', sigintHandler);
 
-    // Upon second Ctrl+C, immediately kill browsers and exit.
-    // This prevents hanging in the case where closing the browser takes a lot of time or is buggy.
-    for (const kill of killSet)
+    /**
+     * Upon second Ctrl+C, immediately kill browsers and exit.
+     * This prevents hanging in the case where closing the browser takes a lot of time or is buggy.
+     */
+    for (const kill of killSet) {
       kill();
+    }
     exitWithCode130();
   } else {
     sigintHandlerCalled = true;
@@ -129,10 +135,12 @@ function addProcessHandlerIfNeeded(name: 'exit' | 'SIGINT' | 'SIGTERM' | 'SIGHUP
   }
 }
 function removeProcessHandlersIfNeeded() {
-  if (killSet.size)
+  if (killSet.size) {
     return;
-  for (const handler of installedHandlers)
+  }
+  for (const handler of installedHandlers) {
     process.off(handler, processHandlers[handler]);
+  }
   installedHandlers.clear();
 }
 
@@ -140,9 +148,11 @@ export async function launchProcess(options: LaunchProcessOptions): Promise<Laun
   const stdio: ('ignore' | 'pipe')[] = options.stdio === 'pipe' ? ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'];
   options.log(`<launching> ${options.command} ${options.args ? options.args.join(' ') : ''}`);
   const spawnOptions: childProcess.SpawnOptions = {
-    // On non-windows platforms, `detached: true` makes child process a leader of a new
-    // process group, making it possible to kill child process tree with `.kill(-pid)` command.
-    // @see https://nodejs.org/api/child_process.html#child_process_options_detached
+    /**
+     * On non-windows platforms, `detached: true` makes child process a leader of a new
+     * process group, making it possible to kill child process tree with `.kill(-pid)` command.
+     * @see https://nodejs.org/api/child_process.html#child_process_options_detached
+     */
     detached: process.platform !== 'win32',
     env: options.env,
     cwd: options.cwd,
@@ -156,18 +166,19 @@ export async function launchProcess(options: LaunchProcessOptions): Promise<Laun
     options.log(`[pid=${spawnedProcess.pid || 'N/A'}] starting temporary directories cleanup`);
     const errors = await removeFolders(options.tempDirectories);
     for (let i = 0; i < options.tempDirectories.length; ++i) {
-      if (errors[i])
+      if (errors[i]) {
         options.log(`[pid=${spawnedProcess.pid || 'N/A'}] exception while removing ${options.tempDirectories[i]}: ${errors[i]}`);
+      }
     }
     options.log(`[pid=${spawnedProcess.pid || 'N/A'}] finished temporary directories cleanup`);
   };
 
-  // Prevent Unhandled 'error' event.
+  /** Prevent Unhandled 'error' event. */
   spawnedProcess.on('error', () => {});
 
   if (!spawnedProcess.pid) {
     let failed: (e: Error) => void;
-    const failedPromise = new Promise<Error>((f, r) => failed = f);
+    const failedPromise = new Promise<Error>((f, _r) => (failed = f));
     spawnedProcess.once('error', error => {
       failed(new Error('Failed to launch: ' + error));
     });
@@ -191,50 +202,58 @@ export async function launchProcess(options: LaunchProcessOptions): Promise<Laun
   let processClosed = false;
   let released = false;
   let fulfillCleanup = () => {};
-  const waitForCleanup = new Promise<void>(f => fulfillCleanup = f);
+  const waitForCleanup = new Promise<void>(f => (fulfillCleanup = f));
   spawnedProcess.once('close', (exitCode, signal) => {
-    if (released)
+    if (released) {
       return;
+    }
     options.log(`[pid=${spawnedProcess.pid}] <process did exit: exitCode=${exitCode}, signal=${signal}>`);
     processClosed = true;
     gracefullyCloseSet.delete(gracefullyClose);
     killSet.delete(killProcessAndCleanup);
     removeProcessHandlersIfNeeded();
     options.onExit(exitCode, signal);
-    // Cleanup as process exits.
+    /** Cleanup as process exits. */
     cleanup().then(fulfillCleanup);
   });
 
   addProcessHandlerIfNeeded('exit');
-  if (options.handleSIGINT)
+  if (options.handleSIGINT) {
     addProcessHandlerIfNeeded('SIGINT');
-  if (options.handleSIGTERM)
+  }
+  if (options.handleSIGTERM) {
     addProcessHandlerIfNeeded('SIGTERM');
-  if (options.handleSIGHUP)
+  }
+  if (options.handleSIGHUP) {
     addProcessHandlerIfNeeded('SIGHUP');
+  }
   gracefullyCloseSet.add(gracefullyClose);
   killSet.add(killProcessAndCleanup);
 
   let gracefullyClosing = false;
   async function gracefullyClose(): Promise<void> {
-    // We keep listeners until we are done, to handle 'exit' and 'SIGINT' while
-    // asynchronously closing to prevent zombie processes. This might introduce
-    // reentrancy to this function, for example user sends SIGINT second time.
-    // In this case, let's forcefully kill the process.
+    /**
+     * We keep listeners until we are done, to handle 'exit' and 'SIGINT' while
+     * asynchronously closing to prevent zombie processes. This might introduce
+     * reentrancy to this function, for example user sends SIGINT second time.
+     * In this case, let's forcefully kill the process.
+     */
     if (gracefullyClosing) {
       options.log(`[pid=${spawnedProcess.pid}] <forcefully close>`);
       killProcess();
-      await waitForCleanup;  // Ensure the process is dead and we have cleaned up.
+      /** Ensure the process is dead and we have cleaned up. */
+      await waitForCleanup;
       return;
     }
     gracefullyClosing = true;
     options.log(`[pid=${spawnedProcess.pid}] <gracefully close start>`);
     await options.attemptToGracefullyClose().catch(() => killProcess());
-    await waitForCleanup;  // Ensure the process is dead and we have cleaned up.
+    /** Ensure the process is dead and we have cleaned up. */
+    await waitForCleanup;
     options.log(`[pid=${spawnedProcess.pid}] <gracefully close end>`);
   }
 
-  // This method has to be sync to be used in the 'exit' event handler.
+  /** This method has to be sync to be used in the 'exit' event handler. */
   function killProcess() {
     gracefullyCloseSet.delete(gracefullyClose);
     killSet.delete(killProcessAndCleanup);
@@ -242,15 +261,16 @@ export async function launchProcess(options: LaunchProcessOptions): Promise<Laun
     options.log(`[pid=${spawnedProcess.pid}] <kill>`);
     if (spawnedProcess.pid && !spawnedProcess.killed && !processClosed) {
       options.log(`[pid=${spawnedProcess.pid}] <will force kill>`);
-      // Force kill the browser.
+      /** Force kill the browser. */
       try {
-        if (process.platform === 'win32')
+        if (process.platform === 'win32') {
           killProcessTree(spawnedProcess.pid);
-        else
+        } else {
           process.kill(-spawnedProcess.pid, 'SIGKILL');
+        }
       } catch (e) {
         options.log(`[pid=${spawnedProcess.pid}] exception while trying to kill process: ${e}`);
-        // the process might have already stopped
+        /** the process might have already stopped */
       }
     } else {
       options.log(`[pid=${spawnedProcess.pid}] <skipped force kill spawnedProcess.killed=${spawnedProcess.killed} processClosed=${processClosed}>`);
@@ -291,32 +311,35 @@ export async function launchProcess(options: LaunchProcessOptions): Promise<Laun
 }
 
 export type AdoptProcessOptions = {
-  pid: number,
-  tempDirectories: string[],
-  // Resolves when the process is gone; for a browser, when its DevTools pipe closes.
-  exited: Promise<void>,
-  handleSIGINT?: boolean,
-  handleSIGTERM?: boolean,
-  handleSIGHUP?: boolean,
-  attemptToGracefullyClose: () => Promise<any>,
-  onExit: () => void,
-  log: (message: string) => void,
+  pid: number;
+  tempDirectories: string[];
+  /** Resolves when the process is gone; for a browser, when its DevTools pipe closes. */
+  exited: Promise<void>;
+  handleSIGINT?: boolean;
+  handleSIGTERM?: boolean;
+  handleSIGHUP?: boolean;
+  attemptToGracefullyClose: () => Promise<any>;
+  onExit: () => void;
+  log: (message: string) => void;
 };
 
-// Flashwright: tracks a process that another Node process launched and released, like
-// launchProcess tracks its own: it is closed or killed with this process and its temporary
-// directories are removed once it exits. It must lead its own process group (launchProcess starts
-// processes detached).
+/**
+ * Flashwright: tracks a process that another Node process launched and released, like
+ * launchProcess tracks its own: it is closed or killed with this process and its temporary
+ * directories are removed once it exits. It must lead its own process group (launchProcess starts
+ * processes detached).
+ */
 export function adoptProcess(options: AdoptProcessOptions): Omit<LaunchResult, 'launchedProcess'> {
   const { pid } = options;
   let processClosed = false;
   let released = false;
   let fulfillCleanup = () => {};
-  const waitForCleanup = new Promise<void>(f => fulfillCleanup = f);
+  const waitForCleanup = new Promise<void>(f => (fulfillCleanup = f));
   options.log(`<adopted> pid=${pid}`);
   void options.exited.then(async () => {
-    if (released)
+    if (released) {
       return;
+    }
     options.log(`[pid=${pid}] <process did exit>`);
     processClosed = true;
     gracefullyCloseSet.delete(gracefullyClose);
@@ -325,19 +348,23 @@ export function adoptProcess(options: AdoptProcessOptions): Omit<LaunchResult, '
     options.onExit();
     const errors = await removeFolders(options.tempDirectories);
     for (let i = 0; i < options.tempDirectories.length; ++i) {
-      if (errors[i])
+      if (errors[i]) {
         options.log(`[pid=${pid}] exception while removing ${options.tempDirectories[i]}: ${errors[i]}`);
+      }
     }
     fulfillCleanup();
   });
 
   addProcessHandlerIfNeeded('exit');
-  if (options.handleSIGINT)
+  if (options.handleSIGINT) {
     addProcessHandlerIfNeeded('SIGINT');
-  if (options.handleSIGTERM)
+  }
+  if (options.handleSIGTERM) {
     addProcessHandlerIfNeeded('SIGTERM');
-  if (options.handleSIGHUP)
+  }
+  if (options.handleSIGHUP) {
     addProcessHandlerIfNeeded('SIGHUP');
+  }
   gracefullyCloseSet.add(gracefullyClose);
   killSet.add(killProcessAndCleanup);
 
@@ -353,13 +380,14 @@ export function adoptProcess(options: AdoptProcessOptions): Omit<LaunchResult, '
     await waitForCleanup;
   }
 
-  // Sync, for the 'exit' event handler.
+  /** Sync, for the 'exit' event handler. */
   function killProcess() {
     gracefullyCloseSet.delete(gracefullyClose);
     killSet.delete(killProcessAndCleanup);
     removeProcessHandlersIfNeeded();
-    if (processClosed)
+    if (processClosed) {
       return;
+    }
     options.log(`[pid=${pid}] <will force kill>`);
     try {
       process.kill(-pid, 'SIGKILL');
@@ -401,32 +429,42 @@ export function adoptProcess(options: AdoptProcessOptions): Omit<LaunchResult, '
 
 export function killProcessTree(pid: number) {
   try {
-    if (process.platform === 'win32')
+    if (process.platform === 'win32') {
       childProcess.spawnSync(`taskkill /pid ${pid} /T /F`, { shell: true, windowsHide: true });
-    else
+    } else {
       process.kill(pid, 'SIGKILL');
+    }
   } catch {
-    // The process may have already exited.
+    /** The process may have already exited. */
   }
 }
 
-export function spawnAsync(cmd: string, args: string[], options: SpawnOptions = {}): Promise<{stdout: string, stderr: string, code: number | null, error?: Error, timedOut?: boolean}> {
+export function spawnAsync(
+  cmd: string,
+  args: string[],
+  options: SpawnOptions = {}
+): Promise<{ stdout: string; stderr: string; code: number | null; error?: Error; timedOut?: boolean }> {
   const { timeout, ...spawnOptions } = options;
   const child = childProcess.spawn(cmd, args, { windowsHide: true, ...spawnOptions });
 
   return new Promise(resolve => {
     let stdout = '';
     let stderr = '';
-    if (child.stdout)
-      child.stdout.on('data', data => stdout += data.toString());
-    if (child.stderr)
-      child.stderr.on('data', data => stderr += data.toString());
-    // Node's timeout only kills the direct child; 'close' never fires while grandchildren hold the stdio pipes.
-    const timer = timeout ? setTimeout(() => {
-      if (child.pid)
-        killProcessTree(child.pid);
-      resolve({ stdout, stderr, code: null, timedOut: true });
-    }, timeout) : undefined;
+    if (child.stdout) {
+      child.stdout.on('data', data => (stdout += data.toString()));
+    }
+    if (child.stderr) {
+      child.stderr.on('data', data => (stderr += data.toString()));
+    }
+    /** Node's timeout only kills the direct child; 'close' never fires while grandchildren hold the stdio pipes. */
+    const timer = timeout
+      ? setTimeout(() => {
+          if (child.pid) {
+            killProcessTree(child.pid);
+          }
+          resolve({ stdout, stderr, code: null, timedOut: true });
+        }, timeout)
+      : undefined;
     child.on('close', code => {
       clearTimeout(timer);
       resolve({ stdout, stderr, code });
@@ -438,9 +476,10 @@ export function spawnAsync(cmd: string, args: string[], options: SpawnOptions = 
   });
 }
 
-export function envArrayToObject(env: { name: string, value: string }[]): NodeJS.ProcessEnv {
+export function envArrayToObject(env: { name: string; value: string }[]): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
-  for (const { name, value } of env)
+  for (const { name, value } of env) {
     result[name] = value;
+  }
   return result;
 }

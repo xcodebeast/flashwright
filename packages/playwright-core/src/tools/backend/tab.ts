@@ -36,7 +36,7 @@ import type { WebMCPListing } from './webmcp';
 import type * as playwright from '../../..';
 
 const TabEvents = {
-  modalState: 'modalState'
+  modalState: 'modalState',
 };
 
 type TabEventsInterface = {
@@ -75,14 +75,13 @@ type RequestLogEntry = {
 
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
-
 export type TabHeader = {
   title: string;
   url: string;
   current: boolean;
   crashed: boolean;
-  mainDocumentStatus?: { status: number, statusText: string };
-  console: { total: number, warnings: number, errors: number };
+  mainDocumentStatus?: { status: number; statusText: string };
+  console: { total: number; warnings: number; errors: number };
   webmcpToolCount?: number;
   isolatedContext?: string;
 };
@@ -99,10 +98,16 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   readonly context: Context;
   readonly page: playwright.Page;
   readonly isolatedContext: string | undefined;
-  private _lastHeader: TabHeader = { title: 'about:blank', url: 'about:blank', current: false, crashed: false, console: { total: 0, warnings: 0, errors: 0 } };
+  private _lastHeader: TabHeader = {
+    title: 'about:blank',
+    url: 'about:blank',
+    current: false,
+    crashed: false,
+    console: { total: 0, warnings: 0, errors: 0 },
+  };
   private _downloads: Download[] = [];
   private _requests: playwright.Request[] = [];
-  private _mainDocumentStatus: { status: number, statusText: string } | undefined;
+  private _mainDocumentStatus: { status: number; statusText: string } | undefined;
   private _onPageClose: (tab: Tab) => void;
   crashed = false;
   private _modalStates: ModalState[] = [];
@@ -112,9 +117,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _consoleLog: LogFile;
   private _eventHandlerErrors: ConsoleMessage[] = [];
   private _disposables: Disposable[];
-  readonly actionTimeoutOptions: { timeout?: number; };
-  readonly navigationTimeoutOptions: { timeout?: number; };
-  readonly expectTimeoutOptions: { timeout?: number; };
+  readonly actionTimeoutOptions: { timeout?: number };
+  readonly navigationTimeoutOptions: { timeout?: number };
+  readonly expectTimeoutOptions: { timeout?: number };
 
   constructor(context: Context, page: playwright.Page, isolatedContext: string | undefined, onPageClose: (tab: Tab) => void) {
     super();
@@ -131,13 +136,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       eventsHelper.addEventListener(p, 'response', response => this._handleResponse(response)),
       eventsHelper.addEventListener(p, 'requestfailed', request => this._handleRequestFailed(request)),
       eventsHelper.addEventListener(p, 'close', () => this._onClose()),
-      eventsHelper.addEventListener(p, 'crash', () => { this.crashed = true; }),
+      eventsHelper.addEventListener(p, 'crash', () => {
+        this.crashed = true;
+      }),
       eventsHelper.addEventListener(p, 'filechooser', chooser => {
         this.setModalState({
           type: 'fileChooser',
           description: 'File chooser',
           fileChooser: chooser,
-          clearedBy: { tool: uploadFile.schema.name, skill: 'upload' }
+          clearedBy: { tool: uploadFile.schema.name, skill: 'upload' },
         });
       }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
@@ -173,20 +180,24 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   static async collectConsoleMessages(page: playwright.Page): Promise<ConsoleMessage[]> {
     const result: ConsoleMessage[] = [];
     const messages = await page.consoleMessages().catch(() => []);
-    for (const message of messages)
+    for (const message of messages) {
       result.push(messageToConsoleMessage(message));
+    }
     const errors = await page.pageErrors().catch(() => []);
-    for (const error of errors)
+    for (const error of errors) {
       result.push(pageErrorToConsoleMessage(error));
+    }
     return result;
   }
 
   private async _initialize() {
-    for (const message of await Tab.collectConsoleMessages(this.page))
+    for (const message of await Tab.collectConsoleMessages(this.page)) {
       this._handleConsoleMessage(message);
+    }
     const requests = await this.page.requests().catch(() => []);
-    for (const request of requests.filter(r => r.existingResponse() || r.failure()))
+    for (const request of requests.filter(r => r.existingResponse() || r.failure())) {
       this._requests.push(request);
+    }
     for (const initPage of this.context.config.browser?.initPage || []) {
       try {
         const { default: func } = require(initPage);
@@ -216,19 +227,23 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       type: 'dialog',
       description: `"${dialog.type()}" dialog with message "${dialog.message()}"`,
       dialog,
-      clearedBy: { tool: handleDialog.schema.name, skill: 'dialog-accept or dialog-dismiss' }
+      clearedBy: { tool: handleDialog.schema.name, skill: 'dialog-accept or dialog-dismiss' },
     });
   }
 
   private _dialogClosed(dialog: playwright.Dialog) {
     const modalState = this._modalStates.find(state => state.type === 'dialog' && state.dialog === dialog);
-    if (modalState)
+    if (modalState) {
       this.clearModalState(modalState);
+    }
   }
 
   private async _downloadStarted(download: playwright.Download) {
-    // Do not trust web names.
-    const outputFile = await this.context.outputFile({ suggestedFilename: sanitizeForFilePath(download.suggestedFilename()), prefix: 'download', ext: 'bin' }, { origin: 'code' });
+    /** Do not trust web names. */
+    const outputFile = await this.context.outputFile(
+      { suggestedFilename: sanitizeForFilePath(download.suggestedFilename()), prefix: 'download', ext: 'bin' },
+      { origin: 'code' }
+    );
     const entry = {
       download,
       finished: false,
@@ -258,16 +273,19 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _handleRequest(request: playwright.Request) {
     this._requests.push(request);
-    // TODO: request start time is not available for fetch() before the
-    // response is received, so we use Date.now() as a fallback.
+    /**
+     * TODO: request start time is not available for fetch() before the
+     * response is received, so we use Date.now() as a fallback.
+     */
     const wallTime = request.timing().startTime || Date.now();
     this._addLogEntry({ type: 'request', wallTime, request });
   }
 
   private _handleResponse(response: playwright.Response) {
     const request = response.request();
-    if (request.isNavigationRequest() && response.frame() === this.page.mainFrame() && !request.redirectedTo())
+    if (request.isNavigationRequest() && response.frame() === this.page.mainFrame() && !request.redirectedTo()) {
       this._mainDocumentStatus = { status: response.status(), statusText: response.statusText() };
+    }
     const timing = request.timing();
     const wallTime = timing.responseStart + timing.startTime;
     this._addLogEntry({ type: 'request', wallTime, request });
@@ -282,8 +300,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _handleConsoleMessage(message: ConsoleMessage) {
     const wallTime = message.timestamp;
     this._addLogEntry({ type: 'console', wallTime, message });
-    if (shouldIncludeMessage(this.context.config.console?.level, message.type))
+    if (shouldIncludeMessage(this.context.config.console?.level, message.type)) {
       this._consoleLog.appendLine(wallTime, message.toString());
+    }
   }
 
   logErrorMessage(text: string) {
@@ -293,8 +312,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   logError(error: unknown) {
     const message = pageErrorToConsoleMessage(error);
     this._eventHandlerErrors.push(message);
-    if (this._eventHandlerErrors.length > 200)
+    if (this._eventHandlerErrors.length > 200) {
       this._eventHandlerErrors.shift();
+    }
     this._handleConsoleMessage(message);
   }
 
@@ -346,10 +366,11 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async checkUrlAndNavigate(url: string): Promise<string> {
     const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url) || /^(about|data|blob|javascript):/i.test(url);
     if (!hasScheme) {
-      if (url.startsWith('localhost') || url.startsWith('127.0.0.1') || url.startsWith('0.0.0.0') || url.startsWith('[::1]'))
+      if (url.startsWith('localhost') || url.startsWith('127.0.0.1') || url.startsWith('0.0.0.0') || url.startsWith('[::1]')) {
         url = 'http://' + url;
-      else
+      } else {
         url = 'https://' + url;
+      }
     }
     this.context.checkUrlAllowed(url);
     await this.navigate(url);
@@ -375,16 +396,18 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         throw e;
       }
       const download = await downloadEvent;
-      if (!download)
+      if (!download) {
         throw e;
-      // Make sure other "download" listeners are notified first.
+      }
+      /** Make sure other "download" listeners are notified first. */
       await new Promise(resolve => setTimeout(resolve, 500));
       return;
     }
-    if (modalStates.length)
+    if (modalStates.length) {
       return;
+    }
 
-    // Cap load event to 5 seconds, the page is operational at this point.
+    /** Cap load event to 5 seconds, the page is operational at this point. */
     await this.waitForLoadState('load', { timeout: 5000 });
   }
 
@@ -409,8 +432,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     });
   }
 
-
-  async consoleMessageCount(): Promise<{ total: number, errors: number, warnings: number }> {
+  async consoleMessageCount(): Promise<{ total: number; errors: number; warnings: number }> {
     await this._initializedPromise;
     const messages = await this.page.consoleMessages({ filter: 'since-navigation' });
     const pageErrors = await this.page.pageErrors({ filter: 'since-navigation' });
@@ -418,10 +440,11 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let errors = pageErrors.length + eventHandlerErrors.length;
     let warnings = 0;
     for (const message of messages) {
-      if (message.type() === 'error')
+      if (message.type() === 'error') {
         errors++;
-      else if (message.type() === 'warning')
+      } else if (message.type() === 'warning') {
         warnings++;
+      }
     }
     return { total: messages.length + pageErrors.length + eventHandlerErrors.length, errors, warnings };
   }
@@ -432,13 +455,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const messages = await this.page.consoleMessages({ filter: all ? 'all' : 'since-navigation' });
     for (const message of messages) {
       const cm = messageToConsoleMessage(message);
-      if (shouldIncludeMessage(level, cm.type))
+      if (shouldIncludeMessage(level, cm.type)) {
         result.push(cm);
+      }
     }
     if (shouldIncludeMessage(level, 'error')) {
       const errors = await this.page.pageErrors({ filter: all ? 'all' : 'since-navigation' });
-      for (const error of errors)
+      for (const error of errors) {
         result.push(pageErrorToConsoleMessage(error));
+      }
       result.push(...this._eventHandlerErrors);
     }
     return result;
@@ -447,10 +472,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async clearConsoleMessages() {
     await this._initializedPromise;
     this._eventHandlerErrors.length = 0;
-    await Promise.all([
-      this.page.clearConsoleMessages(),
-      this.page.clearPageErrors()
-    ]);
+    await Promise.all([this.page.clearConsoleMessages(), this.page.clearPageErrors()]);
   }
 
   async requests(): Promise<playwright.Request[]> {
@@ -463,9 +485,16 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._requests.length = 0;
   }
 
-  async captureSnapshot(root: playwright.Locator | undefined, depth: number | undefined, boxes: boolean | undefined, relativeTo: string | undefined, ariaFormat: 'none' | 'text' | 'json' = 'text', updateWebMCP: boolean = false): Promise<TabSnapshot> {
+  async captureSnapshot(
+    root: playwright.Locator | undefined,
+    depth: number | undefined,
+    boxes: boolean | undefined,
+    relativeTo: string | undefined,
+    ariaFormat: 'none' | 'text' | 'json' = 'text',
+    updateWebMCP: boolean = false
+  ): Promise<TabSnapshot> {
     await this._initializedPromise;
-    // Kick the WebMCP refresh off next to the aria snapshot so its latency hides behind the tree walk.
+    /** Kick the WebMCP refresh off next to the aria snapshot so its latency hides behind the tree walk. */
     const webmcpPromise = updateWebMCP ? this.updateWebMCPTools() : undefined;
     let tabSnapshot: TabSnapshot | undefined;
     let modalStates: ModalState[] = [];
@@ -493,13 +522,17 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         }
       });
     } else if (this.modalStates().length) {
-      // Matches the aria path's modal fallback below, without the race: there
-      // is no tree walk for a modal to interrupt.
+      /**
+       * Matches the aria path's modal fallback below, without the race: there
+       * is no tree walk for a modal to interrupt.
+       */
       modalStates = this.modalStates();
     } else {
-      // The caller will not render the aria snapshot, so skip the accessibility
-      // tree walk, which dominates response latency on heavy pages. Console and
-      // events are still reported via the shared tail below.
+      /**
+       * The caller will not render the aria snapshot, so skip the accessibility
+       * tree walk, which dominates response latency on heavy pages. Console and
+       * events are still reported via the shared tail below.
+       */
       tabSnapshot = { ariaSnapshot: '', modalStates: [], events: [] };
     }
     if (tabSnapshot) {
@@ -513,8 +546,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       modalStates,
       events: [],
     };
-    if (webmcpPromise)
+    if (webmcpPromise) {
       await this._raceAgainstModalStates(() => webmcpPromise);
+    }
     return result;
   }
 
@@ -523,15 +557,20 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   }
 
   async updateWebMCPTools(): Promise<void> {
-    if (this.context.config.webmcp === false)
+    if (this.context.config.webmcp === false) {
       return;
-    if (this._javaScriptBlocked())
+    }
+    if (this._javaScriptBlocked()) {
       return;
+    }
     const listing = await listWebMCPTools(this);
-    // A dialog that opened while probing produces the same empty listing as a page
-    // with no tools, so keep what we had rather than clobbering the cache with it.
-    if (this._javaScriptBlocked())
+    /**
+     * A dialog that opened while probing produces the same empty listing as a page
+     * with no tools, so keep what we had rather than clobbering the cache with it.
+     */
+    if (this._javaScriptBlocked()) {
       return;
+    }
     this._webmcpTools = listing;
     this.context.maybeNotifyWebMCPToolsChanged();
   }
@@ -541,8 +580,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   }
 
   private async _raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
-    if (this.modalStates().length)
+    if (this.modalStates().length) {
       return this.modalStates();
+    }
 
     const promise = new ManualPromise<ModalState[]>();
     const listener = (modalState: ModalState) => promise.resolve([modalState]);
@@ -560,33 +600,39 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     await this._raceAgainstModalStates(() => waitForCompletion(this, callback));
   }
 
-  async targetLocator(params: { element?: string, target: string }): Promise<{ locator: playwright.Locator, resolved: string, selector: string }> {
+  async targetLocator(params: { element?: string; target: string }): Promise<{ locator: playwright.Locator; resolved: string; selector: string }> {
     await this._initializedPromise;
     return (await this.targetLocators([params]))[0];
   }
 
-  async targetLocators(params: { element?: string, target: string }[]): Promise<{ locator: playwright.Locator, resolved: string, selector: string }[]> {
+  async targetLocators(
+    params: { element?: string; target: string }[]
+  ): Promise<{ locator: playwright.Locator; resolved: string; selector: string }[]> {
     await this._initializedPromise;
-    return Promise.all(params.map(async param => {
-      if (!param.target.match(/^(f\d+)?e\d+$/)) {
-        const selector = targetAsSelector(param.target, this.context.config.testIdAttribute || 'data-testid');
-        const handle = selector ? await this.page.$(selector) : null;
-        if (!handle)
-          throw new Error(targetErrorMessage(param.target, !!selector));
-        handle.dispose().catch(() => {});
-        return { locator: this.page.locator(selector), resolved: asLocator('javascript', selector), selector };
-      } else {
-        try {
-          let locator = this.page.getByRef(param.target);
-          if (param.element)
-            locator = locator.describe(param.element);
-          const resolved = await locator.normalize();
-          return { locator, resolved: resolved.toString(), selector: locatorSelector(resolved) };
-        } catch (e) {
-          throw new Error(`Ref ${param.target} not found in the current page snapshot. Try capturing new snapshot.`);
+    return Promise.all(
+      params.map(async param => {
+        if (!param.target.match(/^(f\d+)?e\d+$/)) {
+          const selector = targetAsSelector(param.target, this.context.config.testIdAttribute || 'data-testid');
+          const handle = selector ? await this.page.$(selector) : null;
+          if (!handle) {
+            throw new Error(targetErrorMessage(param.target, !!selector));
+          }
+          handle.dispose().catch(() => {});
+          return { locator: this.page.locator(selector), resolved: asLocator('javascript', selector), selector };
+        } else {
+          try {
+            let locator = this.page.getByRef(param.target);
+            if (param.element) {
+              locator = locator.describe(param.element);
+            }
+            const resolved = await locator.normalize();
+            return { locator, resolved: resolved.toString(), selector: locatorSelector(resolved) };
+          } catch {
+            throw new Error(`Ref ${param.target} not found in the current page snapshot. Try capturing new snapshot.`);
+          }
         }
-      }
-    }));
+      })
+    );
   }
 
   async waitForTimeout(time: number) {
@@ -598,31 +644,39 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     await this.page.evaluate(ms => new Promise(f => setTimeout(f, ms)), time).catch(() => {});
   }
 
-  // Flashwright: the adaptive settle (timeouts.adaptiveSettle). Resolves once the page has had no
-  // DOM changes for 100ms, or after `maxTime` if it keeps changing.
+  /**
+   * Flashwright: the adaptive settle (timeouts.adaptiveSettle). Resolves once the page has had no
+   * DOM changes for 100ms, or after `maxTime` if it keeps changing.
+   */
   async waitForQuiet(maxTime: number) {
     if (this._javaScriptBlocked()) {
       await new Promise(f => setTimeout(f, maxTime));
       return;
     }
 
-    await this.page.evaluate(({ quietTime, maxTime }) => new Promise<void>(resolve => {
-      let quietTimer: ReturnType<typeof setTimeout>;
-      const done = () => {
-        observer.disconnect();
-        clearTimeout(quietTimer);
-        clearTimeout(maxTimer);
-        resolve();
-      };
-      const restart = () => {
-        clearTimeout(quietTimer);
-        quietTimer = setTimeout(done, quietTime);
-      };
-      const observer = new MutationObserver(restart);
-      observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-      const maxTimer = setTimeout(done, maxTime);
-      restart();
-    }), { quietTime: Math.min(100, maxTime), maxTime }).catch(() => {});
+    await this.page
+      .evaluate(
+        ({ quietTime, maxTime }) =>
+          new Promise<void>(resolve => {
+            let quietTimer: ReturnType<typeof setTimeout>;
+            const done = () => {
+              observer.disconnect();
+              clearTimeout(quietTimer);
+              clearTimeout(maxTimer);
+              resolve();
+            };
+            const restart = () => {
+              clearTimeout(quietTimer);
+              quietTimer = setTimeout(done, quietTime);
+            };
+            const observer = new MutationObserver(restart);
+            observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+            const maxTimer = setTimeout(done, maxTime);
+            restart();
+          }),
+        { quietTime: Math.min(100, maxTime), maxTime }
+      )
+      .catch(() => {});
   }
 }
 
@@ -637,12 +691,13 @@ export function locatorSelector(locator: playwright.Locator): string {
   return (locator as unknown as { _selector: string })._selector;
 }
 
-// Accepts a selector or a locator in any language, e.g. `getByRole('button')` or `get_by_role("button")`.
+/** Accepts a selector or a locator in any language, e.g. `getByRole('button')` or `get_by_role("button")`. */
 function targetAsSelector(target: string, testIdAttributeName: string): string {
   for (const language of ['javascript', 'python', 'java', 'csharp'] as const) {
     const selector = locatorOrSelectorAsSelector(language, target, testIdAttributeName);
-    if (selector)
+    if (selector) {
       return selector;
+    }
   }
   return '';
 }
@@ -650,10 +705,12 @@ function targetAsSelector(target: string, testIdAttributeName: string): string {
 function targetErrorMessage(target: string, isSelector: boolean): string {
   const message = isSelector ? `"${target}" does not match any elements.` : `"${target}" is not a valid target.`;
   const ref = target.match(/\[ref=((?:f\d+)?e\d+)\]/)?.[1];
-  if (ref)
+  if (ref) {
     return `${message} To use the element with [ref=${ref}] from the page snapshot, pass "${ref}" as the target.`;
-  if (!isSelector)
+  }
+  if (!isSelector) {
     return `${message} Use a ref from the page snapshot (e.g. "e5"), a CSS selector, or a locator (e.g. "getByRole('button', { name: 'Submit' })").`;
+  }
   return message;
 }
 
@@ -685,10 +742,12 @@ function pageErrorToConsoleMessage(errorOrValue: unknown): ConsoleMessage {
 
 export function renderModalStates(config: ContextConfig, modalStates: ModalState[]): string[] {
   const result: string[] = [];
-  if (modalStates.length === 0)
+  if (modalStates.length === 0) {
     result.push('- There is no modal state present');
-  for (const state of modalStates)
+  }
+  for (const state of modalStates) {
     result.push(`- [${state.description}]: can be handled by ${config.skillMode ? state.clearedBy.skill : state.clearedBy.tool}`);
+  }
   return result;
 }
 
@@ -736,21 +795,24 @@ const tabSymbol = Symbol('tabSymbol');
 function sanitizeForFilePath(s: string) {
   const sanitize = (s: string) => s.replace(/[\x00-\x2C\x2E-\x2F\x3A-\x40\x5B-\x60\x7B-\x7F]+/g, '-');
   const separator = s.lastIndexOf('.');
-  if (separator === -1)
+  if (separator === -1) {
     return sanitize(s);
+  }
   return sanitize(s.substring(0, separator)) + '.' + sanitize(s.substring(separator + 1));
 }
 
 function tabHeaderEquals(a: TabHeader, b: TabHeader): boolean {
-  return a.title === b.title &&
-      a.url === b.url &&
-      a.current === b.current &&
-      a.crashed === b.crashed &&
-      a.mainDocumentStatus?.status === b.mainDocumentStatus?.status &&
-      a.mainDocumentStatus?.statusText === b.mainDocumentStatus?.statusText &&
-      a.console.errors === b.console.errors &&
-      a.console.warnings === b.console.warnings &&
-      a.console.total === b.console.total &&
-      a.webmcpToolCount === b.webmcpToolCount &&
-      a.isolatedContext === b.isolatedContext;
+  return (
+    a.title === b.title &&
+    a.url === b.url &&
+    a.current === b.current &&
+    a.crashed === b.crashed &&
+    a.mainDocumentStatus?.status === b.mainDocumentStatus?.status &&
+    a.mainDocumentStatus?.statusText === b.mainDocumentStatus?.statusText &&
+    a.console.errors === b.console.errors &&
+    a.console.warnings === b.console.warnings &&
+    a.console.total === b.console.total &&
+    a.webmcpToolCount === b.webmcpToolCount &&
+    a.isolatedContext === b.isolatedContext
+  );
 }

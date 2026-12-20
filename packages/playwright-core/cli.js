@@ -15,8 +15,10 @@
  * limitations under the License.
  */
 require('./lib/bootstrap');
-// Flashwright: keep V8's compiled code for Playwright's own modules across runs. Setting the
-// environment variable extends the cache to worker processes.
+/**
+ * Flashwright: keep V8's compiled code for Playwright's own modules across runs. Setting the
+ * environment variable extends the cache to worker processes.
+ */
 const nodeModule = require('module');
 if (nodeModule.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
   const { directory } = nodeModule.enableCompileCache();
@@ -24,7 +26,7 @@ if (nodeModule.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
     process.env.NODE_COMPILE_CACHE = directory;
 }
 
-// Flashwright: `cli` commands only forward to a browser session; skip loading every command.
+/** Flashwright: `cli` commands only forward to a browser session; skip loading every command. */
 if (process.argv[2] === 'cli') {
   require('./lib/coreBundle').runCliClient();
 } else {

@@ -23,8 +23,10 @@ import type { ParsedSelector } from '@isomorphic/selectorParser';
 
 export type HighlightOptions = {
   style?: string;
-  anyFrame?: boolean; // Highlight in all the frames the selector could resolve to, instead of a single one.
-  frame?: Frame; // Resolve the selector relative to this frame, defaults to the main frame.
+  /** Highlight in all the frames the selector could resolve to, instead of a single one. */
+  anyFrame?: boolean;
+  /** Resolve the selector relative to this frame, defaults to the main frame. */
+  frame?: Frame;
 };
 
 type HighlightEntry = HighlightOptions & {
@@ -32,7 +34,7 @@ type HighlightEntry = HighlightOptions & {
   frame: Frame;
 };
 
-// Custom selector engines run in the main world, so highlights may live in either world.
+/** Custom selector engines run in the main world, so highlights may live in either world. */
 const worlds: types.World[] = ['utility', 'main'];
 
 export class HighlightController {
@@ -45,19 +47,20 @@ export class HighlightController {
     this._page = page;
     page.on(Page.Events.FrameDetached, frame => {
       for (const [key, entry] of this._entries) {
-        if (entry.frame === frame)
+        if (entry.frame === frame) {
           this._entries.delete(key);
+        }
       }
     });
   }
 
-  // Flashwright: highlights are resolved again as the page changes (see IdleDetector).
+  /** Flashwright: highlights are resolved again as the page changes (see IdleDetector). */
   hasHighlights(): boolean {
     return this._entries.size > 0;
   }
 
   async addHighlight(selector: string, options: HighlightOptions = {}) {
-    // Validate the selector upfront, so that the caller gets a synchronous error.
+    /** Validate the selector upfront, so that the caller gets a synchronous error. */
     this._page.browserContext.selectors().parseSelector(selector, false);
     const frame = options.frame ?? this._page.mainFrame();
     this._entries.set(this._key(frame, selector), { selector, ...options, frame });
@@ -82,12 +85,20 @@ export class HighlightController {
 
   async hideHighlights() {
     this._entries.clear();
-    await Promise.all(this._page.frames().map(frame => frame.raceAgainstEvaluationStallingEvents(async () => {
-      await Promise.all(worlds.map(async world => {
-        const injectedScript = await frame.existingContext(world)?.injectedScript();
-        await injectedScript?.evaluate(injected => injected.hideHighlight());
-      }));
-    }).catch(() => {})));
+    await Promise.all(
+      this._page.frames().map(frame =>
+        frame
+          .raceAgainstEvaluationStallingEvents(async () => {
+            await Promise.all(
+              worlds.map(async world => {
+                const injectedScript = await frame.existingContext(world)?.injectedScript();
+                await injectedScript?.evaluate(injected => injected.hideHighlight());
+              })
+            );
+          })
+          .catch(() => {})
+      )
+    );
   }
 
   private _resolveNow(): Promise<void> {
@@ -100,16 +111,20 @@ export class HighlightController {
   }
 
   private async _resolve() {
-    if (this._page.isClosed())
+    if (this._page.isClosed()) {
       return;
+    }
 
-    const perContext = new Map<FrameExecutionContext, { selector: ParsedSelector, cssStyle?: string }[]>();
+    const perContext = new Map<FrameExecutionContext, { selector: ParsedSelector; cssStyle?: string }[]>();
     for (const entry of this._entries.values()) {
-      const results = await entry.frame.selectors.resolveFramesForSelector({ selector: entry.selector, strict: false, anyFrame: entry.anyFrame, internal: true }).catch(() => []);
+      const results = await entry.frame.selectors
+        .resolveFramesForSelector({ selector: entry.selector, strict: false, anyFrame: entry.anyFrame, internal: true })
+        .catch(() => []);
       for (const { frame, info } of results) {
         const context = frame.existingContext(info.world);
-        if (!context)
+        if (!context) {
           continue;
+        }
         let list = perContext.get(context);
         if (!list) {
           list = [];
@@ -119,20 +134,28 @@ export class HighlightController {
       }
     }
 
-    await Promise.all(this._page.frames().map(async frame => {
-      await frame.raceAgainstEvaluationStallingEvents(async () => {
-        await Promise.all(worlds.map(async world => {
-          const context = frame.existingContext(world);
-          if (!context)
-            return;
-          const highlights = perContext.get(context) || [];
-          const injectedScript = await context.injectedScript();
-          await injectedScript.evaluate((injected, highlights) => injected.setHighlights(highlights), highlights);
-        }));
-      }).catch(() => {});
-    }));
+    await Promise.all(
+      this._page.frames().map(async frame => {
+        await frame
+          .raceAgainstEvaluationStallingEvents(async () => {
+            await Promise.all(
+              worlds.map(async world => {
+                const context = frame.existingContext(world);
+                if (!context) {
+                  return;
+                }
+                const highlights = perContext.get(context) || [];
+                const injectedScript = await context.injectedScript();
+                await injectedScript.evaluate((injected, highlights) => injected.setHighlights(highlights), highlights);
+              })
+            );
+          })
+          .catch(() => {});
+      })
+    );
 
-    if (this._entries.size && !this._resolutionTimer && !this._page.isClosed())
+    if (this._entries.size && !this._resolutionTimer && !this._page.isClosed()) {
       this._resolutionTimer = setTimeout(() => this._resolveNow(), 1000);
+    }
   }
 }

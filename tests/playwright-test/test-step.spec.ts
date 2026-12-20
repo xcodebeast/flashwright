@@ -114,14 +114,15 @@ export default class MyReporter implements Reporter {
 `;
 
 test('should report api step hierarchy', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await test.step('outer step 1', async () => {
@@ -133,8 +134,10 @@ test('should report api step hierarchy', async ({ runInlineTest }) => {
           await test.step('inner step 2.2', async () => {});
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toBe(`
@@ -159,22 +162,25 @@ pw:api    |    Close context
 });
 
 test('should report before hooks step error', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeEach(async ({}) => {
         throw new Error('oh my');
       });
       test('pass', async ({}) => {
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.output).toBe(`
@@ -189,22 +195,25 @@ hook      |Worker Cleanup
 });
 
 test('should not report nested after hooks', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('timeout', async ({ page }) => {
         await test.step('my step', async () => {
           await new Promise(() => {});
         });
       });
-    `
-  }, { reporter: '', workers: 1, timeout: 2000 });
+    `,
+    },
+    { reporter: '', workers: 1, timeout: 2000 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -239,14 +248,15 @@ test('should report test.step from fixtures', async ({ runInlineTest }) => {
     module.exports = Reporter;
   `;
 
-  const result = await runInlineTest({
-    'reporter.ts': expectReporterJS,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': expectReporterJS,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: async ({}, use) => {
@@ -262,8 +272,10 @@ test('should report test.step from fixtures', async ({ runInlineTest }) => {
           await foo();
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -287,20 +299,23 @@ test('should report test.step from fixtures', async ({ runInlineTest }) => {
 });
 
 test('should report expect step locations', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         expect(true).toBeTruthy();
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toBe(`
@@ -311,14 +326,15 @@ hook      |After Hooks
 });
 
 test('should report custom expect steps', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: [['./reporter']],
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect as baseExpect } from '@playwright/test';
 
       const expect = baseExpect.extend({
@@ -352,8 +368,10 @@ test('should report custom expect steps', async ({ runInlineTest }) => {
         expect(15).toBeWithinRange(10, 20);
         await expect(1).toBeFailingAsync(22);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.output).toBe(`
@@ -368,8 +386,9 @@ hook      |Worker Cleanup
 });
 
 test('should not pass return value from step', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('steps with return values', async ({ page }) => {
         const v1 = await test.step('my step', () => {
@@ -381,8 +400,10 @@ test('should not pass return value from step', async ({ runInlineTest }) => {
         });
         console.log('v2 = ' + v2);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('v1 = 10');
@@ -390,8 +411,9 @@ test('should not pass return value from step', async ({ runInlineTest }) => {
 });
 
 test('should contain steps chain in the stack', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       async function innerFunction(page) {
@@ -412,8 +434,10 @@ test('should contain steps chain in the stack', async ({ runInlineTest }) => {
           await outerFunction(page);
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('at innerFunction');
@@ -425,55 +449,64 @@ test('should contain steps chain in the stack', async ({ runInlineTest }) => {
 });
 
 test('step timeout option', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('step with timeout', async () => {
         await test.step('my step', async () => {
           await new Promise(() => {});
         }, { timeout: 100 });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Error: Step timeout of 100ms exceeded.');
 });
 
 test('step timeout longer than test timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({ timeout: 900 });
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('step with timeout', async () => {
         await test.step('my step', async () => {
           await new Promise(() => {});
         }, { timeout: 5000 });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 900ms exceeded.');
 });
 
 test('step timeout includes interrupted action errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('step with timeout', async ({ page }) => {
         await test.step('my step', async () => {
           await page.waitForTimeout(100_000);
         }, { timeout: 1000 });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  // Should include 2 errors, one for the step timeout and one for the aborted action.
+  /** Should include 2 errors, one for the step timeout and one for the aborted action. */
   expect.soft(result.output).toContain('TimeoutError: Step timeout of 1000ms exceeded.');
   expect.soft(result.output).toContain(`> 4 |         await test.step('my step', async () => {`);
   expect.soft(result.output).toContain('Error: page.waitForTimeout: Test ended.');
@@ -482,14 +515,15 @@ test('step timeout includes interrupted action errors', async ({ runInlineTest }
 });
 
 test('should mark step as failed when soft expect fails', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         await test.step('outer', async () => {
@@ -499,8 +533,10 @@ test('should mark step as failed when soft expect fails', async ({ runInlineTest
         });
         await test.step('passing', () => {});
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -519,14 +555,15 @@ hook      |Worker Cleanup
 });
 
 test('should nest steps based on zones', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         await test.step('in beforeAll', () => {});
@@ -560,8 +597,10 @@ test('should nest steps based on zones', async ({ runInlineTest }) => {
           ]);
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toBe(`
@@ -595,14 +634,15 @@ test.step |    in afterAll @ a.test.ts:8
 });
 
 test('should not mark page.close as failed when page.click fails', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       let page: Page;
 
@@ -619,8 +659,10 @@ test('should not mark page.close as failed when page.click fails', async ({ runI
         await page.setContent('hello');
         await page.click('div');
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -643,10 +685,11 @@ fixture   |  Fixture "browser"
 });
 
 test('should not propagate errors from within toPass', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async () => {
         let i = 0;
@@ -654,8 +697,10 @@ test('should not propagate errors from within toPass', async ({ runInlineTest })
           expect(i++).toBe(2);
         }).toPass();
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toBe(`
@@ -671,18 +716,21 @@ hook      |After Hooks
 });
 
 test('should show final toPass error', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async () => {
         await expect(async () => {
           expect(true).toBe(false);
         }).toPass({ timeout: 2000, intervals: [10000] });
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -698,10 +746,11 @@ hook      |Worker Cleanup
 });
 
 test('should propagate nested soft errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async () => {
         await test.step('first outer', async () => {
@@ -716,8 +765,10 @@ test('should propagate nested soft errors', async ({ runInlineTest }) => {
           });
         });
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -742,10 +793,11 @@ hook      |Worker Cleanup
 });
 
 test('should not propagate nested hard errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter', };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async () => {
         await test.step('first outer', async () => {
@@ -763,8 +815,10 @@ test('should not propagate nested hard errors', async ({ runInlineTest }) => {
           });
         });
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -786,18 +840,20 @@ hook      |Worker Cleanup
 });
 
 test('should step w/o box', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
-    'a.test.ts':
-    ` /*1*/ import { test, expect } from '@playwright/test';
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
+      'a.test.ts': ` /*1*/ import { test, expect } from '@playwright/test';
       /*2*/ test('fail', async () => {
       /*3*/   await test.step('boxed step', async () => {
       /*4*/     expect(1).toBe(2);
       /*5*/   });
       /*6*/ });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -819,11 +875,11 @@ hook      |Worker Cleanup
 });
 
 test('should step w/ box', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
-    'a.test.ts':
-    ` /*1*/ import { test, expect } from '@playwright/test';
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
+      'a.test.ts': ` /*1*/ import { test, expect } from '@playwright/test';
       /*2*/ test('fail', async () => {
       /*3*/   const helper = async () => {
       /*4*/     await test.step('boxed step', async () => {
@@ -832,8 +888,10 @@ test('should step w/ box', async ({ runInlineTest }) => {
       /*7*/   };
       /*8*/   await helper();
       /*9*/ });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -852,11 +910,11 @@ hook      |Worker Cleanup
 });
 
 test('should soft step w/ box', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
-    'a.test.ts':
-    ` /*1*/ import { test, expect } from '@playwright/test';
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]], };`,
+      'a.test.ts': ` /*1*/ import { test, expect } from '@playwright/test';
       /*2*/ test('fail', async () => {
       /*3*/   const helper = async () => {
       /*4*/     await test.step('boxed step', async () => {
@@ -865,8 +923,10 @@ test('should soft step w/ box', async ({ runInlineTest }) => {
       /*7*/   };
       /*8*/   await helper();
       /*9*/ });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -885,22 +945,25 @@ hook      |Worker Cleanup
 });
 
 test('should not generate dupes for named expects', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('timeout', async ({ page }) => {
         await page.setContent('<div style="background:rgb(1,2,3)">hi</div>');
         await expect(page.locator('div'), 'Checking color')
             .toHaveCSS('background-color', 'rgb(1, 2, 3)');
       });
-    `
-  }, { reporter: '', workers: 1, timeout: 2000 });
+    `,
+    },
+    { reporter: '', workers: 1, timeout: 2000 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toBe(`
@@ -922,14 +985,15 @@ pw:api    |    Close context
 
 test('step inside toPass', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30322' });
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         await test.step('step 1', async () => {
@@ -947,8 +1011,10 @@ test('step inside toPass', async ({ runInlineTest }) => {
           });
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -970,14 +1036,15 @@ hook      |After Hooks
 
 test('library API call inside toPass', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30322' });
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({page}) => {
         let counter = 0
@@ -989,8 +1056,10 @@ test('library API call inside toPass', async ({ runInlineTest }) => {
           });
         }).toPass();
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1019,14 +1088,15 @@ pw:api    |    Close context
 
 test('library API call inside expect.poll', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30322' });
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({page}) => {
         let counter = 0
@@ -1041,8 +1111,10 @@ test('library API call inside expect.poll', async ({ runInlineTest }) => {
           return a;
         }).toHaveLength(2);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1072,14 +1144,15 @@ pw:api    |    Close context
 
 test('web assertion inside expect.poll', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30322' });
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>foo</div>');
@@ -1093,8 +1166,10 @@ test('web assertion inside expect.poll', async ({ runInlineTest }) => {
           return counter;
         }).toBe(2);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1124,14 +1199,15 @@ pw:api    |    Close context
 });
 
 test('should report expect steps', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({}) => {
         expect(true).toBeTruthy();
@@ -1143,8 +1219,10 @@ test('should report expect steps', async ({ runInlineTest }) => {
       test('async', async ({ page }) => {
         await expect(page).not.toHaveTitle('False');
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -1174,13 +1252,14 @@ pw:api    |    Close context
 });
 
 test('should report api steps', async ({ runInlineTest, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (req, _res) => {
     req.socket.end();
   });
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { skipErrorMessage: true }]] };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { skipErrorMessage: true }]] };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page, request }) => {
         await Promise.all([
@@ -1216,8 +1295,10 @@ test('should report api steps', async ({ runInlineTest, server }) => {
           await myPage.close();
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1263,21 +1344,24 @@ pw:api    |    Close context
 });
 
 test('should report api step failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await page.setContent('<button></button>');
         await page.click('input', { timeout: 1 });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(stripAnsi(result.output)).toBe(`
@@ -1302,18 +1386,21 @@ fixture   |  Fixture "browser"
 });
 
 test('should show nice stacks for locators', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]] };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]] };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<button></button>');
         const locator = page.locator('button');
         await locator.evaluate(e => e.innerText);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(0);
@@ -1336,9 +1423,10 @@ pw:api    |    Close context
 });
 
 test('should allow passing location to test.step', async ({ runInlineTest, runTSC }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'helper.ts': `
       import { Location, TestType } from '@playwright/test';
 
       export async function dummyStep(test: TestType<{}, {}>, title: string, action: () => void, location: Location) {
@@ -1349,12 +1437,12 @@ test('should allow passing location to test.step', async ({ runInlineTest, runTS
         return { file: 'dummy-file.ts', line: 123, column: 45 };
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       import { dummyStep, getCustomLocation } from './helper';
 
@@ -1362,8 +1450,10 @@ test('should allow passing location to test.step', async ({ runInlineTest, runTS
         const location = getCustomLocation();
         await dummyStep(test, 'Perform a dummy step', async () => {}, location);
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1379,16 +1469,17 @@ hook      |After Hooks
         const location = { file: 'dummy-file.ts', line: 123, column: 45 };
         await test.step('step1', () => {}, { location });
       });
-    `
+    `,
   });
   expect(exitCode).toBe(0);
 });
 
 test('should show tracing.group nested inside test.step', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]] };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printErrorLocation: true }]] };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await test.step('my step 1', async () => {
@@ -1401,8 +1492,10 @@ test('should show tracing.group nested inside test.step', async ({ runInlineTest
           });
         });
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1425,13 +1518,17 @@ pw:api    |    Close context
 `);
 });
 
-test('calls from waitForEvent callback should be under its parent step', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33186' }
-}, async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+test(
+  'calls from waitForEvent callback should be under its parent step',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33186' },
+  },
+  async ({ runInlineTest, server }) => {
+    const result = await runInlineTest(
+      {
+        'reporter.ts': stepIndentReporter,
+        'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('waitForResponse step nesting', async ({ page }) => {
         await page.goto('${server.EMPTY_PAGE}');
@@ -1450,13 +1547,15 @@ test('calls from waitForEvent callback should be under its parent step', {
         });
         expect(responseJson).toBe('{"foo": "bar"}\\n');
       });
-      `
-  }, { reporter: '', workers: 1, timeout: 3000 });
+      `,
+      },
+      { reporter: '', workers: 1, timeout: 3000 }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(0);
-  expect(result.output).not.toContain('Internal error');
-  expect(stripAnsi(result.output)).toBe(`
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(0);
+    expect(result.output).not.toContain('Internal error');
+    expect(stripAnsi(result.output)).toBe(`
 hook      |Before Hooks
 fixture   |  Fixture "browser"
 pw:api    |    Launch browser
@@ -1478,15 +1577,20 @@ fixture   |  Fixture "page"
 fixture   |  Fixture "context"
 pw:api    |    Close context
 `);
-});
+  }
+);
 
-test('reading network request / response should not be listed as step', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33558' }
-}, async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+test(
+  'reading network request / response should not be listed as step',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33558' },
+  },
+  async ({ runInlineTest, server }) => {
+    const result = await runInlineTest(
+      {
+        'reporter.ts': stepIndentReporter,
+        'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('waitForResponse step nesting', async ({ page }) => {
         const [request, response] = await Promise.all([
@@ -1497,11 +1601,13 @@ test('reading network request / response should not be listed as step', {
         await request.allHeaders();
         await response.text();
       });
-      `
-  }, { reporter: '', workers: 1, timeout: 3000 });
+      `,
+      },
+      { reporter: '', workers: 1, timeout: 3000 }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(stripAnsi(result.output)).toBe(`
+    expect(result.exitCode).toBe(0);
+    expect(stripAnsi(result.output)).toBe(`
 hook      |Before Hooks
 fixture   |  Fixture "browser"
 pw:api    |    Launch browser
@@ -1517,15 +1623,20 @@ fixture   |  Fixture "page"
 fixture   |  Fixture "context"
 pw:api    |    Close context
 `);
-});
+  }
+);
 
-test('calls from page.route callback should be under its parent step', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33186' }
-}, async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+test(
+  'calls from page.route callback should be under its parent step',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33186' },
+  },
+  async ({ runInlineTest, server }) => {
+    const result = await runInlineTest(
+      {
+        'reporter.ts': stepIndentReporter,
+        'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('waitForResponse step nesting', async ({ page }) => {
         await test.step('custom step', async () => {
@@ -1539,13 +1650,15 @@ test('calls from page.route callback should be under its parent step', {
           await page.goto('${server.EMPTY_PAGE}');
         });
       });
-      `
-  }, { reporter: '', workers: 1, timeout: 3000 });
+      `,
+      },
+      { reporter: '', workers: 1, timeout: 3000 }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(0);
-  expect(result.output).not.toContain('Internal error');
-  expect(stripAnsi(result.output)).toBe(`
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(0);
+    expect(result.output).not.toContain('Internal error');
+    expect(stripAnsi(result.output)).toBe(`
 hook      |Before Hooks
 fixture   |  Fixture "browser"
 pw:api    |    Launch browser
@@ -1562,13 +1675,15 @@ fixture   |  Fixture "page"
 fixture   |  Fixture "context"
 pw:api    |    Close context
 `);
-});
+  }
+);
 
 test('test.step.skip should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ }) => {
         await test.step.skip('outer step 1', async () => {
@@ -1585,8 +1700,10 @@ test('test.step.skip should work', async ({ runInlineTest }) => {
           });
         });
       });
-      `
-  }, { reporter: '' });
+      `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(1);
@@ -1603,10 +1720,11 @@ hook      |After Hooks
 });
 
 test('skip test.step.skip body', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ }) => {
         let didRun = false;
@@ -1617,8 +1735,10 @@ test('skip test.step.skip body', async ({ runInlineTest }) => {
         });
         expect(didRun).toBe(false);
       });
-      `
-  }, { reporter: '' });
+      `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(1);
@@ -1632,10 +1752,11 @@ hook      |After Hooks
 });
 
 test('step.skip should work at runtime', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ }) => {
         await test.step('outer step 1', async () => {
@@ -1654,8 +1775,10 @@ test('step.skip should work at runtime', async ({ runInlineTest }) => {
           });
         });
       });
-      `
-  }, { reporter: '' });
+      `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(1);
@@ -1674,9 +1797,13 @@ hook      |After Hooks
 `);
 });
 
-test('step.titlePath works in custom matcher', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36739' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+test(
+  'step.titlePath works in custom matcher',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36739' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'a.test.ts': `
       import { test, expect as baseExpect } from '@playwright/test';
       const expect = baseExpect.extend({
         async toHaveTitlePath(receiver, expected: string[]) {
@@ -1700,25 +1827,31 @@ test('step.titlePath works in custom matcher', { annotation: { type: 'issue', de
           });
         });
       });
-      `
-  }, { reporter: '' });
+      `,
+      },
+      { reporter: '' }
+    );
 
-  expect(result.exitCode).toBe(0);
-});
+    expect(result.exitCode).toBe(0);
+  }
+);
 
 test('should differentiate test.skip and step.skip', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ }) => {
         await test.step('outer step', async () => {
           await test.info().skip();
         });
       });
-      `
-  }, { reporter: '' });
+      `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(0);
@@ -1727,10 +1860,11 @@ test('should differentiate test.skip and step.skip', async ({ runInlineTest }) =
 });
 
 test('show api calls inside expects', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test, expect as baseExpect } from '@playwright/test';
 
       const expect = baseExpect.extend({
@@ -1751,8 +1885,10 @@ test('show api calls inside expects', async ({ runInlineTest }) => {
         await page.setContent('<div style="display:none">hello</div>');
         await promise;
       });
-      `
-  }, { reporter: '' });
+      `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(1);
@@ -1791,10 +1927,11 @@ pw:api    |    Close context
 });
 
 test('should box fixtures', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': stepIndentReporter,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': stepIndentReporter,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.test.ts': `
       import { test as baseTest, expect, type Page } from '@playwright/test';
 
       const test = baseTest.extend<{ foo: number, bar: number }>({
@@ -1830,8 +1967,10 @@ test('should box fixtures', async ({ runInlineTest }) => {
         expect(bar).toBe(2);
         expect(baz).toBe(3);
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(stripAnsi(result.output)).toBe(`
@@ -1864,8 +2003,9 @@ pw:api    |    Close context
 });
 
 test('should report step params', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
       export default class MyReporter implements Reporter {
         onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
@@ -1874,10 +2014,10 @@ test('should report step params', async ({ runInlineTest }) => {
         }
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: './reporter' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.goto('about:blank');
@@ -1886,8 +2026,10 @@ test('should report step params', async ({ runInlineTest }) => {
         await expect(page.getByRole('button')).toBeVisible();
         await test.step('my step', async () => {}, { params: { foo: 'bar', count: 7 } });
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -1900,8 +2042,9 @@ test('should report step params', async ({ runInlineTest }) => {
 });
 
 test('should report step subtitle', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
       export default class MyReporter implements Reporter {
         onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
@@ -1910,30 +2053,29 @@ test('should report step subtitle', async ({ runInlineTest }) => {
         }
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: './reporter' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         await test.step('my step', async () => {}, { subtitle: 'my subtitle' });
         await test.step.skip('skipped step', async () => {}, { subtitle: 'skipped subtitle' });
         await test.step('plain step', async () => {});
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    `my step | my subtitle`,
-    `skipped step | skipped subtitle`,
-    `plain step | undefined`,
-  ]);
+  expect(result.outputLines).toEqual([`my step | my subtitle`, `skipped step | skipped subtitle`, `plain step | undefined`]);
 });
 
 test('should report input step params', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
       export default class MyReporter implements Reporter {
         onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
@@ -1942,10 +2084,10 @@ test('should report input step params', async ({ runInlineTest }) => {
         }
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: './reporter' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<input id=i><button>Click me</button><select><option value=a>a</option><option value=b>b</option></select>');
@@ -1962,8 +2104,10 @@ test('should report input step params', async ({ runInlineTest }) => {
         await page.dragAndDrop('#i', 'select');
         await page.evaluate(() => 1);
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -1984,8 +2128,9 @@ test('should report input step params', async ({ runInlineTest }) => {
 });
 
 test('should truncate long step params', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
       export default class MyReporter implements Reporter {
         onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
@@ -1994,17 +2139,19 @@ test('should truncate long step params', async ({ runInlineTest }) => {
         }
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: './reporter' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<input id=i>');
         await page.locator('#i').fill('x'.repeat(1000));
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['x'.repeat(200) + '\u2026']);

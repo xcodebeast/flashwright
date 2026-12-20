@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import type { CallLog, Mode, Source } from './recorderTypes';
 import { CodeMirrorWrapper } from '@web/components/codeMirrorWrapper';
@@ -64,9 +64,7 @@ export const Recorder: React.FC = ({}) => {
         window.playwrightSourcesEchoForTest = sources;
       },
       pageNavigated: ({ url }) => {
-        document.title = url
-          ? `Playwright Inspector - ${url}`
-          : `Playwright Inspector`;
+        document.title = url ? `Playwright Inspector - ${url}` : `Playwright Inspector`;
       },
       pauseStateChanged: ({ paused }) => setPaused(paused),
       callLogsUpdated: ({ callLogs }) => {
@@ -85,13 +83,14 @@ export const Recorder: React.FC = ({}) => {
         setLocator(asLocator(language, elementInfo.selector));
         setAriaSnapshot(elementInfo.ariaSnapshot);
         setAriaSnapshotErrors([]);
-        if (userGesture && selectedTab !== 'locator' && selectedTab !== 'aria')
+        if (userGesture && selectedTab !== 'locator' && selectedTab !== 'aria') {
           setSelectedTab('locator');
+        }
 
         if (mode === 'inspecting' && selectedTab === 'aria') {
-          // Keep exploring aria.
+          /** Keep exploring aria. */
         } else {
-          backend.setMode({ mode: mode === 'inspecting' ? 'standby' : 'recording' }).catch(() => { });
+          backend.setMode({ mode: mode === 'inspecting' ? 'standby' : 'recording' }).catch(() => {});
         }
       },
     };
@@ -113,15 +112,17 @@ export const Recorder: React.FC = ({}) => {
       switch (event.key) {
         case 'F8':
           event.preventDefault();
-          if (paused)
+          if (paused) {
             backend.resume();
-          else
+          } else {
             backend.pause();
+          }
           break;
         case 'F10':
           event.preventDefault();
-          if (paused)
+          if (paused) {
             backend.step();
+          }
           break;
       }
     };
@@ -129,153 +130,275 @@ export const Recorder: React.FC = ({}) => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [paused, backend]);
 
-  const onEditorChange = React.useCallback((selector: string) => {
-    if (mode === 'none' || mode === 'inspecting')
-      backend.setMode({ mode: 'standby' });
-    setLocator(selector);
-    backend.highlightRequested({ selector });
-  }, [mode, backend]);
+  const onEditorChange = React.useCallback(
+    (selector: string) => {
+      if (mode === 'none' || mode === 'inspecting') {
+        backend.setMode({ mode: 'standby' });
+      }
+      setLocator(selector);
+      backend.highlightRequested({ selector });
+    },
+    [mode, backend]
+  );
 
-  const onAriaEditorChange = React.useCallback((ariaSnapshot: string) => {
-    if (mode === 'none' || mode === 'inspecting')
-      backend.setMode({ mode: 'standby' });
-    const { fragment, errors } = parseAriaSnapshot(yaml, ariaSnapshot, { prettyErrors: false });
-    const highlights = errors.map(error => {
-      const highlight: SourceHighlight = {
-        message: error.message,
-        line: error.range[1].line,
-        column: error.range[1].col,
-        type: 'subtle-error',
-      };
-      return highlight;
-    });
-    setAriaSnapshotErrors(highlights);
-    setAriaSnapshot(ariaSnapshot);
-    if (!errors.length)
-      backend.highlightRequested({ ariaTemplate: fragment });
-  }, [mode, backend]);
+  const onAriaEditorChange = React.useCallback(
+    (ariaSnapshot: string) => {
+      if (mode === 'none' || mode === 'inspecting') {
+        backend.setMode({ mode: 'standby' });
+      }
+      const { fragment, errors } = parseAriaSnapshot(yaml, ariaSnapshot, { prettyErrors: false });
+      const highlights = errors.map(error => {
+        const highlight: SourceHighlight = {
+          message: error.message,
+          line: error.range[1].line,
+          column: error.range[1].col,
+          type: 'subtle-error',
+        };
+        return highlight;
+      });
+      setAriaSnapshotErrors(highlights);
+      setAriaSnapshot(ariaSnapshot);
+      if (!errors.length) {
+        backend.highlightRequested({ ariaTemplate: fragment });
+      }
+    },
+    [mode, backend]
+  );
 
   const isRecording = mode === 'recording' || mode === 'recording-inspecting' || mode === 'assertingText' || mode === 'assertingVisibility';
 
-  return <div className='recorder'>
-    <Toolbar>
-      <ToolbarButton icon={isRecording ? 'stop-circle' : 'circle-large-filled'} title={isRecording ? 'Stop Recording' : 'Start Recording'} toggled={isRecording} onClick={() => {
-        backend.setMode({ mode: mode === 'none' || mode === 'standby' || mode === 'inspecting' ? 'recording' : 'standby' });
-      }}>Record</ToolbarButton>
-      <ToolbarSeparator />
-      <ToolbarButton icon='inspect' title='Pick locator' toggled={mode === 'inspecting' || mode === 'recording-inspecting'} onClick={() => {
-        const newMode: Mode = {
-          'inspecting': 'standby',
-          'none': 'inspecting',
-          'standby': 'inspecting',
-          'recording': 'recording-inspecting',
-          'recording-inspecting': 'recording',
-          'assertingText': 'recording-inspecting',
-          'assertingVisibility': 'recording-inspecting',
-          'assertingValue': 'recording-inspecting',
-          'assertingSnapshot': 'recording-inspecting',
-        }[mode] as Mode;
-        backend.setMode({ mode: newMode }).catch(() => { });
-      }}></ToolbarButton>
-      <ToolbarButton icon='eye' title='Assert visibility' toggled={mode === 'assertingVisibility'} disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'} onClick={() => {
-        backend.setMode({ mode: mode === 'assertingVisibility' ? 'recording' : 'assertingVisibility' });
-      }}></ToolbarButton>
-      <ToolbarButton icon='whole-word' title='Assert text' toggled={mode === 'assertingText'} disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'} onClick={() => {
-        backend.setMode({ mode: mode === 'assertingText' ? 'recording' : 'assertingText' });
-      }}></ToolbarButton>
-      <ToolbarButton icon='symbol-constant' title='Assert value' toggled={mode === 'assertingValue'} disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'} onClick={() => {
-        backend.setMode({ mode: mode === 'assertingValue' ? 'recording' : 'assertingValue' });
-      }}></ToolbarButton>
-      <ToolbarButton icon='gist' title='Assert snapshot' toggled={mode === 'assertingSnapshot'} disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'} onClick={() => {
-        backend.setMode({ mode: mode === 'assertingSnapshot' ? 'recording' : 'assertingSnapshot' });
-      }}></ToolbarButton>
-      <ToolbarSeparator />
-      <ToolbarButton icon='files' title='Copy' disabled={!source || !source.text} onClick={() => {
-        copy(source.text);
-      }}></ToolbarButton>
-      <ToolbarButton icon='debug-continue' title='Resume (F8)' ariaLabel='Resume' disabled={!paused} onClick={() => {
-        backend.resume();
-      }}></ToolbarButton>
-      <ToolbarButton icon='debug-pause' title='Pause (F8)' ariaLabel='Pause' disabled={paused} onClick={() => {
-        backend.pause();
-      }}></ToolbarButton>
-      <ToolbarButton icon='debug-step-over' title='Step over (F10)' ariaLabel='Step over' disabled={!paused} onClick={() => {
-        backend.step();
-      }}></ToolbarButton>
-      <div style={{ flex: 'auto' }}></div>
-      <div>Target:</div>
-      <SourceChooser fileId={source.id} sources={sources} setFileId={fileId => {
-        setSelectedFileId(fileId);
-        backend.fileChanged({ fileId });
-      }} />
-      <ToolbarButton icon='clear-all' title='Clear' disabled={!source || !source.text} onClick={() => {
-        backend.clear();
-      }}></ToolbarButton>
-      <ToolbarButton
-        ref={settingsButtonRef}
-        icon='settings-gear'
-        title='Settings'
-        onClick={() => setSettingsOpen(current => !current)}
+  return (
+    <div className='recorder'>
+      <Toolbar>
+        <ToolbarButton
+          icon={isRecording ? 'stop-circle' : 'circle-large-filled'}
+          title={isRecording ? 'Stop Recording' : 'Start Recording'}
+          toggled={isRecording}
+          onClick={() => {
+            backend.setMode({ mode: mode === 'none' || mode === 'standby' || mode === 'inspecting' ? 'recording' : 'standby' });
+          }}
+        >
+          Record
+        </ToolbarButton>
+        <ToolbarSeparator />
+        <ToolbarButton
+          icon='inspect'
+          title='Pick locator'
+          toggled={mode === 'inspecting' || mode === 'recording-inspecting'}
+          onClick={() => {
+            const newMode: Mode = {
+              'inspecting': 'standby',
+              'none': 'inspecting',
+              'standby': 'inspecting',
+              'recording': 'recording-inspecting',
+              'recording-inspecting': 'recording',
+              'assertingText': 'recording-inspecting',
+              'assertingVisibility': 'recording-inspecting',
+              'assertingValue': 'recording-inspecting',
+              'assertingSnapshot': 'recording-inspecting',
+            }[mode] as Mode;
+            backend.setMode({ mode: newMode }).catch(() => {});
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='eye'
+          title='Assert visibility'
+          toggled={mode === 'assertingVisibility'}
+          disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'}
+          onClick={() => {
+            backend.setMode({ mode: mode === 'assertingVisibility' ? 'recording' : 'assertingVisibility' });
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='whole-word'
+          title='Assert text'
+          toggled={mode === 'assertingText'}
+          disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'}
+          onClick={() => {
+            backend.setMode({ mode: mode === 'assertingText' ? 'recording' : 'assertingText' });
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='symbol-constant'
+          title='Assert value'
+          toggled={mode === 'assertingValue'}
+          disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'}
+          onClick={() => {
+            backend.setMode({ mode: mode === 'assertingValue' ? 'recording' : 'assertingValue' });
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='gist'
+          title='Assert snapshot'
+          toggled={mode === 'assertingSnapshot'}
+          disabled={mode === 'none' || mode === 'standby' || mode === 'inspecting'}
+          onClick={() => {
+            backend.setMode({ mode: mode === 'assertingSnapshot' ? 'recording' : 'assertingSnapshot' });
+          }}
+        ></ToolbarButton>
+        <ToolbarSeparator />
+        <ToolbarButton
+          icon='files'
+          title='Copy'
+          disabled={!source || !source.text}
+          onClick={() => {
+            copy(source.text);
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='debug-continue'
+          title='Resume (F8)'
+          ariaLabel='Resume'
+          disabled={!paused}
+          onClick={() => {
+            backend.resume();
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='debug-pause'
+          title='Pause (F8)'
+          ariaLabel='Pause'
+          disabled={paused}
+          onClick={() => {
+            backend.pause();
+          }}
+        ></ToolbarButton>
+        <ToolbarButton
+          icon='debug-step-over'
+          title='Step over (F10)'
+          ariaLabel='Step over'
+          disabled={!paused}
+          onClick={() => {
+            backend.step();
+          }}
+        ></ToolbarButton>
+        <div style={{ flex: 'auto' }}></div>
+        <div>Target:</div>
+        <SourceChooser
+          fileId={source.id}
+          sources={sources}
+          setFileId={fileId => {
+            setSelectedFileId(fileId);
+            backend.fileChanged({ fileId });
+          }}
+        />
+        <ToolbarButton
+          icon='clear-all'
+          title='Clear'
+          disabled={!source || !source.text}
+          onClick={() => {
+            backend.clear();
+          }}
+        ></ToolbarButton>
+        <ToolbarButton ref={settingsButtonRef} icon='settings-gear' title='Settings' onClick={() => setSettingsOpen(current => !current)} />
+        <Dialog
+          style={{ padding: '4px 8px' }}
+          open={settingsOpen}
+          verticalOffset={8}
+          requestClose={() => setSettingsOpen(false)}
+          anchor={settingsButtonRef}
+          dataTestId='settings-dialog'
+        >
+          <div key='dark-mode-setting' className='setting setting-theme'>
+            <label htmlFor='dark-mode-setting'>Theme:</label>
+            <select id='dark-mode-setting' value={theme} onChange={e => setTheme(e.target.value as Theme)}>
+              {kThemeOptions.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div key='auto-expect-setting' className='setting' title='Automatically generate assertions while recording'>
+            <input
+              type='checkbox'
+              id='auto-expect-setting'
+              checked={autoExpect}
+              onChange={() => {
+                backend.setAutoExpect({ autoExpect: !autoExpect });
+                setAutoExpect(!autoExpect);
+              }}
+            />
+            <label htmlFor='auto-expect-setting'>Generate assertions</label>
+          </div>
+        </Dialog>
+      </Toolbar>
+      <SplitView
+        sidebarSize={200}
+        main={
+          <CodeMirrorWrapper
+            text={source.text}
+            highlighter={source.language}
+            highlight={source.highlight}
+            revealLine={source.revealLine}
+            readOnly={true}
+            lineNumbers={true}
+          />
+        }
+        sidebar={
+          <TabbedPane
+            rightToolbar={
+              selectedTab === 'locator' || selectedTab === 'aria'
+                ? [
+                    <ToolbarButton
+                      key={1}
+                      icon='files'
+                      title='Copy'
+                      onClick={() => copy((selectedTab === 'locator' ? locator : ariaSnapshot) || '')}
+                    />,
+                  ]
+                : []
+            }
+            tabs={[
+              {
+                id: 'locator',
+                title: 'Locator',
+                render: () => (
+                  <CodeMirrorWrapper
+                    text={locator}
+                    placeholder='Type locator to inspect'
+                    highlighter={source.language}
+                    focusOnChange={true}
+                    onChange={onEditorChange}
+                    wrapLines={true}
+                  />
+                ),
+              },
+              {
+                id: 'log',
+                title: 'Log',
+                render: () => <CallLogView log={Array.from(log.values())} />,
+              },
+              {
+                id: 'aria',
+                title: 'Aria',
+                render: () => (
+                  <CodeMirrorWrapper
+                    text={ariaSnapshot || ''}
+                    placeholder='Type aria template to match'
+                    highlighter={'yaml'}
+                    onChange={onAriaEditorChange}
+                    highlight={ariaSnapshotErrors}
+                    wrapLines={true}
+                  />
+                ),
+              },
+            ]}
+            selectedTab={selectedTab}
+            setSelectedTab={setSelectedTab}
+          />
+        }
       />
-      <Dialog
-        style={{ padding: '4px 8px' }}
-        open={settingsOpen}
-        verticalOffset={8}
-        requestClose={() => setSettingsOpen(false)}
-        anchor={settingsButtonRef}
-        dataTestId='settings-dialog'
-      >
-        <div key='dark-mode-setting' className='setting setting-theme'>
-          <label htmlFor='dark-mode-setting'>Theme:</label>
-          <select id='dark-mode-setting' value={theme} onChange={e => setTheme(e.target.value as Theme)}>
-            {kThemeOptions.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-        <div key='auto-expect-setting' className='setting' title='Automatically generate assertions while recording'>
-          <input type='checkbox' id='auto-expect-setting' checked={autoExpect} onChange={() => {
-            backend.setAutoExpect({ autoExpect: !autoExpect });
-            setAutoExpect(!autoExpect);
-          }} />
-          <label htmlFor='auto-expect-setting'>Generate assertions</label>
-        </div>
-      </Dialog>
-    </Toolbar>
-    <SplitView
-      sidebarSize={200}
-      main={<CodeMirrorWrapper text={source.text} highlighter={source.language} highlight={source.highlight} revealLine={source.revealLine} readOnly={true} lineNumbers={true} />}
-      sidebar={<TabbedPane
-        rightToolbar={selectedTab === 'locator' || selectedTab === 'aria' ? [<ToolbarButton key={1} icon='files' title='Copy' onClick={() => copy((selectedTab === 'locator' ? locator : ariaSnapshot) || '')} />] : []}
-        tabs={[
-          {
-            id: 'locator',
-            title: 'Locator',
-            render: () => <CodeMirrorWrapper text={locator} placeholder='Type locator to inspect' highlighter={source.language} focusOnChange={true} onChange={onEditorChange} wrapLines={true} />
-          },
-          {
-            id: 'log',
-            title: 'Log',
-            render: () => <CallLogView log={Array.from(log.values())} />
-          },
-          {
-            id: 'aria',
-            title: 'Aria',
-            render: () => <CodeMirrorWrapper text={ariaSnapshot || ''} placeholder='Type aria template to match' highlighter={'yaml'} onChange={onAriaEditorChange} highlight={ariaSnapshotErrors} wrapLines={true} />
-          },
-        ]}
-        selectedTab={selectedTab}
-        setSelectedTab={setSelectedTab}
-      />}
-    />
-  </div>;
+    </div>
+  );
 };
 
 function createRecorderBackend(): RecorderBackend {
   return new Proxy({} as RecorderBackend, {
     get: (_target, prop: string | symbol) => {
-      if (typeof prop !== 'string')
+      if (typeof prop !== 'string') {
         return undefined;
+      }
       return (params?: any) => {
         return window.sendCommand({ method: prop, params });
       };

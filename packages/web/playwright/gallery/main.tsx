@@ -28,20 +28,21 @@ async function resolveStory(id: string): Promise<React.ComponentType<any> | unde
   const sep = id.lastIndexOf('/');
   const [path, name] = [id.slice(0, sep), id.slice(sep + 1)];
   const file = Object.keys(stories).find(f => storyId(f) === path || storyId(f).endsWith('/' + path));
-  const mod = (file && await stories[file]()) as Record<string, any> | undefined;
+  const mod = (file && (await stories[file]())) as Record<string, any> | undefined;
   return mod?.[name] ?? mod?.default;
 }
 
 const rootElement = document.getElementById('root')!;
 let root: Root | undefined;
 
-(window as any).mount = async ({ story, props }: { story: string, props?: Record<string, any> }) => {
+(window as any).mount = async ({ story, props }: { story: string; props?: Record<string, any> }) => {
   const Story = await resolveStory(story);
-  if (!Story)
+  if (!Story) {
     throw new Error(`Unknown story: ${story}`);
-  // Reuse the root so that update() reconciles and preserves state.
+  }
+  /** Reuse the root so that update() reconciles and preserves state. */
   root ??= createRoot(rootElement);
-  // flushSync so that a render error rejects the promise instead of being swallowed.
+  /** flushSync so that a render error rejects the promise instead of being swallowed. */
   flushSync(() => root!.render(<Story {...props} />));
 };
 

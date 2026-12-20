@@ -20,15 +20,13 @@ import util from 'util';
 
 it('should work @smoke', async ({ page, browserName, isBidi }) => {
   let message = null;
-  page.once('console', m => message = m);
-  await Promise.all([
-    page.evaluate(() => console.log('hello', 5, { foo: 'bar' })),
-    page.waitForEvent('console')
-  ]);
-  if (browserName !== 'firefox' || isBidi)
+  page.once('console', m => (message = m));
+  await Promise.all([page.evaluate(() => console.log('hello', 5, { foo: 'bar' })), page.waitForEvent('console')]);
+  if (browserName !== 'firefox' || isBidi) {
     expect(message.text()).toEqual('hello 5 {foo: bar}');
-  else
+  } else {
     expect(message.text()).toEqual('hello 5 JSHandle@object');
+  }
   expect(message.type()).toEqual('log');
   expect(await message.args()[0].jsonValue()).toEqual('hello');
   expect(await message.args()[1].jsonValue()).toEqual(5);
@@ -39,8 +37,9 @@ it('should emit same log twice', async ({ page }) => {
   const messages = [];
   page.on('console', m => messages.push(m.text()));
   await page.evaluate(() => {
-    for (let i = 0; i < 2; ++i)
+    for (let i = 0; i < 2; ++i) {
       console.log('hello');
+    }
   });
   expect(messages).toEqual(['hello', 'hello']);
 });
@@ -58,9 +57,9 @@ it('should use text() for inspection', async ({ page }) => {
 it('should work for different console API calls', async ({ page }) => {
   const messages = [];
   page.on('console', msg => messages.push(msg));
-  // All console events will be reported before `page.evaluate` is finished.
+  /** All console events will be reported before `page.evaluate` is finished. */
   await page.evaluate(() => {
-    // A pair of time/timeEnd generates only one Console API call.
+    /** A pair of time/timeEnd generates only one Console API call. */
     console.time('calling console.time');
     console.timeEnd('calling console.time');
     console.trace('calling console.trace');
@@ -71,13 +70,11 @@ it('should work for different console API calls', async ({ page }) => {
     console.debug('calling console.debug');
     console.log(Promise.resolve('should not wait until resolved!'));
   });
-  // WebKit uses console.debug() to report binding calls, make sure they don't get reported.
+  /** WebKit uses console.debug() to report binding calls, make sure they don't get reported. */
   await page.exposeBinding('foobar', async (_, value) => page.evaluate(value => console.log(value), value));
   await page.evaluate(() => window['foobar']('Using bindings'));
 
-  expect(messages.map(msg => msg.type())).toEqual([
-    'timeEnd', 'trace', 'dir', 'warning', 'error', 'info', 'debug', 'log', 'log'
-  ]);
+  expect(messages.map(msg => msg.type())).toEqual(['timeEnd', 'trace', 'dir', 'warning', 'error', 'info', 'debug', 'log', 'log']);
   expect(messages[0].text()).toContain('calling console.time');
   expect(messages.slice(1).map(msg => msg.text())).toEqual([
     'calling console.trace',
@@ -103,53 +100,61 @@ it('should format the message correctly with time/timeLog/timeEnd', async ({ pag
     console.timeEnd('foo time');
   });
   expect(messages.length).toBe(2);
-  if (browserName === 'webkit')
+  if (browserName === 'webkit') {
     expect(messages[0].type()).toBe('timeEnd');
-  else if (browserName === 'chromium')
+  } else if (browserName === 'chromium') {
     expect(messages[0].type()).toBe('log');
-  else if (browserName === 'firefox')
+  } else if (browserName === 'firefox') {
     expect(messages[0].type()).toBe('timeLog');
+  }
   expect(messages[1].type()).toBe('timeEnd');
 
-  // WebKit has no space before the unit: https://bugs.webkit.org/show_bug.cgi?id=233556
-  // Firefox/Bidi has no fractional part.
+  /**
+   * WebKit has no space before the unit: https://bugs.webkit.org/show_bug.cgi?id=233556
+   * Firefox/Bidi has no fractional part.
+   */
   expect(messages[0].text()).toMatch(/foo time: \d+(.\d+)? ?ms/);
   expect(messages[1].text()).toMatch(/foo time: \d+(.\d+)? ?ms/);
 });
 
 it('should not fail for window object', async ({ page, browserName, isBidi }) => {
   let message = null;
-  page.once('console', msg => message = msg);
-  await Promise.all([
-    page.evaluate(() => console.error(window)),
-    page.waitForEvent('console')
-  ]);
-  if (browserName !== 'firefox' || isBidi)
+  page.once('console', msg => (message = msg));
+  await Promise.all([page.evaluate(() => console.error(window)), page.waitForEvent('console')]);
+  if (browserName !== 'firefox' || isBidi) {
     expect(message.text()).toEqual('Window');
-  else
+  } else {
     expect(message.text()).toEqual('JSHandle@object');
+  }
 });
 
 it(`should not fail for object that can't be coerced to a primitive`, async ({ page, browserName, isBidi }) => {
   let message = null;
-  page.once('console', msg => message = msg);
+  page.once('console', msg => (message = msg));
   await Promise.all([
-    page.evaluate(() => console.log({ toString() { return {}; }, valueOf() { return {}; } })),
-    page.waitForEvent('console')
+    page.evaluate(() =>
+      console.log({
+        toString() {
+          return {};
+        },
+        valueOf() {
+          return {};
+        },
+      })
+    ),
+    page.waitForEvent('console'),
   ]);
-  if (browserName !== 'firefox' || isBidi)
+  if (browserName !== 'firefox' || isBidi) {
     expect(message.text()).toMatch(/\{toString: (Function)?, valueOf: (Function)?\}/);
-  else
+  } else {
     expect(message.text()).toEqual('JSHandle@object');
+  }
 });
 
 it('should trigger correct Log', async ({ page, server, browserName, isWindows }) => {
   it.skip(browserName === 'webkit' && isWindows, 'Upstream issue https://bugs.webkit.org/show_bug.cgi?id=229515');
   await page.goto('about:blank');
-  const [message] = await Promise.all([
-    page.waitForEvent('console'),
-    page.evaluate(async url => fetch(url).catch(e => {}), server.EMPTY_PAGE)
-  ]);
+  const [message] = await Promise.all([page.waitForEvent('console'), page.evaluate(async url => fetch(url).catch(_e => {}), server.EMPTY_PAGE)]);
   expect(message.text()).toMatch(/Access-Control-Allow-Origin|CORS/);
   expect(message.type()).toEqual('error');
 });
@@ -161,7 +166,7 @@ it('should have location for console API calls', async ({ page, server }) => {
     page.goto(server.PREFIX + '/consolelog.html'),
   ]);
   expect(message.type()).toBe('log');
-  // Engines have different column notion.
+  /** Engines have different column notion. */
   const { url, line, lineNumber } = message.location();
   expect({ url, line, lineNumber }).toEqual({
     url: server.PREFIX + '/consolelog.html',
@@ -171,26 +176,28 @@ it('should have location for console API calls', async ({ page, server }) => {
 });
 
 it('should not throw when there are console messages in detached iframes', async ({ page, server }) => {
-  // @see https://github.com/GoogleChrome/puppeteer/issues/3865
+  /** @see https://github.com/GoogleChrome/puppeteer/issues/3865 */
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
     page.evaluate(async () => {
-      // 1. Create a popup that Playwright is not connected to.
+      /** 1. Create a popup that Playwright is not connected to. */
       const win = window.open('');
       window['_popup'] = win;
-      if (window.document.readyState !== 'complete')
+      if (window.document.readyState !== 'complete') {
         await new Promise(f => window.addEventListener('load', f));
-      // 2. In this popup, create an iframe that console.logs a message.
+      }
+      /** 2. In this popup, create an iframe that console.logs a message. */
       win.document.body.innerHTML = `<iframe src='/consolelog.html'></iframe>`;
       const frame = win.document.querySelector('iframe');
-      if (!frame.contentDocument || frame.contentDocument.readyState !== 'complete')
+      if (!frame.contentDocument || frame.contentDocument.readyState !== 'complete') {
         await new Promise(f => frame.addEventListener('load', f));
-      // 3. After that, remove the iframe.
+      }
+      /** 3. After that, remove the iframe. */
       frame.remove();
     }),
   ]);
-  // 4. Connect to the popup and make sure it doesn't throw.
+  /** 4. Connect to the popup and make sure it doesn't throw. */
   expect(await popup.evaluate('1 + 1')).toBe(2);
 });
 
@@ -201,10 +208,11 @@ it('should use object previews for arrays and objects', async ({ page, browserNa
   });
   await page.evaluate(() => console.log([1, 2, 3], { a: 1 }, window));
 
-  if (browserName !== 'firefox' || isBidi)
+  if (browserName !== 'firefox' || isBidi) {
     expect(text).toEqual('[1, 2, 3] {a: 1} Window');
-  else
+  } else {
     expect(text).toEqual('Array JSHandle@object JSHandle@object');
+  }
 });
 
 it('should use object previews for errors', async ({ page, browserName, isBidi }) => {
@@ -213,12 +221,13 @@ it('should use object previews for errors', async ({ page, browserName, isBidi }
     text = message.text();
   });
   await page.evaluate(() => console.log(new Error('Exception')));
-  if (isBidi || browserName === 'firefox')
+  if (isBidi || browserName === 'firefox') {
     expect(text).toEqual('Error');
-  else if (browserName === 'chromium')
+  } else if (browserName === 'chromium') {
     expect(text).toContain('.evaluate');
-  else if (browserName === 'webkit')
+  } else if (browserName === 'webkit') {
     expect(text).toEqual('Error: Exception');
+  }
 });
 
 it('do not update console count on unhandled rejections', async ({ page }) => {
@@ -242,13 +251,12 @@ it('do not update console count on unhandled rejections', async ({ page }) => {
 it('should have timestamp', async ({ page, isAndroid }) => {
   it.skip(isAndroid, 'there is a time difference between android emulator and host machine');
 
-  // Generous slack to absorb host wall-clock resolution (e.g. ~15.6ms on Windows)
-  // vs sub-millisecond browser timestamps.
+  /**
+   * Generous slack to absorb host wall-clock resolution (e.g. ~15.6ms on Windows)
+   * vs sub-millisecond browser timestamps.
+   */
   const before = Date.now() - 100;
-  const [message] = await Promise.all([
-    page.waitForEvent('console'),
-    page.evaluate(() => console.log('timestamp test')),
-  ]);
+  const [message] = await Promise.all([page.waitForEvent('console'), page.evaluate(() => console.log('timestamp test'))]);
   const after = Date.now() + 100;
   expect(message.timestamp()).toBeGreaterThanOrEqual(before);
   expect(message.timestamp()).toBeLessThanOrEqual(after);
@@ -263,15 +271,18 @@ it('should have increasing timestamps', async ({ page }) => {
     console.log('third');
   });
   expect(messages.length).toBe(3);
-  for (let i = 1; i < messages.length; i++)
+  for (let i = 1; i < messages.length; i++) {
     expect(messages[i].timestamp()).toBeGreaterThanOrEqual(messages[i - 1].timestamp());
+  }
 });
 
 it('should have timestamp in consoleMessages', async ({ page, isAndroid }) => {
   it.skip(isAndroid, 'there is a time difference between android emulator and host machine');
 
-  // Generous slack to absorb host wall-clock resolution (e.g. ~15.6ms on Windows)
-  // vs sub-millisecond browser timestamps.
+  /**
+   * Generous slack to absorb host wall-clock resolution (e.g. ~15.6ms on Windows)
+   * vs sub-millisecond browser timestamps.
+   */
   const before = Date.now() - 100;
   await page.evaluate(() => console.log('stored message'));
   const after = Date.now() + 100;
@@ -285,16 +296,18 @@ it('should have timestamp in consoleMessages', async ({ page, isAndroid }) => {
 
 it('consoleMessages should work', async ({ page }) => {
   await page.evaluate(() => {
-    for (let i = 0; i < 301; i++)
+    for (let i = 0; i < 301; i++) {
       console.log('message' + i);
+    }
   });
 
   const messages = await page.consoleMessages();
   const objects = messages.map(m => ({ text: m.text(), type: m.type(), page: m.page() }));
 
   const expected = [];
-  for (let i = 201; i < 301; i++)
+  for (let i = 201; i < 301; i++) {
     expected.push(expect.objectContaining({ text: 'message' + i, type: 'log', page }));
+  }
 
   expect(objects.length, 'should be at least 100 messages').toBeGreaterThanOrEqual(100);
   expect(objects.slice(objects.length - expected.length), 'should return last messages').toEqual(expected);
@@ -330,7 +343,7 @@ it('consoleMessages since-navigation filter should work', async ({ page, server 
   expect(all.map(m => m.text())).toContain('before navigation');
   expect(all.map(m => m.text())).toContain('after navigation');
 
-  // since-navigation is the default
+  /** since-navigation is the default */
   const sinceNav = await page.consoleMessages();
   expect(sinceNav.map(m => m.text())).not.toContain('before navigation');
   expect(sinceNav.map(m => m.text())).toContain('after navigation');
@@ -347,7 +360,7 @@ it('pageErrors since-navigation filter should work', async ({ page, server }) =>
   expect(all.map(e => e.message)).toContain('page1 error');
   expect(all.map(e => e.message)).toContain('page2 error');
 
-  // since-navigation is the default
+  /** since-navigation is the default */
   const sinceNav = await page.pageErrors();
   expect(sinceNav.map(e => e.message)).not.toContain('page1 error');
   expect(sinceNav.map(e => e.message)).toContain('page2 error');

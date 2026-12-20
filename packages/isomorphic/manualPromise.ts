@@ -54,8 +54,10 @@ export class ManualPromise<T = void> extends Promise<T> {
   }
 }
 
-// Flashwright: records where a race started, for the error a closing scope rejects it with. Node
-// code installs a capture that skips the stack where nobody can see it (see withShallowStack).
+/**
+ * Flashwright: records where a race started, for the error a closing scope rejects it with. Node
+ * code installs a capture that skips the stack where nobody can see it (see withShallowStack).
+ */
 let captureRaceCallSite = () => new Error();
 
 export function setRaceCallSiteCapture(capture: () => Error) {
@@ -65,23 +67,27 @@ export function setRaceCallSiteCapture(capture: () => Error) {
 export class LongStandingScope {
   private _terminateError: Error | undefined;
   private _closeError: Error | undefined;
-  // Flashwright: keep the caller's Error and format its stack only if the scope closes while
-  // racing; formatting stacks on every race is a large share of protocol call overhead.
+  /**
+   * Flashwright: keep the caller's Error and format its stack only if the scope closes while
+   * racing; formatting stacks on every race is a large share of protocol call overhead.
+   */
   private _terminatePromises = new Map<ManualPromise<Error>, Error>();
   private _isClosed = false;
 
   reject(error: Error) {
     this._isClosed = true;
     this._terminateError = error;
-    for (const p of this._terminatePromises.keys())
+    for (const p of this._terminatePromises.keys()) {
       p.resolve(error);
+    }
   }
 
   close(error: Error) {
     this._isClosed = true;
     this._closeError = error;
-    for (const [p, callSite] of this._terminatePromises)
+    for (const [p, callSite] of this._terminatePromises) {
       p.resolve(cloneError(error, callSite));
+    }
   }
 
   isClosed() {
@@ -105,25 +111,25 @@ export class LongStandingScope {
   private async _race(promises: Promise<any>[], safe: boolean, defaultValue?: any): Promise<any> {
     const terminatePromise = new ManualPromise<Error>();
     const callSite = captureRaceCallSite();
-    if (this._terminateError)
+    if (this._terminateError) {
       terminatePromise.resolve(this._terminateError);
-    if (this._closeError)
+    }
+    if (this._closeError) {
       terminatePromise.resolve(cloneError(this._closeError, callSite));
+    }
     this._terminatePromises.set(terminatePromise, callSite);
     try {
-      return await Promise.race([
-        terminatePromise.then(e => safe ? defaultValue : Promise.reject(e)),
-        ...promises
-      ]);
+      return await Promise.race([terminatePromise.then(e => (safe ? defaultValue : Promise.reject(e))), ...promises]);
     } finally {
       this._terminatePromises.delete(terminatePromise);
     }
   }
 }
 
-export function signalToPromise(signal: AbortSignal): { promise: Promise<void>, dispose: () => void } {
-  if (signal.aborted)
+export function signalToPromise(signal: AbortSignal): { promise: Promise<void>; dispose: () => void } {
+  if (signal.aborted) {
     return { promise: Promise.resolve(), dispose: () => {} };
+  }
   let dispose: (() => void) | undefined;
   const promise = new Promise<void>(resolve => {
     const onAbort = () => resolve();

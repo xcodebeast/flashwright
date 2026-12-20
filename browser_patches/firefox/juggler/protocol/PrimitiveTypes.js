@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -123,7 +123,7 @@ export function checkScheme(scheme, x, details = {}, path = ['<root>']) {
   return scheme(x, details, path);
 }
 
-/*
+/**
 
 function test(scheme, obj) {
   const details = {};
@@ -140,5 +140,5 @@ function test(scheme, obj) {
 test(t.Array(t.String), ['a', 'b', 2, 'c']);
 test(t.Either(t.String, t.Number), {});
 
-*/
+ */
 

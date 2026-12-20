@@ -45,7 +45,7 @@ Example:
 }
 
 (async () => {
-  // 1. Parse CLI arguments
+  /** 1. Parse CLI arguments */
   const args = process.argv.slice(2);
   if (args.some(arg => arg === '--help')) {
     console.log(usage());
@@ -86,7 +86,7 @@ Example:
     process.exit(1);
   }
 
-  // 2. Rolling Firefox requires a playwright-browsers checkout to roll browser patches from.
+  /** 2. Rolling Firefox requires a playwright-browsers checkout to roll browser patches from. */
   const browsersCheckoutPath = process.env.PW_BROWSERS_CHECKOUT || path.resolve(__dirname, '..', '..', 'playwright-browsers');
   if (browserTypeName === 'firefox' && !fs.existsSync(path.join(browsersCheckoutPath, 'browser_patches', 'build_flavors.sh'))) {
     console.log(`Rolling ${browserName} requires a playwright-browsers checkout at "${browsersCheckoutPath}".`);
@@ -94,7 +94,7 @@ Example:
     process.exit(1);
   }
 
-  // 3. Update browser revisions in browsers.json.
+  /** 3. Update browser revisions in browsers.json. */
   console.log('\nUpdating revision in browsers.json...');
   for (const descriptor of descriptors) {
     descriptor.revision = String(revision);
@@ -103,14 +103,14 @@ Example:
   }
   fs.writeFileSync(path.join(CORE_PATH, 'browsers.json'), JSON.stringify(browsersJSON, null, 2) + '\n');
 
-  // 4. Download new browser.
+  /** 4. Download new browser. */
   console.log('\nDownloading new browser...');
   const registry = new Registry(browsersJSON);
   const executable = registry.findExecutable(browserName);
   await registry.installDeps([executable]);
   await registry.install([...registry.defaultExecutables(), executable]);
 
-  // 5. Update browser version if rolling WebKit / Firefox, validate if rolling Chromium.
+  /** 5. Update browser version if rolling WebKit / Firefox, validate if rolling Chromium. */
   const browserType = playwright[browserTypeName];
   if (browserType) {
     const browser = await browserType.launch({
@@ -133,7 +133,7 @@ Example:
     }
   }
 
-  // 6. Roll firefox browser patches from the playwright-browsers checkout.
+  /** 6. Roll firefox browser patches from the playwright-browsers checkout. */
   if (browserTypeName === 'firefox') {
     console.log('\nRolling firefox browser patches from the playwright-browsers checkout...');
     const rollScript = path.join(__dirname, '..', 'browser_patches', 'roll_from_upstream.sh');
@@ -141,14 +141,14 @@ Example:
   }
 
   if (browserType && descriptors[0].installByDefault) {
-    // 7. Generate types.
+    /** 7. Generate types. */
     console.log('\nGenerating protocol types...');
     const executablePath = registry.findExecutable(browserName).executablePathOrDie();
     await protocolGenerator.generateProtocol(browserName, executablePath);
 
-    // 8. Update docs.
+    /** 8. Update docs. */
     console.log('\nUpdating documentation...');
-    execSync('npm run doc -- --allow-dirty', { stdio: 'inherit' });
+    execSync('bun run doc --allow-dirty', { stdio: 'inherit' });
   }
   console.log(`\nRolled ${browserName} to ${revision}`);
 })().catch(err => {

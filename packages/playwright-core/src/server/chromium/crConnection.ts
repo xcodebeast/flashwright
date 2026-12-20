@@ -30,17 +30,18 @@ import type { RecentLogsCollector } from '@utils/debugLogger';
 import type { ProtocolLogger } from '../types';
 import type { Progress } from '../progress';
 
-
 export const ConnectionEvents = {
-  Disconnected: Symbol('ConnectionEvents.Disconnected')
+  Disconnected: Symbol('ConnectionEvents.Disconnected'),
 };
 
 export type ConnectionEventMap = {
   [ConnectionEvents.Disconnected]: [];
 };
 
-// CRPlaywright uses this special id to issue Browser.close command which we
-// should ignore.
+/**
+ * CRPlaywright uses this special id to issue Browser.close command which we
+ * should ignore.
+ */
 export const kBrowserCloseMessageId = -9999;
 
 export class CRConnection extends SdkObject {
@@ -62,15 +63,16 @@ export class CRConnection extends SdkObject {
     this.rootSession = new CRSession(this, null, '');
     this._sessions.set('', this.rootSession);
     this._transport.onmessage = this._onMessage.bind(this);
-    // onclose should be set last, since it can be immediately called.
+    /** onclose should be set last, since it can be immediately called. */
     this._transport.onclose = this._onClose.bind(this);
   }
 
   _rawSend(sessionId: string, method: string, params: any): number {
     const id = ++this._lastId;
     const message: ProtocolRequest = { id, method, params };
-    if (sessionId)
+    if (sessionId) {
       message.sessionId = sessionId;
+    }
     this._protocolLogger('send', message);
     this._transport.send(message);
     return id;
@@ -78,11 +80,13 @@ export class CRConnection extends SdkObject {
 
   async _onMessage(message: ProtocolResponse) {
     this._protocolLogger('receive', message);
-    if (message.id === kBrowserCloseMessageId)
+    if (message.id === kBrowserCloseMessageId) {
       return;
+    }
     const session = this._sessions.get(message.sessionId || '');
-    if (session)
+    if (session) {
       session._onMessage(message);
+    }
   }
 
   _onClose(reason?: string) {
@@ -90,14 +94,16 @@ export class CRConnection extends SdkObject {
     this._transport.onmessage = undefined;
     this._transport.onclose = undefined;
     this._browserDisconnectedLogs = helper.formatBrowserLogs(this._browserLogsCollector.recentLogs(), reason);
-    for (const session of [...this._sessions.values()])
+    for (const session of [...this._sessions.values()]) {
       session.dispose();
+    }
     Promise.resolve().then(() => this.emit(ConnectionEvents.Disconnected));
   }
 
   close() {
-    if (!this._closed)
+    if (!this._closed) {
       this._transport.close();
+    }
   }
 
   transport(): ConnectionTransport {
@@ -115,7 +121,7 @@ type SessionEventListener = (method: string, params?: Object) => void;
 export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap> {
   private readonly _connection: CRConnection;
   private _eventListener?: SessionEventListener;
-  private readonly _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: ProtocolError) => void, error: ProtocolError }>();
+  private readonly _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: ProtocolError) => void; error: ProtocolError }>();
   private readonly _sessionId: string;
   private readonly _parentSession: CRSession | null;
   private _crashed: boolean = false;
@@ -143,8 +149,12 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
 
   disposeChildSession(sessionId: string) {
     const session = this._connection._sessions.get(sessionId);
-    if (session && session._parentSession !== this)
-      debugLogger.log('error', `Session ${sessionId} should be a child of ${this._sessionId}, but it has ${session._parentSession?._sessionId} as a parent`);
+    if (session && session._parentSession !== this) {
+      debugLogger.log(
+        'error',
+        `Session ${sessionId} should be a child of ${this._sessionId}, but it has ${session._parentSession?._sessionId} as a parent`
+      );
+    }
     session?.dispose();
   }
 
@@ -152,15 +162,19 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
     method: T,
     params?: Protocol.CommandParameters[T]
   ): Promise<Protocol.CommandReturnValues[T]> {
-    if (this._crashed || this._closed || this._connection._closed || this._connection._browserDisconnectedLogs)
+    if (this._crashed || this._closed || this._connection._closed || this._connection._browserDisconnectedLogs) {
       throw new ProtocolError(this._crashed ? 'crashed' : 'closed', undefined, this._connection._browserDisconnectedLogs);
+    }
     const id = this._connection._rawSend(this._sessionId, method, params);
     return new Promise((resolve, reject) => {
       this._callbacks.set(id, { resolve, reject, error: withShallowStack(() => new ProtocolError('error', method)) });
     });
   }
 
-  _sendMayFail<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<Protocol.CommandReturnValues[T] | void> {
+  _sendMayFail<T extends keyof Protocol.CommandParameters>(
+    method: T,
+    params?: Protocol.CommandParameters[T]
+  ): Promise<Protocol.CommandReturnValues[T] | void> {
     return this.send(method, params).catch((error: ProtocolError) => debugLogger.log('error', error));
   }
 
@@ -175,26 +189,31 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
         callback.resolve(object.result);
       }
     } else if (object.id && object.error?.code === -32001) {
-      // Message to a closed session, just ignore it.
+      /** Message to a closed session, just ignore it. */
     } else if (object.id && this._crashed) {
-      // _markAsCrashed() has already rejected all pending calls, nothing to do here.
+      /** _markAsCrashed() has already rejected all pending calls, nothing to do here. */
     } else {
       assert(!object.id, object?.error?.message || undefined);
       Promise.resolve().then(() => {
-        if (this._eventListener)
+        if (this._eventListener) {
           this._eventListener(object.method!, object.params);
+        }
         (this.emit as any)(object.method as any, object.params);
       });
     }
   }
 
   async detach() {
-    if (this._closed)
+    if (this._closed) {
       throw new Error(`Session already detached. Most likely the page has been closed.`);
-    if (!this._parentSession)
+    }
+    if (!this._parentSession) {
       throw new Error('Root session cannot be closed');
-    // Ideally, detaching should resume any target, but there is a bug in the backend,
-    // so we must Runtime.runIfWaitingForDebugger first.
+    }
+    /**
+     * Ideally, detaching should resume any target, but there is a bug in the backend,
+     * so we must Runtime.runIfWaitingForDebugger first.
+     */
     await this._sendMayFail('Runtime.runIfWaitingForDebugger');
     await this._parentSession.send('Target.detachFromTarget', { sessionId: this._sessionId });
     this.dispose();
@@ -229,10 +248,13 @@ export class CDPSession extends SdkObject {
   constructor(parentSession: CRSession, sessionId: string) {
     super(parentSession, 'cdp-session');
     this._session = parentSession.createChildSession(sessionId, (method, params) => this.emit(CDPSession.Events.Event, { method, params }));
-    this._listeners = [eventsHelper.addEventListener(parentSession, 'Target.detachedFromTarget', (event: Protocol.Target.detachedFromTargetPayload) => {
-      if (event.sessionId === sessionId)
-        this._onClose();
-    })];
+    this._listeners = [
+      eventsHelper.addEventListener(parentSession, 'Target.detachedFromTarget', (event: Protocol.Target.detachedFromTargetPayload) => {
+        if (event.sessionId === sessionId) {
+          this._onClose();
+        }
+      }),
+    ];
   }
 
   async send(progress: Progress, method: string, params?: any) {

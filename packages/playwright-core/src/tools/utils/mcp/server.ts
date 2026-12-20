@@ -60,12 +60,21 @@ export async function connect(factory: ServerBackendFactory, transport: Transpor
   await server.connect(transport);
 }
 
-export function createServer(name: string, version: string, factory: ServerBackendFactory, transportInitialized: Promise<void>, runHeartbeat: boolean): ServerType {
-  const server = new Server({ name, version }, {
-    capabilities: {
-      tools: { listChanged: true },
+export function createServer(
+  name: string,
+  version: string,
+  factory: ServerBackendFactory,
+  transportInitialized: Promise<void>,
+  runHeartbeat: boolean
+): ServerType {
+  const server = new Server(
+    { name, version },
+    {
+      capabilities: {
+        tools: { listChanged: true },
+      },
     }
-  });
+  );
 
   let backendPromise: Promise<ServerBackend> | undefined;
   let heartbeatStarted = false;
@@ -74,7 +83,7 @@ export function createServer(name: string, version: string, factory: ServerBacke
     serverDebug('listTools');
     const tools = factory.toolSchemas.map(s => toMcpTool(s));
     const backend = await backendPromise?.catch(() => undefined);
-    tools.push(...backend?.dynamicTools?.() ?? []);
+    tools.push(...(backend?.dynamicTools?.() ?? []));
     return { tools };
   });
 
@@ -86,26 +95,31 @@ export function createServer(name: string, version: string, factory: ServerBacke
 
     try {
       if (!backendPromise) {
-        const promise = initializeServer(server, factory, transportInitialized).then(backend => {
-          backend.on?.('dynamictoolschange', () => {
-            if (backendPromise === promise)
-              void server.sendToolListChanged().catch(serverDebug);
-          });
-          backend.once('disconnected', () => {
-            if (backendPromise === promise)
+        const promise = initializeServer(server, factory, transportInitialized)
+          .then(backend => {
+            backend.on?.('dynamictoolschange', () => {
+              if (backendPromise === promise) {
+                void server.sendToolListChanged().catch(serverDebug);
+              }
+            });
+            backend.once('disconnected', () => {
+              if (backendPromise === promise) {
+                backendPromise = undefined;
+              }
+              void backend.dispose?.().catch(serverDebug);
+            });
+            if (runHeartbeat && !heartbeatStarted) {
+              heartbeatStarted = true;
+              void transportInitialized.then(() => startHeartbeat(server));
+            }
+            return backend;
+          })
+          .catch(e => {
+            if (backendPromise === promise) {
               backendPromise = undefined;
-            void backend.dispose?.().catch(serverDebug);
+            }
+            throw e;
           });
-          if (runHeartbeat && !heartbeatStarted) {
-            heartbeatStarted = true;
-            void transportInitialized.then(() => startHeartbeat(server));
-          }
-          return backend;
-        }).catch(e => {
-          if (backendPromise === promise)
-            backendPromise = undefined;
-          throw e;
-        });
         backendPromise = promise;
       }
 
@@ -150,28 +164,30 @@ const defaultPingTimeout = 5000;
 
 const pingTimeout = (): number => {
   const value = process.env.PLAYWRIGHT_MCP_PING_TIMEOUT_MS;
-  if (value === undefined)
+  if (value === undefined) {
     return defaultPingTimeout;
+  }
   const parsed = Number(value);
-  if (!Number.isFinite(parsed))
+  if (!Number.isFinite(parsed)) {
     return defaultPingTimeout;
+  }
   return parsed;
 };
 
 const startHeartbeat = (server: ServerType) => {
   const timeout = pingTimeout();
-  if (timeout <= 0)
+  if (timeout <= 0) {
     return;
+  }
 
   const beat = () => {
-    Promise.race([
-      server.ping(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('ping timeout')), timeout)),
-    ]).then(() => {
-      setTimeout(beat, 3000);
-    }).catch(() => {
-      void server.close();
-    });
+    Promise.race([server.ping(), new Promise((_, reject) => setTimeout(() => reject(new Error('ping timeout')), timeout))])
+      .then(() => {
+        setTimeout(beat, 3000);
+      })
+      .catch(() => {
+        void server.close();
+      });
   };
 
   beat();
@@ -185,20 +201,25 @@ function addServerListener(server: ServerType, event: 'close' | 'initialized', l
   };
 }
 
-export async function start(serverBackendFactory: ServerBackendFactory, options: { host?: string; port?: number, allowedHosts?: string[], socketPath?: string } = {}) {
+export async function start(
+  serverBackendFactory: ServerBackendFactory,
+  options: { host?: string; port?: number; allowedHosts?: string[]; socketPath?: string } = {}
+) {
   if (options.port === undefined) {
     const transport = new StdioServerTransport();
-    // Do not close the transport on stdin end. The exit watchdog closes the browsers on stdin
-    // close, and closing a browser that is already closing force-kills it.
+    /**
+     * Do not close the transport on stdin end. The exit watchdog closes the browsers on stdin
+     * close, and closing a browser that is already closing force-kills it.
+     */
     await connect(serverBackendFactory, transport, Promise.resolve(), false);
     return;
   }
 
   const url = await startMcpHttpServer(options, serverBackendFactory, options.allowedHosts);
 
-  const mcpConfig: any = { mcpServers: { } };
+  const mcpConfig: any = { mcpServers: {} };
   mcpConfig.mcpServers[serverBackendFactory.nameInConfig] = {
-    url: `${url}/mcp`
+    url: `${url}/mcp`,
   };
   const message = [
     `Listening on ${url}`,
@@ -206,7 +227,7 @@ export async function start(serverBackendFactory: ServerBackendFactory, options:
     JSON.stringify(mcpConfig, undefined, 2),
     'For legacy SSE transport support, you can use the /sse endpoint instead.',
   ].join('\n');
-    // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console
   console.error(message);
 }
 
@@ -222,16 +243,19 @@ export function allRootPaths(roots: Root[]): string[] {
     try {
       rootPath = fileURLToPath(url);
     } catch (e) {
-      // Support WSL paths on Windows.
-      if (e.code === 'ERR_INVALID_FILE_URL_PATH' && process.platform === 'win32')
+      /** Support WSL paths on Windows. */
+      if (e.code === 'ERR_INVALID_FILE_URL_PATH' && process.platform === 'win32') {
         rootPath = decodeURIComponent(url.pathname);
+      }
     }
-    if (!rootPath)
+    if (!rootPath) {
       continue;
+    }
     paths.push(rootPath);
   }
-  if (paths.length === 0)
+  if (paths.length === 0) {
     paths.push(process.cwd());
+  }
   return paths;
 }
 
@@ -249,8 +273,9 @@ function mergeTextParts(result: CallToolResult): CallToolResult {
     }
     content.push(part);
   }
-  if (testParts.length > 0)
+  if (testParts.length > 0) {
     content.push({ type: 'text', text: testParts.join('\n') });
+  }
   return {
     ...result,
     content,

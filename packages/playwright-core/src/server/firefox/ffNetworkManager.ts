@@ -59,16 +59,19 @@ export class FFNetworkManager {
   }
 
   _onRequestWillBeSent(event: Protocol.Network.requestWillBeSentPayload) {
-    const redirectedFrom = event.redirectedFrom ? (this._requests.get(event.redirectedFrom) || null) : null;
-    const frame = redirectedFrom ? redirectedFrom.request.frame() : (event.frameId ? this._page._page.frameManager.frame(event.frameId) : null);
-    if (!frame)
+    const redirectedFrom = event.redirectedFrom ? this._requests.get(event.redirectedFrom) || null : null;
+    const frame = redirectedFrom ? redirectedFrom.request.frame() : event.frameId ? this._page._page.frameManager.frame(event.frameId) : null;
+    if (!frame) {
       return;
-    // Align with Chromium and WebKit and not expose preflight OPTIONS requests to the client.
-    if (event.method === 'OPTIONS' && !event.isIntercepted)
+    }
+    /** Align with Chromium and WebKit and not expose preflight OPTIONS requests to the client. */
+    if (event.method === 'OPTIONS' && !event.isIntercepted) {
       return;
-    if (redirectedFrom)
+    }
+    if (redirectedFrom) {
       this._requests.delete(redirectedFrom._id);
-    // Align with Chromium and WebKit by having WebSocket be handled separately from other network activity.
+    }
+    /** Align with Chromium and WebKit by having WebSocket be handled separately from other network activity. */
     if (event.cause === 'TYPE_WEBSOCKET') {
       this._webSocketRequestIds.add(event.requestId);
       this._page._onWebSocketRequestWillBeSent(event.requestId, event.url, event.headers);
@@ -76,8 +79,9 @@ export class FFNetworkManager {
     }
     const request = new InterceptableRequest(frame, redirectedFrom, event);
     let route;
-    if (event.isIntercepted)
+    if (event.isIntercepted) {
       route = new FFRouteImpl(this._session, request);
+    }
     this._requests.set(request._id, request);
     this._page._page.frameManager.requestStarted(request.request, route);
   }
@@ -85,24 +89,27 @@ export class FFNetworkManager {
   _onResponseReceived(event: Protocol.Network.responseReceivedPayload) {
     const request = this._requests.get(event.requestId);
     if (!request) {
-      // Align with Chromium and WebKit by having WebSocket be handled separately from other network activity.
-      if (this._webSocketRequestIds.has(event.requestId))
+      /** Align with Chromium and WebKit by having WebSocket be handled separately from other network activity. */
+      if (this._webSocketRequestIds.has(event.requestId)) {
         this._page._onWebSocketResponseReceived(event.requestId, event.status, event.statusText, event.headers);
+      }
       return;
     }
     const getResponseBody = async () => {
       const response = await this._session.send('Network.getResponseBody', {
-        requestId: request._id
+        requestId: request._id,
       });
-      if (response.evicted)
+      if (response.evicted) {
         throw new Error(`Response body for ${request.request.method()} ${request.request.url()} was evicted!`);
+      }
       return Buffer.from(response.base64body, 'base64');
     };
 
     const startTime = event.timing.startTime;
     function relativeToStart(time: number): number {
-      if (!time)
+      if (!time) {
         return -1;
+      }
       return (time - startTime) / 1000;
     }
     const timing = {
@@ -115,7 +122,15 @@ export class FFNetworkManager {
       requestStart: relativeToStart(event.timing.requestStart),
       responseStart: relativeToStart(event.timing.responseStart),
     };
-    const response = new network.Response(request.request, event.status, event.statusText, event.headers, timing, getResponseBody, event.fromServiceWorker);
+    const response = new network.Response(
+      request.request,
+      event.status,
+      event.statusText,
+      event.headers,
+      timing,
+      getResponseBody,
+      event.fromServiceWorker
+    );
     if (event?.remoteIPAddress && typeof event?.remotePort === 'number') {
       response._serverAddrFinished({
         ipAddress: event.remoteIPAddress,
@@ -131,9 +146,9 @@ export class FFNetworkManager {
       validFrom: event?.securityDetails?.validFrom,
       validTo: event?.securityDetails?.validTo,
     });
-    // "raw" headers are the same as "provisional" headers in Firefox.
+    /** "raw" headers are the same as "provisional" headers in Firefox. */
     response.setRawResponseHeaders(null);
-    // Headers size are not available in Firefox.
+    /** Headers size are not available in Firefox. */
     response.setResponseHeadersSize(null);
     this._page._page.frameManager.requestReceivedResponse(response);
   }
@@ -141,7 +156,7 @@ export class FFNetworkManager {
   _onRequestFinished(event: Protocol.Network.requestFinishedPayload) {
     const request = this._requests.get(event.requestId);
     if (!request) {
-      // Align with Chromium and WebKit by having WebSocket be handled separately from other network activity.
+      /** Align with Chromium and WebKit by having WebSocket be handled separately from other network activity. */
       if (this._webSocketRequestIds.has(event.requestId)) {
         this._webSocketRequestIds.delete(event.requestId);
         this._page._onWebSocketRequestFinished(event.requestId);
@@ -152,7 +167,7 @@ export class FFNetworkManager {
     response.setTransferSize(event.transferSize);
     response.setEncodedBodySize(event.encodedBodySize);
 
-    // Keep redirected requests in the map for future reference as redirectedFrom.
+    /** Keep redirected requests in the map for future reference as redirectedFrom. */
     const isRedirected = response.status() >= 300 && response.status() <= 399;
     const responseEndTime = event.responseEndTime ? event.responseEndTime / 1000 - response.timing().startTime : -1;
     if (isRedirected) {
@@ -167,8 +182,9 @@ export class FFNetworkManager {
 
   _onRequestFailed(event: Protocol.Network.requestFailedPayload) {
     const request = this._requests.get(event.requestId);
-    if (!request)
+    if (!request) {
       return;
+    }
     this._requests.delete(request._id);
     const response = request.request._existingResponse();
     if (response) {
@@ -182,7 +198,7 @@ export class FFNetworkManager {
   }
 }
 
-const causeToResourceType: {[key: string]: network.ResourceType} = {
+const causeToResourceType: { [key: string]: network.ResourceType } = {
   TYPE_INVALID: 'other',
   TYPE_OTHER: 'other',
   TYPE_SCRIPT: 'script',
@@ -208,7 +224,7 @@ const causeToResourceType: {[key: string]: network.ResourceType} = {
   TYPE_WEB_MANIFEST: 'manifest',
 };
 
-const internalCauseToResourceType: {[key: string]: network.ResourceType} = {
+const internalCauseToResourceType: { [key: string]: network.ResourceType } = {
   TYPE_INTERNAL_EVENTSOURCE: 'eventsource',
 };
 
@@ -219,21 +235,34 @@ class InterceptableRequest {
 
   constructor(frame: frames.Frame, redirectedFrom: InterceptableRequest | null, payload: Protocol.Network.requestWillBeSentPayload) {
     this._id = payload.requestId;
-    if (redirectedFrom)
+    if (redirectedFrom) {
       redirectedFrom._redirectedTo = this;
+    }
     let postDataBuffer = null;
-    if (payload.postData)
+    if (payload.postData) {
       postDataBuffer = Buffer.from(payload.postData, 'base64');
-    this.request = new network.Request(frame._page.browserContext, frame, null, redirectedFrom ? redirectedFrom.request : null, payload.navigationId,
-        payload.url, internalCauseToResourceType[payload.internalCause] || causeToResourceType[payload.cause] || 'other', payload.method, postDataBuffer, payload.headers);
-    // "raw" headers are the same as "provisional" headers in Firefox.
+    }
+    this.request = new network.Request(
+      frame._page.browserContext,
+      frame,
+      null,
+      redirectedFrom ? redirectedFrom.request : null,
+      payload.navigationId,
+      payload.url,
+      internalCauseToResourceType[payload.internalCause] || causeToResourceType[payload.cause] || 'other',
+      payload.method,
+      postDataBuffer,
+      payload.headers
+    );
+    /** "raw" headers are the same as "provisional" headers in Firefox. */
     this.request.setRawRequestHeaders(null);
   }
 
   _finalRequest(): InterceptableRequest {
     let request: InterceptableRequest = this;
-    while (request._redirectedTo)
+    while (request._redirectedTo) {
       request = request._redirectedTo;
+    }
     return request;
   }
 }

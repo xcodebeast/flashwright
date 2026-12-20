@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { InvalidSelectorError,  splitSelectorByFrame, stringifySelector, visitAllSelectorParts } from '@isomorphic/selectorParser';
+import { InvalidSelectorError, splitSelectorByFrame, stringifySelector, visitAllSelectorParts } from '@isomorphic/selectorParser';
 import { asLocator } from '@isomorphic/locatorGenerators';
 
 import { NonRecoverableDOMError } from './dom';
@@ -27,11 +27,10 @@ import type { JSHandle, SmartHandle, Unboxed } from './javascript';
 import type * as types from './types';
 import type { ParsedSelector } from '@isomorphic/selectorParser';
 
-
 export type SelectorInfo = {
-  parsed: ParsedSelector,
-  world: types.World,
-  strict: boolean,
+  parsed: ParsedSelector;
+  world: types.World;
+  strict: boolean;
 };
 
 type SelectorInFrame = {
@@ -41,10 +40,23 @@ type SelectorInFrame = {
   scope?: ElementHandle;
 };
 
-type MatchedElementsCallback<Arg, R> = (data: { injected: InjectedScript, elements: Element[], info: SelectorInfo, frameVisible: boolean }, arg: Unboxed<Arg>) => R | Promise<R>;
+type MatchedElementsCallback<Arg, R> = (
+  data: { injected: InjectedScript; elements: Element[]; info: SelectorInfo; frameVisible: boolean },
+  arg: Unboxed<Arg>
+) => R | Promise<R>;
 
-// Flashwright: what a locator made with getByTestId() and the methods that combine locators can contain.
-const kTestIdOnlyParts = new Set(['internal:testid', 'nth', 'visible', 'internal:describe', 'internal:has', 'internal:has-not', 'internal:and', 'internal:or', 'internal:chain']);
+/** Flashwright: what a locator made with getByTestId() and the methods that combine locators can contain. */
+const kTestIdOnlyParts = new Set([
+  'internal:testid',
+  'nth',
+  'visible',
+  'internal:describe',
+  'internal:has',
+  'internal:has-not',
+  'internal:and',
+  'internal:or',
+  'internal:chain',
+]);
 
 export class FrameSelectors {
   readonly frame: Frame;
@@ -59,8 +71,9 @@ export class FrameSelectors {
 
   async query(target: types.SelectorTarget & { mainWorld?: boolean }): Promise<ElementHandle<Element> | null> {
     const resolved = await this.callOnSelectorHandle(target, ({ elements }) => elements[0], {});
-    if (!resolved)
+    if (!resolved) {
       return null;
+    }
     const handle = resolved.result;
     const elementHandle = handle.asElement() as ElementHandle<Element> | null;
     if (!elementHandle) {
@@ -86,25 +99,30 @@ export class FrameSelectors {
 
   async queryAll(selector: string, scope?: ElementHandle): Promise<ElementHandle<Element>[]> {
     const resolved = await this.callOnSelectorHandle({ selector, strict: false, scope }, ({ elements }) => elements, {});
-    if (!resolved)
+    if (!resolved) {
       return [];
+    }
 
     const arrayHandle = resolved.result;
     const properties = await arrayHandle.internalGetProperties();
     const elementHandles: ElementHandle<Element>[] = [];
     for (const property of properties.values()) {
       const elementHandle = property.asElement() as ElementHandle<Element> | null;
-      if (elementHandle)
+      if (elementHandle) {
         elementHandles.push(elementHandle);
-      else
+      } else {
         property.dispose();
+      }
     }
     arrayHandle.dispose();
-    if (!elementHandles.length)
+    if (!elementHandles.length) {
       return [];
+    }
 
-    // Note: adopting elements one by one may be slow. If we encounter the issue here,
-    // we might introduce 'useMainContext' option or similar to speed things up.
+    /**
+     * Note: adopting elements one by one may be slow. If we encounter the issue here,
+     * we might introduce 'useMainContext' option or similar to speed things up.
+     */
     const targetContext = await elementHandles[0]._frame.mainContext();
     return Promise.all(elementHandles.map(handle => adoptIfNeeded(handle, targetContext)));
   }
@@ -115,30 +133,39 @@ export class FrameSelectors {
   }
 
   private _jumpToAriaRefFrameIfNeeded(selector: string, info: SelectorInfo, frame: Frame): Frame {
-    if (info.parsed.parts[0].name !== 'aria-ref')
+    if (info.parsed.parts[0].name !== 'aria-ref') {
       return frame;
+    }
     const body = info.parsed.parts[0].body as string;
     const match = body.match(/^f(\d+)e\d+$/);
-    if (!match)
+    if (!match) {
       return frame;
+    }
     const frameSeq = +match[1];
     const jumptToFrame = this.frame._page.frameManager.frames().find(frame => frame.seq === frameSeq);
-    if (!jumptToFrame)
+    if (!jumptToFrame) {
       throw new InvalidSelectorError(`Invalid frame in aria-ref selector "${selector}"`);
+    }
     return jumptToFrame;
   }
 
   async resolveFramesForSelector(target: types.SelectorTarget & { anyFrame?: boolean }): Promise<SelectorInFrame[]> {
     const { selector, scope } = target;
     const { anyFrame, chunks } = splitSelectorByFrame(selector);
-    // Flashwright: see the locatorPolicy context option.
+    /** Flashwright: see the locatorPolicy context option. */
     const testIdOnly = !target.internal && this.frame._page.browserContext._options.locatorPolicy === 'test-id';
-    if (testIdOnly && anyFrame)
+    if (testIdOnly && anyFrame) {
       throw this._locatorPolicyError(selector);
+    }
     for (const chunk of chunks) {
       visitAllSelectorParts(chunk, (part, nested) => {
-        if (testIdOnly && !kTestIdOnlyParts.has(part.name) && !(part.name === 'internal:control' && (part.body === 'enter-frame' || part.body === 'mount-root')))
+        if (
+          testIdOnly &&
+          !kTestIdOnlyParts.has(part.name) &&
+          !(part.name === 'internal:control' && (part.body === 'enter-frame' || part.body === 'mount-root'))
+        ) {
           throw this._locatorPolicyError(selector);
+        }
         if (nested && part.name === 'internal:control' && part.body === 'enter-frame') {
           const locator = asLocator(this.frame._page.browserContext._browser.sdkLanguage(), selector);
           throw new InvalidSelectorError(`Frame locators are not allowed inside composite locators, while querying "${locator}"`);
@@ -151,78 +178,112 @@ export class FrameSelectors {
     }
 
     if (!anyFrame && !target.anyFrame) {
-      const result = await this._resolveChainedSelector(this.frame, target, chunks, false /* noStall */);
+      /** noStall = false */
+      const result = await this._resolveChainedSelector(this.frame, target, chunks, false);
       return result ? [result] : [];
     }
 
     const result: SelectorInFrame[] = [];
     const seenFrames = new Set<Frame>();
     for (const { frame: startFrame, frameVisible } of await this._anyFrameCandidates(scope)) {
-      const resolved = await this._resolveChainedSelector(startFrame, startFrame === this.frame ? target : { ...target, scope: undefined }, chunks, startFrame !== this.frame /* noStall */, frameVisible);
-      // Different starting frames may resolve into the same frame, e.g. with an aria-ref selector.
-      if (!resolved || seenFrames.has(resolved.frame))
+      const resolved = await this._resolveChainedSelector(
+        startFrame,
+        startFrame === this.frame ? target : { ...target, scope: undefined },
+        chunks,
+        /** noStall */
+        startFrame !== this.frame,
+        frameVisible
+      );
+      /** Different starting frames may resolve into the same frame, e.g. with an aria-ref selector. */
+      if (!resolved || seenFrames.has(resolved.frame)) {
         continue;
+      }
       seenFrames.add(resolved.frame);
       result.push(resolved);
     }
     return result;
   }
 
-  // All the frames the selector may start in: the frame subtree, restricted to the scope when given.
-  private async _anyFrameCandidates(scope: ElementHandle | undefined): Promise<{ frame: Frame, frameVisible: boolean }[]> {
-    const result: { frame: Frame, frameVisible: boolean }[] = [];
+  /** All the frames the selector may start in: the frame subtree, restricted to the scope when given. */
+  private async _anyFrameCandidates(scope: ElementHandle | undefined): Promise<{ frame: Frame; frameVisible: boolean }[]> {
+    const result: { frame: Frame; frameVisible: boolean }[] = [];
     const info = this._parseSelector('css=frame,iframe', false);
     const collectSubtree = async (frame: Frame, frameVisible: boolean, scope: ElementHandle | undefined) => {
       result.push({ frame, frameVisible });
-      const childFrames = await this._queryFrames(frame, info, scope, true /* noStall */, frameVisible);
-      for (const childFrame of childFrames ?? [])
+      /** noStall = true */
+      const childFrames = await this._queryFrames(frame, info, scope, true, frameVisible);
+      for (const childFrame of childFrames ?? []) {
         await collectSubtree(childFrame.frame, childFrame.frameVisible, undefined);
+      }
     };
     await collectSubtree(this.frame, true, scope);
     return result;
   }
 
-  private async _queryFrames(frame: Frame, info: SelectorInfo, scope: ElementHandle | undefined, noStall: boolean, parentFrameVisible: boolean): Promise<{ frame: Frame, frameVisible: boolean }[] | null> {
+  private async _queryFrames(
+    frame: Frame,
+    info: SelectorInfo,
+    scope: ElementHandle | undefined,
+    noStall: boolean,
+    parentFrameVisible: boolean
+  ): Promise<{ frame: Frame; frameVisible: boolean }[] | null> {
     const context = noStall ? frame.existingContext(info.world) : await frame.context(info.world);
-    if (!context)
+    if (!context) {
       return null;
+    }
     const query = async () => {
       const injected = await context.injectedScript();
-      const arrayHandle = await injected.evaluateHandle((injected, { info, scope, selectorString }) => {
-        const elements = injected.querySelectorAll(info.parsed, scope || document);
-        if (info.strict && elements.length > 1)
-          throw injected.strictModeViolationError(info.parsed, elements);
-        for (const element of elements) {
-          if (element.nodeName !== 'IFRAME' && element.nodeName !== 'FRAME')
-            throw injected.createStacklessError(`Selector "${selectorString}" resolved to ${injected.previewNode(element)}, <iframe> was expected`);
-        }
-        return elements;
-      }, { info, scope, selectorString: stringifySelector(info.parsed) });
-      const visible = parentFrameVisible ? await injected.evaluate((injected, elements) => elements.map(element => injected.utils.isElementVisible(element)), arrayHandle) : [];
+      const arrayHandle = await injected.evaluateHandle(
+        (injected, { info, scope, selectorString }) => {
+          const elements = injected.querySelectorAll(info.parsed, scope || document);
+          if (info.strict && elements.length > 1) {
+            throw injected.strictModeViolationError(info.parsed, elements);
+          }
+          for (const element of elements) {
+            if (element.nodeName !== 'IFRAME' && element.nodeName !== 'FRAME') {
+              throw injected.createStacklessError(`Selector "${selectorString}" resolved to ${injected.previewNode(element)}, <iframe> was expected`);
+            }
+          }
+          return elements;
+        },
+        { info, scope, selectorString: stringifySelector(info.parsed) }
+      );
+      const visible = parentFrameVisible
+        ? await injected.evaluate((injected, elements) => elements.map(element => injected.utils.isElementVisible(element)), arrayHandle)
+        : [];
       const properties = await arrayHandle.internalGetProperties();
       arrayHandle.dispose();
-      const result: { frame: Frame, frameVisible: boolean }[] = [];
+      const result: { frame: Frame; frameVisible: boolean }[] = [];
       let visibleIndex = 0;
       for (const property of properties.values()) {
         const handle = property.asElement() as ElementHandle<Element> | null;
         const contentFrame = handle ? await frame._page.delegate.getContentFrame(handle) : null;
         property.dispose();
-        if (contentFrame)
+        if (contentFrame) {
           result.push({ frame: contentFrame, frameVisible: parentFrameVisible && visible[visibleIndex] === true });
+        }
         ++visibleIndex;
       }
       return result;
     };
-    if (!noStall)
+    if (!noStall) {
       return await query();
+    }
     return await frame.raceAgainstEvaluationStallingEvents(query).catch(e => {
-      if (e instanceof EvaluationStalledError)
+      if (e instanceof EvaluationStalledError) {
         return null;
+      }
       throw e;
     });
   }
 
-  private async _resolveChainedSelector(startFrame: Frame, target: types.SelectorTarget, frameChunks: ParsedSelector[], noStall: boolean, startFrameVisible = true): Promise<SelectorInFrame | null> {
+  private async _resolveChainedSelector(
+    startFrame: Frame,
+    target: types.SelectorTarget,
+    frameChunks: ParsedSelector[],
+    noStall: boolean,
+    startFrameVisible = true
+  ): Promise<SelectorInFrame | null> {
     const { selector } = target;
     let scope = target.scope;
     let frame = startFrame;
@@ -231,103 +292,139 @@ export class FrameSelectors {
       const info = this._parseSelector(frameChunks[i], target.strict);
       frame = this._jumpToAriaRefFrameIfNeeded(selector, info, frame);
       const frames = await this._queryFrames(frame, info, i === 0 ? scope : undefined, noStall, frameVisible);
-      if (!frames?.length)
+      if (!frames?.length) {
         return null;
+      }
       frame = frames[0].frame;
       frameVisible = frames[0].frameVisible;
     }
-    // If we end up in the different frame, we should start from the frame root, so throw away the scope.
-    if (frame !== startFrame)
+    /** If we end up in the different frame, we should start from the frame root, so throw away the scope. */
+    if (frame !== startFrame) {
       scope = undefined;
+    }
     const lastChunk = frame.selectors._parseSelector(frameChunks[frameChunks.length - 1], target.strict);
     frame = this._jumpToAriaRefFrameIfNeeded(selector, lastChunk, frame);
     return { frame, info: lastChunk, scope, frameVisible };
   }
 
   private async _callOnSelectorInternal<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg,
     returnByValue: boolean,
-    pipeline?: (injected: JSHandle<InjectedScript>) => void,
-  ): Promise<{ frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R | SmartHandle<R> } | null> {
+    pipeline?: (injected: JSHandle<InjectedScript>) => void
+  ): Promise<{ frame: Frame; info: SelectorInfo; frameVisible: boolean; result: R | SmartHandle<R> } | null> {
     const resolved = await this.resolveFramesForSelector(target);
-    let aggregatedResult: { frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R | SmartHandle<R> } | null = null;
+    let aggregatedResult: { frame: Frame; info: SelectorInfo; frameVisible: boolean; result: R | SmartHandle<R> } | null = null;
     const noStall = resolved.length > 1;
     for (const { frame, info, scope, frameVisible } of resolved) {
       const world = target.mainWorld ? 'main' : info.world;
       const context = noStall ? frame.existingContext(world) : await frame.context(world);
-      if (!context)
+      if (!context) {
         continue;
+      }
       const getResult = async () => {
         const injected = await context.injectedScript();
         const method = returnByValue ? 'evaluate' : 'evaluateHandle';
-        const evalPromise = injected[method]((injected, params) => {
-          const elements = injected.querySelectorAll(params.info.parsed, params.scope || document);
-          if (params.markTargets === 'all')
-            injected.markTargetElements(new Set(elements));
-          else if (params.markTargets === 'first' && elements.length)
-            injected.markTargetElements(new Set([elements[0]]));
-          else if (params.markTargets === 'first')
-            injected.markTargetElements(new Set());
-          injected.checkDeprecatedSelectorUsage(params.info.parsed, elements);
-          if (params.info.strict && elements.length > 1)
-            throw injected.strictModeViolationError(params.info.parsed, elements);
-          if (!elements.length && !params.callWithoutMatches)
-            return '--playwright--no--result--value--';
-          const func = injected.eval('(' + params.functionText + ')') as MatchedElementsCallback<Arg, R>;
-          return func({ injected, elements, info: params.info, frameVisible: params.frameVisible }, params.arg);
-        }, { info, scope, frameVisible, functionText: String(pageFunction), arg, callWithoutMatches: target.callWithoutMatches, markTargets: target.markTargets, returnByValue });
-        // Flashwright: an evaluation started now takes the same path to the browser as this one, so
-        // it is sent right after it and runs after it in the page, before this one's answer arrives.
-        if (!noStall)
+        const evalPromise = injected[method](
+          (injected, params) => {
+            const elements = injected.querySelectorAll(params.info.parsed, params.scope || document);
+            if (params.markTargets === 'all') {
+              injected.markTargetElements(new Set(elements));
+            } else if (params.markTargets === 'first' && elements.length) {
+              injected.markTargetElements(new Set([elements[0]]));
+            } else if (params.markTargets === 'first') {
+              injected.markTargetElements(new Set());
+            }
+            injected.checkDeprecatedSelectorUsage(params.info.parsed, elements);
+            if (params.info.strict && elements.length > 1) {
+              throw injected.strictModeViolationError(params.info.parsed, elements);
+            }
+            if (!elements.length && !params.callWithoutMatches) {
+              return '--playwright--no--result--value--';
+            }
+            const func = injected.eval('(' + params.functionText + ')') as MatchedElementsCallback<Arg, R>;
+            return func({ injected, elements, info: params.info, frameVisible: params.frameVisible }, params.arg);
+          },
+          {
+            info,
+            scope,
+            frameVisible,
+            functionText: String(pageFunction),
+            arg,
+            callWithoutMatches: target.callWithoutMatches,
+            markTargets: target.markTargets,
+            returnByValue,
+          }
+        );
+        /**
+         * Flashwright: an evaluation started now takes the same path to the browser as this one, so
+         * it is sent right after it and runs after it in the page, before this one's answer arrives.
+         */
+        if (!noStall) {
           pipeline?.(injected);
+        }
         const evalResult = await evalPromise;
-        if (returnByValue && evalResult === '--playwright--no--result--value--')
+        if (returnByValue && evalResult === '--playwright--no--result--value--') {
           return;
+        }
         if (!returnByValue && (evalResult as JSHandle)._value === '--playwright--no--result--value--') {
           (evalResult as JSHandle).dispose();
           return;
         }
         return { result: evalResult as R | SmartHandle<R> };
       };
-      const maybeResult = noStall ? await frame.raceAgainstEvaluationStallingEvents(getResult).catch(e => {
-        if (e instanceof EvaluationStalledError)
-          return;
-        throw e;
-      }) : await getResult();
-      if (!maybeResult)
+      const maybeResult = noStall
+        ? await frame.raceAgainstEvaluationStallingEvents(getResult).catch(e => {
+            if (e instanceof EvaluationStalledError) {
+              return;
+            }
+            throw e;
+          })
+        : await getResult();
+      if (!maybeResult) {
         continue;
-      if (aggregatedResult)
+      }
+      if (aggregatedResult) {
         throw new NonRecoverableDOMError(`frameLocator() matched elements in multiple frames.`);
+      }
       aggregatedResult = { frame, info, frameVisible, result: maybeResult.result };
     }
     return aggregatedResult;
   }
 
   async callOnSelector<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
     pageFunction: MatchedElementsCallback<Arg, R>,
-    arg: Arg,
-  ): Promise<{ frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R } | null> {
-    const result = await this._callOnSelectorInternal(target, pageFunction, arg, true /* returnByValue */);
-    return result as { frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R } | null;
+    arg: Arg
+  ): Promise<{ frame: Frame; info: SelectorInfo; frameVisible: boolean; result: R } | null> {
+    /** returnByValue = true */
+    const result = await this._callOnSelectorInternal(target, pageFunction, arg, true);
+    return result as { frame: Frame; info: SelectorInfo; frameVisible: boolean; result: R } | null;
   }
 
   async callOnSelectorHandle<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean, markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean; markTargets?: 'all' | 'first' | 'none' },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg,
-    pipeline?: (injected: JSHandle<InjectedScript>) => void,
-  ): Promise<{ frame: Frame, info: SelectorInfo, frameVisible: boolean, result: SmartHandle<R> } | null> {
-    const result = await this._callOnSelectorInternal({ ...target, callWithoutMatches: false }, pageFunction, arg, false /* returnByValue */, pipeline);
-    return result as { frame: Frame, info: SelectorInfo, frameVisible: boolean, result: SmartHandle<R> } | null;
+    pipeline?: (injected: JSHandle<InjectedScript>) => void
+  ): Promise<{ frame: Frame; info: SelectorInfo; frameVisible: boolean; result: SmartHandle<R> } | null> {
+    const result = await this._callOnSelectorInternal(
+      { ...target, callWithoutMatches: false },
+      pageFunction,
+      arg,
+      /** returnByValue = false */
+      false,
+      pipeline
+    );
+    return result as { frame: Frame; info: SelectorInfo; frameVisible: boolean; result: SmartHandle<R> } | null;
   }
 }
 
 async function adoptIfNeeded<T extends Node>(handle: ElementHandle<T>, context: FrameExecutionContext): Promise<ElementHandle<T>> {
-  if (handle._context === context)
+  if (handle._context === context) {
     return handle;
+  }
   const adopted = await handle._page.delegate.adoptElementHandle(handle, context);
   handle.dispose();
   return adopted;

@@ -20,8 +20,9 @@ export const formatDuration = (ms: number): string => {
   const totalSeconds = Math.round(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  if (minutes === 0)
+  if (minutes === 0) {
     return `${seconds}s`;
+  }
   return `${minutes}m ${seconds}s`;
 };
 
@@ -32,11 +33,7 @@ export type GanttEntry = {
   duration: number;
 };
 
-export const GanttChart = ({
-  entries,
-}: {
-  entries: GanttEntry[];
-}) => {
+export const GanttChart = ({ entries }: { entries: GanttEntry[] }) => {
   const width = 800;
 
   const maxLabelLength = Math.max(...entries.map(e => e.label.length));
@@ -66,20 +63,22 @@ export const GanttChart = ({
     showSeconds = false;
   }
 
-  // quantize ticks for clean labels
+  /** quantize ticks for clean labels */
   const firstTick = Math.ceil(minStartTime / tickInterval) * tickInterval;
 
   const formatTickLabel = (absoluteTime: number, isFirst: boolean) => {
     const label = new Date(absoluteTime).toLocaleTimeString(undefined, {
       hour: '2-digit',
       minute: '2-digit',
-      second: showSeconds ? '2-digit' : undefined
+      second: showSeconds ? '2-digit' : undefined,
     });
-    if (isFirst)
+    if (isFirst) {
       return label;
-    // there's no good way of omitting AM/PM other than manually stripping it, "dayPeriod" doesn't work
-    if (label.endsWith(' AM') || label.endsWith(' PM'))
+    }
+    /** there's no good way of omitting AM/PM other than manually stripping it, "dayPeriod" doesn't work */
+    if (label.endsWith(' AM') || label.endsWith(' PM')) {
       return label.slice(0, -3);
+    }
   };
 
   const maxValue = maxEndTime - minStartTime;
@@ -97,38 +96,19 @@ export const GanttChart = ({
     const tickOffset = tickTime - minStartTime;
     xTicks.push({
       x: tickOffset * xScale,
-      label: formatTickLabel(tickTime, tickTime === firstTick)
+      label: formatTickLabel(tickTime, tickTime === firstTick),
     });
   }
 
   const height = contentHeight + margin.top + margin.bottom;
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio='xMidYMid meet'
-      style={{ width: '100%', height: 'auto' }}
-      role='img'
-    >
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio='xMidYMid meet' style={{ width: '100%', height: 'auto' }} role='img'>
       <g transform={`translate(${margin.left}, ${margin.top})`} role='presentation'>
         {xTicks.map(({ x, label }, i) => (
           <g key={i} aria-hidden='true'>
-            <line
-              x1={x}
-              y1={0}
-              x2={x}
-              y2={contentHeight}
-              stroke='var(--color-border-muted)'
-              strokeWidth='1'
-            />
-            <text
-              x={x}
-              y={contentHeight + 20}
-              textAnchor='middle'
-              dominantBaseline='middle'
-              fontSize='12'
-              fill='var(--color-fg-muted)'
-            >
+            <line x1={x} y1={0} x2={x} y2={contentHeight} stroke='var(--color-border-muted)' strokeWidth='1' />
+            <text x={x} y={contentHeight + 20} textAnchor='middle' dominantBaseline='middle' fontSize='12' fill='var(--color-fg-muted)'>
               {label}
             </text>
           </g>
@@ -144,20 +124,8 @@ export const GanttChart = ({
           const color = colors[index % colors.length];
 
           return (
-            <g
-              key={index}
-              role='listitem'
-              aria-label={entry.tooltip}
-            >
-              <rect
-                className='gantt-bar'
-                x={x}
-                y={y}
-                width={barWidth}
-                height={barHeight}
-                fill={color}
-                rx='2'
-              >
+            <g key={index} role='listitem' aria-label={entry.tooltip}>
+              <rect className='gantt-bar' x={x} y={y} width={barWidth} height={barHeight} fill={color} rx='2'>
                 <title>{entry.tooltip}</title>
               </rect>
               <text
@@ -185,25 +153,9 @@ export const GanttChart = ({
           );
         })}
 
-        <line
-          x1={0}
-          y1={0}
-          x2={0}
-          y2={contentHeight}
-          stroke='var(--color-fg-muted)'
-          strokeWidth='1'
-          aria-hidden='true'
-        />
+        <line x1={0} y1={0} x2={0} y2={contentHeight} stroke='var(--color-fg-muted)' strokeWidth='1' aria-hidden='true' />
 
-        <line
-          x1={0}
-          y1={contentHeight}
-          x2={chartWidth}
-          y2={contentHeight}
-          stroke='var(--color-fg-muted)'
-          strokeWidth='1'
-          aria-hidden='true'
-        />
+        <line x1={0} y1={contentHeight} x2={chartWidth} y2={contentHeight} stroke='var(--color-fg-muted)' strokeWidth='1' aria-hidden='true' />
       </g>
     </svg>
   );

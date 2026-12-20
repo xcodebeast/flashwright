@@ -21,72 +21,54 @@ import type { Frame, Browser } from '@playwright/test';
 it.use({
   launchOptions: async ({ launchOptions }, use) => {
     await use({ ...launchOptions, args: ['--site-per-process'] });
-  }
+  },
 });
 
-it('should report oopif frames', async function({ page, browser, server }) {
+it('should report oopif frames', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
   expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
 });
 
-it('should handle oopif detach', async function({ page, browser, server }) {
+it('should handle oopif detach', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
   const frame = page.frames()[1];
   expect(await frame.evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
-  const [detachedFrame] = await Promise.all([
-    page.waitForEvent('framedetached'),
-    page.evaluate(() => document.querySelector('iframe')!.remove()),
-  ]);
+  const [detachedFrame] = await Promise.all([page.waitForEvent('framedetached'), page.evaluate(() => document.querySelector('iframe')!.remove())]);
   expect(detachedFrame).toBe(frame);
 });
 
-it('should remove workers of a detached oopif', async function({ page, browser, server }) {
+it('should remove workers of a detached oopif', async function ({ page, browser, server }) {
   await page.goto(server.EMPTY_PAGE);
-  const [worker] = await Promise.all([
-    page.waitForEvent('worker'),
-    attachFrame(page, 'frame1', server.CROSS_PROCESS_PREFIX + '/worker/worker.html'),
-  ]);
+  const [worker] = await Promise.all([page.waitForEvent('worker'), attachFrame(page, 'frame1', server.CROSS_PROCESS_PREFIX + '/worker/worker.html')]);
   await assertOOPIFCount(browser, 1);
   expect(page.workers().length).toBe(1);
-  await Promise.all([
-    worker.waitForEvent('close'),
-    page.goto(server.PREFIX + '/title.html'),
-  ]);
+  await Promise.all([worker.waitForEvent('close'), page.goto(server.PREFIX + '/title.html')]);
   expect(page.workers().length).toBe(0);
 });
 
-it('should not hang in unrouteAll when oopif worker is gone', async function({ page, context, browser, server }) {
+it('should not hang in unrouteAll when oopif worker is gone', async function ({ page, context, browser, server }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42278' });
   await context.route('**/*', route => route.continue());
   await page.goto(server.EMPTY_PAGE);
-  await Promise.all([
-    page.waitForEvent('worker'),
-    attachFrame(page, 'frame1', server.CROSS_PROCESS_PREFIX + '/worker/worker.html'),
-  ]);
+  await Promise.all([page.waitForEvent('worker'), attachFrame(page, 'frame1', server.CROSS_PROCESS_PREFIX + '/worker/worker.html')]);
   await assertOOPIFCount(browser, 1);
   await page.goto(server.CROSS_PROCESS_PREFIX + '/title.html');
   await context.unrouteAll();
 });
 
-it('should handle remote -> local -> remote transitions', async function({ page, browser, server }) {
+it('should handle remote -> local -> remote transitions', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   expect(page.frames().length).toBe(2);
   await assertOOPIFCount(browser, 1);
   expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
-  await Promise.all([
-    page.frames()[1].waitForNavigation(),
-    page.evaluate('goLocal()'),
-  ]);
+  await Promise.all([page.frames()[1].waitForNavigation(), page.evaluate('goLocal()')]);
   expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.PREFIX + '/grid.html');
   await assertOOPIFCount(browser, 0);
-  await Promise.all([
-    page.frames()[1].waitForNavigation(),
-    page.evaluate('goRemote()'),
-  ]);
+  await Promise.all([page.frames()[1].waitForNavigation(), page.evaluate('goRemote()')]);
   expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
   await assertOOPIFCount(browser, 1);
 });
@@ -116,7 +98,7 @@ it('should expose function', async ({ page, browser, server }) => {
   await assertOOPIFCount(browser, 1);
   const oopif = page.frames()[1];
   await page.exposeFunction('mul', (a: number, b: number) => a * b);
-  const result = await oopif.evaluate(async function() {
+  const result = await oopif.evaluate(async function () {
     return await (window as any)['mul'](9, 4);
   });
   expect(result).toBe(36);
@@ -147,16 +129,15 @@ it('should support context options', async ({ browser, server, playwright }) => 
   const context = await browser.newContext({ ...iPhone, timezoneId: 'America/Jamaica', locale: 'fr-CH', userAgent: 'UA' });
   const page = await context.newPage();
 
-  const [request] = await Promise.all([
-    server.waitForRequest('/grid.html'),
-    page.goto(server.PREFIX + '/dynamic-oopif.html'),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/grid.html'), page.goto(server.PREFIX + '/dynamic-oopif.html')]);
   expect(page.frames().length).toBe(2);
   await assertOOPIFCount(browser, 1);
   const oopif = page.frames()[1];
 
   expect(await oopif.evaluate(() => 'ontouchstart' in window)).toBe(true);
-  expect(await oopif.evaluate(() => new Date(1479579154987).toString())).toBe('Sat Nov 19 2016 13:12:34 GMT-0500 (heure normale de l’Est nord-américain)');
+  expect(await oopif.evaluate(() => new Date(1479579154987).toString())).toBe(
+    'Sat Nov 19 2016 13:12:34 GMT-0500 (heure normale de l’Est nord-américain)'
+  );
   expect(await oopif.evaluate(() => navigator.language)).toBe('fr-CH');
   expect(await oopif.evaluate(() => navigator.userAgent)).toBe('UA');
   expect(request.headers['user-agent']).toBe('UA');
@@ -184,13 +165,13 @@ it('should take screenshot', async ({ page, browser, server }) => {
   expect(await page.screenshot()).toMatchSnapshot('screenshot-oopif.png');
 });
 
-it('should load oopif iframes with subresources and route', async function({ page, browser, server }) {
+it('should load oopif iframes with subresources and route', async function ({ page, browser, server }) {
   await page.route('**/*', route => route.continue());
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
 });
 
-it('should report main requests', async function({ page, browser, server }) {
+it('should report main requests', async function ({ page, browser, server }) {
   const requestFrames: Frame[] = [];
   page.on('request', r => requestFrames.push(r.frame()));
   const finishedFrames: Frame[] = [];
@@ -203,7 +184,7 @@ it('should report main requests', async function({ page, browser, server }) {
     const iframe = document.createElement('iframe');
     iframe.src = url;
     document.body.appendChild(iframe);
-    return new Promise(f => iframe.onload = f);
+    return new Promise(f => (iframe.onload = f));
   }, server.CROSS_PROCESS_PREFIX + '/empty.html');
   expect(page.frames().length).toBe(2);
   const child = main.childFrames()[0];
@@ -213,7 +194,7 @@ it('should report main requests', async function({ page, browser, server }) {
     const iframe = document.createElement('iframe');
     iframe.src = url;
     document.body.appendChild(iframe);
-    return new Promise(f => iframe.onload = f);
+    return new Promise(f => (iframe.onload = f));
   }, server.PREFIX + '/empty.html');
   expect(page.frames().length).toBe(3);
   const grandChild = child.childFrames()[0];
@@ -228,7 +209,7 @@ it('should report main requests', async function({ page, browser, server }) {
   expect(finishedFrames[2]).toBe(grandChild);
 });
 
-it('should support exposeFunction', async function({ page, browser, server }) {
+it('should support exposeFunction', async function ({ page, browser, server }) {
   await page.context().exposeFunction('dec', (a: number) => a - 1);
   await page.exposeFunction('inc', (a: number) => a + 1);
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
@@ -240,9 +221,9 @@ it('should support exposeFunction', async function({ page, browser, server }) {
   expect(await page.frames()[1].evaluate(() => (window as any)['dec'](4))).toBe(3);
 });
 
-it('should support addInitScript', async function({ page, browser, server }) {
-  await page.context().addInitScript(() => (window as any)['bar'] = 17);
-  await page.addInitScript(() => (window as any)['foo'] = 42);
+it('should support addInitScript', async function ({ page, browser, server }) {
+  await page.context().addInitScript(() => ((window as any)['bar'] = 17));
+  await page.addInitScript(() => ((window as any)['foo'] = 42));
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
@@ -251,8 +232,8 @@ it('should support addInitScript', async function({ page, browser, server }) {
   expect(await page.frames()[0].evaluate(() => (window as any)['bar'])).toBe(17);
   expect(await page.frames()[1].evaluate(() => (window as any)['bar'])).toBe(17);
 });
-// @see https://github.com/microsoft/playwright/issues/1240
-it('should click a button when it overlays oopif', async function({ page, browser, server }) {
+/** @see https://github.com/microsoft/playwright/issues/1240 */
+it('should click a button when it overlays oopif', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/button-overlay-oopif.html');
   await assertOOPIFCount(browser, 1);
   await page.click('button');
@@ -261,8 +242,10 @@ it('should click a button when it overlays oopif', async function({ page, browse
 
 it('should report google.com frame with headed', async ({ browserType, server, channel }) => {
   it.skip(channel === 'chromium-headless-shell', 'Headless Shell does not support headed mode');
-  // @see https://github.com/GoogleChrome/puppeteer/issues/2548
-  // https://google.com is isolated by default in Chromium embedder.
+  /**
+   * @see https://github.com/GoogleChrome/puppeteer/issues/2548
+   * https://google.com is isolated by default in Chromium embedder.
+   */
   const browser = await browserType.launch({ headless: false });
   const page = await browser.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -273,19 +256,16 @@ it('should report google.com frame with headed', async ({ browserType, server, c
     const frame = document.createElement('iframe');
     frame.setAttribute('src', 'https://google.com/');
     document.body.appendChild(frame);
-    return new Promise(x => frame.onload = x);
+    return new Promise(x => (frame.onload = x));
   });
   await page.waitForSelector('iframe[src="https://google.com/"]');
   await assertOOPIFCount(browser, 1);
   const urls = page.frames().map(frame => frame.url());
-  expect(urls).toEqual([
-    server.EMPTY_PAGE,
-    'https://google.com/'
-  ]);
+  expect(urls).toEqual([server.EMPTY_PAGE, 'https://google.com/']);
   await browser.close();
 });
 
-it('ElementHandle.boundingBox() should work', async function({ page, browser, server }) {
+it('ElementHandle.boundingBox() should work', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await page.$eval('iframe', iframe => {
     iframe.style.width = '520px';
@@ -299,16 +279,13 @@ it('ElementHandle.boundingBox() should work', async function({ page, browser, se
   const handle1 = await page.frames()[1].$('.box:nth-of-type(13)');
   await expect.poll(() => handle1!.boundingBox()).toEqual({ x: 100 + 42, y: 50 + 17, width: 50, height: 50 });
 
-  await Promise.all([
-    page.frames()[1].waitForNavigation(),
-    page.evaluate('goLocal()'),
-  ]);
+  await Promise.all([page.frames()[1].waitForNavigation(), page.evaluate('goLocal()')]);
   await assertOOPIFCount(browser, 0);
   const handle2 = await page.frames()[1].$('.box:nth-of-type(13)');
   await expect.poll(() => handle2!.boundingBox()).toEqual({ x: 100 + 42, y: 50 + 17, width: 50, height: 50 });
 });
 
-it('should click', async function({ page, browser, server }) {
+it('should click', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await page.$eval('iframe', iframe => {
     iframe.style.width = '500px';
@@ -320,7 +297,7 @@ it('should click', async function({ page, browser, server }) {
 
   await assertOOPIFCount(browser, 1);
   const handle1 = (await page.frames()[1].$('.box:nth-of-type(13)'))!;
-  await handle1.evaluate(div => div.addEventListener('click', () => (window as any)['_clicked'] = true, false));
+  await handle1.evaluate(div => div.addEventListener('click', () => ((window as any)['_clicked'] = true), false));
   await handle1.click();
   expect(await handle1.evaluate(() => (window as any)['_clicked'])).toBe(true);
 });
@@ -335,7 +312,7 @@ it('contentFrame should work', async ({ page, browser, server }) => {
   expect(await content.locator('div').count()).toBe(200);
 });
 
-it('should allow cdp sessions on oopifs', async function({ page, browser, server }) {
+it('should allow cdp sessions on oopifs', async function ({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
@@ -351,17 +328,14 @@ it('should allow cdp sessions on oopifs', async function({ page, browser, server
 });
 
 it('should emit filechooser event for iframe', async ({ page, server, browser }) => {
-  // Add listener before OOPIF is created.
+  /** Add listener before OOPIF is created. */
   const chooserPromise = page.waitForEvent('filechooser');
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
   const frame = page.frames()[1];
   await frame.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    chooserPromise,
-    frame.click('input'),
-  ]);
+  const [chooser] = await Promise.all([chooserPromise, frame.click('input')]);
   expect(chooser).toBeTruthy();
 });
 
@@ -372,29 +346,20 @@ it('should be able to click in iframe', async ({ page, server, browser }) => {
   expect(page.frames().length).toBe(2);
   const frame = page.frames()[1];
   await frame.setContent(`<button onclick="console.log('clicked')">OK</button>`);
-  const [message] = await Promise.all([
-    page.waitForEvent('console'),
-    frame.click('button'),
-  ]);
+  const [message] = await Promise.all([page.waitForEvent('console'), frame.click('button')]);
   expect(message.text()).toBe('clicked');
 });
 
 it('should not throw on exposeFunction when oopif detaches', async ({ page, browser, server }) => {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
-  await Promise.all([
-    page.exposeFunction('myFunc', () => 2022),
-    page.evaluate(() => document.querySelector('iframe')!.remove()),
-  ]);
+  await Promise.all([page.exposeFunction('myFunc', () => 2022), page.evaluate(() => document.querySelector('iframe')!.remove())]);
   expect(await page.evaluate(() => (window as any).myFunc())).toBe(2022);
 });
 
-it('should intercept response body from oopif', async function({ page, browser, server }) {
+it('should intercept response body from oopif', async function ({ page, browser: _browser, server }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20809' });
-  const [response] = await Promise.all([
-    page.waitForResponse('**/grid.html'),
-    page.goto(server.PREFIX + '/dynamic-oopif.html')
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/grid.html'), page.goto(server.PREFIX + '/dynamic-oopif.html')]);
   expect(await response.text()).toBeTruthy();
 });
 
@@ -440,16 +405,16 @@ it('should report the whole frame tree when connecting over CDP to nested OOPIFs
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42955' });
   it.skip(!!process.env.PWTEST_CHANNEL, 'Test default channel only');
 
-  // top > cross-site iframe (oopif) > same-process child iframe > sandboxed srcdoc iframe (oopif).
-  server.setRoute('/nested-top.html', (req, res) => {
+  /** top > cross-site iframe (oopif) > same-process child iframe > sandboxed srcdoc iframe (oopif). */
+  server.setRoute('/nested-top.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<h1 id=top>TOP</h1><iframe src="${server.CROSS_PROCESS_PREFIX}/nested-b.html"></iframe>`);
   });
-  server.setRoute('/nested-b.html', (req, res) => {
+  server.setRoute('/nested-b.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe src="/nested-c.html"></iframe>`);
   });
-  server.setRoute('/nested-c.html', (req, res) => {
+  server.setRoute('/nested-c.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe sandbox="allow-scripts" srcdoc="<p>D</p>"></iframe>`);
   });
@@ -475,8 +440,9 @@ it('should report the whole frame tree when connecting over CDP to nested OOPIFs
   const dumpFrames = async (frame: Frame, indent = ''): Promise<string[]> => {
     expect(await frame.evaluate(() => '' + location.href)).toBe(frame.url());
     const result = [indent + frame.url()];
-    for (const child of frame.childFrames())
-      result.push(...await dumpFrames(child, indent + '    '));
+    for (const child of frame.childFrames()) {
+      result.push(...(await dumpFrames(child, indent + '    ')));
+    }
     return result;
   };
   expect(await dumpFrames(page.mainFrame())).toEqual(expectedTree);
@@ -492,8 +458,9 @@ it('should report the whole frame tree when connecting over CDP to nested OOPIFs
 });
 
 async function assertOOPIFCount(browser: Browser, count: number) {
-  if (browser.browserType().name() !== 'chromium')
+  if (browser.browserType().name() !== 'chromium') {
     return;
+  }
   expect(await countOOPIFs(browser)).toBe(count);
 }
 
@@ -501,8 +468,9 @@ async function countOOPIFs(browser: Browser) {
   const browserSession = await browser.newBrowserCDPSession();
   const oopifs = [];
   browserSession.on('Target.targetCreated', async ({ targetInfo }) => {
-    if (targetInfo.type === 'iframe')
+    if (targetInfo.type === 'iframe') {
       oopifs.push(targetInfo);
+    }
   });
   await browserSession.send('Target.setDiscoverTargets', { discover: true });
   await browserSession.detach();

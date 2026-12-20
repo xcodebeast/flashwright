@@ -19,9 +19,10 @@ import { test as it, expect } from './pageTest';
 import url from 'url';
 
 it('page.goBack should work @smoke', async ({ page, server, browserName }) => {
-  // Flashwright: Firefox and WebKit reuse the tab, whose history keeps the earlier tests' pages.
-  if (browserName === 'chromium' || process.env.FLASHWRIGHT_ISOLATION === 'strict')
+  /** Flashwright: Firefox and WebKit reuse the tab, whose history keeps the earlier tests' pages. */
+  if (browserName === 'chromium' || process.env.FLASHWRIGHT_ISOLATION === 'strict') {
     expect(await page.goBack()).toBe(null);
+  }
 
   await page.goto(server.EMPTY_PAGE);
   await page.goto(server.PREFIX + '/grid.html');
@@ -54,40 +55,30 @@ it('page.goBack should work with HistoryAPI', async ({ page, server }) => {
   expect(page.url()).toBe(server.PREFIX + '/first.html');
 });
 
-it('page.goBack should work for file urls', async ({ page, server, asset, channel, isAndroid, mode }) => {
+it('page.goBack should work for file urls', async ({ page, server, asset, channel, isAndroid, mode: _mode }) => {
   it.skip(isAndroid, 'No files on Android');
   it.skip(channel === 'webkit-wsl');
 
   const url1 = url.pathToFileURL(asset('consolelog.html')).href;
   const url2 = server.PREFIX + '/consolelog.html';
-  await Promise.all([
-    page.waitForEvent('console', message => message.text() === 'here:' + url1),
-    page.goto(url1),
-  ]);
+  await Promise.all([page.waitForEvent('console', message => message.text() === 'here:' + url1), page.goto(url1)]);
   await page.setContent(`<a href='${url2}'>url2</a>`);
   expect(page.url().toLowerCase()).toBe(url1.toLowerCase());
 
-  await Promise.all([
-    page.waitForEvent('console', message => message.text() === 'here:' + url2),
-    page.click('a'),
-  ]);
+  await Promise.all([page.waitForEvent('console', message => message.text() === 'here:' + url2), page.click('a')]);
   expect(page.url()).toBe(url2);
 
-  await Promise.all([
-    page.waitForEvent('console', message => message.text() === 'here:' + url1),
-    page.goBack(),
-  ]);
+  await Promise.all([page.waitForEvent('console', message => message.text() === 'here:' + url1), page.goBack()]);
   expect(page.url().toLowerCase()).toBe(url1.toLowerCase());
-  // Should be able to evaluate in the new context, and
-  // not reach for the old cross-process one.
+  /**
+   * Should be able to evaluate in the new context, and
+   * not reach for the old cross-process one.
+   */
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
-  // Should be able to screenshot.
+  /** Should be able to screenshot. */
   await page.screenshot();
 
-  await Promise.all([
-    page.waitForEvent('console', message => message.text() === 'here:' + url2),
-    page.goForward(),
-  ]);
+  await Promise.all([page.waitForEvent('console', message => message.text() === 'here:' + url2), page.goForward()]);
   expect(page.url()).toBe(url2);
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
   await page.screenshot();
@@ -100,7 +91,7 @@ it('goBack/goForward should work with bfcache-able pages', async ({ page, server
 
   let response = await page.goBack();
   expect(response.url()).toBe(server.PREFIX + '/cached/bfcached.html');
-  // BFCache should be disabled.
+  /** BFCache should be disabled. */
   expect(await page.evaluate('window.didShow')).toEqual({ persisted: false });
 
   response = await page.goForward();
@@ -109,12 +100,12 @@ it('goBack/goForward should work with bfcache-able pages', async ({ page, server
 
 it('page.reload should work', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => window['_foo'] = 10);
+  await page.evaluate(() => (window['_foo'] = 10));
   await page.reload();
   expect(await page.evaluate(() => window['_foo'])).toBe(undefined);
 });
 
-it('page.reload should work with data url', async ({ page, server }) => {
+it('page.reload should work with data url', async ({ page, server: _server }) => {
   await page.goto('data:text/html,hello');
   expect(await page.content()).toContain('hello');
   expect(await page.reload()).toBe(null);
@@ -124,51 +115,59 @@ it('page.reload should work with data url', async ({ page, server }) => {
 it('page.reload during renderer-initiated navigation', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/one-style.html');
   await page.setContent(`<form method='POST' action='/post'>Form is here<input type='submit'></form>`);
-  server.setRoute('/post', (req, res) => {});
+  server.setRoute('/post', (_req, _res) => {});
 
   let callback;
-  const reloadFailedPromise = new Promise(f => callback = f);
+  const reloadFailedPromise = new Promise(f => (callback = f));
   page.once('request', async () => {
-    await page.reload().catch(e => {});
+    await page.reload().catch(_e => {});
     callback();
   });
-  const clickPromise = page.click('input[type=submit]').catch(e => {});
+  const clickPromise = page.click('input[type=submit]').catch(_e => {});
   await reloadFailedPromise;
   await clickPromise;
 
-  // Form submit should be canceled, and reload should eventually arrive
-  // to the original one-style.html.
+  /**
+   * Form submit should be canceled, and reload should eventually arrive
+   * to the original one-style.html.
+   */
   await page.waitForSelector('text=hello');
 });
 
 it('page.reload should not resolve with same-document navigation', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // 1. Make sure execution contexts are ready for fast evaluate.
+  /** 1. Make sure execution contexts are ready for fast evaluate. */
   await page.evaluate('1');
 
-  // 2. Stall the reload request.
+  /** 2. Stall the reload request. */
   let response;
-  server.setRoute('/empty.html', (req, res) => { response = res; });
+  server.setRoute('/empty.html', (_req, res) => {
+    response = res;
+  });
   const requestPromise = server.waitForRequest('/empty.html');
 
-  // 3. Trigger push state that could resolve the reload.
-  page.evaluate(() => {
-    window.history.pushState({}, '');
-  }).catch(() => {});
+  /** 3. Trigger push state that could resolve the reload. */
+  page
+    .evaluate(() => {
+      window.history.pushState({}, '');
+    })
+    .catch(() => {});
 
-  // 4. Trigger the reload, it should not resolve.
+  /** 4. Trigger the reload, it should not resolve. */
   const reloadPromise = page.reload();
 
-  // 5. Trigger push state again, for the good measure :)
-  page.evaluate(() => {
-    window.history.pushState({}, '');
-  }).catch(() => {});
+  /** 5. Trigger push state again, for the good measure :) */
+  page
+    .evaluate(() => {
+      window.history.pushState({}, '');
+    })
+    .catch(() => {});
 
-  // 5. Serve the request, it should resolve the reload.
+  /** 5. Serve the request, it should resolve the reload. */
   await requestPromise;
   response.end('hello');
 
-  // 6. Check the reload response.
+  /** 6. Check the reload response. */
   const gotResponse = await reloadPromise;
   expect(await gotResponse.text()).toBe('hello');
 });
@@ -181,7 +180,7 @@ it('page.reload should work with same origin redirect', async ({ page, server })
   await expect(page).toHaveURL(server.PREFIX + '/title.html');
 });
 
-it('page.reload should work with cross-origin redirect', async ({ page, server, browserName }) => {
+it('page.reload should work with cross-origin redirect', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16147' });
   await page.goto(server.EMPTY_PAGE);
   server.setRedirect('/empty.html', server.CROSS_PROCESS_PREFIX + '/title.html');
@@ -207,20 +206,22 @@ it('page.goBack during renderer-initiated navigation', async ({ page, server }) 
   await page.goto(server.PREFIX + '/one-style.html');
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<form method='POST' action='/post'>Form is here<input type='submit'></form>`);
-  server.setRoute('/post', (req, res) => {});
+  server.setRoute('/post', (_req, _res) => {});
 
   let callback;
-  const reloadFailedPromise = new Promise(f => callback = f);
+  const reloadFailedPromise = new Promise(f => (callback = f));
   page.once('request', async () => {
-    await page.goBack().catch(e => {});
+    await page.goBack().catch(_e => {});
     callback();
   });
-  const clickPromise = page.click('input[type=submit]').catch(e => {});
+  const clickPromise = page.click('input[type=submit]').catch(_e => {});
   await reloadFailedPromise;
   await clickPromise;
 
-  // Form submit should be canceled, and goBack should eventually arrive
-  // to the original one-style.html.
+  /**
+   * Form submit should be canceled, and goBack should eventually arrive
+   * to the original one-style.html.
+   */
   await page.waitForSelector('text=hello');
 });
 
@@ -230,29 +231,31 @@ it('page.goForward during renderer-initiated navigation', async ({ page, server 
   await page.goBack();
 
   await page.setContent(`<form method='POST' action='/post'>Form is here<input type='submit'></form>`);
-  server.setRoute('/post', (req, res) => {});
+  server.setRoute('/post', (_req, _res) => {});
 
   let callback;
-  const reloadFailedPromise = new Promise(f => callback = f);
+  const reloadFailedPromise = new Promise(f => (callback = f));
   page.once('request', async () => {
-    await page.goForward().catch(e => {});
+    await page.goForward().catch(_e => {});
     callback();
   });
-  const clickPromise = page.click('input[type=submit]').catch(e => {});
+  const clickPromise = page.click('input[type=submit]').catch(_e => {});
   await reloadFailedPromise;
   await clickPromise;
 
-  // Form submit should be canceled, and goForward should eventually arrive
-  // to the original one-style.html.
+  /**
+   * Form submit should be canceled, and goForward should eventually arrive
+   * to the original one-style.html.
+   */
   await page.waitForSelector('text=hello');
 });
 
 it('regression test for issue 20791', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20791' });
   it.skip(process.env.PW_CLOCK === 'frozen');
-  server.setRoute('/iframe.html', (req, res) => {
+  server.setRoute('/iframe.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    // iframe access parent frame to log a value from it.
+    /** iframe access parent frame to log a value from it. */
     res.end(`
       <!doctype html>
       <script type="text/javascript">
@@ -260,7 +263,7 @@ it('regression test for issue 20791', async ({ page, server }) => {
       </script>
     `);
   });
-  server.setRoute('/main.html', (req, res) => {
+  server.setRoute('/main.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`
       <!doctype html>
@@ -282,19 +285,16 @@ it('regression test for issue 20791', async ({ page, server }) => {
 it('should reload proper page', async ({ page, server }) => {
   let mainRequest = 0;
   let popupRequest = 0;
-  server.setRoute('/main.html', (req, res) => {
+  server.setRoute('/main.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><h1>main: ${++mainRequest}</h1>`);
   });
-  server.setRoute('/popup.html', (req, res) => {
+  server.setRoute('/popup.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><h1>popup: ${++popupRequest}</h1>`);
   });
   await page.goto(server.PREFIX + '/main.html');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('/popup.html')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('/popup.html'))]);
   await expect(page.locator('h1')).toHaveText('main: 1');
   await expect(popup.locator('h1')).toHaveText('popup: 1');
 

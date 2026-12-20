@@ -122,8 +122,10 @@ async function replaceEsbuildHeader(content, outFileJs) {
     throw new Error(`Did not find start of bundled code in ${outFileJs}`);
 
   const preamble = content.substring(0, sourcesStart);
-  // Replace standard esbuild definition with our own which do not depend on builtins.
-  // See https://github.com/microsoft/playwright/issues/17029
+  /**
+   * Replace standard esbuild definition with our own which do not depend on builtins.
+   * See https://github.com/microsoft/playwright/issues/17029
+   */
   if (preamble.indexOf('__toCommonJS') !== -1) {
     content = modulePrefix + content.substring(sourcesStart);
     await fs.promises.writeFile(outFileJs, content);
@@ -159,18 +161,22 @@ const inlineCSSPlugin = {
     const baseName = path.basename(injected);
     const outFileJs = path.join(outdir, baseName.replace('.ts', '.js'));
     let content = await replaceEsbuildHeader(await fs.promises.readFile(outFileJs, 'utf-8'), outFileJs);
-    // Flashwright: the injected and utility scripts are sent to every new document, so their size
-    // is paid on each navigation. They are evaluated inside a function (see dom.ts and
-    // javascript.ts), so they are minified as a function body: top-level names are shortened too,
-    // while `module` and the globals stay free variables.
+    /**
+     * Flashwright: the injected and utility scripts are sent to every new document, so their size
+     * is paid on each navigation. They are evaluated inside a function (see dom.ts and
+     * javascript.ts), so they are minified as a function body: top-level names are shortened too,
+     * while `module` and the globals stay free variables.
+     */
     if (baseName === 'injectedScript.ts' || baseName === 'utilityScript.ts') {
       const minified = (await esbuild.transform(`(()=>{${content}\n})();`, { minify: true, target: 'ES2019' })).code;
       if (!minified.startsWith('(()=>{') || !minified.endsWith('})();\n'))
         throw new Error(`Unexpected minified form of ${baseName}`);
       content = minified.slice('(()=>{'.length, -'})();\n'.length);
-      // One character above U+00FF anywhere in a source makes the browser keep all of it at two
-      // bytes per character, which doubles what evaluating the injected script costs each document
-      // (2 ms more). esbuild escapes strings, not regular expression literals.
+      /**
+       * One character above U+00FF anywhere in a source makes the browser keep all of it at two
+       * bytes per character, which doubles what evaluating the injected script costs each document
+       * (2 ms more). esbuild escapes strings, not regular expression literals.
+       */
       const wide = /[^\x00-\x7f]/.exec(content);
       if (wide)
         throw new Error(`${baseName} has U+${wide[0].codePointAt(0).toString(16).padStart(4, '0')} in "${content.slice(wide.index - 30, wide.index + 30)}": write it as an escape`);

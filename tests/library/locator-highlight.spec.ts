@@ -30,7 +30,7 @@ test('highlight should accept a CSS string style', async ({ browser, server, isF
   const highlight = page.locator('x-pw-highlight');
   await expect(highlight).toBeVisible();
   const style = await highlight.evaluate((el: HTMLElement) => ({
-    // Browsers serialize the 'outline' shorthand in different orders, check the longhands.
+    /** Browsers serialize the 'outline' shorthand in different orders, check the longhands. */
     outlineWidth: el.style.outlineWidth,
     outlineStyle: el.style.outlineStyle,
     outlineColor: el.style.outlineColor,
@@ -61,7 +61,7 @@ test('highlight should accept an object style (JS only)', async ({ browser, serv
   const highlight = page.locator('x-pw-highlight');
   await expect(highlight).toBeVisible();
   const style = await highlight.evaluate((el: HTMLElement) => ({
-    // Browsers serialize the 'outline' shorthand in different orders, check the longhands.
+    /** Browsers serialize the 'outline' shorthand in different orders, check the longhands. */
     outlineWidth: el.style.outlineWidth,
     outlineStyle: el.style.outlineStyle,
     outlineColor: el.style.outlineColor,
@@ -98,7 +98,7 @@ test('highlight should survive navigation', async ({ browser, server }) => {
   await page.getByRole('button').highlight();
   await expect(page.locator('x-pw-highlight')).toHaveCount(1);
 
-  // Highlights are resolved again after the navigation.
+  /** Highlights are resolved again after the navigation. */
   await page.goto(server.PREFIX + '/input/button.html');
   await expect(page.locator('x-pw-highlight')).toHaveCount(1);
 
@@ -108,7 +108,7 @@ test('highlight should survive navigation', async ({ browser, server }) => {
   await context.close();
 });
 
-test('Page.hideHighlight clears all locator highlights', async ({ browser, server }) => {
+test('Page.hideHighlight clears all locator highlights', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.setContent(`<button>One</button><button>Two</button>`);
@@ -124,7 +124,7 @@ test('Page.hideHighlight clears all locator highlights', async ({ browser, serve
 });
 
 test('highlight should work with a custom selector engine that runs in the main world', async ({ playwright, browser }) => {
-  // Engines registered without "contentScript" run in the main world and can see page globals.
+  /** Engines registered without "contentScript" run in the main world and can see page globals. */
   const createEngine = () => ({
     query(root, selector) {
       return window['__engineEnabled'] ? root.querySelector(selector) : null;
@@ -138,7 +138,7 @@ test('highlight should work with a custom selector engine that runs in the main 
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.setContent('<button>Button</button>');
-  await page.evaluate(() => window['__engineEnabled'] = true);
+  await page.evaluate(() => (window['__engineEnabled'] = true));
 
   const button = page.locator('highlight-tag=button');
   await button.highlight();

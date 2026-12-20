@@ -42,7 +42,7 @@ test('default to allow all', async ({ server, client }) => {
 
 test('blocked works (hostname)', async ({ startClient }) => {
   const { client } = await startClient({
-    args: ['--blocked-origins', 'microsoft.com;example.com;playwright.dev']
+    args: ['--blocked-origins', 'microsoft.com;example.com;playwright.dev'],
   });
   const result = await fetchPageText(client, 'https://example.com/');
   expect(result).toMatch(BLOCK_MESSAGE);
@@ -50,7 +50,7 @@ test('blocked works (hostname)', async ({ startClient }) => {
 
 test('blocked works (origin)', async ({ startClient }) => {
   const { client } = await startClient({
-    args: ['--blocked-origins', 'https://microsoft.com;https://example.com;https://playwright.dev']
+    args: ['--blocked-origins', 'https://microsoft.com;https://example.com;https://playwright.dev'],
   });
   const result = await fetchPageText(client, 'https://example.com/');
   expect(result).toMatch(BLOCK_MESSAGE);
@@ -59,7 +59,7 @@ test('blocked works (origin)', async ({ startClient }) => {
 test('allowed works (hostname)', async ({ server, startClient }) => {
   server.setContent('/ppp', 'content:PPP', 'text/html');
   const { client } = await startClient({
-    args: ['--allowed-origins', `microsoft.com;${new URL(server.PREFIX).host};playwright.dev`]
+    args: ['--allowed-origins', `microsoft.com;${new URL(server.PREFIX).host};playwright.dev`],
   });
   expect(await fetchPage(client, server.PREFIX + '/ppp')).toHaveResponse({
     snapshot: expect.stringContaining('content:PPP'),
@@ -69,7 +69,7 @@ test('allowed works (hostname)', async ({ server, startClient }) => {
 test('allowed works (origin)', async ({ server, startClient }) => {
   server.setContent('/ppp', 'content:PPP', 'text/html');
   const { client } = await startClient({
-    args: ['--allowed-origins', `https://microsoft.com;${new URL(server.PREFIX).origin};https://playwright.dev`]
+    args: ['--allowed-origins', `https://microsoft.com;${new URL(server.PREFIX).origin};https://playwright.dev`],
   });
   expect(await fetchPage(client, server.PREFIX + '/ppp')).toHaveResponse({
     snapshot: expect.stringContaining('content:PPP'),
@@ -78,10 +78,7 @@ test('allowed works (origin)', async ({ server, startClient }) => {
 
 test('blocked takes precedence (hostname)', async ({ startClient }) => {
   const { client } = await startClient({
-    args: [
-      '--blocked-origins', 'example.com',
-      '--allowed-origins', 'example.com',
-    ],
+    args: ['--blocked-origins', 'example.com', '--allowed-origins', 'example.com'],
   });
   const result = await fetchPageText(client, 'https://example.com/');
   expect(result).toMatch(BLOCK_MESSAGE);
@@ -89,10 +86,7 @@ test('blocked takes precedence (hostname)', async ({ startClient }) => {
 
 test('blocked takes precedence (origin)', async ({ startClient }) => {
   const { client } = await startClient({
-    args: [
-      '--blocked-origins', 'https://example.com',
-      '--allowed-origins', 'https://example.com',
-    ],
+    args: ['--blocked-origins', 'https://example.com', '--allowed-origins', 'https://example.com'],
   });
   const result = await fetchPageText(client, 'https://example.com/');
   expect(result).toMatch(BLOCK_MESSAGE);
@@ -137,7 +131,7 @@ test('blocked without allowed allows non-explicitly specified origins (origin)',
 test('allowed works (wildcard port)', async ({ server, startClient }) => {
   server.setContent('/ppp', 'content:PPP', 'text/html');
   const { client } = await startClient({
-    args: ['--allowed-origins', 'http://localhost:*']
+    args: ['--allowed-origins', 'http://localhost:*'],
   });
   expect(await fetchPage(client, server.PREFIX + '/ppp')).toHaveResponse({
     snapshot: expect.stringContaining('content:PPP'),
@@ -163,7 +157,7 @@ test('allowed blocks different protocol (wildcard port)', async ({ startClient }
 test('blocked works (wildcard port)', async ({ server, startClient }) => {
   server.setContent('/ppp', 'content:PPP', 'text/html');
   const { client } = await startClient({
-    args: ['--blocked-origins', `http://${new URL(server.PREFIX).host.split(':')[0]}:*`]
+    args: ['--blocked-origins', `http://${new URL(server.PREFIX).host.split(':')[0]}:*`],
   });
   const result = await fetchPageText(client, server.PREFIX + '/ppp');
   expect(result).toMatch(BLOCK_MESSAGE);

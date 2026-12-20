@@ -28,15 +28,17 @@ class LaunchScenario {
   }
 
   async browser() {
-    if (!this._browser)
+    if (!this._browser) {
       this._browser = await this._browserType.launch();
+    }
     return this._browser;
   }
 
   async reusedContext(options?: BrowserContextOptions): Promise<BrowserContext> {
     const browser = await this.browser();
-    if (this._context)
+    if (this._context) {
       await (browser as any)._disconnectFromReusedContext('reusedContext');
+    }
     const defaultContextOptions = {};
     await (this._browserType as any)._instrumentation.runBeforeCreateBrowserContext(defaultContextOptions);
     this._context = await (browser as any)._newContextForReuse({ ...defaultContextOptions, ...options });
@@ -58,15 +60,17 @@ class ConnectScenario {
   }
 
   async server() {
-    if (!this._server)
+    if (!this._server) {
       this._server = await this._browserType.launchServer();
+    }
     return this._server;
   }
 
   async reusedContext(options?: BrowserContextOptions): Promise<BrowserContext> {
     const server = await this.server();
-    if (this._browser)
+    if (this._browser) {
       await this._browser.close();
+    }
     this._browser = await this._browserType.connect(server.wsEndpoint());
     const defaultContextOptions = {};
     await (this._browserType as any)._instrumentation.runBeforeCreateBrowserContext(defaultContextOptions);
@@ -79,10 +83,10 @@ class ConnectScenario {
   }
 }
 
-const test = browserTest.extend<{ scenario: 'launch' | 'connect', reusedContext: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
+const test = browserTest.extend<{ scenario: 'launch' | 'connect'; reusedContext: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
   scenario: 'launch',
   reusedContext: async ({ scenario, browserType }, use) => {
-    const instance = scenario === 'launch' ?  new LaunchScenario(browserType) : new ConnectScenario(browserType);
+    const instance = scenario === 'launch' ? new LaunchScenario(browserType) : new ConnectScenario(browserType);
     await use(options => instance.reusedContext(options));
     await instance.close();
   },
@@ -97,14 +101,14 @@ for (const scenario of ['launch', 'connect'] as const) {
     test('should re-add binding after reset', async ({ reusedContext }) => {
       let context = await reusedContext();
 
-      await context.exposeFunction('add', function(a, b) {
+      await context.exposeFunction('add', function (a, b) {
         return Promise.resolve(a - b);
       });
       let page = await context.newPage();
       expect(await page.evaluate('add(7, 6)')).toBe(1);
 
       context = await reusedContext();
-      await context.exposeFunction('add', function(a, b) {
+      await context.exposeFunction('add', function (a, b) {
         return Promise.resolve(a + b);
       });
 
@@ -115,7 +119,7 @@ for (const scenario of ['launch', 'connect'] as const) {
     });
 
     test('should reset serviceworker', async ({ reusedContext, server }) => {
-      server.setRoute('/page.html', (req, res) => {
+      server.setRoute('/page.html', (_req, res) => {
         res.setHeader('Content-Type', 'text/html');
         res.end(`
           <title>Page Title</title>
@@ -125,7 +129,7 @@ for (const scenario of ['launch', 'connect'] as const) {
           </script>
         `);
       });
-      server.setRoute('/sw.js', (req, res) => {
+      server.setRoute('/sw.js', (_req, res) => {
         res.setHeader('Content-Type', 'application/javascript');
         res.end(`
           self.addEventListener('fetch', event => {
@@ -153,7 +157,7 @@ for (const scenario of ['launch', 'connect'] as const) {
     });
 
     test('should reset serviceworker that hangs in importScripts', async ({ reusedContext, server }) => {
-      server.setRoute('/page.html', (req, res) => {
+      server.setRoute('/page.html', (_req, res) => {
         res.setHeader('Content-Type', 'text/html');
         res.end(`
           <title>Page Title</title>
@@ -162,7 +166,7 @@ for (const scenario of ['launch', 'connect'] as const) {
           </script>
         `);
       });
-      server.setRoute('/sw.js', (req, res) => {
+      server.setRoute('/sw.js', (_req, res) => {
         res.setHeader('Content-Type', 'application/javascript');
         res.end(`
           importScripts('helper.js');
@@ -178,10 +182,12 @@ for (const scenario of ['launch', 'connect'] as const) {
           });
         `);
       });
-      server.setRoute('/helper.js', (req, res) => {
+      server.setRoute('/helper.js', (_req, res) => {
         res.setHeader('Content-Type', 'application/javascript');
-        // Sending excessive content length makes importScripts hang for
-        // 5 seconds in Chromium, 6 seconds in Firefox and long time in WebKit.
+        /**
+         * Sending excessive content length makes importScripts hang for
+         * 5 seconds in Chromium, 6 seconds in Firefox and long time in WebKit.
+         */
         res.setHeader('Content-Length', 1000);
         res.end(`1`);
       });
@@ -258,7 +264,7 @@ for (const scenario of ['launch', 'connect'] as const) {
       let context = await reusedContext();
 
       let called = false;
-      await context.exposeFunction('binding', () => called = true);
+      await context.exposeFunction('binding', () => (called = true));
 
       let page = await context.newPage();
       await page.evaluate(() => {
@@ -272,13 +278,16 @@ for (const scenario of ['launch', 'connect'] as const) {
       expect(called).toBe(false);
     });
 
-    test('should reset mouse position', {
-      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22432' },
-    }, async ({ reusedContext, browserName, platform, headless }) => {
-      // Note: this test only reproduces the issue locally when run with --repeat-each=20.
-      test.skip(!headless, 'headed browser has mouse jiggles');
+    test(
+      'should reset mouse position',
+      {
+        annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22432' },
+      },
+      async ({ reusedContext, browserName: _browserName, platform: _platform, headless }) => {
+        /** Note: this test only reproduces the issue locally when run with --repeat-each=20. */
+        test.skip(!headless, 'headed browser has mouse jiggles');
 
-      const pageContent = `
+        const pageContent = `
         <style>
           div { height: 30px; background: blue; }
           div:hover { background: red; }
@@ -289,22 +298,23 @@ for (const scenario of ['launch', 'connect'] as const) {
         <div id=two>two</div>
       `;
 
-      let context = await reusedContext();
-      let page = await context.newPage();
-      await page.setContent(pageContent);
-      await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
-      await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+        let context = await reusedContext();
+        let page = await context.newPage();
+        await page.setContent(pageContent);
+        await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+        await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
 
-      await page.mouse.move(10, 75);
-      await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
-      await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+        await page.mouse.move(10, 75);
+        await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+        await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
 
-      context = await reusedContext();
-      page = context.pages()[0];
-      await page.setContent(pageContent);
-      await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
-      await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
-    });
+        context = await reusedContext();
+        page = context.pages()[0];
+        await page.setContent(pageContent);
+        await expect(page.locator('#one')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+        await expect(page.locator('#two')).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+      }
+    );
 
     test('should reset tracing', async ({ reusedContext, trace }, testInfo) => {
       test.skip(trace === 'on');
@@ -323,7 +333,7 @@ for (const scenario of ['launch', 'connect'] as const) {
       expect(error.message).toContain('Must start tracing before stopping');
     });
 
-    test('should work with clock emulation', async ({ reusedContext, trace }, testInfo) => {
+    test('should work with clock emulation', async ({ reusedContext, trace: _trace }, _testInfo) => {
       let context = await reusedContext();
 
       let page = await context.newPage();
@@ -342,72 +352,70 @@ for (const scenario of ['launch', 'connect'] as const) {
       {
         const context = await reusedContext();
         const page = await context.newPage();
-        await Promise.all([
-          page.waitForRequest(server.PREFIX + '/one-style.css'),
-          page.goto(server.PREFIX + '/one-style.html'),
-        ]);
+        await Promise.all([page.waitForRequest(server.PREFIX + '/one-style.css'), page.goto(server.PREFIX + '/one-style.html')]);
         await page.close();
       }
       {
         const context = await reusedContext();
         const page = context.pages()[0];
-        await Promise.all([
-          page.waitForRequest(server.PREFIX + '/one-style.css', { timeout: 10000 }),
-          page.goto(server.PREFIX + '/one-style.html'),
-        ]);
+        await Promise.all([page.waitForRequest(server.PREFIX + '/one-style.css', { timeout: 10000 }), page.goto(server.PREFIX + '/one-style.html')]);
       }
     });
 
-    test('should work with routeWebSocket', {
-      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36480' },
-    }, async ({ reusedContext, server }, testInfo) => {
-      async function setup(page: Page, suffix: string) {
-        await page.routeWebSocket(/ws1/, ws => {
-          ws.onMessage(message => {
-            ws.send('page-mock-' + suffix);
+    test(
+      'should work with routeWebSocket',
+      {
+        annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36480' },
+      },
+      async ({ reusedContext, server }, _testInfo) => {
+        async function setup(page: Page, suffix: string) {
+          await page.routeWebSocket(/ws1/, ws => {
+            ws.onMessage(_message => {
+              ws.send('page-mock-' + suffix);
+            });
           });
-        });
-        await page.context().routeWebSocket(/.*/, ws => {
-          const server = ws.connectToServer();
-          ws.onMessage(message => {
-            ws.send('context-mock-' + suffix);
+          await page.context().routeWebSocket(/.*/, ws => {
+            const server = ws.connectToServer();
+            ws.onMessage(_message => {
+              ws.send('context-mock-' + suffix);
+            });
+            server.onMessage(message => ws.send(message));
           });
-          server.onMessage(message => ws.send(message));
-        });
-        await page.goto(server.EMPTY_PAGE);
-        await page.evaluate(host => {
-          window.log = [];
-          (window as any).ws1 = new WebSocket('ws://' + host + '/ws1');
-          (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
-          (window as any).ws = new WebSocket('ws://' + host + '/ws');
-          (window as any).ws.addEventListener('message', event => window.log.push(`ws:${event.data}`));
-        }, server.HOST);
+          await page.goto(server.EMPTY_PAGE);
+          await page.evaluate(host => {
+            window.log = [];
+            (window as any).ws1 = new WebSocket('ws://' + host + '/ws1');
+            (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
+            (window as any).ws = new WebSocket('ws://' + host + '/ws');
+            (window as any).ws.addEventListener('message', event => window.log.push(`ws:${event.data}`));
+          }, server.HOST);
+        }
+
+        let context = await reusedContext();
+        let page = await context.newPage();
+        const wsPromise = server.waitForWebSocket();
+        await setup(page, 'before');
+        const ws = await wsPromise;
+        await page.evaluate(() => (window as any).ws1.send('request'));
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`]);
+        await page.evaluate(() => (window as any).ws.send('request'));
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`, `ws:context-mock-before`]);
+        ws.send('hi');
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`, `ws:context-mock-before`, `ws:hi`]);
+
+        context = await reusedContext();
+        page = context.pages()[0];
+        const newWSPromise = server.waitForWebSocket();
+        await setup(page, 'after');
+        const newWS = await newWSPromise;
+        await page.evaluate(() => (window as any).ws1.send('request'));
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`]);
+        await page.evaluate(() => (window as any).ws.send('request'));
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`, `ws:context-mock-after`]);
+        newWS.send('hello');
+        await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`, `ws:context-mock-after`, `ws:hello`]);
       }
-
-      let context = await reusedContext();
-      let page = await context.newPage();
-      const wsPromise = server.waitForWebSocket();
-      await setup(page, 'before');
-      const ws = await wsPromise;
-      await page.evaluate(() => (window as any).ws1.send('request'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`]);
-      await page.evaluate(() => (window as any).ws.send('request'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`, `ws:context-mock-before`]);
-      ws.send('hi');
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-before`, `ws:context-mock-before`, `ws:hi`]);
-
-      context = await reusedContext();
-      page = context.pages()[0];
-      const newWSPromise = server.waitForWebSocket();
-      await setup(page, 'after');
-      const newWS = await newWSPromise;
-      await page.evaluate(() => (window as any).ws1.send('request'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`]);
-      await page.evaluate(() => (window as any).ws.send('request'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`, `ws:context-mock-after`]);
-      newWS.send('hello');
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-after`, `ws:context-mock-after`, `ws:hello`]);
-    });
+    );
 
     test('should update viewport and media', async ({ reusedContext }) => {
       let context = await reusedContext({ viewport: { width: 800, height: 600 }, colorScheme: 'dark' });

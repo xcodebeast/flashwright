@@ -65,10 +65,15 @@ test('should work', async ({ page, server }) => {
 test('should work with a custom check', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/handle-locator.html');
 
-  await page.addLocatorHandler(page.locator('body'), async () => {
-    if (await page.getByText('This interstitial covers the button').isVisible())
-      await page.locator('#close').click();
-  }, { noWaitAfter: true });
+  await page.addLocatorHandler(
+    page.locator('body'),
+    async () => {
+      if (await page.getByText('This interstitial covers the button').isVisible()) {
+        await page.locator('#close').click();
+      }
+    },
+    { noWaitAfter: true }
+  );
 
   for (const args of [
     ['mouseover', 2],
@@ -123,38 +128,53 @@ test('should not work with force:true', async ({ page, server }) => {
   expect(await page.evaluate('window.clicked')).toBe(undefined);
 });
 
-test('should throw when handler times out', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43607' },
-}, async ({ page, server }) => {
-  await page.goto(server.PREFIX + '/input/handle-locator.html');
+test(
+  'should throw when handler times out',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43607' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.PREFIX + '/input/handle-locator.html');
 
-  let called = 0;
-  const releaseHandler = new ManualPromise();
-  const handlerFinished = new ManualPromise<Error | void>();
-  await page.addLocatorHandler(page.getByText('This interstitial covers the button'), async () => {
-    ++called;
-    // Deliberately timeout.
-    await releaseHandler;
-    handlerFinished.resolve(await page.locator('#close').click({ timeout: 3000 }).catch(e => e));
-  });
+    let called = 0;
+    const releaseHandler = new ManualPromise();
+    const handlerFinished = new ManualPromise<Error | void>();
+    await page.addLocatorHandler(page.getByText('This interstitial covers the button'), async () => {
+      ++called;
+      /** Deliberately timeout. */
+      await releaseHandler;
+      handlerFinished.resolve(
+        await page
+          .locator('#close')
+          .click({ timeout: 3000 })
+          .catch(e => e)
+      );
+    });
 
-  await page.locator('#aside').hover();
-  await page.evaluate(() => {
-    (window as any).clicked = 0;
-    (window as any).setupAnnoyingInterstitial('mouseover', 1);
-  });
-  const error = await page.locator('#target').click({ timeout: 3000 }).catch(e => e);
-  expect(error.message).toContain('Timeout 3000ms exceeded');
+    await page.locator('#aside').hover();
+    await page.evaluate(() => {
+      (window as any).clicked = 0;
+      (window as any).setupAnnoyingInterstitial('mouseover', 1);
+    });
+    const error = await page
+      .locator('#target')
+      .click({ timeout: 3000 })
+      .catch(e => e);
+    expect(error.message).toContain('Timeout 3000ms exceeded');
 
-  const error2 = await page.locator('#target').click({ timeout: 3000 }).catch(e => e);
-  expect(error2.message).toContain('Timeout 3000ms exceeded');
+    const error2 = await page
+      .locator('#target')
+      .click({ timeout: 3000 })
+      .catch(e => e);
+    expect(error2.message).toContain('Timeout 3000ms exceeded');
 
-  // Should not enter the same handler while it is still running.
-  expect(called).toBe(1);
+    /** Should not enter the same handler while it is still running. */
+    expect(called).toBe(1);
 
-  releaseHandler.resolve();
-  expect(await handlerFinished).toBeUndefined();
-});
+    releaseHandler.resolve();
+    expect(await handlerFinished).toBeUndefined();
+  }
+);
 
 test('should work with toBeVisible', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/handle-locator.html');
@@ -231,7 +251,7 @@ test('should work when owner frame detaches', async ({ page, server }) => {
     const target = document.createElement('button');
     target.textContent = 'Click me';
     target.id = 'target';
-    target.addEventListener('click', () => (window as any)._clicked = true);
+    target.addEventListener('click', () => ((window as any)._clicked = true));
     document.body.appendChild(target);
 
     const closeButton = document.createElement('button');
@@ -254,21 +274,30 @@ test('should work with times: option', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/handle-locator.html');
 
   let called = 0;
-  await page.addLocatorHandler(page.locator('body'), async () => {
-    ++called;
-  }, { noWaitAfter: true, times: 2 });
+  await page.addLocatorHandler(
+    page.locator('body'),
+    async () => {
+      ++called;
+    },
+    { noWaitAfter: true, times: 2 }
+  );
 
   await page.locator('#aside').hover();
   await page.evaluate(() => {
     (window as any).clicked = 0;
     (window as any).setupAnnoyingInterstitial('mouseover', 4);
   });
-  const error = await page.locator('#target').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .locator('#target')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(called).toBe(2);
   expect(await page.evaluate('window.clicked')).toBe(0);
   await expect(page.locator('#interstitial')).toBeVisible();
   expect(error.message).toContain('Timeout 3000ms exceeded');
-  expect(error.message).toContain(`<div>This interstitial covers the button</div> from <div class="visible" id="interstitial">…</div> subtree intercepts pointer events`);
+  expect(error.message).toContain(
+    `<div>This interstitial covers the button</div> from <div class="visible" id="interstitial">…</div> subtree intercepts pointer events`
+  );
 });
 
 test('should wait for hidden by default', async ({ page, server }) => {
@@ -295,7 +324,7 @@ test('should wait for hidden by default 2', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/handle-locator.html');
 
   let called = 0;
-  await page.addLocatorHandler(page.getByRole('button', { name: 'close' }), async button => {
+  await page.addLocatorHandler(page.getByRole('button', { name: 'close' }), async _button => {
     called++;
   });
 
@@ -304,7 +333,10 @@ test('should wait for hidden by default 2', async ({ page, server }) => {
     (window as any).clicked = 0;
     (window as any).setupAnnoyingInterstitial('hide', 1);
   });
-  const error = await page.locator('#target').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .locator('#target')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(await page.evaluate('window.clicked')).toBe(0);
   expect(await page.locator('#interstitial').isVisible()).toBe(true);
   expect(called).toBe(1);
@@ -315,13 +347,18 @@ test('should work with noWaitAfter', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/handle-locator.html');
 
   let called = 0;
-  await page.addLocatorHandler(page.getByRole('button', { name: 'close' }), async button => {
-    called++;
-    if (called === 1)
-      await button.click();
-    else
-      await page.locator('#interstitial').waitFor({ state: 'hidden' });
-  }, { noWaitAfter: true });
+  await page.addLocatorHandler(
+    page.getByRole('button', { name: 'close' }),
+    async button => {
+      called++;
+      if (called === 1) {
+        await button.click();
+      } else {
+        await page.locator('#interstitial').waitFor({ state: 'hidden' });
+      }
+    },
+    { noWaitAfter: true }
+  );
 
   await page.locator('#aside').hover();
   await page.evaluate(() => {
@@ -358,7 +395,10 @@ test('should removeLocatorHandler', async ({ page, server }) => {
   });
   await page.removeLocatorHandler(page.getByRole('button', { name: 'close' }));
 
-  const error = await page.locator('#target').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .locator('#target')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(called).toBe(1);
   expect(await page.evaluate('window.clicked')).toBe(0);
   await expect(page.locator('#interstitial')).toBeVisible();

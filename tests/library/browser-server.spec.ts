@@ -27,9 +27,11 @@ it.beforeEach(({}, testInfo) => {
 
 it('should start and stop pipe server', async ({ browserType, browser }) => {
   const serverInfo = await browser.bind('default', {});
-  expect(serverInfo).toEqual(expect.objectContaining({
-    endpoint: expect.stringMatching(/browser-/),
-  }));
+  expect(serverInfo).toEqual(
+    expect.objectContaining({
+      endpoint: expect.stringMatching(/browser-/),
+    })
+  );
 
   const browser2 = await browserType.connect(serverInfo.endpoint);
   const page = await browser2.newPage();
@@ -54,13 +56,15 @@ it('should write descriptor on start and remove on stop', async ({ browser }) =>
   expect(descriptor.browser.browserName).toBeTruthy();
   expect(descriptor.endpoint).toBe(serverInfo.endpoint);
 
-  if (process.platform !== 'win32')
+  if (process.platform !== 'win32') {
     expect(fs.existsSync(serverInfo.endpoint)).toBe(true);
+  }
 
   await browser.unbind();
   expect(fs.existsSync(file)).toBe(false);
-  if (process.platform !== 'win32')
+  if (process.platform !== 'win32') {
     expect(fs.existsSync(serverInfo.endpoint)).toBe(false);
+  }
 });
 
 it('should start ws server with host/port and produce well-formed endpoint', async ({ browserType, browser }) => {

@@ -33,23 +33,30 @@ export type TestModeWorkerFixtures = {
 
 export const testModeTest = test.extend<TestModeTestFixtures, TestModeWorkerOptions & TestModeWorkerFixtures>({
   mode: ['default', { scope: 'worker', option: true }],
-  playwright: [async ({ mode }, run) => {
-    const testMode = {
-      'default': new DefaultTestMode(),
-      'driver': new DriverTestMode(),
-    }[mode];
-    const playwright = await testMode.setup();
-    await run(playwright);
-    await testMode.teardown();
-  }, { scope: 'worker' }],
+  playwright: [
+    async ({ mode }, run) => {
+      const testMode = {
+        default: new DefaultTestMode(),
+        driver: new DriverTestMode(),
+      }[mode];
+      const playwright = await testMode.setup();
+      await run(playwright);
+      await testMode.teardown();
+    },
+    { scope: 'worker' },
+  ],
 
-  toImplInWorkerScope: [async ({ playwright }, use) => {
-    await use((playwright as any)._connection.toImpl);
-  }, { scope: 'worker' }],
+  toImplInWorkerScope: [
+    async ({ playwright }, use) => {
+      await use((playwright as any)._connection.toImpl);
+    },
+    { scope: 'worker' },
+  ],
 
   toImpl: async ({ toImplInWorkerScope: toImplWorker, mode }, use, testInfo) => {
-    if (mode !== 'default' || process.env.PW_TEST_REUSE_CONTEXT)
+    if (mode !== 'default' || process.env.PW_TEST_REUSE_CONTEXT) {
       testInfo.skip();
+    }
     await use(toImplWorker);
   },
 });

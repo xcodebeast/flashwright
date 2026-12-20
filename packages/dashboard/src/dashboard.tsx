@@ -30,7 +30,12 @@ import type { DashboardModel } from './dashboardModel';
 
 const BUTTONS = ['left', 'middle', 'right'] as const;
 
-async function pickSaveWritable(suggestedName: string, description: string, mime: string, extension: string): Promise<FileSystemWritableFileStream | null> {
+async function pickSaveWritable(
+  suggestedName: string,
+  description: string,
+  mime: string,
+  extension: string
+): Promise<FileSystemWritableFileStream | null> {
   try {
     const handle = await (window as any).showSaveFilePicker({
       suggestedName,
@@ -44,19 +49,23 @@ async function pickSaveWritable(suggestedName: string, description: string, mime
 
 function smartUrl(input: string): string {
   const value = input.trim();
-  if (!value)
+  if (!value) {
     return value;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || value.startsWith('about:') || value.startsWith('data:'))
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || value.startsWith('about:') || value.startsWith('data:')) {
     return value;
+  }
   const host = value.split(/[/?#]/, 1)[0];
   const hasDot = host.includes('.');
   const isLocalhost = /^localhost(:\d+)?$/i.test(host);
   const hasPort = /:\d+$/.test(host);
   const isIp = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host);
-  if (isLocalhost || isIp || (hasPort && !hasDot))
+  if (isLocalhost || isIp || (hasPort && !hasDot)) {
     return 'http://' + value;
-  if (hasDot || hasPort)
+  }
+  if (hasDot || hasPort) {
     return 'https://' + value;
+  }
   return 'https://' + host + '.com' + value.slice(host.length);
 }
 
@@ -83,14 +92,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   const interactiveBtnRef = React.useRef<HTMLButtonElement>(null);
   const moveThrottleRef = React.useRef(0);
 
-  const aspect = liveFrame && liveFrame.viewportWidth && liveFrame.viewportHeight
-    ? liveFrame.viewportWidth / liveFrame.viewportHeight
-    : null;
+  const aspect = liveFrame && liveFrame.viewportWidth && liveFrame.viewportHeight ? liveFrame.viewportWidth / liveFrame.viewportHeight : null;
 
   const [viewportRect] = useMeasureForRef(viewportMainRef);
 
-  // Active recording hides the browser chrome so the viewport matches what's
-  // being captured.
+  /**
+   * Active recording hides the browser chrome so the viewport matches what's
+   * being captured.
+   */
   const showBrowserChrome = recording?.phase !== 'recording';
 
   const windowStyle = React.useMemo<React.CSSProperties | undefined>(() => {
@@ -98,10 +107,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
     const chromeHeight = showBrowserChrome ? (browserChromeRef.current?.offsetHeight ?? 40) : 0;
     const availW = viewportRect.width - OUTER_MARGIN;
     const availH = viewportRect.height - OUTER_MARGIN;
-    if (availW <= 0 || availH <= 0)
+    if (availW <= 0 || availH <= 0) {
       return undefined;
-    if (aspect === null)
+    }
+    if (aspect === null) {
       return { width: availW, height: availH };
+    }
     const screenH = availH - chromeHeight;
     let w = availW;
     let h = w / aspect;
@@ -113,13 +124,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   }, [viewportRect, aspect, showBrowserChrome]);
 
   React.useEffect(() => {
-    if (flashTick === 0)
+    if (flashTick === 0) {
       return;
+    }
     const btn = interactiveBtnRef.current;
-    if (!btn)
+    if (!btn) {
       return;
+    }
     btn.classList.remove('flash');
-    // Force a reflow so that re-adding the class restarts the animation.
+    /** Force a reflow so that re-adding the class restarts the animation. */
     void btn.offsetWidth;
     btn.classList.add('flash');
     const timer = setTimeout(() => btn.classList.remove('flash'), 2000);
@@ -130,22 +143,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   }, [flashTick]);
 
   React.useEffect(() => {
-    if (interactive)
+    if (interactive) {
       interactiveBtnRef.current?.classList.remove('flash');
+    }
   }, [interactive]);
 
   function flashInteractiveHint() {
     setFlashTick(tick => tick + 1);
   }
 
-  const onSaveRecording = React.useCallback(async (blob: Blob) => {
-    const writable = await pickSaveWritable(`playwright-recording-${Date.now()}.webm`, 'WebM Video', 'video/webm', '.webm');
-    if (!writable)
-      return;
-    await writable.write(blob);
-    await writable.close();
-    model.discardRecording();
-  }, [model]);
+  const onSaveRecording = React.useCallback(
+    async (blob: Blob) => {
+      const writable = await pickSaveWritable(`playwright-recording-${Date.now()}.webm`, 'WebM Video', 'video/webm', '.webm');
+      if (!writable) {
+        return;
+      }
+      await writable.write(blob);
+      await writable.close();
+      model.discardRecording();
+    },
+    [model]
+  );
 
   const selectedTab = tabs?.find(t => t.selected);
   const ready = !!selectedTab;
@@ -158,11 +176,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   function imgCoords(e: React.MouseEvent): { x: number; y: number } {
     const vw = liveFrame?.viewportWidth ?? 0;
     const vh = liveFrame?.viewportHeight ?? 0;
-    if (!vw || !vh)
+    if (!vw || !vh) {
       return { x: 0, y: 0 };
+    }
     const layout = getImageLayout(displayRef.current);
-    if (!layout)
+    if (!layout) {
       return { x: 0, y: 0 };
+    }
     return clientToViewport(layout, vw, vh, e.clientX, e.clientY);
   }
 
@@ -174,8 +194,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   function onScreenMouseDown(e: React.MouseEvent) {
     e.preventDefault();
     screenRef.current?.focus();
-    if (!ready)
+    if (!ready) {
       return;
+    }
     if (!interactive) {
       flashInteractiveHint();
       return;
@@ -184,40 +205,46 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
   }
 
   function onScreenMouseUp(e: React.MouseEvent) {
-    if (!interactive)
+    if (!interactive) {
       return;
+    }
     e.preventDefault();
     sendMouseEvent('mouseup', e);
   }
 
   function onScreenMouseMove(e: React.MouseEvent) {
-    if (!interactive)
+    if (!interactive) {
       return;
+    }
     const now = Date.now();
-    if (now - moveThrottleRef.current < 32)
+    if (now - moveThrottleRef.current < 32) {
       return;
+    }
     moveThrottleRef.current = now;
     const { x, y } = imgCoords(e);
     model.mousemove(x, y);
   }
 
   function onScreenWheel(e: React.WheelEvent) {
-    if (!interactive)
+    if (!interactive) {
       return;
+    }
     e.preventDefault();
     model.wheel(e.deltaX, e.deltaY);
   }
 
   function onScreenKeyDown(e: React.KeyboardEvent) {
-    if (!interactive)
+    if (!interactive) {
       return;
+    }
     e.preventDefault();
     model.keydown(e.key);
   }
 
   function onScreenKeyUp(e: React.KeyboardEvent) {
-    if (!interactive)
+    if (!interactive) {
       return;
+    }
     e.preventDefault();
     model.keyup(e.key);
   }
@@ -257,153 +284,178 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
         settingName='dashboardActionsPanel'
         sidebarHidden={!debuggerPanelOpen}
         sidebar={<DebuggerPanel model={model} />}
-        main={<div className='dashboard-main'>
-          {/* Toolbar */}
-          <div ref={toolbarRef} className='toolbar' hidden={overlayOpen}>
-            <ToolbarButton
-              ref={interactiveBtnRef}
-              className='mode-toggle mode-interactive'
-              title={interactive ? 'Disable interactive mode' : 'Enable interactive mode'}
-              toggled={interactive}
-              disabled={!ready}
-              onClick={() => {
-                if (interactive)
-                  model.toggleInteractive();
-                else
-                  model.enterInteractive();
-              }}
-            >
-              {interactive ? <LockOpenIcon /> : <LockIcon />}
-            </ToolbarButton>
-            <ToolbarButton
-              className='mode-annotate'
-              title={annotateActive ? 'Add screenshot' : 'Take screenshot'}
-              disabled={!ready || pendingCapture}
-              onClick={() => {
-                if (annotateActive)
-                  model.addAnnotateFrame();
-                else
-                  model.enterAnnotate('user');
-              }}
-            >
-              <ScreenshotRegionIcon />
-            </ToolbarButton>
-            <ToolbarButton
-              className='mode-toggle mode-record'
-              title={isRecording ? 'Stop recording' : 'Record video'}
-              icon='record'
-              toggled={isRecording}
-              disabled={!ready || showRecording}
-              onClick={() => {
-                if (isRecording)
-                  model.stopRecording();
-                else
-                  model.startRecording();
-              }}
-            >
-              {isRecording && <span className='mode-record-label'>Recording...</span>}
-            </ToolbarButton>
-            <ToolbarButton
-              className='mode-toggle mode-debugger'
-              title={debuggerPanelOpen ? 'Hide actions panel' : 'Show actions panel'}
-              icon='list-unordered'
-              toggled={debuggerPanelOpen}
-              onClick={() => model.toggleDebuggerPanel()}
-            />
-            {debuggerPaused && <span className='debugger-paused-label'>Paused</span>}
-            <div style={{ flex: 'auto' }}></div>
-          </div>
+        main={
+          <div className='dashboard-main'>
+            {/** Toolbar */}
+            <div ref={toolbarRef} className='toolbar' hidden={overlayOpen}>
+              <ToolbarButton
+                ref={interactiveBtnRef}
+                className='mode-toggle mode-interactive'
+                title={interactive ? 'Disable interactive mode' : 'Enable interactive mode'}
+                toggled={interactive}
+                disabled={!ready}
+                onClick={() => {
+                  if (interactive) {
+                    model.toggleInteractive();
+                  } else {
+                    model.enterInteractive();
+                  }
+                }}
+              >
+                {interactive ? <LockOpenIcon /> : <LockIcon />}
+              </ToolbarButton>
+              <ToolbarButton
+                className='mode-annotate'
+                title={annotateActive ? 'Add screenshot' : 'Take screenshot'}
+                disabled={!ready || pendingCapture}
+                onClick={() => {
+                  if (annotateActive) {
+                    model.addAnnotateFrame();
+                  } else {
+                    model.enterAnnotate('user');
+                  }
+                }}
+              >
+                <ScreenshotRegionIcon />
+              </ToolbarButton>
+              <ToolbarButton
+                className='mode-toggle mode-record'
+                title={isRecording ? 'Stop recording' : 'Record video'}
+                icon='record'
+                toggled={isRecording}
+                disabled={!ready || showRecording}
+                onClick={() => {
+                  if (isRecording) {
+                    model.stopRecording();
+                  } else {
+                    model.startRecording();
+                  }
+                }}
+              >
+                {isRecording && <span className='mode-record-label'>Recording...</span>}
+              </ToolbarButton>
+              <ToolbarButton
+                className='mode-toggle mode-debugger'
+                title={debuggerPanelOpen ? 'Hide actions panel' : 'Show actions panel'}
+                icon='list-unordered'
+                toggled={debuggerPanelOpen}
+                onClick={() => model.toggleDebuggerPanel()}
+              />
+              {debuggerPaused && <span className='debugger-paused-label'>Paused</span>}
+              <div style={{ flex: 'auto' }}></div>
+            </div>
 
-          {/* Viewport */}
-          <div className='viewport-wrapper'>
-            <div ref={viewportMainRef} className='viewport-main'>
-              <div className='browser-window' style={windowStyle}>
-                {showBrowserChrome && (
-                  <div ref={browserChromeRef} className='browser-chrome'>
-                    <button className='nav-btn' title='Back' aria-disabled={!interactive || undefined} onClick={() => {
-                      if (!interactive) {
-                        flashInteractiveHint();
-                        return;
-                      }
-                      model.back();
-                    }}>
-                      <ChevronLeftIcon />
-                    </button>
-                    <button className='nav-btn' title='Forward' aria-disabled={!interactive || undefined} onClick={() => {
-                      if (!interactive) {
-                        flashInteractiveHint();
-                        return;
-                      }
-                      model.forward();
-                    }}>
-                      <ChevronRightIcon />
-                    </button>
-                    <button className='nav-btn' title='Reload' aria-disabled={!interactive || undefined} onClick={() => {
-                      if (!interactive) {
-                        flashInteractiveHint();
-                        return;
-                      }
-                      model.reload();
-                    }}>
-                      <ReloadIcon />
-                    </button>
-                    <div className='omnibox-wrap'>
-                      <input
-                        id='omnibox'
-                        className='omnibox'
-                        type='text'
-                        placeholder='Search or enter URL'
-                        spellCheck={false}
-                        autoComplete='off'
-                        value={omniboxValue}
-                        onChange={e => setOmniboxValue(e.target.value)}
-                        onKeyDown={e => {
-                          if (!interactive)
-                            return;
-                          onOmniboxKeyDown(e);
-                        }}
-                        onFocus={e => {
+            {/** Viewport */}
+            <div className='viewport-wrapper'>
+              <div ref={viewportMainRef} className='viewport-main'>
+                <div className='browser-window' style={windowStyle}>
+                  {showBrowserChrome && (
+                    <div ref={browserChromeRef} className='browser-chrome'>
+                      <button
+                        className='nav-btn'
+                        title='Back'
+                        aria-disabled={!interactive || undefined}
+                        onClick={() => {
                           if (!interactive) {
                             flashInteractiveHint();
-                            e.target.blur();
                             return;
                           }
-                          e.target.select();
+                          model.back();
                         }}
+                      >
+                        <ChevronLeftIcon />
+                      </button>
+                      <button
+                        className='nav-btn'
+                        title='Forward'
                         aria-disabled={!interactive || undefined}
-                        aria-label={interactive ? 'Search or enter URL' : 'URL input - enable interactive mode to use this field'}
-                        readOnly={!interactive}
-                      />
+                        onClick={() => {
+                          if (!interactive) {
+                            flashInteractiveHint();
+                            return;
+                          }
+                          model.forward();
+                        }}
+                      >
+                        <ChevronRightIcon />
+                      </button>
+                      <button
+                        className='nav-btn'
+                        title='Reload'
+                        aria-disabled={!interactive || undefined}
+                        onClick={() => {
+                          if (!interactive) {
+                            flashInteractiveHint();
+                            return;
+                          }
+                          model.reload();
+                        }}
+                      >
+                        <ReloadIcon />
+                      </button>
+                      <div className='omnibox-wrap'>
+                        <input
+                          id='omnibox'
+                          className='omnibox'
+                          type='text'
+                          placeholder='Search or enter URL'
+                          spellCheck={false}
+                          autoComplete='off'
+                          value={omniboxValue}
+                          onChange={e => setOmniboxValue(e.target.value)}
+                          onKeyDown={e => {
+                            if (!interactive) {
+                              return;
+                            }
+                            onOmniboxKeyDown(e);
+                          }}
+                          onFocus={e => {
+                            if (!interactive) {
+                              flashInteractiveHint();
+                              e.target.blur();
+                              return;
+                            }
+                            e.target.select();
+                          }}
+                          aria-disabled={!interactive || undefined}
+                          aria-label={interactive ? 'Search or enter URL' : 'URL input - enable interactive mode to use this field'}
+                          readOnly={!interactive}
+                        />
+                      </div>
                     </div>
+                  )}
+                  <div
+                    ref={screenRef}
+                    className='screen'
+                    tabIndex={0}
+                    style={{ display: liveFrame ? '' : 'none' }}
+                    onMouseDown={onScreenMouseDown}
+                    onMouseUp={onScreenMouseUp}
+                    onMouseMove={onScreenMouseMove}
+                    onWheel={onScreenWheel}
+                    onKeyDown={onScreenKeyDown}
+                    onKeyUp={onScreenKeyUp}
+                    onContextMenu={e => e.preventDefault()}
+                  >
+                    <img
+                      ref={displayRef}
+                      id='display'
+                      className='display'
+                      alt='screencast'
+                      src={liveFrame ? 'data:image/jpeg;base64,' + liveFrame.data : undefined}
+                    />
+                    {actionPointStyle && <div className='debugger-action-point' style={actionPointStyle}></div>}
                   </div>
-                )}
-                <div
-                  ref={screenRef}
-                  className='screen'
-                  tabIndex={0}
-                  style={{ display: liveFrame ? '' : 'none' }}
-                  onMouseDown={onScreenMouseDown}
-                  onMouseUp={onScreenMouseUp}
-                  onMouseMove={onScreenMouseMove}
-                  onWheel={onScreenWheel}
-                  onKeyDown={onScreenKeyDown}
-                  onKeyUp={onScreenKeyUp}
-                  onContextMenu={e => e.preventDefault()}
-                >
-                  <img
-                    ref={displayRef}
-                    id='display'
-                    className='display'
-                    alt='screencast'
-                    src={liveFrame ? 'data:image/jpeg;base64,' + liveFrame.data : undefined}
-                  />
-                  {actionPointStyle && <div className='debugger-action-point' style={actionPointStyle}></div>}
+                  {overlayText && (
+                    <div className={'screen-overlay' + (liveFrame ? ' has-frame' : '')}>
+                      <span>{overlayText}</span>
+                    </div>
+                  )}
                 </div>
-                {overlayText && <div className={'screen-overlay' + (liveFrame ? ' has-frame' : '')}><span>{overlayText}</span></div>}
               </div>
             </div>
           </div>
-        </div>}
+        }
       />
       {selectedFrame && (
         <AnnotateOverlay
@@ -413,21 +465,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
           focusAnnotationId={annotateSession?.focusAnnotationId}
         />
       )}
-      {annotateSession && (
-        <AnnotateSidebar
-          model={model}
-          session={annotateSession}
-          onSubmit={() => model.submitAnnotateSession()}
-        />
-      )}
+      {annotateSession && <AnnotateSidebar model={model} session={annotateSession} onSubmit={() => model.submitAnnotateSession()} />}
 
       {showRecording && recording?.phase === 'stopped' && (
-        <Recording
-          blob={recording.blob}
-          blobUrl={recording.blobUrl}
-          onSave={onSaveRecording}
-          onClose={() => model.discardRecording()}
-        />
+        <Recording blob={recording.blob} blobUrl={recording.blobUrl} onSave={onSaveRecording} onClose={() => model.discardRecording()} />
       )}
     </main>
   );

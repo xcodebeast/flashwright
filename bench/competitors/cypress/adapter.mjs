@@ -1,9 +1,9 @@
-// Cypress port of the scenarios: one spec file per test, commands chained with retrying should().
+/** Cypress port of the scenarios: one spec file per test, commands chained with retrying should(). */
 import { join } from 'node:path';
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const exact = text => `/^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$/`;
-// type() reads {...} as special keys; a literal brace is written {{}.
+/** type() reads {...} as special keys; a literal brace is written {{}. */
 const keys = text => text.replace(/{/g, '{{}');
 const typed = text => JSON.stringify(keys(text));
 const get = selector => `cy.get(${JSON.stringify(selector)})`;
@@ -38,7 +38,7 @@ function emitTest(scenario) {
         if (parseTarget(name).kind === 'counter')
           return [`${target(name)}.should('have.text', ${JSON.stringify(parseTarget(name).text)});`];
         return [`${target(name)}.should(${JSON.stringify(parseTarget(name).kind === 'delete' ? 'exist' : 'be.visible')});`];
-      // The app removes hidden todos from the DOM; Cypress's not.be.visible needs an element, so absence is not.exist.
+      /** The app removes hidden todos from the DOM; Cypress's not.be.visible needs an element, so absence is not.exist. */
       case 'hidden': return [`${target(name)}.should('not.exist');`];
       case 'value': return [`${target(name)}.should('have.value', ${JSON.stringify(value)});`];
       case 'checked': return [`${target(name)}.should('be.checked');`];
@@ -53,8 +53,10 @@ function emitTest(scenario) {
   return `it(${JSON.stringify(scenario.title)}, () => {\n${lines.map(line => `    ${line}\n`).join('')}  });`;
 }
 
-// One spec file per distinct `file`; its tests stay in scenario order, consecutive tests with the
-// same describe share one describe block. testIsolation clears storage before every test.
+/**
+ * One spec file per distinct `file`; its tests stay in scenario order, consecutive tests with the
+ * same describe share one describe block. testIsolation clears storage before every test.
+ */
 function emitFile(scenarios) {
   const blocks = [];
   for (const scenario of scenarios) {
@@ -84,7 +86,7 @@ export default {
   label: 'Cypress',
   package: 'cypress',
   kind: 'test framework',
-  // Cypress runs specs one after another; parallel runs need Cypress Cloud.
+  /** Cypress runs specs one after another; parallel runs need Cypress Cloud. */
   maxWorkers: 1,
   files: scenarios => [
     ...[...groupByFile(scenarios)].map(([file, tests]) => ({ path: `tests/${file}.cy.js`, contents: emitFile(tests) })),
@@ -116,6 +118,6 @@ module.exports = defineConfig({
       CYPRESS_COMMERCIAL_RECOMMENDATIONS: '0',
     },
   }),
-  // The dot reporter prints "<n> passing" once per spec file.
+  /** The dot reporter prints "<n> passing" once per spec file. */
   passed: output => [...output.matchAll(/(\d+) passing/g)].reduce((sum, match) => sum + Number(match[1]), 0),
 };

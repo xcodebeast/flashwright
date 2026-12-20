@@ -33,7 +33,7 @@ type BaseWorkerFixtures = {
 };
 
 export type TraceViewerFixtures = {
-  showTraceViewer: (trace: string | undefined, options?: {host?: string, port?: number, stdin?: boolean, cwd?: string}) => Promise<TraceViewerPage>;
+  showTraceViewer: (trace: string | undefined, options?: { host?: string; port?: number; stdin?: boolean; cwd?: string }) => Promise<TraceViewerPage>;
   runAndTrace: (body: () => Promise<void>, optsOverrides?: Parameters<BrowserContext['tracing']['start']>[0]) => Promise<TraceViewerPage>;
 };
 
@@ -57,7 +57,10 @@ class TraceViewerPage {
   displayCanvasContentSetting: Locator;
   displayAriaSetting: Locator;
 
-  constructor(public page: Page, public process: TestChildProcess) {
+  constructor(
+    public page: Page,
+    public process: TestChildProcess
+  ) {
     this.actionTitles = page.locator('.action-title');
     this.actionsTree = page.getByTestId('actions-tree');
     this.callLines = page.locator('.call-tab .call-line');
@@ -147,8 +150,9 @@ class TraceViewerPage {
   @step
   async snapshotFrame(actionName: string, ordinal: number = 0, hasSubframe: boolean = false): Promise<FrameLocator> {
     await this.selectAction(actionName, ordinal);
-    while (this.page.frames().length < (hasSubframe ? 4 : 3))
+    while (this.page.frames().length < (hasSubframe ? 4 : 3)) {
       await this.page.waitForEvent('frameattached');
+    }
     return this.page.frameLocator('iframe.snapshot-visible[name=snapshot]');
   }
 }
@@ -158,34 +162,35 @@ export const traceViewerFixtures: Fixtures<TraceViewerFixtures, {}, BaseTestFixt
     const browsers: Browser[] = [];
     const tracedPages: Page[] = [];
     await use(async (trace: string | undefined, { host, port, stdin, cwd } = {}) => {
-      // In WSL the browser runs in the guest and reaches the host over mirrored networking,
-      // which mirrors the IPv4 loopback but not the host's IPv6 `::1`. Both `--host localhost`
-      // and the server default resolve to `::1` on Windows, so a trace viewer loaded inside
-      // the browser under test is unreachable; pin it to the IPv4 loopback instead.
+      /**
+       * In WSL the browser runs in the guest and reaches the host over mirrored networking,
+       * which mirrors the IPv4 loopback but not the host's IPv6 `::1`. Both `--host localhost`
+       * and the server default resolve to `::1` on Windows, so a trace viewer loaded inside
+       * the browser under test is unreachable; pin it to the IPv4 loopback instead.
+       */
       const effectiveHost = channel === 'webkit-wsl' && (host === undefined || host === 'localhost') ? '127.0.0.1' : host;
-      const command = [
-        'node',
-        path.join(__dirname, '../../packages/playwright-core/cli.js'),
-        'show-trace',
-        '--port', '' + (port ?? '0'),
-      ];
-      if (effectiveHost)
+      const command = ['node', path.join(__dirname, '../../packages/playwright-core/cli.js'), 'show-trace', '--port', '' + (port ?? '0')];
+      if (effectiveHost) {
         command.push('--host', effectiveHost);
-      if (stdin)
+      }
+      if (stdin) {
         command.push('--stdin');
-      if (trace)
+      }
+      if (trace) {
         command.push(trace);
+      }
       const cp = childProcess({ command, cwd });
       await cp.waitForOutput('Listening on');
       const browser = await playwright.chromium.launch({
         ...(browserName === 'chromium' ? {} : { channel: 'chromium' }),
-        executablePath: process.env.CRPATH, // without this, setting FFPATH makes us launch Firefox with Chromium args
+        /** without this, setting FFPATH makes us launch Firefox with Chromium args */
+        executablePath: process.env.CRPATH,
       });
       browsers.push(browser);
       const page = await browser.newPage();
       if (process.env.PWTEST_DEBUG_TRACE_VIEWER || process.env.PWTEST_COVERAGE) {
         const debug = !!process.env.PWTEST_DEBUG_TRACE_VIEWER;
-        // Coverage of the trace viewer itself, picked up by the coverage reporter.
+        /** Coverage of the trace viewer itself, picked up by the coverage reporter. */
         await page.context().tracing.start({ snapshots: debug, screenshots: debug, _coverage: !!process.env.PWTEST_COVERAGE } as any);
         tracedPages.push(page);
       }
@@ -195,14 +200,15 @@ export const traceViewerFixtures: Fixtures<TraceViewerFixtures, {}, BaseTestFixt
     });
     for (const [index, page] of tracedPages.entries()) {
       const path = testInfo.outputPath(`viewer-trace-${index}.zip`);
-      // Before the page is collected.
+      /** Before the page is collected. */
       await mergeServiceWorkerCoverage(page);
       await page.context().tracing.stop({ path });
-      // The coverage reporter aggregates the attachments named "trace".
+      /** The coverage reporter aggregates the attachments named "trace". */
       await testInfo.attach(process.env.PWTEST_COVERAGE ? 'trace' : `viewer-trace-${index}.zip`, { path, contentType: 'application/zip' });
     }
-    for (const browser of browsers)
+    for (const browser of browsers) {
       await browser.close();
+    }
   },
 
   runAndTrace: async ({ context, showTraceViewer }, use, testInfo) => {
@@ -211,8 +217,9 @@ export const traceViewerFixtures: Fixtures<TraceViewerFixtures, {}, BaseTestFixt
       await context.tracing.start({ snapshots: true, screenshots: true, sources: true, ...optsOverrides });
       await body();
       await context.tracing.stop({ path: traceFile });
-      if (process.env.PWTEST_DEBUG_TRACE_VIEWER)
+      if (process.env.PWTEST_DEBUG_TRACE_VIEWER) {
         await testInfo.attach('recorded-trace.zip', { path: traceFile, contentType: 'application/zip' });
+      }
       return showTraceViewer(traceFile);
     });
   },

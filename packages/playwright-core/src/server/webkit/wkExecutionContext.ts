@@ -38,10 +38,11 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
       const response = await this._session.send('Runtime.evaluate', {
         expression,
         contextId: this._contextId,
-        returnByValue: true
+        returnByValue: true,
       });
-      if (response.wasThrown)
+      if (response.wasThrown) {
         throw new js.JavaScriptErrorInEvaluate(response.result.description);
+      }
       return response.result.value;
     } catch (error) {
       throw rewriteError(error);
@@ -53,17 +54,24 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
       const response = await this._session.send('Runtime.evaluate', {
         expression,
         contextId: this._contextId,
-        returnByValue: false
+        returnByValue: false,
       });
-      if (response.wasThrown)
+      if (response.wasThrown) {
         throw new js.JavaScriptErrorInEvaluate(response.result.description);
+      }
       return createHandle(context, response.result);
     } catch (error) {
       throw rewriteError(error);
     }
   }
 
-  async evaluateWithArguments(expression: string, returnByValue: boolean, utilityScript: js.JSHandle<any>, values: any[], handles: js.JSHandle[]): Promise<any> {
+  async evaluateWithArguments(
+    expression: string,
+    returnByValue: boolean,
+    utilityScript: js.JSHandle<any>,
+    values: any[],
+    handles: js.JSHandle[]
+  ): Promise<any> {
     try {
       const response = await this._session.send('Runtime.callFunctionOn', {
         functionDeclaration: expression,
@@ -75,12 +83,14 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
         ],
         returnByValue,
         emulateUserGesture: true,
-        awaitPromise: true
+        awaitPromise: true,
       });
-      if (response.wasThrown)
+      if (response.wasThrown) {
         throw new js.JavaScriptErrorInEvaluate(response.result.description);
-      if (returnByValue)
+      }
+      if (returnByValue) {
         return parseEvaluationResultValue(response.result.value);
+      }
       return createHandle(utilityScript._context, response.result);
     } catch (error) {
       throw rewriteError(error);
@@ -90,20 +100,22 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
   async getProperties(object: js.JSHandle): Promise<Map<string, js.JSHandle>> {
     const response = await this._session.send('Runtime.getProperties', {
       objectId: object._objectId!,
-      ownProperties: true
+      ownProperties: true,
     });
     const result = new Map();
     for (const property of response.properties) {
-      if (!property.enumerable || !property.value)
+      if (!property.enumerable || !property.value) {
         continue;
+      }
       result.set(property.name, createHandle(object._context, property.value));
     }
     return result;
   }
 
   async releaseHandle(handle: js.JSHandle): Promise<void> {
-    if (!handle._objectId)
+    if (!handle._objectId) {
       return;
+    }
     await this._session.send('Runtime.releaseObject', { objectId: handle._objectId });
   }
 
@@ -119,27 +131,33 @@ function potentiallyUnserializableValue(remoteObject: Protocol.Runtime.RemoteObj
 }
 
 function rewriteError(error: Error): Error {
-  if (error.message.includes('Object has too long reference chain'))
+  if (error.message.includes('Object has too long reference chain')) {
     throw new Error('Cannot serialize result: object reference chain is too long.');
-  if (!js.isJavaScriptErrorInEvaluate(error) && !isSessionClosedError(error))
+  }
+  if (!js.isJavaScriptErrorInEvaluate(error) && !isSessionClosedError(error)) {
     return new Error('Execution context was destroyed, most likely because of a navigation.');
+  }
   return error;
 }
 
 function renderPreview(object: Protocol.Runtime.RemoteObject): string | undefined {
-  if (object.type === 'undefined')
+  if (object.type === 'undefined') {
     return 'undefined';
-  if ('value' in object)
+  }
+  if ('value' in object) {
     return String(object.value);
+  }
 
   if (object.description === 'Object' && object.preview) {
     const tokens = [];
-    for (const { name, value } of object.preview.properties!)
+    for (const { name, value } of object.preview.properties!) {
       tokens.push(`${name}: ${value}`);
+    }
     return `{${tokens.join(', ')}}`;
   }
-  if (object.subtype === 'array' && object.preview)
+  if (object.subtype === 'array' && object.preview) {
     return js.sparseArrayToString(object.preview.properties!);
+  }
   return object.description;
 }
 
@@ -149,5 +167,11 @@ export function createHandle(context: js.ExecutionContext, remoteObject: Protoco
     return new dom.ElementHandle(context as dom.FrameExecutionContext, remoteObject.objectId!);
   }
   const isPromise = remoteObject.className === 'Promise';
-  return new js.JSHandle(context, isPromise ? 'promise' : remoteObject.subtype || remoteObject.type, renderPreview(remoteObject), remoteObject.objectId, potentiallyUnserializableValue(remoteObject));
+  return new js.JSHandle(
+    context,
+    isPromise ? 'promise' : remoteObject.subtype || remoteObject.type,
+    renderPreview(remoteObject),
+    remoteObject.objectId,
+    potentiallyUnserializableValue(remoteObject)
+  );
 }

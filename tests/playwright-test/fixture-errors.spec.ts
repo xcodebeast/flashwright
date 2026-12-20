@@ -17,8 +17,9 @@
 import { test, expect, countTimes } from './playwright-test-fixtures';
 
 test('should handle fixture timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         timeout: async ({}, runTest) => {
@@ -34,16 +35,19 @@ test('should handle fixture timeout', async ({ runInlineTest }) => {
       test('failing fixture timeout', async ({timeout}) => {
         expect(1).toBe(2);
       });
-    `
-  }, { timeout: 500 });
+    `,
+    },
+    { timeout: 500 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Tearing down "timeout" exceeded the test timeout of 500ms.');
   expect(result.failed).toBe(2);
 });
 
 test('should handle worker fixture timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         slowFixture: [async ({}, runTest) => {
@@ -54,8 +58,10 @@ test('should handle worker fixture timeout', async ({ runInlineTest }) => {
 
       test('fails', async ({ slowFixture }) => {
       });
-    `
-  }, { timeout: 500 });
+    `,
+    },
+    { timeout: 500 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Fixture "slowFixture" timeout of 500ms exceeded during teardown.');
 });
@@ -72,7 +78,7 @@ test('should handle worker fixture error', async ({ runInlineTest }) => {
 
       test('fails', async ({failure}) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -93,15 +99,16 @@ test('should handle worker tear down fixture error', async ({ runInlineTest }) =
       test('pass', async ({failure}) => {
         expect(true).toBe(true);
       });
-    `
+    `,
   });
   expect(result.report.errors[0].message).toContain('Worker failed');
   expect(result.exitCode).toBe(1);
 });
 
 test('should handle worker tear down fixture error after failed test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         failure: [async ({}, runTest) => {
@@ -113,8 +120,10 @@ test('should handle worker tear down fixture error after failed test', async ({ 
       test('timeout', async ({failure}) => {
         await new Promise(f => setTimeout(f, 2000));
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Test timeout of 1000ms exceeded.');
   expect(result.output).toContain('Worker failed');
@@ -131,7 +140,7 @@ test('should throw when using non-defined super worker fixture', async ({ runInl
       });
 
       test('works', async ({foo}) => {});
-    `
+    `,
   });
   expect(result.output).toContain(`Fixture "foo" references itself, but does not have a base implementation.`);
   expect(result.output).toContain('a.spec.ts:3');
@@ -268,7 +277,9 @@ test('should hide boxed fixtures in dependency cycle', async ({ runInlineTest })
       test('failed', async ({ page }) => {});
     `,
   });
-  expect(result.output).toContain('Fixtures "context" -> "storageState" -> "context" form a dependency cycle: <builtin> -> x.spec.ts:3:25 -> <builtin>');
+  expect(result.output).toContain(
+    'Fixtures "context" -> "storageState" -> "context" form a dependency cycle: <builtin> -> x.spec.ts:3:25 -> <builtin>'
+  );
   expect(result.exitCode).toBe(1);
 });
 
@@ -404,8 +415,9 @@ test('should print nice error message for problematic fixtures', async ({ runInl
 });
 
 test('should exit with timeout when fixture causes an exception in the test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         throwAfterTimeout: async ({}, use) => {
@@ -419,7 +431,9 @@ test('should exit with timeout when fixture causes an exception in the test', as
         await throwAfterTimeout;
       });
     `,
-  }, { timeout: 500 });
+    },
+    { timeout: 500 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 500ms exceeded.');
@@ -436,7 +450,7 @@ test('should error for unsupported scope', async ({ runInlineTest }) => {
       });
       test('skipped', async ({failure}) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Fixture "failure" has unknown { scope: 'foo' }`);
@@ -462,15 +476,13 @@ test('should give enough time for fixture teardown', async ({ runInlineTest }) =
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'teardown start',
-    'teardown finished',
-  ]);
+  expect(result.outputLines).toEqual(['teardown start', 'teardown finished']);
 });
 
 test('should not give enough time for second fixture teardown after timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture2: async ({ }, use) => {
@@ -491,19 +503,19 @@ test('should not give enough time for second fixture teardown after timeout', as
         await new Promise(f => setTimeout(f, 2000));
       });
     `,
-  }, { timeout: 2000 });
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Tearing down "fixture" exceeded the test timeout of 3000ms.');
-  expect(result.outputLines).toEqual([
-    'teardown start',
-    'teardown finished',
-  ]);
+  expect(result.outputLines).toEqual(['teardown start', 'teardown finished']);
 });
 
 test('should not teardown when setup times out', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({ }, use) => {
@@ -515,17 +527,19 @@ test('should not teardown when setup times out', async ({ runInlineTest }) => {
       test('fast enough but close', async ({ fixture }) => {
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 1000ms exceeded while setting up "fixture".');
-  expect(result.outputLines).toEqual([
-  ]);
+  expect(result.outputLines).toEqual([]);
 });
 
 test('should not report fixture teardown error twice', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({ }, use) => {
@@ -536,7 +550,9 @@ test('should not report fixture teardown error twice', async ({ runInlineTest })
       test('good', async ({ fixture }) => {
       });
     `,
-  }, { reporter: 'list' });
+    },
+    { reporter: 'list' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Error: Oh my error');
@@ -545,8 +561,9 @@ test('should not report fixture teardown error twice', async ({ runInlineTest })
 });
 
 test('should not report fixture teardown timeout twice', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({ }, use) => {
@@ -557,17 +574,21 @@ test('should not report fixture teardown timeout twice', async ({ runInlineTest 
       test('good', async ({ fixture }) => {
       });
     `,
-  }, { reporter: 'list', timeout: 1000 });
+    },
+    { reporter: 'list', timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Tearing down "fixture" exceeded the test timeout of 1000ms.');
-  expect(result.output).not.toContain('base.extend'); // Should not point to the location.
+  /** Should not point to the location. */
+  expect(result.output).not.toContain('base.extend');
   expect(result.output).not.toContain('Worker teardown timeout');
 });
 
 test('should handle fixture teardown error after test timeout and continue', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({ }, use) => {
@@ -582,7 +603,9 @@ test('should handle fixture teardown error after test timeout and continue', asy
       test('good', async ({}) => {
       });
     `,
-  }, { reporter: 'list', workers: '1' });
+    },
+    { reporter: 'list', workers: '1' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(1);
@@ -591,8 +614,9 @@ test('should handle fixture teardown error after test timeout and continue', asy
 });
 
 test('should report worker fixture teardown with debug info', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: [ async ({ }, use) => {
@@ -603,24 +627,28 @@ test('should report worker fixture teardown with debug info', async ({ runInline
       for (let i = 0; i < 20; i++)
         test('good' + i, async ({ fixture }) => {});
     `,
-  }, { reporter: 'list', timeout: 1000 });
+    },
+    { reporter: 'list', timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(20);
-  expect(result.output).toContain([
-    'Fixture "fixture" timeout of 1000ms exceeded during teardown.',
-    '',
-    'Failed worker ran 20 tests, last 10 tests were:',
-    'a.spec.ts:10:9 › good10',
-    'a.spec.ts:10:9 › good11',
-    'a.spec.ts:10:9 › good12',
-    'a.spec.ts:10:9 › good13',
-    'a.spec.ts:10:9 › good14',
-    'a.spec.ts:10:9 › good15',
-    'a.spec.ts:10:9 › good16',
-    'a.spec.ts:10:9 › good17',
-    'a.spec.ts:10:9 › good18',
-    'a.spec.ts:10:9 › good19',
-  ].join('\n'));
+  expect(result.output).toContain(
+    [
+      'Fixture "fixture" timeout of 1000ms exceeded during teardown.',
+      '',
+      'Failed worker ran 20 tests, last 10 tests were:',
+      'a.spec.ts:10:9 › good10',
+      'a.spec.ts:10:9 › good11',
+      'a.spec.ts:10:9 › good12',
+      'a.spec.ts:10:9 › good13',
+      'a.spec.ts:10:9 › good14',
+      'a.spec.ts:10:9 › good15',
+      'a.spec.ts:10:9 › good16',
+      'a.spec.ts:10:9 › good17',
+      'a.spec.ts:10:9 › good18',
+      'a.spec.ts:10:9 › good19',
+    ].join('\n')
+  );
 });
 
 test('should not run user fn when require fixture has failed', async ({ runInlineTest }) => {
@@ -671,14 +699,13 @@ test('should not run user fn when require fixture has failed', async ({ runInlin
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'foo',
-  ]);
+  expect(result.outputLines).toEqual(['foo']);
 });
 
 test('should provide helpful error message when digests do not match', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       import { test as base } from '@playwright/test';
       export * from '@playwright/test';
       export const test = base.extend({
@@ -687,28 +714,30 @@ test('should provide helpful error message when digests do not match', async ({ 
 
       test.use({ foo: 'foo' });
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from './helper';
 
       test('test-a', ({ foo }) => {
         expect(foo).toBe('foo');
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from './helper';
 
       test('test-b', ({ foo }) => {
         expect(foo).toBe('foo');
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test, expect } from './helper';
 
       test('test-c', ({ foo }) => {
         expect(foo).toBe('foo');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Playwright detected inconsistent test.use() options.');
@@ -732,20 +761,16 @@ test('tear down base fixture after error in derived', async ({ runInlineTest }) 
         },
       });
       test('test', async ({ page }) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
-  expect(result.outputLines).toEqual([
-    'context setup passed',
-    'page setup passed',
-    'page teardown passed',
-    'context teardown failed',
-  ]);
+  expect(result.outputLines).toEqual(['context setup passed', 'page setup passed', 'page teardown passed', 'context teardown failed']);
 });
 
 test('should not continue with scope teardown after fixture teardown timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({ }, use) => {
@@ -762,7 +787,9 @@ test('should not continue with scope teardown after fixture teardown timeout', a
       test('good', async ({ fixture2 }) => {
       });
     `,
-  }, { reporter: 'list', timeout: 1000 });
+    },
+    { reporter: 'list', timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Tearing down "fixture2" exceeded the test timeout of 1000ms.');
@@ -812,7 +839,9 @@ test('should throw when overriding non-option fixture in config', async ({ runIn
     `,
   });
   expect(result.exitCode).toBe(1);
-  expect(result.output).toContain('Fixture "foo" cannot be overridden in the configuration "use" section. Only fixtures registered with { option: true } can be set in the config.');
+  expect(result.output).toContain(
+    'Fixture "foo" cannot be overridden in the configuration "use" section. Only fixtures registered with { option: true } can be set in the config.'
+  );
   expect(result.output).not.toContain('Fixture "headless"');
   expect(result.output).not.toContain('Fixture "unknownThing"');
 });

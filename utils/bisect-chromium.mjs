@@ -15,8 +15,10 @@
  * limitations under the License.
  */
 
-// Bisect Chrome for Testing per-commit builds between a known-good and a
-// known-bad revision. Run with --help for usage.
+/**
+ * Bisect Chrome for Testing per-commit builds between a known-good and a
+ * known-bad revision. Run with --help for usage.
+ */
 
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
@@ -25,7 +27,7 @@ import path from 'path';
 import { parseArgs } from 'util';
 
 const BUCKET = 'https://storage.googleapis.com/chrome-for-testing-per-commit-public';
-const DEFAULT_CHECK = 'npm run ctest';
+const DEFAULT_CHECK = 'bun run ctest';
 
 const HELP = `Bisect Chrome for Testing per-commit builds.
 
@@ -176,7 +178,7 @@ if (options.help) {
   process.exit(0);
 }
 
-// Single-revision mode.
+/** Single-revision mode. */
 if (positionals.length === 1) {
   const rev = parseRevision(positionals[0], 'requested');
   process.exit(isGood(rev, options.check, { verbose: true }) ? 0 : 1);
@@ -208,8 +210,10 @@ console.log(`Checking bad endpoint r${revisions[revisions.length - 1]}`);
 if (isGood(revisions[revisions.length - 1], options.check))
   throw new Error(`Supposedly bad revision r${revisions[revisions.length - 1]} is GOOD; aborting.`);
 
-let lo = 0; // known good index
-let hi = revisions.length - 1; // known bad index
+/** known good index */
+let lo = 0;
+/** known bad index */
+let hi = revisions.length - 1;
 while (hi - lo > 1) {
   const mid = (lo + hi) >> 1;
   console.log(`\nBisecting r${revisions[mid]} (${hi - lo - 1} candidates left, ~${Math.ceil(Math.log2(hi - lo))} steps)`);

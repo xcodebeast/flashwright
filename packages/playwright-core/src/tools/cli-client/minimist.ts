@@ -34,27 +34,31 @@ export interface MinimistArgs {
 }
 
 export function minimist(args: string[], opts?: MinimistOptions): MinimistArgs {
-  if (!opts)
+  if (!opts) {
     opts = {};
+  }
 
   const bools: Record<string, boolean> = {};
   const strings: Record<string, boolean> = {};
 
-  for (const key of toArray(opts.boolean))
+  for (const key of toArray(opts.boolean)) {
     bools[key] = true;
+  }
 
-  for (const key of toArray(opts.string))
+  for (const key of toArray(opts.string)) {
     strings[key] = true;
+  }
 
   const argv: MinimistArgs = { _: [] };
 
   function setArg(key: string, val: string | boolean): void {
-    if (argv[key] === undefined || bools[key] || typeof argv[key] === 'boolean')
+    if (argv[key] === undefined || bools[key] || typeof argv[key] === 'boolean') {
       argv[key] = val;
-    else if (Array.isArray(argv[key]))
+    } else if (Array.isArray(argv[key])) {
       (argv[key] as string[]).push(val as string);
-    else
+    } else {
       argv[key] = [argv[key] as string, val as string];
+    }
   }
 
   let notFlags: string[] = [];
@@ -69,33 +73,30 @@ export function minimist(args: string[], opts?: MinimistOptions): MinimistArgs {
     let key: string;
     let next: string;
 
-    if ((/^--.+=/).test(arg)) {
+    if (/^--.+=/.test(arg)) {
       const m = arg.match(/^--([^=]+)=([\s\S]*)$/)!;
       key = m[1];
-      if (bools[key])
+      if (bools[key]) {
         throw new Error(`boolean option '--${key}' should not be passed with '=value', use '--${key}' or '--no-${key}' instead`);
+      }
       setArg(key, m[2]);
-    } else if ((/^--no-.+/).test(arg)) {
+    } else if (/^--no-.+/.test(arg)) {
       key = arg.match(/^--no-(.+)/)![1];
       setArg(key, false);
-    } else if ((/^--.+/).test(arg)) {
+    } else if (/^--.+/.test(arg)) {
       key = arg.match(/^--(.+)/)![1];
       next = args[i + 1];
-      if (
-        next !== undefined
-        && !(/^(-|--)[^-]/).test(next)
-        && !bools[key]
-      ) {
+      if (next !== undefined && !/^(-|--)[^-]/.test(next) && !bools[key]) {
         setArg(key, next);
         i += 1;
-      } else if ((/^(true|false)$/).test(next)) {
+      } else if (/^(true|false)$/.test(next)) {
         setArg(key, next === 'true');
         i += 1;
       } else {
         setArg(key, strings[key] ? '' : true);
       }
-    } else if ((/^-[A-Za-z]/).test(arg)) {
-      // Short flags are letters, so '-100' and '-.5' are arguments, not flags.
+    } else if (/^-[A-Za-z]/.test(arg)) {
+      /** Short flags are letters, so '-100' and '-.5' are arguments, not flags. */
       const letters = arg.slice(1, -1).split('');
 
       let broken = false;
@@ -107,16 +108,13 @@ export function minimist(args: string[], opts?: MinimistOptions): MinimistArgs {
           continue;
         }
 
-        if ((/[A-Za-z]/).test(letters[j]) && next[0] === '=') {
+        if (/[A-Za-z]/.test(letters[j]) && next[0] === '=') {
           setArg(letters[j], next.slice(1));
           broken = true;
           break;
         }
 
-        if (
-          (/[A-Za-z]/).test(letters[j])
-          && (/-?\d+(\.\d*)?(e-?\d+)?$/).test(next)
-        ) {
+        if (/[A-Za-z]/.test(letters[j]) && /-?\d+(\.\d*)?(e-?\d+)?$/.test(next)) {
           setArg(letters[j], next);
           broken = true;
           break;
@@ -133,14 +131,10 @@ export function minimist(args: string[], opts?: MinimistOptions): MinimistArgs {
 
       key = arg.slice(-1)[0];
       if (!broken && key !== '-') {
-        if (
-          args[i + 1]
-          && !(/^(-|--)[^-]/).test(args[i + 1])
-          && !bools[key]
-        ) {
+        if (args[i + 1] && !/^(-|--)[^-]/.test(args[i + 1]) && !bools[key]) {
           setArg(key, args[i + 1]);
           i += 1;
-        } else if (args[i + 1] && (/^(true|false)$/).test(args[i + 1])) {
+        } else if (args[i + 1] && /^(true|false)$/.test(args[i + 1])) {
           setArg(key, args[i + 1] === 'true');
           i += 1;
         } else {
@@ -152,14 +146,16 @@ export function minimist(args: string[], opts?: MinimistOptions): MinimistArgs {
     }
   }
 
-  for (const k of notFlags)
+  for (const k of notFlags) {
     argv._.push(k);
+  }
 
   return argv;
 }
 
 function toArray(value: string | string[] | undefined): string[] {
-  if (!value)
+  if (!value) {
     return [];
+  }
   return Array.isArray(value) ? value : [value];
 }

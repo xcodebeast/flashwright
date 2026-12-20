@@ -28,72 +28,92 @@ import { decodeWebp } from './webp/webp';
 
 import type { ImageData } from '@isomorphic/imageUtils';
 
-export type ImageComparatorOptions = { threshold?: number, maxDiffPixels?: number, maxDiffPixelRatio?: number, comparator?: string };
-export type ComparatorResult = { diff?: Buffer; errorMessage: string; } | null;
+export type ImageComparatorOptions = { threshold?: number; maxDiffPixels?: number; maxDiffPixelRatio?: number; comparator?: string };
+export type ComparatorResult = { diff?: Buffer; errorMessage: string } | null;
 export type Comparator = (actualBuffer: Buffer | string, expectedBuffer: Buffer, options?: any) => ComparatorResult;
 
-// Flashwright: images decoded by one sequence of comparisons over buffers that do not change, such
-// as a screenshot assertion's captures and baseline: each buffer is decoded once.
+/**
+ * Flashwright: images decoded by one sequence of comparisons over buffers that do not change, such
+ * as a screenshot assertion's captures and baseline: each buffer is decoded once.
+ */
 export type DecodedImages = Map<Buffer, ImageData>;
 
 export function getComparator(mimeType: string, decodedImages?: DecodedImages): Comparator {
-  if (mimeType === 'image/png' || mimeType === 'image/jpeg' || mimeType === 'image/webp')
+  if (mimeType === 'image/png' || mimeType === 'image/jpeg' || mimeType === 'image/webp') {
     return (actual, expected, options) => compareImages(mimeType, actual, expected, options, decodedImages);
-  if (mimeType === 'text/plain')
+  }
+  if (mimeType === 'text/plain') {
     return compareText;
+  }
   return compareBuffersOrStrings;
 }
 
-const JPEG_JS_MAX_BUFFER_SIZE_IN_MB = 5 * 1024; // ~5 GB
+/** ~5 GB */
+const JPEG_JS_MAX_BUFFER_SIZE_IN_MB = 5 * 1024;
 
 export function compareBuffersOrStrings(actualBuffer: Buffer | string, expectedBuffer: Buffer): ComparatorResult {
-  if (typeof actualBuffer === 'string')
+  if (typeof actualBuffer === 'string') {
     return compareText(actualBuffer, expectedBuffer);
-  if (!actualBuffer || !(actualBuffer instanceof Buffer))
+  }
+  if (!actualBuffer || !(actualBuffer instanceof Buffer)) {
     return { errorMessage: 'Actual result should be a Buffer or a string.' };
-  if (Buffer.compare(actualBuffer, expectedBuffer))
+  }
+  if (Buffer.compare(actualBuffer, expectedBuffer)) {
     return { errorMessage: 'Buffers differ' };
+  }
   return null;
 }
 
-// Decodes an image ahead of a comparison that will need it.
+/** Decodes an image ahead of a comparison that will need it. */
 export function decodeForComparison(mimeType: string, buffer: Buffer, decodedImages: DecodedImages) {
   try {
     validateBuffer(buffer, mimeType);
     decodedImage(mimeType, buffer, decodedImages);
   } catch {
-    // The comparison reports it.
+    /** The comparison reports it. */
   }
 }
 
 function decodedImage(mimeType: string, buffer: Buffer, decodedImages: DecodedImages | undefined): ImageData {
   let image = decodedImages?.get(buffer);
   if (!image) {
-    if (mimeType === 'image/png')
+    if (mimeType === 'image/png') {
       image = decodeSimplePng(buffer) ?? PNG.sync.read(buffer);
-    else if (mimeType === 'image/webp')
+    } else if (mimeType === 'image/webp') {
       image = decodeWebp(buffer);
-    else
+    } else {
       image = jpegjs.decode(buffer, { maxMemoryUsageInMB: JPEG_JS_MAX_BUFFER_SIZE_IN_MB });
+    }
     decodedImages?.set(buffer, image!);
   }
   return image!;
 }
 
-function compareImages(mimeType: string, actualBuffer: Buffer | string, expectedBuffer: Buffer, options: ImageComparatorOptions = {}, decodedImages?: DecodedImages): ComparatorResult {
-  if (!actualBuffer || !(actualBuffer instanceof Buffer))
+function compareImages(
+  mimeType: string,
+  actualBuffer: Buffer | string,
+  expectedBuffer: Buffer,
+  options: ImageComparatorOptions = {},
+  decodedImages?: DecodedImages
+): ComparatorResult {
+  if (!actualBuffer || !(actualBuffer instanceof Buffer)) {
     return { errorMessage: 'Actual result should be a Buffer.' };
+  }
   validateBuffer(expectedBuffer, mimeType);
-  // Identical encodings are identical images; the browser encodes the same pixels the same way,
-  // so a matching screenshot usually skips decoding and diffing entirely.
-  if (actualBuffer.equals(expectedBuffer))
+  /**
+   * Identical encodings are identical images; the browser encodes the same pixels the same way,
+   * so a matching screenshot usually skips decoding and diffing entirely.
+   */
+  if (actualBuffer.equals(expectedBuffer)) {
     return null;
+  }
 
   let actual: ImageData = decodedImage(mimeType, actualBuffer, decodedImages);
   let expected: ImageData = decodedImage(mimeType, expectedBuffer, decodedImages);
-  // Same pixels in different encodings: nothing to diff.
-  if (actual.width === expected.width && actual.height === expected.height && !Buffer.compare(actual.data, expected.data))
+  /** Same pixels in different encodings: nothing to diff. */
+  if (actual.width === expected.width && actual.height === expected.height && !Buffer.compare(actual.data, expected.data)) {
     return null;
+  }
   const size = { width: Math.max(expected.width, actual.width), height: Math.max(expected.height, actual.height) };
   let sizesMismatchError = '';
   if (expected.width !== actual.width || expected.height !== actual.height) {
@@ -105,8 +125,10 @@ function compareImages(mimeType: string, actualBuffer: Buffer | string, expected
   let count;
   if (options.comparator === 'ssim-cie94') {
     count = compare(expected.data, actual.data, diff.data, size.width, size.height, {
-      // All ΔE* formulae are originally designed to have the difference of 1.0 stand for a "just noticeable difference" (JND).
-      // See https://en.wikipedia.org/wiki/Color_difference#CIELAB_%CE%94E*
+      /**
+       * All ΔE* formulae are originally designed to have the difference of 1.0 stand for a "just noticeable difference" (JND).
+       * See https://en.wikipedia.org/wiki/Color_difference#CIELAB_%CE%94E*
+       */
       maxColorDeltaE94: 1.0,
     });
   } else if ((options.comparator ?? 'pixelmatch') === 'pixelmatch') {
@@ -120,55 +142,67 @@ function compareImages(mimeType: string, actualBuffer: Buffer | string, expected
   const maxDiffPixels1 = options.maxDiffPixels;
   const maxDiffPixels2 = options.maxDiffPixelRatio !== undefined ? expected.width * expected.height * options.maxDiffPixelRatio : undefined;
   let maxDiffPixels;
-  if (maxDiffPixels1 !== undefined && maxDiffPixels2 !== undefined)
+  if (maxDiffPixels1 !== undefined && maxDiffPixels2 !== undefined) {
     maxDiffPixels = Math.min(maxDiffPixels1, maxDiffPixels2);
-  else
+  } else {
     maxDiffPixels = maxDiffPixels1 ?? maxDiffPixels2 ?? 0;
-  const ratio = Math.ceil(count / (expected.width * expected.height) * 100) / 100;
+  }
+  const ratio = Math.ceil((count / (expected.width * expected.height)) * 100) / 100;
   const pixelsMismatchError = count > maxDiffPixels ? `${count} pixels (ratio ${ratio.toFixed(2)} of all image pixels) are different.` : '';
-  if (pixelsMismatchError || sizesMismatchError)
+  if (pixelsMismatchError || sizesMismatchError) {
     return { errorMessage: sizesMismatchError + pixelsMismatchError, diff: PNG.sync.write(diff) };
+  }
   return null;
 }
 
 function validateBuffer(buffer: Buffer, mimeType: string): void {
   if (mimeType === 'image/png') {
     const pngMagicNumber = [137, 80, 78, 71, 13, 10, 26, 10];
-    if (buffer.length < pngMagicNumber.length || !pngMagicNumber.every((byte, index) => buffer[index] === byte))
+    if (buffer.length < pngMagicNumber.length || !pngMagicNumber.every((byte, index) => buffer[index] === byte)) {
       throw new Error('Could not decode expected image as PNG.');
+    }
   } else if (mimeType === 'image/jpeg') {
     const jpegMagicNumber = [255, 216];
-    if (buffer.length < jpegMagicNumber.length || !jpegMagicNumber.every((byte, index) => buffer[index] === byte))
+    if (buffer.length < jpegMagicNumber.length || !jpegMagicNumber.every((byte, index) => buffer[index] === byte)) {
       throw new Error('Could not decode expected image as JPEG.');
+    }
   } else if (mimeType === 'image/webp') {
-    // A WebP bitstream is a RIFF container tagged 'WEBP': "RIFF????WEBP".
-    if (buffer.length < 12 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP')
+    /** A WebP bitstream is a RIFF container tagged 'WEBP': "RIFF????WEBP". */
+    if (buffer.length < 12 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') {
       throw new Error('Could not decode expected image as WEBP.');
+    }
   }
 }
 
 function compareText(actual: Buffer | string, expectedBuffer: Buffer): ComparatorResult {
-  if (typeof actual !== 'string')
+  if (typeof actual !== 'string') {
     return { errorMessage: 'Actual result should be a string' };
+  }
   let expected = expectedBuffer.toString('utf-8');
-  // Eliminate '\\ No newline at end of file'
-  if (!actual.endsWith('\n'))
+  /** Eliminate '\\ No newline at end of file' */
+  if (!actual.endsWith('\n')) {
     actual += '\n';
-  if (!expected.endsWith('\n'))
+  }
+  if (!expected.endsWith('\n')) {
     expected += '\n';
-  if (expected === actual)
+  }
+  if (expected === actual) {
     return null;
+  }
 
   const lines = diff.createPatch('file', expected, actual, undefined, undefined, { context: 5 }).split('\n');
   const coloredLines = lines.slice(4).map(line => {
-    if (line.startsWith('-'))
+    if (line.startsWith('-')) {
       return colors.green(line);
-    if (line.startsWith('+'))
+    }
+    if (line.startsWith('+')) {
       return colors.red(line);
-    if (line.startsWith('@@'))
+    }
+    if (line.startsWith('@@')) {
       return colors.dim(line);
+    }
     return line;
   });
   const errorMessage = coloredLines.join('\n');
-  return { errorMessage  };
+  return { errorMessage };
 }

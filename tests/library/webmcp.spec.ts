@@ -56,23 +56,30 @@ const kAdd = `
 const kAddSchema = { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] };
 
 function serve(server: any, path: string, body: string) {
-  server.setRoute(path, (req: any, res: any) => {
+  server.setRoute(path, (_req: any, res: any) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${body}`);
   });
 }
 
 test('should list tools registered by the page', async ({ page, server }) => {
-  serve(server, '/', registerScript(kAdd + `
+  serve(
+    server,
+    '/',
+    registerScript(
+      kAdd +
+        `
     modelContext.registerTool({
       name: 'noop',
       description: 'Does nothing',
       async execute() {},
     });
-  `));
+  `
+    )
+  );
   await page.goto(server.PREFIX + '/');
 
-  // Browsers list tools in their own order.
+  /** Browsers list tools in their own order. */
   const tools = (await page.webmcp.tools()).sort((a, b) => a.name.localeCompare(b.name));
   expect(tools).toEqual([
     {
@@ -101,30 +108,38 @@ test('should call a tool', async ({ page, server }) => {
 });
 
 test('should return isError results as is', async ({ page, server }) => {
-  serve(server, '/', registerScript(`
+  serve(
+    server,
+    '/',
+    registerScript(`
     modelContext.registerTool({
       name: 'broken',
       description: 'Always fails',
       async execute() { return { content: [{ type: 'text', text: 'nope' }], isError: true }; },
     });
-  `));
+  `)
+  );
   await page.goto(server.PREFIX + '/');
 
   expect(await page.webmcp.callTool('broken')).toEqual({ content: [{ type: 'text', text: 'nope' }], isError: true });
 });
 
 test('should throw when the tool throws', async ({ page, server, browserName }) => {
-  serve(server, '/', registerScript(`
+  serve(
+    server,
+    '/',
+    registerScript(`
     modelContext.registerTool({
       name: 'throwing',
       description: 'Throws',
       async execute() { throw new Error('boom'); },
     });
-  `));
+  `)
+  );
   await page.goto(server.PREFIX + '/');
 
   const error = await page.webmcp.callTool('throwing').catch(e => e);
-  // Chromium does not report the error that the tool threw.
+  /** Chromium does not report the error that the tool threw. */
   expect(error.message).toMatch(browserName === 'chromium' ? /the invocation failed|Tool execution failed/ : /boom/);
 });
 
@@ -138,13 +153,17 @@ test('should throw for an unknown tool', async ({ page, server }) => {
 });
 
 test('should time out when the tool does not settle', async ({ page, server }) => {
-  serve(server, '/', registerScript(`
+  serve(
+    server,
+    '/',
+    registerScript(`
     modelContext.registerTool({
       name: 'stuck',
       description: 'Never resolves',
       execute() { return new Promise(() => {}); },
     });
-  `));
+  `)
+  );
   await page.goto(server.PREFIX + '/');
 
   const error = await page.webmcp.callTool('stuck', {}, { timeout: 500 }).catch(e => e);
@@ -176,13 +195,20 @@ test('should list a tool registered after load', async ({ page, server }) => {
 });
 
 test('should list tools while a tool is running', async ({ page, server }) => {
-  serve(server, '/', registerScript(kAdd + `
+  serve(
+    server,
+    '/',
+    registerScript(
+      kAdd +
+        `
     modelContext.registerTool({
       name: 'gated',
       description: 'Resolves when released',
       execute() { return new Promise(resolve => window.release = () => resolve({ content: [{ type: 'text', text: 'released' }] })); },
     });
-  `));
+  `
+    )
+  );
   await page.goto(server.PREFIX + '/');
 
   const result = page.webmcp.callTool('gated');
@@ -194,35 +220,48 @@ test('should list tools while a tool is running', async ({ page, server }) => {
 
 test('should list declarative tools', async ({ page, server, browserName }) => {
   test.skip(browserName !== 'chromium', 'Only Chromium implements declarative tools');
-  serve(server, '/', `
+  serve(
+    server,
+    '/',
+    `
     <form toolname="subscribe" tooldescription="Subscribes to the newsletter">
       <input name="email" type="email">
       <button>Subscribe</button>
     </form>
-  `);
+  `
+  );
   await page.goto(server.PREFIX + '/');
 
-  expect(await page.webmcp.tools()).toEqual([expect.objectContaining({
-    name: 'subscribe',
-    description: 'Subscribes to the newsletter',
-    inputSchema: expect.objectContaining({ type: 'object', properties: { email: { type: 'string' } } }),
-  })]);
+  expect(await page.webmcp.tools()).toEqual([
+    expect.objectContaining({
+      name: 'subscribe',
+      description: 'Subscribes to the newsletter',
+      inputSchema: expect.objectContaining({ type: 'object', properties: { email: { type: 'string' } } }),
+    }),
+  ]);
 
-  // A declarative tool waits for the user to submit the form.
+  /** A declarative tool waits for the user to submit the form. */
   const error = await page.webmcp.callTool('subscribe', { email: 'me@example.com' }, { timeout: 500 }).catch(e => e);
   expect(error.message).toContain('Timeout 500ms exceeded');
 });
 
 test('should scope tools to their frame', async ({ page, server, browserName }) => {
-  test.skip(browserName === 'firefox', 'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743');
+  test.skip(
+    browserName === 'firefox',
+    'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743'
+  );
   serve(server, '/', registerScript(kAdd) + `<iframe src="/frame.html"></iframe>`);
-  serve(server, '/frame.html', registerScript(`
+  serve(
+    server,
+    '/frame.html',
+    registerScript(`
     modelContext.registerTool({
       name: 'subscribe',
       description: 'Subscribes to the newsletter',
       async execute() { return { content: [{ type: 'text', text: 'subscribed' }] }; },
     });
-  `));
+  `)
+  );
   await page.goto(server.PREFIX + '/');
 
   const childFrame = page.frames()[1];
@@ -236,8 +275,12 @@ test('should scope tools to their frame', async ({ page, server, browserName }) 
 });
 
 test('should call same-name tools in their own frame', async ({ page, server, browserName }) => {
-  test.skip(browserName === 'firefox', 'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743');
-  const registerEcho = (text: string) => registerScript(`
+  test.skip(
+    browserName === 'firefox',
+    'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743'
+  );
+  const registerEcho = (text: string) =>
+    registerScript(`
     modelContext.registerTool({
       name: 'echo',
       description: 'Echoes',
@@ -254,8 +297,12 @@ test('should call same-name tools in their own frame', async ({ page, server, br
 });
 
 test('should list and call tools in cross-origin and nested frames', async ({ page, server, browserName }) => {
-  test.skip(browserName === 'firefox', 'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743');
-  const registerEcho = (text: string) => registerScript(`
+  test.skip(
+    browserName === 'firefox',
+    'Firefox does not support registering WebMCP tools in iframes yet, https://bugzilla.mozilla.org/show_bug.cgi?id=2019743'
+  );
+  const registerEcho = (text: string) =>
+    registerScript(`
     modelContext.registerTool({
       name: 'echo-${text}',
       description: 'Echoes ${text}',

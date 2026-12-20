@@ -31,7 +31,7 @@ type TestUrls = {
   set_origin1_origin2_origin1: string;
 };
 
-const test = contextTest.extend<{ urls: TestUrls, webkitPartitions: boolean }>({
+const test = contextTest.extend<{ urls: TestUrls; webkitPartitions: boolean }>({
   urls: async ({ httpsServer }, run) => {
     const origin1 = httpsServer.PREFIX;
     const origin2 = httpsServer.CROSS_PROCESS_PREFIX;
@@ -77,27 +77,33 @@ test.use({
  * origin2 = httpsServer.CROSS_PROCESS_PREFIX
  */
 function addCommonCookieHandlers(httpsServer: TestServer, urls: TestUrls) {
-  // '/set-cookie.html' handlers are added in the tests.
+  /** '/set-cookie.html' handlers are added in the tests. */
   httpsServer.setRoute('/read-cookie.html', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
-    const cookies = req.headers.cookie?.split(';').map(c => c.trim()).sort().join('; ');
+    const cookies = req.headers.cookie
+      ?.split(';')
+      .map(c => c.trim())
+      .sort()
+      .join('; ');
     res.end(`Received cookie: ${cookies}`);
   });
-  httpsServer.setRoute('/frame-set-cookie.html', (req, res) => {
+  httpsServer.setRoute('/frame-set-cookie.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe src='${urls.origin1}/set-cookie.html'></iframe>`);
   });
-  httpsServer.setRoute('/frame-read-cookie.html', (req, res) => {
+  httpsServer.setRoute('/frame-read-cookie.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe src='${urls.origin1}/read-cookie.html'></iframe>`);
   });
-  // Nested cross-origin iframe:
-  //   main frame: (origin1 or origin2) -> iframe1: origin2 -> iframe2: origin1
-  httpsServer.setRoute('/nested-frame-set-cookie.html', (req, res) => {
+  /**
+   * Nested cross-origin iframe:
+   *   main frame: (origin1 or origin2) -> iframe1: origin2 -> iframe2: origin1
+   */
+  httpsServer.setRoute('/nested-frame-set-cookie.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe src='${urls.origin2}/frame-set-cookie.html'></iframe>`);
   });
-  httpsServer.setRoute('/nested-frame-read-cookie.html', (req, res) => {
+  httpsServer.setRoute('/nested-frame-read-cookie.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<iframe src='${urls.origin2}/frame-read-cookie.html'></iframe>`);
   });
@@ -111,11 +117,21 @@ function findCookie(cookies: Cookie[], name: string) {
 
 function expectPartitionKey(cookies: Cookie[], name: string, partitionKey: string) {
   const cookie = findCookie(cookies, name);
-  if (partitionKey !== cookie.partitionKey)
+  if (partitionKey !== cookie.partitionKey) {
     throw new Error(`Cookie ${name} has partitionKey ${cookie.partitionKey} but expected ${partitionKey}.`);
+  }
 }
 
-async function runNonPartitionedTest(page: Page, httpsServer: TestServer, browserName: string, isMac: boolean, isLinux: boolean, isBidi: boolean, channel: string, urls: TestUrls) {
+async function runNonPartitionedTest(
+  page: Page,
+  httpsServer: TestServer,
+  browserName: string,
+  isMac: boolean,
+  isLinux: boolean,
+  isBidi: boolean,
+  channel: string,
+  urls: TestUrls
+) {
   addCommonCookieHandlers(httpsServer, urls);
   httpsServer.setRoute('/set-cookie.html', (req, res) => {
     res.setHeader('Set-Cookie', `${req.headers.referer ? 'frame' : 'top-level'}=value; SameSite=None; Path=/; Secure;`);
@@ -130,31 +146,34 @@ async function runNonPartitionedTest(page: Page, httpsServer: TestServer, browse
   await page.goto(urls.read_origin2_origin1);
   const frameBody = page.locator('iframe').contentFrame().locator('body');
 
-  // WebKit does not support third-party cookies without a 'Partition' attribute.
-  if ((browserName === 'webkit' && isMac) || (browserName === 'firefox' && isBidi))
+  /** WebKit does not support third-party cookies without a 'Partition' attribute. */
+  if ((browserName === 'webkit' && isMac) || (browserName === 'firefox' && isBidi)) {
     await expect(frameBody).toHaveText('Received cookie: undefined');
-  else
+  } else {
     await expect(frameBody).toHaveText('Received cookie: top-level=value');
+  }
 
-  // Set cookie and do second navigation.
+  /** Set cookie and do second navigation. */
   await page.goto(urls.set_origin2_origin1);
   await page.goto(urls.read_origin2_origin1);
   let expectedThirdParty = 'Received cookie: ';
-  if (browserName === 'webkit' && isMac)
+  if (browserName === 'webkit' && isMac) {
     expectedThirdParty += 'undefined';
-  else if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl'))
+  } else if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl')) {
     expectedThirdParty += 'top-level=value';
-  else if (browserName === 'firefox' && isBidi)
+  } else if (browserName === 'firefox' && isBidi) {
     expectedThirdParty += 'frame=value';
-  else
+  } else {
     expectedThirdParty += 'frame=value; top-level=value';
+  }
   await expect(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
 
-  // Check again the top-level cookie.
+  /** Check again the top-level cookie. */
   await page.goto(urls.read_origin1);
-  const expectedTopLevel = (browserName === 'webkit' && (isMac || isLinux || channel === 'webkit-wsl')) || (browserName === 'firefox' && isBidi) ?
-    'Received cookie: top-level=value' :
-    'Received cookie: frame=value; top-level=value';
+  const expectedTopLevel =
+    (browserName === 'webkit' && (isMac || isLinux || channel === 'webkit-wsl')) || (browserName === 'firefox' && isBidi)
+      ? 'Received cookie: top-level=value'
+      : 'Received cookie: frame=value; top-level=value';
   expect(await page.locator('body').textContent()).toBe(expectedTopLevel);
 
   return {
@@ -168,15 +187,15 @@ test(`third party non-partitioned cookies`, async ({ page, browserName, httpsSer
 });
 
 test(`save/load third party non-partitioned cookies`, async ({ page, browserName, httpsServer, isMac, isLinux, isBidi, browser, urls, channel }) => {
-  // Run the test to populate the cookies.
+  /** Run the test to populate the cookies. */
   const { expectedTopLevel, expectedThirdParty } = await runNonPartitionedTest(page, httpsServer, browserName, isMac, isLinux, isBidi, channel, urls);
 
   async function checkCookies(page: Page) {
-    // Check top-level cookie first.
+    /** Check top-level cookie first. */
     await page.goto(urls.read_origin1);
     expect.soft(await page.locator('body').textContent()).toBe(expectedTopLevel);
 
-    // Check third-party cookie.
+    /** Check third-party cookie. */
     await page.goto(urls.read_origin2_origin1);
     const frameBody = page.locator('iframe').contentFrame().locator('body');
     await expect.soft(frameBody).toHaveText(expectedThirdParty);
@@ -200,12 +219,20 @@ test(`save/load third party non-partitioned cookies`, async ({ page, browserName
   });
 });
 
-async function runPartitionedTest(page: Page, httpsServer: TestServer, browserName: string, isMac: boolean, webkitPartitions: boolean, isBidi: boolean, urls: TestUrls) {
+async function runPartitionedTest(
+  page: Page,
+  httpsServer: TestServer,
+  browserName: string,
+  isMac: boolean,
+  webkitPartitions: boolean,
+  isBidi: boolean,
+  urls: TestUrls
+) {
   addCommonCookieHandlers(httpsServer, urls);
   httpsServer.setRoute('/set-cookie.html', (req, res) => {
     res.setHeader('Set-Cookie', [
       `${req.headers.referer ? 'frame' : 'top-level'}-partitioned=value; SameSite=None; Path=/; Secure; Partitioned;`,
-      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`
+      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`,
     ]);
     res.end();
   });
@@ -217,41 +244,48 @@ async function runPartitionedTest(page: Page, httpsServer: TestServer, browserNa
   await page.goto(urls.read_origin2_origin1);
   const frameBody = page.locator('iframe').contentFrame().locator('body');
 
-  // Firefox cookie partitioning is disabled in Firefox(Juggler).
-  // TODO: reenable cookie partitioning?
+  /**
+   * Firefox cookie partitioning is disabled in Firefox(Juggler).
+   * TODO: reenable cookie partitioning?
+   */
   if (browserName === 'firefox' && !isBidi) {
     await expect(frameBody).toHaveText('Received cookie: top-level-non-partitioned=value; top-level-partitioned=value');
     return;
   }
 
-  // Linux and Windows WebKit builds do not partition third-party cookies at all.
+  /** Linux and Windows WebKit builds do not partition third-party cookies at all. */
   if (browserName === 'webkit' && !isMac) {
     await expect(frameBody).toHaveText('Received cookie: top-level-non-partitioned=value; top-level-partitioned=value');
     return;
   }
 
   if (browserName === 'webkit' || (browserName === 'firefox' && isBidi)) {
-    // WebKit will only send 'Partitioned' third-party cookies exactly matching the partition.
+    /** WebKit will only send 'Partitioned' third-party cookies exactly matching the partition. */
     await expect(frameBody).toHaveText('Received cookie: undefined');
   } else {
-    // For non-partitioned cookies, the cookie is sent to the iframe right away,
-    // if third-party cookies are supported by the browser.
+    /**
+     * For non-partitioned cookies, the cookie is sent to the iframe right away,
+     * if third-party cookies are supported by the browser.
+     */
     await expect(frameBody).toHaveText('Received cookie: top-level-non-partitioned=value');
   }
 
-  // First navigation:
-  // - no cookie sent, as it was only set on the top-level site
-  // - sets the third-party cookie for the top-level context
-  // Second navigation:
-  // - sends the cookie as it was just set for the (top-level site, iframe url) partition.
+  /**
+   * First navigation:
+   * - no cookie sent, as it was only set on the top-level site
+   * - sets the third-party cookie for the top-level context
+   * Second navigation:
+   * - sends the cookie as it was just set for the (top-level site, iframe url) partition.
+   */
   await page.goto(urls.set_origin2_origin1);
   await page.goto(urls.read_origin2_origin1);
-  if (browserName === 'webkit')
+  if (browserName === 'webkit') {
     await expect(frameBody).toHaveText(webkitPartitions ? 'Received cookie: frame-partitioned=value' : 'Received cookie: undefined');
-  else if (browserName === 'firefox' && isBidi)
+  } else if (browserName === 'firefox' && isBidi) {
     await expect(frameBody).toHaveText('Received cookie: frame-non-partitioned=value; frame-partitioned=value');
-  else
+  } else {
     await expect(frameBody).toHaveText('Received cookie: frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value');
+  }
 }
 
 test(`third party 'Partitioned;' cookies`, async ({ page, browserName, httpsServer, isMac, webkitPartitions, isBidi, urls }) => {
@@ -266,28 +300,34 @@ test(`save/load third party 'Partitioned;' cookies`, async ({ page, browserName,
 
   async function checkCookies(page: Page) {
     {
-      // Check top-level cookie first.
+      /** Check top-level cookie first. */
       await page.goto(urls.read_origin1);
-      const expectedTopLevel = browserName === 'webkit' && isMac ?
-        'Received cookie: top-level-non-partitioned=value; top-level-partitioned=value' :
-        'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
+      const expectedTopLevel =
+        browserName === 'webkit' && isMac
+          ? 'Received cookie: top-level-non-partitioned=value; top-level-partitioned=value'
+          : 'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
       expect.soft(await page.locator('body').textContent()).toBe(expectedTopLevel);
     }
     {
-      // Check third-party cookie.
+      /** Check third-party cookie. */
       await page.goto(urls.read_origin2_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('body');
-      const expectedThirdParty = browserName === 'webkit' ?
-        (webkitPartitions ? 'Received cookie: frame-partitioned=value' : 'Received cookie: undefined') :
-        'Received cookie: frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value';
+      const expectedThirdParty =
+        browserName === 'webkit'
+          ? webkitPartitions
+            ? 'Received cookie: frame-partitioned=value'
+            : 'Received cookie: undefined'
+          : 'Received cookie: frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value';
       await expect.soft(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
     }
     {
-      await page.goto(urls.read_origin1_origin2_origin1); // read-origin1-origin2-origin1.html
+      /** read-origin1-origin2-origin1.html */
+      await page.goto(urls.read_origin1_origin2_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('iframe').contentFrame().locator('body');
-      const expectedThirdParty = browserName === 'webkit' ?
-        'Received cookie: top-level-non-partitioned=value; top-level-partitioned=value' :
-        'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value';
+      const expectedThirdParty =
+        browserName === 'webkit'
+          ? 'Received cookie: top-level-non-partitioned=value; top-level-partitioned=value'
+          : 'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value';
       await expect.soft(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
     }
   }
@@ -303,10 +343,11 @@ test(`save/load third party 'Partitioned;' cookies`, async ({ page, browserName,
       expect(cookies.find(cookie => cookie.name === 'frame-non-partitioned')).toBeUndefined();
     } else {
       expectPartitionKey(cookies, 'frame-partitioned', 'https://127.0.0.1');
-      if (browserName === 'webkit')
+      if (browserName === 'webkit') {
         expect(cookies.find(cookie => cookie.name === 'frame-non-partitioned')).toBeUndefined();
-      else
+      } else {
         expectPartitionKey(cookies, 'frame-non-partitioned', undefined);
+      }
     }
   }
   checkStorageCookies(await page.context().cookies());
@@ -342,7 +383,7 @@ test(`add 'Partitioned;' cookie via API`, async ({ page, context, browserName, h
       secure: true,
       sameSite: 'None',
       partitionKey: 'https://localhost',
-      _crHasCrossSiteAncestor: false
+      _crHasCrossSiteAncestor: false,
     } as any,
     {
       name: 'top-level-non-partitioned',
@@ -352,7 +393,7 @@ test(`add 'Partitioned;' cookie via API`, async ({ page, context, browserName, h
       expires: -1,
       httpOnly: false,
       secure: true,
-      sameSite: 'None'
+      sameSite: 'None',
     },
     {
       name: 'frame-partitioned',
@@ -364,7 +405,7 @@ test(`add 'Partitioned;' cookie via API`, async ({ page, context, browserName, h
       secure: true,
       sameSite: 'None',
       partitionKey: 'https://127.0.0.1',
-      _crHasCrossSiteAncestor: true
+      _crHasCrossSiteAncestor: true,
     } as any,
     {
       name: 'frame-non-partitioned',
@@ -374,53 +415,59 @@ test(`add 'Partitioned;' cookie via API`, async ({ page, context, browserName, h
       expires: -1,
       httpOnly: false,
       secure: true,
-      sameSite: 'None'
-    }
+      sameSite: 'None',
+    },
   ]);
 
   async function checkCookies(page: Page) {
     {
-      // Check top-level cookie first.
+      /** Check top-level cookie first. */
       await page.goto(urls.read_origin1);
       let expectedTopLevel: string;
-      if (browserName === 'webkit' && isMac && !webkitPartitions)
+      if (browserName === 'webkit' && isMac && !webkitPartitions) {
         expectedTopLevel = 'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value';
-      else if ((browserName === 'webkit' && !webkitPartitions) || (browserName === 'firefox' && !isBidi))
-        expectedTopLevel = 'Received cookie: frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
-      else
+      } else if ((browserName === 'webkit' && !webkitPartitions) || (browserName === 'firefox' && !isBidi)) {
+        expectedTopLevel =
+          'Received cookie: frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
+      } else {
         expectedTopLevel = 'Received cookie: frame-non-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
+      }
       expect.soft(await page.locator('body').textContent()).toBe(expectedTopLevel);
     }
     {
-      // Check third-party cookie.
+      /** Check third-party cookie. */
       await page.goto(urls.read_origin2_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('body');
       let expectedThirdParty = 'Received cookie: ';
-      if (webkitPartitions || (browserName === 'firefox' && isBidi))
+      if (webkitPartitions || (browserName === 'firefox' && isBidi)) {
         expectedThirdParty += 'frame-partitioned=value';
-      else if (browserName === 'webkit' && isMac)
+      } else if (browserName === 'webkit' && isMac) {
         expectedThirdParty += 'undefined';
-      else if (browserName === 'chromium')
+      } else if (browserName === 'chromium') {
         expectedThirdParty += 'frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value';
-      else
-        // Firefox(Juggler) and WebKit on Linux/Windows do not partition third-party cookies.
+      } else
+      /** Firefox(Juggler) and WebKit on Linux/Windows do not partition third-party cookies. */
+      {
         expectedThirdParty += 'frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
+      }
       await expect.soft(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
     }
     {
-      await page.goto(urls.read_origin1_origin2_origin1); // read-origin1-origin2-origin1.html
+      /** read-origin1-origin2-origin1.html */
+      await page.goto(urls.read_origin1_origin2_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('iframe').contentFrame().locator('body');
       let expectedThirdParty = 'Received cookie: ';
-      if (webkitPartitions)
+      if (webkitPartitions) {
         expectedThirdParty += 'frame-non-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
-      else if (browserName === 'webkit' && isMac)
+      } else if (browserName === 'webkit' && isMac) {
         expectedThirdParty += 'frame-non-partitioned=value; top-level-non-partitioned=value';
-      else if (browserName === 'webkit' || (browserName === 'firefox' && !isBidi))
+      } else if (browserName === 'webkit' || (browserName === 'firefox' && !isBidi)) {
         expectedThirdParty += 'frame-non-partitioned=value; frame-partitioned=value; top-level-non-partitioned=value; top-level-partitioned=value';
-      else if (browserName === 'firefox' && isBidi)
+      } else if (browserName === 'firefox' && isBidi) {
         expectedThirdParty += 'undefined';
-      else
+      } else {
         expectedThirdParty += 'frame-non-partitioned=value; top-level-non-partitioned=value';
+      }
       await expect.soft(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
     }
   }
@@ -428,19 +475,26 @@ test(`add 'Partitioned;' cookie via API`, async ({ page, context, browserName, h
   await checkCookies(page);
 });
 
-
-test(`same origin third party 'Partitioned;' cookie with different origin intermediate iframe`, async ({ page, httpsServer, browser, isBidi, urls }) => {
+test(`same origin third party 'Partitioned;' cookie with different origin intermediate iframe`, async ({
+  page,
+  httpsServer,
+  browser,
+  isBidi: _isBidi,
+  urls,
+}) => {
   addCommonCookieHandlers(httpsServer, urls);
   httpsServer.setRoute('/set-cookie.html', (req, res) => {
     res.setHeader('Set-Cookie', [
       `${req.headers.referer ? 'frame' : 'top-level'}-partitioned=value; SameSite=None; Path=/; Secure; Partitioned;`,
-      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`
+      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`,
     ]);
     res.end();
   });
-  // main frame: origin1 -> iframe1: origin2 -> iframe2: origin1
-  // In this case the cookie in iframe2 is a third-party partitioned cookie, even though
-  // it's the same origin as the main frame.
+  /**
+   * main frame: origin1 -> iframe1: origin2 -> iframe2: origin1
+   * In this case the cookie in iframe2 is a third-party partitioned cookie, even though
+   * it's the same origin as the main frame.
+   */
   await page.goto(urls.set_origin1_origin2_origin1);
 
   async function checkCookies(page: Page) {
@@ -472,39 +526,42 @@ test(`top level 'Partitioned;' cookie and same origin iframe`, async ({ page, br
   httpsServer.setRoute('/set-cookie.html', (req, res) => {
     res.setHeader('Set-Cookie', [
       `${req.headers.referer ? 'frame' : 'top-level'}=value; SameSite=None; Path=/; Secure; Partitioned;`,
-      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`
+      `${req.headers.referer ? 'frame' : 'top-level'}-non-partitioned=value; SameSite=None; Path=/; Secure;`,
     ]);
     res.end();
   });
 
-  // Same origin iframe cookies are partitioned the same way as top-level cookies.
+  /** Same origin iframe cookies are partitioned the same way as top-level cookies. */
   await page.goto(urls.set_origin1);
   await page.context().storageState({ path: '/tmp/state2.json' });
 
   async function checkCookies(page: Page) {
     {
-      // Check top-level cookie first.
+      /** Check top-level cookie first. */
       await page.goto(urls.read_origin1);
       expect.soft(await page.locator('body').textContent()).toBe('Received cookie: top-level-non-partitioned=value; top-level=value');
     }
     {
-      // Same origin iframe.
+      /** Same origin iframe. */
       await page.goto(urls.read_origin1_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('body');
       await expect.soft(frameBody).toHaveText('Received cookie: top-level-non-partitioned=value; top-level=value', { timeout: 1000 });
     }
     {
-      // Check third-party cookie.
-      // main frame: origin1 -> iframe1: origin2 -> iframe2: origin1
+      /**
+       * Check third-party cookie.
+       * main frame: origin1 -> iframe1: origin2 -> iframe2: origin1
+       */
       await page.goto(urls.read_origin1_origin2_origin1);
       const frameBody = page.locator('iframe').contentFrame().locator('iframe').contentFrame().locator('body');
       let expectedThirdParty = 'Received cookie: ';
-      if (browserName === 'chromium')
+      if (browserName === 'chromium') {
         expectedThirdParty += 'top-level-non-partitioned=value';
-      else if (browserName === 'firefox' && isBidi)
+      } else if (browserName === 'firefox' && isBidi) {
         expectedThirdParty += 'undefined';
-      else
+      } else {
         expectedThirdParty += 'top-level-non-partitioned=value; top-level=value';
+      }
       await expect.soft(frameBody).toHaveText(expectedThirdParty, { timeout: 1000 });
     }
   }
@@ -529,7 +586,7 @@ test(`top level 'Partitioned;' cookie and same origin iframe`, async ({ page, br
 
 test('should be able to send third party cookies via an iframe', async ({ browser, httpsServer, browserName, isMac, isBidi }) => {
   test.fixme(browserName === 'webkit' && isMac);
-  test.skip(browserName === 'firefox' && isBidi, 'Firefox\'s Total Cookie Protection blocks this third-party cookie');
+  test.skip(browserName === 'firefox' && isBidi, "Firefox's Total Cookie Protection blocks this third-party cookie");
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16937' });
 
   const context = await browser.newContext({
@@ -538,18 +595,20 @@ test('should be able to send third party cookies via an iframe', async ({ browse
   try {
     const page = await context.newPage();
     await page.goto(httpsServer.EMPTY_PAGE);
-    await context.addCookies([{
-      domain: new URL(httpsServer.CROSS_PROCESS_PREFIX).hostname,
-      path: '/',
-      name: 'cookie1',
-      value: 'yes',
-      httpOnly: true,
-      secure: true,
-      sameSite: 'None'
-    }]);
+    await context.addCookies([
+      {
+        domain: new URL(httpsServer.CROSS_PROCESS_PREFIX).hostname,
+        path: '/',
+        name: 'cookie1',
+        value: 'yes',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+      },
+    ]);
     const [response] = await Promise.all([
       httpsServer.waitForRequest('/grid.html'),
-      page.setContent(`<iframe src="${httpsServer.CROSS_PROCESS_PREFIX}/grid.html"></iframe>`)
+      page.setContent(`<iframe src="${httpsServer.CROSS_PROCESS_PREFIX}/grid.html"></iframe>`),
     ]);
     expect(response.headers['cookie']).toBe('cookie1=yes');
   } finally {
@@ -557,20 +616,37 @@ test('should be able to send third party cookies via an iframe', async ({ browse
   }
 });
 
-test('should(not) block third party cookies - persistent context', async ({ httpsServer, launchPersistent, allowsThirdParty, defaultSameSiteCookieValue }) => {
+test('should(not) block third party cookies - persistent context', async ({
+  httpsServer,
+  launchPersistent,
+  allowsThirdParty,
+  defaultSameSiteCookieValue,
+}) => {
   const { page, context } = await launchPersistent();
   await testThirdPartyCookiesAreBlocked(page, context, httpsServer, allowsThirdParty, defaultSameSiteCookieValue);
 });
 
-test('should(not) block third party cookies - ephemeral context', async ({ page, context, httpsServer, allowsThirdParty, defaultSameSiteCookieValue }) => {
+test('should(not) block third party cookies - ephemeral context', async ({
+  page,
+  context,
+  httpsServer,
+  allowsThirdParty,
+  defaultSameSiteCookieValue,
+}) => {
   await testThirdPartyCookiesAreBlocked(page, context, httpsServer, allowsThirdParty, defaultSameSiteCookieValue);
 });
 
-async function testThirdPartyCookiesAreBlocked(page: Page, context: BrowserContext, server: TestServer, allowsThirdParty: boolean, defaultSameSiteCookieValue: string) {
+async function testThirdPartyCookiesAreBlocked(
+  page: Page,
+  context: BrowserContext,
+  server: TestServer,
+  allowsThirdParty: boolean,
+  defaultSameSiteCookieValue: string
+) {
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(src => {
     let fulfill;
-    const promise = new Promise(x => fulfill = x);
+    const promise = new Promise(x => (fulfill = x));
     const iframe = document.createElement('iframe');
     document.body.appendChild(iframe);
     iframe.onload = fulfill;
@@ -587,15 +663,15 @@ async function testThirdPartyCookiesAreBlocked(page: Page, context: BrowserConte
   if (allowsThirdParty) {
     expect(cookies).toEqual([
       {
-        'domain': '127.0.0.1',
-        'expires': -1,
-        'httpOnly': false,
-        'name': 'username',
-        'path': '/',
-        'sameSite': defaultSameSiteCookieValue,
-        'secure': false,
-        'value': 'John Doe'
-      }
+        domain: '127.0.0.1',
+        expires: -1,
+        httpOnly: false,
+        name: 'username',
+        path: '/',
+        sameSite: defaultSameSiteCookieValue,
+        secure: false,
+        value: 'John Doe',
+      },
     ]);
   } else {
     expect(cookies).toEqual([]);
@@ -610,17 +686,17 @@ test('should not block third party SameSite=None cookies', async ({ contextFacto
   });
   const page = await context.newPage();
 
-  httpsServer.setRoute('/empty.html', (req, res) => {
+  httpsServer.setRoute('/empty.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<iframe src="${httpsServer.CROSS_PROCESS_PREFIX}/grid.html"></iframe>`);
   });
 
-  httpsServer.setRoute('/grid.html', (req, res) => {
+  httpsServer.setRoute('/grid.html', (_req, res) => {
     res.writeHead(200, {
       'Set-Cookie': ['a=b; Path=/; Max-Age=3600; SameSite=None; Secure'],
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`Hello world
     <script>

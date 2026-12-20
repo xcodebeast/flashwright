@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import * as React from 'react';
 import './xtermWrapper.css';
@@ -24,18 +24,16 @@ import { useMeasure } from '../uiUtils';
 
 export type XtermDataSource = {
   pending: (string | Uint8Array)[];
-  clear: () => void,
+  clear: () => void;
   write: (data: string | Uint8Array) => void;
   resize: (cols: number, rows: number) => void;
 };
 
-export const XtermWrapper: React.FC<{ source: XtermDataSource }> = ({
-  source,
-}) => {
+export const XtermWrapper: React.FC<{ source: XtermDataSource }> = ({ source }) => {
   const [measure, xtermElement] = useMeasure<HTMLDivElement>();
   const [theme, setTheme] = React.useState(currentDocumentTheme());
   const [modulePromise] = React.useState<Promise<XtermModule>>(import('./xtermModule').then(m => m.default));
-  const terminal = React.useRef<{ terminal: Terminal, fitAddon: FitAddon } | null>(null);
+  const terminal = React.useRef<{ terminal: Terminal; fitAddon: FitAddon } | null>(null);
 
   React.useEffect(() => {
     addThemeListener(setTheme);
@@ -47,18 +45,21 @@ export const XtermWrapper: React.FC<{ source: XtermDataSource }> = ({
     const oldSourceClear = source.clear;
 
     (async () => {
-      // Always load the module first.
+      /** Always load the module first. */
       const { Terminal, FitAddon } = await modulePromise;
       const element = xtermElement.current;
-      if (!element)
+      if (!element) {
         return;
+      }
 
       const terminalTheme = theme === 'dark-mode' ? darkTheme : lightTheme;
-      if (terminal.current && terminal.current.terminal.options.theme === terminalTheme)
+      if (terminal.current && terminal.current.terminal.options.theme === terminalTheme) {
         return;
+      }
 
-      if (terminal.current)
+      if (terminal.current) {
         element.textContent = '';
+      }
 
       const newTerminal = new Terminal({
         convertEol: true,
@@ -70,12 +71,13 @@ export const XtermWrapper: React.FC<{ source: XtermDataSource }> = ({
 
       const fitAddon = new FitAddon();
       newTerminal.loadAddon(fitAddon);
-      for (const p of source.pending)
+      for (const p of source.pending) {
         newTerminal.write(p);
-      source.write = (data => {
+      }
+      source.write = data => {
         source.pending.push(data);
         newTerminal.write(data);
-      });
+      };
       source.clear = () => {
         source.pending = [];
         newTerminal.clear();
@@ -91,11 +93,14 @@ export const XtermWrapper: React.FC<{ source: XtermDataSource }> = ({
   }, [modulePromise, terminal, xtermElement, source, theme]);
 
   React.useEffect(() => {
-    // Fit reads data from the terminal itself, which updates lazily, probably on some timer
-    // or mutation observer. Work around it.
+    /**
+     * Fit reads data from the terminal itself, which updates lazily, probably on some timer
+     * or mutation observer. Work around it.
+     */
     setTimeout(() => {
-      if (!terminal.current)
+      if (!terminal.current) {
         return;
+      }
       terminal.current.fitAddon.fit();
       source.resize(terminal.current.terminal.cols, terminal.current.terminal.rows);
     }, 250);

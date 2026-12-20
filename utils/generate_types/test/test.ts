@@ -23,7 +23,7 @@ declare const page: playwright.Page;
 // @ts-expect-error annotate is not a Screencast.start option.
 page.screencast.start({ annotate: { position: 'top-left' } });
 
-// Examples taken from README
+/** Examples taken from README */
 (async () => {
   const browser = await playwright.chromium.launch();
   const page = await browser.newPage();
@@ -47,7 +47,7 @@ page.screencast.start({ annotate: { position: 'top-left' } });
   const page = await browser.newPage();
   await page.goto('https://example.com');
 
-  // Get the "viewport" of the page, as reported by the page.
+  /** Get the "viewport" of the page, as reported by the page. */
   const dimensions = await page.evaluate(() => {
     return {
       width: document.documentElement.clientWidth,
@@ -61,7 +61,7 @@ page.screencast.start({ annotate: { position: 'top-left' } });
   await browser.close();
 })();
 
-// The following examples are taken from the docs itself
+/** The following examples are taken from the docs itself */
 playwright.chromium.launch().then(async browser => {
   const page = await browser.newPage();
   page.on('console', message => {
@@ -104,7 +104,7 @@ playwright.chromium.launch().then(async browser => {
         .digest('hex')
   );
   await page.evaluate(async () => {
-    // use window.md5 to compute hashes
+    /** use window.md5 to compute hashes */
     const myString = 'PUPPETEER';
     const myHash = await (window as any).md5(myString);
     console.log(`md5 of ${myString} is ${myHash}`);
@@ -121,7 +121,7 @@ playwright.chromium.launch().then(async browser => {
     });
   });
   await page.evaluate(async () => {
-    // use window.readfile to read contents of a file
+    /** use window.readfile to read contents of a file */
     const content = await (window as any).readfile('/etc/hosts');
     console.log(content);
   });
@@ -157,8 +157,10 @@ playwright.chromium.launch().then(async browser => {
   await page.addLocatorHandler(page.locator(''), async () => 42);
   await page.addLocatorHandler(page.locator(''), () => Promise.resolve(42));
 
-  await page.keyboard.type('Hello'); // Types instantly
-  await page.keyboard.type('World', { delay: 100 }); // Types slower, like a user
+  /** Types instantly */
+  await page.keyboard.type('Hello');
+  /** Types slower, like a user */
+  await page.keyboard.type('World', { delay: 100 });
 
   const watchDog = page.waitForFunction('window.innerWidth < 100');
   page.setViewportSize({ width: 50, height: 50 });
@@ -180,7 +182,7 @@ playwright.chromium.launch().then(async browser => {
   page.keyboard.press('ArrowLeft');
 
   page.keyboard.down('Shift');
-  // tslint:disable-next-line prefer-for-of
+  /** tslint:disable-next-line prefer-for-of */
   for (let i = 0; i < ' World'.length; i++)
     page.keyboard.press('ArrowLeft');
 
@@ -207,7 +209,7 @@ playwright.chromium.launch().then(async browser => {
   }])
 });
 
-// Example with launch options
+/** Example with launch options */
 (async () => {
   const browser = await playwright.chromium.launch({
     chromiumSandbox: false,
@@ -222,7 +224,7 @@ playwright.chromium.launch().then(async browser => {
   await browser.close();
 })();
 
-// Test v0.12 features
+/** Test v0.12 features */
 (async () => {
   const launchOptions: playwright.LaunchOptions = {
     env: {
@@ -301,31 +303,31 @@ playwright.chromium.launch().then(async browser => {
   });
   console.log(navResponse!.ok, navResponse!.status, navResponse!.url, navResponse!.headers);
 
-  // evaluate example
+  /** evaluate example */
   const bodyHandle = (await page.$('body'))!;
   const html = await page.evaluate((body: HTMLBodyElement) => body.innerHTML, bodyHandle);
   await bodyHandle.dispose();
 
-  // getProperties example
+  /** getProperties example */
   const handle = await page.evaluateHandle(() => ({ window, document }));
   const properties = await handle.getProperties();
   const windowHandle = properties.get('window');
   const documentHandle = properties.get('document');
   await handle.dispose();
 
-  // evaluateHandle example
+  /** evaluateHandle example */
   const aHandle = await page.evaluateHandle(() => document.body);
   const resultHandle = await page.evaluateHandle((body: Element) => body.innerHTML, aHandle);
   console.log(await resultHandle.jsonValue());
   await resultHandle.dispose();
 
-  // evaluateHandle with two different return types (JSHandle)
+  /** evaluateHandle with two different return types (JSHandle) */
   {
     const handle = await page.evaluateHandle(() => '' as string | number);
     const result = await handle.evaluate(value => value);
     const assertion: AssertType<string | number, typeof result> = true;
   }
-  // evaluateHandle with two different return types (ElementHandle)
+  /** evaluateHandle with two different return types (ElementHandle) */
   {
     const handle = await page.evaluateHandle(() => '' as any as HTMLInputElement | HTMLTextAreaElement);
     await handle.evaluate(element => element.value);
@@ -336,7 +338,7 @@ playwright.chromium.launch().then(async browser => {
   await browser.close();
 })();
 
-// test $eval and $$eval
+/** test $eval and $$eval */
 (async () => {
   const browser = await playwright.firefox.launch();
   const page = await browser.newPage();
@@ -405,7 +407,7 @@ playwright.chromium.launch().then(async browser => {
   await browser.close();
 })();
 
-// test locator.evaluate
+/** test locator.evaluate */
 (async () => {
   const browser = await playwright.firefox.launch();
   const page = await browser.newPage();
@@ -432,8 +434,10 @@ playwright.chromium.launch().then(async browser => {
   {
     await locator.evaluateAll((sel: HTMLSelectElement[]) => {})
   }
-  // Handles in callback results are unboxed, but the callback keeps its authored
-  // sync/async signature, even though the runtime always exposes it as async on the page side.
+  /**
+   * Handles in callback results are unboxed, but the callback keeps its authored
+   * sync/async signature, even though the runtime always exposes it as async on the page side.
+   */
   {
     await locator.evaluate((e, cb) => {
       const value = cb(2);
@@ -463,7 +467,7 @@ playwright.chromium.launch().then(async browser => {
     }, { cb: func });
   }
   {
-    // Promises nested in the argument are not awaited, only callback results are.
+    /** Promises nested in the argument are not awaited, only callback results are. */
     const result = await page.evaluate(arg => {
       const assertion: AssertType<Promise<number>, typeof arg.a> = true;
       return arg;
@@ -473,7 +477,7 @@ playwright.chromium.launch().then(async browser => {
   await browser.close();
 })();
 
-// branded primitives in evaluate arguments — https://github.com/microsoft/playwright/issues/42000
+/** branded primitives in evaluate arguments — https://github.com/microsoft/playwright/issues/42000 */
 declare const __brand: unique symbol;
 type Branded<T, B> = T & { [__brand]: B };
 type IsoDate = Branded<string, 'IsoDate'>;
@@ -513,7 +517,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// waitForEvent
+/** waitForEvent */
 (async () => {
   const browser = await playwright.webkit.launch();
   const page = await browser.newPage();
@@ -542,7 +546,7 @@ declare function takesIsoDate(date: IsoDate): void;
   }
 })();
 
-// typed handles
+/** typed handles */
 (async () => {
   const browser = await playwright.webkit.launch();
   const page = await browser.newPage();
@@ -757,7 +761,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// protocol
+/** protocol */
 (async () => {
   const browser = await playwright.chromium.launch();
   const context = await browser.newContext();
@@ -780,7 +784,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// $eval
+/** $eval */
 
 (async () => {
   const browser = await playwright.webkit.launch();
@@ -843,7 +847,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// query selectors
+/** query selectors */
 
 (async () => {
   const browser = await playwright.chromium.launch();
@@ -932,7 +936,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// top level
+/** top level */
 (async () => {
   playwright.chromium.connect;
   playwright.errors.TimeoutError;
@@ -957,24 +961,24 @@ declare function takesIsoDate(date: IsoDate): void;
     const assertion: AssertType<string[], typeof agents> = true;
   }
 
-  // Must be a function that evaluates to a selector engine instance.
+  /** Must be a function that evaluates to a selector engine instance. */
   const createTagNameEngine = () => ({
-    // Returns the first element matching given selector in the root's subtree.
+    /** Returns the first element matching given selector in the root's subtree. */
     query(root: Element, selector: string) {
       return root.querySelector(selector);
     },
 
-    // Returns all elements matching given selector in the root's subtree.
+    /** Returns all elements matching given selector in the root's subtree. */
     queryAll(root: Element, selector: string) {
       return Array.from(root.querySelectorAll(selector));
     }
   });
 
-  // Register the engine. Selectors will be prefixed with "tag=".
+  /** Register the engine. Selectors will be prefixed with "tag=". */
   await playwright.selectors.register('tag', createTagNameEngine);
 })();
 
-// Event listeners
+/** Event listeners */
 (async function() {
   {
     const eventEmitter = {} as (playwright.Page | EventEmitter);
@@ -1001,7 +1005,7 @@ declare function takesIsoDate(date: IsoDate): void;
   }
 });
 
-// waitForResponse callback predicate
+/** waitForResponse callback predicate */
 (async () => {
   const browser = await playwright.chromium.launch();
   const page = await browser.newPage();
@@ -1009,12 +1013,13 @@ declare function takesIsoDate(date: IsoDate): void;
     page.waitForResponse(response => response.url().includes('example.com')),
     page.goto('https://example.com')
   ]);
-  console.log((await response!.json()).foobar); // JSON return value should be any
+  /** JSON return value should be any */
+  console.log((await response!.json()).foobar);
 
   await browser.close();
 })();
 
-// for backwards compat, BrowserType is templated
+/** for backwards compat, BrowserType is templated */
 
 (async () => {
   const browserType = {} as playwright.BrowserType<playwright.Browser & {foo: 'string'}>;
@@ -1022,7 +1027,7 @@ declare function takesIsoDate(date: IsoDate): void;
   await browser.close();
 })();
 
-// APIRequestContext / APIResponse generics
+/** APIRequestContext / APIResponse generics */
 (async () => {
   const request = {} as playwright.APIRequestContext;
   interface User { id: string; name: string }
@@ -1039,7 +1044,7 @@ declare function takesIsoDate(date: IsoDate): void;
   console.log(body, name, created);
 })();
 
-// exported types
+/** exported types */
 import {
   LaunchOptions,
   ConnectOptions,

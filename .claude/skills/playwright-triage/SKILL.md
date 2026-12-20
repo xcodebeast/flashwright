@@ -89,7 +89,7 @@ with the issue link. Crucially:
 - Drive the page with `page.setContent(...)` or `page.goto(server.PREFIX + '/...')`.
 - Keep only what's needed to trigger the bug, and end on the assertion that fails.
 
-Drop it into the repo (`tests/page/`) and run it with `npm run ctest`.
+Drop it into the repo (`tests/page/`) and run it with `bun run ctest`.
 
 Mirror real self-contained tests, e.g.:
 - [`tests/page/page-network-request.spec.ts`](../../../tests/page/page-network-request.spec.ts) — `should return event source`: `server.setRoute` SSE endpoint, no lifecycle hooks

@@ -24,17 +24,21 @@ import type { Page } from './page';
 import type { Worker } from './worker';
 
 export class ConsoleMessage implements api.ConsoleMessage {
-
   private _page: Page | null;
   private _worker: Worker | null;
   private _event: channels.BrowserContextConsoleEvent | channels.WorkerConsoleEvent | channels.ElectronApplicationConsoleEvent;
 
-  constructor(event: channels.BrowserContextConsoleEvent | channels.WorkerConsoleEvent | channels.ElectronApplicationConsoleEvent, page: Page | null, worker: Worker | null) {
+  constructor(
+    event: channels.BrowserContextConsoleEvent | channels.WorkerConsoleEvent | channels.ElectronApplicationConsoleEvent,
+    page: Page | null,
+    worker: Worker | null
+  ) {
     this._page = page;
     this._worker = worker;
     this._event = event;
-    if (inspect.custom)
+    if (inspect.custom) {
       (this as any)[inspect.custom] = () => this._inspect();
+    }
   }
 
   worker() {

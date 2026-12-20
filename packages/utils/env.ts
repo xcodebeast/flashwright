@@ -17,34 +17,40 @@
 export function getFromENV(name: string): string | undefined {
   let value = process.env[name];
   value = value === undefined ? process.env[`npm_config_${name.toLowerCase()}`] : value;
-  value = value === undefined ?  process.env[`npm_package_config_${name.toLowerCase()}`] : value;
+  value = value === undefined ? process.env[`npm_package_config_${name.toLowerCase()}`] : value;
   return value;
 }
 
 export function getAsBooleanFromENV(name: string, defaultValue?: boolean | undefined): boolean {
   const value = getFromENV(name);
-  if (value === 'false' || value === '0')
+  if (value === 'false' || value === '0') {
     return false;
-  if (value)
+  }
+  if (value) {
     return true;
+  }
   return !!defaultValue;
 }
 
 export function getPackageManager() {
   const env = process.env.npm_config_user_agent || '';
-  if (env.includes('yarn'))
+  if (env.includes('yarn')) {
     return 'yarn';
-  if (env.includes('pnpm'))
+  }
+  if (env.includes('pnpm')) {
     return 'pnpm';
+  }
   return 'npm';
 }
 
 export function getPackageManagerExecCommand() {
   const packageManager = getPackageManager();
-  if (packageManager === 'yarn')
+  if (packageManager === 'yarn') {
     return 'yarn';
-  if (packageManager === 'pnpm')
+  }
+  if (packageManager === 'pnpm') {
     return 'pnpm exec';
+  }
   return 'npx';
 }
 
@@ -52,22 +58,35 @@ export function isLikelyNpxGlobal() {
   return process.argv.length >= 2 && process.argv[1].includes('_npx');
 }
 
-// Indicate that this and child processes are running under Playwright Test.
+/** Indicate that this and child processes are running under Playwright Test. */
 export function setPlaywrightTestProcessEnv() {
-  return process.env['PLAYWRIGHT_TEST'] = '1';
+  return (process.env['PLAYWRIGHT_TEST'] = '1');
 }
 
 export function guessClientName(): string {
-  if (process.env.CLAUDECODE)
+  if (process.env.CLAUDECODE) {
     return 'Claude Code';
-  if (process.env.COPILOT_CLI)
+  }
+  if (process.env.COPILOT_CLI) {
     return 'GitHub Copilot';
+  }
   return 'playwright-cli';
 }
 
-// Flashwright: variables that coding agents set in the commands they run. AI_AGENT is the
-// cross-tool convention; the rest are set by one tool each.
-export const codingAgentEnvVars = ['AI_AGENT', 'CLAUDECODE', 'CODEX_CI', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'COPILOT_CLI', 'CURSOR_AGENT', 'GEMINI_CLI'];
+/**
+ * Flashwright: variables that coding agents set in the commands they run. AI_AGENT is the
+ * cross-tool convention; the rest are set by one tool each.
+ */
+export const codingAgentEnvVars = [
+  'AI_AGENT',
+  'CLAUDECODE',
+  'CODEX_CI',
+  'CODEX_THREAD_ID',
+  'CODEX_SANDBOX',
+  'COPILOT_CLI',
+  'CURSOR_AGENT',
+  'GEMINI_CLI',
+];
 
 export function isCodingAgent(): boolean {
   return codingAgentEnvVars.some(name => {

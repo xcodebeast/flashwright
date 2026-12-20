@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import { clsx } from '../uiUtils';
 import './toolbar.css';
@@ -34,5 +34,18 @@ export const Toolbar: React.FC<React.PropsWithChildren<ToolbarProps>> = ({
   sidebarBackground,
   onClick,
 }) => {
-  return <div className={clsx('toolbar', noShadow && 'no-shadow', noMinHeight && 'no-min-height', className, sidebarBackground && 'toolbar-sidebar-background')} onClick={onClick}>{children}</div>;
+  return (
+    <div
+      className={clsx(
+        'toolbar',
+        noShadow && 'no-shadow',
+        noMinHeight && 'no-min-height',
+        className,
+        sidebarBackground && 'toolbar-sidebar-background'
+      )}
+      onClick={onClick}
+    >
+      {children}
+    </div>
+  );
 };

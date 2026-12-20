@@ -20,7 +20,7 @@ import { roundBox, waitForTestLog } from '../../config/utils';
 import type { BoundingBox } from '../../config/utils';
 import { pauseHelper } from './pause-helper';
 
-it('should resume when closing inspector', async ({ page, recorderPageGetter, closeRecorder, mode }) => {
+it('should resume when closing inspector', async ({ page, recorderPageGetter, closeRecorder, mode: _mode }) => {
   const scriptPromise = (async () => {
     // @ts-ignore
     await page.pause({ __testHookKeepTestTimeout: true });
@@ -61,13 +61,14 @@ world`);
 
 it.describe('pause', () => {
   it.afterEach(async ({ recorderPageGetter }, testInfo) => {
-    if (testInfo.status === 'skipped')
+    if (testInfo.status === 'skipped') {
       return;
+    }
     try {
       const recorderPage = await recorderPageGetter();
       recorderPage.click('[title="Resume (F8)"]').catch(() => {});
-    } catch (e) {
-      // Some tests close context.
+    } catch {
+      /** Some tests close context. */
     }
   });
 
@@ -126,7 +127,7 @@ it.describe('pause', () => {
 
     await recorderPage.click('[title="Step over (F10)"]');
     await expect(recorderPage.getByRole('combobox', { name: 'Source chooser' })).toHaveValue(/pause-helper\.ts/);
-    await expect(recorderPage.locator('.source-line-paused')).toContainText('page.setContent(\'<div>here we go</div>\')');
+    await expect(recorderPage.locator('.source-line-paused')).toContainText("page.setContent('<div>here we go</div>')");
 
     await recorderPage.click('[title="Resume (F8)"]');
     await scriptPromise;
@@ -134,10 +135,12 @@ it.describe('pause', () => {
 
   it('should pause on next pause', async ({ page, recorderPageGetter }) => {
     const scriptPromise = (async () => {
+      /** 1 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 1
+      await page.pause({ __testHookKeepTestTimeout: true });
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     const source = await recorderPage.textContent('.source-line-paused');
@@ -219,19 +222,22 @@ it.describe('pause', () => {
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Step over (F10)"]');
 
-    const { box1, box2 } = await (page as any)._wrapApiCall(async () => {
-      const iframe = page.frames()[1];
-      const button = await iframe.waitForSelector('button');
-      const box1 = await button.boundingBox();
+    const { box1, box2 } = await (page as any)._wrapApiCall(
+      async () => {
+        const iframe = page.frames()[1];
+        const button = await iframe.waitForSelector('button');
+        const box1 = await button.boundingBox();
 
-      const actionPoint = await page.waitForSelector('x-pw-action-point');
-      const box2 = await actionPoint.boundingBox();
+        const actionPoint = await page.waitForSelector('x-pw-action-point');
+        const box2 = await actionPoint.boundingBox();
 
-      const iframeActionPoint = await iframe.$('x-pw-action-point');
-      expect(await iframeActionPoint?.isVisible()).toBeFalsy();
+        const iframeActionPoint = await iframe.$('x-pw-action-point');
+        expect(await iframeActionPoint?.isVisible()).toBeFalsy();
 
-      return { box1, box2 };
-    }, { internal: true });
+        return { box1, box2 };
+      },
+      { internal: true }
+    );
 
     await recorderPage.click('[title="Resume (F8)"]');
 
@@ -252,8 +258,9 @@ it.describe('pause', () => {
       // @ts-ignore
       await page.pause({ __testHookKeepTestTimeout: true });
       await page.click('button');
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Resume (F8)"]');
@@ -268,17 +275,14 @@ it.describe('pause', () => {
       // @ts-ignore
       await page.pause({ __testHookKeepTestTimeout: true });
       await page.click('button');
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Resume (F8)"]');
     await recorderPage.waitForSelector('.source-line-paused:has-text("page.pause({ __testHookKeepTestTimeout: true });  // 2")');
-    expect(await sanitizeLog(recorderPage)).toEqual([
-      'Pause- XXms',
-      'Click locator(\'button\')- XXms',
-      'Pause',
-    ]);
+    expect(await sanitizeLog(recorderPage)).toEqual(['Pause- XXms', "Click locator('button')- XXms", 'Pause']);
     await recorderPage.click('[title="Resume (F8)"]');
     await scriptPromise;
   });
@@ -293,18 +297,14 @@ it.describe('pause', () => {
       page.setDefaultTimeout(0);
       page.context().setDefaultNavigationTimeout(0);
       await page.context().tracing.stop();
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Resume (F8)"]');
     await recorderPage.waitForSelector('.source-line-paused:has-text("page.pause({ __testHookKeepTestTimeout: true });  // 2")');
-    expect(await sanitizeLog(recorderPage)).toEqual([
-      'Pause- XXms',
-      'Start tracing- XXms',
-      'Stop tracing- XXms',
-      'Pause',
-    ]);
+    expect(await sanitizeLog(recorderPage)).toEqual(['Pause- XXms', 'Start tracing- XXms', 'Stop tracing- XXms', 'Pause']);
     await recorderPage.click('[title="Resume (F8)"]');
     await scriptPromise;
   });
@@ -316,8 +316,9 @@ it.describe('pause', () => {
       await page.pause({ __testHookKeepTestTimeout: true });
       await expect(page.locator('button')).toHaveText('Submit');
       await expect(page.locator('button')).not.toHaveText('Submit2');
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Resume (F8)"]');
@@ -337,10 +338,7 @@ it.describe('pause', () => {
     const scriptPromise = (async () => {
       // @ts-ignore
       await page.pause({ __testHookKeepTestTimeout: true });
-      await Promise.all([
-        page.waitForEvent('console', msg => msg.type() === 'log' && msg.text() === '1'),
-        page.click('button'),
-      ]);
+      await Promise.all([page.waitForEvent('console', msg => msg.type() === 'log' && msg.text() === '1'), page.click('button')]);
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Step over (F10)"]');
@@ -355,12 +353,10 @@ it.describe('pause', () => {
     const scriptPromise = (async () => {
       // @ts-ignore
       await page.pause({ __testHookKeepTestTimeout: true });
-      await Promise.all([
-        page.waitForEvent('console'),
-        page.getByRole('button', { name: 'Submit' }).click(),
-      ]);
+      await Promise.all([page.waitForEvent('console'), page.getByRole('button', { name: 'Submit' }).click()]);
+      /** 2 */
       // @ts-ignore
-      await page.pause({ __testHookKeepTestTimeout: true });  // 2
+      await page.pause({ __testHookKeepTestTimeout: true });
     })();
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Resume (F8)"]');
@@ -368,7 +364,7 @@ it.describe('pause', () => {
     expect(await sanitizeLog(recorderPage)).toEqual([
       'Pause- XXms',
       'Wait for event "console"- XXms',
-      'Click getByRole(\'button\', { name: \'Submit\' })- XXms',
+      "Click getByRole('button', { name: 'Submit' })- XXms",
       'Pause',
     ]);
     await recorderPage.click('[title="Resume (F8)"]');
@@ -387,8 +383,8 @@ it.describe('pause', () => {
     await recorderPage.waitForSelector('.source-line-error-underline');
     expect(await sanitizeLog(recorderPage)).toEqual([
       'Pause- XXms',
-      'Is checked getByRole(\'button\')- XXms',
-      'waiting for getByRole(\'button\')',
+      "Is checked getByRole('button')- XXms",
+      "waiting for getByRole('button')",
       'error: Error: Not a checkbox or radio button',
     ]);
     const error = await scriptPromise;
@@ -409,7 +405,7 @@ it.describe('pause', () => {
       'Pause- XXms',
       'Expect "toHaveText" getByRole(\'button\')- XXms',
       'Expect "toHaveText" getByRole(\'button\') with timeout 1ms',
-      'waiting for getByRole(\'button\')',
+      "waiting for getByRole('button')",
       'error: Expect failed',
     ]);
     const error = await scriptPromise;
@@ -464,8 +460,8 @@ it.describe('pause', () => {
     const recorderPage = await recorderPageGetter();
     await recorderPage.click('[title="Step over (F10)"]');
     await recorderPage.waitForSelector('.source-line-paused:has-text("page.context().close();")');
-    // Next line can throw because closing context also closes the inspector page.
-    await recorderPage.click('[title="Resume (F8)"]').catch(e => {});
+    /** Next line can throw because closing context also closes the inspector page. */
+    await recorderPage.click('[title="Resume (F8)"]').catch(_e => {});
     await scriptPromise;
   });
 
@@ -482,7 +478,7 @@ it.describe('pause', () => {
     await recorderPage.locator('.tabbed-pane .CodeMirror').click();
     await recorderPage.keyboard.press('ControlOrMeta+A');
     await recorderPage.keyboard.press('Backspace');
-    await recorderPage.keyboard.type('getByText(\'Submit\')');
+    await recorderPage.keyboard.type("getByText('Submit')");
     const box1 = await box1Promise;
 
     const button = await page.$('text=Submit');
@@ -518,8 +514,9 @@ it.describe('pause', () => {
     await page.setContent('<div>Hello</div>');
     await page.evaluate(() => {
       (window as any).log = [];
-      for (const event of ['keydown', 'keyup', 'keypress'])
+      for (const event of ['keydown', 'keyup', 'keypress']) {
         window.addEventListener(event, e => (window as any).log.push(e.type));
+      }
     });
     const scriptPromise = (async () => {
       // @ts-ignore
@@ -540,19 +537,7 @@ it.describe('pause', () => {
     await scriptPromise;
 
     const log = await page.evaluate(() => (window as any).log);
-    expect(log).toEqual([
-      'keydown',
-      'keypress',
-      'keyup',
-      'keydown',
-      'keypress',
-      'keyup',
-      'keydown',
-      'keydown',
-      'keypress',
-      'keyup',
-      'keyup',
-    ]);
+    expect(log).toEqual(['keydown', 'keypress', 'keyup', 'keydown', 'keypress', 'keyup', 'keydown', 'keydown', 'keypress', 'keyup', 'keyup']);
   });
 
   it('should highlight locators with custom testId', async ({ page, playwright, recorderPageGetter }) => {
@@ -567,10 +552,13 @@ it.describe('pause', () => {
 
     const box1Promise = waitForTestLog<BoundingBox>(page, 'Highlight box for test: ');
     await recorderPage.click('[title="Step over (F10)"]');
-    // Use an internal call to avoid pausing on it instead of the stepped-over click.
-    const box2 = await (page as any)._wrapApiCall(async () => {
-      return roundBox((await page.locator('#target').boundingBox())!);
-    }, { internal: true });
+    /** Use an internal call to avoid pausing on it instead of the stepped-over click. */
+    const box2 = await (page as any)._wrapApiCall(
+      async () => {
+        return roundBox((await page.locator('#target').boundingBox())!);
+      },
+      { internal: true }
+    );
     const box1 = roundBox(await box1Promise);
     expect(box1).toEqual(box2);
 
@@ -605,9 +593,13 @@ async function sanitizeLog(recorderPage: Page): Promise<string[]> {
   for (const entry of await recorderPage.$$('.call-log-call')) {
     const header = (await (await entry.$('.call-log-call-header'))!.textContent())!.replace(/— [\d.]+(ms|s)/, '- XXms');
     results.push(header.replace(/page\.waitForEvent\(console\).*/, 'page.waitForEvent(console)'));
-    results.push(...await entry.$$eval('.call-log-message', ee => ee.map(e => {
-      return (e.classList.contains('error') ? 'error: ' : '') + e.textContent;
-    })));
+    results.push(
+      ...(await entry.$$eval('.call-log-message', ee =>
+        ee.map(e => {
+          return (e.classList.contains('error') ? 'error: ' : '') + e.textContent;
+        })
+      ))
+    );
   }
   return results;
 }

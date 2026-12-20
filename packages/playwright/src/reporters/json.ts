@@ -25,7 +25,23 @@ import { config } from '../common';
 
 import type { ReporterV2 } from './reporterV2';
 import type { JsonReporterOptions } from '../../types/test';
-import type { FullConfig, FullResult, JSONReport, JSONReportError, JSONReportSpec, JSONReportSuite, JSONReportTest, JSONReportTestResult, JSONReportTestStep, Location, Suite, TestCase, TestError, TestResult, TestStep } from '../../types/testReporter';
+import type {
+  FullConfig,
+  FullResult,
+  JSONReport,
+  JSONReportError,
+  JSONReportSpec,
+  JSONReportSuite,
+  JSONReportTest,
+  JSONReportTestResult,
+  JSONReportTestStep,
+  Location,
+  Suite,
+  TestCase,
+  TestError,
+  TestResult,
+  TestStep,
+} from '../../types/testReporter';
 
 class JSONReporter implements ReporterV2 {
   config!: FullConfig;
@@ -79,7 +95,7 @@ class JSONReporter implements ReporterV2 {
             testMatch: serializePatterns(project.testMatch),
             timeout: project.timeout,
           };
-        })
+        }),
       },
       suites: this._mergeSuites(this.suite.suites),
       errors: this._errors,
@@ -92,8 +108,9 @@ class JSONReporter implements ReporterV2 {
         flaky: 0,
       },
     };
-    for (const test of this.suite.allTests())
+    for (const test of this.suite.allTests()) {
       ++report.stats[test.outcome()];
+    }
     return report;
   }
 
@@ -105,8 +122,9 @@ class JSONReporter implements ReporterV2 {
       for (const fileSuite of projectSuite.suites) {
         const file = fileSuite.location!.file;
         const serialized = this._serializeSuite(projectId, projectName, fileSuite);
-        if (serialized)
+        if (serialized) {
           fileSuites.set(file, serialized);
+        }
       }
     }
 
@@ -119,16 +137,18 @@ class JSONReporter implements ReporterV2 {
         line: 0,
         specs: [],
       };
-      for (const suite of suites)
+      for (const suite of suites) {
         this._mergeTestsFromSuite(result, suite);
+      }
       results.push(result);
     }
     return results;
   }
 
   private _relativeLocation(location: Location | undefined): Location {
-    if (!location)
+    if (!location) {
       return { file: '', line: 0, column: 0 };
+    }
     return {
       file: toPosixPath(path.relative(this.config.rootDir, location.file)),
       line: location.line,
@@ -146,24 +166,27 @@ class JSONReporter implements ReporterV2 {
       if (toSuite) {
         this._mergeTestsFromSuite(toSuite, fromSuite);
       } else {
-        if (!to.suites)
+        if (!to.suites) {
           to.suites = [];
+        }
         to.suites.push(fromSuite);
       }
     }
 
     for (const spec of from.specs || []) {
       const toSpec = to.specs.find(s => s.title === spec.title && this._locationMatches(s, spec));
-      if (toSpec)
+      if (toSpec) {
         toSpec.tests.push(...spec.tests);
-      else
+      } else {
         to.specs.push(spec);
+      }
     }
   }
 
   private _serializeSuite(projectId: string, projectName: string, suite: Suite): null | JSONReportSuite {
-    if (!suite.allTests().length)
+    if (!suite.allTests().length) {
       return null;
+    }
     const suites = suite.suites.map(suite => this._serializeSuite(projectId, projectName, suite)).filter(s => s) as JSONReportSuite[];
     return {
       title: suite.title,
@@ -177,7 +200,8 @@ class JSONReporter implements ReporterV2 {
     return {
       title: test.title,
       ok: test.ok(),
-      tags: test.tags.map(tag => tag.substring(1)),  // Strip '@'.
+      /** Strip '@'. */
+      tags: test.tags.map(tag => tag.substring(1)),
       tests: [this._serializeTest(projectId, projectName, test)],
       id: test.id,
       ...this._relativeLocation(test.location),
@@ -196,7 +220,7 @@ class JSONReporter implements ReporterV2 {
     };
   }
 
-  private _serializeTestResult(result: TestResult, test: TestCase): JSONReportTestResult {
+  private _serializeTestResult(result: TestResult, _test: TestCase): JSONReportTestResult {
     const steps = result.steps.filter(s => s.category === 'test.step');
     const jsonResult: JSONReportTestResult = {
       workerIndex: result.workerIndex,
@@ -215,11 +239,12 @@ class JSONReporter implements ReporterV2 {
         name: a.name,
         contentType: a.contentType,
         path: a.path,
-        body: a.body?.toString('base64')
+        body: a.body?.toString('base64'),
       })),
     };
-    if (result.error?.stack)
+    if (result.error?.stack) {
       jsonResult.errorLocation = prepareErrorStack(result.error.stack).location;
+    }
     return jsonResult;
   }
 
@@ -251,18 +276,20 @@ async function outputReport(report: JSONReport, resolvedOutputFile: string | und
 }
 
 function stdioEntry(s: string | Buffer): any {
-  if (typeof s === 'string')
+  if (typeof s === 'string') {
     return { text: s };
+  }
   return { buffer: s.toString('base64') };
 }
 
 function removePrivateFields(config: FullConfig): FullConfig {
-  return Object.fromEntries(Object.entries(config).filter(([name, value]) => !name.startsWith('_'))) as FullConfig;
+  return Object.fromEntries(Object.entries(config).filter(([name, _value]) => !name.startsWith('_'))) as FullConfig;
 }
 
 export function serializePatterns(patterns: string | RegExp | (string | RegExp)[]): string[] {
-  if (!Array.isArray(patterns))
+  if (!Array.isArray(patterns)) {
     patterns = [patterns];
+  }
   return patterns.map(s => s.toString());
 }
 

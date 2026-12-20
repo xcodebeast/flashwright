@@ -162,37 +162,23 @@ test('should pretty-print JSON request body', async ({ runUITest, server }) => {
   await page.getByText('post-data-1').click();
   await page.getByRole('tabpanel', { name: 'Network' }).getByRole('tab', { name: 'Payload' }).click();
   const payloadPanel = page.getByRole('tabpanel', { name: 'Payload' });
-  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{',
-    '  "data": {',
-    '    "key": "value",',
-    '    "array": [',
-    '      "value-1",',
-    '      "value-2"',
-    '    ]',
-    '  }',
-    '}',
-  ], { useInnerText: true });
+  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['{', '  "data": {', '    "key": "value",', '    "array": [', '      "value-1",', '      "value-2"', '    ]', '  }', '}'],
+    { useInnerText: true }
+  );
 
   await page.getByText('post-data-2').click();
 
-  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{',
-    '  "data": {',
-    '    "key": "value",',
-    '    "array": [',
-    '      "value-1",',
-    '      "value-2"',
-    '    ]',
-    '  }',
-    '}',
-  ], { useInnerText: true });
+  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['{', '  "data": {', '    "key": "value",', '    "array": [', '      "value-1",', '      "value-2"', '    ]', '  }', '}'],
+    { useInnerText: true }
+  );
 
-  // Toggle off pretty print to see original request body
+  /** Toggle off pretty print to see original request body */
   await payloadPanel.getByRole('button', { name: 'Pretty print', exact: true }).click();
-  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{"data":{"key":"value","array":["value-1","value-2"]}}'
-  ], { useInnerText: true });
+  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(['{"data":{"key":"value","array":["value-1","value-2"]}}'], {
+    useInnerText: true,
+  });
 });
 
 test('should pretty-print XML request body', async ({ runUITest, server }) => {
@@ -213,18 +199,17 @@ test('should pretty-print XML request body', async ({ runUITest, server }) => {
   await page.getByText('post-xml-data').click();
   await page.getByRole('tabpanel', { name: 'Network' }).getByRole('tab', { name: 'Payload' }).click();
   const payloadPanel = page.getByRole('tabpanel', { name: 'Payload' });
-  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '<?xml version="1.0"?>',
-    '<note to="Alice" from="Bob">',
-    '    <body>Hello &amp; welcome!</body>',
-    '</note>'
-  ], { useInnerText: true });
+  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['<?xml version="1.0"?>', '<note to="Alice" from="Bob">', '    <body>Hello &amp; welcome!</body>', '</note>'],
+    { useInnerText: true }
+  );
 
-  // Toggle off pretty print to see original request body
+  /** Toggle off pretty print to see original request body */
   await payloadPanel.getByRole('button', { name: 'Pretty print', exact: true }).click();
-  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '<?xml version="1.0"?><note to="Alice" from="Bob"><body>Hello &amp; welcome!</body></note>'
-  ], { useInnerText: true });
+  await expect(payloadPanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['<?xml version="1.0"?><note to="Alice" from="Bob"><body>Hello &amp; welcome!</body></note>'],
+    { useInnerText: true }
+  );
 });
 
 test('should pretty-print response bodies and show formatting errors', async ({ runUITest, server }) => {
@@ -250,41 +235,34 @@ test('should pretty-print response bodies and show formatting errors', async ({ 
   const networkList = page.getByRole('listbox', { name: 'Network requests' }).getByRole('option');
   const responsePanel = page.getByRole('tabpanel', { name: 'Response' });
 
-  // Pretty printed by default
+  /** Pretty printed by default */
   await networkList.filter({ hasText: 'response-json-good' }).click();
   await page.getByRole('tabpanel', { name: 'Network' }).getByRole('tab', { name: 'Response' }).click();
-  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{',
-    '  "ok": true,',
-    '  "items": [',
-    '    1,',
-    '    2',
-    '  ]',
-    '}',
-  ], { useInnerText: true });
+  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['{', '  "ok": true,', '  "items": [', '    1,', '    2', '  ]', '}'],
+    { useInnerText: true }
+  );
 
-  // Toggle off to see original body
+  /** Toggle off to see original body */
   const prettyPrint = responsePanel.getByRole('button', { name: 'Pretty print', exact: true });
   const prettyPrintError = responsePanel.getByTitle('Formatting failed');
   await prettyPrint.click();
-  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{"ok":true,"items":[1,2]}',
-  ], { useInnerText: true });
+  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(['{"ok":true,"items":[1,2]}'], { useInnerText: true });
   await expect(prettyPrintError).toBeHidden();
 
-  // Re-enable pretty print so errors are surfaced
+  /** Re-enable pretty print so errors are surfaced */
   await prettyPrint.click();
 
-  // Malformed JSON shows badge and preserves original text
+  /** Malformed JSON shows badge and preserves original text */
   await networkList.filter({ hasText: 'response-json-bad' }).click();
-  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{"ok":true,,}',
-  ], { useInnerText: true });
+  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(['{"ok":true,,}'], { useInnerText: true });
   await expect(prettyPrintError).toBeVisible();
 });
 
 test('should pretty-print JSON without losing number precision', async ({ runUITest, server }) => {
-  server.setRoute('/response-bigint', (_, res) => res.setHeader('Content-Type', 'application/json').end('{"id":12345678901234567890,"amount":9007199254740993,"ratio":1.0,"scaled":1e3}'));
+  server.setRoute('/response-bigint', (_, res) =>
+    res.setHeader('Content-Type', 'application/json').end('{"id":12345678901234567890,"amount":9007199254740993,"ratio":1.0,"scaled":1e3}')
+  );
 
   const { page } = await runUITest({
     'network-tab.test.ts': `
@@ -303,21 +281,18 @@ test('should pretty-print JSON without losing number precision', async ({ runUIT
   await page.getByRole('tabpanel', { name: 'Network' }).getByRole('tab', { name: 'Response' }).click();
 
   const responsePanel = page.getByRole('tabpanel', { name: 'Response' });
-  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{',
-    '  "id": 12345678901234567890,',
-    '  "amount": 9007199254740993,',
-    '  "ratio": 1.0,',
-    '  "scaled": 1e3',
-    '}',
-  ], { useInnerText: true });
+  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['{', '  "id": 12345678901234567890,', '  "amount": 9007199254740993,', '  "ratio": 1.0,', '  "scaled": 1e3', '}'],
+    { useInnerText: true }
+  );
   await expect(responsePanel.getByTitle('Formatting failed')).toBeHidden();
 
-  // Raw view keeps the exact bytes as well.
+  /** Raw view keeps the exact bytes as well. */
   await responsePanel.getByRole('button', { name: 'Pretty print', exact: true }).click();
-  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText([
-    '{"id":12345678901234567890,"amount":9007199254740993,"ratio":1.0,"scaled":1e3}',
-  ], { useInnerText: true });
+  await expect(responsePanel.locator('.CodeMirror-code .CodeMirror-line')).toHaveText(
+    ['{"id":12345678901234567890,"amount":9007199254740993,"ratio":1.0,"scaled":1e3}'],
+    { useInnerText: true }
+  );
 });
 
 test('should display list of query parameters (only if present)', async ({ runUITest, server }) => {
@@ -341,7 +316,7 @@ test('should display list of query parameters (only if present)', async ({ runUI
   const payloadPanel = page.getByRole('tabpanel', { name: 'Payload' });
   const region = payloadPanel.getByRole('region', { name: 'Query String Parameters × 3' });
   await expect(region).toMatchAriaSnapshot(
-      `- table:
+    `- table:
          - rowgroup:
            - 'row "param1 value1"'
            - 'row "param1 value2"'
@@ -354,17 +329,20 @@ test('should display list of query parameters (only if present)', async ({ runUI
   await expect(region).toBeHidden();
 });
 
-test('should not duplicate network entries from beforeAll', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34404' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33106' },
-  ]
-}, async ({ runUITest, server }) => {
-  const { page } = await runUITest({
-    'playwright.config.ts': `
+test(
+  'should not duplicate network entries from beforeAll',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34404' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33106' },
+    ],
+  },
+  async ({ runUITest, server }) => {
+    const { page } = await runUITest({
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test as base, expect, request, type APIRequestContext } from '@playwright/test';
 
       const test = base.extend<{}, { apiRequest: APIRequestContext }>({
@@ -383,14 +361,15 @@ test('should not duplicate network entries from beforeAll', {
 
       test.afterAll(async ({ apiRequest }) => { });
     `,
-  });
+    });
 
-  await page.getByText('first test').dblclick();
-  await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');
+    await page.getByText('first test').dblclick();
+    await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');
 
-  await page.getByText('Network', { exact: true }).click();
-  await expect(page.getByRole('listbox', { name: 'Network requests' }).getByText('empty.html')).toHaveCount(1);
-});
+    await page.getByText('Network', { exact: true }).click();
+    await expect(page.getByRole('listbox', { name: 'Network requests' }).getByText('empty.html')).toHaveCount(1);
+  }
+);
 
 test('should toggle sections inside network details', async ({ runUITest, server }) => {
   const { page } = await runUITest({
@@ -422,41 +401,45 @@ test('should toggle sections inside network details', async ({ runUITest, server
   await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeHidden();
   await expect(headersPanel.getByRole('region', { name: 'General' })).toContainText(/Start.+Duration\d+ms/);
 
-  // Re-opening should preserve open state
+  /** Re-opening should preserve open state */
   await page.getByRole('tabpanel', { name: 'Network' }).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('option').filter({ hasText: 'post-data-1' }).click();
   await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeHidden();
   await expect(headersPanel.getByRole('region', { name: 'General' })).toContainText(/Start.+Duration\d+ms/);
 });
 
-test('should toggle sections inside network details with keyboard', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42263' },
-}, async ({ runUITest, server }) => {
-  const { page } = await runUITest({
-    'network-tab.test.ts': `
+test(
+  'should toggle sections inside network details with keyboard',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42263' },
+  },
+  async ({ runUITest, server }) => {
+    const { page } = await runUITest({
+      'network-tab.test.ts': `
       import { test, expect } from '@playwright/test';
       test('network tab test', async ({ page }) => {
         await page.goto('${server.PREFIX}/network-tab/network.html');
         await page.evaluate(() => (window as any).donePromise);
       });
     `,
-  });
+    });
 
-  await page.getByRole('treeitem', { name: 'network tab test' }).dblclick();
-  await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');
+    await page.getByRole('treeitem', { name: 'network tab test' }).dblclick();
+    await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');
 
-  await page.getByRole('tab', { name: 'Network' }).click();
-  await page.getByRole('option').filter({ hasText: 'post-data-1' }).click();
-  const headersPanel = page.getByRole('tabpanel', { name: 'Headers' });
+    await page.getByRole('tab', { name: 'Network' }).click();
+    await page.getByRole('option').filter({ hasText: 'post-data-1' }).click();
+    const headersPanel = page.getByRole('tabpanel', { name: 'Headers' });
 
-  const header = headersPanel.getByRole('button', { name: 'Request Headers × 16' });
-  await header.focus();
-  await expect(header).toBeFocused();
-  await header.press('Enter');
-  await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeHidden();
-  await header.press(' ');
-  await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeVisible();
-});
+    const header = headersPanel.getByRole('button', { name: 'Request Headers × 16' });
+    await header.focus();
+    await expect(header).toBeFocused();
+    await header.press('Enter');
+    await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeHidden();
+    await header.press(' ');
+    await expect(headersPanel.getByRole('region', { name: 'Request Headers × 16' })).toBeVisible();
+  }
+);
 
 test('should copy network request', async ({ runUITest, server }) => {
   const { page } = await runUITest({
@@ -491,7 +474,9 @@ test('should copy network request', async ({ runUITest, server }) => {
     if (process.platform === 'win32') {
       expect(curlRequest).toContain(`curl ^"${server.PREFIX}/post-data-1^"`);
       expect(curlRequest).toContain(`-H ^"content-type: application/json^"`);
-      expect(curlRequest).toContain(`--data-raw ^"^{^\\^"data^\\^":^{^\\^"key^\\^":^\\^"value^\\^",^\\^"array^\\^":^[^\\^"value-1^\\^",^\\^"value-2^\\^"^]^}^}^"`);
+      expect(curlRequest).toContain(
+        `--data-raw ^"^{^\\^"data^\\^":^{^\\^"key^\\^":^\\^"value^\\^",^\\^"array^\\^":^[^\\^"value-1^\\^",^\\^"value-2^\\^"^]^}^}^"`
+      );
     } else {
       expect(curlRequest).toContain(`curl '${server.PREFIX}/post-data-1'`);
       expect(curlRequest).toContain(`-H 'content-type: application/json'`);
@@ -514,13 +499,10 @@ test('should copy network request', async ({ runUITest, server }) => {
   await expect(async () => {
     const playwrightRequest = await page.evaluate(() => (window as any).__clipboardCall);
     expect(playwrightRequest).toContain(`await page.request.post('${server.PREFIX}/post-data-1', {`);
-    expect(playwrightRequest.replaceAll('\r\n', '\n')).toContain(
-        `  data: '{"data":{"key":"value","array":["value-1","value-2"]}}'`
-    );
+    expect(playwrightRequest.replaceAll('\r\n', '\n')).toContain(`  data: '{"data":{"key":"value","array":["value-1","value-2"]}}'`);
     expect(playwrightRequest).toContain(`'content-type': 'application/json'`);
   }).toPass();
 });
-
 
 test('should preserve selection during test run', async ({ runUITest, server }, testInfo) => {
   const { page } = await runUITest({
@@ -540,7 +522,7 @@ test('should preserve selection during test run', async ({ runUITest, server }, 
   const headersPanel = page.getByRole('tabpanel', { name: 'Headers' });
   await expect(headersPanel).toBeVisible();
 
-  // Wait to ensure that trace polling (every 500ms) does not close the selected entry
+  /** Wait to ensure that trace polling (every 500ms) does not close the selected entry */
   await page.waitForTimeout(1000);
   await expect(headersPanel).toBeVisible();
 });

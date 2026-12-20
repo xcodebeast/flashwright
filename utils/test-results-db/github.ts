@@ -36,8 +36,10 @@ type RawArtifact = {
   created_at: string;
 };
 
-// Thin GitHub REST client over global fetch. Only the three endpoints this CLI
-// needs: list artifacts, list by name, and download an artifact zip.
+/**
+ * Thin GitHub REST client over global fetch. Only the three endpoints this CLI
+ * needs: list artifacts, list by name, and download an artifact zip.
+ */
 export class GitHubClient {
   private _base: string;
   private _headers: Record<string, string>;
@@ -53,25 +55,27 @@ export class GitHubClient {
     };
   }
 
-  // Return the not-yet-ingested artifacts matching `prefix`, walking the list
-  // from the top and stopping early once we're safely into the already-ingested
-  // region.
-  //
-  // The list is ordered by descending artifact id, and GitHub assigns ids as a
-  // monotonic creation-order sequence (verified: no inversions across a 1000-
-  // artifact sample). So the newest artifacts are always at the head. An artifact
-  // gets its id when its upload *starts* but only appears in the list once the
-  // upload *finalizes*, so the single way one can surface below where a prior
-  // scan stopped is a still-in-flight upload finalizing late -- a window bounded
-  // by one artifact's upload+list latency (seconds, for these KB parquet files).
-  // We therefore keep scanning `stopAfterSeen` artifacts past the newest
-  // already-ingested one as a cushion; any new (un-ingested) artifact resets the
-  // counter. To bury a late finalizer we'd need `stopAfterSeen` newer artifacts
-  // ingested above it while it uploads, i.e. an upload outlasting a whole cron
-  // interval -- impossible here, so this misses nothing in practice.
-  //
-  // `lookbackDays` is the absolute backstop for the first run, when nothing is
-  // ingested yet and the cushion never triggers.
+  /**
+   * Return the not-yet-ingested artifacts matching `prefix`, walking the list
+   * from the top and stopping early once we're safely into the already-ingested
+   * region.
+   *
+   * The list is ordered by descending artifact id, and GitHub assigns ids as a
+   * monotonic creation-order sequence (verified: no inversions across a 1000-
+   * artifact sample). So the newest artifacts are always at the head. An artifact
+   * gets its id when its upload *starts* but only appears in the list once the
+   * upload *finalizes*, so the single way one can surface below where a prior
+   * scan stopped is a still-in-flight upload finalizing late -- a window bounded
+   * by one artifact's upload+list latency (seconds, for these KB parquet files).
+   * We therefore keep scanning `stopAfterSeen` artifacts past the newest
+   * already-ingested one as a cushion; any new (un-ingested) artifact resets the
+   * counter. To bury a late finalizer we'd need `stopAfterSeen` newer artifacts
+   * ingested above it while it uploads, i.e. an upload outlasting a whole cron
+   * interval -- impossible here, so this misses nothing in practice.
+   *
+   * `lookbackDays` is the absolute backstop for the first run, when nothing is
+   * ingested yet and the cushion never triggers.
+   */
   async listArtifacts(prefix: string, options: ListOptions): Promise<Artifact[]> {
     const { ingested, lookbackDays, stopAfterSeen } = options;
     const cutoff = Date.now() - lookbackDays * 24 * 60 * 60 * 1000;
@@ -99,7 +103,7 @@ export class GitHubClient {
     return out;
   }
 
-  // The newest non-expired artifact with the exact name, or null if none.
+  /** The newest non-expired artifact with the exact name, or null if none. */
   async findLatestArtifact(name: string): Promise<string | null> {
     const query = `/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
     for await (const artifact of this._paginateArtifacts(query)) {
@@ -110,8 +114,10 @@ export class GitHubClient {
   }
 
   async downloadArtifactZip(id: string): Promise<Buffer> {
-    // 302 -> blob storage; fetch follows it and strips the Authorization header
-    // on the cross-origin redirect, as required by the signed URL.
+    /**
+     * 302 -> blob storage; fetch follows it and strips the Authorization header
+     * on the cross-origin redirect, as required by the signed URL.
+     */
     const response = await fetch(`${this._base}/actions/artifacts/${id}/zip`, { headers: this._headers });
     if (!response.ok)
       throw new Error(`Failed to download artifact ${id}: ${response.status} ${response.statusText}`);
@@ -132,7 +138,7 @@ export class GitHubClient {
   }
 }
 
-// Parse the `rel="next"` target out of a GitHub Link header, or null if absent.
+/** Parse the `rel="next"` target out of a GitHub Link header, or null if absent. */
 function nextPageUrl(link: string | null): string | null {
   if (!link)
     return null;
@@ -144,7 +150,7 @@ function nextPageUrl(link: string | null): string | null {
   return null;
 }
 
-// Extract the first zip entry whose name ends with `ext` to `destPath`.
+/** Extract the first zip entry whose name ends with `ext` to `destPath`. */
 export async function extractSingle(zipBuffer: Buffer, ext: string, destPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(zipBuffer, { lazyEntries: true }, (error, zipFile) => {
@@ -181,7 +187,7 @@ export async function extractSingle(zipBuffer: Buffer, ext: string, destPath: st
   });
 }
 
-// Split `items` into consecutive batches of at most `size`.
+/** Split `items` into consecutive batches of at most `size`. */
 export function chunk<T>(items: T[], size: number): T[][] {
   const batches: T[][] = [];
   for (let i = 0; i < items.length; i += size)

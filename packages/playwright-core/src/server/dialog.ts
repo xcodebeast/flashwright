@@ -86,17 +86,19 @@ export class Dialog extends SdkObject {
   }
 
   _didClose() {
-    if (this._closed)
+    if (this._closed) {
       return;
+    }
     this._closed = true;
     this._page.browserContext.dialogManager._dialogDidClose(this);
   }
 
   async _close() {
-    if (this._type === 'beforeunload')
+    if (this._type === 'beforeunload') {
       await this._accept();
-    else
+    } else {
       await this._dismiss();
+    }
   }
 }
 
@@ -111,19 +113,22 @@ export class DialogManager {
   }
 
   dialogDidOpen(dialog: Dialog) {
-    // Any ongoing evaluations will be stalled until the dialog is closed.
-    for (const frame of dialog.page().frameManager.frames())
+    /** Any ongoing evaluations will be stalled until the dialog is closed. */
+    for (const frame of dialog.page().frameManager.frames()) {
       frame.invalidateNonStallingEvaluations(new EvaluationStalledError('JavaScript dialog interrupted evaluation'));
+    }
     this._openedDialogs.add(dialog);
     this._instrumentation.onDialog(dialog);
 
     let hasHandlers = false;
     for (const handler of this._dialogHandlers) {
-      if (handler(dialog))
+      if (handler(dialog)) {
         hasHandlers = true;
+      }
     }
-    if (!hasHandlers)
+    if (!hasHandlers) {
       dialog._close().catch(() => {});
+    }
   }
 
   _dialogWillClose(dialog: Dialog) {
@@ -132,14 +137,16 @@ export class DialogManager {
 
   _dialogDidClose(dialog: Dialog) {
     this._openedDialogs.delete(dialog);
-    for (const listener of this._dialogClosedListeners)
+    for (const listener of this._dialogClosedListeners) {
       listener(dialog);
+    }
   }
 
   dialogWasClosedInBrowser(page: Page) {
     for (const dialog of this._openedDialogs) {
-      if (dialog.page() === page)
+      if (dialog.page() === page) {
         dialog._didClose();
+      }
     }
   }
 
@@ -158,8 +165,9 @@ export class DialogManager {
   removeDialogHandler(handler: (dialog: Dialog) => boolean) {
     this._dialogHandlers.delete(handler);
     if (!this._dialogHandlers.size) {
-      for (const dialog of this._openedDialogs)
+      for (const dialog of this._openedDialogs) {
         dialog._close().catch(() => {});
+      }
     }
   }
 
@@ -167,16 +175,21 @@ export class DialogManager {
     return [...this._openedDialogs].some(dialog => dialog.page() === page);
   }
 
-  // Flashwright: a dialog left open blocks its renderer, which a recycled context shares with the
-  // next test's page.
+  /**
+   * Flashwright: a dialog left open blocks its renderer, which a recycled context shares with the
+   * next test's page.
+   */
   async dismissAllDialogs() {
     await Promise.all([...this._openedDialogs].map(dialog => dialog._dismiss().catch(() => {})));
   }
 
   async closeBeforeUnloadDialogs() {
-    await Promise.all([...this._openedDialogs].map(async dialog => {
-      if (dialog.type() === 'beforeunload')
-        await dialog._dismiss();
-    }));
+    await Promise.all(
+      [...this._openedDialogs].map(async dialog => {
+        if (dialog.type() === 'beforeunload') {
+          await dialog._dismiss();
+        }
+      })
+    );
   }
 }

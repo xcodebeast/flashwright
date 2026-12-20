@@ -28,22 +28,19 @@ it('should amend HTTP headers', async ({ page, server }) => {
   await page.route('**/*', route => {
     const headers = {
       ...route.request().headers(),
-      FOO: 'bar'
+      FOO: 'bar',
     };
     void route.continue({ headers });
   });
   await page.goto(server.EMPTY_PAGE);
-  const [request] = await Promise.all([
-    server.waitForRequest('/sleep.zzz'),
-    page.evaluate(() => fetch('/sleep.zzz'))
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/sleep.zzz'), page.evaluate(() => fetch('/sleep.zzz'))]);
   expect(request.headers['foo']).toBe('bar');
 });
 
-it('should not allow to override unsafe HTTP headers', async ({ page, server, browserName, isAndroid, isElectron }) => {
+it('should not allow to override unsafe HTTP headers', async ({ page, server, browserName: _browserName, isAndroid, isElectron: _isElectron }) => {
   it.skip(isAndroid);
   let resolve;
-  const routePromise = new Promise<Route>(f => resolve = f);
+  const routePromise = new Promise<Route>(f => (resolve = f));
   await page.route('**/*', route => resolve(route));
   const serverRequestPromise = server.waitForRequest('/empty.html');
   page.goto(server.EMPTY_PAGE).catch(() => {});
@@ -53,18 +50,18 @@ it('should not allow to override unsafe HTTP headers', async ({ page, server, br
       ...route.request().headers(),
       host: 'bar',
       trailer: 'baz',
-    }
+    },
   });
   const serverRequest = await serverRequestPromise;
   expect(serverRequest.headers['trailer']).toBe(undefined);
   expect(serverRequest.headers['host']).toBe(new URL(server.EMPTY_PAGE).host);
 });
 
-it('should delete header with undefined value', async ({ page, server, browserName }) => {
+it('should delete header with undefined value', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' });
 
   await page.goto(server.PREFIX + '/empty.html');
-  server.setRoute('/something', (request, response) => {
+  server.setRoute('/something', (_request, response) => {
     response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
     response.end('done');
   });
@@ -75,8 +72,8 @@ it('should delete header with undefined value', async ({ page, server, browserNa
     void route.continue({
       headers: {
         ...headers,
-        foo: undefined
-      }
+        foo: undefined,
+      },
     });
   });
 
@@ -86,11 +83,11 @@ it('should delete header with undefined value', async ({ page, server, browserNa
         headers: {
           foo: 'a',
           bar: 'b',
-        }
+        },
       });
       return data.text();
     }, server.PREFIX + '/something'),
-    server.waitForRequest('/something')
+    server.waitForRequest('/something'),
   ]);
   expect(text).toBe('done');
   expect(interceptedRequest.headers()['foo']).toEqual(undefined);
@@ -102,10 +99,7 @@ it('should amend method', async ({ page, server }) => {
   const sRequest = server.waitForRequest('/sleep.zzz');
   await page.goto(server.EMPTY_PAGE);
   await page.route('**/*', route => route.continue({ method: 'POST' }));
-  const [request] = await Promise.all([
-    server.waitForRequest('/sleep.zzz'),
-    page.evaluate(() => fetch('/sleep.zzz'))
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/sleep.zzz'), page.evaluate(() => fetch('/sleep.zzz'))]);
   expect(request.method).toBe('POST');
   expect((await sRequest).method).toBe('POST');
 });
@@ -124,7 +118,7 @@ it('should override request url', async ({ page, server }) => {
 
 it('should not allow changing protocol when overriding url', async ({ page, server }) => {
   let resolve;
-  const errorPromise = new Promise<Error|null>(f => resolve = f);
+  const errorPromise = new Promise<Error | null>(f => (resolve = f));
   await page.route('**/*', async route => {
     try {
       await route.continue({ url: 'file:///tmp/foo' });
@@ -144,19 +138,22 @@ it('should not throw if request was cancelled by the page', async ({ page, serve
   it.fixme(isAndroid, 'net::ERR_CONNECTION_RESET');
 
   let interceptCallback;
-  const interceptPromise = new Promise<Route>(f => interceptCallback = f);
+  const interceptPromise = new Promise<Route>(f => (interceptCallback = f));
   await page.route('**/data.json', route => interceptCallback(route));
   await page.goto(server.EMPTY_PAGE);
-  page.evaluate(url => {
-    globalThis.controller = new AbortController();
-    return fetch(url, { signal: globalThis.controller.signal });
-  }, server.PREFIX + '/data.json').catch(() => {});
+  page
+    .evaluate(url => {
+      globalThis.controller = new AbortController();
+      return fetch(url, { signal: globalThis.controller.signal });
+    }, server.PREFIX + '/data.json')
+    .catch(() => {});
   const route = await interceptPromise;
   const failurePromise = page.waitForEvent('requestfailed');
   await page.evaluate(() => globalThis.controller.abort());
   const cancelledRequest = await failurePromise;
   expect(cancelledRequest.failure().errorText).toMatch(/cancelled|aborted/i);
-  await route.continue(); // Should not throw.
+  /** Should not throw. */
+  await route.continue();
 });
 
 it('should override method along with url', async ({ page, server }) => {
@@ -164,7 +161,7 @@ it('should override method along with url', async ({ page, server }) => {
   await page.route('**/foo', route => {
     void route.continue({
       url: server.EMPTY_PAGE,
-      method: 'POST'
+      method: 'POST',
     });
   });
   await page.goto(server.PREFIX + '/foo');
@@ -186,7 +183,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect((await serverRequest.postBody).toString('utf8')).toBe('doggo');
   });
@@ -197,12 +194,12 @@ it.describe('post data', () => {
     const data = 'a'.repeat(7500);
     await page.route('**/*', route => {
       const headers = route.request().headers();
-      headers['content-type'] =  'application/json';
+      headers['content-type'] = 'application/json';
       void route.continue({ postData: data, headers });
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'PATCH', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'PATCH', body: 'birdy' })),
     ]);
     expect((await serverRequest.postBody).toString('utf8')).toBe(data);
     expect(serverRequest.headers['content-length']).toBe(String(data.length));
@@ -214,10 +211,7 @@ it.describe('post data', () => {
     await page.route('**/*', route => {
       void route.continue({ method: 'POST', postData: 'doggo' });
     });
-    const [serverRequest] = await Promise.all([
-      server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'GET' }))
-    ]);
+    const [serverRequest] = await Promise.all([server.waitForRequest('/sleep.zzz'), page.evaluate(() => fetch('/sleep.zzz', { method: 'GET' }))]);
     expect(serverRequest.method).toBe('POST');
     expect((await serverRequest.postBody).toString('utf8')).toBe('doggo');
   });
@@ -229,7 +223,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect(serverRequest.method).toBe('POST');
     expect((await serverRequest.postBody).toString('utf8')).toBe('пушкин');
@@ -242,7 +236,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect(serverRequest.method).toBe('POST');
     expect((await serverRequest.postBody).toString('utf8')).toBe('doggo-is-longer-than-birdy');
@@ -256,16 +250,17 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect(serverRequest.method).toBe('POST');
     const buffer = await serverRequest.postBody;
     expect(buffer.length).toBe(arr.length);
-    for (let i = 0; i < arr.length; ++i)
+    for (let i = 0; i < arr.length; ++i) {
       expect(arr[i]).toBe(buffer[i]);
+    }
   });
 
-  it('should use content-type from original request', async ({ page, server, browserName }) => {
+  it('should use content-type from original request', async ({ page, server, browserName: _browserName }) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16736' });
 
     await page.goto(server.EMPTY_PAGE);
@@ -278,7 +273,7 @@ it.describe('post data', () => {
           body: '{"a":1}',
           headers: { 'content-type': 'application/json' },
         });
-      }, `${server.PREFIX}/title.html`)
+      }, `${server.PREFIX}/title.html`),
     ]);
     expect(request.headers['content-type']).toBe('application/json');
     expect((await request.postBody).toString('utf-8')).toBe('{"b":2}');
@@ -293,8 +288,10 @@ it('should work with Cross-Origin-Opener-Policy', async ({ page, server, browser
     serverRequests.push(req.url);
     serverHeaders ??= req.headers;
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    // Note: without 'onload', Firefox sometimes does not fire the load event
-    // over the protocol. The reason is unclear.
+    /**
+     * Note: without 'onload', Firefox sometimes does not fire the load event
+     * over the protocol. The reason is unclear.
+     */
     res.end(`
       <div>Hello there!</div>
       <script>window.onload = () => console.log('onload')</script>
@@ -306,8 +303,8 @@ it('should work with Cross-Origin-Opener-Policy', async ({ page, server, browser
     intercepted.push(req.url());
     void route.continue({
       headers: {
-        foo: 'bar'
-      }
+        foo: 'bar',
+      },
     });
   });
   const requests = new Set();
@@ -330,11 +327,12 @@ it('should work with Cross-Origin-Opener-Policy', async ({ page, server, browser
   });
   const response = await page.goto(server.EMPTY_PAGE);
   expect(intercepted).toEqual([server.EMPTY_PAGE]);
-  // There should be only one request to the server.
-  if (browserName === 'webkit')
+  /** There should be only one request to the server. */
+  if (browserName === 'webkit') {
     expect(serverRequests).toEqual(['/empty.html', '/empty.html']);
-  else
+  } else {
     expect(serverRequests).toEqual(['/empty.html']);
+  }
   expect(serverHeaders['foo']).toBe('bar');
   expect(page.url()).toBe(server.EMPTY_PAGE);
   await response.finished();
@@ -348,7 +346,7 @@ it('should not delete the origin header', async ({ page, server, isAndroid }) =>
   it.skip(isAndroid, 'No cross-process on Android');
 
   await page.goto(server.PREFIX + '/empty.html');
-  server.setRoute('/something', (request, response) => {
+  server.setRoute('/something', (_request, response) => {
     response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
     response.end('done');
   });
@@ -365,7 +363,7 @@ it('should not delete the origin header', async ({ page, server, isAndroid }) =>
       const data = await fetch(url);
       return data.text();
     }, server.CROSS_PROCESS_PREFIX + '/something'),
-    server.waitForRequest('/something')
+    server.waitForRequest('/something'),
   ]);
   expect(text).toBe('done');
   expect(interceptedOrigin).toEqual(server.PREFIX);
@@ -380,14 +378,11 @@ it('should continue preload link requests', async ({ page, server }) => {
     void route.continue({
       headers: {
         ...route.request().headers(),
-        'custom': 'value'
-      }
+        custom: 'value',
+      },
     });
   });
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/one-style.css'),
-    page.goto(server.PREFIX + '/preload.html')
-  ]);
+  const [serverRequest] = await Promise.all([server.waitForRequest('/one-style.css'), page.goto(server.PREFIX + '/preload.html')]);
   expect(serverRequest.headers['custom']).toBe('value');
   await page.waitForFunction(() => (window as any).preloadedStyles);
   expect(intercepted).toBe(true);
@@ -395,516 +390,543 @@ it('should continue preload link requests', async ({ page, server }) => {
   expect(color).toBe('rgb(255, 192, 203)');
 });
 
-it('should respect set-cookie in redirect response', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' }
-}, async ({ page, server }) => {
-  await page.goto(server.EMPTY_PAGE);
-  await page.setContent('<a href="/set-cookie-redirect">Set cookie</a>');
-  server.setRoute('/set-cookie-redirect', (request, response) => {
-    response.writeHead(302, {
-      'set-cookie': 'foo=bar;  max-age=36000',
-      'location': '/empty.html'
+it(
+  'should respect set-cookie in redirect response',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.setContent('<a href="/set-cookie-redirect">Set cookie</a>');
+    server.setRoute('/set-cookie-redirect', (_request, response) => {
+      response.writeHead(302, {
+        'set-cookie': 'foo=bar;  max-age=36000',
+        'location': '/empty.html',
+      });
+      response.end();
     });
-    response.end();
-  });
-  await page.route('**/set-cookie-redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers()
+    await page.route('**/set-cookie-redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+        },
+      });
+    });
+    const serverRequestPromise = server.waitForRequest('/empty.html');
+    await page.goto(server.PREFIX + '/set-cookie-redirect');
+    const serverRequest = await serverRequestPromise;
+    expect.soft(serverRequest.headers['cookie']).toBe('foo=bar');
+    expect.soft(await page.evaluate(() => document.cookie)).toBe('foo=bar');
+  }
+);
+
+it(
+  'continue should not propagate cookie override to redirects',
+  {
+    annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' }],
+  },
+  async ({ page, server, browserName: _browserName }) => {
+    server.setRoute('/set-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
+      response.end();
+    });
+    await page.goto(server.PREFIX + '/set-cookie');
+    expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
+    server.setRedirect('/redirect', server.PREFIX + '/empty.html');
+    await page.route('**/redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+          cookie: 'override',
+        },
+      });
+    });
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.PREFIX + '/redirect')]);
+    expect(serverRequest.headers['cookie']).toBe('foo=bar');
+  }
+);
+
+it(
+  'continue should not override cookie',
+  {
+    annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' }],
+  },
+  async ({ page, server }) => {
+    server.setRoute('/set-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
+      response.end();
+    });
+    await page.goto(server.PREFIX + '/set-cookie');
+    expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
+    await page.route('**', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+          cookie: 'override',
+          custom: 'value',
+        },
+      });
+    });
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
+    /** Original cookie from the browser's cookie jar should be sent. */
+    expect(serverRequest.headers['cookie']).toBe('foo=bar');
+    expect(serverRequest.headers['custom']).toBe('value');
+  }
+);
+
+it(
+  'continue with headers should send fresh cookie from the browser cookie store',
+  {
+    annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41428' }],
+  },
+  async ({ page, server }) => {
+    server.setRoute('/set-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=v1;' });
+      response.end();
+    });
+    await page.goto(server.PREFIX + '/set-cookie');
+    expect(await page.evaluate(() => document.cookie)).toBe('foo=v1');
+
+    await page.route('**/empty.html', async route => {
+      /** Cookie store changes between interception and continuation. */
+      await page.context().addCookies([{ name: 'foo', value: 'v2', url: server.PREFIX }]);
+      await route.continue({ headers: route.request().headers() });
+    });
+
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
+    /** The fresh cookie from the browser cookie store should be sent, not the stale captured value. */
+    expect(serverRequest.headers['cookie']).toBe('foo=v2');
+  }
+);
+
+it(
+  'continue with headers should send fresh cookie after a redirect',
+  {
+    annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41428' }],
+  },
+  async ({ page, server }) => {
+    server.setRoute('/set-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=v1;' });
+      response.end();
+    });
+    await page.goto(server.PREFIX + '/set-cookie');
+    expect(await page.evaluate(() => document.cookie)).toBe('foo=v1');
+
+    /** The redirect updates the cookie before bouncing to the final destination. */
+    server.setRoute('/redirect', (_request, response) => {
+      response.writeHead(302, { 'Set-Cookie': 'foo=v2;', 'location': server.PREFIX + '/empty.html' });
+      response.end();
+    });
+
+    await page.route('**/redirect', route => {
+      void route.continue({ headers: route.request().headers() });
+    });
+
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.PREFIX + '/redirect')]);
+    /** The redirected request should carry the cookie updated by the redirect, not the stale captured value. */
+    expect(serverRequest.headers['cookie']).toBe('foo=v2');
+  }
+);
+
+it(
+  'redirect after continue should be able to delete cookie',
+  {
+    annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' }],
+  },
+  async ({ page, server }) => {
+    server.setRoute('/set-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
+      response.end();
+    });
+    await page.goto(server.PREFIX + '/set-cookie');
+    expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
+
+    server.setRoute('/delete-cookie', (_request, response) => {
+      response.writeHead(200, { 'Set-Cookie': 'foo=bar; expires=Thu, 01 Jan 1970 00:00:00 GMT' });
+      response.end();
+    });
+    server.setRedirect('/redirect', '/delete-cookie');
+    await page.route('**/redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+        },
+      });
+    });
+    await page.goto(server.PREFIX + '/redirect');
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
+    expect(serverRequest.headers['cookie']).toBeFalsy();
+  }
+);
+
+it(
+  'continue should propagate headers to redirects',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28758' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+    ],
+  },
+  async ({ page, server }) => {
+    await server.setRedirect('/redirect', '/empty.html');
+    await page.route('**/redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+          custom: 'value',
+        },
+      });
+    });
+    const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.PREFIX + '/redirect')]);
+    expect(serverRequest.headers['custom']).toBe('value');
+  }
+);
+
+it(
+  'continue should drop content-length on redirects',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36029' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+
+    await server.setRedirect('/redirect', '/empty.html');
+    await page.route('**/redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+          custom: 'value',
+        },
+      });
+    });
+    const [serverRequest] = await Promise.all([
+      server.waitForRequest('/empty.html'),
+      page.evaluate(url => fetch(url, { method: 'POST', body: 'foo' }), server.PREFIX + '/redirect'),
+    ]);
+    expect.soft(serverRequest.method).toBe('GET');
+    expect.soft(serverRequest.headers['content-length']).toBeUndefined();
+    expect.soft(serverRequest.headers['content-type']).toBeUndefined();
+    expect.soft(serverRequest.headers['custom']).toBe('value');
+  }
+);
+
+it(
+  'redirected requests should report overridden headers',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31351' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+    ],
+  },
+  async ({ page, server }) => {
+    await server.setRedirect('/redirect', '/empty.html');
+    await page.route('**/redirect', route => {
+      const headers = route.request().headers();
+      headers['custom'] = 'value';
+      void route.fallback({ headers });
+    });
+
+    const [serverRequest, response] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.PREFIX + '/redirect')]);
+    expect(serverRequest.headers['custom']).toBe('value');
+    expect(response.request().url()).toBe(server.EMPTY_PAGE);
+    expect(response.request().headers()['custom']).toBe('value');
+    expect((await response.request().allHeaders())['custom']).toBe('value');
+  }
+);
+
+it(
+  'continue should delete headers on redirects',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+    ],
+  },
+  async ({ page, server }) => {
+    await page.goto(server.PREFIX + '/empty.html');
+    server.setRoute('/something', (_request, response) => {
+      response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
+      response.end('done');
+    });
+    await server.setRedirect('/redirect', '/something');
+    await page.route('**/redirect', route => {
+      void route.continue({
+        headers: {
+          ...route.request().headers(),
+          foo: undefined,
+        },
+      });
+    });
+    const [text, serverRequest] = await Promise.all([
+      page.evaluate(async url => {
+        const data = await fetch(url, {
+          headers: {
+            foo: 'a',
+          },
+        });
+        return data.text();
+      }, server.PREFIX + '/redirect'),
+      server.waitForRequest('/something'),
+    ]);
+    expect(text).toBe('done');
+    expect(serverRequest.headers.foo).toBeFalsy();
+  }
+);
+
+it(
+  'propagate headers same origin redirect',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
+    ],
+  },
+  async ({ page, server }) => {
+    await page.goto(server.PREFIX + '/empty.html');
+    let resolve;
+    const serverRequestPromise = new Promise<http.IncomingMessage>(f => (resolve = f));
+    server.setRoute('/something', (request, response) => {
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': server.PREFIX,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
+          'Access-Control-Allow-Headers': 'authorization,cookie,custom',
+        });
+        response.end();
+        return;
       }
+      resolve(request);
+      response.writeHead(200, {});
+      response.end('done');
     });
-  });
-  const serverRequestPromise = server.waitForRequest('/empty.html');
-  await page.goto(server.PREFIX + '/set-cookie-redirect');
-  const serverRequest = await serverRequestPromise;
-  expect.soft(serverRequest.headers['cookie']).toBe('foo=bar');
-  expect.soft(await page.evaluate(() => document.cookie)).toBe('foo=bar');
-});
-
-it('continue should not propagate cookie override to redirects', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' },
-  ]
-}, async ({ page, server, browserName }) => {
-  server.setRoute('/set-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
-    response.end();
-  });
-  await page.goto(server.PREFIX + '/set-cookie');
-  expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
-  server.setRedirect('/redirect', server.PREFIX + '/empty.html');
-  await page.route('**/redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-        cookie: 'override'
-      }
-    });
-  });
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.PREFIX + '/redirect')
-  ]);
-  expect(serverRequest.headers['cookie']).toBe('foo=bar');
-});
-
-it('continue should not override cookie', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' },
-  ]
-}, async ({ page, server }) => {
-  server.setRoute('/set-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
-    response.end();
-  });
-  await page.goto(server.PREFIX + '/set-cookie');
-  expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
-  await page.route('**', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-        cookie: 'override',
-        custom: 'value'
-      }
-    });
-  });
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE)
-  ]);
-  // Original cookie from the browser's cookie jar should be sent.
-  expect(serverRequest.headers['cookie']).toBe('foo=bar');
-  expect(serverRequest.headers['custom']).toBe('value');
-});
-
-it('continue with headers should send fresh cookie from the browser cookie store', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41428' },
-  ]
-}, async ({ page, server }) => {
-  server.setRoute('/set-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=v1;' });
-    response.end();
-  });
-  await page.goto(server.PREFIX + '/set-cookie');
-  expect(await page.evaluate(() => document.cookie)).toBe('foo=v1');
-
-  await page.route('**/empty.html', async route => {
-    // Cookie store changes between interception and continuation.
-    await page.context().addCookies([{ name: 'foo', value: 'v2', url: server.PREFIX }]);
-    await route.continue({ headers: route.request().headers() });
-  });
-
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE)
-  ]);
-  // The fresh cookie from the browser cookie store should be sent, not the stale captured value.
-  expect(serverRequest.headers['cookie']).toBe('foo=v2');
-});
-
-it('continue with headers should send fresh cookie after a redirect', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41428' },
-  ]
-}, async ({ page, server }) => {
-  server.setRoute('/set-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=v1;' });
-    response.end();
-  });
-  await page.goto(server.PREFIX + '/set-cookie');
-  expect(await page.evaluate(() => document.cookie)).toBe('foo=v1');
-
-  // The redirect updates the cookie before bouncing to the final destination.
-  server.setRoute('/redirect', (request, response) => {
-    response.writeHead(302, { 'Set-Cookie': 'foo=v2;', 'location': server.PREFIX + '/empty.html' });
-    response.end();
-  });
-
-  await page.route('**/redirect', route => {
-    void route.continue({ headers: route.request().headers() });
-  });
-
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.PREFIX + '/redirect')
-  ]);
-  // The redirected request should carry the cookie updated by the redirect, not the stale captured value.
-  expect(serverRequest.headers['cookie']).toBe('foo=v2');
-});
-
-it('redirect after continue should be able to delete cookie', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35168' },
-  ]
-}, async ({ page, server }) => {
-  server.setRoute('/set-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=bar;' });
-    response.end();
-  });
-  await page.goto(server.PREFIX + '/set-cookie');
-  expect(await page.evaluate(() => document.cookie)).toBe('foo=bar');
-
-  server.setRoute('/delete-cookie', (request, response) => {
-    response.writeHead(200, { 'Set-Cookie': 'foo=bar; expires=Thu, 01 Jan 1970 00:00:00 GMT' });
-    response.end();
-  });
-  server.setRedirect('/redirect', '/delete-cookie');
-  await page.route('**/redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-      }
-    });
-  });
-  await page.goto(server.PREFIX + '/redirect');
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE)
-  ]);
-  expect(serverRequest.headers['cookie']).toBeFalsy();
-});
-
-it('continue should propagate headers to redirects', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28758' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-  ]
-}, async ({ page, server }) => {
-  await server.setRedirect('/redirect', '/empty.html');
-  await page.route('**/redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-        custom: 'value'
-      }
-    });
-  });
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.PREFIX + '/redirect')
-  ]);
-  expect(serverRequest.headers['custom']).toBe('value');
-});
-
-it('continue should drop content-length on redirects', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36029' }
-}, async ({ page, server }) => {
-  await page.goto(server.EMPTY_PAGE);
-
-  await server.setRedirect('/redirect', '/empty.html');
-  await page.route('**/redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-        custom: 'value'
-      }
-    });
-  });
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.evaluate(url => fetch(url, { method: 'POST', body: 'foo' }), server.PREFIX + '/redirect')
-  ]);
-  expect.soft(serverRequest.method).toBe('GET');
-  expect.soft(serverRequest.headers['content-length']).toBeUndefined();
-  expect.soft(serverRequest.headers['content-type']).toBeUndefined();
-  expect.soft(serverRequest.headers['custom']).toBe('value');
-});
-
-it('redirected requests should report overridden headers', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31351' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-  ]
-}, async ({ page, server }) => {
-  await server.setRedirect('/redirect', '/empty.html');
-  await page.route('**/redirect', route => {
-    const headers = route.request().headers();
-    headers['custom'] = 'value';
-    void route.fallback({ headers });
-  });
-
-  const [serverRequest, response] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.PREFIX + '/redirect')
-  ]);
-  expect(serverRequest.headers['custom']).toBe('value');
-  expect(response.request().url()).toBe(server.EMPTY_PAGE);
-  expect(response.request().headers()['custom']).toBe('value');
-  expect((await response.request().allHeaders())['custom']).toBe('value');
-});
-
-it('continue should delete headers on redirects', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-  ]
-}, async ({ page, server }) => {
-  await page.goto(server.PREFIX + '/empty.html');
-  server.setRoute('/something', (request, response) => {
-    response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
-    response.end('done');
-  });
-  await server.setRedirect('/redirect', '/something');
-  await page.route('**/redirect', route => {
-    void route.continue({
-      headers: {
-        ...route.request().headers(),
-        foo: undefined
-      }
-    });
-  });
-  const [text, serverRequest] = await Promise.all([
-    page.evaluate(async url => {
+    await server.setRedirect('/redirect', '/something');
+    await page.evaluate(() => (document.cookie = 'a=b'));
+    const text = await page.evaluate(async url => {
       const data = await fetch(url, {
         headers: {
-          foo: 'a',
-        }
+          authorization: 'credentials',
+          custom: 'foo',
+        },
+        credentials: 'include',
       });
       return data.text();
-    }, server.PREFIX + '/redirect'),
-    server.waitForRequest('/something')
-  ]);
-  expect(text).toBe('done');
-  expect(serverRequest.headers.foo).toBeFalsy();
-});
-
-it('propagate headers same origin redirect', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
-  ]
-}, async ({ page, server }) => {
-  await page.goto(server.PREFIX + '/empty.html');
-  let resolve;
-  const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
-  server.setRoute('/something', (request, response) => {
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, {
-        'Access-Control-Allow-Origin': server.PREFIX,
-        'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
-        'Access-Control-Allow-Headers': 'authorization,cookie,custom',
-      });
-      response.end();
-      return;
-    }
-    resolve(request);
-    response.writeHead(200, { });
-    response.end('done');
-  });
-  await server.setRedirect('/redirect', '/something');
-  await page.evaluate(() => document.cookie = 'a=b');
-  const text = await page.evaluate(async url => {
-    const data = await fetch(url, {
-      headers: {
-        authorization: 'credentials',
-        custom: 'foo'
-      },
-      credentials: 'include',
-    });
-    return data.text();
-  }, server.PREFIX + '/redirect');
-  expect(text).toBe('done');
-  const serverRequest = await serverRequestPromise;
-  expect.soft(serverRequest.headers['authorization']).toBe('credentials');
-  expect.soft(serverRequest.headers['cookie']).toBe('a=b');
-  expect.soft(serverRequest.headers['custom']).toBe('foo');
-});
-
-it('propagate headers cross origin', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-  ]
-}, async ({ page, server }) => {
-  await page.goto(server.PREFIX + '/empty.html');
-  let resolve;
-  const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
-  server.setRoute('/something', (request, response) => {
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, {
-        'Access-Control-Allow-Origin': server.PREFIX,
-        'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
-        'Access-Control-Allow-Headers': 'authorization,custom',
-      });
-      response.end();
-      return;
-    }
-    resolve(request);
-    response.writeHead(200, {
-      'Access-Control-Allow-Origin': server.PREFIX,
-      'Access-Control-Allow-Credentials': 'true',
-    });
-    response.end('done');
-  });
-  const text = await page.evaluate(async url => {
-    const data = await fetch(url, {
-      headers: {
-        authorization: 'credentials',
-        custom: 'foo'
-      },
-      credentials: 'include',
-    });
-    return data.text();
-  }, server.CROSS_PROCESS_PREFIX + '/something');
-  expect(text).toBe('done');
-  const serverRequest = await serverRequestPromise;
-  expect.soft(serverRequest.headers['authorization']).toBe('credentials');
-  expect.soft(serverRequest.headers['custom']).toBe('foo');
-});
-
-it('propagate headers cross origin redirect', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
-  ]
-}, async ({ page, server, isAndroid }) => {
-  it.fixme(isAndroid, 'receives authorization:credentials header');
-
-  await page.goto(server.PREFIX + '/empty.html');
-  let resolve;
-  const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
-  server.setRoute('/something', (request, response) => {
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, {
-        'Access-Control-Allow-Origin': server.PREFIX,
-        'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
-        'Access-Control-Allow-Headers': 'authorization,cookie,custom',
-      });
-      response.end();
-      return;
-    }
-    resolve(request);
-    response.writeHead(200, {
-      'Access-Control-Allow-Origin': server.PREFIX,
-      'Access-Control-Allow-Credentials': 'true',
-    });
-    response.end('done');
-  });
-  server.setRoute('/redirect', (request, response) => {
-    response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
-    response.end();
-  });
-  await page.evaluate(() => document.cookie = 'a=b');
-  const text = await page.evaluate(async url => {
-    const data = await fetch(url, {
-      headers: {
-        authorization: 'credentials',
-        custom: 'foo'
-      },
-      credentials: 'include',
-    });
-    return data.text();
-  }, server.PREFIX + '/redirect');
-  expect(text).toBe('done');
-  const serverRequest = await serverRequestPromise;
-  // Authorization header not propagated to cross-origin redirect.
-  expect.soft(serverRequest.headers['authorization']).toBeFalsy();
-  expect.soft(serverRequest.headers['cookie']).toBeFalsy();
-  expect.soft(serverRequest.headers['custom']).toBe('foo');
-});
-
-it('propagate headers cross origin redirect after interception', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
-  ]
-}, async ({ page, server, browserName, isAndroid }) => {
-  it.skip(isAndroid, 'No cross-process on Android');
-
-  await page.goto(server.PREFIX + '/empty.html');
-  let resolve;
-  const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
-  server.setRoute('/something', (request, response) => {
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, {
-        'Access-Control-Allow-Origin': server.PREFIX,
-        'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
-        'Access-Control-Allow-Headers': 'authorization,cookie,custom',
-      });
-      response.end();
-      return;
-    }
-    resolve(request);
-    response.writeHead(200, {
-      'Access-Control-Allow-Origin': server.PREFIX,
-      'Access-Control-Allow-Credentials': 'true',
-    });
-    response.end('done');
-  });
-  server.setRoute('/redirect', (request, response) => {
-    response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
-    response.end();
-  });
-  await page.evaluate(() => document.cookie = 'a=b');
-  await page.route('**/redirect', async route => {
-    await route.continue({
-      headers: {
-        ...route.request().headers(),
-        authorization: 'credentials',
-        custom: 'foo'
-      }
-    });
-  });
-  const text = await page.evaluate(async url => {
-    const data = await fetch(url, {
-      headers: {
-        authorization: 'none',
-      },
-      credentials: 'include',
-    });
-    return data.text();
-  }, server.PREFIX + '/redirect');
-  expect(text).toBe('done');
-  const serverRequest = await serverRequestPromise;
-  if (browserName === 'webkit')
-    expect.soft(serverRequest.headers['authorization']).toBeFalsy();
-  else
+    }, server.PREFIX + '/redirect');
+    expect(text).toBe('done');
+    const serverRequest = await serverRequestPromise;
     expect.soft(serverRequest.headers['authorization']).toBe('credentials');
-  expect.soft(serverRequest.headers['cookie']).toBeFalsy();
-  expect.soft(serverRequest.headers['custom']).toBe('foo');
-});
+    expect.soft(serverRequest.headers['cookie']).toBe('a=b');
+    expect.soft(serverRequest.headers['custom']).toBe('foo');
+  }
+);
 
-it('continue should pass on 307 cross-origin redirect', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41690' }
-}, async ({ page, server, isAndroid }) => {
-  it.skip(isAndroid, 'No cross-process on Android');
+it(
+  'propagate headers cross origin',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+    ],
+  },
+  async ({ page, server }) => {
+    await page.goto(server.PREFIX + '/empty.html');
+    let resolve;
+    const serverRequestPromise = new Promise<http.IncomingMessage>(f => (resolve = f));
+    server.setRoute('/something', (request, response) => {
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': server.PREFIX,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
+          'Access-Control-Allow-Headers': 'authorization,custom',
+        });
+        response.end();
+        return;
+      }
+      resolve(request);
+      response.writeHead(200, {
+        'Access-Control-Allow-Origin': server.PREFIX,
+        'Access-Control-Allow-Credentials': 'true',
+      });
+      response.end('done');
+    });
+    const text = await page.evaluate(async url => {
+      const data = await fetch(url, {
+        headers: {
+          authorization: 'credentials',
+          custom: 'foo',
+        },
+        credentials: 'include',
+      });
+      return data.text();
+    }, server.CROSS_PROCESS_PREFIX + '/something');
+    expect(text).toBe('done');
+    const serverRequest = await serverRequestPromise;
+    expect.soft(serverRequest.headers['authorization']).toBe('credentials');
+    expect.soft(serverRequest.headers['custom']).toBe('foo');
+  }
+);
 
-  server.setRoute('/final', (request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html' });
-    response.end('<!doctype html><title>final</title><p>ok</p>');
-  });
-  // Cross-origin 307 redirect that preserves the POST method.
-  server.setRoute('/redirect307', (request, response) => {
-    response.writeHead(307, { location: `${server.PREFIX}/final` });
-    response.end();
-  });
+it(
+  'propagate headers cross origin redirect',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
+    ],
+  },
+  async ({ page, server, isAndroid }) => {
+    it.fixme(isAndroid, 'receives authorization:credentials header');
 
-  await page.goto(server.PREFIX + '/empty.html');
-  await page.setContent(`
+    await page.goto(server.PREFIX + '/empty.html');
+    let resolve;
+    const serverRequestPromise = new Promise<http.IncomingMessage>(f => (resolve = f));
+    server.setRoute('/something', (request, response) => {
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': server.PREFIX,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
+          'Access-Control-Allow-Headers': 'authorization,cookie,custom',
+        });
+        response.end();
+        return;
+      }
+      resolve(request);
+      response.writeHead(200, {
+        'Access-Control-Allow-Origin': server.PREFIX,
+        'Access-Control-Allow-Credentials': 'true',
+      });
+      response.end('done');
+    });
+    server.setRoute('/redirect', (_request, response) => {
+      response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
+      response.end();
+    });
+    await page.evaluate(() => (document.cookie = 'a=b'));
+    const text = await page.evaluate(async url => {
+      const data = await fetch(url, {
+        headers: {
+          authorization: 'credentials',
+          custom: 'foo',
+        },
+        credentials: 'include',
+      });
+      return data.text();
+    }, server.PREFIX + '/redirect');
+    expect(text).toBe('done');
+    const serverRequest = await serverRequestPromise;
+    /** Authorization header not propagated to cross-origin redirect. */
+    expect.soft(serverRequest.headers['authorization']).toBeFalsy();
+    expect.soft(serverRequest.headers['cookie']).toBeFalsy();
+    expect.soft(serverRequest.headers['custom']).toBe('foo');
+  }
+);
+
+it(
+  'propagate headers cross origin redirect after interception',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
+    ],
+  },
+  async ({ page, server, browserName, isAndroid }) => {
+    it.skip(isAndroid, 'No cross-process on Android');
+
+    await page.goto(server.PREFIX + '/empty.html');
+    let resolve;
+    const serverRequestPromise = new Promise<http.IncomingMessage>(f => (resolve = f));
+    server.setRoute('/something', (request, response) => {
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': server.PREFIX,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
+          'Access-Control-Allow-Headers': 'authorization,cookie,custom',
+        });
+        response.end();
+        return;
+      }
+      resolve(request);
+      response.writeHead(200, {
+        'Access-Control-Allow-Origin': server.PREFIX,
+        'Access-Control-Allow-Credentials': 'true',
+      });
+      response.end('done');
+    });
+    server.setRoute('/redirect', (_request, response) => {
+      response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
+      response.end();
+    });
+    await page.evaluate(() => (document.cookie = 'a=b'));
+    await page.route('**/redirect', async route => {
+      await route.continue({
+        headers: {
+          ...route.request().headers(),
+          authorization: 'credentials',
+          custom: 'foo',
+        },
+      });
+    });
+    const text = await page.evaluate(async url => {
+      const data = await fetch(url, {
+        headers: {
+          authorization: 'none',
+        },
+        credentials: 'include',
+      });
+      return data.text();
+    }, server.PREFIX + '/redirect');
+    expect(text).toBe('done');
+    const serverRequest = await serverRequestPromise;
+    if (browserName === 'webkit') {
+      expect.soft(serverRequest.headers['authorization']).toBeFalsy();
+    } else {
+      expect.soft(serverRequest.headers['authorization']).toBe('credentials');
+    }
+    expect.soft(serverRequest.headers['cookie']).toBeFalsy();
+    expect.soft(serverRequest.headers['custom']).toBe('foo');
+  }
+);
+
+it(
+  'continue should pass on 307 cross-origin redirect',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41690' },
+  },
+  async ({ page, server, isAndroid }) => {
+    it.skip(isAndroid, 'No cross-process on Android');
+
+    server.setRoute('/final', (_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      response.end('<!doctype html><title>final</title><p>ok</p>');
+    });
+    /** Cross-origin 307 redirect that preserves the POST method. */
+    server.setRoute('/redirect307', (_request, response) => {
+      response.writeHead(307, { location: `${server.PREFIX}/final` });
+      response.end();
+    });
+
+    await page.goto(server.PREFIX + '/empty.html');
+    await page.setContent(`
     <form id="f" method="POST" action="${server.CROSS_PROCESS_PREFIX}/redirect307">
       <input type="submit">
     </form>`);
 
-  await page.route('**/*', route => route.continue());
-  await Promise.all([
-    page.waitForURL(`${server.PREFIX}/final`),
-    page.locator('input').click(),
-  ]);
-  await expect(page.locator('p')).toHaveText('ok');
-});
+    await page.route('**/*', route => route.continue());
+    await Promise.all([page.waitForURL(`${server.PREFIX}/final`), page.locator('input').click()]);
+    await expect(page.locator('p')).toHaveText('ok');
+  }
+);
 
 it('should intercept css variable with background url', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/19158' });
 
-  server.setRoute('/test.html', (request, response) => {
+  server.setRoute('/test.html', (_request, response) => {
     response.setHeader('Content-Type', 'text/html');
     response.end(`
     <style>
@@ -921,9 +943,9 @@ it('should intercept css variable with background url', async ({ page, server })
     <div>Yo!</div>`);
   });
   let interceptCallback;
-  const interceptPromise = new Promise(f => interceptCallback = f);
+  const interceptPromise = new Promise(f => (interceptCallback = f));
   let interceptedRequests = 0;
-  await page.route(server.PREFIX + '/pptr.png', async (route, request) => {
+  await page.route(server.PREFIX + '/pptr.png', async (route, _request) => {
     ++interceptedRequests;
     interceptCallback();
     void route.continue();
@@ -935,10 +957,10 @@ it('should intercept css variable with background url', async ({ page, server })
   expect(interceptedRequests).toBe(1);
 });
 
-it('continue should not change multipart/form-data body', async ({ page, server, browserName }) => {
+it('continue should not change multipart/form-data body', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/19158' });
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/upload', (request, response) => {
+  server.setRoute('/upload', (_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/plain' });
     response.end('done');
   });
@@ -969,47 +991,53 @@ it('continue should not change multipart/form-data body', async ({ page, server,
     'Content-Type: application/octet-stream',
     '',
     'file content',
-    '------'].join('\r\n');
+    '------',
+  ].join('\r\n');
   expect.soft((await reqBefore.postBody).toString('utf8')).toContain(fileContent);
   expect.soft((await reqAfter.postBody).toString('utf8')).toContain(fileContent);
 });
 
-it('should not forward Host header on cross-origin redirect', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/36719'
+it(
+  'should not forward Host header on cross-origin redirect',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/36719',
+    },
+  },
+  async ({ page, server, browserName }) => {
+    const redirectTargetPath = '/final';
+    const redirectSourcePath = '/redirect';
+
+    let redirectedHost: string | undefined;
+    server.setRoute(redirectTargetPath, (req, res) => {
+      redirectedHost = req.headers['host'];
+      res.end('OK');
+    });
+
+    let firstHost: string | undefined;
+    server.setRoute(redirectSourcePath, (req, res) => {
+      firstHost = req.headers['host'];
+      res.writeHead(302, { location: `${server.CROSS_PROCESS_PREFIX}${redirectTargetPath}` });
+      res.end();
+    });
+
+    await page.route('**/*', async route => {
+      const headers = route.request().headers();
+      if (browserName === 'firefox') {
+        expect(headers).toHaveProperty('host');
+      } else {
+        expect(headers).not.toHaveProperty('host');
+      }
+      await route.continue({ headers });
+    });
+
+    const response = await page.goto(server.PREFIX + redirectSourcePath);
+    expect(response.status()).toBe(200);
+    expect(firstHost).toBe(new URL(server.PREFIX).host);
+    expect(redirectedHost).toBe(new URL(server.CROSS_PROCESS_PREFIX).host);
   }
-}, async ({ page, server, browserName }) => {
-  const redirectTargetPath = '/final';
-  const redirectSourcePath = '/redirect';
-
-  let redirectedHost: string | undefined;
-  server.setRoute(redirectTargetPath, (req, res) => {
-    redirectedHost = req.headers['host'];
-    res.end('OK');
-  });
-
-  let firstHost: string | undefined;
-  server.setRoute(redirectSourcePath, (req, res) => {
-    firstHost = req.headers['host'];
-    res.writeHead(302, { location: `${server.CROSS_PROCESS_PREFIX}${redirectTargetPath}` });
-    res.end();
-  });
-
-  await page.route('**/*', async route => {
-    const headers = route.request().headers();
-    if (browserName === 'firefox')
-      expect(headers).toHaveProperty('host');
-    else
-      expect(headers).not.toHaveProperty('host');
-    await route.continue({ headers });
-  });
-
-  const response = await page.goto(server.PREFIX + redirectSourcePath);
-  expect(response.status()).toBe(200);
-  expect(firstHost).toBe(new URL(server.PREFIX).host);
-  expect(redirectedHost).toBe(new URL(server.CROSS_PROCESS_PREFIX).host);
-});
+);
 
 it('postData should return empty string when overriding body with empty string', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);

@@ -20,9 +20,11 @@ const fs = require('fs');
 const path = require('path');
 const { argv } = require('process');
 
-// From https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/prefs/prefs_tab_helper.cc;l=130;drc=62b77bef90de54f0136b51935fa2d5814a1b4da9
-// and https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/platform/text/locale_to_script_mapping.cc;l=44;drc=befcb6de95fb8c88c162ce1f64111f6c17351b13
-// note that some suffixes like _JAPANESE, _KOREAN don't have matching icu codes.
+/**
+ * From https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/prefs/prefs_tab_helper.cc;l=130;drc=62b77bef90de54f0136b51935fa2d5814a1b4da9
+ * and https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/platform/text/locale_to_script_mapping.cc;l=44;drc=befcb6de95fb8c88c162ce1f64111f6c17351b13
+ * note that some suffixes like _JAPANESE, _KOREAN don't have matching icu codes.
+ */
 const codeToScriptName = new Map([
     ['ARABIC', 'arab'],
     ['CYRILLIC', 'cyrl'],
@@ -66,7 +68,7 @@ class ScriptFontFamilies {
 if (argv.length < 3)
     throw new Error('Expected path to "chromium/src" checkout as first argument')
 
-// Upstream files location is https://chromium.googlesource.com/chromium/src/+/main/chrome/app/resources/locale_settings_linux.grd
+/** Upstream files location is https://chromium.googlesource.com/chromium/src/+/main/chrome/app/resources/locale_settings_linux.grd */
 const resourceDir = path.join(argv[2], 'chrome/app/resources/');
 if (!fs.existsSync(resourceDir))
     throw new Error(`Path ${resourceDir} does not exist`);
@@ -96,7 +98,7 @@ for (const platform of ['linux', 'mac', 'win']) {
             familyName = idToProtocol.get(id);
             if (name !== id) {
                 const suffix = name.substring(id.length + 1);
-                // We don't support this, see https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/prefs/prefs_tab_helper.cc;l=384-390;drc=62b77bef90de54f0136b51935fa2d5814a1b4da9
+                /** We don't support this, see https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/prefs/prefs_tab_helper.cc;l=384-390;drc=62b77bef90de54f0136b51935fa2d5814a1b4da9 */
                 if (suffix === 'ALT_WIN')
                     continue;
                 scriptName = codeToScriptName.get(suffix);
@@ -105,7 +107,7 @@ for (const platform of ['linux', 'mac', 'win']) {
             }
             break;
         }
-        // Skip things like IDS_NTP_FONT_FAMILY, IDS_MINIMUM_FONT_SIZE etc.
+        /** Skip things like IDS_NTP_FONT_FAMILY, IDS_MINIMUM_FONT_SIZE etc. */
         if (!familyName)
             return;
         fontFamilies.setFont(scriptName, familyName, e['_'])

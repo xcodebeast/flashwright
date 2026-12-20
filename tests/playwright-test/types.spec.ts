@@ -375,7 +375,7 @@ test('config should allow void/empty options', async ({ runTSC }) => {
       import { test, expect } from '@playwright/test';
       test('my test', async () => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });

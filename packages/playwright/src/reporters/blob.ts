@@ -37,7 +37,7 @@ export const currentBlobReportVersion = 2;
 
 export class BlobReporter extends TeleReporterEmitter {
   private readonly _messages: JsonEvent[] = [];
-  private readonly _attachments: { originalPath: string, zipEntryPath: string }[] = [];
+  private readonly _attachments: { originalPath: string; zipEntryPath: string }[] = [];
   private readonly _options: BlobReporterOptions & CommonReporterOptions;
   private readonly _salt: string;
   private _config!: FullConfig;
@@ -45,8 +45,9 @@ export class BlobReporter extends TeleReporterEmitter {
   constructor(options: BlobReporterOptions & CommonReporterOptions) {
     super(message => this._messages.push(message));
     this._options = options;
-    if (this._options.fileName && !this._options.fileName.endsWith('.zip'))
+    if (this._options.fileName && !this._options.fileName.endsWith('.zip')) {
       throw new Error(`Blob report file name must end with .zip extension: ${this._options.fileName}`);
+    }
     this._salt = createGuid();
   }
 
@@ -54,23 +55,25 @@ export class BlobReporter extends TeleReporterEmitter {
     const metadata: BlobReportMetadata = {
       version: currentBlobReportVersion,
       userAgent: getUserAgent(),
-      // TODO: remove after some time, recommend config.tag instead.
+      /** TODO: remove after some time, recommend config.tag instead. */
       name: process.env.PWTEST_BOT_NAME,
       shard: config.shard ?? undefined,
       pathSeparator: path.sep,
     };
     this._messages.push({
       method: 'onBlobReportMetadata',
-      params: metadata
+      params: metadata,
     });
 
     this._config = config;
     super.onConfigure(config);
   }
 
-  override async onTestPaused(test: TestCase, result: TestResult) {
-    // onTestPaused is only relevant for interactive use, not for blob replays.
-    // merge-reports still gets onStepBegin/onStepEnd for pausing, but not the interactive part, so this is a no-op.
+  override async onTestPaused(_test: TestCase, _result: TestResult) {
+    /**
+     * onTestPaused is only relevant for interactive use, not for blob replays.
+     * merge-reports still gets onStepBegin/onStepEnd for pausing, but not the interactive part, so this is a no-op.
+     */
   }
 
   override async onEnd(result: FullResult): Promise<void> {
@@ -85,13 +88,17 @@ export class BlobReporter extends TeleReporterEmitter {
     });
 
     (zipFile as any as EventEmitter).on('error', error => zipFinishPromise.reject(error));
-    zipFile.outputStream.pipe(fs.createWriteStream(zipFileName)).on('close', () => {
-      zipFinishPromise.resolve(undefined);
-    }).on('error', error => zipFinishPromise.reject(error));
+    zipFile.outputStream
+      .pipe(fs.createWriteStream(zipFileName))
+      .on('close', () => {
+        zipFinishPromise.resolve(undefined);
+      })
+      .on('error', error => zipFinishPromise.reject(error));
 
     for (const { originalPath, zipEntryPath } of this._attachments) {
-      if (!fs.statSync(originalPath, { throwIfNoEntry: false })?.isFile())
+      if (!fs.statSync(originalPath, { throwIfNoEntry: false })?.isFile()) {
         continue;
+      }
       zipFile.addFile(originalPath, zipEntryPath);
     }
 
@@ -109,18 +116,20 @@ export class BlobReporter extends TeleReporterEmitter {
       default: {
         fileName: this._defaultReportName(this._config),
         outputDir: 'blob-report',
-      }
+      },
     })!;
-    if (!process.env.PWTEST_BLOB_DO_NOT_REMOVE)
+    if (!process.env.PWTEST_BLOB_DO_NOT_REMOVE) {
       await removeFolders([outputDir!]);
+    }
     await fs.promises.mkdir(path.dirname(outputFile), { recursive: true });
     return outputFile;
   }
 
   private _defaultReportName(config: FullConfig) {
     let reportName = 'report';
-    if (this._options._commandHash)
+    if (this._options._commandHash) {
       reportName += '-' + sanitizeForFilePath(this._options._commandHash);
+    }
     if (config.shard) {
       const paddedNumber = `${config.shard.current}`.padStart(`${config.shard.total}`.length, '0');
       reportName = `${reportName}-${paddedNumber}`;
@@ -130,9 +139,10 @@ export class BlobReporter extends TeleReporterEmitter {
 
   override _serializeAttachments(attachments: TestResult['attachments']): JsonAttachment[] {
     return super._serializeAttachments(attachments).map(attachment => {
-      if (!attachment.path)
+      if (!attachment.path) {
         return attachment;
-      // Add run guid to avoid clashes between shards.
+      }
+      /** Add run guid to avoid clashes between shards. */
       const sha1 = calculateSha1(attachment.path + this._salt);
       const extension = mime.getExtension(attachment.contentType) || 'dat';
       const newPath = `resources/${sha1}.${extension}`;

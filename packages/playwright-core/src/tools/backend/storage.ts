@@ -26,7 +26,12 @@ const storageState = defineTool({
     title: 'Save storage state',
     description: 'Save storage state (cookies, local storage) to a file for later reuse',
     inputSchema: z.object({
-      filename: z.string().optional().describe('File name to save the storage state to. Relative file names are resolved against the workspace root. If not specified, the storage state is saved into the output directory as `storage-state-{timestamp}.json`.'),
+      filename: z
+        .string()
+        .optional()
+        .describe(
+          'File name to save the storage state to. Relative file names are resolved against the workspace root. If not specified, the storage state is saved into the output directory as `storage-state-{timestamp}.json`.'
+        ),
     }),
     type: 'readOnly',
   },
@@ -35,7 +40,10 @@ const storageState = defineTool({
     const browserContext = await context.currentBrowserContext();
     const state = await browserContext.storageState();
     const serializedState = JSON.stringify(state, null, 2);
-    const resolvedFile = await response.resolveClientOutputFile({ prefix: 'storage-state', ext: 'json', suggestedFilename: params.filename }, 'Storage state');
+    const resolvedFile = await response.resolveClientOutputFile(
+      { prefix: 'storage-state', ext: 'json', suggestedFilename: params.filename },
+      'Storage state'
+    );
     response.addCode(`await page.context().storageState({ path: ${escapeWithQuotes(resolvedFile.relativeName)} });`);
     await response.addFileResult(resolvedFile, serializedState);
   },
@@ -63,7 +71,4 @@ const setStorageState = defineTool({
   },
 });
 
-export default [
-  storageState,
-  setStorageState,
-];
+export default [storageState, setStorageState];

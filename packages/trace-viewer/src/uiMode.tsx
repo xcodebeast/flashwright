@@ -23,8 +23,9 @@ import { UIModeView } from './ui/uiModeView';
 (async () => {
   applyTheme();
   if (window.location.protocol !== 'file:') {
-    if (!navigator.serviceWorker)
+    if (!navigator.serviceWorker) {
       throw new Error(`Service workers are not supported.\nMake sure to serve the website (${window.location}) via HTTPS or localhost.`);
+    }
     navigator.serviceWorker.register('sw.bundle.js');
     if (!navigator.serviceWorker.controller) {
       await new Promise<void>(f => {
@@ -32,9 +33,11 @@ import { UIModeView } from './ui/uiModeView';
       });
     }
 
-    // Keep SW running.
-    setInterval(function() { fetch('ping'); }, 10000);
+    /** Keep SW running. */
+    setInterval(function () {
+      fetch('ping');
+    }, 10000);
   }
 
-  ReactDOM.createRoot(document.querySelector('#root')!).render(<UIModeView/>);
+  ReactDOM.createRoot(document.querySelector('#root')!).render(<UIModeView />);
 })();

@@ -36,15 +36,17 @@ const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions> = {
   workers: process.env.CI ? 1 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 3 : 0,
-  reporter: process.env.CI ? [
-    ['dot'],
-    // Needed since tests/electron/package.json exists which would otherwise be picked up as tests/electron/ (outputDir)
-    ['blob', { outputDir: path.resolve(__dirname, '../../blob-report') }],
-    ['../config/parquetReporter.ts'],
-  ] : 'line',
+  reporter: process.env.CI
+    ? [
+        ['dot'],
+        /** Needed since tests/electron/package.json exists which would otherwise be picked up as tests/electron/ (outputDir) */
+        ['blob', { outputDir: path.resolve(__dirname, '../../blob-report') }],
+        ['../config/parquetReporter.ts'],
+      ]
+    : 'line',
   tag: process.env.PW_TAG,
   projects: [],
-  globalSetup: './globalSetup.ts'
+  globalSetup: './globalSetup.ts',
 };
 
 const metadata = {
@@ -68,7 +70,7 @@ config.projects.push({
 
 config.projects.push({
   name: 'electron-page',
-  // Share screenshots with chromium.
+  /** Share screenshots with chromium. */
   snapshotPathTemplate: '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}-chromium{ext}',
   use: {
     browserName: 'chromium',

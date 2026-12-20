@@ -22,7 +22,6 @@ const fs = require('fs');
 const path = require('path');
 const { parseApi } = require('../api_parser');
 const md = require('../../markdown');
-const { ESLint } = require('eslint')
 const child_process = require('child_process');
 const os = require('os');
 
@@ -54,7 +53,7 @@ const run = async () => {
   for (const filePath of getAllMarkdownFiles(documentationRoot)) {
     const data = fs.readFileSync(filePath, 'utf-8');
     let rootNode = md.parse(data);
-    // Renders links.
+    /** Renders links. */
     documentation.renderLinksInNodes(rootNode);
     documentation.generateSourceCodeComments();
     md.visitAll(rootNode, node => {
@@ -70,8 +69,6 @@ const run = async () => {
     });
   }
   await lintingServiceFactory.lintAndReport(codeSnippets);
-  if (jsOnly)
-    return;
   const { hasErrors } = lintingServiceFactory.reportMetrics();
   if (hasErrors)
     process.exit(1);
@@ -136,84 +133,48 @@ class JSLintingService extends LintingService {
     'render(',
   ];
 
-  async _init() {
-    if (this._eslint)
-      return this._eslint;
-
-    const { fixupConfigRules } = await import('@eslint/compat');
-    const { FlatCompat }  = await import('@eslint/eslintrc');
-      // @ts-ignore
-    const js = (await import('@eslint/js')).default;
-
-    const compat = new FlatCompat({
-      baseDirectory: __dirname,
-      // @ts-ignore
-      recommendedConfig: js.configs.recommended,
-      allConfig: js.configs.all
-    });
-    const baseConfig = fixupConfigRules(compat.extends('plugin:react/recommended', 'plugin:@typescript-eslint/disable-type-checked'));
-    const { baseRules }= await import('../../../eslint.config.mjs');
-
-    this._eslint = new ESLint({
-      baseConfig,
-      plugins: /** @type {any}*/({
-        '@stylistic': (await import('@stylistic/eslint-plugin')).default,
-      }),
-      ignore: false,
-      overrideConfig: {
-        files: ['**/*.ts', '**/*.tsx'],
-        settings: {
-          react: { version: 'detect' },
-        },
-        languageOptions: {
-          // @ts-ignore
-          parser: await import('@typescript-eslint/parser'),
-          ecmaVersion: 'latest',
-          sourceType: 'module',
-        },
-        rules: /** @type {any}*/({
-          ...baseRules,
-          'notice/notice': 'off',
-          '@typescript-eslint/no-unused-vars': 'off',
-          'max-len': ['error', { code: 100 }],
-          'react/react-in-jsx-scope': 'off',
-          'eol-last': 'off',
-          '@typescript-eslint/consistent-type-imports': 'off',
-        }),
-      }
-    });
-    return this._eslint;
-  }
-
   supports(codeLang) {
     return codeLang === 'js' || codeLang === 'ts';
   }
 
-  /**
-   * @param {CodeSnippet} snippet
-   * @returns {Promise<LintResult>}
-   */
-  async _lintSnippet(snippet) {
-    const eslint = await this._init();
-    if (this._knownBadSnippets.some(s => snippet.code.includes(s)))
-      return { status: 'ok' };
-    const results = await eslint.lintText(snippet.code, { filePath: path.join(__dirname, 'file.tsx') });
-    if (!results || !results.length || !results[0].messages.length)
-      return { status: 'ok' };
-    const result = results[0];
-    const error = result.source ? results[0].messages[0].message + '\n\n' + codeFrameColumns(result.source, { start: result.messages[0] }, { highlightCode: true }) : results[0].messages[0].message;
-    return { status: 'error', error };
-  }
-
-  /**
-   * @param {CodeSnippet[]} snippets
-   * @returns {Promise<LintResult[]>}
-   */
+  /** Flashwright: lint the examples in one Bun process per language without sharing their scopes. */
   async lint(snippets) {
-    const result = [];
-    for (let i = 0; i < snippets.length; ++i)
-      result.push(await this._lintSnippet(snippets[i]));
-    return result;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'playwright-snippets-'));
+    try {
+      const results = snippets.map(() => ({ status: 'ok' }));
+      let count = 0;
+      for (const [index, snippet] of snippets.entries()) {
+        if (this._knownBadSnippets.some(s => snippet.code.includes(s)))
+          continue;
+        const longLine = snippet.code.split('\n').findIndex(line => [...line].length > 100);
+        if (longLine !== -1) {
+          results[index] = { status: 'error', error: `Line ${longLine + 1} exceeds 100 characters.` };
+          continue;
+        }
+        fs.writeFileSync(path.join(dir, index + '.tsx'), snippet.code);
+        ++count;
+      }
+      if (!count)
+        return results;
+      const config = path.join(PROJECT_DIR, 'utils/lint/snippets.mjs');
+      const run = child_process.spawnSync('bun', ['lint', '--no-script', '--config', config, '--format=json', '.'], {
+        cwd: dir, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+      });
+      if (run.error || (run.status !== 0 && run.status !== 1))
+        throw run.error || new Error(run.stderr || 'Bun snippet lint failed');
+      const files = JSON.parse(run.stdout);
+      for (const file of files) {
+        const index = Number(path.basename(file.filePath, '.tsx'));
+        const message = file.messages[0];
+        if (!message)
+          continue;
+        const frame = codeFrameColumns(snippets[index].code, { start: message }, { highlightCode: true });
+        results[index] = { status: 'error', error: message.message + '\n\n' + frame };
+      }
+      return results;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 

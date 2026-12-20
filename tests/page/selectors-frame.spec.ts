@@ -19,14 +19,17 @@ import { test as it, expect } from './pageTest';
 
 async function routeIframe(page: Page) {
   await page.route('**/empty.html', route => {
-    route.fulfill({
-      body: '<iframe src="iframe.html"></iframe>',
-      contentType: 'text/html'
-    }).catch(() => {});
+    route
+      .fulfill({
+        body: '<iframe src="iframe.html"></iframe>',
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
   await page.route('**/iframe.html', route => {
-    route.fulfill({
-      body: `
+    route
+      .fulfill({
+        body: `
         <html>
           <div>
             <button>Hello iframe</button>
@@ -35,14 +38,17 @@ async function routeIframe(page: Page) {
           <span>1</span>
           <span>2</span>
         </html>`,
-      contentType: 'text/html'
-    }).catch(() => {});
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
   await page.route('**/iframe-2.html', route => {
-    route.fulfill({
-      body: '<html><button tag="iframe2">Hello nested iframe</button></html>',
-      contentType: 'text/html'
-    }).catch(() => {});
+    route
+      .fulfill({
+        body: '<html><button tag="iframe2">Hello nested iframe</button></html>',
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
 }
 
@@ -112,12 +118,12 @@ it('$$ should not wait for frame', async ({ page, server }) => {
 it('$eval should throw for missing frame', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   {
-    const error = await page.$eval('iframe >> internal:control=enter-frame >> canvas', e => 1).catch(e => e);
+    const error = await page.$eval('iframe >> internal:control=enter-frame >> canvas', _e => 1).catch(e => e);
     expect(error.message).toContain('page.$eval: Failed to find element matching selector');
   }
   {
     const body = await page.$('body');
-    const error = await body.$eval('iframe >> internal:control=enter-frame >> canvas', e => 1).catch(e => e);
+    const error = await body.$eval('iframe >> internal:control=enter-frame >> canvas', _e => 1).catch(e => e);
     expect(error.message).toContain('elementHandle.$eval: Failed to find element matching selector');
   }
 });
@@ -202,34 +208,32 @@ it('should capture after the enter-frame', async ({ page, server }) => {
 
 it('should click in lazy iframe', async ({ page, server }) => {
   await page.route('**/iframe.html', route => {
-    route.fulfill({
-      body: '<html><button>Hello iframe</button></html>',
-      contentType: 'text/html'
-    }).catch(() => {});
+    route
+      .fulfill({
+        body: '<html><button>Hello iframe</button></html>',
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
 
-  // empty pge
+  /** empty pge */
   await page.goto(server.EMPTY_PAGE);
 
-  // add blank iframe
+  /** add blank iframe */
   setTimeout(() => {
     void page.evaluate(() => {
       const iframe = document.createElement('iframe');
       document.body.appendChild(iframe);
     });
-    // navigate iframe
+    /** navigate iframe */
     setTimeout(() => {
-      void page.evaluate(() => document.querySelector('iframe').src = 'iframe.html');
+      void page.evaluate(() => (document.querySelector('iframe').src = 'iframe.html'));
     }, 500);
   }, 500);
 
-  // Click in iframe
+  /** Click in iframe */
   const button = page.locator('iframe >> internal:control=enter-frame >> button');
-  const [, text] = await Promise.all([
-    button.click(),
-    button.innerText(),
-    expect(button).toHaveText('Hello iframe')
-  ]);
+  const [, text] = await Promise.all([button.click(), button.innerText(), expect(button).toHaveText('Hello iframe')]);
   expect(text).toBe('Hello iframe');
 });
 
@@ -266,7 +270,7 @@ it('waitForSelector should survive iframe navigation (handle)', async ({ page, s
   await page.goto(server.EMPTY_PAGE);
   const body = await page.$('body');
   const promise = body.waitForSelector('iframe >> internal:control=enter-frame >> button:has-text("Hello nested iframe")');
-  void page.locator('iframe').evaluate(e => (e as HTMLIFrameElement).src = 'iframe-2.html');
+  void page.locator('iframe').evaluate(e => ((e as HTMLIFrameElement).src = 'iframe-2.html'));
   await promise;
 });
 
@@ -289,7 +293,7 @@ it('click should survive iframe navigation', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const button = page.locator('iframe >> internal:control=enter-frame >> button:has-text("Hello nested iframe")');
   const promise = button.click();
-  void page.locator('iframe').evaluate(e => (e as HTMLIFrameElement).src = 'iframe-2.html');
+  void page.locator('iframe').evaluate(e => ((e as HTMLIFrameElement).src = 'iframe-2.html'));
   await promise;
 });
 
@@ -302,7 +306,7 @@ it('click should survive navigation', async ({ page, server }) => {
   await promise;
 });
 
-it('should non work for non-frame', async ({ page, server }) => {
+it('should non work for non-frame', async ({ page, server: _server }) => {
   await routeIframe(page);
   await page.setContent('<div></div>');
   const button = page.locator('div >> internal:control=enter-frame >> button');
@@ -314,7 +318,7 @@ it('should non work for non-frame', async ({ page, server }) => {
 it('should match in a descendant frame', async ({ page, server }) => {
   await routeIframe(page);
   await page.goto(server.EMPTY_PAGE);
-  // The main frame has no <div>; only the iframe.html child frame does.
+  /** The main frame has no <div>; only the iframe.html child frame does. */
   const div = page.locator('internal:control=any-frame >> div');
   await div.waitFor();
   await expect(div).toHaveCount(1);
@@ -324,7 +328,7 @@ it('should match in a descendant frame', async ({ page, server }) => {
 it('should match in a deeply nested frame', async ({ page, server }) => {
   await routeIframe(page);
   await page.goto(server.EMPTY_PAGE);
-  // The main frame has no <div>; only the iframe.html child frame does.
+  /** The main frame has no <div>; only the iframe.html child frame does. */
   const button = page.locator('internal:control=any-frame >> button[tag="iframe2"]');
   await button.waitFor();
   await expect(button).toHaveCount(1);
@@ -334,7 +338,7 @@ it('should match in a deeply nested frame', async ({ page, server }) => {
 it('should not match a chain across frames', async ({ page, server }) => {
   await routeIframe(page);
   await page.goto(server.EMPTY_PAGE);
-  // The <div> lives in the iframe.html frame, while the button lives in the frame nested below it.
+  /** The <div> lives in the iframe.html frame, while the button lives in the frame nested below it. */
   await expect(page.locator('internal:control=any-frame >> div >> button[tag="iframe2"]')).toHaveCount(0);
   await expect(page.locator('internal:control=any-frame >> div >> button')).toHaveText('Hello iframe');
 });
@@ -367,22 +371,31 @@ it('should throw when matching elements in multiple frames', async ({ page, serv
   });
   await page.goto(server.EMPTY_PAGE);
 
-  // Make sure both child frames have their <div> before matching, otherwise resolution
-  // may transiently collapse to a single frame.
+  /**
+   * Make sure both child frames have their <div> before matching, otherwise resolution
+   * may transiently collapse to a single frame.
+   */
   await expect.poll(() => page.frames().length).toBe(3);
   for (const frame of page.frames()) {
-    if (frame !== page.mainFrame())
+    if (frame !== page.mainFrame()) {
       await frame.waitForSelector('div');
+    }
   }
 
-  const error = await page.locator('internal:control=any-frame >> div').innerHTML().catch(e => e);
+  const error = await page
+    .locator('internal:control=any-frame >> div')
+    .innerHTML()
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
 it('should not allow any-frame in the middle of a selector', async ({ page, server }) => {
   await routeIframe(page);
   await page.goto(server.EMPTY_PAGE);
-  const error = await page.locator('iframe >> internal:control=any-frame >> div').waitFor().catch(e => e);
+  const error = await page
+    .locator('iframe >> internal:control=any-frame >> div')
+    .waitFor()
+    .catch(e => e);
   expect(error.message).toContain('"any-frame" is only allowed as the first selector token');
 });
 
@@ -395,11 +408,17 @@ it('should allow entering frames from any frame', async ({ page, server }) => {
 });
 
 it('should not allow any-frame after entering a frame', async ({ page }) => {
-  const error = await page.locator('iframe >> internal:control=enter-frame >> internal:control=any-frame >> button').count().catch(e => e);
+  const error = await page
+    .locator('iframe >> internal:control=enter-frame >> internal:control=any-frame >> button')
+    .count()
+    .catch(e => e);
   expect(error.message).toContain('"any-frame" is only allowed as the first selector token');
 });
 
 it('should not allow dangling enter-frame after any-frame', async ({ page }) => {
-  const error = await page.locator('internal:control=any-frame >> iframe >> internal:control=enter-frame').count().catch(e => e);
+  const error = await page
+    .locator('internal:control=any-frame >> iframe >> internal:control=enter-frame')
+    .count()
+    .catch(e => e);
   expect(error.message).toContain('Selector cannot end with entering frame');
 });

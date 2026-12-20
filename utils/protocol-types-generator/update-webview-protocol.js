@@ -1,14 +1,16 @@
-//
-// Fetches upstream WebKit Web Inspector protocol definitions from
-// github.com/WebKit/WebKit (main branch) and generates an up-to-date
-// `packages/playwright-core/src/server/webkit/webview/protocol.d.ts` so we
-// can verify our webview code against the upstream API surface.
-//
-// Outputs (next to the .d.ts):
-//   - protocol.json — merged source consumed by jsonToTS()
-//   - protocol.d.ts — TypeScript types
-//
-// Usage: node utils/protocol-types-generator/update-webview-protocol.js
+/**
+ *
+ * Fetches upstream WebKit Web Inspector protocol definitions from
+ * github.com/WebKit/WebKit (main branch) and generates an up-to-date
+ * `packages/playwright-core/src/server/webkit/webview/protocol.d.ts` so we
+ * can verify our webview code against the upstream API surface.
+ *
+ * Outputs (next to the .d.ts):
+ *   - protocol.json — merged source consumed by jsonToTS()
+ *   - protocol.d.ts — TypeScript types
+ *
+ * Usage: node utils/protocol-types-generator/update-webview-protocol.js
+ */
 
 const fs = require('fs');
 const path = require('path');

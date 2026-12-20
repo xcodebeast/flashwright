@@ -22,12 +22,15 @@ import type { BrowserContextDispatcher } from './browserContextDispatcher';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
-export class DialogDispatcher extends Dispatcher<Dialog, channels.DialogChannel, BrowserContextDispatcher | PageDispatcher> implements channels.DialogChannel {
+export class DialogDispatcher
+  extends Dispatcher<Dialog, channels.DialogChannel, BrowserContextDispatcher | PageDispatcher>
+  implements channels.DialogChannel
+{
   _type_Dialog = true;
 
   constructor(scope: BrowserContextDispatcher, dialog: Dialog) {
     const page = PageDispatcher.fromNullable(scope, dialog.page().initializedOrUndefined());
-    // Prefer scoping to the page, unless we don't have one.
+    /** Prefer scoping to the page, unless we don't have one. */
     super(page || scope, dialog, 'Dialog', {
       page,
       type: dialog.type(),
@@ -40,7 +43,7 @@ export class DialogDispatcher extends Dispatcher<Dialog, channels.DialogChannel,
     await this._object.accept(progress, params.promptText);
   }
 
-  async dismiss(params: channels.DialogDismissParams, progress: Progress): Promise<void> {
+  async dismiss(_params: channels.DialogDismissParams, progress: Progress): Promise<void> {
     await this._object.dismiss(progress);
   }
 }

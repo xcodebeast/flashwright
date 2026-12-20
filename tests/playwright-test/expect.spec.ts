@@ -29,7 +29,7 @@ test('should not expand huge arrays', async ({ runInlineTest }) => {
         a2[500] = 2;
         test.expect(a1).toEqual(a2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -43,16 +43,18 @@ test('should include custom expect message', async ({ runInlineTest }) => {
       test('custom expect message', () => {
         test.expect(1+1, 'one plus one should be two!').toEqual(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
-  expect(result.output).toContain([
-    `    Error: one plus one should be two!\n`,
-    `    expect(received).toEqual(expected) // deep equality\n`,
-    `    Expected: 3`,
-    `    Received: 2`,
-  ].join('\n'));
+  expect(result.output).toContain(
+    [
+      `    Error: one plus one should be two!\n`,
+      `    expect(received).toEqual(expected) // deep equality\n`,
+      `    Expected: 3`,
+      `    Received: 2`,
+    ].join('\n')
+  );
 });
 
 test('should include custom expect message with web-first assertions', async ({ runInlineTest }) => {
@@ -62,7 +64,7 @@ test('should include custom expect message with web-first assertions', async ({ 
       test('custom expect message', async ({page}) => {
         await expect(page.locator('x-foo'), { message: 'x-foo must be visible' }).toBeVisible({timeout: 1});
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -119,7 +121,7 @@ test('should work with generic matchers', async ({ runTSC }) => {
           expect.stringMatching('Roberto'),
         ]),
       );
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -200,7 +202,7 @@ test('should work when passing a ReadonlyArray', async ({ runTSC }) => {
         expect(page.locator('.foo')).toHaveText(readonlyArray);
         await page.locator('.foo').setInputFiles(readonlyArray);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -210,7 +212,7 @@ test('should work with expect message', async ({ runTSC }) => {
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.expect(42, 'this is expect message').toBe(42);
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -222,21 +224,19 @@ test('should work with default expect matchers and esModuleInterop=false', async
       test.expect(42).toBe(42);
     `,
     'tsconfig.json': JSON.stringify({
-      'compilerOptions': {
-        'target': 'ESNext',
-        'moduleResolution': 'node',
-        'module': 'commonjs',
-        'strict': true,
-        'rootDir': '.',
-        'esModuleInterop': false,
-        'allowSyntheticDefaultImports': true,
-        'lib': ['esnext', 'dom', 'DOM.Iterable'],
-        'types': ['node'],
-        'ignoreDeprecations': '6.0',
+      compilerOptions: {
+        target: 'ESNext',
+        moduleResolution: 'node',
+        module: 'commonjs',
+        strict: true,
+        rootDir: '.',
+        esModuleInterop: false,
+        allowSyntheticDefaultImports: true,
+        lib: ['esnext', 'dom', 'DOM.Iterable'],
+        types: ['node'],
+        ignoreDeprecations: '6.0',
       },
-      'exclude': [
-        'node_modules'
-      ]
+      exclude: ['node_modules'],
     }),
   });
   expect(result.exitCode).toBe(0);
@@ -282,7 +282,7 @@ test('should work with custom PlaywrightTest namespace', async ({ runTSC }) => {
       test.expect({}).toBeEmpty();
       test.expect({ hello: 'world' }).not.toBeEmpty();
       test.expect('').toBeNonEmpty();
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -366,7 +366,7 @@ test('should propose only the relevant matchers when custom expect matcher class
       // @ts-expect-error
       await test.expect(123).toHaveURL('https://example.com');
     });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -409,7 +409,7 @@ test('should return void/Promise when appropriate', async ({ runTSC }) => {
           const assertion: AssertType<Promise<void>, typeof value> = true;
         }
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -421,7 +421,7 @@ test('bare expect call should not throw', async ({ runInlineTest }) => {
       test('explodes', () => {
         expect('');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -456,8 +456,9 @@ test('should reasonably work in global setup', async ({ runInlineTest }) => {
 
 test('should support toHaveURL with baseURL from webServer', async ({ runInlineTest }, testInfo) => {
   const port = testInfo.workerIndex + 10500;
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async ({ page }) => {
@@ -471,7 +472,7 @@ test('should support toHaveURL with baseURL from webServer', async ({ runInlineT
         await expect(page).toHaveURL('/kek', { timeout: 1000 });
       });
       `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(path.join(__dirname, 'assets', 'simple-server.js'))} ${port}',
@@ -479,7 +480,9 @@ test('should support toHaveURL with baseURL from webServer', async ({ runInlineT
         },
       };
   `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   const output = result.output;
   expect(output).toContain('expect(page).toHaveURL');
   expect(output).toContain(`Expected: \"http://localhost:${port}/kek\"`);
@@ -489,9 +492,10 @@ test('should support toHaveURL with baseURL from webServer', async ({ runInlineT
 });
 
 test('should respect expect.timeout in toHaveURL', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `module.exports = { expect: { timeout: 1000 } }`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `module.exports = { expect: { timeout: 1000 } }`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       import { stripVTControlCharacters } from 'node:util';
 
@@ -503,15 +507,18 @@ test('should respect expect.timeout in toHaveURL', async ({ runInlineTest }) => 
         expect(error.message).toContain('data:text/html,<div>');
       });
       `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should support toHaveURL predicate', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `module.exports = { expect: { timeout: 1000 } }`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `module.exports = { expect: { timeout: 1000 } }`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       import { stripVTControlCharacters } from 'node:util';
 
@@ -523,14 +530,17 @@ test('should support toHaveURL predicate', async ({ runInlineTest }) => {
         expect(error.message).toContain('data:text/html,<div>');
       });
       `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should log scale the time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async ({ page }) => {
@@ -538,20 +548,22 @@ test('should log scale the time', async ({ runInlineTest }) => {
         await expect(page.locator('div')).toHaveText('Text', { timeout: 5000 });
       });
       `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   const output = result.output;
   const tokens = output.split('unexpected value');
-  // Log scale: 0, 100, 250, 500, 1000, 1000, ... - should be less than 10.
+  /** Log scale: 0, 100, 250, 500, 1000, 1000, ... - should be less than 10. */
   expect(tokens.length).toBeGreaterThan(1);
   expect(tokens.length).toBeLessThan(10);
   expect(result.passed).toBe(0);
   expect(result.exitCode).toBe(1);
 });
 
-
 test('should print expected/received before timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       // Flashwright: the assertion must still be waiting when the test times out.
       test.use({ failFastWhenIdle: false });
@@ -561,7 +573,9 @@ test('should print expected/received before timeout', async ({ runInlineTest }) 
         await expect(page.locator('#node')).toHaveText('Text 2');
       });
       `,
-  }, { workers: 1, timeout: 2000 });
+    },
+    { workers: 1, timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
@@ -571,8 +585,9 @@ test('should print expected/received before timeout', async ({ runInlineTest }) 
 });
 
 test('should print pending operations for toHaveText', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('fail', async ({ page }) => {
@@ -580,14 +595,16 @@ test('should print pending operations for toHaveText', async ({ runInlineTest })
         await expect(page.locator('no-such-thing')).toHaveText('Text');
       });
       `,
-  }, { workers: 1, timeout: 2000 });
+    },
+    { workers: 1, timeout: 2000 }
+  );
   expect(result.failed).toBe(1);
   expect(result.exitCode).toBe(1);
   const output = result.output;
   expect(output).toContain(`expect(locator).toHaveText(expected)`);
   expect(output).toContain('Expected: "Text"');
   expect(output).toContain('Error: element(s) not found');
-  expect(output).toContain('waiting for locator(\'no-such-thing\')');
+  expect(output).toContain("waiting for locator('no-such-thing')");
 });
 
 test('should only highlight unmatched regex in diff message for toHaveText with array', async ({ runInlineTest }) => {
@@ -620,8 +637,9 @@ test('should only highlight unmatched regex in diff message for toHaveText with 
 test('should print expected/received on Ctrl+C', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'a.test.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       // Flashwright: the assertion must still be waiting when the run is interrupted.
       test.use({ failFastWhenIdle: false });
@@ -634,7 +652,9 @@ test('should print expected/received on Ctrl+C', async ({ interactWithTestRunner
         await promise;
       });
       `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -648,8 +668,9 @@ test('should print expected/received on Ctrl+C', async ({ interactWithTestRunner
 });
 
 test('should not print timed out error message when test times out', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       // Flashwright: the assertion must still be waiting when the test times out.
       test.use({ failFastWhenIdle: false });
@@ -659,7 +680,9 @@ test('should not print timed out error message when test times out', async ({ ru
         await expect(page.locator('no-such-thing')).toHaveText('hey', { timeout: 5000 });
       });
       `,
-  }, { workers: 1, timeout: 3000 });
+    },
+    { workers: 1, timeout: 3000 }
+  );
   expect(result.failed).toBe(1);
   expect(result.exitCode).toBe(1);
   const output = result.output;
@@ -669,8 +692,9 @@ test('should not print timed out error message when test times out', async ({ ru
 });
 
 test('should not leak long expect message strings', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       let logs: string = 'Ab';
@@ -688,8 +712,10 @@ test('should not leak long expect message strings', async ({ runInlineTest }) =>
         });
       });
       `,
-  }, { workers: 1 });
-  // expect(result.output).toBe('');
+    },
+    { workers: 1 }
+  );
+  /** expect(result.output).toBe(''); */
   expect(result.failed).toBe(0);
   expect(result.exitCode).toBe(0);
 });
@@ -781,14 +807,15 @@ test('should chain expect matchers and expose matcher utils (TSC)', async ({ run
       await expect(page).toHaveAmount('3', { timeout: 1000 });
       // @ts-expect-error
       await expect(page.locator('div')).toBeANicePage();
-    });`
+    });`,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('should chain expect matchers and expose matcher utils', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
     import { test, expect as baseExpect } from '@playwright/test';
     import type { Page, Locator } from '@playwright/test';
 
@@ -852,8 +879,10 @@ test('should chain expect matchers and expose matcher utils', async ({ runInline
         </div>
       \`);
       await expect(page.locator('div')).toHaveAmount('3', { timeout: 1000 });
-    });`
-  }, { workers: 1 });
+    });`,
+    },
+    { workers: 1 }
+  );
   const output = stripAnsi(result.output);
   expect(output).toContain(`await expect(page.locator('div')).toHaveAmount('3', { timeout: 1000 });`);
   expect(output).toContain('a.spec.ts:65');
@@ -876,7 +905,7 @@ test('should support toHaveAttribute without optional value', async ({ runTSC })
       // @ts-expect-error
       await test.expect(locator).toHaveAttribute('name', 'value', 'opt');
     });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -911,14 +940,15 @@ test('should support mergeExpects (TSC)', async ({ runTSC }) => {
         // @ts-expect-error
         await expect(page).toBeAGoodPage('123');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('should support mergeExpects', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, mergeExpects, expect as baseExpect } from '@playwright/test';
       import type { Page } from '@playwright/test';
 
@@ -940,15 +970,18 @@ test('should support mergeExpects', async ({ runInlineTest }) => {
         await expect(page).toBeAGoodPage(123);
         await expect(page).toBeABadPage('123');
       });
-    `
-  }, { workers: 1 });
+    `,
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(0);
 });
 
 test('should support mergeExpects with builtin matcher overrides', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, mergeExpects, expect as baseExpect } from '@playwright/test';
 
       const expect1 = baseExpect.extend({
@@ -966,14 +999,19 @@ test('should support mergeExpects with builtin matcher overrides', async ({ runI
         await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
         await baseExpect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
       });
-    `
-  }, { workers: 1 });
+    `,
+    },
+    { workers: 1 }
+  );
   expect(result.outputLines).toEqual(['merged custom']);
   expect(result.exitCode).toBe(0);
 });
 
-test('should respect timeout from configured expect when used outside of the test runner', async ({ runInlineTest, writeFiles, runTSC }) => {
-
+test('should respect timeout from configured expect when used outside of the test runner', async ({
+  runInlineTest: _runInlineTest,
+  writeFiles,
+  runTSC: _runTSC,
+}) => {
   const files = {
     'script.mjs': `
       import { test, expect as baseExpect, chromium } from '@playwright/test';
@@ -996,11 +1034,10 @@ test('should respect timeout from configured expect when used outside of the tes
         await browser?.close();
       }
 
-    `
+    `,
   };
   const baseDir = await writeFiles(files);
   const { code, stdout, stderr } = await spawnAsync('node', ['script.mjs'], { stdio: 'pipe', cwd: baseDir });
-
 
   expect(code).toBe(1);
   expect(stdout).toBe('');
@@ -1065,7 +1102,7 @@ test('should throw error when using .equals()', async ({ runInlineTest }) => {
           expect(100).toBeWithinRange(90, 110);
         }).toThrowError('It looks like you are using custom expect matchers that are not compatible with Playwright. See https://aka.ms/playwright/expect-compatibility');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1102,14 +1139,9 @@ test('expect.extend should be immutable', async ({ runInlineTest }) => {
         expectBar().toFoo();
         expectBar().toBar();
       });
-    `
+    `,
   });
-  expect(result.outputLines).toEqual([
-    'foo',
-    'foo2',
-    'foo',
-    'bar',
-  ]);
+  expect(result.outputLines).toEqual(['foo', 'foo2', 'foo', 'bar']);
 });
 
 test('expect.extend should fall back to legacy behavior', async ({ runInlineTest }) => {
@@ -1138,12 +1170,9 @@ test('expect.extend should fall back to legacy behavior', async ({ runInlineTest
         expect().toFoo();
         expect().toBar();
       });
-    `
+    `,
   });
-  expect(result.outputLines).toEqual([
-    'foo2',
-    'bar',
-  ]);
+  expect(result.outputLines).toEqual(['foo2', 'bar']);
 });
 
 test('expect.extend should not override builtin matchers on base expect', async ({ runInlineTest }) => {
@@ -1163,7 +1192,7 @@ test('expect.extend should not override builtin matchers on base expect', async 
         await page.setContent('<h1>Installation</h1>');
         await customExpect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['custom']);
@@ -1186,7 +1215,7 @@ test('expect.extend should not override builtin matchers through legacy behavior
         await page.setContent('<h1>Installation</h1>');
         await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([]);
@@ -1228,9 +1257,12 @@ test('custom asymmetric matchers should work with expect.extend', async ({ runIn
   expect(result.output).not.toContain('should not run');
 });
 
-test('custom asymmetric matchers should function', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'expect-test.spec.ts': `
+test(
+  'custom asymmetric matchers should function',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'expect-test.spec.ts': `
       import { test, expect } from '@playwright/test';
       expect.extend({
         isUndefined(received: unknown, expected: string) {
@@ -1251,14 +1283,18 @@ test('custom asymmetric matchers should function', { annotation: { type: 'issue'
         });
       });
     `,
-  });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(2);
-});
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(2);
+  }
+);
 
-test('single custom asymmetric matcher should present the correct error', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'expect-test.spec.ts': `
+test(
+  'single custom asymmetric matcher should present the correct error',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'expect-test.spec.ts': `
       import { test, expect } from '@playwright/test';
       expect.extend({
         isUndefined(received: unknown, expected: string) {
@@ -1273,16 +1309,20 @@ test('single custom asymmetric matcher should present the correct error', { anno
         });
       });
     `,
-  });
-  expect(result.exitCode).toBe(1);
-  expect(result.passed).toBe(0);
-  expect(result.output).toContain('-   \"aProperty\": isUndefined<>');
-  expect(result.output).toContain('+   \"aProperty\": \"foo\"');
-});
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.passed).toBe(0);
+    expect(result.output).toContain('-   \"aProperty\": isUndefined<>');
+    expect(result.output).toContain('+   \"aProperty\": \"foo\"');
+  }
+);
 
-test('multiple custom asymmetric matchers should present the correct error', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'expect-test.spec.ts': `
+test(
+  'multiple custom asymmetric matchers should present the correct error',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'expect-test.spec.ts': `
       import { test, expect } from '@playwright/test';
       expect.extend({
         isUndefined(received: unknown, expected: string) {
@@ -1299,16 +1339,20 @@ test('multiple custom asymmetric matchers should present the correct error', { a
         });
       });
     `,
-  });
-  expect(result.exitCode).toBe(1);
-  expect(result.passed).toBe(0);
-  expect(result.output).toContain('-   \"bProperty\": isUndefined<>');
-  expect(result.output).toContain('+   \"bProperty\": \"foo\"');
-});
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.passed).toBe(0);
+    expect(result.output).toContain('-   \"bProperty\": isUndefined<>');
+    expect(result.output).toContain('+   \"bProperty\": \"foo\"');
+  }
+);
 
-test('multiple custom asymmetric matchers in async expect should present the correct error', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'expect-test.spec.ts': `
+test(
+  'multiple custom asymmetric matchers in async expect should present the correct error',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35138' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'expect-test.spec.ts': `
       import { test, expect } from '@playwright/test';
       expect.extend({
         isUndefined(received: unknown, expected: string) {
@@ -1322,12 +1366,13 @@ test('multiple custom asymmetric matchers in async expect should present the cor
         });
       });
     `,
-  });
-  expect(result.exitCode).toBe(1);
-  expect(result.passed).toBe(0);
-  expect(result.output).toContain('-   \"aProperty\": isUndefined<>');
-  expect(result.output).toContain('+   \"aProperty\": \"foo\"');
-});
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.passed).toBe(0);
+    expect(result.output).toContain('-   \"aProperty\": isUndefined<>');
+    expect(result.output).toContain('+   \"aProperty\": \"foo\"');
+  }
+);
 
 test('should support arrayOf', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -1339,7 +1384,7 @@ test('should support arrayOf', async ({ runInlineTest }) => {
       test('fail', () => {
         expect([1,2,'3']).toEqual(expect.arrayOf(expect.any(Number)));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -1361,7 +1406,7 @@ test('should support arrayOf with constructor', async ({ runInlineTest }) => {
       test('fail', () => {
         expect(['a', 'b', 3]).toEqual(expect.arrayOf(String));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -1376,7 +1421,7 @@ test('should account for undefined matcherResult', async ({ runInlineTest }) => 
       test('fails', async () => {
         await expect(new Promise(f => setTimeout(f, 500))).rejects.toThrow();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);

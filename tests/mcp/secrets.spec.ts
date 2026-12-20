@@ -26,12 +26,16 @@ test('browser_type', async ({ startClient, server }) => {
     args: ['--secrets', secretsFile],
   });
 
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <input type='keypress' onkeypress="console.log('Key pressed:', event.key, ', Text:', event.target.value)"></input>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -57,50 +61,61 @@ await page.getByRole('textbox').press('Enter');`,
     });
   }
 
-  expect(await client.callTool({
-    name: 'browser_console_messages',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_console_messages',
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`[LOG] Key pressed: Enter , Text: <secret>X-PASSWORD</secret>`),
   });
 });
 
+test(
+  'secrets are redacted in console log artifact',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41509' } },
+  async ({ startClient, server }) => {
+    const secretsFile = test.info().outputPath('secrets.env');
+    await fs.promises.writeFile(secretsFile, 'X-PASSWORD=password123');
 
-test('secrets are redacted in console log artifact', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41509' } }, async ({ startClient, server }) => {
-  const secretsFile = test.info().outputPath('secrets.env');
-  await fs.promises.writeFile(secretsFile, 'X-PASSWORD=password123');
+    const { client } = await startClient({
+      args: ['--secrets', secretsFile],
+    });
 
-  const { client } = await startClient({
-    args: ['--secrets', secretsFile],
-  });
-
-  server.setContent('/', `
+    server.setContent(
+      '/',
+      `
     <!DOCTYPE html>
     <html>
       <input type='keypress' onkeypress="console.log('Key pressed:', event.key, ', Text:', event.target.value)"></input>
     </html>
-  `, 'text/html');
+  `,
+      'text/html'
+    );
 
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  });
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    });
 
-  const response = parseResponse(await client.callTool({
-    name: 'browser_type',
-    arguments: {
-      element: 'textbox',
-      target: 'e2',
-      text: 'X-PASSWORD',
-      submit: true,
-    },
-  }));
+    const response = parseResponse(
+      await client.callTool({
+        name: 'browser_type',
+        arguments: {
+          element: 'textbox',
+          target: 'e2',
+          text: 'X-PASSWORD',
+          submit: true,
+        },
+      })
+    );
 
-  const consoleLog = await consoleEntries(response);
-  expect(consoleLog).not.toContain('password123');
-  expect(consoleLog).toContain('<secret>X-PASSWORD</secret>');
-});
+    const consoleLog = await consoleEntries(response);
+    expect(consoleLog).not.toContain('password123');
+    expect(consoleLog).toContain('<secret>X-PASSWORD</secret>');
+  }
+);
 
 test('browser_fill_form', async ({ startClient, server }) => {
   const secretsFile = test.info().outputPath('secrets.env');
@@ -110,7 +125,9 @@ test('browser_fill_form', async ({ startClient, server }) => {
     args: ['--secrets', secretsFile],
   });
 
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <body>
@@ -126,40 +143,46 @@ test('browser_fill_form', async ({ startClient, server }) => {
         </form>
       </body>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [
-        {
-          name: 'Email textbox',
-          type: 'textbox',
-          target: 'e4',
-          value: 'John Doe'
-        },
-        {
-          name: 'Password textbox',
-          type: 'textbox',
-          target: 'e6',
-          value: 'X-PASSWORD'
-        },
-      ]
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_fill_form',
+      arguments: {
+        fields: [
+          {
+            name: 'Email textbox',
+            type: 'textbox',
+            target: 'e4',
+            value: 'John Doe',
+          },
+          {
+            name: 'Password textbox',
+            type: 'textbox',
+            target: 'e6',
+            value: 'X-PASSWORD',
+          },
+        ],
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('textbox', { name: 'Email' }).fill('John Doe');
 await page.getByRole('textbox', { name: 'Password' }).fill(process.env['X-PASSWORD']);`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-    arguments: {},
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_snapshot',
+      arguments: {},
+    })
+  ).toHaveResponse({
     inlineSnapshot: expect.stringContaining(`- textbox \"Password\" [active] [ref=e6]: <secret>X-PASSWORD</secret>`),
   });
 });
@@ -172,19 +195,23 @@ test('empty secret value is ignored', async ({ startClient, server }) => {
     args: ['--secrets', secretsFile],
   });
 
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <body><p>hello password123</p></body>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   const response = await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  // Response should not be mangled by empty secret replacement
+  /** Response should not be mangled by empty secret replacement */
   expect(response).toHaveResponse({
     snapshot: expect.stringContaining(`<secret>X-PASSWORD</secret>`),
   });

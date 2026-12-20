@@ -27,7 +27,6 @@ import { artifactsFolderName } from '../isomorphic/folders';
 import type { LaneOptions } from './processHost';
 import type { TestGroup } from './testGroups';
 
-
 let lastWorkerIndex = 0;
 
 type WorkerHostOptions = {
@@ -49,11 +48,16 @@ export class WorkerHost extends ProcessHost {
 
   constructor(testGroup: TestGroup, options: WorkerHostOptions) {
     const workerIndex = lastWorkerIndex++;
-    super(require.resolve('../worker/workerProcessEntry.js'), `worker-${workerIndex}`, {
-      ...options.extraEnv,
-      FORCE_COLOR: '1',
-      DEBUG_COLORS: process.env.DEBUG_COLORS === undefined ? '1' : process.env.DEBUG_COLORS,
-    }, options.lanes);
+    super(
+      require.resolve('../worker/workerProcessEntry.js'),
+      `worker-${workerIndex}`,
+      {
+        ...options.extraEnv,
+        FORCE_COLOR: '1',
+        DEBUG_COLORS: process.env.DEBUG_COLORS === undefined ? '1' : process.env.DEBUG_COLORS,
+      },
+      options.lanes
+    );
     this.workerIndex = workerIndex;
     this.parallelIndex = options.parallelIndex;
     this._hash = testGroup.workerHash;
@@ -83,9 +87,10 @@ export class WorkerHost extends ProcessHost {
     await removeFolders([this._params.artifactsDir]);
   }
 
-  override async stop(options: { didFail?: boolean, detachTeardown?: boolean } = {}) {
-    if (options.didFail)
+  override async stop(options: { didFail?: boolean; detachTeardown?: boolean } = {}) {
+    if (options.didFail) {
       this._didFail = true;
+    }
     await super.stop(options);
   }
 
@@ -94,7 +99,7 @@ export class WorkerHost extends ProcessHost {
   }
 
   async sendCustomMessage(payload: ipc.CustomMessageRequestPayload) {
-    return await this.sendMessage({ method: 'customMessage', params: payload }) as ipc.CustomMessageResponsePayload;
+    return (await this.sendMessage({ method: 'customMessage', params: payload })) as ipc.CustomMessageResponsePayload;
   }
 
   sendResume(payload: ipc.ResumePayload) {

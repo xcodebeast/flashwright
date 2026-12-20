@@ -35,13 +35,15 @@ it('should move with the arrow keys', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   await page.type('textarea', 'Hello World!');
   expect(await page.evaluate(() => document.querySelector('textarea').value)).toBe('Hello World!');
-  for (let i = 0; i < 'World!'.length; i++)
+  for (let i = 0; i < 'World!'.length; i++) {
     await page.keyboard.press('ArrowLeft');
+  }
   await page.keyboard.type('inserted ');
   expect(await page.evaluate(() => document.querySelector('textarea').value)).toBe('Hello inserted World!');
   await page.keyboard.down('Shift');
-  for (let i = 0; i < 'inserted '.length; i++)
+  for (let i = 0; i < 'inserted '.length; i++) {
     await page.keyboard.press('ArrowLeft');
+  }
   await page.keyboard.up('Shift');
   await page.keyboard.press('Backspace');
   expect(await page.evaluate(() => document.querySelector('textarea').value)).toBe('Hello World!');
@@ -69,23 +71,27 @@ it('should send a character with insertText', async ({ page, server }) => {
   expect(await page.evaluate(() => document.querySelector('textarea').value)).toBe('嗨a');
 });
 
-it('should not type text with Alt modifier', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42928' },
-}, async ({ page }) => {
-  await page.setContent(`<input><textarea></textarea><div contenteditable></div>`);
-  for (const locator of [page.locator('input'), page.locator('textarea'), page.locator('div')]) {
-    await locator.press('Alt+KeyA');
-    await locator.press('Alt+Digit1');
-    await locator.press('Alt+Shift+KeyA');
-    await page.keyboard.down('Alt');
-    await page.keyboard.press('b');
-    await page.keyboard.up('Alt');
-    await locator.press('c');
+it(
+  'should not type text with Alt modifier',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42928' },
+  },
+  async ({ page }) => {
+    await page.setContent(`<input><textarea></textarea><div contenteditable></div>`);
+    for (const locator of [page.locator('input'), page.locator('textarea'), page.locator('div')]) {
+      await locator.press('Alt+KeyA');
+      await locator.press('Alt+Digit1');
+      await locator.press('Alt+Shift+KeyA');
+      await page.keyboard.down('Alt');
+      await page.keyboard.press('b');
+      await page.keyboard.up('Alt');
+      await locator.press('c');
+    }
+    await expect(page.locator('input')).toHaveValue('c');
+    await expect(page.locator('textarea')).toHaveValue('c');
+    await expect(page.locator('div')).toHaveText('c');
   }
-  await expect(page.locator('input')).toHaveValue('c');
-  await expect(page.locator('textarea')).toHaveValue('c');
-  await expect(page.locator('div')).toHaveText('c');
-});
+);
 
 it('insertText should only emit input event', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
@@ -107,8 +113,9 @@ it('should emit keydown, keypress, textInput and input when typing a character',
   await page.setContent(`<input>`);
   const events = await page.evaluateHandle(() => {
     const events: string[] = [];
-    for (const type of ['keydown', 'keypress', 'textInput', 'input', 'keyup'])
+    for (const type of ['keydown', 'keypress', 'textInput', 'input', 'keyup']) {
       document.querySelector('input').addEventListener(type, () => events.push(type));
+    }
     return events;
   });
   await page.focus('input');
@@ -122,30 +129,39 @@ it('should dispatch key events in separate tasks', async ({ page, browserName, i
   const log = await page.evaluateHandle(() => {
     const log: string[] = [];
     const input = document.querySelector('input');
-    for (const type of ['keydown', 'keypress'])
-      input.addEventListener(type, () => { log.push(type); queueMicrotask(() => log.push('microtask-' + type)); });
+    for (const type of ['keydown', 'keypress']) {
+      input.addEventListener(type, () => {
+        log.push(type);
+        queueMicrotask(() => log.push('microtask-' + type));
+      });
+    }
     input.focus();
     return log;
   });
   await page.keyboard.press('a');
-  // A microtask scheduled in the keydown handler must run before keypress,
-  // proving each event is delivered in its own task rather than synchronously.
+  /**
+   * A microtask scheduled in the keydown handler must run before keypress,
+   * proving each event is delivered in its own task rather than synchronously.
+   */
   expect(await log.jsonValue()).toEqual(['keydown', 'microtask-keydown', 'keypress', 'microtask-keypress']);
 });
 
 it('should report shiftKey', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   const keyboard = page.keyboard;
-  const codeForKey = { 'Shift': 16, 'Alt': 18, 'Control': 17 };
+  const codeForKey = { Shift: 16, Alt: 18, Control: 17 };
   for (const modifierKey in codeForKey) {
     await keyboard.down(modifierKey);
     expect(await page.evaluate('getResult()')).toBe('Keydown: ' + modifierKey + ' ' + modifierKey + 'Left LEFT [' + modifierKey + ']');
     await keyboard.down('!');
-    // Shift+! will generate a keypress
-    if (modifierKey === 'Shift')
-      expect(await page.evaluate('getResult()')).toBe('Keydown: ! Digit1 STANDARD [' + modifierKey + ']\nKeypress: ! Digit1 STANDARD 33 [' + modifierKey + ']');
-    else
+    /** Shift+! will generate a keypress */
+    if (modifierKey === 'Shift') {
+      expect(await page.evaluate('getResult()')).toBe(
+        'Keydown: ! Digit1 STANDARD [' + modifierKey + ']\nKeypress: ! Digit1 STANDARD 33 [' + modifierKey + ']'
+      );
+    } else {
       expect(await page.evaluate('getResult()')).toBe('Keydown: ! Digit1 STANDARD [' + modifierKey + ']');
+    }
 
     await keyboard.up('!');
     expect(await page.evaluate('getResult()')).toBe('Keyup: ! Digit1 STANDARD [' + modifierKey + ']');
@@ -175,14 +191,12 @@ it('should send proper codes while typing', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.type('!');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: ! Digit1 STANDARD []',
-        'Keypress: ! Digit1 STANDARD 33 []',
-        'Keyup: ! Digit1 STANDARD []'].join('\n'));
+    ['Keydown: ! Digit1 STANDARD []', 'Keypress: ! Digit1 STANDARD 33 []', 'Keyup: ! Digit1 STANDARD []'].join('\n')
+  );
   await page.keyboard.type('^');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: ^ Digit6 STANDARD []',
-        'Keypress: ^ Digit6 STANDARD 94 []',
-        'Keyup: ^ Digit6 STANDARD []'].join('\n'));
+    ['Keydown: ^ Digit6 STANDARD []', 'Keypress: ^ Digit6 STANDARD 94 []', 'Keyup: ^ Digit6 STANDARD []'].join('\n')
+  );
 });
 
 it('should send proper codes while typing with shift', async ({ page, server }) => {
@@ -191,10 +205,13 @@ it('should send proper codes while typing with shift', async ({ page, server }) 
   await keyboard.down('Shift');
   await page.keyboard.type('~');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: Shift ShiftLeft LEFT [Shift]',
-        'Keydown: ~ Backquote STANDARD [Shift]',
-        'Keypress: ~ Backquote STANDARD 126 [Shift]',
-        'Keyup: ~ Backquote STANDARD [Shift]'].join('\n'));
+    [
+      'Keydown: Shift ShiftLeft LEFT [Shift]',
+      'Keydown: ~ Backquote STANDARD [Shift]',
+      'Keypress: ~ Backquote STANDARD 126 [Shift]',
+      'Keyup: ~ Backquote STANDARD [Shift]',
+    ].join('\n')
+  );
   await keyboard.up('Shift');
 });
 
@@ -202,14 +219,20 @@ it('should not type canceled events', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   await page.focus('textarea');
   await page.evaluate(() => {
-    window.addEventListener('keydown', event => {
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      if (event.key === 'l')
-        event.preventDefault();
-      if (event.key === 'o')
-        event.preventDefault();
-    }, false);
+    window.addEventListener(
+      'keydown',
+      event => {
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        if (event.key === 'l') {
+          event.preventDefault();
+        }
+        if (event.key === 'o') {
+          event.preventDefault();
+        }
+      },
+      false
+    );
   });
   await page.keyboard.type('Hello World!');
   expect(await page.$eval('textarea', textarea => textarea.value)).toBe('He Wrd!');
@@ -219,54 +242,65 @@ it('should press plus', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('+');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: + Equal STANDARD []',
-        'Keypress: + Equal STANDARD 43 []',
-        'Keyup: + Equal STANDARD []'].join('\n'));
+    ['Keydown: + Equal STANDARD []', 'Keypress: + Equal STANDARD 43 []', 'Keyup: + Equal STANDARD []'].join('\n')
+  );
 });
 
 it('should press shift plus', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('Shift++');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: Shift ShiftLeft LEFT [Shift]',
-        'Keydown: + Equal STANDARD [Shift]',
-        'Keypress: + Equal STANDARD 43 [Shift]',
-        'Keyup: + Equal STANDARD [Shift]',
-        'Keyup: Shift ShiftLeft LEFT []'].join('\n'));
+    [
+      'Keydown: Shift ShiftLeft LEFT [Shift]',
+      'Keydown: + Equal STANDARD [Shift]',
+      'Keypress: + Equal STANDARD 43 [Shift]',
+      'Keyup: + Equal STANDARD [Shift]',
+      'Keyup: Shift ShiftLeft LEFT []',
+    ].join('\n')
+  );
 });
 
 it('should support plus-separated modifiers', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('Shift+~');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: Shift ShiftLeft LEFT [Shift]',
-        'Keydown: ~ Backquote STANDARD [Shift]',
-        'Keypress: ~ Backquote STANDARD 126 [Shift]',
-        'Keyup: ~ Backquote STANDARD [Shift]',
-        'Keyup: Shift ShiftLeft LEFT []'].join('\n'));
+    [
+      'Keydown: Shift ShiftLeft LEFT [Shift]',
+      'Keydown: ~ Backquote STANDARD [Shift]',
+      'Keypress: ~ Backquote STANDARD 126 [Shift]',
+      'Keyup: ~ Backquote STANDARD [Shift]',
+      'Keyup: Shift ShiftLeft LEFT []',
+    ].join('\n')
+  );
 });
 
 it('should support multiple plus-separated modifiers', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('Control+Shift+~');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: Control ControlLeft LEFT [Control]',
-        'Keydown: Shift ShiftLeft LEFT [Control Shift]',
-        'Keydown: ~ Backquote STANDARD [Control Shift]',
-        'Keyup: ~ Backquote STANDARD [Control Shift]',
-        'Keyup: Shift ShiftLeft LEFT [Control]',
-        'Keyup: Control ControlLeft LEFT []'].join('\n'));
+    [
+      'Keydown: Control ControlLeft LEFT [Control]',
+      'Keydown: Shift ShiftLeft LEFT [Control Shift]',
+      'Keydown: ~ Backquote STANDARD [Control Shift]',
+      'Keyup: ~ Backquote STANDARD [Control Shift]',
+      'Keyup: Shift ShiftLeft LEFT [Control]',
+      'Keyup: Control ControlLeft LEFT []',
+    ].join('\n')
+  );
 });
 
 it('should shift raw codes', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('Shift+Digit3');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: Shift ShiftLeft LEFT [Shift]',
-        'Keydown: # Digit3 STANDARD [Shift]',
-        'Keypress: # Digit3 STANDARD 35 [Shift]',
-        'Keyup: # Digit3 STANDARD [Shift]',
-        'Keyup: Shift ShiftLeft LEFT []'].join('\n'));
+    [
+      'Keydown: Shift ShiftLeft LEFT [Shift]',
+      'Keydown: # Digit3 STANDARD [Shift]',
+      'Keypress: # Digit3 STANDARD 35 [Shift]',
+      'Keyup: # Digit3 STANDARD [Shift]',
+      'Keyup: Shift ShiftLeft LEFT []',
+    ].join('\n')
+  );
 });
 
 it('should specify repeat property', async ({ page, server }) => {
@@ -326,9 +360,8 @@ it('should specify numpad location on keyup', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('NumpadSubtract');
   expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: - NumpadSubtract NUMPAD []',
-        'Keypress: - NumpadSubtract NUMPAD 45 []',
-        'Keyup: - NumpadSubtract NUMPAD []'].join('\n'));
+    ['Keydown: - NumpadSubtract NUMPAD []', 'Keypress: - NumpadSubtract NUMPAD 45 []', 'Keyup: - NumpadSubtract NUMPAD []'].join('\n')
+  );
 });
 
 it('should press NumpadDecimal as Delete', async ({ page }) => {
@@ -352,7 +385,7 @@ it('should type numpad digits with Shift', async ({ page }) => {
   await expect(textarea).toHaveValue('1.9');
 });
 
-it('should press Enter', async ({ page, server }) => {
+it('should press Enter', async ({ page, server: _server }) => {
   await page.setContent('<textarea></textarea>');
   await page.focus('textarea');
   const lastEventHandle = await captureLastKeydown(page);
@@ -364,11 +397,14 @@ it('should press Enter', async ({ page, server }) => {
   async function testEnterKey(key, expectedKey, expectedCode) {
     await page.keyboard.press(key);
     const lastEvent = await lastEventHandle.jsonValue();
-    expect(lastEvent.key).toBe(expectedKey); // had the wrong key
-    expect(lastEvent.code).toBe(expectedCode); // had the wrong code
+    /** had the wrong key */
+    expect(lastEvent.key).toBe(expectedKey);
+    /** had the wrong code */
+    expect(lastEvent.code).toBe(expectedCode);
     const value = await page.$eval('textarea', t => t.value);
-    expect(value).toBe('\n'); // failed to create a newline
-    await page.$eval('textarea', t => t.value = '');
+    /** failed to create a newline */
+    expect(value).toBe('\n');
+    await page.$eval('textarea', t => (t.value = ''));
   }
 });
 
@@ -393,7 +429,7 @@ it('should press audio and media control keys', async ({ page, browserName }) =>
   }
 });
 
-it('should throw on unknown keys', async ({ page, server }) => {
+it('should throw on unknown keys', async ({ page, server: _server }) => {
   let error = await page.keyboard.press('NotARealKey').catch(e => e);
   expect(error.message).toContain('Unknown key: "NotARealKey"');
 
@@ -419,7 +455,7 @@ it('should type emoji into an iframe', async ({ page, server }) => {
   expect(await frame.$eval('textarea', textarea => textarea.value)).toBe('👹 Tokyo street Japan 🇯🇵');
 });
 
-it('should handle selectAll', async ({ page, server, isMac }) => {
+it('should handle selectAll', async ({ page, server, isMac: _isMac }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
   await textarea.type('some text');
@@ -430,7 +466,7 @@ it('should handle selectAll', async ({ page, server, isMac }) => {
   expect(await page.$eval('textarea', textarea => textarea.value)).toBe('');
 });
 
-it('pressing Meta should not result in any text insertion on any platform', async ({ page, server, isMac }) => {
+it('pressing Meta should not result in any text insertion on any platform', async ({ page, server: _server, isMac: _isMac }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28495' });
   await page.setContent('<input type="text" value="hello world">');
   const input = page.locator('input');
@@ -440,15 +476,20 @@ it('pressing Meta should not result in any text insertion on any platform', asyn
   await expect(input).toHaveValue('hello world');
 });
 
-it('should be able to prevent selectAll', async ({ page, server, isMac }) => {
+it('should be able to prevent selectAll', async ({ page, server, isMac: _isMac }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
   await textarea.type('some text');
   await page.$eval('textarea', textarea => {
-    textarea.addEventListener('keydown', event => {
-      if (event.key === 'a' && (event.metaKey || event.ctrlKey))
-        event.preventDefault();
-    }, false);
+    textarea.addEventListener(
+      'keydown',
+      event => {
+        if (event.key === 'a' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+        }
+      },
+      false
+    );
   });
   await page.keyboard.down('ControlOrMeta');
   await page.keyboard.press('a');
@@ -459,13 +500,13 @@ it('should be able to prevent selectAll', async ({ page, server, isMac }) => {
 
 it('should support MacOS shortcuts', async ({ page, server, platform, browserName }) => {
   it.skip(platform !== 'darwin');
-  // @see https://github.com/microsoft/playwright/issues/5721
+  /** @see https://github.com/microsoft/playwright/issues/5721 */
   it.fixme(browserName === 'firefox' && platform === 'darwin');
 
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
   await textarea.type('some text');
-  // select one word backwards
+  /** select one word backwards */
   await page.keyboard.press('Shift+Control+Alt+KeyB');
   await page.keyboard.press('Backspace');
   expect(await page.$eval('textarea', textarea => textarea.value)).toBe('some ');
@@ -500,16 +541,16 @@ it('should expose keyIdentifier in webkit', async ({ page, browserName }) => {
 
   const lastEvent = await captureLastKeydown(page);
   const keyMap = {
-    'ArrowUp': 'Up',
-    'ArrowDown': 'Down',
-    'ArrowLeft': 'Left',
-    'ArrowRight': 'Right',
-    'Backspace': 'U+0008',
-    'Tab': 'U+0009',
-    'Delete': 'U+007F',
-    'a': 'U+0041',
-    'b': 'U+0042',
-    'F12': 'F12',
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    Backspace: 'U+0008',
+    Tab: 'U+0009',
+    Delete: 'U+007F',
+    a: 'U+0041',
+    b: 'U+0042',
+    F12: 'F12',
   };
   for (const [key, keyIdentifier] of Object.entries(keyMap)) {
     await page.keyboard.press(key);
@@ -519,10 +560,10 @@ it('should expose keyIdentifier in webkit', async ({ page, browserName }) => {
 
 it('should scroll with PageDown', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/scrollable.html');
-  // A click is required for WebKit to send the event into the body.
+  /** A click is required for WebKit to send the event into the body. */
   await page.click('body');
   await page.keyboard.press('PageDown');
-  // We can't wait for the scroll to finish, so just wait for it to start.
+  /** We can't wait for the scroll to finish, so just wait for it to start. */
   await page.waitForFunction(() => scrollY > 0);
 });
 
@@ -593,7 +634,7 @@ it('should support simple cut-pasting', async ({ page }) => {
 });
 
 it('should support undo-redo', async ({ page, browserName, isLinux, channel }) => {
-  it.fixme(browserName === 'webkit' && isLinux || channel === 'webkit-wsl', 'https://github.com/microsoft/playwright/issues/12000');
+  it.fixme((browserName === 'webkit' && isLinux) || channel === 'webkit-wsl', 'https://github.com/microsoft/playwright/issues/12000');
   await page.setContent(`<div contenteditable></div>`);
   const div = page.locator('div');
   await expect(div).toHaveText('');
@@ -747,16 +788,20 @@ async function captureLastKeydown(page) {
       code: '',
       key: '',
       metaKey: false,
-      keyIdentifier: 'unsupported'
+      keyIdentifier: 'unsupported',
     };
-    document.addEventListener('keydown', e => {
-      lastEvent.repeat = e.repeat;
-      lastEvent.location = e.location;
-      lastEvent.key = e.key;
-      lastEvent.code = e.code;
-      lastEvent.metaKey = e.metaKey;
-      lastEvent.keyIdentifier = 'keyIdentifier' in e && typeof e['keyIdentifier'] === 'string' && e['keyIdentifier'];
-    }, true);
+    document.addEventListener(
+      'keydown',
+      e => {
+        lastEvent.repeat = e.repeat;
+        lastEvent.location = e.location;
+        lastEvent.key = e.key;
+        lastEvent.code = e.code;
+        lastEvent.metaKey = e.metaKey;
+        lastEvent.keyIdentifier = 'keyIdentifier' in e && typeof e['keyIdentifier'] === 'string' && e['keyIdentifier'];
+      },
+      true
+    );
     return lastEvent;
   });
   return lastEvent;
@@ -781,7 +826,7 @@ it('should dispatch insertText after context menu was opened', async ({ server, 
   await expect.poll(() => page.locator('textarea').inputValue()).toBe('嗨');
 });
 
-it('should type after context menu was opened', async ({ server, page, browserName, isWindows }) => {
+it('should type after context menu was opened', async ({ server: _server, page, browserName, isWindows }) => {
   it.skip(browserName === 'chromium' && isWindows, 'context menu support is best-effort for Linux and MacOS');
   await page.evaluate(() => {
     window['keys'] = [];
@@ -790,7 +835,6 @@ it('should type after context menu was opened', async ({ server, page, browserNa
       window.addEventListener('contextmenu', x, false);
     });
   });
-
 
   await page.mouse.move(100, 100);
   await page.mouse.down({ button: 'right' });
@@ -801,35 +845,41 @@ it('should type after context menu was opened', async ({ server, page, browserNa
   await expect.poll(() => page.evaluate('window.keys')).toEqual(['ArrowDown']);
 });
 
-it('should have correct Keydown/Keyup order when pressing Escape key', async ({ page, server, browserName }) => {
+it('should have correct Keydown/Keyup order when pressing Escape key', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27709' });
 
   await page.goto(server.PREFIX + '/input/keyboard.html');
   await page.keyboard.press('Escape');
-  expect(await page.evaluate('getResult()')).toBe(`
+  expect(await page.evaluate('getResult()')).toBe(
+    `
 Keydown: Escape Escape STANDARD []
 Keyup: Escape Escape STANDARD []
-`.trim());
+`.trim()
+  );
 });
 
-it('should close dialog on Escape key press in contenteditable', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36727' }
-}, async ({ page, isFrozenWebkit }) => {
-  it.skip(isFrozenWebkit);
+it(
+  'should close dialog on Escape key press in contenteditable',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36727' },
+  },
+  async ({ page, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
 
-  await page.setContent(`
+    await page.setContent(`
     <dialog>
       <div contenteditable>Edit Me</div>
     </dialog>
   `);
 
-  const dialog = page.locator('dialog');
-  const widget = dialog.locator('[contenteditable]');
-  await dialog.evaluate((node: HTMLDialogElement) => node.showModal());
-  await expect(dialog).toHaveJSProperty('open', true);
-  await expect(widget).toBeVisible();
+    const dialog = page.locator('dialog');
+    const widget = dialog.locator('[contenteditable]');
+    await dialog.evaluate((node: HTMLDialogElement) => node.showModal());
+    await expect(dialog).toHaveJSProperty('open', true);
+    await expect(widget).toBeVisible();
 
-  await widget.press('Escape');
-  await expect(dialog).toHaveJSProperty('open', false);
-  await expect(widget).not.toBeVisible();
-});
+    await widget.press('Escape');
+    await expect(dialog).toHaveJSProperty('open', false);
+    await expect(widget).not.toBeVisible();
+  }
+);

@@ -20,11 +20,12 @@ import { test, expect } from './playwright-test-fixtures';
 
 async function getSnapshotPaths(runInlineTest, testInfo, playwrightConfig, pathArgs) {
   const SEPARATOR = '==== 8< ---- ';
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = ${JSON.stringify(playwrightConfig, null, 2)}
     `,
-    'a/b/c/d.spec.ts': `
+      'a/b/c/d.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.describe('suite', () => {
         test('test should work', async ({ page }, testInfo) => {
@@ -37,63 +38,86 @@ async function getSnapshotPaths(runInlineTest, testInfo, playwrightConfig, pathA
           ].join(''));
         });
       });
-    `
-  }, { workers: 1 });
+    `,
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   const allSegments = result.output.split(SEPARATOR);
   const projToSnapshot = {};
-  for (let i = 1; i < allSegments.length; i += 3)
+  for (let i = 1; i < allSegments.length; i += 3) {
     projToSnapshot[allSegments[i]] = path.relative(testInfo.outputDir, allSegments[i + 1]);
+  }
   return projToSnapshot;
 }
 
 test('tokens should expand property', async ({ runInlineTest }, testInfo) => {
   test.slow();
-  const snapshotPath = await getSnapshotPaths(runInlineTest, testInfo, {
-    projects: [{
-      name: 'proj1',
-      snapshotPathTemplate: '{projectName}',
-    }, {
-      name: 'proj 2',
-      snapshotPathTemplate: '{-projectName}',
-    }, {
-      name: 'proj3',
-      snapshotPathTemplate: 'foo{/projectName}',
-    }, {
-      snapshotPathTemplate: '{/projectName}',
-    }, {
-      name: 'platform',
-      snapshotPathTemplate: '{platform}',
-    }, {
-      name: 'extension',
-      snapshotPathTemplate: 'mysnapshot{ext}',
-    }, {
-      name: 'arg',
-      snapshotPathTemplate: 'bar/{arg}',
-    }, {
-      name: 'testFileDir',
-      snapshotPathTemplate: '{testFileDir}',
-    }, {
-      name: 'testFilePath',
-      snapshotPathTemplate: '{testFilePath}',
-    }, {
-      name: 'testFileName',
-      snapshotPathTemplate: '{testFileName}',
-    }, {
-      name: 'testFileBaseName',
-      snapshotPathTemplate: '{testFileBaseName}',
-    }, {
-      name: 'snapshotDir',
-      snapshotDir: './a-snapshot-dir',
-      snapshotPathTemplate: '{snapshotDir}.png',
-    }, {
-      name: 'snapshotSuffix',
-      snapshotPathTemplate: '{-snapshotSuffix}',
-    }, {
-      name: 'testName',
-      snapshotPathTemplate: '{testName}',
-    }],
-  }, ['foo.png']);
+  const snapshotPath = await getSnapshotPaths(
+    runInlineTest,
+    testInfo,
+    {
+      projects: [
+        {
+          name: 'proj1',
+          snapshotPathTemplate: '{projectName}',
+        },
+        {
+          name: 'proj 2',
+          snapshotPathTemplate: '{-projectName}',
+        },
+        {
+          name: 'proj3',
+          snapshotPathTemplate: 'foo{/projectName}',
+        },
+        {
+          snapshotPathTemplate: '{/projectName}',
+        },
+        {
+          name: 'platform',
+          snapshotPathTemplate: '{platform}',
+        },
+        {
+          name: 'extension',
+          snapshotPathTemplate: 'mysnapshot{ext}',
+        },
+        {
+          name: 'arg',
+          snapshotPathTemplate: 'bar/{arg}',
+        },
+        {
+          name: 'testFileDir',
+          snapshotPathTemplate: '{testFileDir}',
+        },
+        {
+          name: 'testFilePath',
+          snapshotPathTemplate: '{testFilePath}',
+        },
+        {
+          name: 'testFileName',
+          snapshotPathTemplate: '{testFileName}',
+        },
+        {
+          name: 'testFileBaseName',
+          snapshotPathTemplate: '{testFileBaseName}',
+        },
+        {
+          name: 'snapshotDir',
+          snapshotDir: './a-snapshot-dir',
+          snapshotPathTemplate: '{snapshotDir}.png',
+        },
+        {
+          name: 'snapshotSuffix',
+          snapshotPathTemplate: '{-snapshotSuffix}',
+        },
+        {
+          name: 'testName',
+          snapshotPathTemplate: '{testName}',
+        },
+      ],
+    },
+    ['foo.png']
+  );
   expect.soft(snapshotPath['proj1']).toBe('proj1');
   expect.soft(snapshotPath['proj 2']).toBe('-proj-2');
   expect.soft(snapshotPath['proj3']).toBe(path.join('foo', 'proj3'));
@@ -111,29 +135,39 @@ test('tokens should expand property', async ({ runInlineTest }, testInfo) => {
 });
 
 test('args array should work', async ({ runInlineTest }, testInfo) => {
-  const snapshotPath = await getSnapshotPaths(runInlineTest, testInfo, {
-    projects: [{
-      name: 'proj',
-      snapshotPathTemplate: '{ext}{arg}',
-    }],
-  }, ['foo', 'bar', 'baz.jpeg']);
+  const snapshotPath = await getSnapshotPaths(
+    runInlineTest,
+    testInfo,
+    {
+      projects: [
+        {
+          name: 'proj',
+          snapshotPathTemplate: '{ext}{arg}',
+        },
+      ],
+    },
+    ['foo', 'bar', 'baz.jpeg']
+  );
   expect.soft(snapshotPath['proj']).toBe(path.join('.jpegfoo', 'bar', 'baz'));
 });
 
 test('arg should receive default arg', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         snapshotPathTemplate: '__screenshots__/{arg}{ext}',
       }
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('is a test', async ({ page }) => {
         await expect(page).toHaveScreenshot();
       });
-    `
-  }, { 'update-snapshots': true });
+    `,
+    },
+    { 'update-snapshots': true }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -142,14 +176,14 @@ test('arg should receive default arg', async ({ runInlineTest }, testInfo) => {
   expect(fs.existsSync(snapshotOutputPath)).toBe(true);
 });
 
-test('should throw for unknown snapshot kind', async ({ runInlineTest }, testInfo) => {
+test('should throw for unknown snapshot kind', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('is a test', async ({}) => {
         test.info().snapshotPath('foo', { kind: 'bar' });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);

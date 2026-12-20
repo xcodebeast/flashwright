@@ -16,15 +16,16 @@
 
 import type { SerializedValue } from '@protocol/structs';
 
-// See https://nodejs.org/api/errors.html#errorcode.
+/** See https://nodejs.org/api/errors.html#errorcode. */
 export function systemErrorCode(error: any): string | undefined {
   return typeof error.code === 'string' ? error.code : undefined;
 }
 
 export function systemErrorMessage(error: any): string {
   const message = error.message;
-  if (typeof error.code !== 'string' || !/^E[A-Z0-9]+$/.test(error.code) || message.includes(error.code))
+  if (typeof error.code !== 'string' || !/^E[A-Z0-9]+$/.test(error.code) || message.includes(error.code)) {
     return message;
+  }
   return `${message} (${error.code})`;
 }
 
@@ -32,43 +33,62 @@ export function parseSerializedValue(value: SerializedValue, handles: any[] | un
   return innerParseSerializedValue(value, handles, new Map(), []);
 }
 
-function innerParseSerializedValue(value: SerializedValue, handles: any[] | undefined, refs: Map<number, object>, accessChain: Array<string | number>): any {
-  if (value.ref !== undefined)
+function innerParseSerializedValue(
+  value: SerializedValue,
+  handles: any[] | undefined,
+  refs: Map<number, object>,
+  accessChain: Array<string | number>
+): any {
+  if (value.ref !== undefined) {
     return refs.get(value.ref);
-  if (value.n !== undefined)
-    return value.n;
-  if (value.s !== undefined)
-    return value.s;
-  if (value.b !== undefined)
-    return value.b;
-  if (value.v !== undefined) {
-    if (value.v === 'undefined')
-      return undefined;
-    if (value.v === 'null')
-      return null;
-    if (value.v === 'NaN')
-      return NaN;
-    if (value.v === 'Infinity')
-      return Infinity;
-    if (value.v === '-Infinity')
-      return -Infinity;
-    if (value.v === '-0')
-      return -0;
   }
-  if (value.d !== undefined)
+  if (value.n !== undefined) {
+    return value.n;
+  }
+  if (value.s !== undefined) {
+    return value.s;
+  }
+  if (value.b !== undefined) {
+    return value.b;
+  }
+  if (value.v !== undefined) {
+    if (value.v === 'undefined') {
+      return undefined;
+    }
+    if (value.v === 'null') {
+      return null;
+    }
+    if (value.v === 'NaN') {
+      return NaN;
+    }
+    if (value.v === 'Infinity') {
+      return Infinity;
+    }
+    if (value.v === '-Infinity') {
+      return -Infinity;
+    }
+    if (value.v === '-0') {
+      return -0;
+    }
+  }
+  if (value.d !== undefined) {
     return new Date(value.d);
-  if (value.u !== undefined)
+  }
+  if (value.u !== undefined) {
     return new URL(value.u);
-  if (value.bi !== undefined)
+  }
+  if (value.bi !== undefined) {
     return BigInt(value.bi);
+  }
   if (value.e !== undefined) {
     const error = new Error(value.e.m);
     error.name = value.e.n;
     error.stack = value.e.s;
     return error;
   }
-  if (value.r !== undefined)
+  if (value.r !== undefined) {
     return new RegExp(value.r.p, value.r.f);
+  }
   if (value.ta !== undefined) {
     const ctor = typedArrayKindToConstructor[value.ta.k] as any;
     return new ctor(value.ta.b.buffer, value.ta.b.byteOffset, value.ta.b.length / ctor.BYTES_PER_ELEMENT);
@@ -77,20 +97,23 @@ function innerParseSerializedValue(value: SerializedValue, handles: any[] | unde
   if (value.a !== undefined) {
     const result: any[] = [];
     refs.set(value.id!, result);
-    for (let i = 0; i < value.a.length; i++)
+    for (let i = 0; i < value.a.length; i++) {
       result.push(innerParseSerializedValue(value.a[i], handles, refs, [...accessChain, i]));
+    }
     return result;
   }
   if (value.o !== undefined) {
     const result: any = {};
     refs.set(value.id!, result);
-    for (const { k, v } of value.o)
+    for (const { k, v } of value.o) {
       result[k] = innerParseSerializedValue(v, handles, refs, [...accessChain, k]);
+    }
     return result;
   }
   if (value.h !== undefined) {
-    if (handles === undefined)
+    if (handles === undefined) {
       throw new Error('Unexpected handle');
+    }
     return handles[value.h];
   }
   if (value.fn !== undefined) {
@@ -115,78 +138,106 @@ export function serializePlainValue(arg: any): SerializedValue {
   return serializeValue(arg, value => ({ fallThrough: value }));
 }
 
-function innerSerializeValue(value: any, handleSerializer: (value: any) => HandleOrValue, visitorInfo: VisitorInfo, accessChain: Array<string | number>): SerializedValue {
+function innerSerializeValue(
+  value: any,
+  handleSerializer: (value: any) => HandleOrValue,
+  visitorInfo: VisitorInfo,
+  accessChain: Array<string | number>
+): SerializedValue {
   const handle = handleSerializer(value);
-  if ('fallThrough' in handle)
+  if ('fallThrough' in handle) {
     value = handle.fallThrough;
-  else
+  } else {
     return handle;
+  }
 
-  if (typeof value === 'symbol')
+  if (typeof value === 'symbol') {
     return { v: 'undefined' };
-  if (Object.is(value, undefined))
+  }
+  if (Object.is(value, undefined)) {
     return { v: 'undefined' };
-  if (Object.is(value, null))
+  }
+  if (Object.is(value, null)) {
     return { v: 'null' };
-  if (Object.is(value, NaN))
+  }
+  if (Object.is(value, NaN)) {
     return { v: 'NaN' };
-  if (Object.is(value, Infinity))
+  }
+  if (Object.is(value, Infinity)) {
     return { v: 'Infinity' };
-  if (Object.is(value, -Infinity))
+  }
+  if (Object.is(value, -Infinity)) {
     return { v: '-Infinity' };
-  if (Object.is(value, -0))
+  }
+  if (Object.is(value, -0)) {
     return { v: '-0' };
-  if (typeof value === 'boolean')
+  }
+  if (typeof value === 'boolean') {
     return { b: value };
-  if (typeof value === 'number')
+  }
+  if (typeof value === 'number') {
     return { n: value };
-  if (typeof value === 'string')
+  }
+  if (typeof value === 'string') {
     return { s: value };
-  if (typeof value === 'bigint')
+  }
+  if (typeof value === 'bigint') {
     return { bi: value.toString() };
-  if (isError(value))
+  }
+  if (isError(value)) {
     return { e: { n: value.name, m: value.message, s: value.stack || '' } };
-  if (isDate(value))
+  }
+  if (isDate(value)) {
     return { d: value.toJSON() };
-  if (isURL(value))
+  }
+  if (isURL(value)) {
     return { u: value.toJSON() };
-  if (isRegExp(value))
+  }
+  if (isRegExp(value)) {
     return { r: { p: value.source, f: value.flags } };
+  }
 
   const typedArrayKind = constructorToTypedArrayKind.get(value.constructor);
-  if (typedArrayKind)
+  if (typedArrayKind) {
     return { ta: { b: Buffer.from(value.buffer, value.byteOffset, value.byteLength), k: typedArrayKind } };
+  }
 
   const id = visitorInfo.visited.get(value);
-  if (id)
+  if (id) {
     return { ref: id };
+  }
 
   if (Array.isArray(value)) {
     const a = [];
     const id = ++visitorInfo.lastId;
     visitorInfo.visited.set(value, id);
-    for (let i = 0; i < value.length; ++i)
+    for (let i = 0; i < value.length; ++i) {
       a.push(innerSerializeValue(value[i], handleSerializer, visitorInfo, [...accessChain, i]));
+    }
     return { a, id };
   }
   if (typeof value === 'object') {
-    const o: { k: string, v: SerializedValue }[] = [];
+    const o: { k: string; v: SerializedValue }[] = [];
     const id = ++visitorInfo.lastId;
     visitorInfo.visited.set(value, id);
-    for (const name of Object.keys(value))
+    for (const name of Object.keys(value)) {
       o.push({ k: name, v: innerSerializeValue(value[name], handleSerializer, visitorInfo, [...accessChain, name]) });
+    }
     return { o, id };
   }
-  // Likely only functions can reach here.
+  /** Likely only functions can reach here. */
   throw new Error(`Attempting to serialize unexpected value${accessChainToDisplayString(accessChain)}: ${value}`);
 }
 
 function accessChainToDisplayString(accessChain: Array<string | number>): string {
-  const chainString = accessChain.map((accessor, i) => {
-    if (typeof accessor === 'string')
-      return i ? `.${accessor}` : accessor;
-    return `[${accessor}]`;
-  }).join('');
+  const chainString = accessChain
+    .map((accessor, i) => {
+      if (typeof accessor === 'string') {
+        return i ? `.${accessor}` : accessor;
+      }
+      return `[${accessor}]`;
+    })
+    .join('');
 
   return chainString.length > 0 ? ` at position "${chainString}"` : '';
 }
@@ -208,7 +259,6 @@ function isError(obj: any): obj is Error {
   return obj instanceof Error || proto?.name === 'Error' || (proto && isError(proto));
 }
 
-
 type TypedArrayKind = NonNullable<SerializedValue['ta']>['k'];
 const typedArrayKindToConstructor: Record<TypedArrayKind, Function> = {
   i8: Int8Array,
@@ -223,4 +273,6 @@ const typedArrayKindToConstructor: Record<TypedArrayKind, Function> = {
   bi64: BigInt64Array,
   bui64: BigUint64Array,
 };
-const constructorToTypedArrayKind: Map<Function, TypedArrayKind> = new Map(Object.entries(typedArrayKindToConstructor).map(([k, v]) => [v, k as TypedArrayKind]));
+const constructorToTypedArrayKind: Map<Function, TypedArrayKind> = new Map(
+  Object.entries(typedArrayKindToConstructor).map(([k, v]) => [v, k as TypedArrayKind])
+);

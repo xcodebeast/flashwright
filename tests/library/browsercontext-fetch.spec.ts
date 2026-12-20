@@ -29,17 +29,17 @@ import { suppressCertificateWarning } from '../config/utils';
 import { kTargetClosedErrorMessage } from '../config/errors';
 import { TestServer } from '../config/testserver';
 
-
 it.skip(({ mode }) => mode !== 'default');
 
 const __testHookLookup = (hostname: string): LookupAddress[] => {
-  if (hostname === 'localhost' || hostname.endsWith('playwright.dev'))
+  if (hostname === 'localhost' || hostname.endsWith('playwright.dev')) {
     return [{ address: '127.0.0.1', family: 4 }];
-  else
+  } else {
     throw new Error(`Failed to resolve hostname: ${hostname}`);
+  }
 };
 
-it('get should work @smoke', async ({ context, server, mode }) => {
+it('get should work @smoke', async ({ context, server, mode: _mode }) => {
   const response = await context.request.get(server.PREFIX + '/simple.json');
   expect(response.url()).toBe(server.PREFIX + '/simple.json');
   expect(response.status()).toBe(200);
@@ -62,9 +62,11 @@ it('fetch should work', async ({ context, server }) => {
 });
 
 it('should return timing', async ({ context }) => {
-  // Create a fresh server to guarantee a new connection, because keep-alive
-  // sockets from other tests do not have dns/connect timings.
-  const httpServer = http.createServer((req, res) => res.end('Hello'));
+  /**
+   * Create a fresh server to guarantee a new connection, because keep-alive
+   * sockets from other tests do not have dns/connect timings.
+   */
+  const httpServer = http.createServer((_req, res) => res.end('Hello'));
   const port = await new Promise<number>(resolve => httpServer.listen(0, () => resolve((httpServer.address() as any).port)));
   try {
     const response = await context.request.get(`http://localhost:${port}/`);
@@ -86,9 +88,11 @@ it('should return timing', async ({ context }) => {
 });
 
 it('should return timing for https', async ({ context }) => {
-  // Create a fresh server to guarantee a new connection, because keep-alive
-  // sockets from other tests do not have dns/connect timings.
-  const httpsServer = https.createServer(await TestServer.certOptions(), (req, res) => res.end('Hello'));
+  /**
+   * Create a fresh server to guarantee a new connection, because keep-alive
+   * sockets from other tests do not have dns/connect timings.
+   */
+  const httpsServer = https.createServer(await TestServer.certOptions(), (_req, res) => res.end('Hello'));
   const port = await new Promise<number>(resolve => httpsServer.listen(0, () => resolve((httpsServer.address() as any).port)));
   try {
     const response = await context.request.get(`https://localhost:${port}/`, { ignoreHTTPSErrors: true });
@@ -109,7 +113,7 @@ it('should return timing for https', async ({ context }) => {
 });
 
 it('should throw on network error', async ({ context, server }) => {
-  server.setRoute('/test', (req, res) => {
+  server.setRoute('/test', (req, _res) => {
     req.socket.destroy();
   });
   const error = await context.request.get(server.PREFIX + '/test').catch(e => e);
@@ -118,7 +122,7 @@ it('should throw on network error', async ({ context, server }) => {
 
 it('should throw on network error after redirect', async ({ context, server }) => {
   server.setRedirect('/redirect', '/test');
-  server.setRoute('/test', (req, res) => {
+  server.setRoute('/test', (req, _res) => {
     req.socket.destroy();
   });
   const error = await context.request.get(server.PREFIX + '/redirect').catch(e => e);
@@ -155,55 +159,64 @@ it('should throw on network error when sending body after redirect', async ({ co
 });
 
 it('should add session cookies to request', async ({ context, server }) => {
-  await context.addCookies([{
-    name: 'username',
-    value: 'John Doe',
-    domain: '.my.playwright.dev',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: '.my.playwright.dev',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    },
+  ]);
   const [req] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.get(`http://www.my.playwright.dev:${server.PORT}/simple.json`, {
-      __testHookLookup
+      __testHookLookup,
     } as any),
   ]);
   expect(req.headers.cookie).toEqual('username=John Doe');
 });
 
-it('should filter cookies by domain', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36069' }
-}, async ({ context, server }) => {
-  await context.addCookies([{
-    name: 'first',
-    value: '1',
-    domain: 'playwright.dev',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }, {
-    name: 'second',
-    value: '2',
-    domain: '.playwright.dev',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
-  const [req] = await Promise.all([
-    server.waitForRequest('/simple.json'),
-    context.request.get(`http://my.playwright.dev:${server.PORT}/simple.json`, {
-      __testHookLookup
-    } as any),
-  ]);
-  expect(req.headers.cookie).toEqual('second=2');
-});
+it(
+  'should filter cookies by domain',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36069' },
+  },
+  async ({ context, server }) => {
+    await context.addCookies([
+      {
+        name: 'first',
+        value: '1',
+        domain: 'playwright.dev',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+      {
+        name: 'second',
+        value: '2',
+        domain: '.playwright.dev',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ]);
+    const [req] = await Promise.all([
+      server.waitForRequest('/simple.json'),
+      context.request.get(`http://my.playwright.dev:${server.PORT}/simple.json`, {
+        __testHookLookup,
+      } as any),
+    ]);
+    expect(req.headers.cookie).toEqual('second=2');
+  }
+);
 
 for (const method of ['fetch', 'delete', 'get', 'head', 'patch', 'post', 'put'] as const) {
   it(`${method} should support params passed as object`, async ({ context, server }) => {
@@ -215,9 +228,9 @@ for (const method of ['fetch', 'delete', 'get', 'head', 'patch', 'post', 'put'] 
       server.waitForRequest(url.pathname + url.search),
       context.request[method](server.EMPTY_PAGE, {
         params: {
-          'param1': 'value1',
-          'парам2': 'знач2',
-        }
+          param1: 'value1',
+          парам2: 'знач2',
+        },
       }),
     ]);
 
@@ -271,11 +284,12 @@ for (const method of ['fetch', 'delete', 'get', 'head', 'patch', 'post', 'put'] 
 
   it(`${method} should support failOnStatusCode`, async ({ context, server }) => {
     const error = await context.request[method](server.PREFIX + '/does-not-exist.html', {
-      failOnStatusCode: true
+      failOnStatusCode: true,
     }).catch(e => e);
     expect(error.message).toContain('404 Not Found');
-    if (method !== 'head')
+    if (method !== 'head') {
       expect(error.message).toContain('Response text:\nFile not found:');
+    }
   });
 
   it(`${method}should support ignoreHTTPSErrors option`, async ({ context, httpsServer }) => {
@@ -285,23 +299,25 @@ for (const method of ['fetch', 'delete', 'get', 'head', 'patch', 'post', 'put'] 
 }
 
 it('should not add context cookie if cookie header passed as a parameter', async ({ context, server }) => {
-  await context.addCookies([{
-    name: 'username',
-    value: 'John Doe',
-    domain: '.my.playwright.dev',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: '.my.playwright.dev',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    },
+  ]);
   const [req] = await Promise.all([
     server.waitForRequest('/empty.html'),
     context.request.get(`http://www.my.playwright.dev:${server.PORT}/empty.html`, {
       headers: {
-        'Cookie': 'foo=bar'
+        Cookie: 'foo=bar',
       },
-      __testHookLookup
+      __testHookLookup,
     } as any),
   ]);
   expect(req.headers.cookie).toEqual('foo=bar');
@@ -310,16 +326,18 @@ it('should not add context cookie if cookie header passed as a parameter', async
 it('should follow redirects', async ({ context, server }) => {
   server.setRedirect('/redirect1', '/redirect2');
   server.setRedirect('/redirect2', '/simple.json');
-  await context.addCookies([{
-    name: 'username',
-    value: 'John Doe',
-    domain: '.my.playwright.dev',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: '.my.playwright.dev',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    },
+  ]);
   const [req, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.get(`http://www.my.playwright.dev:${server.PORT}/redirect1`, { __testHookLookup } as any),
@@ -331,8 +349,8 @@ it('should follow redirects', async ({ context, server }) => {
 
 it('should follow redirects correctly when Location header contains UTF-8 characters', async ({ context, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30903' });
-  server.setRoute('/redirect', (req, res) => {
-    // Node.js only allows US-ASCII, so we can't send invalid headers directly. Sending it as a raw response instead.
+  server.setRoute('/redirect', (_req, res) => {
+    /** Node.js only allows US-ASCII, so we can't send invalid headers directly. Sending it as a raw response instead. */
     res.socket.write('HTTP/1.1 301 Moved Permanently\r\n');
     res.socket.write(`Location: ${server.PREFIX}/empty.html?message=マスクПривет\r\n`);
     res.socket.write('\r\n');
@@ -344,24 +362,31 @@ it('should follow redirects correctly when Location header contains UTF-8 charac
 });
 
 it('should add cookies from Set-Cookie header', async ({ context, page, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['session=value', 'foo=bar; max-age=3600']);
     res.end();
   });
   await context.request.get(server.PREFIX + '/setcookie.html');
   const cookies = await context.cookies();
-  expect(new Set(cookies.map(c => ({ name: c.name, value: c.value })))).toEqual(new Set([
-    {
-      name: 'session',
-      value: 'value'
-    },
-    {
-      name: 'foo',
-      value: 'bar'
-    },
-  ]));
+  expect(new Set(cookies.map(c => ({ name: c.name, value: c.value })))).toEqual(
+    new Set([
+      {
+        name: 'session',
+        value: 'value',
+      },
+      {
+        name: 'foo',
+        value: 'bar',
+      },
+    ])
+  );
   await page.goto(server.EMPTY_PAGE);
-  expect((await page.evaluate(() => document.cookie)).split(';').map(s => s.trim()).sort()).toEqual(['foo=bar', 'session=value']);
+  expect(
+    (await page.evaluate(() => document.cookie))
+      .split(';')
+      .map(s => s.trim())
+      .sort()
+  ).toEqual(['foo=bar', 'session=value']);
 });
 
 it('page.request.addCookies should add cookies to the browser context', async ({ context, page, server }) => {
@@ -373,13 +398,20 @@ it('page.request.addCookies should add cookies to the browser context', async ({
     { name: 'a', value: 'b' },
     { name: 'c', value: 'd' },
   ]);
-  const [req] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.get(server.EMPTY_PAGE),
-  ]);
-  expect(req.headers.cookie.split(';').map(s => s.trim()).sort()).toEqual(['a=b', 'c=d']);
+  const [req] = await Promise.all([server.waitForRequest('/empty.html'), context.request.get(server.EMPTY_PAGE)]);
+  expect(
+    req.headers.cookie
+      .split(';')
+      .map(s => s.trim())
+      .sort()
+  ).toEqual(['a=b', 'c=d']);
   await page.goto(server.EMPTY_PAGE);
-  expect((await page.evaluate(() => document.cookie)).split(';').map(s => s.trim()).sort()).toEqual(['a=b', 'c=d']);
+  expect(
+    (await page.evaluate(() => document.cookie))
+      .split(';')
+      .map(s => s.trim())
+      .sort()
+  ).toEqual(['a=b', 'c=d']);
 });
 
 it('page.request.cookies should return browser context cookies', async ({ context, page, server }) => {
@@ -401,16 +433,13 @@ it('page.request.clearCookies should clear browser context cookies', async ({ co
   expect((await context.cookies()).map(c => c.name)).toEqual(['c']);
   await page.request.clearCookies();
   expect(await context.cookies()).toEqual([]);
-  const [req] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.request.get(server.EMPTY_PAGE),
-  ]);
+  const [req] = await Promise.all([server.waitForRequest('/empty.html'), page.request.get(server.EMPTY_PAGE)]);
   expect(req.headers.cookie).toBeUndefined();
 });
 
-it('should preserve cookie order from Set-Cookie header', async ({ context, page, server, browserName, isLinux }) => {
+it('should preserve cookie order from Set-Cookie header', async ({ context, page, server, browserName: _browserName, isLinux: _isLinux }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23390' });
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['cookie.0=foo', 'cookie.1=bar']);
     res.end();
   });
@@ -419,11 +448,11 @@ it('should preserve cookie order from Set-Cookie header', async ({ context, page
   expect(cookies.map(c => ({ name: c.name, value: c.value }))).toEqual([
     {
       name: 'cookie.0',
-      value: 'foo'
+      value: 'foo',
     },
     {
       name: 'cookie.1',
-      value: 'bar'
+      value: 'bar',
     },
   ]);
   await page.goto(server.EMPTY_PAGE);
@@ -435,7 +464,7 @@ it('should preserve cookie order from Set-Cookie header', async ({ context, page
 });
 
 it('should support cookie with empty value', async ({ context, page, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['first=']);
     res.end();
   });
@@ -446,13 +475,13 @@ it('should support cookie with empty value', async ({ context, page, server }) =
   expect(cookies.map(c => ({ name: c.name, value: c.value }))).toEqual([
     {
       name: 'first',
-      value: ''
+      value: '',
     },
   ]);
 });
 
 it('should not lose body while handling Set-Cookie header', async ({ context, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['session=value', 'foo=bar; max-age=3600']);
     res.end('text content');
   });
@@ -461,49 +490,43 @@ it('should not lose body while handling Set-Cookie header', async ({ context, se
 });
 
 it('should remove cookie with negative max-age', async ({ page, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['a=v; max-age=100000', `b=v; max-age=100000`, 'c=v']);
     res.end();
   });
-  server.setRoute('/removecookie.html', (req, res) => {
+  server.setRoute('/removecookie.html', (_req, res) => {
     const maxAge = -2 * Date.now();
     res.setHeader('Set-Cookie', [`a=v; max-age=${maxAge}`, `b=v; max-age=-1`]);
     res.end();
   });
   await page.request.get(`${server.PREFIX}/setcookie.html`);
   await page.request.get(`${server.PREFIX}/removecookie.html`);
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.request.get(server.EMPTY_PAGE)
-  ]);
+  const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.request.get(server.EMPTY_PAGE)]);
   expect(serverRequest.headers.cookie).toBe('c=v');
 });
 
 it('should remove cookie with expires far in the past', async ({ page, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['a=v; max-age=1000000']);
     res.end();
   });
-  server.setRoute('/removecookie.html', (req, res) => {
+  server.setRoute('/removecookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', [`a=v; expires=Wed, 01 Jan 1000 00:00:00 GMT`]);
     res.end();
   });
   await page.request.get(`${server.PREFIX}/setcookie.html`);
   await page.request.get(`${server.PREFIX}/removecookie.html`);
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.request.get(server.EMPTY_PAGE)
-  ]);
+  const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.request.get(server.EMPTY_PAGE)]);
   expect(serverRequest.headers.cookie).toBeFalsy();
 });
 
 it('should handle cookies on redirects', async ({ context, server, browserName, isWindows, channel }) => {
-  server.setRoute('/redirect1', (req, res) => {
+  server.setRoute('/redirect1', (_req, res) => {
     res.setHeader('Set-Cookie', 'r1=v1;SameSite=Lax');
     res.writeHead(301, { location: '/a/b/redirect2' });
     res.end();
   });
-  server.setRoute('/a/b/redirect2', (req, res) => {
+  server.setRoute('/a/b/redirect2', (_req, res) => {
     res.setHeader('Set-Cookie', 'r2=v2;SameSite=Lax');
     res.writeHead(302, { location: '/title.html' });
     res.end();
@@ -527,38 +550,47 @@ it('should handle cookies on redirects', async ({ context, server, browserName, 
       context.request.get(`${server.PREFIX}/redirect1`),
     ]);
     expect(req1.headers.cookie).toBe('r1=v1');
-    expect(req2.headers.cookie!.split(';').map(s => s.trim()).sort()).toEqual(['r1=v1', 'r2=v2']);
+    expect(
+      req2.headers
+        .cookie!.split(';')
+        .map(s => s.trim())
+        .sort()
+    ).toEqual(['r1=v1', 'r2=v2']);
     expect(req3.headers.cookie).toBe('r1=v1');
   }
   const cookies = await context.cookies();
-  expect(new Set(cookies)).toEqual(new Set([
-    {
-      'sameSite': (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-      'name': 'r2',
-      'value': 'v2',
-      'domain': server.HOSTNAME,
-      'path': '/a/b',
-      'expires': -1,
-      'httpOnly': false,
-      'secure': false
-    },
-    {
-      'sameSite': (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-      'name': 'r1',
-      'value': 'v1',
-      'domain': server.HOSTNAME,
-      'path': '/',
-      'expires': -1,
-      'httpOnly': false,
-      'secure': false
-    }
-  ]));
+  expect(new Set(cookies)).toEqual(
+    new Set([
+      {
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+        name: 'r2',
+        value: 'v2',
+        domain: server.HOSTNAME,
+        path: '/a/b',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+      },
+      {
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+        name: 'r1',
+        value: 'v1',
+        domain: server.HOSTNAME,
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+      },
+    ])
+  );
 });
 
-it('should return raw headers', async ({ context, page, server }) => {
-  server.setRoute('/headers', (req, res) => {
-    // Headers array is only supported since Node v14.14.0 so we write directly to the socket.
-    // res.writeHead(200, ['name-a', 'v1','name-b', 'v4','Name-a', 'v2', 'name-A', 'v3']);
+it('should return raw headers', async ({ context, page: _page, server }) => {
+  server.setRoute('/headers', (_req, res) => {
+    /**
+     * Headers array is only supported since Node v14.14.0 so we write directly to the socket.
+     * res.writeHead(200, ['name-a', 'v1','name-b', 'v4','Name-a', 'v2', 'name-A', 'v3']);
+     */
     const conn = res.connection!;
     conn.write('HTTP/1.1 200 OK\r\n');
     conn.write('Name-A: v1\r\n');
@@ -572,8 +604,13 @@ it('should return raw headers', async ({ context, page, server }) => {
   const response = await context.request.get(`${server.PREFIX}/headers`);
   expect(response.status()).toBe(200);
   const headers = response.headersArray().filter(({ name }) => name.toLowerCase().includes('name-'));
-  expect(headers).toEqual([{ name: 'Name-A', value: 'v1' }, { name: 'name-b', value: 'v4' }, { name: 'Name-a', value: 'v2' }, { name: 'name-A', value: 'v3' }]);
-  // Comma separated values, this matches Response.headers()
+  expect(headers).toEqual([
+    { name: 'Name-A', value: 'v1' },
+    { name: 'name-b', value: 'v4' },
+    { name: 'Name-a', value: 'v2' },
+    { name: 'name-A', value: 'v3' },
+  ]);
+  /** Comma separated values, this matches Response.headers() */
   expect(response.headers()['name-a']).toBe('v1, v2, v3');
   expect(response.headers()['name-b']).toBe('v4');
 });
@@ -585,9 +622,9 @@ it('should work with http credentials', async ({ context, server }) => {
     server.waitForRequest('/empty.html'),
     context.request.get(server.EMPTY_PAGE, {
       headers: {
-        'authorization': 'Basic ' + Buffer.from('user:pass').toString('base64')
-      }
-    })
+        authorization: 'Basic ' + Buffer.from('user:pass').toString('base64'),
+      },
+    }),
   ]);
   expect(response.status()).toBe(200);
   expect(request.url).toBe('/empty.html');
@@ -610,17 +647,17 @@ it('should return error with wrong credentials', async ({ context, server }) => 
   expect(response2.status()).toBe(401);
 });
 
-it('should support multiple httpCredentials', async ({ contextFactory, server, browserName }) => {
+it('should support multiple httpCredentials', async ({ contextFactory, server, browserName: _browserName }) => {
   server.setAuth('/empty.html', 'user1', 'pass1');
   const context = await contextFactory({
     httpCredentials: [
       { username: 'user1', password: 'pass1', origin: server.PREFIX },
       { username: 'user2', password: 'pass2', origin: server.CROSS_PROCESS_PREFIX },
-    ]
+    ],
   });
   const response1 = await context.request.get(server.EMPTY_PAGE);
   expect(response1.status()).toBe(200);
-  // Wrong credentials are picked for the other origin.
+  /** Wrong credentials are picked for the other origin. */
   const response2 = await context.request.get(server.CROSS_PROCESS_PREFIX + '/empty.html');
   expect(response2.status()).toBe(401);
 });
@@ -628,46 +665,40 @@ it('should support multiple httpCredentials', async ({ contextFactory, server, b
 it('should support HTTPCredentials.send for newContext', async ({ contextFactory, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30534' });
   const context = await contextFactory({
-    httpCredentials: { username: 'user', password: 'pass', origin: server.PREFIX.toUpperCase(), send: 'always' }
+    httpCredentials: { username: 'user', password: 'pass', origin: server.PREFIX.toUpperCase(), send: 'always' },
   });
   {
-    const [serverRequest, response] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      context.request.get(server.EMPTY_PAGE)
-    ]);
+    const [serverRequest, response] = await Promise.all([server.waitForRequest('/empty.html'), context.request.get(server.EMPTY_PAGE)]);
     expect(serverRequest.headers.authorization).toBe('Basic ' + Buffer.from('user:pass').toString('base64'));
     expect(response.status()).toBe(200);
   }
   {
     const [serverRequest, response] = await Promise.all([
       server.waitForRequest('/empty.html'),
-      context.request.get(server.CROSS_PROCESS_PREFIX + '/empty.html')
+      context.request.get(server.CROSS_PROCESS_PREFIX + '/empty.html'),
     ]);
-    // Not sent to another origin.
+    /** Not sent to another origin. */
     expect(serverRequest.headers.authorization).toBe(undefined);
     expect(response.status()).toBe(200);
   }
 });
 
-it('should support HTTPCredentials.send for browser.newPage', async ({ contextFactory, server, browser }) => {
+it('should support HTTPCredentials.send for browser.newPage', async ({ contextFactory: _contextFactory, server, browser }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30534' });
   const page = await browser.newPage({
-    httpCredentials: { username: 'user', password: 'pass', origin: server.PREFIX.toUpperCase(), send: 'always' }
+    httpCredentials: { username: 'user', password: 'pass', origin: server.PREFIX.toUpperCase(), send: 'always' },
   });
   {
-    const [serverRequest, response] = await Promise.all([
-      server.waitForRequest('/empty.html'),
-      page.request.get(server.EMPTY_PAGE)
-    ]);
+    const [serverRequest, response] = await Promise.all([server.waitForRequest('/empty.html'), page.request.get(server.EMPTY_PAGE)]);
     expect(serverRequest.headers.authorization).toBe('Basic ' + Buffer.from('user:pass').toString('base64'));
     expect(response.status()).toBe(200);
   }
   {
     const [serverRequest, response] = await Promise.all([
       server.waitForRequest('/empty.html'),
-      page.request.get(server.CROSS_PROCESS_PREFIX + '/empty.html')
+      page.request.get(server.CROSS_PROCESS_PREFIX + '/empty.html'),
     ]);
-    // Not sent to another origin.
+    /** Not sent to another origin. */
     expect(serverRequest.headers.authorization).toBe(undefined);
     expect(response.status()).toBe(200);
   }
@@ -678,8 +709,8 @@ it('delete should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.delete(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('DELETE');
   expect((await request.postBody).toString()).toBe('My request');
@@ -691,8 +722,8 @@ it('get should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.get(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('GET');
   expect((await request.postBody).toString()).toBe('My request');
@@ -704,8 +735,8 @@ it('head should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.head(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('HEAD');
   expect((await request.postBody).toString()).toBe('My request');
@@ -717,8 +748,8 @@ it('patch should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.patch(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('PATCH');
   expect((await request.postBody).toString()).toBe('My request');
@@ -730,8 +761,8 @@ it('post should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.post(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('POST');
   expect((await request.postBody).toString()).toBe('My request');
@@ -743,8 +774,8 @@ it('put should support post data', async ({ context, server }) => {
   const [request, response] = await Promise.all([
     server.waitForRequest('/simple.json'),
     context.request.put(`${server.PREFIX}/simple.json`, {
-      data: 'My request'
-    })
+      data: 'My request',
+    }),
   ]);
   expect(request.method).toBe('PUT');
   expect((await request.postBody).toString()).toBe('My request');
@@ -753,25 +784,23 @@ it('put should support post data', async ({ context, server }) => {
 });
 
 it('should add default headers', async ({ context, server, page }) => {
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.get(server.EMPTY_PAGE)
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), context.request.get(server.EMPTY_PAGE)]);
   expect(request.headers['accept']).toBe('*/*');
   const userAgent = await page.evaluate(() => navigator.userAgent);
   expect(request.headers['user-agent']).toBe(userAgent);
   expect(request.headers['accept-encoding']).toBe('gzip,deflate,br');
 });
 
-it('should send content-length', async function({ context, asset, server }) {
+it('should send content-length', async function ({ context, asset: _asset, server }) {
   const bytes = [];
-  for (let i = 0; i < 256; i++)
+  for (let i = 0; i < 256; i++) {
     bytes.push(i);
+  }
   const [request] = await Promise.all([
     server.waitForRequest('/empty.html'),
     context.request.post(server.EMPTY_PAGE, {
-      data: Buffer.from(bytes)
-    })
+      data: Buffer.from(bytes),
+    }),
   ]);
   expect(request.headers['content-length']).toBe('256');
   expect(request.headers['content-type']).toBe('application/octet-stream');
@@ -779,26 +808,23 @@ it('should send content-length', async function({ context, asset, server }) {
 
 it('should add default headers to redirects', async ({ context, server, page }) => {
   server.setRedirect('/redirect', '/empty.html');
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.get(`${server.PREFIX}/redirect`)
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), context.request.get(`${server.PREFIX}/redirect`)]);
   expect(request.headers['accept']).toBe('*/*');
   const userAgent = await page.evaluate(() => navigator.userAgent);
   expect(request.headers['user-agent']).toBe(userAgent);
   expect(request.headers['accept-encoding']).toBe('gzip,deflate,br');
 });
 
-it('should allow to override default headers', async ({ context, server, page }) => {
+it('should allow to override default headers', async ({ context, server, page: _page }) => {
   const [request] = await Promise.all([
     server.waitForRequest('/empty.html'),
     context.request.get(server.EMPTY_PAGE, {
       headers: {
         'User-Agent': 'Playwright',
         'Accept': 'text/html',
-        'Accept-Encoding': 'br'
-      }
-    })
+        'Accept-Encoding': 'br',
+      },
+    }),
   ]);
   expect(request.headers['accept']).toBe('text/html');
   expect(request.headers['user-agent']).toBe('Playwright');
@@ -812,7 +838,7 @@ it('should propagate custom headers with redirects', async ({ context, server })
     server.waitForRequest('/a/redirect1'),
     server.waitForRequest('/b/c/redirect2'),
     server.waitForRequest('/simple.json'),
-    context.request.get(`${server.PREFIX}/a/redirect1`, { headers: { 'foo': 'bar' } }),
+    context.request.get(`${server.PREFIX}/a/redirect1`, { headers: { foo: 'bar' } }),
   ]);
   expect(req1.headers['foo']).toBe('bar');
   expect(req2.headers['foo']).toBe('bar');
@@ -835,11 +861,13 @@ it('should propagate extra http headers with redirects', async ({ context, serve
 });
 
 it('should throw on invalid header value', async ({ context, server }) => {
-  const error = await context.request.get(`${server.PREFIX}/a/redirect1`, {
-    headers: {
-      'foo': 'недопустимое значение',
-    }
-  }).catch(e => e);
+  const error = await context.request
+    .get(`${server.PREFIX}/a/redirect1`, {
+      headers: {
+        foo: 'недопустимое значение',
+      },
+    })
+    .catch(e => e);
   expect(error.message).toContain('Invalid character in header content');
 });
 
@@ -852,7 +880,7 @@ it('should throw on non-http(s) protocol', async ({ context }) => {
 
 it('should support https', async ({ context, httpsServer }) => {
   const oldValue = process.env['NODE_TLS_REJECT_UNAUTHORIZED'];
-  // https://stackoverflow.com/a/21961005/552185
+  /** https://stackoverflow.com/a/21961005/552185 */
   process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
   suppressCertificateWarning();
   try {
@@ -869,7 +897,7 @@ it('should inherit ignoreHTTPSErrors from context', async ({ contextFactory, con
   expect(response.status()).toBe(200);
 });
 
-it('should resolve url relative to baseURL', async function({ server, contextFactory, contextOptions }) {
+it('should resolve url relative to baseURL', async function ({ server, contextFactory, contextOptions }) {
   const context = await contextFactory({
     ...contextOptions,
     baseURL: server.PREFIX,
@@ -878,8 +906,8 @@ it('should resolve url relative to baseURL', async function({ server, contextFac
   expect(response.url()).toBe(server.EMPTY_PAGE);
 });
 
-it('should support gzip compression', async function({ context, server }) {
-  server.setRoute('/compressed', (req, res) => {
+it('should support gzip compression', async function ({ context, server }) {
+  server.setRoute('/compressed', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'gzip',
       'Content-Type': 'text/plain',
@@ -887,8 +915,9 @@ it('should support gzip compression', async function({ context, server }) {
 
     const gzip = zlib.createGzip();
     pipeline(gzip, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     gzip.write('Hello, world!');
     gzip.end();
@@ -898,8 +927,8 @@ it('should support gzip compression', async function({ context, server }) {
   expect(await response.text()).toBe('Hello, world!');
 });
 
-it('should support case-insensitive content-encoding', async function({ context, server }) {
-  server.setRoute('/compressed-uppercase', (req, res) => {
+it('should support case-insensitive content-encoding', async function ({ context, server }) {
+  server.setRoute('/compressed-uppercase', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'GZIP',
       'Content-Type': 'text/plain',
@@ -907,8 +936,9 @@ it('should support case-insensitive content-encoding', async function({ context,
 
     const gzip = zlib.createGzip();
     pipeline(gzip, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     gzip.write('Hello, world!');
     gzip.end();
@@ -918,8 +948,8 @@ it('should support case-insensitive content-encoding', async function({ context,
   expect(await response.text()).toBe('Hello, world!');
 });
 
-it('should throw informative error on corrupted gzip body', async function({ context, server }) {
-  server.setRoute('/corrupted', (req, res) => {
+it('should throw informative error on corrupted gzip body', async function ({ context, server }) {
+  server.setRoute('/corrupted', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'gzip',
       'Content-Type': 'text/plain',
@@ -932,8 +962,8 @@ it('should throw informative error on corrupted gzip body', async function({ con
   expect(error.message).toContain(`failed to decompress 'gzip' encoding`);
 });
 
-it('should support brotli compression', async function({ context, server }) {
-  server.setRoute('/compressed', (req, res) => {
+it('should support brotli compression', async function ({ context, server }) {
+  server.setRoute('/compressed', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'br',
       'Content-Type': 'text/plain',
@@ -941,8 +971,9 @@ it('should support brotli compression', async function({ context, server }) {
 
     const brotli = zlib.createBrotliCompress();
     pipeline(brotli, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     brotli.write('Hello, world!');
     brotli.end();
@@ -952,8 +983,8 @@ it('should support brotli compression', async function({ context, server }) {
   expect(await response.text()).toBe('Hello, world!');
 });
 
-it('should throw informative error on corrupted brotli body', async function({ context, server }) {
-  server.setRoute('/corrupted', (req, res) => {
+it('should throw informative error on corrupted brotli body', async function ({ context, server }) {
+  server.setRoute('/corrupted', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'br',
       'Content-Type': 'text/plain',
@@ -966,8 +997,8 @@ it('should throw informative error on corrupted brotli body', async function({ c
   expect(error.message).toContain(`failed to decompress 'br' encoding`);
 });
 
-it('should support deflate compression', async function({ context, server }) {
-  server.setRoute('/compressed', (req, res) => {
+it('should support deflate compression', async function ({ context, server }) {
+  server.setRoute('/compressed', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'deflate',
       'Content-Type': 'text/plain',
@@ -975,8 +1006,9 @@ it('should support deflate compression', async function({ context, server }) {
 
     const deflate = zlib.createDeflate();
     pipeline(deflate, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     deflate.write('Hello, world!');
     deflate.end();
@@ -986,8 +1018,8 @@ it('should support deflate compression', async function({ context, server }) {
   expect(await response.text()).toBe('Hello, world!');
 });
 
-it('should throw informative error on corrupted deflate body', async function({ context, server }) {
-  server.setRoute('/corrupted', (req, res) => {
+it('should throw informative error on corrupted deflate body', async function ({ context, server }) {
+  server.setRoute('/corrupted', (_req, res) => {
     res.writeHead(200, {
       'Content-Encoding': 'deflate',
       'Content-Type': 'text/plain',
@@ -1000,8 +1032,8 @@ it('should throw informative error on corrupted deflate body', async function({ 
   expect(error.message).toContain(`failed to decompress 'deflate' encoding`);
 });
 
-it('should support timeout option', async function({ context, server }) {
-  server.setRoute('/slow', (req, res) => {
+it('should support timeout option', async function ({ context, server }) {
+  server.setRoute('/slow', (_req, res) => {
     res.writeHead(200, {
       'content-length': 4096,
       'content-type': 'text/html',
@@ -1012,8 +1044,8 @@ it('should support timeout option', async function({ context, server }) {
   expect(error.message).toContain(`apiRequestContext.get: Timeout 10ms exceeded`);
 });
 
-it('should support a timeout of 0', async function({ context, server }) {
-  server.setRoute('/slow', (req, res) => {
+it('should support a timeout of 0', async function ({ context, server }) {
+  server.setRoute('/slow', (_req, res) => {
     res.writeHead(200, {
       'content-length': 4,
       'content-type': 'text/html',
@@ -1029,9 +1061,9 @@ it('should support a timeout of 0', async function({ context, server }) {
   expect(await response.text()).toBe('done');
 });
 
-it('should respect timeout after redirects', async function({ context, server }) {
+it('should respect timeout after redirects', async function ({ context, server }) {
   server.setRedirect('/redirect', '/slow');
-  server.setRoute('/slow', (req, res) => {
+  server.setRoute('/slow', (_req, res) => {
     res.writeHead(200, {
       'content-length': 4096,
       'content-type': 'text/html',
@@ -1048,7 +1080,7 @@ it('should not hang on a brotli encoded Range request', async ({ context, server
   it.skip(nodeVersion.major < 18);
 
   const encodedRequestPayload = zlib.brotliCompressSync(Buffer.from('A'));
-  server.setRoute('/brotli', (req, res) => {
+  server.setRoute('/brotli', (_req, res) => {
     res.writeHead(206, {
       'Content-Type': 'text/plain',
       'content-length': 1,
@@ -1059,14 +1091,16 @@ it('should not hang on a brotli encoded Range request', async ({ context, server
     res.write(encodedRequestPayload.slice(0, 2));
   });
 
-  await expect(context.request.get(server.PREFIX + '/brotli', {
-    headers: {
-      range: 'bytes=0-2',
-    },
-  })).rejects.toThrow(/Parse Error: Expected HTTP/);
+  await expect(
+    context.request.get(server.PREFIX + '/brotli', {
+      headers: {
+        range: 'bytes=0-2',
+      },
+    })
+  ).rejects.toThrow(/Parse Error: Expected HTTP/);
 });
 
-it('should dispose', async function({ context, server }) {
+it('should dispose', async function ({ context, server }) {
   const response = await context.request.get(server.PREFIX + '/simple.json');
   expect(await response.json()).toEqual({ foo: 'bar' });
   await response.dispose();
@@ -1074,7 +1108,7 @@ it('should dispose', async function({ context, server }) {
   expect(error.message).toContain('Response has been disposed');
 });
 
-it('should dispose when context closes', async function({ context, server }) {
+it('should dispose when context closes', async function ({ context, server }) {
   const response = await context.request.get(server.PREFIX + '/simple.json');
   expect(await response.json()).toEqual({ foo: 'bar' });
   await context.close();
@@ -1082,27 +1116,24 @@ it('should dispose when context closes', async function({ context, server }) {
   expect(error.message).toContain('Response has been disposed');
 });
 
-it('should override request parameters', async function({ context, page, server }) {
-  const [pageReq] = await Promise.all([
-    page.waitForRequest('**/*'),
-    page.goto(server.EMPTY_PAGE)
-  ]);
+it('should override request parameters', async function ({ context, page, server }) {
+  const [pageReq] = await Promise.all([page.waitForRequest('**/*'), page.goto(server.EMPTY_PAGE)]);
   const [req] = await Promise.all([
     server.waitForRequest('/empty.html'),
     context.request.fetch(pageReq, {
       method: 'POST',
       headers: {
-        'foo': 'bar'
+        foo: 'bar',
       },
-      data: 'data'
-    })
+      data: 'data',
+    }),
   ]);
   expect(req.method).toBe('POST');
   expect(req.headers.foo).toBe('bar');
   expect((await req.postBody).toString('utf8')).toBe('data');
 });
 
-it('should support application/x-www-form-urlencoded', async function({ context, page, server }) {
+it('should support application/x-www-form-urlencoded', async function ({ context, page: _page, server }) {
   const [req] = await Promise.all([
     server.waitForRequest('/empty.html'),
     context.request.post(server.EMPTY_PAGE, {
@@ -1110,8 +1141,8 @@ it('should support application/x-www-form-urlencoded', async function({ context,
         firstName: 'John',
         lastName: 'Doe',
         file: 'f.js',
-      }
-    })
+      },
+    }),
   ]);
   expect(req.method).toBe('POST');
   expect(req.headers['content-type']).toBe('application/x-www-form-urlencoded');
@@ -1123,14 +1154,11 @@ it('should support application/x-www-form-urlencoded', async function({ context,
   expect(params.get('file')).toBe('f.js');
 });
 
-it('should support application/x-www-form-urlencoded with param lists', async function({ context, page, server }) {
+it('should support application/x-www-form-urlencoded with param lists', async function ({ context, page: _page, server }) {
   const form = new FormData();
   form.append('foo', '1');
   form.append('foo', '2');
-  const [req] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.post(server.EMPTY_PAGE, { form })
-  ]);
+  const [req] = await Promise.all([server.waitForRequest('/empty.html'), context.request.post(server.EMPTY_PAGE, { form })]);
   expect(req.method).toBe('POST');
   expect(req.headers['content-type']).toBe('application/x-www-form-urlencoded');
   const body = (await req.postBody).toString('utf8');
@@ -1139,18 +1167,15 @@ it('should support application/x-www-form-urlencoded with param lists', async fu
   expect(params.getAll('foo')).toEqual(['1', '2']);
 });
 
-it('should encode to application/json by default', async function({ context, page, server }) {
+it('should encode to application/json by default', async function ({ context, page: _page, server }) {
   const data = {
     firstName: 'John',
     lastName: 'Doe',
     file: {
-      name: 'f.js'
+      name: 'f.js',
     },
   };
-  const [req] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.post(server.EMPTY_PAGE, { data })
-  ]);
+  const [req] = await Promise.all([server.waitForRequest('/empty.html'), context.request.post(server.EMPTY_PAGE, { data })]);
   expect(req.method).toBe('POST');
   expect(req.headers['content-type']).toBe('application/json');
   const body = (await req.postBody).toString('utf8');
@@ -1158,10 +1183,18 @@ it('should encode to application/json by default', async function({ context, pag
   expect(json).toEqual(data);
 });
 
-it('should support multipart/form-data', async function({ context, server }) {
-  const formReceived = new Promise<{error: any, fields: Record<string, string>, files: Record<string, formidable.File>, serverRequest: IncomingMessage}>(resolve => {
+it('should support multipart/form-data', async function ({ context, server }) {
+  const formReceived = new Promise<{
+    error: any;
+    fields: Record<string, string>;
+    files: Record<string, formidable.File>;
+    serverRequest: IncomingMessage;
+  }>(resolve => {
     server.setRoute('/empty.html', async (serverRequest, res) => {
-      const { error, fields, files } = await parseMultipart(serverRequest).then(body => ({ error: undefined, ...body }), error => ({ error, fields: {}, files: {} }));
+      const { error, fields, files } = await parseMultipart(serverRequest).then(
+        body => ({ error: undefined, ...body }),
+        error => ({ error, fields: {}, files: {} })
+      );
       server.serveFile(serverRequest, res);
       resolve({ error, fields, files, serverRequest });
     });
@@ -1170,7 +1203,7 @@ it('should support multipart/form-data', async function({ context, server }) {
   const file = {
     name: 'f.js',
     mimeType: 'text/javascript',
-    buffer: Buffer.from('var x = 10;\r\n;console.log(x);')
+    buffer: Buffer.from('var x = 10;\r\n;console.log(x);'),
   };
   const [{ error, fields, files, serverRequest }, response] = await Promise.all([
     formReceived,
@@ -1179,9 +1212,9 @@ it('should support multipart/form-data', async function({ context, server }) {
         firstName: 'John',
         middleName: '',
         lastName: 'Doe',
-        file
-      }
-    })
+        file,
+      },
+    }),
   ]);
   expect(error).toBeFalsy();
   expect(serverRequest.method).toBe('POST');
@@ -1195,40 +1228,60 @@ it('should support multipart/form-data', async function({ context, server }) {
   expect(response.status()).toBe(200);
 });
 
-it('should escape quotes and newlines in multipart field and file names', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43422' } }, async function({ context, server }) {
-  const bodyReceived = new Promise<{ contentType: string, body: Buffer }>(resolve => {
-    server.setRoute('/empty.html', async (serverRequest, res) => {
-      const chunks: Buffer[] = [];
-      for await (const chunk of serverRequest)
-        chunks.push(chunk);
-      server.serveFile(serverRequest, res);
-      resolve({ contentType: serverRequest.headers['content-type'], body: Buffer.concat(chunks) });
+it(
+  'should escape quotes and newlines in multipart field and file names',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43422' } },
+  async function ({ context, server }) {
+    const bodyReceived = new Promise<{ contentType: string; body: Buffer }>(resolve => {
+      server.setRoute('/empty.html', async (serverRequest, res) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of serverRequest) {
+          chunks.push(chunk);
+        }
+        server.serveFile(serverRequest, res);
+        resolve({ contentType: serverRequest.headers['content-type'], body: Buffer.concat(chunks) });
+      });
     });
-  });
-  const [{ contentType, body }] = await Promise.all([
-    bodyReceived,
-    context.request.post(server.EMPTY_PAGE, {
-      multipart: {
-        'say"hi\nthere': 'v1',
-        'file': { name: 'report "final"\r\n.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') },
-      },
-    }),
-  ]);
-  const headers = body.toString().split('\r\n').filter(line => line.startsWith('content-disposition'));
-  expect(headers).toEqual([
-    'content-disposition: form-data; name="say%22hi%0D%0Athere"',
-    'content-disposition: form-data; name="file"; filename="report %22final%22%0D%0A.txt"',
-  ]);
-  // Node's standard multipart parser expects that escaping.
-  const form = await new Request('http://localhost/', { method: 'POST', headers: { 'content-type': contentType }, body: new Uint8Array(body) }).formData();
-  expect(form.get('say"hi\r\nthere')).toBe('v1');
-  expect(await (form.get('file') as File).text()).toBe('hello');
-});
+    const [{ contentType, body }] = await Promise.all([
+      bodyReceived,
+      context.request.post(server.EMPTY_PAGE, {
+        multipart: {
+          'say"hi\nthere': 'v1',
+          'file': { name: 'report "final"\r\n.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') },
+        },
+      }),
+    ]);
+    const headers = body
+      .toString()
+      .split('\r\n')
+      .filter(line => line.startsWith('content-disposition'));
+    expect(headers).toEqual([
+      'content-disposition: form-data; name="say%22hi%0D%0Athere"',
+      'content-disposition: form-data; name="file"; filename="report %22final%22%0D%0A.txt"',
+    ]);
+    /** Node's standard multipart parser expects that escaping. */
+    const form = await new Request('http://localhost/', {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: new Uint8Array(body),
+    }).formData();
+    expect(form.get('say"hi\r\nthere')).toBe('v1');
+    expect(await (form.get('file') as File).text()).toBe('hello');
+  }
+);
 
-it('should support multipart/form-data with ReadStream values', async function({ context, page, asset, server }) {
-  const formReceived = new Promise<{error: any, fields: Record<string, string>, files: Record<string, formidable.File>, serverRequest: IncomingMessage}>(resolve => {
+it('should support multipart/form-data with ReadStream values', async function ({ context, page: _page, asset, server }) {
+  const formReceived = new Promise<{
+    error: any;
+    fields: Record<string, string>;
+    files: Record<string, formidable.File>;
+    serverRequest: IncomingMessage;
+  }>(resolve => {
     server.setRoute('/empty.html', async (serverRequest, res) => {
-      const { error, fields, files } = await parseMultipart(serverRequest).then(body => ({ error: undefined, ...body }), error => ({ error, fields: {}, files: {} }));
+      const { error, fields, files } = await parseMultipart(serverRequest).then(
+        body => ({ error: undefined, ...body }),
+        error => ({ error, fields: {}, files: {} })
+      );
       server.serveFile(serverRequest, res);
       resolve({ error, fields, files, serverRequest });
     });
@@ -1240,9 +1293,9 @@ it('should support multipart/form-data with ReadStream values', async function({
       multipart: {
         firstName: 'John',
         lastName: 'Doe',
-        readStream
-      }
-    })
+        readStream,
+      },
+    }),
   ]);
   expect(error).toBeFalsy();
   expect(serverRequest.method).toBe('POST');
@@ -1256,17 +1309,20 @@ it('should support multipart/form-data with ReadStream values', async function({
   expect(response.status()).toBe(200);
 });
 
-it('should support multipart/form-data and keep the order', async function({ context, page, asset, server }) {
+it('should support multipart/form-data and keep the order', async function ({ context, page: _page, asset: _asset, server }) {
   const given = {
     firstName: 'John',
     lastName: 'Doe',
     age: 27,
   };
-  given['foo']  = 'bar';
+  given['foo'] = 'bar';
   const givenKeys = Object.keys(given);
-  const formReceived = new Promise<{error: any, fields: Record<string, string>}>(resolve => {
+  const formReceived = new Promise<{ error: any; fields: Record<string, string> }>(resolve => {
     server.setRoute('/empty.html', async (serverRequest, res) => {
-      const { error, fields } = await parseMultipart(serverRequest).then(body => ({ error: undefined, ...body }), error => ({ error, fields: {} }));
+      const { error, fields } = await parseMultipart(serverRequest).then(
+        body => ({ error: undefined, ...body }),
+        error => ({ error, fields: {} })
+      );
       server.serveFile(serverRequest, res);
       resolve({ error, fields });
     });
@@ -1275,7 +1331,7 @@ it('should support multipart/form-data and keep the order', async function({ con
     formReceived,
     context.request.post(server.EMPTY_PAGE, {
       multipart: given,
-    })
+    }),
   ]);
   expect(error).toBeFalsy();
   const actualKeys = Object.keys(fields);
@@ -1283,7 +1339,7 @@ it('should support multipart/form-data and keep the order', async function({ con
   expect(response.status()).toBe(200);
 });
 
-it('should support repeating names in multipart/form-data', async function({ context, server, nodeVersion }) {
+it('should support repeating names in multipart/form-data', async function ({ context, server, nodeVersion }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28070' });
   it.skip(nodeVersion.major < 20, 'File is not available in Node.js < 20. FormData is not available in Node.js < 18');
   const postBodyPromise = new Promise<string>(resolve => {
@@ -1304,18 +1360,20 @@ it('should support repeating names in multipart/form-data', async function({ con
   const [postBody, response] = await Promise.all([
     postBodyPromise,
     context.request.post(server.EMPTY_PAGE, {
-      multipart: formData
-    })
+      multipart: formData,
+    }),
   ]);
   expect(postBody).toContain(`content-disposition: form-data; name="name"\r\n\r\nJohn`);
   expect(postBody).toContain(`content-disposition: form-data; name="name"\r\n\r\nDoe`);
-  expect(postBody).toContain(`content-disposition: form-data; name="file"; filename="f1.js"\r\ncontent-type: text/javascript\r\n\r\nvar x = 10;\r\n;console.log(x);`);
+  expect(postBody).toContain(
+    `content-disposition: form-data; name="file"; filename="f1.js"\r\ncontent-type: text/javascript\r\n\r\nvar x = 10;\r\n;console.log(x);`
+  );
   expect(postBody).toContain(`content-disposition: form-data; name="file"; filename="custom_f2.txt"\r\ncontent-type: text/plain\r\n\r\nhello`);
   expect(postBody).toContain(`content-disposition: form-data; name="file"; filename="blob"\r\ncontent-type: text/plain\r\n\r\nboo`);
   expect(response.status()).toBe(200);
 });
 
-it('should serialize data to json regardless of content-type', async function({ context, server }) {
+it('should serialize data to json regardless of content-type', async function ({ context, server }) {
   const data = {
     firstName: 'John',
     lastName: 'Doe',
@@ -1324,9 +1382,9 @@ it('should serialize data to json regardless of content-type', async function({ 
     server.waitForRequest('/empty.html'),
     context.request.post(server.EMPTY_PAGE, {
       headers: {
-        'content-type': 'unknown'
+        'content-type': 'unknown',
       },
-      data
+      data,
     }),
   ]);
   expect(req.method).toBe('POST');
@@ -1335,18 +1393,20 @@ it('should serialize data to json regardless of content-type', async function({ 
   expect(body).toEqual(JSON.stringify(data));
 });
 
-it('should throw nice error on unsupported data type', async function({ context, server }) {
-  const error = await context.request.post(server.EMPTY_PAGE, {
-    headers: {
-      'content-type': 'application/json'
-    },
-    data: () => true
-  }).catch(e => e);
+it('should throw nice error on unsupported data type', async function ({ context, server }) {
+  const error = await context.request
+    .post(server.EMPTY_PAGE, {
+      headers: {
+        'content-type': 'application/json',
+      },
+      data: () => true,
+    })
+    .catch(e => e);
   expect(error.message).toContain(`Unexpected 'data' type`);
 });
 
 it('context request should export same storage state as context', async ({ context, page, server }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['a=b', 'c=d']);
     res.end();
   });
@@ -1361,15 +1421,12 @@ it('context request should export same storage state as context', async ({ conte
 
 it('should send secure cookie over http for localhost', async ({ page, server, channel }) => {
   it.skip(channel === 'webkit-wsl');
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', ['a=v; secure']);
     res.end();
   });
   await page.request.get(`${server.PREFIX}/setcookie.html`);
-  const [serverRequest] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.request.get(server.EMPTY_PAGE)
-  ]);
+  const [serverRequest] = await Promise.all([server.waitForRequest('/empty.html'), page.request.get(server.EMPTY_PAGE)]);
   expect(serverRequest.headers.cookie).toBe('a=v');
 });
 
@@ -1386,12 +1443,12 @@ it('should accept bool and numeric params and filter out undefined', async ({ pa
   });
   await page.request.get(server.EMPTY_PAGE, {
     params: {
-      'str': 's',
-      'num': 10,
-      'bool': true,
-      'bool2': false,
-      'none': undefined,
-    }
+      str: 's',
+      num: 10,
+      bool: true,
+      bool2: false,
+      none: undefined,
+    },
   });
   const params = new URLSearchParams(request!.url.substr(request!.url.indexOf('?')));
   expect(params.get('str')).toEqual('s');
@@ -1403,7 +1460,7 @@ it('should accept bool and numeric params and filter out undefined', async ({ pa
 
 it('should abort requests when browser context closes', async ({ contextFactory, server }) => {
   const connectionClosed = new Promise(resolve => {
-    server.setRoute('/empty.html', (req, res) => {
+    server.setRoute('/empty.html', (req, _res) => {
       req.socket.on('close', resolve);
     });
   });
@@ -1411,7 +1468,7 @@ it('should abort requests when browser context closes', async ({ contextFactory,
   const [error] = await Promise.all([
     context.request.get(server.EMPTY_PAGE).catch(e => e),
     context.request.post(server.EMPTY_PAGE).catch(e => e),
-    server.waitForRequest('/empty.html').then(() => context.close())
+    server.waitForRequest('/empty.html').then(() => context.close()),
   ]);
   expect(error instanceof Error).toBeTruthy();
   expect(error.message).toMatch(/Request context disposed|Target page, context or browser has been closed/);
@@ -1422,7 +1479,7 @@ it('should work with connectOverCDP', async ({ browserName, browserType, server 
   it.skip(browserName !== 'chromium');
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
+    args: ['--remote-debugging-port=' + port],
   });
   try {
     const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
@@ -1437,29 +1494,32 @@ it('should work with connectOverCDP', async ({ browserName, browserType, server 
 });
 
 it('should support SameSite cookie attribute over https', async ({ contextFactory, httpsServer, browserName, isWindows, channel }) => {
-  // Cookies with SameSite=None must also specify the Secure attribute. WebKit navigation
-  // to HTTP url will fail if the response contains a cookie with Secure attribute, so
-  // we do HTTPS navigation.
+  /**
+   * Cookies with SameSite=None must also specify the Secure attribute. WebKit navigation
+   * to HTTP url will fail if the response contains a cookie with Secure attribute, so
+   * we do HTTPS navigation.
+   */
   const context = await contextFactory({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   for (const value of ['None', 'Lax', 'Strict']) {
     await it.step(`SameSite=${value}`, async () => {
-      httpsServer.setRoute('/empty.html', (req, res) => {
+      httpsServer.setRoute('/empty.html', (_req, res) => {
         res.setHeader('Set-Cookie', `SID=2022; Path=/; Secure; SameSite=${value}`);
         res.end();
       });
       await page.request.get(httpsServer.EMPTY_PAGE);
       const [cookie] = await page.context().cookies();
-      if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl')
+      if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') {
         expect(cookie.sameSite).toBe('None');
-      else
+      } else {
         expect(cookie.sameSite).toBe(value);
+      }
     });
   }
 });
 
-it('should set domain=localhost cookie', async ({ context, server, browserName, isWindows }) => {
-  server.setRoute('/empty.html', (req, res) => {
+it('should set domain=localhost cookie', async ({ context, server, browserName: _browserName, isWindows: _isWindows }) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', `name=val; Domain=${server.HOSTNAME}; Path=/;`);
     res.end();
   });
@@ -1472,7 +1532,7 @@ it('should set domain=localhost cookie', async ({ context, server, browserName, 
 
 it('fetch should not throw on long set-cookie value', async ({ context, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27165' });
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Set-Cookie', [`foo=${'a'.repeat(4100)}; path=/;`, `bar=val`]);
     res.end();
   });
@@ -1481,23 +1541,32 @@ it('fetch should not throw on long set-cookie value', async ({ context, server }
   expect(cookies.map(c => c.name)).toContain('bar');
 });
 
-it('should support set-cookie with SameSite and without Secure attribute over HTTP', async ({ page, server, browserName, isWindows, isLinux, channel, isBidi }) => {
+it('should support set-cookie with SameSite and without Secure attribute over HTTP', async ({
+  page,
+  server,
+  browserName,
+  isWindows,
+  isLinux,
+  channel,
+  isBidi,
+}) => {
   for (const value of ['None', 'Lax', 'Strict']) {
     await it.step(`SameSite=${value}`, async () => {
-      server.setRoute('/empty.html', (req, res) => {
+      server.setRoute('/empty.html', (_req, res) => {
         res.setHeader('Set-Cookie', `SID=2022; Path=/; SameSite=${value}`);
         res.end();
       });
       await page.request.get(server.EMPTY_PAGE);
       const [cookie] = await page.context().cookies();
-      if ((browserName === 'chromium' || isBidi) && value === 'None')
+      if ((browserName === 'chromium' || isBidi) && value === 'None') {
         expect(cookie).toBeFalsy();
-      else if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl') && value === 'None')
+      } else if (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl') && value === 'None') {
         expect(cookie).toBeFalsy();
-      else if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl')
+      } else if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') {
         expect(cookie.sameSite).toBe('None');
-      else
+      } else {
         expect(cookie.sameSite).toBe(value);
+      }
     });
   }
 });
@@ -1507,14 +1576,14 @@ it('should update host header on redirect', async ({ context, server }) => {
   let redirectCount = 0;
   server.setRoute('/redirect', (req, res) => {
     redirectCount++;
-    const path = (req.headers.host === new URL(server.PREFIX).host) ? '/redirect' : '/test';
+    const path = req.headers.host === new URL(server.PREFIX).host ? '/redirect' : '/test';
     res.writeHead(302, {
       host: new URL(server.CROSS_PROCESS_PREFIX).host,
       location: server.CROSS_PROCESS_PREFIX + path,
     });
     res.end();
   });
-  server.setRoute('/test', (req, res) => {
+  server.setRoute('/test', (_req, res) => {
     res.writeHead(200, {
       'content-type': 'text/plain',
     });
@@ -1522,7 +1591,7 @@ it('should update host header on redirect', async ({ context, server }) => {
   });
   const reqPromise = server.waitForRequest('/test');
   const response = await context.request.get(server.PREFIX + '/redirect', {
-    headers: { HosT: new URL(server.PREFIX).host }
+    headers: { HosT: new URL(server.PREFIX).host },
   });
   expect(redirectCount).toBe(2);
   await expect(response).toBeOK();
@@ -1542,23 +1611,27 @@ it('should not work after context dispose', async ({ context, server }) => {
   expect(await context.request.get(server.EMPTY_PAGE).catch(e => e.message)).toContain('Test ended.');
 });
 
-it('should retry on ECONNRESET', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30978' }
-}, async ({ context, server }) => {
-  let requestCount = 0;
-  server.setRoute('/test', (req, res) => {
-    if (requestCount++ < 3) {
-      req.socket.destroy();
-      return;
-    }
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('Hello!');
-  });
-  const response = await context.request.get(server.PREFIX + '/test', { maxRetries: 3 });
-  expect(response.status()).toBe(200);
-  expect(await response.text()).toBe('Hello!');
-  expect(requestCount).toBe(4);
-});
+it(
+  'should retry on ECONNRESET',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30978' },
+  },
+  async ({ context, server }) => {
+    let requestCount = 0;
+    server.setRoute('/test', (req, res) => {
+      if (requestCount++ < 3) {
+        req.socket.destroy();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('Hello!');
+    });
+    const response = await context.request.get(server.PREFIX + '/test', { maxRetries: 3 });
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toBe('Hello!');
+    expect(requestCount).toBe(4);
+  }
+);
 
 it('should retry ECONNRESET on compressed response', async ({ context, server }) => {
   let requestCount = 0;
@@ -1573,8 +1646,9 @@ it('should retry ECONNRESET on compressed response', async ({ context, server })
     });
     const gzipStream = zlib.createGzip();
     pipeline(gzipStream, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     gzipStream.write('compressed-retry-ok');
     gzipStream.end();
@@ -1590,9 +1664,11 @@ it('should retry ECONNRESET mid-stream during gzip decompression', async ({ cont
   server.setRoute('/test-gzip-midstream', (req, res) => {
     requestCount++;
     if (requestCount <= 2) {
-      // Send response headers to make client enter the decompression pipeline,
-      // then destroy the socket. This exercises the fix: without it, the
-      // pipeline error callback wraps the error, stripping .code for retry.
+      /**
+       * Send response headers to make client enter the decompression pipeline,
+       * then destroy the socket. This exercises the fix: without it, the
+       * pipeline error callback wraps the error, stripping .code for retry.
+       */
       res.writeHead(200, {
         'Content-Encoding': 'gzip',
         'Content-Type': 'text/plain',
@@ -1607,8 +1683,9 @@ it('should retry ECONNRESET mid-stream during gzip decompression', async ({ cont
     });
     const gzipStream = zlib.createGzip();
     pipeline(gzipStream, res, err => {
-      if (err)
+      if (err) {
         console.log(`Server error: ${err}`);
+      }
     });
     gzipStream.write('midstream-retry-ok');
     gzipStream.end();

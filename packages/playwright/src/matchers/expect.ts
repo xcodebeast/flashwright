@@ -79,7 +79,7 @@ import {
   toHaveURL,
   toHaveValue,
   toHaveValues,
-  toPass
+  toPass,
 } from './matchers';
 import { toMatchAriaSnapshot } from './toMatchAriaSnapshot';
 import { toHaveScreenshot, toMatchSnapshot } from './toMatchSnapshot';
@@ -92,26 +92,26 @@ import type { StackFrame } from '@utils/stackTrace';
 
 interface ExpectStep {
   complete(result: {
-    error?: Error | unknown,
-    softError?: Error | unknown,
-    shouldNotRetryTest?: boolean,
-    suggestedRebaseline?: string,
-    attachments?: MatcherAttachment[],
+    error?: Error | unknown;
+    softError?: Error | unknown;
+    shouldNotRetryTest?: boolean;
+    suggestedRebaseline?: string;
+    attachments?: MatcherAttachment[];
   }): void;
 }
 
 export interface ExpectTestInfo {
-  _addStep(data: {
-    category: 'expect';
-    title: string;
-    subtitle?: string;
-    params?: Record<string, any>;
-  }): ExpectStep;
+  _addStep(data: { category: 'expect'; title: string; subtitle?: string; params?: Record<string, any> }): ExpectStep;
   _deadline(): { deadline: number; timeout: number };
-  _resolveSnapshotPaths(kind: 'snapshot' | 'screenshot' | 'aria', name: string | string[] | undefined, updateSnapshotIndex: 'updateSnapshotIndex' | 'dontUpdateSnapshotIndex', anonymousExtension?: string): { absoluteSnapshotPath: string; relativeOutputPath: string };
+  _resolveSnapshotPaths(
+    kind: 'snapshot' | 'screenshot' | 'aria',
+    name: string | string[] | undefined,
+    updateSnapshotIndex: 'updateSnapshotIndex' | 'dontUpdateSnapshotIndex',
+    anonymousExtension?: string
+  ): { absoluteSnapshotPath: string; relativeOutputPath: string };
   _getOutputPath(...pathSegments: string[]): string;
-  // Flashwright: snapshots whose comparison failed, for `playwright accept-snapshots`.
-  _snapshotsToAccept: { expected: string, actual: string }[];
+  /** Flashwright: snapshots whose comparison failed, for `playwright accept-snapshots`. */
+  _snapshotsToAccept: { expected: string; actual: string }[];
 }
 
 export type ExpectConfig = {
@@ -154,8 +154,9 @@ let _expectConfig: ExpectConfig = { testInfo: null, filteredStackTrace: unfilter
 export function setExpectConfig(config: ExpectConfig) {
   _expectConfig = config;
   const lane = currentLane();
-  if (lane)
+  if (lane) {
     lane.expectConfig = config;
+  }
 }
 
 export function expectConfig(): ExpectConfig {
@@ -181,7 +182,9 @@ const META_INFO = Symbol('expectMetaInfo');
 const defaultExpectTimeout = 5000;
 
 function throwUnsupportedExpectMatcherError() {
-  throw new Error('It looks like you are using custom expect matchers that are not compatible with Playwright. See https://aka.ms/playwright/expect-compatibility');
+  throw new Error(
+    'It looks like you are using custom expect matchers that are not compatible with Playwright. See https://aka.ms/playwright/expect-compatibility'
+  );
 }
 
 const customAsyncMatchers = {
@@ -262,46 +265,53 @@ function createExpect(info: ExpectMetaInfo): Expect<{}> {
 
   expectFn.getState = () => ({});
 
-  expectFn.configure = (configuration: { message?: string, timeout?: number, soft?: boolean }) => {
+  expectFn.configure = (configuration: { message?: string; timeout?: number; soft?: boolean }) => {
     const newInfo: ExpectMetaInfo = { ...info };
-    if ('message' in configuration)
+    if ('message' in configuration) {
       newInfo.message = configuration.message;
-    if ('timeout' in configuration)
+    }
+    if ('timeout' in configuration) {
       newInfo.timeout = configuration.timeout;
-    if ('soft' in configuration)
+    }
+    if ('soft' in configuration) {
       newInfo.isSoft = configuration.soft;
+    }
     return createExpect(newInfo);
   };
 
   Object.defineProperty(expectFn, 'soft', {
     configurable: true,
     enumerable: true,
-    get: () => info.isSoft ? expectFn : createExpect({ ...info, isSoft: true }),
+    get: () => (info.isSoft ? expectFn : createExpect({ ...info, isSoft: true })),
   });
 
-  expectFn.poll = (actual: unknown, messageOrOptions?: ExpectMessage & { timeout?: number, intervals?: number[] }) => {
+  expectFn.poll = (actual: unknown, messageOrOptions?: ExpectMessage & { timeout?: number; intervals?: number[] }) => {
     const poll = isString(messageOrOptions) ? {} : messageOrOptions || {};
     return createMatchers(actual, { ...info, poll: { timeout: poll.timeout, intervals: poll.intervals } }, messageOrOptions);
   };
 
   expectFn.extend = (matchers: MatchersObject) => {
     for (const [name, m] of Object.entries(matchers)) {
-      if (typeof m !== 'function')
+      if (typeof m !== 'function') {
         throw new TypeError(`expect.extend: \`${name}\` is not a valid matcher. Must be a function, is "${typeof m}"`);
+      }
     }
 
-    // Legacy behavior: `expect.extend({...})` without capturing the return value
-    // must make the new matchers available on the same expect instance. However,
-    // built-in matcher names should only be overridden on the returned expect.
+    /**
+     * Legacy behavior: `expect.extend({...})` without capturing the return value
+     * must make the new matchers available on the same expect instance. However,
+     * built-in matcher names should only be overridden on the returned expect.
+     */
     for (const [name, matcher] of Object.entries(matchers)) {
-      if (name in allBuiltinMatchers)
+      if (name in allBuiltinMatchers) {
         continue;
+      }
       info.userMatchers[name] = matcher;
       const { positive, inverse } = buildCustomAsymmetricMatcher(name, matcher);
       expectFn[name] = positive;
       notAsymmetric[name] = inverse;
     }
-    // End of legacy behavior.
+    /** End of legacy behavior. */
 
     return createExpect({
       ...info,
@@ -333,21 +343,31 @@ function createMatcher(matcherName: string, info: ExpectMetaInfo, actual: unknow
   return (...args: any[]) => callMatcherAsStep(matcherName, info, actual, matcher, args, promise);
 }
 
-function callMatcherAsStep(matcherName: string, info: ExpectMetaInfo, actual: unknown, matcher: RawMatcherFn, args: any[], promise?: 'resolves' | 'rejects') {
+function callMatcherAsStep(
+  matcherName: string,
+  info: ExpectMetaInfo,
+  actual: unknown,
+  matcher: RawMatcherFn,
+  args: any[],
+  promise?: 'resolves' | 'rejects'
+) {
   const testInfo = expectConfig().testInfo;
   const customMessage = info.message || '';
   const suffixes = computeMatcherTitleSuffix(matcherName, actual, args);
   const defaultTitle = `${info.poll ? 'poll ' : ''}${info.isSoft ? 'soft ' : ''}${info.isNot ? 'not ' : ''}${matcherName}${suffixes.titleSuffix || ''}`;
   const title = customMessage || `Expect ${escapeWithQuotes(defaultTitle, '"')}`;
 
-  // This looks like it is unnecessary, but it isn't - we need to filter
-  // out all the frames that belong to the test runner from caught runtime errors.
+  /**
+   * This looks like it is unnecessary, but it isn't - we need to filter
+   * out all the frames that belong to the test runner from caught runtime errors.
+   */
   const filter = expectConfig().filteredStackTrace;
-  // Flashwright: the test runner's filter, without formatting the frames that it drops.
+  /** Flashwright: the test runner's filter, without formatting the frames that it drops. */
   const stackFrames = filter === filteredStackTrace ? captureFilteredStackTrace() : filter(captureRawStack());
   const params: Record<string, any> = { ...suffixes.params };
-  if (args[0])
+  if (args[0]) {
     params.expected = args[0];
+  }
   const stepData = {
     category: 'expect' as const,
     title,
@@ -377,12 +397,14 @@ function callMatcherAsStep(matcherName: string, info: ExpectMetaInfo, actual: un
   };
 
   try {
-    const invoke = () => info.poll
-      ? invokePollMatcher(matcherName, info, matcher, actual, args, promise)
-      : invokeMatcher(matcherName, info, matcher, actual, args, promise, title);
+    const invoke = () =>
+      info.poll
+        ? invokePollMatcher(matcherName, info, matcher, actual, args, promise)
+        : invokeMatcher(matcherName, info, matcher, actual, args, promise, title);
     const result = step ? currentZone().with('stepZone', step).run(invoke) : invoke();
-    if (result instanceof Promise)
+    if (result instanceof Promise) {
       return result.then(finalizer, handleError);
+    }
     finalizer(result);
   } catch (error) {
     handleError(error);
@@ -396,7 +418,7 @@ function invokeMatcher(
   actual: unknown,
   args: any[],
   promise: 'resolves' | 'rejects' | undefined,
-  title: string,
+  title: string
 ): MatcherResult | Promise<MatcherResult> {
   const isNot = !!info.isNot;
   const timeout = info.timeout ?? expectConfig().timeout ?? defaultExpectTimeout;
@@ -410,23 +432,26 @@ function invokeMatcher(
     equals: throwUnsupportedExpectMatcherError as any,
   };
 
-  if (!promise)
+  if (!promise) {
     return matcher.call(matcherContext, actual, ...args) as MatcherResult | Promise<MatcherResult>;
+  }
 
-  if (typeof actual === 'function')
+  if (typeof actual === 'function') {
     actual = actual();
-  if (!isPromise(actual))
+  }
+  if (!isPromise(actual)) {
     return { pass: false, message: createExpectedPromiseMessage(matcherName, isNot, promise, actual) };
+  }
 
   if (promise === 'resolves') {
     return actual.then(
-        result => matcher.call(matcherContext, result, ...args) as MatcherResult | Promise<MatcherResult>,
-        error => ({ pass: false, message: createExpectedToResolveMessage(matcherName, isNot, promise, error) }),
+      result => matcher.call(matcherContext, result, ...args) as MatcherResult | Promise<MatcherResult>,
+      error => ({ pass: false, message: createExpectedToResolveMessage(matcherName, isNot, promise, error) })
     );
   } else {
     return actual.then(
-        result => ({ pass: false, message: createExpectedToRejectMessage(matcherName, isNot, promise, result) }),
-        error => matcher.call(matcherContext, error, ...args) as MatcherResult | Promise<MatcherResult>,
+      result => ({ pass: false, message: createExpectedToRejectMessage(matcherName, isNot, promise, result) }),
+      error => matcher.call(matcherContext, error, ...args) as MatcherResult | Promise<MatcherResult>
     );
   }
 }
@@ -437,36 +462,38 @@ async function invokePollMatcher(
   matcher: RawMatcherFn,
   actual: unknown,
   args: any[],
-  promise: 'resolves' | 'rejects' | undefined,
+  promise: 'resolves' | 'rejects' | undefined
 ): Promise<MatcherResult> {
-  if (typeof actual !== 'function')
+  if (typeof actual !== 'function') {
     throw new Error('`expect.poll()` accepts only function as a first argument');
-  if (promise || (customAsyncMatchers as any)[matcherName])
+  }
+  if (promise || (customAsyncMatchers as any)[matcherName]) {
     throw new Error(`\`expect.poll()\` does not support "${promise ?? matcherName}" matcher.`);
+  }
 
   const testInfo = expectConfig().testInfo;
   const poll = info.poll!;
   const timeout = poll.timeout ?? info.timeout ?? expectConfig().timeout ?? defaultExpectTimeout;
   const { deadline, timeoutMessage } = deadlineForMatcher(testInfo, timeout);
 
-  const result = await pollAgainstDeadline<Error | undefined>(async () => {
-    if (testInfo && expectConfig().testInfo !== testInfo)
-      return { continuePolling: false, result: undefined };
-    const value = await actual();
-    try {
-      await callMatcherAsStep(matcherName, { ...info, poll: undefined, isSoft: false }, value, matcher, args);
-      return { continuePolling: false, result: undefined };
-    } catch (error) {
-      return { continuePolling: true, result: error };
-    }
-  }, deadline, poll.intervals ?? [100, 250, 500, 1000]);
+  const result = await pollAgainstDeadline<Error | undefined>(
+    async () => {
+      if (testInfo && expectConfig().testInfo !== testInfo) {
+        return { continuePolling: false, result: undefined };
+      }
+      const value = await actual();
+      try {
+        await callMatcherAsStep(matcherName, { ...info, poll: undefined, isSoft: false }, value, matcher, args);
+        return { continuePolling: false, result: undefined };
+      } catch (error) {
+        return { continuePolling: true, result: error };
+      }
+    },
+    deadline,
+    poll.intervals ?? [100, 250, 500, 1000]
+  );
   if (result.timedOut) {
-    const message = result.result ? [
-      result.result.message,
-      '',
-      `Call Log:`,
-      `- ${timeoutMessage}`,
-    ].join('\n') : timeoutMessage;
+    const message = result.result ? [result.result.message, '', `Call Log:`, `- ${timeoutMessage}`].join('\n') : timeoutMessage;
     return { pass: !!info.isNot, message: () => message };
   }
   return { pass: !info.isNot, message: () => '' };
@@ -478,8 +505,10 @@ export function mergeExpects(...expects: any[]) {
   let merged = expect;
   for (const e of expects) {
     const info: ExpectMetaInfo | undefined = e[META_INFO];
-    if (!info) // non-playwright expects mutate the global expect, so we don't need to do anything special
+    /** non-playwright expects mutate the global expect, so we don't need to do anything special */
+    if (!info) {
       continue;
+    }
     merged = merged.extend(info.userMatchers as any) as typeof merged;
   }
   return merged;

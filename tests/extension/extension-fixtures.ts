@@ -37,9 +37,9 @@ export type CliResult = {
 };
 
 export type TestFixtures = {
-  browserWithExtension: BrowserWithExtension,
-  pathToExtension: string,
-  startExtensionClient: (env?: Record<string, string>) => Promise<{ browserContext: BrowserContext, client: Client }>,
+  browserWithExtension: BrowserWithExtension;
+  pathToExtension: string;
+  startExtensionClient: (env?: Record<string, string>) => Promise<{ browserContext: BrowserContext; client: Client }>;
   cli: (args: string[], options?: { env?: Record<string, string> }) => Promise<CliResult>;
 };
 
@@ -54,41 +54,45 @@ export const test = base.extend<TestFixtures>({
   },
 
   browserWithExtension: async ({ mcpBrowser, pathToExtension }, use, testInfo) => {
-    // The flags no longer work in Chrome since
-    // https://chromium.googlesource.com/chromium/src/+/290ed8046692651ce76088914750cb659b65fb17%5E%21/chrome/browser/extensions/extension_service.cc?pli=1#
+    /**
+     * The flags no longer work in Chrome since
+     * https://chromium.googlesource.com/chromium/src/+/290ed8046692651ce76088914750cb659b65fb17%5E%21/chrome/browser/extensions/extension_service.cc?pli=1#
+     */
     test.skip('chromium' !== mcpBrowser, '--load-extension is not supported for official builds of Chromium');
 
     let browserContext: BrowserContext | undefined;
     const userDataDir = testInfo.outputPath('extension-user-data-dir');
-    // --load-extension does not populate Default/Extensions/<id>; create the folder
-    // so the relay's extension-installed check recognizes the test profile.
+    /**
+     * --load-extension does not populate Default/Extensions/<id>; create the folder
+     * so the relay's extension-installed check recognizes the test profile.
+     */
     await fs.mkdir(path.join(userDataDir, 'Default', 'Extensions', extensionId), { recursive: true });
     await use({
       userDataDir,
       launch: async (mode?: 'disable-extension') => {
         browserContext = await chromium.launchPersistentContext(userDataDir, {
           channel: mcpBrowser,
-          // Opening the browser singleton only works in headed.
+          /** Opening the browser singleton only works in headed. */
           headless: false,
-          // Automation disables singleton browser process behavior, which is necessary for the extension.
+          /** Automation disables singleton browser process behavior, which is necessary for the extension. */
           ignoreDefaultArgs: ['--enable-automation'],
-          args: mode === 'disable-extension' ? [] : [
-            `--disable-extensions-except=${pathToExtension}`,
-            `--load-extension=${pathToExtension}`,
-          ],
+          args: mode === 'disable-extension' ? [] : [`--disable-extensions-except=${pathToExtension}`, `--load-extension=${pathToExtension}`],
         });
 
-        // MV3 service workers start lazily; wait for the extension's
-        // background to be ready so tests can reach `chrome.*` via it.
-        if (!browserContext.serviceWorkers().length)
+        /**
+         * MV3 service workers start lazily; wait for the extension's
+         * background to be ready so tests can reach `chrome.*` via it.
+         */
+        if (!browserContext.serviceWorkers().length) {
           await browserContext.waitForEvent('serviceworker');
+        }
 
         return browserContext;
-      }
+      },
     });
     await browserContext?.close();
 
-    // Free up disk space.
+    /** Free up disk space. */
     await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
   },
 
@@ -105,7 +109,7 @@ export const test = base.extend<TestFixtures>({
       return await runCli(args, { mcpBrowser, testInfo, env: options?.env });
     });
 
-    // Cleanup sessions
+    /** Cleanup sessions */
     await runCli(['close-all'], { mcpBrowser, testInfo }).catch(() => {});
 
     const daemonDir = path.join(testInfo.outputDir, 'daemon');
@@ -129,22 +133,21 @@ function cliEnv() {
   return {
     PWTEST_SERVER_REGISTRY: test.info().outputPath('registry'),
     PWTEST_DAEMON_SESSION_DIR: test.info().outputPath('daemon'),
-    // Short path because macOS caps unix socket paths at 104 chars; the
-    // long `project.outputDir` path overflows and causes EADDRINUSE.
+    /**
+     * Short path because macOS caps unix socket paths at 104 chars; the
+     * long `project.outputDir` path overflows and causes EADDRINUSE.
+     */
     PWTEST_SOCKETS_DIR: path.join(os.tmpdir(), 'pwmcp-sock', String(test.info().parallelIndex)),
   };
 }
 
-async function runCli(
-  args: string[],
-  options: { mcpBrowser?: string, testInfo: any, env?: Record<string, string> },
-): Promise<CliResult> {
+async function runCli(args: string[], options: { mcpBrowser?: string; testInfo: any; env?: Record<string, string> }): Promise<CliResult> {
   const stepTitle = `cli ${args.join(' ')}`;
 
   return await test.step(stepTitle, async () => {
     const testInfo = options.testInfo;
 
-    // Path to the terminal CLI
+    /** Path to the terminal CLI */
     const cliPath = require.resolve('../../packages/playwright-core/lib/tools/cli-client/cli.js');
 
     return new Promise<CliResult>((resolve, reject) => {
@@ -168,12 +171,13 @@ async function runCli(
       });
 
       childProcess.stderr?.on('data', data => {
-        if (process.env.PWMCP_DEBUG)
+        if (process.env.PWMCP_DEBUG) {
           process.stderr.write(data);
+        }
         stderr += data.toString();
       });
 
-      childProcess.on('close', async code => {
+      childProcess.on('close', async _code => {
         await testInfo.attach(stepTitle, { body: stdout, contentType: 'text/plain' });
         resolve({
           output: stdout.trim(),
@@ -186,7 +190,11 @@ async function runCli(
   });
 }
 
-export async function startWithExtensionFlag(browserWithExtension: BrowserWithExtension, startClient: StartClient, env?: Record<string, string>): Promise<Client> {
+export async function startWithExtensionFlag(
+  browserWithExtension: BrowserWithExtension,
+  startClient: StartClient,
+  env?: Record<string, string>
+): Promise<Client> {
   const { client } = await startClient({
     args: [`--extension`],
     env: {
@@ -206,7 +214,11 @@ export async function readExtensionToken(browserContext: BrowserContext): Promis
   return value;
 }
 
-export async function connectWithToken(browserContext: BrowserContext, startClient: StartClient, userDataDir: string): Promise<{ client: Client, stderr: () => string }> {
+export async function connectWithToken(
+  browserContext: BrowserContext,
+  startClient: StartClient,
+  userDataDir: string
+): Promise<{ client: Client; stderr: () => string }> {
   const token = await readExtensionToken(browserContext);
   const { client, stderr } = await startClient({
     args: ['--extension'],
@@ -219,20 +231,27 @@ export async function connectWithToken(browserContext: BrowserContext, startClie
   return { client, stderr };
 }
 
-// The connect page closes itself once a different tab is selected, which races
-// with the click — the request reaches the background while the page is being
-// torn down. Swallow the resulting "Target closed" error.
+/**
+ * The connect page closes itself once a different tab is selected, which races
+ * with the click — the request reaches the background while the page is being
+ * torn down. Swallow the resulting "Target closed" error.
+ */
 export async function clickAllowAndSelect(connectPage: Page, tabTitle: RegExp | string): Promise<void> {
-  await connectPage.locator('.tab-item', { hasText: tabTitle }).getByRole('button', { name: 'Allow & select' }).click().catch(e => {
-    if (!e?.message?.includes(kTargetClosedErrorMessage))
-      throw e;
-  });
+  await connectPage
+    .locator('.tab-item', { hasText: tabTitle })
+    .getByRole('button', { name: 'Allow & select' })
+    .click()
+    .catch(e => {
+      if (!e?.message?.includes(kTargetClosedErrorMessage)) {
+        throw e;
+      }
+    });
 }
 
 export async function connectAndNavigate(
   browserContext: BrowserContext,
   client: Client,
-  url: string,
+  url: string
 ): Promise<Awaited<ReturnType<Client['callTool']>>> {
   const confirmationPagePromise = browserContext.waitForEvent('page', page =>
     page.url().startsWith(`chrome-extension://${extensionId}/connect.html`)

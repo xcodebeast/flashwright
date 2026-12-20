@@ -204,12 +204,12 @@ export type Config = {
   testIdAttribute?: string;
 
   timeouts?: {
-    /*
+    /**
      * Configures default action timeout: https://playwright.dev/docs/api/class-page#page-set-default-timeout. Defaults to 5000ms.
      */
     action?: number;
 
-    /*
+    /**
      * Configures default navigation timeout: https://playwright.dev/docs/api/class-page#page-set-default-navigation-timeout. Defaults to 60000ms.
      */
     navigation?: number;

@@ -21,24 +21,30 @@ it('should close browser with beforeunload page', async ({ server, browserType }
   const browser = await browserType.launch();
   const page = await browser.newPage();
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
   await browser.close();
 });
 
 it('should close browsercontext with beforeunload page', async ({ server, page, context }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
   await context.close();
 });
 
-it('should be able to navigate away from page with beforeunload', async ({ server, page, context }) => {
+it('should be able to navigate away from page with beforeunload', async ({ server, page, context: _context }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
   await page.goto(server.EMPTY_PAGE);
 });
@@ -46,8 +52,10 @@ it('should be able to navigate away from page with beforeunload', async ({ serve
 it('should close page with beforeunload listener', async ({ context, server }) => {
   const newPage = await context.newPage();
   await newPage.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await newPage.click('body');
   await newPage.close();
 });
@@ -55,36 +63,32 @@ it('should close page with beforeunload listener', async ({ context, server }) =
 it('should run beforeunload if asked for @smoke', async ({ context, server, browserName }) => {
   const newPage = await context.newPage();
   await newPage.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await newPage.click('body');
-  const [dialog] = await Promise.all([
-    newPage.waitForEvent('dialog'),
-    newPage.close({ runBeforeUnload: true })
-  ]);
+  const [dialog] = await Promise.all([newPage.waitForEvent('dialog'), newPage.close({ runBeforeUnload: true })]);
   expect(dialog.type()).toBe('beforeunload');
   expect(dialog.defaultValue()).toBe('');
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(dialog.message()).toBe('');
-  else if (browserName === 'webkit')
+  } else if (browserName === 'webkit') {
     expect(dialog.message()).toBe('Leave?');
-  else
+  } else {
     expect(dialog.message()).toContain('This page is asking you to confirm that you want to leave');
-  await Promise.all([
-    dialog.accept(),
-    newPage.waitForEvent('close'),
-  ]);
+  }
+  await Promise.all([dialog.accept(), newPage.waitForEvent('close')]);
 });
 
 it('should access page after beforeunload', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire.
+   */
   await page.click('body');
-  const [dialog] = await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true }),
-  ]);
+  const [dialog] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
   await dialog.dismiss();
   await page.evaluate(() => document.title);
 });
@@ -93,7 +97,7 @@ it('should not stall on evaluate when dismissing beforeunload', async ({ page, s
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23141' });
 
   await page.goto(server.PREFIX + '/beforeunload.html');
-  // We have to interact with a page so that 'beforeunload' handlers fire.
+  /** We have to interact with a page so that 'beforeunload' handlers fire. */
   await page.click('body');
 
   await Promise.all([
@@ -122,7 +126,7 @@ it('should not stall on click when dismissing beforeunload', async ({ page, serv
     window.onbeforeunload = null;
   });
 
-  // This line should not timeout.
+  /** This line should not timeout. */
   await page.getByRole('link').click({ timeout: 5000 });
   await expect(page).toHaveURL(server.PREFIX + '/frames/one-frame.html');
 });
@@ -130,21 +134,17 @@ it('should not stall on click when dismissing beforeunload', async ({ page, serv
 it('should support dismissing the dialog multiple times', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
 
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire (in Firefox).
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire (in Firefox).
+   */
   await page.click('body');
 
-  const [dialog] = await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true })
-  ]);
+  const [dialog] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
 
   await dialog.dismiss();
 
-  const [dialog2] = await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true })
-  ]);
+  const [dialog2] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
 
   await dialog2.dismiss();
 });
@@ -152,14 +152,13 @@ it('should support dismissing the dialog multiple times', async ({ page, server 
 it('should support closing the page after a previous dismiss', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
 
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire (in Firefox).
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire (in Firefox).
+   */
   await page.click('body');
 
-  const [dialog] = await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true })
-  ]);
+  const [dialog] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
 
   await dialog.dismiss();
 
@@ -170,14 +169,13 @@ it('should support closing the page after a previous dismiss', async ({ page, se
 it('should support closing the page via a subsequent onbeforeunload dialog', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/beforeunload.html');
 
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire (in Firefox).
+  /**
+   * We have to interact with a page so that 'beforeunload' handlers
+   * fire (in Firefox).
+   */
   await page.click('body');
 
-  const [dialog] = await Promise.all([
-    page.waitForEvent('dialog'),
-    page.close({ runBeforeUnload: true })
-  ]);
+  const [dialog] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
 
   await dialog.accept();
 
@@ -185,26 +183,32 @@ it('should support closing the page via a subsequent onbeforeunload dialog', asy
   await expect(page.isClosed()).toBe(true);
 });
 
-it('does not get stalled by beforeUnload', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38731' },
-}, async ({ page, server }) => {
-  await page.goto(server.HELLO_WORLD);
+it(
+  'does not get stalled by beforeUnload',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38731' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.HELLO_WORLD);
 
-  await page.evaluate(() => {
-    window.addEventListener('beforeunload', event => {
-      event.preventDefault();
+    await page.evaluate(() => {
+      window.addEventListener('beforeunload', event => {
+        event.preventDefault();
+      });
     });
-  });
-  page.on('dialog', dialog => dialog.dismiss());
+    page.on('dialog', dialog => dialog.dismiss());
 
-  // We have to interact with a page so that 'beforeunload' handlers
-  // fire.
-  await page.click('body');
+    /**
+     * We have to interact with a page so that 'beforeunload' handlers
+     * fire.
+     */
+    await page.click('body');
 
-  await page.route('**/api', route => route.fulfill({ status: 200, body: 'ok' }));
-  await page.evaluate(async () => fetch(new URL('/api', window.location.href)));
+    await page.route('**/api', route => route.fulfill({ status: 200, body: 'ok' }));
+    await page.evaluate(async () => fetch(new URL('/api', window.location.href)));
 
-  await page.close({ runBeforeUnload: true });
+    await page.close({ runBeforeUnload: true });
 
-  await page.evaluate(async () => fetch(new URL('/api', window.location.href)));
-});
+    await page.evaluate(async () => fetch(new URL('/api', window.location.href)));
+  }
+);

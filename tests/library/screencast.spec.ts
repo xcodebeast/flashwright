@@ -36,17 +36,17 @@ test('screencast.start delivers frames via onFrame callback', async ({ browser, 
   const size = { width: 500, height: 400 };
   await page.screencast.start({ onFrame: ({ data }) => frames.push(data), size });
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await page.screencast.stop();
 
   expect(frames.length).toBeGreaterThan(0);
   for (const frame of frames) {
-    // Each frame must be a valid JPEG (starts with FF D8)
+    /** Each frame must be a valid JPEG (starts with FF D8) */
     expect(frame[0]).toBe(0xff);
     expect(frame[1]).toBe(0xd8);
     const { width, height } = jpegDimensions(frame);
-    // Frame should be scaled down to fit the maximum size.
+    /** Frame should be scaled down to fit the maximum size. */
     expect(width).toBe(500);
     expect(height).toBe(200);
   }
@@ -61,9 +61,9 @@ test('applies backpressure while async onFrame callback is pending', async ({ br
   const page = await context.newPage();
 
   let releaseCallback: () => void;
-  const callbackDone = new Promise<void>(f => releaseCallback = f);
+  const callbackDone = new Promise<void>(f => (releaseCallback = f));
   let firstFrame: () => void;
-  const firstFrameReceived = new Promise<void>(f => firstFrame = f);
+  const firstFrameReceived = new Promise<void>(f => (firstFrame = f));
   let frameCount = 0;
   let lastFrameTimestamp = 0;
   await page.screencast.start({
@@ -90,13 +90,18 @@ test('applies backpressure while async onFrame callback is pending', async ({ br
   expect(frameCount).toBe(framesWhileBlocked);
 
   releaseCallback!();
-  await expect.poll(async () => {
-    await page.evaluate(() => {
-      document.body.style.backgroundColor = document.body.style.backgroundColor === 'red' ? 'blue' : 'red';
-    });
-    await ensureSomeFrames(page);
-    return frameCount;
-  }, { timeout: 30000 }).toBeGreaterThan(framesWhileBlocked);
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => {
+          document.body.style.backgroundColor = document.body.style.backgroundColor === 'red' ? 'blue' : 'red';
+        });
+        await ensureSomeFrames(page);
+        return frameCount;
+      },
+      { timeout: 30000 }
+    )
+    .toBeGreaterThan(framesWhileBlocked);
 
   await page.screencast.stop();
   await context.close();
@@ -109,7 +114,7 @@ test('onFrame receives viewport size', async ({ browser, server, trace, browserN
   const context = await browser.newContext({ viewport: { width: 1000, height: 400 } });
   const page = await context.newPage();
 
-  const frames: { timestamp: number, viewportWidth: number, viewportHeight: number }[] = [];
+  const frames: { timestamp: number; viewportWidth: number; viewportHeight: number }[] = [];
   await page.screencast.start({
     onFrame: ({ timestamp, viewportWidth, viewportHeight }) => frames.push({ timestamp, viewportWidth, viewportHeight }),
     size: { width: 500, height: 400 },
@@ -147,7 +152,7 @@ test('start allows restart with different options after stop', async ({ browser,
 
   await page.screencast.start({ onFrame: () => {}, size: { width: 500, height: 400 } });
   await page.screencast.stop();
-  // Different options should succeed once the previous screencast is stopped.
+  /** Different options should succeed once the previous screencast is stopped. */
   await page.screencast.start({ onFrame: () => {}, size: { width: 320, height: 240 } });
   await page.screencast.stop();
   await context.close();
@@ -161,15 +166,15 @@ test('start returns a disposable that stops screencast', async ({ browser, serve
   const frames: Buffer[] = [];
   await page.screencast.start({ onFrame: ({ data }) => frames.push(data), size: { width: 500, height: 400 } });
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await page.screencast.stop();
 
   const frameCountAfterDispose = frames.length;
   expect(frameCountAfterDispose).toBeGreaterThan(0);
 
-  // No more frames should arrive after dispose.
-  await page.evaluate(() => document.body.style.backgroundColor = 'blue');
+  /** No more frames should arrive after dispose. */
+  await page.evaluate(() => (document.body.style.backgroundColor = 'blue'));
   await ensureSomeFrames(page);
   expect(frames.length).toBe(frameCountAfterDispose);
 
@@ -185,12 +190,12 @@ test('start/stop twice without path creates two files in artifactsDir', async ({
   const page = await context.newPage();
 
   await page.screencast.start({ path: testInfo.outputPath('video1.webm'), size });
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await page.screencast.stop();
 
   await page.screencast.start({ path: testInfo.outputPath('video2.webm'), size });
-  await page.evaluate(() => document.body.style.backgroundColor = 'blue');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'blue'));
   await ensureSomeFrames(page);
   await page.screencast.stop();
 
@@ -214,7 +219,7 @@ test('start should work when recordVideo is set', async ({ browser }, testInfo) 
   const page = await context.newPage();
 
   await page.screencast.start({ path: path.join(manualDir, 'video.webm') });
-  await page.evaluate(() => document.body.style.backgroundColor = 'blue');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'blue'));
   await ensureSomeFrames(page);
   await page.screencast.stop();
   const videoFiles1 = fs.readdirSync(manualDir).filter(f => f.endsWith('.webm'));
@@ -251,7 +256,7 @@ test('start should fail when another recording is in progress', async ({ page, t
 test('stop should not fail when no recording is in progress', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  // stop() is a no-op when screencast is not started.
+  /** stop() is a no-op when screencast is not started. */
   await page.screencast.stop();
   await context.close();
 });
@@ -261,7 +266,7 @@ test('start should finish when page is closed', async ({ browser }, testInfo) =>
   const page = await context.newPage();
   const videoPath = testInfo.outputPath('video.webm');
   await page.screencast.start({ path: videoPath, size: { width: 800, height: 800 } });
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await page.close();
   const error = await page.screencast.stop().catch(e => e);
@@ -287,14 +292,14 @@ test('start dispose stops recording', async ({ browser }, testInfo) => {
   const page = await context.newPage();
   const videoPath = testInfo.outputPath('dispose-video.webm');
   const disposable = await page.screencast.start({ path: videoPath, size });
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await disposable.dispose();
   expectRedFrames(videoPath, size);
   await context.close();
 });
 
-type Pixel = { r: number, g: number, b: number, alpha: number };
+type Pixel = { r: number; g: number; b: number; alpha: number };
 type PixelPredicate = (pixel: Pixel) => boolean;
 
 function isAlmostWhite({ r, g, b, alpha }: Pixel): boolean {
@@ -305,7 +310,7 @@ function isAlmostRed({ r, g, b, alpha }: Pixel): boolean {
   return r > 185 && g < 70 && b < 70 && alpha === 255;
 }
 
-function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel|undefined {
+function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel | undefined {
   for (let i = 0, n = pixels.length; i < n; i += 4) {
     const pixel = {
       r: pixels[i],
@@ -313,28 +318,29 @@ function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel|undefi
       b: pixels[i + 2],
       alpha: pixels[i + 3],
     };
-    if (pixelPredicate(pixel))
+    if (pixelPredicate(pixel)) {
       return pixel;
+    }
   }
   return undefined;
 }
 
 function expectAll(pixels: Buffer, pixelPredicate: PixelPredicate) {
   const badPixel = findPixel(pixels, pixel => !pixelPredicate(pixel));
-  if (!badPixel)
+  if (!badPixel) {
     return;
+  }
   const rgba = [badPixel.r, badPixel.g, badPixel.b, badPixel.alpha].join(', ');
-  throw new Error([
-    `Expected all pixels to satisfy ${pixelPredicate.name}, found bad pixel (${rgba})`,
-    `Actual pixels=[${pixels.join(',')}]`,
-  ].join('\n'));
+  throw new Error(
+    [`Expected all pixels to satisfy ${pixelPredicate.name}, found bad pixel (${rgba})`, `Actual pixels=[${pixels.join(',')}]`].join('\n')
+  );
 }
 
-function expectRedFrames(videoFile: string, size: { width: number, height: number }) {
+function expectRedFrames(videoFile: string, size: { width: number; height: number }) {
   expectFrames(videoFile, size, isAlmostRed);
 }
 
-function expectFrames(videoFile: string, size: { width: number, height: number }, pixelPredicate: PixelPredicate) {
+function expectFrames(videoFile: string, size: { width: number; height: number }, pixelPredicate: PixelPredicate) {
   const videoPlayer = new VideoPlayer(videoFile);
   const duration = videoPlayer.duration;
   expect(duration).toBeGreaterThan(0);
@@ -352,16 +358,22 @@ function expectFrames(videoFile: string, size: { width: number, height: number }
   }
 }
 
-function jpegDimensions(buffer: Buffer): { width: number, height: number } {
-  let i = 2; // skip SOI marker (FF D8)
+function jpegDimensions(buffer: Buffer): { width: number; height: number } {
+  /** skip SOI marker (FF D8) */
+  let i = 2;
   while (i < buffer.length - 8) {
-    if (buffer[i] !== 0xFF)
+    if (buffer[i] !== 0xff) {
       break;
+    }
     const marker = buffer[i + 1];
     const segmentLength = buffer.readUInt16BE(i + 2);
-    // SOF markers: C0 (baseline), C2 (progressive), C1, C3, C5-C7, C9-CB, CD-CF
-    if ((marker >= 0xC0 && marker <= 0xC3) || (marker >= 0xC5 && marker <= 0xC7) ||
-        (marker >= 0xC9 && marker <= 0xCB) || (marker >= 0xCD && marker <= 0xCF)) {
+    /** SOF markers: C0 (baseline), C2 (progressive), C1, C3, C5-C7, C9-CB, CD-CF */
+    if (
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf)
+    ) {
       const height = buffer.readUInt16BE(i + 5);
       const width = buffer.readUInt16BE(i + 7);
       return { width, height };

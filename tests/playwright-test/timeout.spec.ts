@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should run fixture teardown on timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       import { test as base, expect } from '@playwright/test';
       export const test = base.extend({
         foo: async ({}, run, testInfo) => {
@@ -27,21 +28,24 @@ test('should run fixture teardown on timeout', async ({ runInlineTest }) => {
         }
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test } from './helper';
       test('works', async ({ foo }) => {
         await new Promise(f => setTimeout(f, 100000));
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('STATUS:timedOut');
 });
 
 test('should respect test.setTimeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({}) => {
         await new Promise(f => setTimeout(f, 1500));
@@ -61,8 +65,10 @@ test('should respect test.setTimeout', async ({ runInlineTest }) => {
           await new Promise(f => setTimeout(f, 1500));
         });
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(2);
@@ -90,7 +96,7 @@ test('should respect test.setTimeout outside of the test', async ({ runInlineTes
         test('passes', async ({}) => {
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(2);
@@ -100,16 +106,19 @@ test('should respect test.setTimeout outside of the test', async ({ runInlineTes
 });
 
 test('should timeout when calling test.setTimeout too late', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({}) => {
         await new Promise(f => setTimeout(f, 500));
         test.setTimeout(100);
         await new Promise(f => setTimeout(f, 1));
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(0);
@@ -117,8 +126,9 @@ test('should timeout when calling test.setTimeout too late', async ({ runInlineT
 });
 
 test('should respect test.slow', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({}) => {
         await new Promise(f => setTimeout(f, 1500));
@@ -135,8 +145,10 @@ test('should respect test.slow', async ({ runInlineTest }) => {
           await new Promise(f => setTimeout(f, 1500));
         });
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(2);
@@ -144,8 +156,9 @@ test('should respect test.slow', async ({ runInlineTest }) => {
 });
 
 test('should ignore test.setTimeout when debugging', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({}, use) => {
@@ -158,31 +171,40 @@ test('should ignore test.setTimeout when debugging', async ({ runInlineTest }) =
         test.setTimeout(1000);
         await new Promise(f => setTimeout(f, 2000));
       });
-    `
-  }, { debug: true });
+    `,
+    },
+    { debug: true }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
-test('should ignore globalTimeout when debugging', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34911' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+test(
+  'should ignore globalTimeout when debugging',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34911' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'playwright.config.ts': `
       export default {
         globalTimeout: 100,
       };
     `,
-    'a.spec.ts': `
+        'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('my test', async ({ }) => {
         await new Promise(f => setTimeout(f, 2000));
       });
-    `
-  }, { debug: true });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-});
+    `,
+      },
+      { debug: true }
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+  }
+);
 
 test('should respect fixture timeout', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -215,7 +237,7 @@ test('should respect fixture timeout', async ({ runInlineTest }) => {
       });
       test('test teardown', async ({ slowTeardown }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -256,7 +278,7 @@ test('should respect test.setTimeout in the worker fixture', async ({ runInlineT
       });
       test('test teardown', async ({ slowTeardown }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
@@ -281,7 +303,7 @@ test('fixture time in beforeAll hook should not affect test', async ({ runInline
       test('test ok', async ({}) => {
         test.setTimeout(1000);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -304,7 +326,7 @@ test('fixture timeout in beforeAll hook should not affect test', async ({ runInl
         test.setTimeout(2000);
         await new Promise(f => setTimeout(f, 1600));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -327,7 +349,7 @@ test('fixture time in beforeEach hook should affect test', async ({ runInlineTes
         test.setTimeout(1000);
         await new Promise(f => setTimeout(f, 800));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -358,24 +380,18 @@ test('test timeout should still run hooks before fixtures teardown', async ({ ru
         console.log('\\n%%test');
         await new Promise(f => setTimeout(f, 800));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 100ms exceeded.');
-  expect(result.outputLines).toEqual([
-    'before-auto',
-    'test',
-    'afterEach',
-    'after-auto',
-    'afterAll-1',
-    'afterAll-2',
-  ]);
+  expect(result.outputLines).toEqual(['before-auto', 'test', 'afterEach', 'after-auto', 'afterAll-1', 'afterAll-2']);
 });
 
 test('should not include fixtures with own timeout and beforeAll in test duration', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'c.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'c.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, use) => {
@@ -404,17 +420,22 @@ test('should not include fixtures with own timeout and beforeAll in test duratio
       test('works', async ({ foo, bar }) => {
         await new Promise(f => setTimeout(f, 300));
       });
-    `
-  }, { timeout: 5000 });
+    `,
+    },
+    { timeout: 5000 }
+  );
   expect(result.exitCode).toBe(0);
   const duration = result.results[0].duration;
-  expect(duration).toBeGreaterThanOrEqual(300 * 4);  // Includes test, beforeEach, afterEach and bar.
-  expect(duration).toBeLessThan(300 * 4 + 1000);  // Does not include beforeAll and foo.
+  /** Includes test, beforeEach, afterEach and bar. */
+  expect(duration).toBeGreaterThanOrEqual(300 * 4);
+  /** Does not include beforeAll and foo. */
+  expect(duration).toBeLessThan(300 * 4 + 1000);
 });
 
 test('should run fixture teardowns after timeout with soft expect error', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       import { test as base, expect } from '@playwright/test';
       export const test = base.extend({
         foo: async ({}, run, testInfo) => {
@@ -429,14 +450,16 @@ test('should run fixture teardowns after timeout with soft expect error', async 
         },
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test } from './helper';
       test('works', async ({ bar }) => {
         expect.soft(1).toBe(2);
         await new Promise(f => setTimeout(f, 5000));
       });
-    `
-  }, { timeout: 2000 });
+    `,
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   const test = result.report.suites[0].specs[0].tests[0];
@@ -468,7 +491,7 @@ test('should respect test.describe.configure', async ({ runInlineTest }) => {
           });
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -477,8 +500,9 @@ test('should respect test.describe.configure', async ({ runInlineTest }) => {
 });
 
 test('beforeEach timeout should prevent others from running', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeEach(async () => {
         console.log('\\n%%beforeEach1');
@@ -493,16 +517,19 @@ test('beforeEach timeout should prevent others from running', async ({ runInline
         console.log('\\n%%afterEach');
         await new Promise(f => setTimeout(f, 1500));
       });
-    `
-  }, { timeout: 2000 });
+    `,
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.outputLines).toEqual(['beforeEach1', 'afterEach']);
 });
 
 test('should report up to 3 timeout errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base } from '@playwright/test';
 
       const test = base.extend<{}, { autoWorker: void }>({
@@ -526,8 +553,10 @@ test('should report up to 3 timeout errors', async ({ runInlineTest }) => {
       test.afterAll(async () => {
         await new Promise(() => {});
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 1000ms exceeded.');
@@ -548,7 +577,7 @@ test('should complain when worker fixture times out during worker cleanup', asyn
       test('test ok', async ({ slowTeardown }) => {
         expect(slowTeardown).toBe('hey');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -556,8 +585,9 @@ test('should complain when worker fixture times out during worker cleanup', asyn
 });
 
 test('should allow custom worker fixture timeout longer than force exit cap', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         slowTeardown: [async ({}, use) => {
@@ -570,8 +600,11 @@ test('should allow custom worker fixture timeout longer than force exit cap', as
       test('test ok', async ({ slowTeardown }) => {
         expect(slowTeardown).toBe('hey');
       });
-    `
-  }, {}, { PWTEST_FORCE_EXIT_TIMEOUT: '400' });
+    `,
+    },
+    {},
+    { PWTEST_FORCE_EXIT_TIMEOUT: '400' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.output).toContain(`output from teardown`);
@@ -579,11 +612,15 @@ test('should allow custom worker fixture timeout longer than force exit cap', as
   expect(result.output).toContain(`1 error was not a part of any test, see above for details`);
 });
 
-test('should run fixture teardown with custom timeout after test timeout', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31537' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should run fixture teardown with custom timeout after test timeout',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31537' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, use) => {
@@ -597,20 +634,20 @@ test('should run fixture teardown with custom timeout after test timeout', {
         await new Promise(() => {});
         console.log('\\n%%test end');
       });
-    `
-  }, { timeout: 2000 });
-  expect(result.exitCode).toBe(1);
-  expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'foo setup',
-    'test start',
-    'foo teardown',
-  ]);
-});
+    `,
+      },
+      { timeout: 2000 }
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.outputLines).toEqual(['foo setup', 'test start', 'foo teardown']);
+  }
+);
 
 test('should run fixture teardown with custom timeout after afterEach timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       let counter = 0;
       const test = base.extend({
@@ -632,19 +669,13 @@ test('should run fixture teardown with custom timeout after afterEach timeout', 
       test('times out', async ({ foo }) => {
         console.log('\\n%%test - ' + foo);
       });
-    `
-  }, { timeout: 2000 });
+    `,
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'foo setup',
-    'test - foo1',
-    'afterEach start',
-    'foo teardown',
-    'foo setup',
-    'afterAll - foo2',
-    'foo teardown',
-  ]);
+  expect(result.outputLines).toEqual(['foo setup', 'test - foo1', 'afterEach start', 'foo teardown', 'foo setup', 'afterAll - foo2', 'foo teardown']);
 });
 
 test('test.setTimeout should be able to change custom fixture timeout', async ({ runInlineTest }) => {
@@ -662,7 +693,7 @@ test('test.setTimeout should be able to change custom fixture timeout', async ({
       });
       test('times out', async ({ foo }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -670,8 +701,9 @@ test('test.setTimeout should be able to change custom fixture timeout', async ({
 });
 
 test('worker fixtures should each have a separate time slot', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         worker: [async ({}, use) => {
@@ -692,15 +724,10 @@ test('worker fixtures should each have a separate time slot', async ({ runInline
         await new Promise(f => setTimeout(f, 3000));
         console.log('%%after test');
       });
-    `
-  }, { timeout: 5000 });
+    `,
+    },
+    { timeout: 5000 }
+  );
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'before auto',
-    'before worker',
-    'before test',
-    'after test',
-    'after worker',
-    'after auto',
-  ]);
+  expect(result.outputLines).toEqual(['before auto', 'before worker', 'before test', 'after test', 'after worker', 'after auto']);
 });

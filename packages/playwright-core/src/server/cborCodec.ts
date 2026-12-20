@@ -16,14 +16,16 @@
 
 import { isAscii, isUtf8 } from 'buffer';
 
-// Flashwright: Chromium's DevTools protocol in its native CBOR form (--remote-debugging-pipe=cbor),
-// see third_party/inspector_protocol/crdtp/cbor.h. Over JSON, the browser converts every message
-// to CBOR and back, which for the injected script's 180 KB costs about a millisecond per document.
-// Messages decode to what JSON.parse() gives for the same message in JSON mode, and encode to what
-// the browser makes of JSON.stringify(): strings outside ASCII as UTF-16, binary values as base64
-// strings, numbers that are not finite as null.
+/**
+ * Flashwright: Chromium's DevTools protocol in its native CBOR form (--remote-debugging-pipe=cbor),
+ * see third_party/inspector_protocol/crdtp/cbor.h. Over JSON, the browser converts every message
+ * to CBOR and back, which for the injected script's 180 KB costs about a millisecond per document.
+ * Messages decode to what JSON.parse() gives for the same message in JSON mode, and encode to what
+ * the browser makes of JSON.stringify(): strings outside ASCII as UTF-16, binary values as base64
+ * strings, numbers that are not finite as null.
+ */
 
-// A map or an array is wrapped in an envelope: tag 24, then a byte string with a 32-bit length.
+/** A map or an array is wrapped in an envelope: tag 24, then a byte string with a 32-bit length. */
 const kEnvelopeHeaderSize = 7;
 const kMajorUnsigned = 0;
 const kMajorNegative = 1;
@@ -36,8 +38,9 @@ let scratch = Buffer.allocUnsafe(64 * 1024);
 let position = 0;
 
 function reserve(size: number) {
-  if (position + size <= scratch.length)
+  if (position + size <= scratch.length) {
     return;
+  }
   const grown = Buffer.allocUnsafe(Math.max(scratch.length * 2, position + size));
   scratch.copy(grown, 0, 0, position);
   scratch = grown;
@@ -46,16 +49,16 @@ function reserve(size: number) {
 function writeHeader(major: number, value: number) {
   reserve(5);
   if (value < 24) {
-    scratch[position++] = major << 5 | value;
+    scratch[position++] = (major << 5) | value;
   } else if (value < 0x100) {
-    scratch[position++] = major << 5 | 24;
+    scratch[position++] = (major << 5) | 24;
     scratch[position++] = value;
   } else if (value < 0x10000) {
-    scratch[position++] = major << 5 | 25;
+    scratch[position++] = (major << 5) | 25;
     scratch.writeUInt16BE(value, position);
     position += 2;
   } else {
-    scratch[position++] = major << 5 | 26;
+    scratch[position++] = (major << 5) | 26;
     scratch.writeUInt32BE(value, position);
     position += 4;
   }
@@ -68,37 +71,43 @@ function writeString(value: string) {
     reserve(byteLength);
     position += scratch.write(value, position, byteLength, 'latin1');
   } else {
-    // UTF-16 keeps unpaired surrogates, as JSON's escapes do.
+    /** UTF-16 keeps unpaired surrogates, as JSON's escapes do. */
     writeHeader(kMajorByteString, value.length * 2);
     reserve(value.length * 2);
     position += scratch.write(value, position, value.length * 2, 'utf16le');
   }
 }
 
-// What JSON.stringify() does with a property's value before writing it (SerializeJSONProperty):
-// toJSON(key), then boxed primitives unwrapped. kSkip stands for what it leaves out.
+/**
+ * What JSON.stringify() does with a property's value before writing it (SerializeJSONProperty):
+ * toJSON(key), then boxed primitives unwrapped. kSkip stands for what it leaves out.
+ */
 const kSkip = Symbol('skip');
 
 function jsonValue(value: any, key: string): any {
   if ((typeof value === 'object' && value !== null) || typeof value === 'function' || typeof value === 'bigint') {
     const toJSON = value.toJSON;
-    if (typeof toJSON === 'function')
+    if (typeof toJSON === 'function') {
       value = toJSON.call(value, key);
+    }
   }
   if (typeof value === 'object' && value !== null) {
-    if (value instanceof Number)
+    if (value instanceof Number) {
       value = Number(value);
-    else if (value instanceof String)
+    } else if (value instanceof String) {
       value = String(value);
-    else if (value instanceof Boolean)
+    } else if (value instanceof Boolean) {
       value = value.valueOf();
-    else if (value instanceof BigInt)
+    } else if (value instanceof BigInt) {
       value = value.valueOf();
+    }
   }
-  if (value === undefined || typeof value === 'function' || typeof value === 'symbol')
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') {
     return kSkip;
-  if (typeof value === 'bigint')
+  }
+  if (typeof value === 'bigint') {
     throw new TypeError('Do not know how to serialize a BigInt');
+  }
   return value;
 }
 
@@ -127,13 +136,13 @@ function writeValue(value: any) {
     reserve(kEnvelopeHeaderSize + 1);
     scratch[position++] = 0xd8;
     scratch[position++] = kTagEnvelope;
-    scratch[position++] = kMajorByteString << 5 | 26;
+    scratch[position++] = (kMajorByteString << 5) | 26;
     const lengthAt = position;
     position += 4;
     const start = position;
     if (Array.isArray(value)) {
       scratch[position++] = 0x9f;
-      // By index up to the length it had, as JSON.stringify() reads arrays.
+      /** By index up to the length it had, as JSON.stringify() reads arrays. */
       const length = value.length;
       for (let i = 0; i < length; i++) {
         const item = jsonValue(value[i], String(i));
@@ -143,8 +152,9 @@ function writeValue(value: any) {
       scratch[position++] = 0xbf;
       for (const key of Object.keys(value)) {
         const item = jsonValue(value[key], key);
-        if (item === kSkip)
+        if (item === kSkip) {
           continue;
+        }
         writeString(key);
         writeValue(item);
       }
@@ -158,7 +168,7 @@ function writeValue(value: any) {
 let encoding = false;
 
 export function encodeCBORMessage(message: object): Buffer {
-  // A toJSON() or a getter that encodes another message gets a buffer of its own.
+  /** A toJSON() or a getter that encodes another message gets a buffer of its own. */
   if (encoding) {
     const [savedScratch, savedPosition] = [scratch, position];
     scratch = Buffer.allocUnsafe(1024);
@@ -181,30 +191,36 @@ export function encodeCBORMessage(message: object): Buffer {
   }
 }
 
-// The size of the message that starts the buffer, or undefined until its header has arrived.
+/** The size of the message that starts the buffer, or undefined until its header has arrived. */
 export function cborMessageSize(buffer: Buffer): number | undefined {
-  if (buffer.length < kEnvelopeHeaderSize)
+  if (buffer.length < kEnvelopeHeaderSize) {
     return;
-  if (buffer[0] !== 0xd8 || buffer[1] !== kTagEnvelope || buffer[2] !== (kMajorByteString << 5 | 26))
+  }
+  if (buffer[0] !== 0xd8 || buffer[1] !== kTagEnvelope || buffer[2] !== ((kMajorByteString << 5) | 26)) {
     throw new Error('Unexpected CBOR message header');
+  }
   return kEnvelopeHeaderSize + buffer.readUInt32BE(3);
 }
 
 let input: Buffer;
 let offset = 0;
 
-// Over JSON, the renderer converts each message from CBOR, which fails for values in containers
-// more than 300 deep (crdtp's kStackLimit, see ParseCBOR); a response then becomes an error.
+/**
+ * Over JSON, the renderer converts each message from CBOR, which fails for values in containers
+ * more than 300 deep (crdtp's kStackLimit, see ParseCBOR); a response then becomes an error.
+ */
 const kStackLimit = 300;
 class StackLimitExceeded {
   constructor(readonly position: number) {}
 }
 
 function readLength(info: number): number {
-  if (info < 24)
+  if (info < 24) {
     return info;
-  if (info === 24)
+  }
+  if (info === 24) {
     return input[offset++];
+  }
   if (info === 25) {
     const value = input.readUInt16BE(offset);
     offset += 2;
@@ -245,9 +261,11 @@ function readString(length: number): string {
   return result;
 }
 
-// What the browser's JSON conversion makes of bytes that are not UTF-8 (crdtp's json.cc,
-// HandleString8): it skips a byte that cannot start a sequence, a sequence cut short by the end,
-// one with a byte that does not continue it, and overlong forms of ASCII; it keeps surrogates.
+/**
+ * What the browser's JSON conversion makes of bytes that are not UTF-8 (crdtp's json.cc,
+ * HandleString8): it skips a byte that cannot start a sequence, a sequence cut short by the end,
+ * one with a byte that does not continue it, and overlong forms of ASCII; it keeps surrogates.
+ */
 function readInvalidUTF8(bytes: Buffer): string {
   let result = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -270,18 +288,21 @@ function readInvalidUTF8(bytes: Buffer): string {
     } else {
       continue;
     }
-    if (i + left >= bytes.length)
+    if (i + left >= bytes.length) {
       continue;
+    }
     let invalid = false;
     while (left > 0) {
       c = bytes[++i];
       --left;
-      if ((c & 0xc0) !== 0x80)
+      if ((c & 0xc0) !== 0x80) {
         invalid = true;
+      }
       codepoint = (codepoint << 6) | (c & 0x3f);
     }
-    if (invalid || codepoint <= 0x7f || codepoint > 0x10ffff)
+    if (invalid || codepoint <= 0x7f || codepoint > 0x10ffff) {
       continue;
+    }
     if (codepoint <= 0xffff) {
       result += String.fromCharCode(codepoint);
     } else {
@@ -293,8 +314,9 @@ function readInvalidUTF8(bytes: Buffer): string {
 }
 
 function readValue(depth: number): any {
-  if (depth > kStackLimit)
+  if (depth > kStackLimit) {
     throw new StackLimitExceeded(offset);
+  }
   const initial = input[offset++];
   const major = initial >> 5;
   const info = initial & 31;
@@ -304,7 +326,7 @@ function readValue(depth: number): any {
     case kMajorNegative:
       return -1 - readLength(info);
     case kMajorByteString: {
-      // Without a tag, a byte string is a string outside ASCII, in UTF-16.
+      /** Without a tag, a byte string is a string outside ASCII, in UTF-16. */
       const length = readLength(info);
       const result = input.toString('utf16le', offset, offset + length);
       offset += length;
@@ -314,22 +336,24 @@ function readValue(depth: number): any {
       return readString(readLength(info));
     case 4: {
       const result = [];
-      while (input[offset] !== 0xff)
+      while (input[offset] !== 0xff) {
         result.push(readValue(depth + 1));
+      }
       offset++;
       return result;
     }
     case 5: {
       const result: any = {};
       while (input[offset] !== 0xff) {
-        // Keys are strings, read without the depth check, as crdtp does.
+        /** Keys are strings, read without the depth check, as crdtp does. */
         const key = readValue(0);
         const value = readValue(depth + 1);
-        // As JSON.parse() does, `__proto__` is a property like any other.
-        if (key === '__proto__')
+        /** As JSON.parse() does, `__proto__` is a property like any other. */
+        if (key === '__proto__') {
           Object.defineProperty(result, key, { value, enumerable: true, configurable: true, writable: true });
-        else
+        } else {
           result[key] = value;
+        }
       }
       offset++;
       return result;
@@ -349,12 +373,15 @@ function readValue(depth: number): any {
       return readValue(depth);
     }
     default: {
-      if (info === 20)
+      if (info === 20) {
         return false;
-      if (info === 21)
+      }
+      if (info === 21) {
         return true;
-      if (info === 22 || info === 23)
+      }
+      if (info === 22 || info === 23) {
         return null;
+      }
       if (info === 27) {
         const value = input.readDoubleBE(offset);
         offset += 8;
@@ -376,16 +403,19 @@ export function decodeCBORMessage(buffer: Buffer): any {
   try {
     return readValue(0);
   } catch (error) {
-    if (!(error instanceof StackLimitExceeded))
+    if (!(error instanceof StackLimitExceeded)) {
       throw error;
+    }
     return stackLimitExceededMessage(error.position);
   } finally {
     input = undefined!;
   }
 }
 
-// The error response the renderer sends instead of a response it cannot convert to JSON. An event
-// it cannot convert crashes the renderer; one that arrives here is given as it is.
+/**
+ * The error response the renderer sends instead of a response it cannot convert to JSON. An event
+ * it cannot convert crashes the renderer; one that arrives here is given as it is.
+ */
 function stackLimitExceededMessage(position: number): any {
   const message: any = {};
   offset = 0;
@@ -394,10 +424,11 @@ function stackLimitExceededMessage(position: number): any {
   offset++;
   while (input[offset] !== 0xff) {
     const key = readValue(0);
-    if (key === 'id' || key === 'sessionId')
+    if (key === 'id' || key === 'sessionId') {
       message[key] = readValue(0);
-    else
+    } else {
       skipValue();
+    }
   }
   if (message.id === undefined) {
     offset = 0;
@@ -407,7 +438,7 @@ function stackLimitExceededMessage(position: number): any {
   return message.sessionId === undefined ? { id: message.id, error } : { id: message.id, error, sessionId: message.sessionId };
 }
 
-// Skips a value; a map or an array is skipped by the length of its envelope.
+/** Skips a value; a map or an array is skipped by the length of its envelope. */
 function skipValue() {
   const initial = input[offset++];
   const major = initial >> 5;
@@ -415,15 +446,16 @@ function skipValue() {
   if (major === kMajorUnsigned || major === kMajorNegative) {
     readLength(info);
   } else if (major === kMajorByteString || major === kMajorString) {
-    // Not `offset += readLength(info)`: that adds to the offset from before the length was read.
+    /** Not `offset += readLength(info)`: that adds to the offset from before the length was read. */
     const length = readLength(info);
     offset += length;
   } else if (major === 6) {
     readLength(info);
     skipValue();
   } else if (major === 4 || major === 5) {
-    while (input[offset] !== 0xff)
+    while (input[offset] !== 0xff) {
       skipValue();
+    }
     offset++;
   } else if (info === 25) {
     offset += 2;

@@ -17,7 +17,9 @@
 import { test, expect } from './fixtures';
 
 test('browser_click', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button>Submit</button>
     <script>
@@ -26,27 +28,33 @@ test('browser_click', async ({ client, server }) => {
         button.focus(); // without manual focus, webkit focuses body
       });
     </script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('button', { name: 'Submit' }).click();`,
     snapshot: expect.stringContaining(`button "Submit" [active] [ref=e2]`),
   });
 });
 
 test('browser_click (double)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <script>
       function handle() {
@@ -54,28 +62,34 @@ test('browser_click (double)', async ({ client, server }) => {
       }
     </script>
     <h1 ondblclick="handle()">Click me</h1>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Click me',
-      target: 'e2',
-      doubleClick: true,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Click me',
+        target: 'e2',
+        doubleClick: true,
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('heading', { name: 'Click me' }).dblclick();`,
     snapshot: expect.stringContaining(`heading "Double clicked" [level=1] [ref=e3]`),
   });
 });
 
 test('browser_click (right)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button oncontextmenu="handle">Menu</button>
     <script>
       document.addEventListener('contextmenu', event => {
@@ -83,7 +97,9 @@ test('browser_click (right)', async ({ client, server }) => {
         document.querySelector('button').textContent = 'Right clicked';
       });
     </script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -99,17 +115,15 @@ test('browser_click (right)', async ({ client, server }) => {
     },
   });
   expect(result).toHaveResponse({
-    code: [
-      `await page.getByRole('button', { name: 'Menu' }).click({`,
-      `  button: 'right'`,
-      `});`
-    ].join('\n'),
+    code: [`await page.getByRole('button', { name: 'Menu' }).click({`, `  button: 'right'`, `});`].join('\n'),
     snapshot: expect.stringContaining(`button "Right clicked"`),
   });
 });
 
-test('browser_click (modifiers)', async ({ client, server, mcpBrowser }) => {
-  server.setContent('/', `
+test('browser_click (modifiers)', async ({ client, server, mcpBrowser: _mcpBrowser }) => {
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button>Submit</button>
     <div id="div"></div>
@@ -118,7 +132,9 @@ test('browser_click (modifiers)', async ({ client, server, mcpBrowser }) => {
         document.querySelector('div').textContent = 'ctrlKey:' + event.ctrlKey + ' metaKey:' + event.metaKey + ' shiftKey:' + event.shiftKey + ' altKey:' + event.altKey;
       });
     </script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -126,101 +142,105 @@ test('browser_click (modifiers)', async ({ client, server, mcpBrowser }) => {
   });
 
   if (process.platform !== 'darwin') {
-    expect(await client.callTool({
-      name: 'browser_click',
-      arguments: {
-        element: 'Submit button',
-        target: 'e2',
-        modifiers: ['Control'],
-      },
-    })).toHaveResponse({
-      code: [
-        `await page.getByRole('button', { name: 'Submit' }).click({`,
-        `  modifiers: ['ControlOrMeta']`,
-        `});`
-      ].join('\n'),
+    expect(
+      await client.callTool({
+        name: 'browser_click',
+        arguments: {
+          element: 'Submit button',
+          target: 'e2',
+          modifiers: ['Control'],
+        },
+      })
+    ).toHaveResponse({
+      code: [`await page.getByRole('button', { name: 'Submit' }).click({`, `  modifiers: ['ControlOrMeta']`, `});`].join('\n'),
       snapshot: expect.stringContaining(`generic [ref=e3]: ctrlKey:true metaKey:false shiftKey:false altKey:false`),
     });
   }
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      modifiers: ['Shift'],
-    },
-  })).toHaveResponse({
-    code: [
-      `await page.getByRole('button', { name: 'Submit' }).click({`,
-      `  modifiers: ['Shift']`,
-      `});`
-    ].join('\n'),
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        modifiers: ['Shift'],
+      },
+    })
+  ).toHaveResponse({
+    code: [`await page.getByRole('button', { name: 'Submit' }).click({`, `  modifiers: ['Shift']`, `});`].join('\n'),
     snapshot: expect.stringContaining(`generic [ref=e3]: ctrlKey:false metaKey:false shiftKey:true altKey:false`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      modifiers: ['Shift', 'Alt'],
-    },
-  })).toHaveResponse({
-    code: [
-      `await page.getByRole('button', { name: 'Submit' }).click({`,
-      `  modifiers: ['Alt', 'Shift']`,
-      `});`
-    ].join('\n'),
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        modifiers: ['Shift', 'Alt'],
+      },
+    })
+  ).toHaveResponse({
+    code: [`await page.getByRole('button', { name: 'Submit' }).click({`, `  modifiers: ['Alt', 'Shift']`, `});`].join('\n'),
     snapshot: expect.stringContaining(`generic [ref=e3]: ctrlKey:false metaKey:false shiftKey:true altKey:true`),
   });
 });
 
-test('browser_click (test id attribute)', async ({ startClient, server, mcpBrowser }) => {
-  server.setContent('/', `
+test('browser_click (test id attribute)', async ({ startClient, server, mcpBrowser: _mcpBrowser }) => {
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button data-tid="submit">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   const { client } = await startClient({
-    args: [
-      '--test-id-attribute', 'data-tid',
-    ],
+    args: ['--test-id-attribute', 'data-tid'],
   });
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByTestId('submit').click();`,
   });
 });
 
 test('browser_click (locator target containing aria-ref-like substring)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button id="z2l9e43l3">Submit</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: '#z2l9e43l3',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: '#z2l9e43l3',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.locator('#z2l9e43l3').click();`,
   });
 });

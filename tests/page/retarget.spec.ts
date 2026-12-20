@@ -20,18 +20,18 @@ import { test as it, expect, rafraf } from './pageTest';
 
 const giveItAChanceToResolve = (page: Page) => rafraf(page, 5);
 
-it('element state checks should work as expected for label with zero-sized input', async ({ page, server }) => {
+it('element state checks should work as expected for label with zero-sized input', async ({ page, server: _server }) => {
   await page.setContent(`
     <label>
       Click me
       <input disabled style="width:0;height:0;padding:0;margin:0;border:0;">
     </label>
   `);
-  // Visible checks the label.
+  /** Visible checks the label. */
   expect(await page.isVisible('text=Click me')).toBe(true);
   expect(await page.isHidden('text=Click me')).toBe(false);
 
-  // Enabled checks the input.
+  /** Enabled checks the input. */
   expect(await page.isEnabled('text=Click me')).toBe(false);
   expect(await page.isDisabled('text=Click me')).toBe(true);
 });
@@ -40,10 +40,10 @@ it('should wait for enclosing disabled button', async ({ page }) => {
   await page.setContent('<button><span>Target</span></button>');
   const span = (await page.$('text=Target'))!;
   let done = false;
-  const promise = span.waitForElementState('disabled').then(() => done = true);
+  const promise = span.waitForElementState('disabled').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await span.evaluate(span => (span.parentElement as HTMLButtonElement).disabled = true);
+  await span.evaluate(span => ((span.parentElement as HTMLButtonElement).disabled = true));
   await promise;
 });
 
@@ -51,21 +51,21 @@ it('should wait for enclosing button with a disabled fieldset', async ({ page })
   await page.setContent('<fieldset disabled=true><button><span>Target</span></button></div>');
   const span = (await page.$('text=Target'))!;
   let done = false;
-  const promise = span.waitForElementState('enabled').then(() => done = true);
+  const promise = span.waitForElementState('enabled').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await span.evaluate((span: HTMLElement) => (span.parentElement!.parentElement as HTMLFieldSetElement).disabled = false);
+  await span.evaluate((span: HTMLElement) => ((span.parentElement!.parentElement as HTMLFieldSetElement).disabled = false));
   await promise;
 });
 
-it('should wait for enclosing enabled button', async ({ page, server }) => {
+it('should wait for enclosing enabled button', async ({ page, server: _server }) => {
   await page.setContent('<button disabled><span>Target</span></button>');
   const span = (await page.$('text=Target'))!;
   let done = false;
-  const promise = span.waitForElementState('enabled').then(() => done = true);
+  const promise = span.waitForElementState('enabled').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await span.evaluate(span => (span.parentElement as HTMLButtonElement).disabled = false);
+  await span.evaluate(span => ((span.parentElement as HTMLButtonElement).disabled = false));
   await promise;
 });
 
@@ -93,55 +93,68 @@ it('setInputFiles should work with label', async ({ page, asset }) => {
   expect(await page.$eval('input', (input: HTMLInputElement) => input.files?.[0].name)).toBe('file-to-upload.txt');
 });
 
-type Options = { disabled?: boolean, hidden?: boolean, readonly?: boolean };
-const optionsToAttributes = (options: Options | undefined) => ` ${options?.disabled ? 'disabled' : ''} ${options?.hidden ? 'hidden' : ''} ${options?.readonly ? 'readonly' : ''} `;
+type Options = { disabled?: boolean; hidden?: boolean; readonly?: boolean };
+const optionsToAttributes = (options: Options | undefined) =>
+  ` ${options?.disabled ? 'disabled' : ''} ${options?.hidden ? 'hidden' : ''} ${options?.readonly ? 'readonly' : ''} `;
 const domInLabel = (dom: string, options?: Options) => `<label ${optionsToAttributes(options)}>Text ${dom}</label>`;
 const domLabelFor = (dom: string, options?: Options) => `<label ${optionsToAttributes(options)} for="target"><h1>Text</h1></label>${dom}`;
 const domStandalone = (dom: string) => dom;
 const domInButton = (dom: string, options?: Options) => `<button ${optionsToAttributes(options)}>Button ${dom}</button>`;
 const domInLink = (dom: string, options?: Options) => `<button ${optionsToAttributes(options)}>Button ${dom}</button>`;
 
-it('enabled/disabled retargeting', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43634' } }, async ({ page, asset }) => {
-  const cases = [
-    { dom: domInLabel(`<input id=target>`), enabled: true, locator: 'label' },
-    { dom: domLabelFor(`<input id=target>`), enabled: true, locator: 'label' },
-    { dom: domStandalone(`<input id=target>`), enabled: true, locator: 'input' },
-    { dom: domInButton(`<input id=target>`), enabled: true, locator: 'input' },
-    { dom: domInLink(`<input id=target>`), enabled: true, locator: 'input' },
-    { dom: domInButton(`<input id=target>`, { disabled: true }), enabled: true, locator: 'input' },
-    { dom: domInLabel(`<li role=menuitem id=target aria-disabled=false></li>`), enabled: true, locator: 'li' },
+it(
+  'enabled/disabled retargeting',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43634' } },
+  async ({ page, asset: _asset }) => {
+    const cases = [
+      { dom: domInLabel(`<input id=target>`), enabled: true, locator: 'label' },
+      { dom: domLabelFor(`<input id=target>`), enabled: true, locator: 'label' },
+      { dom: domStandalone(`<input id=target>`), enabled: true, locator: 'input' },
+      { dom: domInButton(`<input id=target>`), enabled: true, locator: 'input' },
+      { dom: domInLink(`<input id=target>`), enabled: true, locator: 'input' },
+      { dom: domInButton(`<input id=target>`, { disabled: true }), enabled: true, locator: 'input' },
+      { dom: domInLabel(`<li role=menuitem id=target aria-disabled=false></li>`), enabled: true, locator: 'li' },
 
-    { dom: domInLabel(`<input id=target disabled>`), enabled: false, locator: 'label' },
-    { dom: domLabelFor(`<input id=target disabled>`), enabled: false, locator: 'label' },
-    { dom: domStandalone(`<input id=target disabled>`), enabled: false, locator: 'input' },
-    { dom: domInButton(`<input id=target disabled>`), enabled: false, locator: 'input' },
-    { dom: domInLink(`<input id=target disabled>`), enabled: false, locator: 'input' },
-    { dom: domInButton(`<input id=target disabled>`, { disabled: true }), enabled: false, locator: 'input' },
-    { dom: domInLabel(`<li role=menuitem id=target aria-disabled=true></li>`), enabled: false, locator: 'li' },
-    { dom: domInLabel(`<select><option disabled>Other employees</option><option>Alex</option></select>`), enabled: false, locator: 'option >> nth=0' },
-    { dom: domInLabel(`<select><optgroup disabled label="Other employees"><option>Alex</option></optgroup></select>`), enabled: false, locator: 'optgroup' },
-  ];
-  for (const { dom, enabled, locator } of cases) {
-    await it.step(`"${locator}" in "${dom}" should be enabled=${enabled}`, async () => {
-      await page.setContent(dom);
-      const target = page.locator(locator);
-      const handle = (await page.$(locator))!;
-      expect(await target.isEnabled()).toBe(enabled);
-      expect(await target.isDisabled()).toBe(!enabled);
-      if (enabled) {
-        await expect(target).toBeEnabled();
-        await expect(target).not.toBeDisabled();
-        await handle.waitForElementState('enabled');
-      } else {
-        await expect(target).not.toBeEnabled();
-        await expect(target).toBeDisabled();
-        await handle.waitForElementState('disabled');
-      }
-    });
+      { dom: domInLabel(`<input id=target disabled>`), enabled: false, locator: 'label' },
+      { dom: domLabelFor(`<input id=target disabled>`), enabled: false, locator: 'label' },
+      { dom: domStandalone(`<input id=target disabled>`), enabled: false, locator: 'input' },
+      { dom: domInButton(`<input id=target disabled>`), enabled: false, locator: 'input' },
+      { dom: domInLink(`<input id=target disabled>`), enabled: false, locator: 'input' },
+      { dom: domInButton(`<input id=target disabled>`, { disabled: true }), enabled: false, locator: 'input' },
+      { dom: domInLabel(`<li role=menuitem id=target aria-disabled=true></li>`), enabled: false, locator: 'li' },
+      {
+        dom: domInLabel(`<select><option disabled>Other employees</option><option>Alex</option></select>`),
+        enabled: false,
+        locator: 'option >> nth=0',
+      },
+      {
+        dom: domInLabel(`<select><optgroup disabled label="Other employees"><option>Alex</option></optgroup></select>`),
+        enabled: false,
+        locator: 'optgroup',
+      },
+    ];
+    for (const { dom, enabled, locator } of cases) {
+      await it.step(`"${locator}" in "${dom}" should be enabled=${enabled}`, async () => {
+        await page.setContent(dom);
+        const target = page.locator(locator);
+        const handle = (await page.$(locator))!;
+        expect(await target.isEnabled()).toBe(enabled);
+        expect(await target.isDisabled()).toBe(!enabled);
+        if (enabled) {
+          await expect(target).toBeEnabled();
+          await expect(target).not.toBeDisabled();
+          await handle.waitForElementState('enabled');
+        } else {
+          await expect(target).not.toBeEnabled();
+          await expect(target).toBeDisabled();
+          await handle.waitForElementState('disabled');
+        }
+      });
+    }
   }
-});
+);
 
-it('visible/hidden retargeting', async ({ page, asset }) => {
+it('visible/hidden retargeting', async ({ page, asset: _asset }) => {
   const cases = [
     { dom: domInLabel(`<span id=target>content</span>`), visible: true, locator: 'label' },
     { dom: domInLabel(`<span id=target hidden>content</span>`), visible: true, locator: 'label' },
@@ -179,7 +192,7 @@ it('visible/hidden retargeting', async ({ page, asset }) => {
   }
 });
 
-it('editable retargeting', async ({ page, asset }) => {
+it('editable retargeting', async ({ page, asset: _asset }) => {
   const cases = [
     { dom: domInLabel(`<input id=target>`), editable: true, locator: 'label' },
     { dom: domLabelFor(`<input id=target>`), editable: true, locator: 'label' },
@@ -211,7 +224,7 @@ it('editable retargeting', async ({ page, asset }) => {
   }
 });
 
-it('input value retargeting', async ({ page, browserName }) => {
+it('input value retargeting', async ({ page, browserName: _browserName }) => {
   const cases = [
     { dom: domInLabel(`<input id=target>`), locator: 'label' },
     { dom: domLabelFor(`<input id=target>`), locator: 'label' },
@@ -235,7 +248,7 @@ it('input value retargeting', async ({ page, browserName }) => {
       expect(await handle.inputValue()).toBe('foo');
       await expect(target).toHaveValue('foo');
 
-      await page.$eval('#target', (input: HTMLInputElement) => input.value = 'bar');
+      await page.$eval('#target', (input: HTMLInputElement) => (input.value = 'bar'));
       expect(await target.inputValue()).toBe('bar');
       expect(await handle.inputValue()).toBe('bar');
       await expect(target).toHaveValue('bar');
@@ -246,7 +259,7 @@ it('input value retargeting', async ({ page, browserName }) => {
   }
 });
 
-it('selection retargeting', async ({ page, browserName }) => {
+it('selection retargeting', async ({ page, browserName: _browserName }) => {
   const cases = [
     { dom: domStandalone(`<div contenteditable id=target>content</div>`), locator: 'div' },
     { dom: domInButton(`<div contenteditable id=target>content</div>`), locator: 'div' },
@@ -274,12 +287,30 @@ it('selection retargeting', async ({ page, browserName }) => {
 
 it('select options retargeting', async ({ page }) => {
   const cases = [
-    { dom: domInLabel(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'label' },
-    { dom: domLabelFor(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'label' },
-    { dom: domStandalone(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'select' },
-    { dom: domInButton(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'select' },
-    { dom: domInLink(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'select' },
-    { dom: domInButton(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`), locator: 'select' },
+    {
+      dom: domInLabel(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'label',
+    },
+    {
+      dom: domLabelFor(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'label',
+    },
+    {
+      dom: domStandalone(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'select',
+    },
+    {
+      dom: domInButton(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'select',
+    },
+    {
+      dom: domInLink(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'select',
+    },
+    {
+      dom: domInButton(`<select id=target multiple><option value=dog selected>Dog</option><option value=cat>Cat</option></select>`),
+      locator: 'select',
+    },
   ];
   for (const { dom, locator } of cases) {
     await it.step(`"${locator}" in "${dom}" select option`, async () => {
@@ -322,13 +353,13 @@ it('direct actions retargeting', async ({ page }) => {
       await expect(target).not.toBeFocused();
       await expect(target).toHaveCount(1);
 
-      await page.$eval('div', div => (div as any).foo = 'bar');
+      await page.$eval('div', div => ((div as any).foo = 'bar'));
       await expect(target).toHaveJSProperty('foo', 'bar');
 
       await page.$eval('div', div => div.classList.add('cls'));
       await expect(target).toHaveClass('cls');
 
-      await page.$eval('div', div => div.id = 'myid');
+      await page.$eval('div', div => (div.id = 'myid'));
       await expect(target).toHaveId('myid');
       await expect(target).toHaveAttribute('id', 'myid');
       expect(await target.getAttribute('id')).toBe('myid');
@@ -336,7 +367,7 @@ it('direct actions retargeting', async ({ page }) => {
   }
 });
 
-it('check retargeting', async ({ page, asset }) => {
+it('check retargeting', async ({ page, asset: _asset }) => {
   const cases = [
     { dom: domInLabel(`<input type=checkbox id=target>`), locator: 'label' },
     { dom: domLabelFor(`<input type=checkbox id=target>`), locator: 'label' },
@@ -353,7 +384,7 @@ it('check retargeting', async ({ page, asset }) => {
       await expect(target).not.toBeChecked();
       await expect(target).toBeChecked({ checked: false });
 
-      await page.$eval('input', (input: HTMLInputElement) => input.checked = true);
+      await page.$eval('input', (input: HTMLInputElement) => (input.checked = true));
       expect(await target.isChecked()).toBe(true);
       await expect(target).toBeChecked();
       await expect(target).toBeChecked({ checked: true });

@@ -71,7 +71,7 @@ test('should throw a pretty error if fixtures use rest property', async ({ runIn
       test('should not allow rest property inside fixtures', ({asdf}) => {
         expect(asdf).toBe(123);
       });
-      `
+      `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Rest property "...all" is not supported. List all used fixtures explicitly, separated by comma.');
@@ -410,7 +410,7 @@ test('automatic fixtures should work', async ({ runInlineTest }) => {
         expect(counterHooksIncluded).toBe(4);
         expect(counterTest).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.results.map(r => r.status)).toEqual(['passed', 'passed']);
@@ -434,15 +434,10 @@ test('automatic fixture should start before regular fixture and teardown after',
       });
       test('test 1', async ({ foo }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'auto-setup',
-    'foo-setup',
-    'foo-teardown',
-    'auto-teardown',
-  ]);
+  expect(result.outputLines).toEqual(['auto-setup', 'foo-setup', 'foo-teardown', 'auto-teardown']);
 });
 
 test('automatic fixtures should keep workerInfo after conditional skip', async ({ runInlineTest }) => {
@@ -465,7 +460,7 @@ test('automatic fixtures should keep workerInfo after conditional skip', async (
       test.skip(({ }) => false);
       test('good', async ({ }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('success test fixture');
@@ -487,7 +482,7 @@ test('tests does not run non-automatic worker fixtures', async ({ runInlineTest 
       test('test 1', async ({}) => {
         expect(counter).toBe(0);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.results.map(r => r.status)).toEqual(['passed']);
@@ -496,8 +491,9 @@ test('tests does not run non-automatic worker fixtures', async ({ runInlineTest 
 test('should teardown fixtures after timeout', async ({ runInlineTest }, testInfo) => {
   const file = testInfo.outputPath('log.txt');
   require('fs').writeFileSync(file, '', 'utf8');
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         file: [ ${JSON.stringify(file)}, { scope: 'worker' } ],
@@ -516,7 +512,9 @@ test('should teardown fixtures after timeout', async ({ runInlineTest }, testInf
         await new Promise(() => {});
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.results[0].status).toBe('timedOut');
   const content = require('fs').readFileSync(file, 'utf8');
   expect(content).toContain('worker fixture teardown');
@@ -622,8 +620,9 @@ test('should work with two overrides calling base', async ({ runInlineTest }) =>
 });
 
 test('should not create a new worker for test fixtures', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('base test', async ({}, testInfo) => {
         expect(testInfo.workerIndex).toBe(0);
@@ -639,7 +638,7 @@ test('should not create a new worker for test fixtures', async ({ runInlineTest 
         expect(testInfo.workerIndex).toBe(0);
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       const test2 = test.extend({
         foo: async ({}, run) => {
@@ -657,7 +656,9 @@ test('should not create a new worker for test fixtures', async ({ runInlineTest 
         expect(testInfo.workerIndex).toBe(0);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.output).toContain('foo-a');
   expect(result.output).toContain('foo-b');
   expect(result.output).toContain('foo-c');
@@ -665,8 +666,9 @@ test('should not create a new worker for test fixtures', async ({ runInlineTest 
 });
 
 test('should create a new worker for worker fixtures', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('base test', async ({}, testInfo) => {
         console.log('\\n%%base-' + testInfo.workerIndex);
@@ -682,7 +684,7 @@ test('should create a new worker for worker fixtures', async ({ runInlineTest })
         console.log('\\n%%a-' + testInfo.workerIndex);
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       const test2 = test.extend({
         bar: async ({}, run) => {
@@ -694,7 +696,9 @@ test('should create a new worker for worker fixtures', async ({ runInlineTest })
         console.log('\\n%%b-' + testInfo.workerIndex);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.output).toContain('foo-a');
   expect(result.output).toContain('bar-b');
   const baseWorker = +result.output.match(/%%base-(\d)/)![1];
@@ -705,8 +709,9 @@ test('should create a new worker for worker fixtures', async ({ runInlineTest })
 });
 
 test('should run tests in order', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', async ({}, testInfo) => {
         expect(testInfo.workerIndex).toBe(0);
@@ -730,15 +735,11 @@ test('should run tests in order', async ({ runInlineTest }) => {
         console.log('\\n%%test3');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(3);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'beforeEach',
-    'test2',
-    'afterEach',
-    'test3',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'beforeEach', 'test2', 'afterEach', 'test3']);
 });
 
 test('worker fixture should not receive TestInfo', async ({ runInlineTest }) => {
@@ -757,14 +758,15 @@ test('worker fixture should not receive TestInfo', async ({ runInlineTest }) => 
       });
       test('test 1', async ({ test }) => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('worker teardown errors reflected in timed-out tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, use) => {
@@ -777,7 +779,9 @@ test('worker teardown errors reflected in timed-out tests', async ({ runInlineTe
         await foo;
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 1000ms exceeded.');
@@ -805,16 +809,10 @@ test('automatic worker fixtures should start before automatic test fixtures', as
       test('test', async () => {
           console.log('\\n%%TEST');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'WORKER FIXTURE 1',
-    'TEST FIXTURE 1',
-    'TEST',
-    'TEST FIXTURE 2',
-    'WORKER FIXTURE 2',
-  ]);
+  expect(result.outputLines).toEqual(['WORKER FIXTURE 1', 'TEST FIXTURE 1', 'TEST', 'TEST FIXTURE 2', 'WORKER FIXTURE 2']);
 });
 
 test('should error if use is not called', async ({ runInlineTest }) => {

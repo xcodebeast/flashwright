@@ -31,7 +31,7 @@ import { kActionPhases, loadTrace } from './traceUtils';
 import type { SnapshotStorage } from '@isomorphic/trace/snapshotStorage';
 import type { ActionPhase } from '@isomorphic/trace/trace';
 
-export async function traceSnapshot(actionId: string, options: { phase?: string, serve?: boolean, browserArgs?: string[] }): Promise<void> {
+export async function traceSnapshot(actionId: string, options: { phase?: string; serve?: boolean; browserArgs?: string[] }): Promise<void> {
   const trace = await loadTrace();
 
   const action = trace.resolveActionId(actionId);
@@ -73,7 +73,12 @@ export async function traceSnapshot(actionId: string, options: { phase?: string,
   await runCommandOnSnapshot(server, options.browserArgs || []);
 }
 
-async function serveTraceSnapshot(storage: SnapshotStorage, loader: TraceLoader, callId: string, phase: ActionPhase): Promise<{ url: string, stop: () => Promise<void> }> {
+async function serveTraceSnapshot(
+  storage: SnapshotStorage,
+  loader: TraceLoader,
+  callId: string,
+  phase: ActionPhase
+): Promise<{ url: string; stop: () => Promise<void> }> {
   const snapshotServer = new SnapshotServer(storage, file => loader.resourceEntry(file));
   const httpServer = new HttpServer();
 
@@ -101,14 +106,17 @@ async function serveTraceSnapshot(storage: SnapshotStorage, loader: TraceLoader,
     const snapshotUrl = 'http://localhost' + frame.pathname + frame.search;
     const requestUrl = url.searchParams.get('url')!;
     const method = url.searchParams.get('method')!;
-    snapshotServer.serveResource([requestUrl], method, snapshotUrl).then(async resp => {
-      response.statusCode = resp.status;
-      resp.headers.forEach((value: string, key: string) => response.appendHeader(key, value));
-      response.end(Buffer.from(await resp.arrayBuffer()));
-    }).catch(() => {
-      response.statusCode = 500;
-      response.end();
-    });
+    snapshotServer
+      .serveResource([requestUrl], method, snapshotUrl)
+      .then(async resp => {
+        response.statusCode = resp.status;
+        resp.headers.forEach((value: string, key: string) => response.appendHeader(key, value));
+        response.end(Buffer.from(await resp.arrayBuffer()));
+      })
+      .catch(() => {
+        response.statusCode = 500;
+        response.end();
+      });
     return true;
   });
 
@@ -117,7 +125,9 @@ async function serveTraceSnapshot(storage: SnapshotStorage, loader: TraceLoader,
   httpServer.routePrefix('/', (_request: any, response: any) => {
     response.statusCode = 200;
     response.setHeader('Content-Type', 'text/html; charset=utf-8');
-    response.end(`<!DOCTYPE html><html><body><script>(${bootstrapSnapshotPage.toString()})(${JSON.stringify(`/__pwsnapshot/sw.js?v=${startTime}`)}, ${JSON.stringify(snapshotUrl)});</script></body></html>`);
+    response.end(
+      `<!DOCTYPE html><html><body><script>(${bootstrapSnapshotPage.toString()})(${JSON.stringify(`/__pwsnapshot/sw.js?v=${startTime}`)}, ${JSON.stringify(snapshotUrl)});</script></body></html>`
+    );
     return true;
   });
 
@@ -145,55 +155,67 @@ function snapshotServiceWorker() {
   sw.addEventListener('activate', event => event.waitUntil(sw.clients.claim()));
   sw.addEventListener('fetch', event => {
     const requestUrl = new URL(event.request.url);
-    if (requestUrl.origin === sw.location.origin)
+    if (requestUrl.origin === sw.location.origin) {
       return;
-    event.respondWith((async () => {
-      const client = event.clientId ? await sw.clients.get(event.clientId) : null;
-      if (!client)
-        return new Response('No client', { status: 500 });
-      const params = new URLSearchParams({
-        frame: client.url,
-        url: event.request.url,
-        method: event.request.method,
-      });
-      return fetch('/__pwsnapshot/resource?' + params.toString());
-    })());
+    }
+    event.respondWith(
+      (async () => {
+        const client = event.clientId ? await sw.clients.get(event.clientId) : null;
+        if (!client) {
+          return new Response('No client', { status: 500 });
+        }
+        const params = new URLSearchParams({
+          frame: client.url,
+          url: event.request.url,
+          method: event.request.method,
+        });
+        return fetch('/__pwsnapshot/resource?' + params.toString());
+      })()
+    );
   });
 }
 
 async function bootstrapSnapshotPage(swUrl: string, snapshotUrl: string) {
   await navigator.serviceWorker.register(swUrl, { scope: '/' });
   await navigator.serviceWorker.ready;
-  if (!navigator.serviceWorker.controller)
+  if (!navigator.serviceWorker.controller) {
     await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  }
   location.replace(snapshotUrl);
 }
 
-async function runCommandOnSnapshot(server: { url: string, stop: () => Promise<void> }, browserArgs: string[]) {
+async function runCommandOnSnapshot(server: { url: string; stop: () => Promise<void> }, browserArgs: string[]) {
   const browser = await playwright.chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.url);
   await page.waitForURL(url => new URL(url).pathname.startsWith('/snapshot/'));
 
-  const backend = new BrowserBackend({
-    snapshot: { mode: 'full' },
-    skillMode: true,
-  }, context, browserTools);
+  const backend = new BrowserBackend(
+    {
+      snapshot: { mode: 'full' },
+      skillMode: true,
+    },
+    context,
+    browserTools
+  );
   await backend.initialize({ cwd: process.cwd(), clientName: 'playwright-cli' });
 
   try {
-    if (!browserArgs.length)
+    if (!browserArgs.length) {
       browserArgs = ['snapshot'];
+    }
     const args = minimist(browserArgs, { string: ['_'] });
     const command = commands[args._[0]];
-    if (!command)
+    if (!command) {
       throw new Error(`Unknown command: ${args._[0]}`);
+    }
     const { toolName, toolParams } = parseCommand(command, args as Record<string, string> & { _: string[] });
     const result = await backend.callTool(toolName, toolParams);
     const text = result.content[0]?.type === 'text' ? result.content[0].text : undefined;
-    if (text)
+    if (text) {
       console.log(text);
+    }
     if (result.isError) {
       console.error('Command failed.');
       process.exitCode = 1;

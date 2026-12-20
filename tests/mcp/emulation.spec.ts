@@ -17,7 +17,9 @@
 import { test, expect } from './fixtures';
 
 test('browser_emulate_media', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <div id="scheme"></div>
     <div id="media"></div>
     <script>
@@ -31,58 +33,78 @@ test('browser_emulate_media', async ({ client, server }) => {
       print.addEventListener('change', update);
       update();
     </script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_emulate_media',
-    arguments: { colorScheme: 'dark' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_emulate_media',
+      arguments: { colorScheme: 'dark' },
+    })
+  ).toHaveResponse({
     code: `await page.emulateMedia({ colorScheme: 'dark' });`,
   });
-  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
-    inlineSnapshot: expect.stringContaining(`Color scheme: dark`),
-  });
+  await expect
+    .poll(() => client.callTool({ name: 'browser_snapshot' }))
+    .toHaveResponse({
+      inlineSnapshot: expect.stringContaining(`Color scheme: dark`),
+    });
 
-  expect(await client.callTool({
-    name: 'browser_emulate_media',
-    arguments: { media: 'screen', reducedMotion: 'reduce' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_emulate_media',
+      arguments: { media: 'screen', reducedMotion: 'reduce' },
+    })
+  ).toHaveResponse({
     code: `await page.emulateMedia({ media: 'screen', reducedMotion: 'reduce' });`,
   });
-  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
-    inlineSnapshot: expect.stringContaining(`Color scheme: dark`),
-  });
+  await expect
+    .poll(() => client.callTool({ name: 'browser_snapshot' }))
+    .toHaveResponse({
+      inlineSnapshot: expect.stringContaining(`Color scheme: dark`),
+    });
 
-  expect(await client.callTool({
-    name: 'browser_emulate_media',
-    arguments: { media: 'print' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_emulate_media',
+      arguments: { media: 'print' },
+    })
+  ).toHaveResponse({
     code: `await page.emulateMedia({ media: 'print' });`,
   });
-  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
-    inlineSnapshot: expect.stringContaining(`Media type: print`),
-  });
+  await expect
+    .poll(() => client.callTool({ name: 'browser_snapshot' }))
+    .toHaveResponse({
+      inlineSnapshot: expect.stringContaining(`Media type: print`),
+    });
 
-  expect(await client.callTool({
-    name: 'browser_emulate_media',
-    arguments: { colorScheme: null, contrast: null, forcedColors: null, media: null, reducedMotion: null },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_emulate_media',
+      arguments: { colorScheme: null, contrast: null, forcedColors: null, media: null, reducedMotion: null },
+    })
+  ).toHaveResponse({
     code: `await page.emulateMedia({ colorScheme: null, contrast: null, forcedColors: null, media: null, reducedMotion: null });`,
   });
-  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
-    inlineSnapshot: expect.stringContaining(`Media type: screen`),
-  });
+  await expect
+    .poll(() => client.callTool({ name: 'browser_snapshot' }))
+    .toHaveResponse({
+      inlineSnapshot: expect.stringContaining(`Media type: screen`),
+    });
 });
 
 test('browser_emulate_media requires a media feature', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_emulate_media',
-    arguments: {},
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_emulate_media',
+      arguments: {},
+    })
+  ).toHaveResponse({
     error: expect.stringContaining('Specify at least one media feature to emulate.'),
     isError: true,
   });

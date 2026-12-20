@@ -17,20 +17,17 @@
 import { browserTest as it, expect } from '../config/browserTest';
 import type { Page } from 'playwright-core';
 
-it('should inherit user agent from browser context @smoke', async function({ browser, server, isFrozenWebkit }) {
+it('should inherit user agent from browser context @smoke', async function ({ browser, server, isFrozenWebkit }) {
   it.skip(isFrozenWebkit);
 
   const context = await browser.newContext({
-    userAgent: 'hey'
+    userAgent: 'hey',
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/popup/popup.html">link</a>');
   const requestPromise = server.waitForRequest('/popup/popup.html');
-  const [popup] = await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a'),
-  ]);
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.click('a')]);
   await popup.waitForLoadState('domcontentloaded');
   const userAgent = await popup.evaluate(() => window['initialUserAgent']);
   const request = await requestPromise;
@@ -39,7 +36,7 @@ it('should inherit user agent from browser context @smoke', async function({ bro
   expect(request.headers['user-agent']).toBe('hey');
 });
 
-it('should respect routes from browser context', async function({ browser, server }) {
+it('should respect routes from browser context', async function ({ browser, server }) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -49,28 +46,25 @@ it('should respect routes from browser context', async function({ browser, serve
     void route.continue();
     intercepted = true;
   });
-  await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a'),
-  ]);
+  await Promise.all([context.waitForEvent('page'), page.click('a')]);
   await context.close();
   expect(intercepted).toBe(true);
 });
 
-it('should inherit extra headers from browser context', async function({ browser, server }) {
+it('should inherit extra headers from browser context', async function ({ browser, server }) {
   const context = await browser.newContext({
-    extraHTTPHeaders: { 'foo': 'bar' },
+    extraHTTPHeaders: { foo: 'bar' },
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   const requestPromise = server.waitForRequest('/dummy.html');
-  await page.evaluate(url => window['_popup'] = window.open(url), server.PREFIX + '/dummy.html');
+  await page.evaluate(url => (window['_popup'] = window.open(url)), server.PREFIX + '/dummy.html');
   const request = await requestPromise;
   await context.close();
   expect(request.headers['foo']).toBe('bar');
 });
 
-it('should inherit offline from browser context', async function({ browser, server }) {
+it('should inherit offline from browser context', async function ({ browser, server }) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -83,26 +77,26 @@ it('should inherit offline from browser context', async function({ browser, serv
   expect(online).toBe(false);
 });
 
-it('should inherit http credentials from browser context', async function({ browser, server }) {
+it('should inherit http credentials from browser context', async function ({ browser, server }) {
   server.setAuth('/title.html', 'user', 'pass');
   const context = await browser.newContext({
-    httpCredentials: { username: 'user', password: 'pass' }
+    httpCredentials: { username: 'user', password: 'pass' },
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(url => window['_popup'] = window.open(url), server.PREFIX + '/title.html'),
+    page.evaluate(url => (window['_popup'] = window.open(url)), server.PREFIX + '/title.html'),
   ]);
   await popup.waitForLoadState('domcontentloaded');
   expect(await popup.title()).toBe('Woof-Woof');
   await context.close();
 });
 
-it('should inherit touch support from browser context', async function({ browser, server }) {
+it('should inherit touch support from browser context', async function ({ browser, server }) {
   const context = await browser.newContext({
     viewport: { width: 400, height: 500 },
-    hasTouch: true
+    hasTouch: true,
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -114,9 +108,9 @@ it('should inherit touch support from browser context', async function({ browser
   expect(hasTouch).toBe(true);
 });
 
-it('should inherit viewport size from browser context', async function({ browser, server }) {
+it('should inherit viewport size from browser context', async function ({ browser, server }) {
   const context = await browser.newContext({
-    viewport: { width: 400, height: 500 }
+    viewport: { width: 400, height: 500 },
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -128,15 +122,19 @@ it('should inherit viewport size from browser context', async function({ browser
   expect(size).toEqual({ width: 400, height: 500 });
 });
 
-it('should use viewport size from window features', async function({ browser, server, browserName }) {
+it('should use viewport size from window features', async function ({ browser, server, browserName: _browserName }) {
   const context = await browser.newContext({
-    viewport: { width: 700, height: 700 }
+    viewport: { width: 700, height: 700 },
   });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   const [size, popup] = await Promise.all([
     page.evaluate(async () => {
-      const win = window.open(window.location.href, 'Title', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=600,height=300,top=0,left=0');
+      const win = window.open(
+        window.location.href,
+        'Title',
+        'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=600,height=300,top=0,left=0'
+      );
       await new Promise<void>(resolve => {
         const interval = window.builtins.setInterval(() => {
           if (win.innerWidth === 600 && win.innerHeight === 300) {
@@ -157,7 +155,7 @@ it('should use viewport size from window features', async function({ browser, se
   expect(resized).toEqual({ width: 500, height: 400 });
 });
 
-it('should respect routes from browser context when using window.open', async function({ browser, server }) {
+it('should respect routes from browser context when using window.open', async function ({ browser, server }) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -166,17 +164,14 @@ it('should respect routes from browser context when using window.open', async fu
     void route.continue();
     intercepted = true;
   });
-  await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window['__popup'] = window.open(url), server.EMPTY_PAGE),
-  ]);
+  await Promise.all([page.waitForEvent('popup'), page.evaluate(url => (window['__popup'] = window.open(url)), server.EMPTY_PAGE)]);
   expect(intercepted).toBe(true);
   await context.close();
 });
 
-it('BrowserContext.addInitScript should apply to an in-process popup', async function({ browser, server }) {
+it('BrowserContext.addInitScript should apply to an in-process popup', async function ({ browser, server }) {
   const context = await browser.newContext();
-  await context.addInitScript(() => window['injected'] = 123);
+  await context.addInitScript(() => (window['injected'] = 123));
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   const injected = await page.evaluate(() => {
@@ -187,9 +182,9 @@ it('BrowserContext.addInitScript should apply to an in-process popup', async fun
   expect(injected).toBe(123);
 });
 
-it('BrowserContext.addInitScript should apply to a cross-process popup', async function({ browser, server }) {
+it('BrowserContext.addInitScript should apply to a cross-process popup', async function ({ browser, server }) {
   const context = await browser.newContext();
-  await context.addInitScript(() => window['injected'] = 123);
+  await context.addInitScript(() => (window['injected'] = 123));
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
@@ -202,7 +197,7 @@ it('BrowserContext.addInitScript should apply to a cross-process popup', async f
   await context.close();
 });
 
-it('should expose function from browser context', async function({ browser, server }) {
+it('should expose function from browser context', async function ({ browser, server }) {
   const context = await browser.newContext();
   const messages = [];
   await context.exposeFunction('add', (a, b) => {
@@ -221,7 +216,7 @@ it('should expose function from browser context', async function({ browser, serv
   expect(messages.join('|')).toBe('page|binding');
 });
 
-it('should not dispatch binding on a closed page', async function({ browser, server, browserName }) {
+it('should not dispatch binding on a closed page', async function ({ browser, server, browserName: _browserName }) {
   const context = await browser.newContext();
   let wasClosed: boolean | undefined;
   await context.exposeBinding('add', (source, a, b) => {
@@ -238,7 +233,7 @@ it('should not dispatch binding on a closed page', async function({ browser, ser
       win.close();
     }),
   ]);
-  // Give it a chance to dispatch the binding on the closed page.
+  /** Give it a chance to dispatch the binding on the closed page. */
   await page.waitForTimeout(1000);
   await context.close();
   expect(wasClosed).not.toBeTruthy();
@@ -249,12 +244,11 @@ it('should not throttle rAF in the opener page', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(() => { window.open('about:blank'); }),
+    page.evaluate(() => {
+      window.open('about:blank');
+    }),
   ]);
-  await Promise.all([
-    waitForRafs(page, 30),
-    waitForRafs(popup, 30)
-  ]);
+  await Promise.all([waitForRafs(page, 30), waitForRafs(popup, 30)]);
 });
 
 it('should not throw when click closes popup', async ({ browserName, page, server }) => {
@@ -265,8 +259,9 @@ it('should not throw when click closes popup', async ({ browserName, page, serve
     page.waitForEvent('popup'),
     page.evaluate(async browserName => {
       const w = window.open('about:blank');
-      if (browserName === 'firefox')
-        await new Promise(x => w.onload = x);
+      if (browserName === 'firefox') {
+        await new Promise(x => (w.onload = x));
+      }
       w.document.body.innerHTML = `<button onclick="window.close()">close</button>`;
     }, browserName),
   ]);
@@ -274,14 +269,19 @@ it('should not throw when click closes popup', async ({ browserName, page, serve
 });
 
 async function waitForRafs(page: Page, count: number): Promise<void> {
-  await page.evaluate(count => new Promise<void>(resolve => {
-    const onRaf = () => {
-      --count;
-      if (!count)
-        resolve();
-      else
+  await page.evaluate(
+    count =>
+      new Promise<void>(resolve => {
+        const onRaf = () => {
+          --count;
+          if (!count) {
+            resolve();
+          } else {
+            window.builtins.requestAnimationFrame(onRaf);
+          }
+        };
         window.builtins.requestAnimationFrame(onRaf);
-    };
-    window.builtins.requestAnimationFrame(onRaf);
-  }), count);
+      }),
+    count
+  );
 }

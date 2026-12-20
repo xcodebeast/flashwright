@@ -1,5 +1,7 @@
-// Pools run.mjs results of the same layout and worker count (runs split over several invocations):
-//   node bench/competitors/merge.mjs <output.json> <result.json>...
+/**
+ * Pools run.mjs results of the same layout and worker count (runs split over several invocations):
+ *   node bench/competitors/merge.mjs <output.json> <result.json>...
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [output, ...inputs] = process.argv.slice(2);

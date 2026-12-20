@@ -19,7 +19,7 @@ import { test as it, expect } from './pageTest';
 
 it('should work', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(url => window.location.href = url, server.PREFIX + '/grid.html');
+  await page.evaluate(url => (window.location.href = url), server.PREFIX + '/grid.html');
   await page.waitForURL('**/grid.html');
 });
 
@@ -32,14 +32,13 @@ it('should respect timeout', async ({ page, server }) => {
 
 it('should work with both domcontentloaded and load', async ({ page, server }) => {
   let response = null;
-  server.setRoute('/one-style.css', (req, res) => response = res);
+  server.setRoute('/one-style.css', (_req, res) => (response = res));
   const navigationPromise = page.goto(server.PREFIX + '/one-style.html');
   const domContentLoadedPromise = page.waitForURL('**/one-style.html', { waitUntil: 'domcontentloaded' });
   let bothFired = false;
-  const bothFiredPromise = Promise.all([
-    page.waitForURL('**/one-style.html', { waitUntil: 'load' }),
-    domContentLoadedPromise
-  ]).then(() => bothFired = true);
+  const bothFiredPromise = Promise.all([page.waitForURL('**/one-style.html', { waitUntil: 'load' }), domContentLoadedPromise]).then(
+    () => (bothFired = true)
+  );
 
   await server.waitForRequest('/one-style.css');
   await domContentLoadedPromise;
@@ -50,17 +49,17 @@ it('should work with both domcontentloaded and load', async ({ page, server }) =
 });
 
 it('should work with commit', async ({ page, server }) => {
-  server.setRoute('/script.js', (req, res) => {});
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/script.js', (_req, _res) => {});
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('content-type', 'text/html');
     res.end('<title>Hello</title><script src="script.js"></script>');
   });
-  page.goto(server.EMPTY_PAGE).catch(e => {});
+  page.goto(server.EMPTY_PAGE).catch(_e => {});
   await page.waitForURL('**/empty.html', { waitUntil: 'commit' });
   expect(await page.title()).toBe('Hello');
 });
 
-it('should work with commit and about:blank', async ({ page, server }) => {
+it('should work with commit and about:blank', async ({ page, server: _server }) => {
   await page.waitForURL('about:blank', { waitUntil: 'commit' });
 });
 
@@ -123,7 +122,7 @@ it('should work with DOM history.back()/history.forward()', async ({ page, serve
 it('should work with url match for same document navigations', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let resolved = false;
-  const waitPromise = page.waitForURL(/third\.html/).then(() => resolved = true);
+  const waitPromise = page.waitForURL(/third\.html/).then(() => (resolved = true));
   expect(resolved).toBe(false);
   await page.evaluate(() => {
     history.pushState({}, '', '/first.html');
@@ -143,6 +142,6 @@ it('should work with url match for same document navigations', async ({ page, se
 it('should work on frame', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/one-frame.html');
   const frame = page.frames()[1];
-  await frame.evaluate(url => window.location.href = url, server.PREFIX + '/grid.html');
+  await frame.evaluate(url => (window.location.href = url), server.PREFIX + '/grid.html');
   await frame.waitForURL('**/grid.html');
 });

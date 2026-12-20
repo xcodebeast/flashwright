@@ -17,10 +17,9 @@
 import { test, expect } from './fixtures';
 import fs from 'fs';
 
-
 for (const context of ['isolated', 'persistent']) {
   test(`--init-script option loads and executes script (${context})`, async ({ startClient, server }, testInfo) => {
-    // Create a temporary init script
+    /** Create a temporary init script */
     const initScriptPath = testInfo.outputPath('init-script1.js');
     const initScriptContent1 = `window.testInitScriptExecuted = true;`;
     await fs.promises.writeFile(initScriptPath, initScriptContent1);
@@ -29,12 +28,12 @@ for (const context of ['isolated', 'persistent']) {
     const initScriptContent2 = `console.log('Init script executed successfully');`;
     await fs.promises.writeFile(initScriptPath2, initScriptContent2);
 
-    // Start the client with the init script option
+    /** Start the client with the init script option */
     const { client: client } = await startClient({
-      args: [`--init-script=${initScriptPath}`, `--init-script=${initScriptPath2}`, ...(context === 'isolated' ? ['--isolated'] : [])]
+      args: [`--init-script=${initScriptPath}`, `--init-script=${initScriptPath2}`, ...(context === 'isolated' ? ['--isolated'] : [])],
     });
 
-    // Navigate to a page and verify the init script was executed
+    /** Navigate to a page and verify the init script was executed */
     await client.callTool({
       name: 'browser_navigate',
       arguments: { url: server.HELLO_WORLD },
@@ -42,21 +41,25 @@ for (const context of ['isolated', 'persistent']) {
 
     await client.callTool({
       name: 'browser_evaluate',
-      arguments: { function: '() => console.log("Custom log")' }
+      arguments: { function: '() => console.log("Custom log")' },
     });
 
-    // Check that the init script variables are available
-    expect(await client.callTool({
-      name: 'browser_evaluate',
-      arguments: { function: '() => window.testInitScriptExecuted' }
-    })).toHaveResponse({
+    /** Check that the init script variables are available */
+    expect(
+      await client.callTool({
+        name: 'browser_evaluate',
+        arguments: { function: '() => window.testInitScriptExecuted' },
+      })
+    ).toHaveResponse({
       result: 'true',
     });
 
-    expect(await client.callTool({
-      name: 'browser_console_messages',
-      arguments: {}
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_console_messages',
+        arguments: {},
+      })
+    ).toHaveResponse({
       result: expect.stringMatching(/Init script executed successfully.*Custom log/ms),
     });
   });
@@ -65,8 +68,10 @@ for (const context of ['isolated', 'persistent']) {
 test('--init-script option with non-existent file throws error', async ({ startClient }, testInfo) => {
   const nonExistentPath = testInfo.outputPath('non-existent-script.js');
 
-  // Attempting to start with a non-existent init script should fail
-  await expect(startClient({
-    args: [`--init-script=${nonExistentPath}`]
-  })).rejects.toThrow();
+  /** Attempting to start with a non-existent init script should fail */
+  await expect(
+    startClient({
+      args: [`--init-script=${nonExistentPath}`],
+    })
+  ).rejects.toThrow();
 });

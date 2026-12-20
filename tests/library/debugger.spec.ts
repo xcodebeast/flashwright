@@ -19,7 +19,7 @@ import type * as channels from '../../packages/playwright-core/src/client/channe
 
 type ApiCall = channels.DebuggerApiCallsUpdatedEvent['apiCalls'][number];
 
-it('should pause at next and resume', async ({ context, server }) => {
+it('should pause at next and resume', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<div>click me</div>');
   const dbg = context.debugger;
@@ -30,25 +30,21 @@ it('should pause at next and resume', async ({ context, server }) => {
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
 
   expect(dbg.pausedDetails()).toEqual(
-      expect.objectContaining({
-        title: expect.stringContaining('Click'),
-        location: expect.objectContaining({
-          file: expect.stringContaining('debugger.spec'),
-          line: expect.any(Number),
-          column: expect.any(Number),
-        }),
+    expect.objectContaining({
+      title: expect.stringContaining('Click'),
+      location: expect.objectContaining({
+        file: expect.stringContaining('debugger.spec'),
+        line: expect.any(Number),
+        column: expect.any(Number),
       }),
+    })
   );
 
-  await Promise.all([
-    dbg.resume(),
-    new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)),
-    clickPromise,
-  ]);
+  await Promise.all([dbg.resume(), new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)), clickPromise]);
   expect(dbg.pausedDetails()).toBeNull();
 });
 
-it('should pause at pause call', async ({ context, server }) => {
+it('should pause at pause call', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<div>click me</div>');
   const dbg = context.debugger;
@@ -59,50 +55,54 @@ it('should pause at pause call', async ({ context, server }) => {
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
 
   expect(dbg.pausedDetails()).toEqual(
-      expect.objectContaining({
-        title: expect.stringContaining('Pause'),
-      }),
+    expect.objectContaining({
+      title: expect.stringContaining('Pause'),
+    })
   );
 
   await dbg.resume();
   await pausePromise;
 });
 
-it('should run to location', async ({ context, server }) => {
+it('should run to location', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<div>click me</div>');
   const dbg = context.debugger;
   expect(dbg.pausedDetails()).toBeNull();
 
-  // First, pause on next action.
+  /** First, pause on next action. */
   await dbg.requestPause();
   page.click('div').catch(() => {});
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
 
-  // Now run to a specific location.
-  const line = +(() => { return new Error('').stack.match(/debugger.spec.ts:(\d+)/)[1]; })();
-  // Note: careful with the line offset below.
+  /** Now run to a specific location. */
+  const line = +(() => {
+    return new Error('').stack.match(/debugger.spec.ts:(\d+)/)[1];
+  })();
+  /** Note: careful with the line offset below. */
   await dbg.runTo({ file: 'debugger.spec', line: line + 4 });
-  await page.content(); // should not pause here
-  const clickPromise = page.click('div'); // should pause here
+  /** should not pause here */
+  await page.content();
+  /** should pause here */
+  const clickPromise = page.click('div');
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
 
   expect(dbg.pausedDetails()).toEqual(
-      expect.objectContaining({
-        title: expect.stringContaining('Click'),
-      }),
+    expect.objectContaining({
+      title: expect.stringContaining('Click'),
+    })
   );
 
   await dbg.resume();
   await clickPromise;
 });
 
-it('should stream api calls via _enable', async ({ context, server }) => {
+it('should stream api calls via _enable', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<button>click me</button>');
   const dbg = context.debugger as any;
 
-  // Accumulate deltas by id, appending newLogEntries — mirrors the dashboard bridge.
+  /** Accumulate deltas by id, appending newLogEntries — mirrors the dashboard bridge. */
   const calls = new Map<string, { title: string; status: string; location?: any; actionPoint?: any; logs: string[] }>();
   const statusHistory = new Map<string, string[]>();
   dbg.on('apicallsupdated', (apiCalls: ApiCall[]) => {
@@ -130,22 +130,23 @@ it('should stream api calls via _enable', async ({ context, server }) => {
   expect(call.actionPoint).toEqual(expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
   expect(call.logs.length).toBeGreaterThan(0);
 
-  // The status streamed running -> success (not just a single terminal event).
+  /** The status streamed running -> success (not just a single terminal event). */
   const clickId = [...calls.entries()].find(([, c]) => c.title.includes('Click'))![0];
   const history = statusHistory.get(clickId)!;
   expect(history[0]).toBe('running');
   expect(history[history.length - 1]).toBe('success');
 });
 
-it('should report error status for failed api calls', async ({ context, server }) => {
+it('should report error status for failed api calls', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<div>no button here</div>');
   const dbg = context.debugger as any;
 
   const calls = new Map<string, ApiCall>();
   dbg.on('apicallsupdated', (apiCalls: ApiCall[]) => {
-    for (const call of apiCalls)
+    for (const call of apiCalls) {
       calls.set(call.id, call);
+    }
   });
   await dbg._enable();
 
@@ -156,7 +157,7 @@ it('should report error status for failed api calls', async ({ context, server }
   expect(call.error).toBeTruthy();
 });
 
-it('should not stream internal api calls', async ({ context, server }) => {
+it('should not stream internal api calls', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<button>click me</button>');
   const dbg = context.debugger as any;
@@ -164,9 +165,9 @@ it('should not stream internal api calls', async ({ context, server }) => {
   dbg.on('apicallsupdated', (apiCalls: ApiCall[]) => calls.push(...apiCalls));
   await dbg._enable();
 
-  // A call wrapped as internal (mirrors the dashboard's own traffic) is excluded.
+  /** A call wrapped as internal (mirrors the dashboard's own traffic) is excluded. */
   await (page as any)._wrapApiCall(() => page.click('button'), { internal: true });
-  // A normal call is still streamed.
+  /** A normal call is still streamed. */
   await page.click('button');
 
   await expect.poll(() => calls.some(c => c.title.includes('Click'))).toBe(true);
@@ -174,28 +175,24 @@ it('should not stream internal api calls', async ({ context, server }) => {
   expect(clickIds.size).toBe(1);
 });
 
-it('should not pause at internal api calls', async ({ context, server }) => {
+it('should not pause at internal api calls', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<button>click me</button>');
   const dbg = context.debugger as any;
 
   await dbg.requestPause();
-  // The internal call must not trip the pause, and must not consume the arming.
+  /** The internal call must not trip the pause, and must not consume the arming. */
   await (page as any)._wrapApiCall(() => page.click('button'), { internal: true });
   expect(dbg.pausedDetails()).toBeNull();
 
-  // The next normal call still pauses.
+  /** The next normal call still pauses. */
   const clickPromise = page.click('button');
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
   expect(dbg.pausedDetails()).toBeTruthy();
-  await Promise.all([
-    dbg.resume(),
-    new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)),
-    clickPromise,
-  ]);
+  await Promise.all([dbg.resume(), new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)), clickPromise]);
 });
 
-it('should expose the action point while paused on an input action', async ({ context, server }) => {
+it('should expose the action point while paused on an input action', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<button style="position:absolute; left:40px; top:60px">click me</button>');
   const dbg = context.debugger as any;
@@ -208,8 +205,10 @@ it('should expose the action point while paused on an input action', async ({ co
   });
   await dbg._enable();
 
-  // With api calls enabled, requestPause pauses inside the action (after auto-waiting),
-  // so the action point is known — unlike the default "pause before waiting" behavior.
+  /**
+   * With api calls enabled, requestPause pauses inside the action (after auto-waiting),
+   * so the action point is known — unlike the default "pause before waiting" behavior.
+   */
   await dbg.requestPause();
   const clickPromise = page.click('button');
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
@@ -219,24 +218,20 @@ it('should expose the action point while paused on an input action', async ({ co
   expect(clickCall.status).toBe('running');
   expect(clickCall.actionPoint).toEqual(expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
 
-  await Promise.all([
-    dbg.resume(),
-    new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)),
-    clickPromise,
-  ]);
+  await Promise.all([dbg.resume(), new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)), clickPromise]);
 });
 
-it('should replay ongoing calls when enabled late', async ({ context, server }) => {
+it('should replay ongoing calls when enabled late', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<button>click me</button>');
   const dbg = context.debugger as any;
 
-  // Start a call and pause on it, so it is definitely in-flight — but do NOT enable yet.
+  /** Start a call and pause on it, so it is definitely in-flight — but do NOT enable yet. */
   await dbg.requestPause();
   const clickPromise = page.click('button');
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
 
-  // Enabling now must replay the already-ongoing call right away.
+  /** Enabling now must replay the already-ongoing call right away. */
   const calls: ApiCall[] = [];
   dbg.on('apicallsupdated', (apiCalls: ApiCall[]) => calls.push(...apiCalls));
   await dbg._enable();
@@ -245,14 +240,10 @@ it('should replay ongoing calls when enabled late', async ({ context, server }) 
   const clickCall = calls.find(c => c.title.includes('Click'))!;
   expect(clickCall.location).toEqual(expect.objectContaining({ file: expect.stringContaining('debugger.spec') }));
 
-  await Promise.all([
-    dbg.resume(),
-    new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)),
-    clickPromise,
-  ]);
+  await Promise.all([dbg.resume(), new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)), clickPromise]);
 });
 
-it('should keep pause working when api calls are enabled', async ({ context, server }) => {
+it('should keep pause working when api calls are enabled', async ({ context, server: _server }) => {
   const page = await context.newPage();
   await page.setContent('<div>click me</div>');
   const dbg = context.debugger as any;
@@ -263,10 +254,6 @@ it('should keep pause working when api calls are enabled', async ({ context, ser
   await new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve));
   expect(dbg.pausedDetails()).toEqual(expect.objectContaining({ title: expect.stringContaining('Click') }));
 
-  await Promise.all([
-    dbg.resume(),
-    new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)),
-    clickPromise,
-  ]);
+  await Promise.all([dbg.resume(), new Promise<void>(resolve => dbg.once('pausedstatechanged', resolve)), clickPromise]);
   expect(dbg.pausedDetails()).toBeNull();
 });

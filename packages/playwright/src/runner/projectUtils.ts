@@ -25,7 +25,6 @@ import { createFileMatcher } from '../util';
 
 import type { config as commonConfig, FullConfigInternal } from '../common';
 
-
 const readFileAsync = promisify(fs.readFile);
 const readDirAsync = promisify(fs.readdir);
 
@@ -33,9 +32,14 @@ function wildcardPatternToRegExp(pattern: string): RegExp {
   return new RegExp('^' + pattern.split('*').map(escapeRegExp).join('.*') + '$', 'ig');
 }
 
-export function filterProjects(projects: commonConfig.FullProjectInternal[], projectNames?: string[], includeNonDefault?: boolean): commonConfig.FullProjectInternal[] {
-  if (!projectNames)
+export function filterProjects(
+  projects: commonConfig.FullProjectInternal[],
+  projectNames?: string[],
+  includeNonDefault?: boolean
+): commonConfig.FullProjectInternal[] {
+  if (!projectNames) {
     return projects.filter(project => includeNonDefault || project.default);
+  }
 
   const projectNamesToFind = new Set<string>();
   const unmatchedProjectNames = new Map<string, string>();
@@ -58,14 +62,17 @@ export function filterProjects(projects: commonConfig.FullProjectInternal[], pro
     }
     for (const regex of patterns) {
       regex.lastIndex = 0;
-      if (regex.test(lowerCaseName))
+      if (regex.test(lowerCaseName)) {
         return true;
+      }
     }
     return false;
   });
 
   if (unmatchedProjectNames.size) {
-    const unknownProjectNames = Array.from(unmatchedProjectNames.values()).map(n => `"${n}"`).join(', ');
+    const unknownProjectNames = Array.from(unmatchedProjectNames.values())
+      .map(n => `"${n}"`)
+      .join(', ');
     throw new Error(`Project(s) ${unknownProjectNames} not found. Available projects: ${projects.map(p => `"${p.project.name}"`).join(', ')}`);
   }
 
@@ -74,11 +81,12 @@ export function filterProjects(projects: commonConfig.FullProjectInternal[], pro
     throw new Error(`No projects matched. Available projects: ${allProjects}`);
   }
 
-
   return result;
 }
 
-export function buildTeardownToSetupsMap(projects: commonConfig.FullProjectInternal[]): Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]> {
+export function buildTeardownToSetupsMap(
+  projects: commonConfig.FullProjectInternal[]
+): Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]> {
   const result = new Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]>();
   for (const project of projects) {
     if (project.teardown) {
@@ -90,7 +98,10 @@ export function buildTeardownToSetupsMap(projects: commonConfig.FullProjectInter
   return result;
 }
 
-export function buildProjectsClosure(projects: commonConfig.FullProjectInternal[], hasTests?: (project: commonConfig.FullProjectInternal) => boolean): Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'> {
+export function buildProjectsClosure(
+  projects: commonConfig.FullProjectInternal[],
+  hasTests?: (project: commonConfig.FullProjectInternal) => boolean
+): Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'> {
   const result = new Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'>();
   const visit = (depth: number, project: commonConfig.FullProjectInternal) => {
     if (depth > 100) {
@@ -99,19 +110,24 @@ export function buildProjectsClosure(projects: commonConfig.FullProjectInternal[
       throw error;
     }
 
-    if (depth === 0 && hasTests && !hasTests(project))
+    if (depth === 0 && hasTests && !hasTests(project)) {
       return;
+    }
 
-    if (result.get(project) !== 'dependency')
+    if (result.get(project) !== 'dependency') {
       result.set(project, depth ? 'dependency' : 'top-level');
+    }
 
-    for (const dep of project.deps)
+    for (const dep of project.deps) {
       visit(depth + 1, dep);
-    if (project.teardown)
+    }
+    if (project.teardown) {
       visit(depth + 1, project.teardown);
+    }
   };
-  for (const p of projects)
+  for (const p of projects) {
     visit(0, p);
+  }
   return result;
 }
 
@@ -120,11 +136,15 @@ export function findTopLevelProjects(config: FullConfigInternal): commonConfig.F
   return [...closure].filter(entry => entry[1] === 'top-level').map(entry => entry[0]);
 }
 
-export function buildDependentProjects(forProjects: commonConfig.FullProjectInternal[], projects: commonConfig.FullProjectInternal[]): Set<commonConfig.FullProjectInternal> {
-  const reverseDeps = new Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]>(projects.map(p => ([p, []])));
+export function buildDependentProjects(
+  forProjects: commonConfig.FullProjectInternal[],
+  projects: commonConfig.FullProjectInternal[]
+): Set<commonConfig.FullProjectInternal> {
+  const reverseDeps = new Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]>(projects.map(p => [p, []]));
   for (const project of projects) {
-    for (const dep of project.deps)
+    for (const dep of project.deps) {
       reverseDeps.get(dep)!.push(project);
+    }
   }
   const result = new Set<commonConfig.FullProjectInternal>();
   const visit = (depth: number, project: commonConfig.FullProjectInternal) => {
@@ -134,13 +154,16 @@ export function buildDependentProjects(forProjects: commonConfig.FullProjectInte
       throw error;
     }
     result.add(project);
-    for (const reverseDep of reverseDeps.get(project)!)
+    for (const reverseDep of reverseDeps.get(project)!) {
       visit(depth + 1, reverseDep);
-    if (project.teardown)
+    }
+    if (project.teardown) {
       visit(depth + 1, project.teardown);
+    }
   };
-  for (const forProject of forProjects)
+  for (const forProject of forProjects) {
     visit(0, forProject);
+  }
   return result;
 }
 
@@ -151,11 +174,13 @@ export async function collectFilesForProject(project: commonConfig.FullProjectIn
   const testMatch = createFileMatcher(project.project.testMatch);
   const testIgnore = createFileMatcher(project.project.testIgnore);
   const testFiles = allFiles.filter(file => {
-    if (!testFileExtension(file))
+    if (!testFileExtension(file)) {
       return false;
+    }
     const isTest = !testIgnore(file) && testMatch(file);
-    if (!isTest)
+    if (!isTest) {
       return false;
+    }
     return true;
   });
   return testFiles;
@@ -172,15 +197,17 @@ async function cachedCollectFiles(testDir: string, respectGitIgnore: boolean, fs
 }
 
 async function collectFiles(testDir: string, respectGitIgnore: boolean): Promise<string[]> {
-  if (!fs.existsSync(testDir))
+  if (!fs.existsSync(testDir)) {
     return [];
-  if (!fs.statSync(testDir).isDirectory())
+  }
+  if (!fs.statSync(testDir).isDirectory()) {
     return [];
+  }
 
   type Rule = {
     dir: string;
     negate: boolean;
-    match: (s: string, partial?: boolean) => boolean
+    match: (s: string, partial?: boolean) => boolean;
   };
   type IgnoreStatus = 'ignored' | 'included' | 'ignored-but-recurse';
 
@@ -188,17 +215,18 @@ async function collectFiles(testDir: string, respectGitIgnore: boolean): Promise
     let status = parentStatus;
     for (const rule of rules) {
       const ruleIncludes = rule.negate;
-      if ((status === 'included') === ruleIncludes)
+      if ((status === 'included') === ruleIncludes) {
         continue;
+      }
       const relative = path.relative(rule.dir, entryPath);
       if (rule.match('/' + relative) || rule.match(relative)) {
-        // Matches "/dir/file" or "dir/file"
+        /** Matches "/dir/file" or "dir/file" */
         status = ruleIncludes ? 'included' : 'ignored';
       } else if (isDirectory && (rule.match('/' + relative + '/') || rule.match(relative + '/'))) {
-        // Matches "/dir/subdir/" or "dir/subdir/" for directories.
+        /** Matches "/dir/subdir/" or "dir/subdir/" for directories. */
         status = ruleIncludes ? 'included' : 'ignored';
       } else if (isDirectory && ruleIncludes && (rule.match('/' + relative, true) || rule.match(relative, true))) {
-        // Matches "/dir/donotskip/" when "/dir" is excluded, but "!/dir/donotskip/file" is included.
+        /** Matches "/dir/donotskip/" when "/dir" is excluded, but "!/dir/donotskip/file" is included. */
         status = 'ignored-but-recurse';
       }
     }
@@ -215,34 +243,43 @@ async function collectFiles(testDir: string, respectGitIgnore: boolean): Promise
       const gitignore = entries.find(e => e.isFile() && e.name === '.gitignore');
       if (gitignore) {
         const content = await readFileAsync(path.join(dir, gitignore.name), 'utf8');
-        const newRules: Rule[] = content.split(/\r?\n/).map(s => {
-          s = s.trim();
-          if (!s)
-            return;
-          // Use flipNegate, because we handle negation ourselves.
-          const rule = new minimatch.Minimatch(s, { matchBase: true, dot: true, flipNegate: true }) as any;
-          if (rule.comment)
-            return;
-          rule.dir = dir;
-          return rule;
-        }).filter(rule => !!rule);
+        const newRules: Rule[] = content
+          .split(/\r?\n/)
+          .map(s => {
+            s = s.trim();
+            if (!s) {
+              return;
+            }
+            /** Use flipNegate, because we handle negation ourselves. */
+            const rule = new minimatch.Minimatch(s, { matchBase: true, dot: true, flipNegate: true }) as any;
+            if (rule.comment) {
+              return;
+            }
+            rule.dir = dir;
+            return rule;
+          })
+          .filter(rule => !!rule);
         rules = [...rules, ...newRules];
       }
     }
 
     for (const entry of entries) {
-      if (entry.name === '.' || entry.name === '..')
+      if (entry.name === '.' || entry.name === '..') {
         continue;
-      if (entry.isFile() && entry.name === '.gitignore')
+      }
+      if (entry.isFile() && entry.name === '.gitignore') {
         continue;
-      if (entry.isDirectory() && entry.name === 'node_modules')
+      }
+      if (entry.isDirectory() && entry.name === 'node_modules') {
         continue;
+      }
       const entryPath = path.join(dir, entry.name);
       const entryStatus = checkIgnores(entryPath, rules, entry.isDirectory(), status);
-      if (entry.isDirectory() && entryStatus !== 'ignored')
+      if (entry.isDirectory() && entryStatus !== 'ignored') {
         await visit(entryPath, rules, entryStatus);
-      else if (entry.isFile() && entryStatus === 'included')
+      } else if (entry.isFile() && entryStatus === 'included') {
         files.push(entryPath);
+      }
     }
   };
   await visit(testDir, [], 'included');

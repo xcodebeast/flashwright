@@ -29,7 +29,7 @@ it('should throw on waitFor', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let error;
   // @ts-expect-error waitFor is undocumented
-  await page.waitForSelector('*', { waitFor: 'attached' }).catch(e => error = e);
+  await page.waitForSelector('*', { waitFor: 'attached' }).catch(e => (error = e));
   expect(error!.message).toContain('options.waitFor is not supported, did you mean options.state?');
 });
 
@@ -37,7 +37,7 @@ it('should tolerate waitFor=visible', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let error = false;
   // @ts-expect-error waitFor is undocumented
-  await page.waitForSelector('*', { waitFor: 'visible' }).catch(() => error = true);
+  await page.waitForSelector('*', { waitFor: 'visible' }).catch(() => (error = true));
   expect(error).toBe(false);
 });
 
@@ -60,7 +60,7 @@ it('elementHandle.waitForSelector should wait', async ({ page }) => {
   await page.setContent(`<div></div>`);
   const div = (await page.$('div'))!;
   const promise = div.waitForSelector('span', { state: 'attached' });
-  await div.evaluate(div => div.innerHTML = '<span>target</span>');
+  await div.evaluate(div => (div.innerHTML = '<span>target</span>'));
   const span = await promise;
   expect(await span.evaluate(e => e.textContent)).toBe('target');
 });
@@ -76,9 +76,10 @@ it('elementHandle.waitForSelector should throw on navigation', async ({ page, se
   await page.setContent(`<div></div>`);
   const div = (await page.$('div'))!;
   const promise = div.waitForSelector('span').catch(e => e);
-  // Give it some time before navigating.
-  for (let i = 0; i < 10; i++)
+  /** Give it some time before navigating. */
+  for (let i = 0; i < 10; i++) {
     await page.evaluate(() => 1);
+  }
   await page.goto(server.EMPTY_PAGE);
   const error = await promise;
   expect(error.message).toContain(`waiting for locator('span') to be visible`);
@@ -86,10 +87,7 @@ it('elementHandle.waitForSelector should throw on navigation', async ({ page, se
 
 it('should work with removed MutationObserver', async ({ page }) => {
   await page.evaluate(() => delete (window as any).MutationObserver);
-  const [handle] = await Promise.all([
-    page.waitForSelector('.zombo'),
-    page.setContent(`<div class='zombo'>anything</div>`),
-  ]);
+  const [handle] = await Promise.all([page.waitForSelector('.zombo'), page.setContent(`<div class='zombo'>anything</div>`)]);
   expect(await page.evaluate(x => x.textContent, handle)).toBe('anything');
 });
 
@@ -134,7 +132,9 @@ it('should report logs while waiting for visible', async ({ page, server }) => {
   const error = await watchdog.catch(e => e);
   expect(error.message).toContain(`frame.waitForSelector: Timeout 5000ms exceeded.`);
   expect(error.message).toContain(`waiting for locator(\'div\') to be visible`);
-  expect(error.message).toContain(`locator resolved to hidden <div id="mydiv" class="foo bar" foo=\"123456789012345678901234567890123456789012345678901234567890\">abcdefghijklmnopqrstuvwyxzabcdefghijklmnopqrstuvw…</div>`);
+  expect(error.message).toContain(
+    `locator resolved to hidden <div id="mydiv" class="foo bar" foo=\"123456789012345678901234567890123456789012345678901234567890\">abcdefghijklmnopqrstuvwyxzabcdefghijklmnopqrstuvw…</div>`
+  );
   expect(error.message).toContain(`locator resolved to hidden <div class="another"></div>`);
 });
 
@@ -174,9 +174,11 @@ it('should report logs when the selector resolves to multiple elements', async (
     <button style="display: none; position: absolute; top: 0px; left: 0px; width: 100%;">Reset</button>
     <button>Reset</button>
   `);
-  const error = await page.click('text=Reset', {
-    timeout: 1000
-  }).catch(e => e);
+  const error = await page
+    .click('text=Reset', {
+      timeout: 1000,
+    })
+    .catch(e => e);
   expect(error.toString()).toContain('locator resolved to 2 elements. Proceeding with the first one: <button>Reset</button>');
 });
 
@@ -202,7 +204,7 @@ it('should work when node is added through innerHTML', async ({ page, server }) 
   await page.goto(server.EMPTY_PAGE);
   const watchdog = page.waitForSelector('h3 div', { state: 'attached' });
   await page.evaluate(addElement, 'span');
-  await page.evaluate(() => document.querySelector('span')!.innerHTML = '<h3><div></div></h3>');
+  await page.evaluate(() => (document.querySelector('span')!.innerHTML = '<h3><div></div></h3>'));
   await watchdog;
 });
 
@@ -233,7 +235,7 @@ it('should throw when frame is detached', async ({ page, server }) => {
   await attachFrame(page, 'frame1', server.EMPTY_PAGE);
   const frame = page.frames()[1];
   let waitError = null;
-  const waitPromise = frame.waitForSelector('.box').catch(e => waitError = e);
+  const waitPromise = frame.waitForSelector('.box').catch(e => (waitError = e));
   await detachFrame(page, 'frame1');
   await waitPromise;
   expect(waitError).toBeTruthy();

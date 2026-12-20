@@ -49,8 +49,9 @@ export async function parseAgentSpec(filePath: string): Promise<AgentSpec> {
 function extractYamlAndContent(markdown: string): { header: AgentSpecHeader; content: string } {
   const lines = markdown.split('\n');
 
-  if (lines[0] !== '---')
+  if (lines[0] !== '---') {
     throw new Error('Markdown file must start with YAML front matter (---)');
+  }
 
   let yamlEndIndex = -1;
   for (let i = 1; i < lines.length; i++) {
@@ -60,8 +61,9 @@ function extractYamlAndContent(markdown: string): { header: AgentSpecHeader; con
     }
   }
 
-  if (yamlEndIndex === -1)
+  if (yamlEndIndex === -1) {
     throw new Error('YAML front matter must be closed with ---');
+  }
 
   const yamlLines = lines.slice(1, yamlEndIndex);
   const yamlRaw = yamlLines.join('\n');
@@ -75,11 +77,13 @@ function extractYamlAndContent(markdown: string): { header: AgentSpecHeader; con
     throw new Error(`Failed to parse YAML header: ${error.message}`);
   }
 
-  if (!header.name)
+  if (!header.name) {
     throw new Error('YAML header must contain a "name" field');
+  }
 
-  if (!header.description)
+  if (!header.description) {
     throw new Error('YAML header must contain a "description" field');
+  }
 
   return { header, content };
 }
@@ -89,9 +93,12 @@ function extractInstructionsAndExamples(content: string): { instructions: string
 
   const instructions = content.split('<example>')[0].trim();
   const exampleRegex = /<example>([\s\S]*?)<\/example>/g;
-  let match: RegExpExecArray | null;
 
-  while ((match = exampleRegex.exec(content)) !== null) {
+  while (true) {
+    const match = exampleRegex.exec(content);
+    if (!match) {
+      break;
+    }
     const example = match[1].trim();
     examples.push(example.replace(/[\n]/g, ' ').replace(/ +/g, ' '));
   }

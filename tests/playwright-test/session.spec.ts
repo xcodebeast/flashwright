@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-// Flashwright: the warm session, a background process that keeps a runner process ready for the
-// next run and hands the browser of one run's workers to the next run's (see session.ts). Each run
-// must behave exactly like a run without the session. It is on by default outside CI; the test
-// fixtures turn it off, and these tests turn it on.
+/**
+ * Flashwright: the warm session, a background process that keeps a runner process ready for the
+ * next run and hands the browser of one run's workers to the next run's (see session.ts). Each run
+ * must behave exactly like a run without the session. It is on by default outside CI; the test
+ * fixtures turn it off, and these tests turn it on.
+ */
 
 import fs from 'fs';
 import http from 'http';
@@ -28,14 +30,16 @@ import { test, expect, parseTestRunnerOutput } from './playwright-test-fixtures'
 
 import type { AddressInfo } from 'net';
 
-// A session lives in the system temp directory and outlasts the test; give every test its own,
-// with a short path (sockets have a length limit), and let the session exit soon after.
+/**
+ * A session lives in the system temp directory and outlasts the test; give every test its own,
+ * with a short path (sockets have a length limit), and let the session exit soon after.
+ */
 let tmpDir: string;
 test.beforeEach(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-session-'));
 });
 test.afterEach(async () => {
-  // The session removes its socket when it exits.
+  /** The session removes its socket when it exits. */
   await expect.poll(hasSession, { timeout: 20000 }).toBe(false);
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -49,7 +53,7 @@ const hasSession = () => {
 };
 
 async function startServer() {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer((_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<title>app</title>`);
   });
@@ -57,8 +61,10 @@ async function startServer() {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
 }
 
-// Prints the browser's process id, checks that nothing is left from an earlier run, and leaves
-// something behind for the next one.
+/**
+ * Prints the browser's process id, checks that nothing is left from an earlier run, and leaves
+ * something behind for the next one.
+ */
 const files = (baseURL: string, name: string) => ({
   'playwright.config.js': `module.exports = { workers: 1, use: { baseURL: '${baseURL}' } };`,
   'a.spec.ts': `
@@ -90,24 +96,25 @@ test('the next run takes over the browser, reset', async ({ runInlineTest }) => 
       browsers.push(...result.outputLines.filter(line => line.startsWith('browser ')));
     }
     expect(browsers).toHaveLength(3);
-    // The first run started the session, which took its browser; the others ran in it.
+    /** The first run started the session, which took its browser; the others ran in it. */
     expect(new Set(browsers).size).toBe(1);
   } finally {
     server.close();
   }
 });
 
-// Flashwright: the same worker index in another run must start with a cold HTTP cache.
+/** Flashwright: the same worker index in another run must start with a cold HTTP cache. */
 test('should clear the HTTP cache before handing the browser to another run', async ({ runInlineTest, server }) => {
   let requests = 0;
-  server.setRoute('/asset.js', (req, res) => {
+  server.setRoute('/asset.js', (_req, res) => {
     res.writeHead(200, { 'Cache-Control': 'max-age=3600', 'Content-Type': 'application/javascript' });
     res.end('document.title = "' + ++requests + '"');
   });
   const browsers: string[] = [];
   for (const run of [1, 2]) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test.use({ reuseHttpCache: true });
         for (const name of ['first', 'second']) {
@@ -121,7 +128,10 @@ test('should clear the HTTP cache before handing the browser to another run', as
           });
         }
       `,
-    }, { workers: 1 }, env());
+      },
+      { workers: 1 },
+      env()
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(2);
     browsers.push(...result.outputLines.filter(line => line.startsWith('browser ')));
@@ -137,17 +147,21 @@ test('the next run takes over a browser that the workers of a process share', as
     const browsers: string[] = [];
     for (const name of ['first', 'second', 'third']) {
       const run = files(server.url, name);
-      const result = await runInlineTest({
-        'playwright.config.js': `module.exports = { workers: 2, workersPerProcess: 2, use: { baseURL: '${server.url}' } };`,
-        'a.spec.ts': run['a.spec.ts'],
-        'b.spec.ts': run['a.spec.ts'],
-      }, {}, env());
+      const result = await runInlineTest(
+        {
+          'playwright.config.js': `module.exports = { workers: 2, workersPerProcess: 2, use: { baseURL: '${server.url}' } };`,
+          'a.spec.ts': run['a.spec.ts'],
+          'b.spec.ts': run['a.spec.ts'],
+        },
+        {},
+        env()
+      );
       expect(result.exitCode).toBe(0);
       expect(result.passed).toBe(2);
       browsers.push(...result.outputLines.filter(line => line.startsWith('browser ')));
     }
     expect(browsers).toHaveLength(6);
-    // One browser, with a recycled context for each worker, reset between runs.
+    /** One browser, with a recycled context for each worker, reset between runs. */
     expect(new Set(browsers).size).toBe(1);
   } finally {
     server.close();
@@ -178,10 +192,11 @@ test('reports failures and output like a run without the session', async ({ runI
 
 test('reports an interrupted test like a run without the session', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
-  // The first run hands its browser over before it reports the test, the second runs in the session.
+  /** The first run hands its browser over before it reports the test, the second runs in the session. */
   for (let i = 0; i < 2; i++) {
-    const testProcess = await interactWithTestRunner({
-      'a.test.ts': `
+    const testProcess = await interactWithTestRunner(
+      {
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('interrupted', async ({ page }) => {
           await page.setContent('<div>Click me</div>');
@@ -191,7 +206,10 @@ test('reports an interrupted test like a run without the session', async ({ inte
           await promise;
         });
       `,
-    }, { workers: 1 }, env());
+      },
+      { workers: 1 },
+      env()
+    );
     await testProcess.waitForOutput('%%SEND-SIGINT%%');
     process.kill(-testProcess.process.pid!, 'SIGINT');
     const { exitCode } = await testProcess.exited;
@@ -203,11 +221,14 @@ test('reports an interrupted test like a run without the session', async ({ inte
 });
 
 test('reports what a worker fixture does in its teardown like a run without the session', async ({ runInlineTest }) => {
-  // A run in the session ends without waiting for its workers when nothing they have left to do
-  // can change its outcome; a worker fixture of the project's own can.
+  /**
+   * A run in the session ends without waiting for its workers when nothing they have left to do
+   * can change its outcome; a worker fixture of the project's own can.
+   */
   for (let i = 0; i < 2; i++) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test as base, expect } from '@playwright/test';
         const test = base.extend<{}, { workerFixture: void }>({
           workerFixture: [async ({}, use) => {
@@ -219,7 +240,10 @@ test('reports what a worker fixture does in its teardown like a run without the 
         });
         test('passes', async ({ page, workerFixture }) => {});
       `,
-    }, { workers: 1 }, env());
+      },
+      { workers: 1 },
+      env()
+    );
     expect(result.exitCode).toBe(1);
     expect(result.passed).toBe(1);
     expect(result.outputLines).toEqual(['teardown']);
@@ -229,15 +253,19 @@ test('reports what a worker fixture does in its teardown like a run without the 
 
 test('force-kills a worker that replaced process.exit like a run without the session', async ({ runInlineTest }) => {
   for (let i = 0; i < 2; i++) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('passes', async ({ page }) => {
           process.exit = (() => {}) as any;
           setInterval(() => {}, 1000);
         });
       `,
-    }, { workers: 1 }, { ...env(), PWTEST_CHILD_PROCESS_TIMEOUT: '2000' });
+      },
+      { workers: 1 },
+      { ...env(), PWTEST_CHILD_PROCESS_TIMEOUT: '2000' }
+    );
     expect(result.exitCode).toBe(1);
     expect(result.passed).toBe(1);
     expect(result.output).toContain('process did not exit within 2000ms after stop, force-killed it');
@@ -246,15 +274,19 @@ test('force-kills a worker that replaced process.exit like a run without the ses
 
 test('picks up changed tests and configs', async ({ runInlineTest }) => {
   for (const value of ['one', 'two']) {
-    const result = await runInlineTest({
-      'playwright.config.js': `module.exports = { workers: 1, metadata: { value: '${value}' } };`,
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'playwright.config.js': `module.exports = { workers: 1, metadata: { value: '${value}' } };`,
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           console.log('%%' + test.info().config.metadata.value + ' ${value}');
         });
       `,
-    }, {}, env());
+      },
+      {},
+      env()
+    );
     expect(result.exitCode).toBe(0);
     expect(result.outputLines).toEqual([`${value} ${value}`]);
   }
@@ -262,15 +294,19 @@ test('picks up changed tests and configs', async ({ runInlineTest }) => {
 
 test('a run with a different environment runs on its own', async ({ runInlineTest }) => {
   for (const value of ['one', 'two', 'two']) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent('<div>hi</div>');
           console.log('%%' + process.env.MY_VALUE);
         });
       `,
-    }, { workers: 1 }, { ...env(), MY_VALUE: value });
+      },
+      { workers: 1 },
+      { ...env(), MY_VALUE: value }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.outputLines).toEqual([value]);
   }
@@ -285,12 +321,16 @@ test('is on by default, except in CI, under a debugger or when turned off', asyn
     { env: { NODE_OPTIONS: '--inspect=0' }, session: false },
   ];
   for (const { env: caseEnv, session } of cases) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test } from '@playwright/test';
         test('test', async () => {});
       `,
-    }, { workers: 1 }, { TMPDIR: tmpDir, FLASHWRIGHT_SESSION: undefined, FLASHWRIGHT_SESSION_TIMEOUT: '1', ...caseEnv });
+      },
+      { workers: 1 },
+      { TMPDIR: tmpDir, FLASHWRIGHT_SESSION: undefined, FLASHWRIGHT_SESSION_TIMEOUT: '1', ...caseEnv }
+    );
     expect(result.exitCode).toBe(0);
     expect(hasSession(), JSON.stringify(caseEnv)).toBe(session);
     await expect.poll(hasSession, { timeout: 20000 }).toBe(false);
@@ -300,8 +340,9 @@ test('is on by default, except in CI, under a debugger or when turned off', asyn
 test('a first run that outlasts the idle timeout keeps its session', async ({ runInlineTest }) => {
   const browsers: string[] = [];
   for (const wait of [4000, 0]) {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test } from '@playwright/test';
         test('test', async ({ browser, page }) => {
           const cdp = await browser.newBrowserCDPSession();
@@ -310,7 +351,10 @@ test('a first run that outlasts the idle timeout keeps its session', async ({ ru
           await new Promise(f => setTimeout(f, ${wait}));
         });
       `,
-    }, { workers: 1 }, { ...env(), FLASHWRIGHT_SESSION_TIMEOUT: '2' });
+      },
+      { workers: 1 },
+      { ...env(), FLASHWRIGHT_SESSION_TIMEOUT: '2' }
+    );
     expect(result.exitCode).toBe(0);
     browsers.push(...result.outputLines);
   }

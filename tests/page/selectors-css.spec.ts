@@ -18,7 +18,7 @@
 import type { ElementHandle } from '@playwright/test';
 import { test as it, expect } from './pageTest';
 
-it('should work with large DOM @smoke', async ({ page, server }) => {
+it('should work with large DOM @smoke', async ({ page, server: _server }) => {
   await page.evaluate(() => {
     let id = 0;
     const next = (tag: string) => {
@@ -58,17 +58,21 @@ it('should work with large DOM @smoke', async ({ page, server }) => {
   for (const selector of selectors) {
     const counts1 = [];
     const time1 = Date.now();
-    for (let i = 0; i < (measure ? 10 : 1); i++)
+    for (let i = 0; i < (measure ? 10 : 1); i++) {
       counts1.push(await page.$$eval(selector, els => els.length));
-    if (measure)
+    }
+    if (measure) {
       console.log('pw: ' + (Date.now() - time1));
+    }
 
     const time2 = Date.now();
     const counts2 = [];
-    for (let i = 0; i < (measure ? 10 : 1); i++)
+    for (let i = 0; i < (measure ? 10 : 1); i++) {
       counts2.push(await page.evaluate(selector => document.querySelectorAll(selector).length, selector));
-    if (measure)
+    }
+    if (measure) {
       console.log('qs: ' + (Date.now() - time2));
+    }
 
     expect(counts1).toEqual(counts2);
   }
@@ -94,7 +98,7 @@ it('should work for open shadow roots', async ({ page, server }) => {
   const root2 = (await page.$(`css=div div`))!;
   expect(await root2.$eval(`css=#target`, e => e.textContent)).toBe('Hello from root2');
   expect(await root2.$(`css:light=#target`)).toBe(null);
-  const root2Shadow = (await root2.evaluateHandle(r => r.shadowRoot) as ElementHandle<ShadowRoot>)!;
+  const root2Shadow = ((await root2.evaluateHandle(r => r.shadowRoot)) as ElementHandle<ShadowRoot>)!;
   expect(await root2Shadow.$eval(`css:light=#target`, e => e.textContent)).toBe('Hello from root2');
   const root3 = (await page.$$(`css=div div`))[1];
   expect(await root3.$eval(`text=root3`, e => e.textContent)).toBe('Hello from root3');
@@ -102,7 +106,7 @@ it('should work for open shadow roots', async ({ page, server }) => {
   expect(await root3.$(`css:light=[attr*="value"]`)).toBe(null);
 });
 
-it('should work with > combinator and spaces', async ({ page, server }) => {
+it('should work with > combinator and spaces', async ({ page, server: _server }) => {
   await page.setContent(`<div foo="bar" bar="baz"><span></span></div>`);
   expect(await page.$eval(`div[foo="bar"] > span`, e => e.outerHTML)).toBe(`<span></span>`);
   expect(await page.$eval(`div[foo="bar"]> span`, e => e.outerHTML)).toBe(`<span></span>`);
@@ -179,7 +183,7 @@ it('should work with comma inside text', async ({ page }) => {
 
 it('should work with attribute selectors', async ({ page }) => {
   await page.setContent(`<div attr="hello world" attr2="hello-''>>foo=bar[]" attr3="] span"><span></span></div>`);
-  await page.evaluate(() => (window as any)['div'] = document.querySelector('div'));
+  await page.evaluate(() => ((window as any)['div'] = document.querySelector('div')));
   const selectors = [
     `[attr="hello world"]`,
     `[attr = "hello world"]`,
@@ -194,20 +198,21 @@ it('should work with attribute selectors', async ({ page }) => {
     `[attr2 = "hello-''>>foo=bar[]"]`,
     `[attr2 $="foo=bar[]"]`,
   ];
-  for (const selector of selectors)
+  for (const selector of selectors) {
     expect(await page.$eval(selector, e => e === (window as any)['div'])).toBe(true);
+  }
   expect(await page.$eval(`[attr*=hello] span`, e => e.parentNode === (window as any)['div'])).toBe(true);
   expect(await page.$eval(`[attr*=hello] >> span`, e => e.parentNode === (window as any)['div'])).toBe(true);
   expect(await page.$eval(`[attr3="] span"] >> span`, e => e.parentNode === (window as any)['div'])).toBe(true);
 });
 
-it('should not match root after >>', async ({ page, server }) => {
+it('should not match root after >>', async ({ page, server: _server }) => {
   await page.setContent('<section><div>test</div></section>');
   const element = await page.$('css=section >> css=section');
   expect(element).toBe(null);
 });
 
-it('should work with numerical id', async ({ page, server }) => {
+it('should work with numerical id', async ({ page, server: _server }) => {
   await page.setContent('<section id="123"></section>');
   const element = await page.$('#\\31\\32\\33');
   expect(element).toBeTruthy();
@@ -223,7 +228,7 @@ it('should work with wrong-case id', async ({ page }) => {
 
 it('should work with *', async ({ page }) => {
   await page.setContent('<div id=div1></div><div id=div2><span><span></span></span></div>');
-  // Includes html, head and body.
+  /** Includes html, head and body. */
   expect(await page.$$eval('*', els => els.length)).toBe(7);
   expect(await page.$$eval('*#div1', els => els.length)).toBe(1);
   expect(await page.$$eval('*:not(#div1)', els => els.length)).toBe(6);
@@ -238,7 +243,7 @@ it('should work with *', async ({ page }) => {
   expect(await page.$$eval('* > *', els => els.length)).toBe(6);
 
   const body = (await page.$('body')) as ElementHandle<HTMLBodyElement>;
-  // Does not include html, head or body.
+  /** Does not include html, head or body. */
   expect(await body.$$eval('*', els => els.length)).toBe(4);
   expect(await body.$$eval('*#div1', els => els.length)).toBe(1);
   expect(await body.$$eval('*:not(#div1)', els => els.length)).toBe(3);
@@ -248,14 +253,18 @@ it('should work with *', async ({ page }) => {
   expect(await body.$$eval('*:is(*)', els => els.length)).toBe(4);
   expect(await body.$$eval('div > *', els => els.length)).toBe(1);
   expect(await body.$$eval('div *', els => els.length)).toBe(2);
-  // Selectors v2 matches jquery in the sense that matching starts with the element scope,
-  // not the document scope.
+  /**
+   * Selectors v2 matches jquery in the sense that matching starts with the element scope,
+   * not the document scope.
+   */
   expect(await body.$$eval('* > *', els => els.length)).toBe(2);
-  // Adding scope makes querySelectorAll work like jquery.
+  /** Adding scope makes querySelectorAll work like jquery. */
   expect(await body.$$eval(':scope * > *', els => els.length)).toBe(2);
-  // Note that the following two selectors are following jquery logic even
-  // with selectors v1. Just running `body.querySelectorAll` returns 4 and 2 respectively.
-  // That's probably a bug in v1, but oh well.
+  /**
+   * Note that the following two selectors are following jquery logic even
+   * with selectors v1. Just running `body.querySelectorAll` returns 4 and 2 respectively.
+   * That's probably a bug in v1, but oh well.
+   */
   expect(await body.$$eval('* *', els => els.length)).toBe(2);
   expect(await body.$$eval('* *:not(span)', els => els.length)).toBe(0);
 });
@@ -405,13 +414,13 @@ it('should work with :has', async ({ page, server }) => {
 
 it('should work with :scope', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/deep-shadow.html');
-  // 'is' does not change the scope, so it remains 'html'.
+  /** 'is' does not change the scope, so it remains 'html'. */
   expect(await page.$$eval(`css=div:is(:scope#root1)`, els => els.length)).toBe(0);
   expect(await page.$$eval(`css=div:is(:scope #root1)`, els => els.length)).toBe(1);
-  // 'has' does change the scope, so it becomes the 'div' we are querying.
+  /** 'has' does change the scope, so it becomes the 'div' we are querying. */
   expect(await page.$$eval(`css=div:has(:scope > #target)`, els => els.length)).toBe(1);
 
-  const handle = await page.$(`css=span`) as ElementHandle;
+  const handle = (await page.$(`css=span`)) as ElementHandle;
   for (const scope of [page, handle]) {
     expect(await scope.$$eval(`css=:scope`, els => els.length)).toBe(1);
     expect(await scope.$$eval(`css=* :scope`, els => els.length)).toBe(0);
@@ -421,7 +430,7 @@ it('should work with :scope', async ({ page, server }) => {
   }
 
   await page.setContent(`<article><div class=target>hello<span></span></div></article>`);
-  // 'scope' should allow additional native css modifiers
+  /** 'scope' should allow additional native css modifiers */
   expect(await page.$eval(`div >> :scope.target`, e => e.textContent)).toBe('hello');
   expect(await page.$eval(`div >> :scope:nth-child(1)`, e => e.textContent)).toBe('hello');
   expect(await page.$eval(`div >> :scope.target:has(span)`, e => e.textContent)).toBe('hello');
@@ -432,10 +441,12 @@ it('should work with :scope', async ({ page, server }) => {
   expect(await page.$$eval(`#span1 >> #inner,:scope`, els => els.map(e => e.id))).toEqual(['span1', 'inner']);
   expect(await page.$$eval(`#span1 >> span,:scope`, els => els.map(e => e.id))).toEqual(['span1', 'inner']);
   expect(await page.$$eval(`#span1 >> span:not(:scope)`, els => els.map(e => e.id))).toEqual(['inner']);
-  // TODO: the following two do not work. We do not expand the context for the inner :scope,
-  // because we should only expand for one clause of :is() that contains :scope, but not the other.
-  // expect(await page.$$eval(`#span1 >> span:is(:scope)`, els => els.map(e => e.id))).toEqual(['span1']);
-  // expect(await page.$$eval(`#span1 >> span:is(:scope,#inner)`, els => els.map(e => e.id))).toEqual(['span1', 'inner']);
+  /**
+   * TODO: the following two do not work. We do not expand the context for the inner :scope,
+   * because we should only expand for one clause of :is() that contains :scope, but not the other.
+   * expect(await page.$$eval(`#span1 >> span:is(:scope)`, els => els.map(e => e.id))).toEqual(['span1']);
+   * expect(await page.$$eval(`#span1 >> span:is(:scope,#inner)`, els => els.map(e => e.id))).toEqual(['span1', 'inner']);
+   */
 });
 
 it('should work with :scope and class', async ({ page }) => {
@@ -447,7 +458,7 @@ it('should work with :scope and class', async ({ page }) => {
   await expect(selectedApples).toHaveCount(1);
 });
 
-it('should absolutize relative selectors', async ({ page, server }) => {
+it('should absolutize relative selectors', async ({ page, server: _server }) => {
   await page.setContent(`<div><span>Hi</span></div>`);
   expect(await page.$eval('div >> >span', e => e.textContent)).toBe('Hi');
   expect(await page.locator('div').locator('>span').textContent()).toBe('Hi');
@@ -464,13 +475,16 @@ it('css on the handle should be relative', async ({ page }) => {
   `);
   expect(await page.$eval(`.find-me`, e => e.id)).toBe('target1');
 
-  const div = await page.$('div') as ElementHandle;
+  const div = (await page.$('div')) as ElementHandle;
   expect(await div.$eval(`.find-me`, e => e.id)).toBe('target2');
   expect(await page.$eval(`div >> .find-me`, e => e.id)).toBe('target2');
 });
 
-it('should use light DOM structure for child combinator with slotted content', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should use light DOM structure for child combinator with slotted content',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37768' } },
+  async ({ page }) => {
+    await page.setContent(`
     <my-button>
       <template shadowrootmode="open">
         <button><slot></slot></button>
@@ -478,6 +492,7 @@ it('should use light DOM structure for child combinator with slotted content', {
       <div class="content">Foo</div>
     </my-button>
   `);
-  expect(await page.$eval(`my-button > div`, e => e.className)).toBe('content');
-  expect(await page.$eval(`my-button > .content`, e => e.textContent)).toBe('Foo');
-});
+    expect(await page.$eval(`my-button > div`, e => e.className)).toBe('content');
+    expect(await page.$eval(`my-button > .content`, e => e.textContent)).toBe('Foo');
+  }
+);

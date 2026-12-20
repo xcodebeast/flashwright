@@ -30,8 +30,9 @@ export const Screencast: React.FC<{ client: DashboardClientChannel }> = ({ clien
     return () => client.off('frame', listener);
   }, [client]);
 
-  if (!frameSrc)
+  if (!frameSrc) {
     return <div className='screencast-placeholder'>Connecting...</div>;
+  }
 
   return <img className='screencast-frame' alt='screencast' src={frameSrc} />;
 };

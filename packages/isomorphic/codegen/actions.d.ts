@@ -129,7 +129,7 @@ export type Action = ClickAction | HoverAction | CheckAction | ClosesPageAction 
 export type AssertAction = AssertCheckedAction | AssertValueAction | AssertTextAction | AssertVisibleAction | AssertSnapshotAction;
 export type PerformableAction = ClickAction;
 
-// Signals.
+/** Signals. */
 
 export type BaseSignal = {
 };
@@ -154,7 +154,7 @@ export type DialogSignal = BaseSignal & {
   dialogAlias: string,
 };
 
-// An element that appeared since the previous action, asserted before this action runs.
+/** An element that appeared since the previous action, asserted before this action runs. */
 export type ExpectSignal = BaseSignal & {
   name: 'expect',
   selector: string,

@@ -22,21 +22,17 @@ import react from '@vitejs/plugin-react';
 import { bundle } from './bundle';
 import { istanbul } from '../../utils/build/viteIstanbul';
 
-// https://vitejs.dev/config/
+/** https://vitejs.dev/config/ */
 export default defineConfig({
   base: '',
-  plugins: [
-    react(),
-    bundle(),
-    ...(process.env.PWTEST_COVERAGE ? [istanbul()] : []),
-  ],
+  plugins: [react(), bundle(), ...(process.env.PWTEST_COVERAGE ? [istanbul()] : [])],
   define: {
     'process.env': {},
     '__APP_VERSION__': JSON.stringify(process.env.npm_package_version),
   },
   resolve: {
     alias: {
-      // Flashwright: the hard fork in vendor/.
+      /** Flashwright: the hard fork in vendor/. */
       '@zip.js/zip.js/lib/zip-core.js': path.resolve(__dirname, '../../vendor/zip.js/lib/zip-core.js'),
       '@injected': path.resolve(__dirname, '../injected/src'),
       '@isomorphic': path.resolve(__dirname, '../isomorphic'),
@@ -67,7 +63,7 @@ export default defineConfig({
     sw: {
       consumer: 'client',
       build: {
-        // The service worker is a classic script: no import.meta from Vite's preload helper.
+        /** The service worker is a classic script: no import.meta from Vite's preload helper. */
         modulePreload: false,
         outDir: path.resolve(__dirname, '../playwright-core/lib/vite/traceViewer'),
         emptyOutDir: false,

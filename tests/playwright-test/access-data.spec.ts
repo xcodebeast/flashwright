@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should access error in fixture', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'test-error-visible-in-env.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test-error-visible-in-env.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, run, testInfo) => {
@@ -29,8 +30,10 @@ test('should access error in fixture', async ({ runInlineTest }) => {
       test('ensure env handles test error', async ({}) => {
         expect(true).toBe(false);
       });
-    `
-  }, {});
+    `,
+    },
+    {}
+  );
   expect(result.exitCode).toBe(1);
   const start = result.output.indexOf('ERROR[[[') + 8;
   const end = result.output.indexOf(']]]');
@@ -56,13 +59,13 @@ test('should access annotations in fixture', async ({ runInlineTest }) => {
         expect(testInfo.config.rootDir).toBeTruthy();
         expect(testInfo.file).toContain('test-data-visible-in-env');
       });
-    `
+    `,
   });
   expect(exitCode).toBe(0);
   const test = report.suites[0].specs[0].tests[0];
   expect(test.annotations).toEqual([
     { type: 'slow', description: 'just slow', location: { file: expect.any(String), line: 10, column: 14 } },
-    { type: 'myname', description: 'hello' }
+    { type: 'myname', description: 'hello' },
   ]);
   expect(test.results[0].stdout).toEqual([{ text: 'console.log\n' }]);
   expect(test.results[0].stderr).toEqual([{ text: 'console.error\n' }]);
@@ -82,7 +85,7 @@ test('should report projectName in result', async ({ runInlineTest }) => {
       import { test, expect } from '@playwright/test';
       test('some test', async ({}, testInfo) => {
       });
-    `
+    `,
   });
   expect(report.suites[0].specs[0].tests[0].projectName).toBe('foo');
   expect(report.suites[0].specs[0].tests[1].projectName).toBe('');
@@ -101,7 +104,7 @@ test('should access testInfo.attachments in fixture', async ({ runInlineTest }) 
       });
       test('ensure fixture can set data', async ({ foo }) => {
       });
-    `
+    `,
   });
   expect(exitCode).toBe(0);
   const test = report.suites[0].specs[0].tests[0];

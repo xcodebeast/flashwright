@@ -40,7 +40,7 @@ it('should collect istanbul coverage into the trace', async ({ browser }, testIn
   const page = await context.newPage();
   await page.setContent(coverageScript('a.js', 3));
 
-  // Coverage of a closed page is collected automatically.
+  /** Coverage of a closed page is collected automatically. */
   const page2 = await context.newPage();
   await page2.setContent(coverageScript('b.js', 2));
   await page2.close();
@@ -86,11 +86,14 @@ it('should report maps once and counters incrementally', async ({ browser, serve
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
-  // Actions collect the counters on their own, so hit and collect in one evaluate.
-  const first = await page.evaluate(coverage => {
-    (window as any).__coverage__ = JSON.parse(coverage);
-    return (window as any).__pwCoverageTake().map((json: string) => JSON.parse(json));
-  }, JSON.stringify(fileCoverage('a.js', 3)));
+  /** Actions collect the counters on their own, so hit and collect in one evaluate. */
+  const first = await page.evaluate(
+    coverage => {
+      (window as any).__coverage__ = JSON.parse(coverage);
+      return (window as any).__pwCoverageTake().map((json: string) => JSON.parse(json));
+    },
+    JSON.stringify(fileCoverage('a.js', 3))
+  );
   expect(first[0].data['a.js'].statementMap).toBeTruthy();
   expect(first[0].data['a.js'].s).toEqual({ '0': 3 });
 
@@ -101,7 +104,7 @@ it('should report maps once and counters incrementally', async ({ browser, serve
   expect(second[0].data['a.js'].statementMap).toBe(undefined);
   expect(second[0].data['a.js'].s).toEqual({ '0': 2 });
 
-  // Nothing was hit since the last report.
+  /** Nothing was hit since the last report. */
   expect(await page.evaluate(() => (window as any).__pwCoverageTake())).toEqual([]);
 
   await context.tracing.stop();
@@ -113,8 +116,8 @@ it('should accumulate counters across pulls and keep never hit files', async ({ 
   await context.tracing.start({ _coverage: true } as any);
   const page = await context.newPage();
   await page.setContent(coverageScript('a.js', 0));
-  await page.evaluate(() => (window as any).__coverage__['a.js'].s['0'] += 4);
-  await page.evaluate(() => (window as any).__coverage__['a.js'].s['0'] += 3);
+  await page.evaluate(() => ((window as any).__coverage__['a.js'].s['0'] += 4));
+  await page.evaluate(() => ((window as any).__coverage__['a.js'].s['0'] += 3));
 
   const traceFile = testInfo.outputPath('trace.zip');
   await context.tracing.stop({ path: traceFile });
@@ -128,9 +131,9 @@ it('should accumulate counters across pulls and keep never hit files', async ({ 
 async function openPopup(page: any, server: any, file: string, s0: number) {
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(url => (window as any).__popup = window.open(url), server.EMPTY_PAGE),
+    page.evaluate(url => ((window as any).__popup = window.open(url)), server.EMPTY_PAGE),
   ]);
-  await popup.evaluate(coverage => (window as any).__coverage__ = JSON.parse(coverage), JSON.stringify(fileCoverage(file, s0)));
+  await popup.evaluate(coverage => ((window as any).__coverage__ = JSON.parse(coverage)), JSON.stringify(fileCoverage(file, s0)));
   return popup;
 }
 
@@ -141,12 +144,11 @@ it('should collect coverage of a page closed by in-page script', async ({ browse
   await page.goto(server.EMPTY_PAGE);
 
   const popup = await openPopup(page, server, 'popup.js', 5);
-  // An in-page close never reaches Playwright as page.close(), the counters
-  // are preserved because the actions collect them as they go.
-  await Promise.all([
-    popup.waitForEvent('close'),
-    popup.evaluate(() => setTimeout(() => window.close(), 0)),
-  ]);
+  /**
+   * An in-page close never reaches Playwright as page.close(), the counters
+   * are preserved because the actions collect them as they go.
+   */
+  await Promise.all([popup.waitForEvent('close'), popup.evaluate(() => setTimeout(() => window.close(), 0))]);
 
   const traceFile = testInfo.outputPath('trace.zip');
   await context.tracing.stop({ path: traceFile });
@@ -162,13 +164,16 @@ it('should not double count a stash picked up twice', async ({ browser, server }
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
-  // Emulate two documents picking up the same stash before either removes it.
+  /** Emulate two documents picking up the same stash before either removes it. */
   const prefix = '__pwCoverage.' + (context as any)._guid + '.';
-  await page.evaluate(({ prefix, coverage }) => {
-    const chunk = JSON.stringify({ id: 'stash-id', data: JSON.parse(coverage) });
-    localStorage.setItem(prefix + 'one', chunk);
-    localStorage.setItem(prefix + 'two', chunk);
-  }, { prefix, coverage: JSON.stringify(fileCoverage('stashed.js', 4)) });
+  await page.evaluate(
+    ({ prefix, coverage }) => {
+      const chunk = JSON.stringify({ id: 'stash-id', data: JSON.parse(coverage) });
+      localStorage.setItem(prefix + 'one', chunk);
+      localStorage.setItem(prefix + 'two', chunk);
+    },
+    { prefix, coverage: JSON.stringify(fileCoverage('stashed.js', 4)) }
+  );
 
   const traceFile = testInfo.outputPath('trace.zip');
   await context.tracing.stop({ path: traceFile });
@@ -183,9 +188,12 @@ it('should discard stashes of other sessions', async ({ browser, server }, testI
   await context.tracing.start({ _coverage: true } as any);
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(coverage => {
-    localStorage.setItem('__pwCoverage.other-session.1', JSON.stringify({ id: 'other', data: JSON.parse(coverage) }));
-  }, JSON.stringify(fileCoverage('stale.js', 7)));
+  await page.evaluate(
+    coverage => {
+      localStorage.setItem('__pwCoverage.other-session.1', JSON.stringify({ id: 'other', data: JSON.parse(coverage) }));
+    },
+    JSON.stringify(fileCoverage('stale.js', 7))
+  );
 
   const remaining = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('__pwCoverage.')));
   expect(remaining).toEqual([]);
@@ -194,7 +202,7 @@ it('should discard stashes of other sessions', async ({ browser, server }, testI
   await context.tracing.stop({ path: traceFile });
   await context.close();
 
-  // The stale stash was the only coverage, so nothing was collected at all.
+  /** The stale stash was the only coverage, so nothing was collected at all. */
   expect(await parseTraceCoverage(traceFile)).toBe(undefined);
 });
 
@@ -211,13 +219,12 @@ it('should collect coverage of an origin left without a page', async ({ browser,
       window.location.href = url;
     };
   }, server.CROSS_PROCESS_PREFIX + '/empty.html');
-  // The popup is hit and navigates away, leaving a stash behind. Triggered from
-  // the opener, so that the pull after the action does not race the navigation.
-  await Promise.all([
-    popup.waitForURL(server.CROSS_PROCESS_PREFIX + '/empty.html'),
-    page.evaluate(() => (window as any).__popup.__go()),
-  ]);
-  // Leave the origin of the stash without a page to relay it.
+  /**
+   * The popup is hit and navigates away, leaving a stash behind. Triggered from
+   * the opener, so that the pull after the action does not race the navigation.
+   */
+  await Promise.all([popup.waitForURL(server.CROSS_PROCESS_PREFIX + '/empty.html'), page.evaluate(() => (window as any).__popup.__go())]);
+  /** Leave the origin of the stash without a page to relay it. */
   await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
 
   const traceFile = testInfo.outputPath('trace.zip');
@@ -234,7 +241,7 @@ it('should pull counters as the actions go', async ({ browser, server }, testInf
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(coverageScript('a.js', 3));
-  // The counters are collected by the action itself, not only by the final flush.
+  /** The counters are collected by the action itself, not only by the final flush. */
   expect(await page.evaluate(() => (window as any).__coverage__['a.js'].s['0'])).toBe(0);
 
   const traceFile = testInfo.outputPath('trace.zip');
@@ -262,10 +269,10 @@ it('should count only the hits after start', async ({ browser, server }, testInf
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(coverage => (window as any).__coverage__ = JSON.parse(coverage), JSON.stringify(fileCoverage('a.js', 3)));
+  await page.evaluate(coverage => ((window as any).__coverage__ = JSON.parse(coverage)), JSON.stringify(fileCoverage('a.js', 3)));
 
   await context.tracing.start({ _coverage: true } as any);
-  await page.evaluate(() => (window as any).__coverage__['a.js'].s['0'] += 2);
+  await page.evaluate(() => ((window as any).__coverage__['a.js'].s['0'] += 2));
   const traceFile = testInfo.outputPath('trace.zip');
   await context.tracing.stop({ path: traceFile });
   await context.close();
@@ -275,17 +282,17 @@ it('should count only the hits after start', async ({ browser, server }, testInf
   expect(Object.keys(data['a.js'].statementMap)).toEqual(['0']);
 });
 
-it('should stop collecting when tracing stops', async ({ browser, server }, testInfo) => {
+it('should stop collecting when tracing stops', async ({ browser, server }, _testInfo) => {
   const context = await browser.newContext();
   await context.tracing.start({ _coverage: true } as any);
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(coverage => (window as any).__coverage__ = JSON.parse(coverage), JSON.stringify(fileCoverage('a.js', 1)));
+  await page.evaluate(coverage => ((window as any).__coverage__ = JSON.parse(coverage)), JSON.stringify(fileCoverage('a.js', 1)));
   await context.tracing.stop();
 
   expect(await page.evaluate(() => typeof (window as any).__pwCoverageTake)).toBe('undefined');
-  // Leaving the document no longer stashes the counters.
-  await page.evaluate(() => (window as any).__coverage__['a.js'].s['0'] = 5);
+  /** Leaving the document no longer stashes the counters. */
+  await page.evaluate(() => ((window as any).__coverage__['a.js'].s['0'] = 5));
   await page.goto(server.PREFIX + '/title.html');
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('__pwCoverage.')))).toEqual([]);
   expect(await page.evaluate(() => typeof (window as any).__pwCoverageTake)).toBe('undefined');
@@ -297,18 +304,24 @@ it('should surface a failure to stash the coverage', async ({ browser, server },
   await context.tracing.start({ _coverage: true } as any);
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(coverage => {
-    (window as any).__coverage__ = JSON.parse(coverage);
-    // The stash does not fit, the error record still does.
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key: string, value: string) {
-      if (value.length > 100)
-        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
-      setItem.call(this, key, value);
-    };
-    window.dispatchEvent(new Event('pagehide'));
-  }, JSON.stringify(fileCoverage('a.js', 3)));
+  await page.evaluate(
+    coverage => {
+      (window as any).__coverage__ = JSON.parse(coverage);
+      /** The stash does not fit, the error record still does. */
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (value.length > 100) {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        }
+        setItem.call(this, key, value);
+      };
+      window.dispatchEvent(new Event('pagehide'));
+    },
+    JSON.stringify(fileCoverage('a.js', 3))
+  );
 
-  await expect(context.tracing.stop({ path: testInfo.outputPath('trace.zip') })).rejects.toThrow('Failed to stash the coverage: QuotaExceededError: The quota has been exceeded.');
+  await expect(context.tracing.stop({ path: testInfo.outputPath('trace.zip') })).rejects.toThrow(
+    'Failed to stash the coverage: QuotaExceededError: The quota has been exceeded.'
+  );
   await context.close();
 });

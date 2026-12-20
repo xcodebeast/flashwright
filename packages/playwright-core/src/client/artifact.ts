@@ -30,8 +30,9 @@ export class Artifact extends ChannelOwner<channels.ArtifactChannel> {
   }
 
   async pathAfterFinished(): Promise<string> {
-    if (this._connection.isRemote())
+    if (this._connection.isRemote()) {
       throw new Error(`Path is not available when connecting remotely. Use saveAs() to save a local copy.`);
+    }
     return (await this._channel.pathAfterFinished({}, kNoTimeout)).value;
   }
 
@@ -45,9 +46,11 @@ export class Artifact extends ChannelOwner<channels.ArtifactChannel> {
     const stream = Stream.from(result.stream);
     await mkdirIfNeeded(path);
     await new Promise((resolve, reject) => {
-      stream.stream().pipe(fs.createWriteStream(path))
-          .on('finish' as any, resolve)
-          .on('error' as any, reject);
+      stream
+        .stream()
+        .pipe(fs.createWriteStream(path))
+        .on('finish' as any, resolve)
+        .on('error' as any, reject);
     });
   }
 

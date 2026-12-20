@@ -23,7 +23,8 @@ it('should have a nice preview', async ({ page, server }) => {
   const inner = await page.$('#inner');
   const check = await page.$('#check');
   const text = await inner.evaluateHandle(e => e.firstChild);
-  await page.evaluate(() => 1);  // Give them a chance to calculate the preview.
+  /** Give them a chance to calculate the preview. */
+  await page.evaluate(() => 1);
   expect(String(outer)).toBe('JSHandle@<div id="outer" name="value">…</div>');
   expect(String(inner)).toBe('JSHandle@<div id="inner">Text,↵more text</div>');
   expect(String(text)).toBe('JSHandle@#text=Text,↵more text');
@@ -34,7 +35,11 @@ it('should have a nice preview for non-ascii attributes/children', async ({ page
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<div title="${'😛'.repeat(100)}">${'😛'.repeat(100)}`);
   const handle = await page.$('div');
-  await expect.poll(() => String(handle)).toBe(`JSHandle@<div title=\"😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛\">😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛…</div>`);
+  await expect
+    .poll(() => String(handle))
+    .toBe(
+      `JSHandle@<div title=\"😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛\">😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛😛…</div>`
+    );
 });
 
 it('getAttribute should work', async ({ page, server }) => {
@@ -79,7 +84,7 @@ it('innerText should work', async ({ page, server }) => {
   expect(await page.innerText('#inner')).toBe('Text, more text');
 });
 
-it('innerText should throw', async ({ page, server }) => {
+it('innerText should throw', async ({ page, server: _server }) => {
   await page.setContent(`<svg>text</svg>`);
   const error1 = await page.innerText('svg').catch(e => e);
   expect(error1.message).toContain('Node is not an HTMLElement');
@@ -95,7 +100,7 @@ it('textContent should work', async ({ page, server }) => {
   expect(await page.textContent('#inner')).toBe('Text,\nmore text');
 });
 
-it('textContent should work on ShadowRoot', async ({ page, server }) => {
+it('textContent should work on ShadowRoot', async ({ page, server: _server }) => {
   await page.setContent(`
     <div></div>
     <script>
@@ -105,7 +110,7 @@ it('textContent should work on ShadowRoot', async ({ page, server }) => {
   const div = await page.$('div');
   const root = await div.evaluateHandle(div => div.shadowRoot);
   expect(await root.textContent()).toBe('hello');
-  // We do not match ShadowRoot as ":scope".
+  /** We do not match ShadowRoot as ":scope". */
   expect(await root.$$(':scope div')).toEqual([]);
 });
 
@@ -143,8 +148,9 @@ it('isVisible should not throw when the DOM element is not connected', async ({ 
     window.requestAnimationFrame(insert);
   });
 
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < 10; i++) {
     await page.isVisible('#problem');
+  }
 });
 
 it('isEnabled and isDisabled should work', async ({ page }) => {
@@ -183,19 +189,19 @@ it('isEnabled and isDisabled should work with <select/> option/optgroup correctl
       </optgroup>
     </select>
   `);
-  expect((await (await page.$('#enabled1')).isEnabled())).toBe(true);
-  expect((await (await page.$('#enabled1')).isDisabled())).toBe(false);
-  expect((await (await page.$('#disabled1')).isEnabled())).toBe(false);
-  expect((await (await page.$('#disabled1')).isDisabled())).toBe(true);
-  expect((await (await page.$('optgroup >> nth=0')).isEnabled())).toBe(true);
-  expect((await (await page.$('optgroup >> nth=0')).isDisabled())).toBe(false);
-  expect((await (await page.$('optgroup >> nth=1')).isEnabled())).toBe(false);
-  expect((await (await page.$('optgroup >> nth=1')).isDisabled())).toBe(true);
+  expect(await (await page.$('#enabled1')).isEnabled()).toBe(true);
+  expect(await (await page.$('#enabled1')).isDisabled()).toBe(false);
+  expect(await (await page.$('#disabled1')).isEnabled()).toBe(false);
+  expect(await (await page.$('#disabled1')).isDisabled()).toBe(true);
+  expect(await (await page.$('optgroup >> nth=0')).isEnabled()).toBe(true);
+  expect(await (await page.$('optgroup >> nth=0')).isDisabled()).toBe(false);
+  expect(await (await page.$('optgroup >> nth=1')).isEnabled()).toBe(false);
+  expect(await (await page.$('optgroup >> nth=1')).isDisabled()).toBe(true);
 });
 
 it('isEditable should work', async ({ page }) => {
   await page.setContent(`<input id=input1 disabled><textarea></textarea><input id=input2>`);
-  await page.$eval('textarea', t => t.readOnly = true);
+  await page.$eval('textarea', t => (t.readOnly = true));
   const input1 = await page.$('#input1');
   expect(await input1.isEditable()).toBe(false);
   expect(await page.isEditable('#input1')).toBe(false);
@@ -212,7 +218,7 @@ it('isChecked should work', async ({ page }) => {
   const handle = await page.$('input');
   expect(await handle.isChecked()).toBe(true);
   expect(await page.isChecked('input')).toBe(true);
-  await handle.evaluate(input => input.checked = false);
+  await handle.evaluate(input => (input.checked = false));
   expect(await handle.isChecked()).toBe(false);
   expect(await page.isChecked('input')).toBe(false);
   const error = await page.isChecked('div').catch(e => e);

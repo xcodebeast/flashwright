@@ -18,9 +18,11 @@ import fs from 'fs';
 import { expect } from '../../packages/playwright-test';
 import path from 'path';
 
-// Electron 42's extract-zip pulls in an incompatible yauzl on newer Node.js, breaking install.
-// Pin yauzl to a known-good version via package.json overrides.
-// https://github.com/electron/electron/issues/51619
+/**
+ * Electron 42's extract-zip pulls in an incompatible yauzl on newer Node.js, breaking install.
+ * Pin yauzl to a known-good version via package.json overrides.
+ * https://github.com/electron/electron/issues/51619
+ */
 async function pinYauzl(tmpWorkspace: string) {
   const pkgPath = path.join(tmpWorkspace, 'package.json');
   const pkg = JSON.parse(await fs.promises.readFile(pkgPath, 'utf-8'));
@@ -34,8 +36,7 @@ test('electron should work', async ({ exec, tsc, writeFiles, tmpWorkspace }) => 
   await exec('npx install-electron --no');
   await exec('node sanity-electron.js');
   await writeFiles({
-    'test.ts':
-      `import { _electron as electron, ElectronApplication, Electron } from '@playwright/test';`
+    'test.ts': `import { _electron as electron, ElectronApplication, Electron } from '@playwright/test';`,
   });
   await tsc('test.ts');
 });
@@ -48,10 +49,11 @@ test('electron should work with special characters in path', async ({ exec, tmpW
   await exec('npm i @playwright/test electron@42.3.3');
   await exec('npx install-electron --no');
   await fs.promises.mkdir(folderName);
-  for (const file of ['electron-app.js', 'sanity-electron.js'])
+  for (const file of ['electron-app.js', 'sanity-electron.js']) {
     await fs.promises.copyFile(path.join(tmpWorkspace, file), path.join(folderName, file));
+  }
   await exec('node sanity-electron.js', {
-    cwd: path.join(folderName)
+    cwd: path.join(folderName),
   });
 });
 
@@ -75,7 +77,7 @@ test('should work when wrapped inside @playwright/test and trace is enabled', as
   });
   const jsonOutputName = test.info().outputPath('report.json');
   await exec('npx playwright test --trace=on --reporter=json electron-with-tracing.spec.ts', {
-    env: { PLAYWRIGHT_JSON_OUTPUT_NAME: jsonOutputName }
+    env: { PLAYWRIGHT_JSON_OUTPUT_NAME: jsonOutputName },
   });
   const trace = path.join(tmpWorkspace, 'test-results', 'electron-with-tracing-should-work', 'trace.zip');
   expect(fs.existsSync(trace)).toBe(true);

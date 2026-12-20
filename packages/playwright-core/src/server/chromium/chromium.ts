@@ -66,57 +66,90 @@ export class Chromium extends BrowserType {
     super(parent, 'chromium');
     this._bidiChromium = bidiChromium;
 
-    if (debugMode() === 'inspector')
+    if (debugMode() === 'inspector') {
       this._devtools = this._createDevTools();
+    }
   }
 
   override launch(progress: Progress, options: types.LaunchOptions, protocolLogger?: types.ProtocolLogger): Promise<Browser> {
-    if (options.channel?.startsWith('bidi-'))
+    if (options.channel?.startsWith('bidi-')) {
       return this._bidiChromium.launch(progress, options, protocolLogger);
+    }
     return super.launch(progress, options, protocolLogger);
   }
 
-  override async launchPersistentContext(progress: Progress, userDataDir: string, options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean, socksProxyPort?: number }): Promise<BrowserContext> {
-    if (options.channel?.startsWith('bidi-'))
+  override async launchPersistentContext(
+    progress: Progress,
+    userDataDir: string,
+    options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean; socksProxyPort?: number }
+  ): Promise<BrowserContext> {
+    if (options.channel?.startsWith('bidi-')) {
       return this._bidiChromium.launchPersistentContext(progress, userDataDir, options);
+    }
     return super.launchPersistentContext(progress, userDataDir, options);
   }
 
   override async connectOverCDP(progress: Progress, params: channels.BrowserTypeConnectOverCDPParams) {
-    if (params.transport)
+    if (params.transport) {
       return this._connectOverCDPImpl(progress, params.transport as any, async () => (params.transport as any).close(), { ...params, isLocal: true });
+    }
     return await this._connectOverCDPInternal(progress, params.endpointURL!, params);
   }
 
-  async _connectOverCDPInternal(progress: Progress, endpointURL: string, options: types.LaunchOptions & { headers?: types.HeadersArray, isLocal?: boolean, noDefaults?: boolean, isWebView?: boolean, artifactsDir?: string }, onClose?: () => Promise<void>) {
-    let headersMap: { [key: string]: string; } | undefined;
-    if (options.headers)
+  async _connectOverCDPInternal(
+    progress: Progress,
+    endpointURL: string,
+    options: types.LaunchOptions & {
+      headers?: types.HeadersArray;
+      isLocal?: boolean;
+      noDefaults?: boolean;
+      isWebView?: boolean;
+      artifactsDir?: string;
+    },
+    onClose?: () => Promise<void>
+  ) {
+    let headersMap: { [key: string]: string } | undefined;
+    if (options.headers) {
       headersMap = headersArrayToObject(options.headers, false);
+    }
 
-    if (!headersMap)
+    if (!headersMap) {
       headersMap = { 'User-Agent': getUserAgent() };
-    else if (headersMap && !Object.keys(headersMap).some(key => key.toLowerCase() === 'user-agent'))
+    } else if (headersMap && !Object.keys(headersMap).some(key => key.toLowerCase() === 'user-agent')) {
       headersMap['User-Agent'] = getUserAgent();
+    }
 
     const channel = isChromiumChannelName(endpointURL) ? endpointURL : undefined;
-    if (channel)
+    if (channel) {
       endpointURL = await resolveChannelEndpoint(progress, endpointURL);
+    }
 
     let wsEndpoint: string;
     let chromeTransport: WebSocketTransport;
     try {
       wsEndpoint = await urlToWSEndpoint(progress, endpointURL, headersMap);
-      chromeTransport = await WebSocketTransport.connect(progress, wsEndpoint, { headers: headersMap, followRedirects: true, debugLogHeader: 'x-playwright-debug-log' });
+      chromeTransport = await WebSocketTransport.connect(progress, wsEndpoint, {
+        headers: headersMap,
+        followRedirects: true,
+        debugLogHeader: 'x-playwright-debug-log',
+      });
     } catch (e) {
-      if (channel)
+      if (channel) {
         throw new Error(`Could not connect to ${channel}.\n${remoteDebuggingHint(channel)}`);
+      }
       throw e;
     }
     const closeAndWait = async () => await chromeTransport.closeAndWait();
     return this._connectOverCDPImpl(progress, chromeTransport, closeAndWait, options, onClose);
   }
 
-  private async _connectOverCDPImpl(progress: Progress, transport: ConnectionTransport, closeAndWait: () => Promise<void>, options: types.LaunchOptions & { isLocal?: boolean, noDefaults?: boolean, isWebView?: boolean, artifactsDir?: string }, onClose?: () => Promise<void>) {
+  private async _connectOverCDPImpl(
+    progress: Progress,
+    transport: ConnectionTransport,
+    closeAndWait: () => Promise<void>,
+    options: types.LaunchOptions & { isLocal?: boolean; noDefaults?: boolean; isWebView?: boolean; artifactsDir?: string },
+    onClose?: () => Promise<void>
+  ) {
     let artifactsDir: string;
     const tempDirectories: string[] = [];
     if (options.artifactsDir) {
@@ -128,7 +161,8 @@ export class Chromium extends BrowserType {
     const doCleanup = async () => {
       await removeFolders(tempDirectories);
       const cb = onClose;
-      onClose = undefined; // Make sure to only call onClose once.
+      /** Make sure to only call onClose once. */
+      onClose = undefined;
       await cb?.();
     };
 
@@ -160,8 +194,9 @@ export class Chromium extends BrowserType {
       };
       validateBrowserContextOptions(persistent, browserOptions);
       const browser = await progress.race(CRBrowser.connect(this.attribution.playwright, transport, browserOptions));
-      if (!options.isLocal)
+      if (!options.isLocal) {
         browser._isBrowserCollocatedWithServer = false;
+      }
       browser.on(Browser.Events.Disconnected, doCleanup);
       return browser;
     } catch (error) {
@@ -180,7 +215,7 @@ export class Chromium extends BrowserType {
       session.on('Runtime.executionContextCreated', event => {
         const isDefault = event.context.auxData?.isDefault as boolean | undefined;
         if (isDefault === false) {
-          // Node.js sometimes creates internal contexts we are not interested in.
+          /** Node.js sometimes creates internal contexts we are not interested in. */
           return;
         }
         worker.workerScriptLoaded();
@@ -188,8 +223,9 @@ export class Chromium extends BrowserType {
       });
       session.on('Runtime.executionContextDestroyed', () => worker.destroyExecutionContext('Execution context was destroyed'));
       session.on('Runtime.consoleAPICalled', event => {
-        if (!worker.existingExecutionContext)
+        if (!worker.existingExecutionContext) {
           return;
+        }
         const args = event.args.map(o => createHandle(worker.existingExecutionContext!, o));
         const message = new ConsoleMessage(null, worker, event.type, undefined, args, stackTraceToLocation(event.stackTrace), event.timestamp);
         worker.emit(Worker.Events.Console, message);
@@ -205,29 +241,38 @@ export class Chromium extends BrowserType {
   }
 
   private _createDevTools() {
-    // TODO: this is totally wrong when using channels.
+    /** TODO: this is totally wrong when using channels. */
     const directory = registry.findExecutable('chromium').directory;
     return directory ? new CRDevTools(path.join(directory, 'devtools-preferences.json')) : undefined;
   }
 
-  override async connectToTransport(transport: ConnectionTransport, options: BrowserOptions, browserLogsCollector: RecentLogsCollector): Promise<CRBrowser> {
+  override async connectToTransport(
+    transport: ConnectionTransport,
+    options: BrowserOptions,
+    browserLogsCollector: RecentLogsCollector
+  ): Promise<CRBrowser> {
     try {
       return await CRBrowser.connect(this.attribution.playwright, transport, options, this._devtools);
     } catch (e) {
       const error = profileInUseError(browserLogsCollector.recentLogs());
-      if (error)
+      if (error) {
         throw error;
+      }
       throw e;
     }
   }
 
   override doRewriteStartupLog(logs: string): string {
-    if (logs.includes('Missing X server'))
+    if (logs.includes('Missing X server')) {
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);
-    // These error messages are taken from Chromium source code as of July, 2020:
-    // https://github.com/chromium/chromium/blob/70565f67e79f79e17663ad1337dc6e63ee207ce9/content/browser/zygote_host/zygote_host_impl_linux.cc
-    if (!logs.includes('crbug.com/357670') && !logs.includes('No usable sandbox!') && !logs.includes('crbug.com/638180'))
+    }
+    /**
+     * These error messages are taken from Chromium source code as of July, 2020:
+     * https://github.com/chromium/chromium/blob/70565f67e79f79e17663ad1337dc6e63ee207ce9/content/browser/zygote_host/zygote_host_impl_linux.cc
+     */
+    if (!logs.includes('crbug.com/357670') && !logs.includes('No usable sandbox!') && !logs.includes('crbug.com/638180')) {
       return logs;
+    }
     return [
       `Chromium sandboxing failed!`,
       `================================`,
@@ -244,55 +289,62 @@ export class Chromium extends BrowserType {
   }
 
   override attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void {
-    // Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId.
+    /** Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId. */
     const message: ProtocolRequest = { method: 'Browser.close', id: kBrowserCloseMessageId, params: {} };
     transport.send(message);
   }
 
   override async launchWithSeleniumHub(progress: Progress, hubUrl: string, options: types.LaunchOptions): Promise<CRBrowser> {
-    if (!hubUrl.endsWith('/'))
+    if (!hubUrl.endsWith('/')) {
       hubUrl = hubUrl + '/';
+    }
 
     const args = this._innerDefaultArgs(options);
     args.push('--remote-debugging-port=0');
     const isEdge = options.channel && options.channel.startsWith('msedge');
     let desiredCapabilities = {
-      'browserName': isEdge ? 'MicrosoftEdge' : 'chrome',
-      [isEdge ? 'ms:edgeOptions' : 'goog:chromeOptions']: { args }
+      browserName: isEdge ? 'MicrosoftEdge' : 'chrome',
+      [isEdge ? 'ms:edgeOptions' : 'goog:chromeOptions']: { args },
     };
 
     if (process.env.SELENIUM_REMOTE_CAPABILITIES) {
       const remoteCapabilities = parseSeleniumRemoteParams({ name: 'capabilities', value: process.env.SELENIUM_REMOTE_CAPABILITIES }, progress);
-      if (remoteCapabilities)
+      if (remoteCapabilities) {
         desiredCapabilities = { ...desiredCapabilities, ...remoteCapabilities };
+      }
     }
 
     let headers: { [key: string]: string } = {};
     if (process.env.SELENIUM_REMOTE_HEADERS) {
       const remoteHeaders = parseSeleniumRemoteParams({ name: 'headers', value: process.env.SELENIUM_REMOTE_HEADERS }, progress);
-      if (remoteHeaders)
+      if (remoteHeaders) {
         headers = remoteHeaders;
+      }
     }
 
     progress.log(`<selenium> connecting to ${hubUrl}`);
-    const response = await fetchData(progress, {
-      url: hubUrl + 'session',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        ...headers,
+    const response = await fetchData(
+      progress,
+      {
+        url: hubUrl + 'session',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          ...headers,
+        },
+        data: JSON.stringify({
+          capabilities: { alwaysMatch: desiredCapabilities },
+        }),
       },
-      data: JSON.stringify({
-        capabilities: { alwaysMatch: desiredCapabilities }
-      }),
-    }, seleniumErrorHandler);
+      seleniumErrorHandler
+    );
     const value = JSON.parse(response).value;
     const sessionId = value.sessionId;
     progress.log(`<selenium> connected to sessionId=${sessionId}`);
 
     const disconnectFromSelenium = async () => {
       progress.log(`<selenium> disconnecting from sessionId=${sessionId}`);
-      // Do not pass "progress" to disconnect even after the progress has aborted.
+      /** Do not pass "progress" to disconnect even after the progress has aborted. */
       await fetchData(undefined, {
         url: hubUrl + 'session/' + sessionId,
         method: 'DELETE',
@@ -308,45 +360,55 @@ export class Chromium extends BrowserType {
       let endpointURL: URL;
 
       if (capabilities['se:cdp']) {
-        // Selenium 4 - use built-in CDP websocket proxy.
+        /** Selenium 4 - use built-in CDP websocket proxy. */
         progress.log(`<selenium> using selenium v4`);
         const endpointURLString = addProtocol(capabilities['se:cdp']);
         endpointURL = new URL(endpointURLString);
-        if (endpointURL.hostname === 'localhost' || endpointURL.hostname === '127.0.0.1')
+        if (endpointURL.hostname === 'localhost' || endpointURL.hostname === '127.0.0.1') {
           endpointURL.hostname = new URL(hubUrl).hostname;
+        }
         progress.log(`<selenium> retrieved endpoint ${endpointURL.toString()} for sessionId=${sessionId}`);
       } else {
-        // Selenium 3 - resolve target node IP to use instead of localhost ws url.
+        /** Selenium 3 - resolve target node IP to use instead of localhost ws url. */
         progress.log(`<selenium> using selenium v3`);
         const maybeChromeOptions = capabilities['goog:chromeOptions'];
         const chromeOptions = maybeChromeOptions && typeof maybeChromeOptions === 'object' ? maybeChromeOptions : undefined;
         const debuggerAddress = chromeOptions && typeof chromeOptions.debuggerAddress === 'string' ? chromeOptions.debuggerAddress : undefined;
         const chromeOptionsURL = typeof maybeChromeOptions === 'string' ? maybeChromeOptions : undefined;
-        // TODO(dgozman): figure out if we can make ChromeDriver to return 127.0.0.1 instead of localhost.
+        /** TODO(dgozman): figure out if we can make ChromeDriver to return 127.0.0.1 instead of localhost. */
         const endpointURLString = addProtocol(debuggerAddress || chromeOptionsURL).replace('localhost', '127.0.0.1');
         progress.log(`<selenium> retrieved endpoint ${endpointURLString} for sessionId=${sessionId}`);
         endpointURL = new URL(endpointURLString);
         if (endpointURL.hostname === 'localhost' || endpointURL.hostname === '127.0.0.1') {
           const sessionInfoUrl = new URL(hubUrl).origin + '/grid/api/testsession?session=' + sessionId;
           try {
-            const sessionResponse = await fetchData(progress, {
-              url: sessionInfoUrl,
-              method: 'GET',
-              headers,
-            }, seleniumErrorHandler);
+            const sessionResponse = await fetchData(
+              progress,
+              {
+                url: sessionInfoUrl,
+                method: 'GET',
+                headers,
+              },
+              seleniumErrorHandler
+            );
             const proxyId = JSON.parse(sessionResponse).proxyId;
             endpointURL.hostname = new URL(proxyId).hostname;
             progress.log(`<selenium> resolved endpoint ip ${endpointURL.toString()} for sessionId=${sessionId}`);
-          } catch (e) {
+          } catch {
             progress.log(`<selenium> unable to resolve endpoint ip for sessionId=${sessionId}, running in standalone?`);
           }
         }
       }
 
-      return await this._connectOverCDPInternal(progress, endpointURL.toString(), {
-        ...options,
-        headers: headersObjectToArray(headers),
-      }, disconnectFromSelenium);
+      return await this._connectOverCDPInternal(
+        progress,
+        endpointURL.toString(),
+        {
+          ...options,
+          headers: headersObjectToArray(headers),
+        },
+        disconnectFromSelenium
+      );
     } catch (e) {
       await progress.race(disconnectFromSelenium());
       throw e;
@@ -356,63 +418,77 @@ export class Chromium extends BrowserType {
   override async defaultArgs(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string) {
     const chromeArguments = this._innerDefaultArgs(options, await this._gpuSwitches(options));
     chromeArguments.push(`--user-data-dir=${userDataDir}`);
-    // Flashwright: the protocol in the browser's own encoding, see cborCodec.ts.
+    /** Flashwright: the protocol in the browser's own encoding, see cborCodec.ts. */
     chromeArguments.push(process.env.FLASHWRIGHT_CDP_JSON ? '--remote-debugging-pipe' : '--remote-debugging-pipe=cbor');
-    if (isPersistent)
+    if (isPersistent) {
       chromeArguments.push('about:blank');
-    else
+    } else {
       chromeArguments.push('--no-startup-window');
+    }
     return chromeArguments;
   }
 
-  // Flashwright: the gpu launch option, see @utils/gpu. A headed browser renders on the GPU already.
+  /** Flashwright: the gpu launch option, see @utils/gpu. A headed browser renders on the GPU already. */
   private async _gpuSwitches(options: types.LaunchOptions): Promise<string[]> {
-    if (!options.gpu || !options.headless)
+    if (!options.gpu || !options.headless) {
       return [];
-    const executable = await this.resolveExecutablePath(options) ?? registry.findExecutable(this.getExecutableName(options))?.executablePath();
+    }
+    const executable = (await this.resolveExecutablePath(options)) ?? registry.findExecutable(this.getExecutableName(options))?.executablePath();
     return executable ? await hardwareGpuSwitches(executable) : [];
   }
 
   private _innerDefaultArgs(options: types.LaunchOptions, gpuSwitches: string[] = []): string[] {
     const { args = [] } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('--user-data-dir'));
-    if (userDataDirArg)
+    if (userDataDirArg) {
       throw this._createUserDataDirArgMisuseError('--user-data-dir');
-    if (args.find(arg => arg.startsWith('--remote-debugging-pipe')))
+    }
+    if (args.find(arg => arg.startsWith('--remote-debugging-pipe'))) {
       throw new Error('Playwright manages remote debugging connection itself.');
-    if (args.find(arg => !arg.startsWith('-')))
+    }
+    if (args.find(arg => !arg.startsWith('-'))) {
       throw new Error('Arguments can not specify page to be opened');
+    }
     const chromeArguments = [...chromiumSwitches({ recycleContexts: options.recycleContexts })];
 
     if (options.headless) {
       chromeArguments.push('--headless');
 
       chromeArguments.push(
-          '--hide-scrollbars',
-          '--mute-audio',
-          '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+        '--hide-scrollbars',
+        '--mute-audio',
+        '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
       );
     }
-    if (options.chromiumSandbox !== true)
+    if (options.chromiumSandbox !== true) {
       chromeArguments.push('--no-sandbox');
+    }
     const proxy = options.proxyOverride || options.proxy;
     if (proxy) {
       const proxyURL = new URL(proxy.server);
       const isSocks = proxyURL.protocol === 'socks5:';
-      // https://www.chromium.org/developers/design-documents/network-settings
+      /** https://www.chromium.org/developers/design-documents/network-settings */
       if (isSocks && !options.socksProxyPort) {
-        // https://www.chromium.org/developers/design-documents/network-stack/socks-proxy
+        /** https://www.chromium.org/developers/design-documents/network-stack/socks-proxy */
         chromeArguments.push(`--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE ${proxyURL.hostname}"`);
       }
       chromeArguments.push(`--proxy-server=${proxy.server}`);
       const proxyBypassRules = [];
-      // https://source.chromium.org/chromium/chromium/src/+/master:net/docs/proxy.md;l=548;drc=71698e610121078e0d1a811054dcf9fd89b49578
-      if (proxy.bypass)
-        proxyBypassRules.push(...proxy.bypass.split(',').map(t => t.trim()).map(t => t.startsWith('.') ? '*' + t : t));
-      if (options.socksProxyPort || shouldProxyLoopback(proxy.bypass))
+      /** https://source.chromium.org/chromium/chromium/src/+/master:net/docs/proxy.md;l=548;drc=71698e610121078e0d1a811054dcf9fd89b49578 */
+      if (proxy.bypass) {
+        proxyBypassRules.push(
+          ...proxy.bypass
+            .split(',')
+            .map(t => t.trim())
+            .map(t => (t.startsWith('.') ? '*' + t : t))
+        );
+      }
+      if (options.socksProxyPort || shouldProxyLoopback(proxy.bypass)) {
         proxyBypassRules.push('<-loopback>');
-      if (proxyBypassRules.length > 0)
+      }
+      if (proxyBypassRules.length > 0) {
         chromeArguments.push(`--proxy-bypass-list=${proxyBypassRules.join(';')}`);
+      }
     }
     chromeArguments.push(...gpuSwitches);
     chromeArguments.push(...args);
@@ -424,69 +500,77 @@ export class Chromium extends BrowserType {
   }
 
   override getExecutableName(options: types.LaunchOptions): string {
-    if (options.channel && registry.isChromiumAlias(options.channel))
+    if (options.channel && registry.isChromiumAlias(options.channel)) {
       return 'chromium';
-    if (options.channel)
+    }
+    if (options.channel) {
       return options.channel;
+    }
     return options.headless ? 'chromium-headless-shell' : 'chromium';
   }
 }
 
 export function profileInUseError(logs: string[]): Error | undefined {
-  const markers = [
-    'Failed to create a ProcessSingleton for your profile directory.',
-    'Opening in existing browser session.',
-  ];
+  const markers = ['Failed to create a ProcessSingleton for your profile directory.', 'Opening in existing browser session.'];
   for (const log of logs) {
     const marker = markers.find(m => log.includes(m));
     if (marker) {
-      return new Error(
-          `${marker} ` +
-          'This usually means that the profile is already in use by another instance of Chromium.'
-      );
+      return new Error(`${marker} ` + 'This usually means that the profile is already in use by another instance of Chromium.');
     }
   }
 }
 
 export async function waitForReadyState(options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
-  if (!options.args?.some(a => a.startsWith('--remote-debugging-port')))
+  if (!options.args?.some(a => a.startsWith('--remote-debugging-port'))) {
     return {};
+  }
 
   const result = new ManualPromise<{ wsEndpoint?: string }>();
   browserLogsCollector.onMessage(message => {
     const error = profileInUseError([message]);
-    if (error)
+    if (error) {
       result.reject(error);
+    }
     const match = message.match(/DevTools listening on (.*)/);
-    if (match)
+    if (match) {
       result.resolve({ wsEndpoint: match[1] });
+    }
   });
   return result;
 }
 
-async function urlToWSEndpoint(progress: Progress, endpointURL: string, headers: { [key: string]: string; }) {
-  if (endpointURL.startsWith('ws'))
+async function urlToWSEndpoint(progress: Progress, endpointURL: string, headers: { [key: string]: string }) {
+  if (endpointURL.startsWith('ws')) {
     return endpointURL;
+  }
   progress.log(`<ws preparing> retrieving websocket url from ${endpointURL}`);
   const url = new URL(endpointURL);
-  if (!url.pathname.endsWith('/'))
+  if (!url.pathname.endsWith('/')) {
     url.pathname += '/';
+  }
   url.pathname += 'json/version/';
   const httpURL = url.toString();
 
-  const json = await fetchData(progress, {
-    url: httpURL,
-    headers,
-  }, async (_, resp) => new Error(`Unexpected status ${resp.statusCode} when connecting to ${httpURL}.\n` +
-    `This does not look like a DevTools server, try connecting via ws://.`)
+  const json = await fetchData(
+    progress,
+    {
+      url: httpURL,
+      headers,
+    },
+    async (_, resp) =>
+      new Error(
+        `Unexpected status ${resp.statusCode} when connecting to ${httpURL}.\n` +
+          `This does not look like a DevTools server, try connecting via ws://.`
+      )
   );
   return JSON.parse(json).webSocketDebuggerUrl;
 }
 
 async function resolveChannelEndpoint(progress: Progress, channel: string): Promise<string> {
   const userDataDir = defaultUserDataDirForChannel(channel);
-  if (!userDataDir)
+  if (!userDataDir) {
     throw new Error(`Connecting to ${channel} by channel name is not supported on ${process.platform}.`);
+  }
 
   const devToolsActivePortPath = path.join(userDataDir, 'DevToolsActivePort');
   progress.log(`<ws preparing> reading ${devToolsActivePortPath}`);
@@ -494,14 +578,15 @@ async function resolveChannelEndpoint(progress: Progress, channel: string): Prom
   const contents = await progress.race(fs.promises.readFile(devToolsActivePortPath, 'utf-8').catch(() => undefined));
   if (!contents) {
     throw new Error(
-        `Could not connect to ${channel}: DevToolsActivePort file not found at ${devToolsActivePortPath}.\n` +
-        remoteDebuggingHint(channel));
+      `Could not connect to ${channel}: DevToolsActivePort file not found at ${devToolsActivePortPath}.\n` + remoteDebuggingHint(channel)
+    );
   }
 
   const [portLine, wsPathLine] = contents.trim().split('\n');
   const port = parseInt(portLine, 10);
-  if (isNaN(port))
+  if (isNaN(port)) {
     throw new Error(`Could not connect to ${channel}: invalid DevToolsActivePort file at ${devToolsActivePortPath}.`);
+  }
 
   const endpoint = `ws://localhost:${port}${wsPathLine?.trim() || '/devtools/browser'}`;
   progress.log(`<ws preparing> resolved channel "${channel}" to ${endpoint}`);
@@ -514,14 +599,14 @@ async function seleniumErrorHandler(params: HTTPRequestParams, response: http.In
   try {
     const json = JSON.parse(body);
     message = json.value.localizedMessage || json.value.message;
-  } catch (e) {
-  }
+  } catch {}
   return new Error(`Error connecting to Selenium at ${params.url}: ${message}`);
 }
 
 function addProtocol(url: string) {
-  if (!['ws://', 'wss://', 'http://', 'https://'].some(protocol => url.startsWith(protocol)))
+  if (!['ws://', 'wss://', 'http://', 'https://'].some(protocol => url.startsWith(protocol))) {
     return 'http://' + url;
+  }
   return url;
 }
 
@@ -534,7 +619,7 @@ function streamToString(stream: stream.Readable): Promise<string> {
   });
 }
 
-function parseSeleniumRemoteParams(env: {name: string, value: string}, progress: Progress) {
+function parseSeleniumRemoteParams(env: { name: string; value: string }, progress: Progress) {
   try {
     const parsed = JSON.parse(env.value);
     progress.log(`<selenium> using additional ${env.name} "${env.value}"`);

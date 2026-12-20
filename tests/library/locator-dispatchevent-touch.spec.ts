@@ -18,7 +18,7 @@ import { contextTest as it, expect } from '../config/browserTest';
 
 it.use({ hasTouch: true });
 
-it('should support touch points in touch event arguments', async ({ page, server, browserName }) => {
+it('should support touch points in touch event arguments', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`
       <div data-testid='outer' style="position: absolute; width: 120px; height: 120px; background-color: red;">
@@ -28,12 +28,23 @@ it('should support touch points in touch event arguments', async ({ page, server
   await outer.evaluate((el: HTMLElement) => {
     const events = [];
     (window as any).events = events;
-    el.addEventListener('touchstart', (e: TouchEvent) => events.push('touchstart: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`)));
-    el.addEventListener('touchmove', (e: TouchEvent) => events.push('touchmove: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`)));
-    el.addEventListener('touchend', (e: TouchEvent) => events.push('touchend: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`)));
+    el.addEventListener('touchstart', (e: TouchEvent) =>
+      events.push(
+        'touchstart: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`)
+      )
+    );
+    el.addEventListener('touchmove', (e: TouchEvent) =>
+      events.push('touchmove: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`))
+    );
+    el.addEventListener('touchend', (e: TouchEvent) =>
+      events.push('touchend: ' + [...e.touches].map(t => `${t.constructor.name}(id: ${t.identifier}, clientX: ${t.clientX}, clientY: ${t.clientY})`))
+    );
   });
 
-  const touches = [{ identifier: 0, clientX: 61, clientY: 60 }, { identifier: 1, clientX: 59, clientY: 60 }];
+  const touches = [
+    { identifier: 0, clientX: 61, clientY: 60 },
+    { identifier: 1, clientX: 59, clientY: 60 },
+  ];
   const inner = page.getByTestId('inner');
   await inner.dispatchEvent('touchstart', {
     touches,

@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-
-// Flashwright: the V8 code cache of Playwright's bundles (see codeCache.ts) is written at exit by
-// the first process of its kind that ran tests, which compiled what the next runs will run.
+/**
+ * Flashwright: the V8 code cache of Playwright's bundles (see codeCache.ts) is written at exit by
+ * the first process of its kind that ran tests, which compiled what the next runs will run.
+ */
 
 import fs from 'fs';
 import path from 'path';
@@ -25,8 +26,9 @@ import { test, expect } from './playwright-test-fixtures';
 
 function cacheFiles(tmpDir: string) {
   const directory = path.join(tmpDir, 'flashwright-code-cache');
-  if (!fs.existsSync(directory))
+  if (!fs.existsSync(directory)) {
     return [];
+  }
   return fs.readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter(file => fs.statSync(path.join(directory, file)).isFile());
 }
 

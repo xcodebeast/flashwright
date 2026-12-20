@@ -76,18 +76,23 @@ test('should create a server', async ({ runInlineTest }, { workerIndex }) => {
   expect(result.report.suites[0].specs[0].tests[0].results[0].status).toContain('passed');
 
   const expectedLogMessages = ['globalSetup-status-200', 'globalSetup-teardown-status', 'globalTeardown-status-200'];
-  const actualLogMessages = expectedLogMessages.map(log => ({
-    log,
-    index: result.output.indexOf(log),
-  })).sort((a, b) => a.index - b.index).filter(l => l.index !== -1).map(l => l.log);
+  const actualLogMessages = expectedLogMessages
+    .map(log => ({
+      log,
+      index: result.output.indexOf(log),
+    }))
+    .sort((a, b) => a.index - b.index)
+    .filter(l => l.index !== -1)
+    .map(l => l.log);
   expect(actualLogMessages).toStrictEqual(expectedLogMessages);
 });
 
 test('should create a server with environment variables', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
   process.env['FOOEXTERNAL'] = 'EXTERNAL-BAR';
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('connect to the server', async ({baseURL, page}) => {
         expect(baseURL).toBe('http://localhost:${port}');
@@ -98,7 +103,7 @@ test('should create a server with environment variables', async ({ runInlineTest
         expect(await page.textContent('body')).toBe('EXTERNAL-BAR');
       });
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -109,7 +114,10 @@ test('should create a server with environment variables', async ({ runInlineTest
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' });
+    },
+    {},
+    { DEBUG: 'pw:webserver' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
@@ -118,12 +126,16 @@ test('should create a server with environment variables', async ({ runInlineTest
   delete process.env['FOOEXTERNAL'];
 });
 
-test('should run web server with PLAYWRIGHT_TEST=1 environment variable', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37377' }
-}, async ({ runInlineTest }, { workerIndex }) => {
-  const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+test(
+  'should run web server with PLAYWRIGHT_TEST=1 environment variable',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37377' },
+  },
+  async ({ runInlineTest }, { workerIndex }) => {
+    const port = workerIndex * 2 + 10500;
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('connect to the server', async ({baseURL, page}) => {
         expect(baseURL).toBe('http://localhost:${port}');
@@ -131,7 +143,7 @@ test('should run web server with PLAYWRIGHT_TEST=1 environment variable', {
         expect(await page.textContent('body')).toBe('1');
       });
     `,
-    'playwright.config.ts': `
+        'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -139,20 +151,28 @@ test('should run web server with PLAYWRIGHT_TEST=1 environment variable', {
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  expect(result.output).toContain('[WebServer] listening');
-  expect(result.output).toContain('[WebServer] error from server');
-  expect(result.report.suites[0].specs[0].tests[0].results[0].status).toContain('passed');
-});
+      },
+      {},
+      { DEBUG: 'pw:webserver' }
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    expect(result.output).toContain('[WebServer] listening');
+    expect(result.output).toContain('[WebServer] error from server');
+    expect(result.report.suites[0].specs[0].tests[0].results[0].status).toContain('passed');
+  }
+);
 
-test('should allow to unset PLAYWRIGHT_TEST environment variable', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37377' }
-}, async ({ runInlineTest }, { workerIndex }) => {
-  const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+test(
+  'should allow to unset PLAYWRIGHT_TEST environment variable',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37377' },
+  },
+  async ({ runInlineTest }, { workerIndex }) => {
+    const port = workerIndex * 2 + 10500;
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('connect to the server', async ({baseURL, page}) => {
         expect(baseURL).toBe('http://localhost:${port}');
@@ -160,7 +180,7 @@ test('should allow to unset PLAYWRIGHT_TEST environment variable', {
         expect(await page.textContent('body')).toBe('');
       });
     `,
-    'playwright.config.ts': `
+        'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -171,26 +191,31 @@ test('should allow to unset PLAYWRIGHT_TEST environment variable', {
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  expect(result.output).toContain('[WebServer] listening');
-  expect(result.output).toContain('[WebServer] error from server');
-  expect(result.report.suites[0].specs[0].tests[0].results[0].status).toContain('passed');
-});
+      },
+      {},
+      { DEBUG: 'pw:webserver' }
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    expect(result.output).toContain('[WebServer] listening');
+    expect(result.output).toContain('[WebServer] error from server');
+    expect(result.report.suites[0].specs[0].tests[0].results[0].status).toContain('passed');
+  }
+);
 
 test('should default cwd to config directory', async ({ runInlineTest }, testInfo) => {
   const port = testInfo.workerIndex * 2 + 10500;
   const configDir = testInfo.outputPath('foo');
   const relativeSimpleServerPath = path.relative(configDir, SIMPLE_SERVER_PATH);
-  const result = await runInlineTest({
-    'foo/test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'foo/test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('connect to the server', async ({ baseURL }) => {
         expect(baseURL).toBe('http://localhost:${port}');
       });
     `,
-    'foo/playwright.config.ts': `
+      'foo/playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(relativeSimpleServerPath)} ${port}',
@@ -198,9 +223,13 @@ test('should default cwd to config directory', async ({ runInlineTest }, testInf
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' }, {
-    cwd: 'foo'
-  });
+    },
+    {},
+    { DEBUG: 'pw:webserver' },
+    {
+      cwd: 'foo',
+    }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
@@ -211,14 +240,15 @@ test('should resolve cwd wrt config directory', async ({ runInlineTest }, testIn
   const port = testInfo.workerIndex * 2 + 10500;
   const testdir = testInfo.outputPath();
   const relativeSimpleServerPath = path.relative(testdir, SIMPLE_SERVER_PATH);
-  const result = await runInlineTest({
-    'foo/test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'foo/test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('connect to the server', async ({ baseURL }) => {
         expect(baseURL).toBe('http://localhost:${port}');
       });
     `,
-    'foo/playwright.config.ts': `
+      'foo/playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(relativeSimpleServerPath)} ${port}',
@@ -227,15 +257,18 @@ test('should resolve cwd wrt config directory', async ({ runInlineTest }, testIn
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' }, {
-    cwd: 'foo'
-  });
+    },
+    {},
+    { DEBUG: 'pw:webserver' },
+    {
+      cwd: 'foo',
+    }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
   expect(result.output).toContain('[WebServer] error from server');
 });
-
 
 test('should create a server with url', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
@@ -314,7 +347,7 @@ test('should time out waiting for a server with url', async ({ runInlineTest }, 
 
 test('should be able to specify the baseURL without the server', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+  const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
     res.end('<html><body>hello</body></html>');
   });
   await new Promise<void>(resolve => server.listen(port, resolve));
@@ -344,7 +377,7 @@ test('should be able to specify the baseURL without the server', async ({ runInl
 test('should be able to specify a custom baseURL with the server', async ({ runInlineTest }, { workerIndex }) => {
   const customWebServerPort = workerIndex * 2 + 10500;
   const webServerPort = customWebServerPort + 1;
-  const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+  const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
     res.end('<html><body>hello</body></html>');
   });
   await new Promise<void>(resolve => server.listen(customWebServerPort, resolve));
@@ -377,7 +410,7 @@ test('should be able to specify a custom baseURL with the server', async ({ runI
 
 test('should be able to use an existing server when reuseExistingServer:true', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+  const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
     res.end('<html><body>hello</body></html>');
   });
   await new Promise<void>(resolve => server.listen(port, resolve));
@@ -410,7 +443,7 @@ test('should be able to use an existing server when reuseExistingServer:true', a
 
 test('should throw when a server is already running on the given port and strict is true', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+  const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
     res.end('<html><body>hello</body></html>');
   });
   await new Promise<void>(resolve => server.listen(port, resolve));
@@ -442,7 +475,7 @@ test('should throw when a server is already running on the given port and strict
 for (const host of ['localhost', '127.0.0.1', '0.0.0.0']) {
   test(`should detect the server if a web-server is already running on ${host}`, async ({ runInlineTest }, { workerIndex }) => {
     const port = workerIndex * 2 + 10500;
-    const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+    const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
       res.end('<html><body>hello</body></html>');
     });
     await new Promise<void>(resolve => server.listen(port, host, resolve));
@@ -495,8 +528,9 @@ test(`should support self signed certificate`, async ({ runInlineTest, httpsServ
 test('should send Accept header', async ({ runInlineTest, server }) => {
   let acceptHeader: string | undefined | null = null;
   server.setRoute('/hello', (req, res) => {
-    if (acceptHeader === null)
+    if (acceptHeader === null) {
       acceptHeader = req.headers.accept;
+    }
     res.end('<html><body>hello</body></html>');
   });
   const result = await runInlineTest({
@@ -523,7 +557,7 @@ test('should send Accept header', async ({ runInlineTest, server }) => {
 
 test('should follow redirects', async ({ runInlineTest, server }) => {
   server.setRedirect('/redirect', '/redirected-to');
-  server.setRoute('/redirected-to', (req, res) => {
+  server.setRoute('/redirected-to', (_req, res) => {
     res.end('<html><body>hello</body></html>');
   });
   const result = await runInlineTest({
@@ -549,8 +583,9 @@ test('should follow redirects', async ({ runInlineTest, server }) => {
 
 test('should create multiple servers', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
         import { test, expect } from '@playwright/test';
 
         test('connect to the server', async ({page}) => {
@@ -561,7 +596,7 @@ test('should create multiple servers', async ({ runInlineTest }, { workerIndex }
           await page.locator('text=${port + 1}');
         });
       `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
         module.exports = {
           webServer: [
             {
@@ -577,7 +612,7 @@ test('should create multiple servers', async ({ runInlineTest }, { workerIndex }
           globalTeardown: 'globalTeardown.ts',
         };
         `,
-    'globalSetup.ts': `
+      'globalSetup.ts': `
         import { expect } from '@playwright/test';
         module.exports = async (config) => {
           expect(config.webServer, "The public API defines this type as singleton or null, so if using array style we fallback to null to avoid having the type lie to the user.").toBe(null);
@@ -591,14 +626,17 @@ test('should create multiple servers', async ({ runInlineTest }, { workerIndex }
           };
         };
         `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
         module.exports = async () => {
           const response = await fetch("http://localhost:${port}/hello");
           console.log('globalTeardown-status-' + response.status);
           await response.text();
         };
     `,
-  }, undefined, { DEBUG: 'pw:webserver' });
+    },
+    undefined,
+    { DEBUG: 'pw:webserver' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
@@ -606,24 +644,29 @@ test('should create multiple servers', async ({ runInlineTest }, { workerIndex }
   expect(result.output).toContain('passed');
 
   const expectedLogMessages = ['globalSetup-status-200', 'globalSetup-teardown-status', 'globalTeardown-status-200'];
-  const actualLogMessages = expectedLogMessages.map(log => ({
-    log,
-    index: result.output.indexOf(log),
-  })).sort((a, b) => a.index - b.index).filter(l => l.index !== -1).map(l => l.log);
+  const actualLogMessages = expectedLogMessages
+    .map(log => ({
+      log,
+      index: result.output.indexOf(log),
+    }))
+    .sort((a, b) => a.index - b.index)
+    .filter(l => l.index !== -1)
+    .map(l => l.log);
   expect(actualLogMessages).toStrictEqual(expectedLogMessages);
 });
 
 test.describe('baseURL with plugins', () => {
   test('plugins do not set it', async ({ runInlineTest }, { workerIndex }) => {
     const port = workerIndex * 2 + 10500;
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('connect to the server', async ({baseURL, page}) => {
           expect(baseURL).toBeUndefined();
         });
       `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
         import { webServer } from 'playwright/lib/runner';
         module.exports = {
           _plugins: [
@@ -634,21 +677,25 @@ test.describe('baseURL with plugins', () => {
           ]
         };
       `,
-    }, undefined, { DEBUG: 'pw:webserver' });
+      },
+      undefined,
+      { DEBUG: 'pw:webserver' }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
   });
 
   test('legacy config sets it alongside plugin', async ({ runInlineTest }, { workerIndex }) => {
     const port = workerIndex * 2 + 10500;
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('connect to the server', async ({baseURL, page}) => {
           expect(baseURL).toBe('http://localhost:${port}');
         });
       `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
         import { webServer } from 'playwright/lib/runner';
         module.exports = {
           webServer: {
@@ -663,7 +710,10 @@ test.describe('baseURL with plugins', () => {
           ]
         };
       `,
-    }, undefined, { DEBUG: 'pw:webserver' });
+      },
+      undefined,
+      { DEBUG: 'pw:webserver' }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
   });
@@ -671,12 +721,13 @@ test.describe('baseURL with plugins', () => {
 
 test('should treat 3XX as available server', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -684,7 +735,10 @@ test('should treat 3XX as available server', async ({ runInlineTest }, { workerI
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' });
+    },
+    {},
+    { DEBUG: 'pw:webserver' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
@@ -694,12 +748,13 @@ test('should treat 3XX as available server', async ({ runInlineTest }, { workerI
 test('should check ipv4 and ipv6 with happy eyeballs when URL is passed', async ({ runInlineTest }, { workerIndex }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20784' });
   const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node -e "require(\\'http\\').createServer((req, res) => res.end()).listen(${port}, \\'127.0.0.1\\')"',
@@ -707,7 +762,10 @@ test('should check ipv4 and ipv6 with happy eyeballs when URL is passed', async 
         }
       };
     `,
-  }, {}, { DEBUG: 'pw:webserver' });
+    },
+    {},
+    { DEBUG: 'pw:webserver' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('Process started');
@@ -717,12 +775,13 @@ test('should check ipv4 and ipv6 with happy eyeballs when URL is passed', async 
 
 test('should forward stdout when set to "pipe"', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -731,21 +790,25 @@ test('should forward stdout when set to "pipe"', async ({ runInlineTest }, { wor
         }
       };
     `,
-  }, undefined);
+    },
+    undefined
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('[WebServer] listening');
-  expect(result.output).toContain('[WebServer] error from server'); // stderr is piped by default
+  /** stderr is piped by default */
+  expect(result.output).toContain('[WebServer] error from server');
 });
 
 test('should be able to ignore "stderr"', async ({ runInlineTest }, { workerIndex }) => {
   const port = workerIndex * 2 + 10500;
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -754,7 +817,9 @@ test('should be able to ignore "stderr"', async ({ runInlineTest }, { workerInde
         }
       };
     `,
-  }, undefined);
+    },
+    undefined
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).not.toContain('error from server');
@@ -763,17 +828,18 @@ test('should be able to ignore "stderr"', async ({ runInlineTest }, { workerInde
 test('should forward stdout when set to "pipe" before server is ready', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'web-server.js': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'web-server.js': `
       console.log('output from server');
       console.log('\\n%%SEND-SIGINT%%');
       setTimeout(() => {}, 10000000);
     `,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node web-server.js',
@@ -783,7 +849,9 @@ test('should forward stdout when set to "pipe" before server is ready', async ({
         },
       };
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   await testProcess.exited;
@@ -838,7 +906,10 @@ test.describe('gracefulShutdown option', () => {
 
   function parseOutputLines(result: RunResult): string[] {
     const prefix = '[WebServer] %%';
-    return result.output.split('\n').filter(line => line.startsWith(prefix)).map(line => line.substring(prefix.length));
+    return result.output
+      .split('\n')
+      .filter(line => line.startsWith(prefix))
+      .map(line => line.substring(prefix.length));
   }
 
   test('sends SIGKILL by default', async ({ runInlineTest }) => {
@@ -848,12 +919,18 @@ test.describe('gracefulShutdown option', () => {
 
   test('can be configured to send SIGTERM', async ({ runInlineTest }) => {
     const result = await runInlineTest(files({ gracefulShutdown: { signal: 'SIGTERM', timeout: 500 } }), { workers: 1 });
-    expect(parseOutputLines(result).sort()).toEqual(['childprocess received SIGTERM', 'webserver received SIGTERM but stubbornly refuses to wind down']);
+    expect(parseOutputLines(result).sort()).toEqual([
+      'childprocess received SIGTERM',
+      'webserver received SIGTERM but stubbornly refuses to wind down',
+    ]);
   });
 
   test('can be configured to send SIGINT', async ({ runInlineTest }) => {
     const result = await runInlineTest(files({ gracefulShutdown: { signal: 'SIGINT', timeout: 500 } }), { workers: 1 });
-    expect(parseOutputLines(result).sort()).toEqual(['childprocess received SIGINT', 'webserver received SIGINT but stubbornly refuses to wind down']);
+    expect(parseOutputLines(result).sort()).toEqual([
+      'childprocess received SIGINT',
+      'webserver received SIGINT but stubbornly refuses to wind down',
+    ]);
   });
 });
 
@@ -863,12 +940,13 @@ test.describe('name option', () => {
     const name1 = 'CustomName1';
     const name2 = 'CustomName2';
     const defaultPrefix = 'WebServer';
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
       module.exports = {
         webServer: [
           {
@@ -884,7 +962,9 @@ test.describe('name option', () => {
         ],
       };
     `,
-    }, undefined);
+      },
+      undefined
+    );
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain(`[${name1}]`);
     expect(result.output).toContain(`[${name2}]`);
@@ -894,12 +974,13 @@ test.describe('name option', () => {
   test('should use default prefix when name option is not set', async ({ runInlineTest }, { workerIndex }) => {
     const port = workerIndex * 2 + 10500;
     const defaultPrefix = 'WebServer';
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
       module.exports = {
         webServer: {
           command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
@@ -907,19 +988,22 @@ test.describe('name option', () => {
         },
       };
     `,
-    }, undefined);
+      },
+      undefined
+    );
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain(`[${defaultPrefix}]`);
   });
 });
 
 test('should throw helpful error when command is empty', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'test.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {});
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
     module.exports = {
       webServer: [
         {
@@ -929,23 +1013,26 @@ test('should throw helpful error when command is empty', async ({ runInlineTest 
       ],
     };
   `,
-  }, undefined);
+    },
+    undefined
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('config.webServer.command cannot be empty');
 });
 
 for (const stdio of ['stdout', 'stderr']) {
   test(`should wait for ${stdio}`, async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('pass', async ({}) => {});
       `,
-      'server.js': `
+        'server.js': `
         setTimeout(() => { console.${stdio === 'stdout' ? 'log' : 'error'}('server started'); }, 1000);
         setTimeout(() => {}, 100000);
       `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
         module.exports = {
           webServer: [
             {
@@ -956,23 +1043,26 @@ for (const stdio of ['stdout', 'stderr']) {
           ],
         };
       `,
-    }, undefined);
+      },
+      undefined
+    );
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain('server started');
   });
 
   test(`should wait for ${stdio} with ANSI escape codes`, async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('pass', async ({}) => {});
       `,
-      'server.js': `
+        'server.js': `
         // Emit text wrapped in ANSI color escape codes.
         setTimeout(() => { console.${stdio === 'stdout' ? 'log' : 'error'}('\\u001b[32mserver started\\u001b[39m'); }, 1000);
         setTimeout(() => {}, 100000);
       `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
         module.exports = {
           webServer: [
             {
@@ -983,24 +1073,27 @@ for (const stdio of ['stdout', 'stderr']) {
           ],
         };
       `,
-    }, undefined);
+      },
+      undefined
+    );
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain('server started');
   });
 
   test(`should wait for ${stdio} w/group`, async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'test.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'test.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('pass', async ({}) => {
           console.log('My server port is ' + process.env['MY_SERVER_PORT']);
         });
       `,
-      'server.js': `
+        'server.js': `
         setTimeout(() => { console.${stdio === 'stdout' ? 'log' : 'error'}('Listening on port 123'); }, 1000);
         setTimeout(() => {}, 100000);
       `,
-      'playwright.config.ts': `
+        'playwright.config.ts': `
         module.exports = {
           webServer: [
             {
@@ -1011,7 +1104,9 @@ for (const stdio of ['stdout', 'stderr']) {
           ],
         };
       `,
-    }, undefined);
+      },
+      undefined
+    );
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain('Listening on port 123');
     expect(result.output).toContain('My server port is 123');

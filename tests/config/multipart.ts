@@ -25,9 +25,11 @@ export type MultipartBody = {
   files: Record<string, formidable.File>;
 };
 
-// Parses a multipart request the test server received. The server reads every request body as it
-// arrives, and formidable 3 only starts listening a tick later, so it gets the body the server
-// buffered. formidable gives each field and file as an array; this keeps the first of each.
+/**
+ * Parses a multipart request the test server received. The server reads every request body as it
+ * arrives, and formidable 3 only starts listening a tick later, so it gets the body the server
+ * buffered. formidable gives each field and file as an array; this keeps the first of each.
+ */
 export async function parseMultipart(request: IncomingMessage, options?: formidable.Options): Promise<MultipartBody> {
   const body = await (request as IncomingMessage & { postBody: Promise<Buffer> }).postBody;
   const stream = Object.assign(Readable.from([body]), { headers: request.headers });

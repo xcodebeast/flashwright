@@ -26,13 +26,10 @@ import type { TraceModel } from '@isomorphic/trace/traceModel';
  * A view of the collection of standard settings used between various applications
  */
 export const DefaultSettingsView: React.FC<{
-  location: 'ui-mode' | 'trace-viewer',
-  model?: TraceModel,
+  location: 'ui-mode' | 'trace-viewer';
+  model?: TraceModel;
 }> = ({ location, model }) => {
-  const [
-    shouldPopulateCanvasFromScreenshot,
-    setShouldPopulateCanvasFromScreenshot,
-  ] = useSetting('shouldPopulateCanvasFromScreenshot', false);
+  const [shouldPopulateCanvasFromScreenshot, setShouldPopulateCanvasFromScreenshot] = useSetting('shouldPopulateCanvasFromScreenshot', false);
   const [displayAriaMode, setDisplayAriaMode] = useSetting('displayAriaMode', false);
   const [theme, setTheme] = useThemeSetting();
   const [mergeFiles, setMergeFiles] = useSetting('mergeFiles', false);
@@ -46,14 +43,18 @@ export const DefaultSettingsView: React.FC<{
           value: theme,
           set: setTheme,
           name: 'Theme',
-          options: kThemeOptions
+          options: kThemeOptions,
         } satisfies Setting<Theme>,
-        ...(location === 'ui-mode' ? [{
-          type: 'check',
-          value: mergeFiles,
-          set: setMergeFiles,
-          name: 'Merge files'
-        } satisfies Setting] : []),
+        ...(location === 'ui-mode'
+          ? [
+              {
+                type: 'check',
+                value: mergeFiles,
+                set: setMergeFiles,
+                name: 'Merge files',
+              } satisfies Setting,
+            ]
+          : []),
         {
           type: 'check',
           value: shouldPopulateCanvasFromScreenshot,

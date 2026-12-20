@@ -49,7 +49,10 @@ import type * as channels from '../channels';
 import type { Progress } from '../progress';
 import type { URLMatch } from '@isomorphic/urlMatch';
 
-export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channels.BrowserContextChannel, DispatcherScope> implements channels.BrowserContextChannel {
+export class BrowserContextDispatcher
+  extends Dispatcher<BrowserContext, channels.BrowserContextChannel, DispatcherScope>
+  implements channels.BrowserContextChannel
+{
   _type_BrowserContext = true;
   private _context: BrowserContext;
   private _subscriptions = new Set<channels.BrowserContextUpdateSubscriptionParams['event']>();
@@ -69,7 +72,7 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
   }
 
   private constructor(parentScope: DispatcherScope, context: BrowserContext) {
-    // We will reparent these to the context below.
+    /** We will reparent these to the context below. */
     const debugger_ = DebuggerDispatcher.from(parentScope as BrowserContextDispatcher, context.debugger());
     const requestContext = APIRequestContextDispatcher.from(parentScope as BrowserContextDispatcher, context.fetchRequest);
     const tracing = TracingDispatcher.from(parentScope as BrowserContextDispatcher, context.tracing);
@@ -87,8 +90,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
 
     this._requestInterceptor = (route, request) => {
       const matchesSome = this._interceptionUrlMatchers.some(urlMatch => urlMatches(this._context._options.baseURL, request.url(), urlMatch));
-      // If there is already a dispatcher, that means we've already routed this request through page.
-      // Client expects a single `route` event, either on the page or on the context, so we can just fallback here.
+      /**
+       * If there is already a dispatcher, that means we've already routed this request through page.
+       * Client expects a single `route` event, either on the page or on the context, so we can just fallback here.
+       */
       const routeDispatcher = this.connection.existingDispatcher<RouteDispatcher>(route);
       if (!matchesSome || routeDispatcher) {
         route.continue({ isFallback: true }).catch(() => {});
@@ -98,11 +103,14 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     };
 
     this._context = context;
-    // Note: when launching persistent context, or connecting to an existing browser,
-    // dispatcher is created very late, so we can already have pages, videos and everything else.
+    /**
+     * Note: when launching persistent context, or connecting to an existing browser,
+     * dispatcher is created very late, so we can already have pages, videos and everything else.
+     */
 
-    for (const page of context.announcedPages())
+    for (const page of context.announcedPages()) {
       this._dispatchEvent('page', { page: PageDispatcher.from(this, page) });
+    }
     this.addObjectListener(BrowserContext.Events.Page, page => {
       this._dispatchEvent('page', { page: PageDispatcher.from(this, page) });
     });
@@ -111,9 +119,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
       this._dispose();
     });
     this.addObjectListener(BrowserContext.Events.PageError, (pageError: PageError, page: Page) => {
-      // Flashwright: a preloaded document's errors are reported when its goto shows it.
-      if (!page.preload)
+      /** Flashwright: a preloaded document's errors are reported when its goto shows it. */
+      if (!page.preload) {
         this._dispatchPageError(pageError, page);
+      }
     });
     this.addObjectListener(BrowserContext.Events.Console, (message: ConsoleMessage) => {
       const pageDispatcher = PageDispatcher.fromNullable(this, message.page());
@@ -127,72 +136,87 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
       }
     });
     this._dialogHandler = dialog => {
-      if (!this._shouldDispatchEvent(dialog.page(), 'dialog'))
+      if (!this._shouldDispatchEvent(dialog.page(), 'dialog')) {
         return false;
+      }
       this._dispatchEvent('dialog', { dialog: new DialogDispatcher(this, dialog) });
       return true;
     };
     context.dialogManager.addDialogHandler(this._dialogHandler);
     this._dialogClosedListener = dialog => {
-      if (!this._shouldDispatchEvent(dialog.page(), 'dialogClosed'))
+      if (!this._shouldDispatchEvent(dialog.page(), 'dialogClosed')) {
         return;
+      }
       const dialogDispatcher = this.connection.existingDispatcher<DialogDispatcher>(dialog) || new DialogDispatcher(this, dialog);
       this._dispatchEvent('dialogClosed', { dialog: dialogDispatcher });
     };
     context.dialogManager.addDialogClosedListener(this._dialogClosedListener);
 
     if (context._browser.options.name === 'chromium' && this._object._browser instanceof CRBrowser) {
-      for (const serviceWorker of (context as CRBrowserContext).serviceWorkers())
+      for (const serviceWorker of (context as CRBrowserContext).serviceWorkers()) {
         this._dispatchEvent('serviceWorker', { worker: new WorkerDispatcher(this, serviceWorker) });
-      this.addObjectListener(CRBrowserContext.CREvents.ServiceWorker, serviceWorker => this._dispatchEvent('serviceWorker', { worker: new WorkerDispatcher(this, serviceWorker) }));
+      }
+      this.addObjectListener(CRBrowserContext.CREvents.ServiceWorker, serviceWorker =>
+        this._dispatchEvent('serviceWorker', { worker: new WorkerDispatcher(this, serviceWorker) })
+      );
     }
-    this.addObjectListener(BrowserContext.Events.Request, (request: Request) =>  {
-      // Create dispatcher, if:
-      // - There are listeners to the requests.
-      // - We are redirected from a reported request so that redirectedTo was updated on client.
-      // - We are a navigation request and dispatcher will be reported as a part of the goto return value and newDocument param anyways.
-      //   By the time requestFinished is triggered to update the request, we should have a request on the client already.
-      if (isHiddenByPreload(request))
+    this.addObjectListener(BrowserContext.Events.Request, (request: Request) => {
+      /**
+       * Create dispatcher, if:
+       * - There are listeners to the requests.
+       * - We are redirected from a reported request so that redirectedTo was updated on client.
+       * - We are a navigation request and dispatcher will be reported as a part of the goto return value and newDocument param anyways.
+       *   By the time requestFinished is triggered to update the request, we should have a request on the client already.
+       */
+      if (isHiddenByPreload(request)) {
         return;
+      }
       const redirectFromDispatcher = request.redirectedFrom() && this.connection.existingDispatcher(request.redirectedFrom());
-      if (!redirectFromDispatcher && !this._shouldDispatchNetworkEvent(request, 'request') && !request.isNavigationRequest())
+      if (!redirectFromDispatcher && !this._shouldDispatchNetworkEvent(request, 'request') && !request.isNavigationRequest()) {
         return;
+      }
       const requestDispatcher = RequestDispatcher.from(this, request);
       this._dispatchEvent('request', {
         request: requestDispatcher,
-        page: PageDispatcher.fromNullable(this, request.frame()?._page.initializedOrUndefined())
+        page: PageDispatcher.fromNullable(this, request.frame()?._page.initializedOrUndefined()),
       });
     });
     this.addObjectListener(BrowserContext.Events.Response, (response: Response) => {
-      if (isHiddenByPreload(response.request()))
+      if (isHiddenByPreload(response.request())) {
         return;
+      }
       const requestDispatcher = this.connection.existingDispatcher<RequestDispatcher>(response.request());
-      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(response.request(), 'response'))
+      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(response.request(), 'response')) {
         return;
+      }
       this._dispatchEvent('response', {
         response: ResponseDispatcher.from(this, response),
-        page: PageDispatcher.fromNullable(this, response.frame()?._page.initializedOrUndefined())
+        page: PageDispatcher.fromNullable(this, response.frame()?._page.initializedOrUndefined()),
       });
     });
     this.addObjectListener(BrowserContext.Events.RequestFailed, (request: Request) => {
-      if (isHiddenByPreload(request))
+      if (isHiddenByPreload(request)) {
         return;
+      }
       const requestDispatcher = this.connection.existingDispatcher<RequestDispatcher>(request);
-      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(request, 'requestFailed'))
+      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(request, 'requestFailed')) {
         return;
+      }
       this._dispatchEvent('requestFailed', {
         request: RequestDispatcher.from(this, request),
         failureText: request._failureText || undefined,
         responseEndTiming: request._responseEndTiming,
-        page: PageDispatcher.fromNullable(this, request.frame()?._page.initializedOrUndefined())
+        page: PageDispatcher.fromNullable(this, request.frame()?._page.initializedOrUndefined()),
       });
     });
-    this.addObjectListener(BrowserContext.Events.RequestFinished, ({ request, response }: { request: Request, response: Response | null }) => {
-      if (isHiddenByPreload(request))
+    this.addObjectListener(BrowserContext.Events.RequestFinished, ({ request, response }: { request: Request; response: Response | null }) => {
+      if (isHiddenByPreload(request)) {
         return;
+      }
       const requestDispatcher = this.connection.existingDispatcher<RequestDispatcher>(request);
-      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(request, 'requestFinished'))
+      if (!requestDispatcher && !this._shouldDispatchNetworkEvent(request, 'requestFinished')) {
         return;
+      }
       this._dispatchEvent('requestFinished', {
         request: RequestDispatcher.from(this, request),
         response: ResponseDispatcher.fromNullable(this, response),
@@ -214,22 +238,31 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     });
   }
 
-  // Flashwright: see PageDispatcher._showPreloadedDocument.
+  /** Flashwright: see PageDispatcher._showPreloadedDocument. */
   _showPageErrors(page: Page) {
-    for (const pageError of page.takePreloadPageErrors())
+    for (const pageError of page.takePreloadPageErrors()) {
       this._dispatchPageError(pageError, page);
+    }
   }
 
-  private _shouldDispatchNetworkEvent(request: Request, event: channels.BrowserContextUpdateSubscriptionParams['event'] & channels.PageUpdateSubscriptionParams['event']): boolean {
+  private _shouldDispatchNetworkEvent(
+    request: Request,
+    event: channels.BrowserContextUpdateSubscriptionParams['event'] & channels.PageUpdateSubscriptionParams['event']
+  ): boolean {
     return this._shouldDispatchEvent(request.frame()?._page?.initializedOrUndefined(), event);
   }
 
-  private _shouldDispatchEvent(page: Page | null | undefined, event: channels.BrowserContextUpdateSubscriptionParams['event'] & channels.PageUpdateSubscriptionParams['event']): boolean {
-    if (this._subscriptions.has(event))
+  private _shouldDispatchEvent(
+    page: Page | null | undefined,
+    event: channels.BrowserContextUpdateSubscriptionParams['event'] & channels.PageUpdateSubscriptionParams['event']
+  ): boolean {
+    if (this._subscriptions.has(event)) {
       return true;
+    }
     const pageDispatcher = page ? this.connection.existingDispatcher<PageDispatcher>(page) : undefined;
-    if (pageDispatcher?._subscriptions.has(event))
+    if (pageDispatcher?._subscriptions.has(event)) {
       return true;
+    }
     return false;
   }
 
@@ -239,8 +272,9 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
       text: message.text(),
       args: message.args().map(a => {
         const elementHandle = a.asElement();
-        if (elementHandle)
+        if (elementHandle) {
           return ElementHandleDispatcher.from(FrameDispatcher.from(this, elementHandle._frame), elementHandle);
+        }
         return JSHandleDispatcher.fromJSHandle(jsScope, a);
       }),
       location: message.location(),
@@ -248,7 +282,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     };
   }
 
-  async createTempFiles(params: channels.BrowserContextCreateTempFilesParams, progress: Progress): Promise<channels.BrowserContextCreateTempFilesResult> {
+  async createTempFiles(
+    params: channels.BrowserContextCreateTempFilesParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextCreateTempFilesResult> {
     const dir = this._context._browser.options.artifactsDir;
     const tmpDir = path.join(dir, 'upload-' + createGuid());
     const tempDirWithRootName = params.rootDirName ? path.join(tmpDir, path.basename(params.rootDirName)) : tmpDir;
@@ -256,31 +293,42 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this._context._tempDirs.push(tmpDir);
     return {
       rootDir: params.rootDirName ? new WritableStreamDispatcher(this, tempDirWithRootName) : undefined,
-      writableStreams: await Promise.all(params.items.map(async item => {
-        const itemPath = throwingResolveWithinRoot(tempDirWithRootName, item.name);
-        await progress.race(fs.promises.mkdir(path.dirname(itemPath), { recursive: true }));
-        const file = fs.createWriteStream(itemPath);
-        return new WritableStreamDispatcher(this, file, item.lastModifiedMs);
-      }))
+      writableStreams: await Promise.all(
+        params.items.map(async item => {
+          const itemPath = throwingResolveWithinRoot(tempDirWithRootName, item.name);
+          await progress.race(fs.promises.mkdir(path.dirname(itemPath), { recursive: true }));
+          const file = fs.createWriteStream(itemPath);
+          return new WritableStreamDispatcher(this, file, item.lastModifiedMs);
+        })
+      ),
     };
   }
 
   async exposeBinding(params: channels.BrowserContextExposeBindingParams, progress: Progress): Promise<channels.BrowserContextExposeBindingResult> {
-    const binding = await this._context.exposeBinding(progress, params.name, (source, ...args) => {
-      // When reusing the context, we might have some bindings called late enough,
-      // after context and page dispatchers have been disposed.
-      if (this._disposed)
-        return;
-      const pageDispatcher = PageDispatcher.from(this, source.page);
-      const binding = new BindingCallDispatcher(pageDispatcher, params.name, source, args);
-      this._dispatchEvent('bindingCall', { binding });
-      return binding.promise();
-    }, undefined, params.noGlobal);
+    const binding = await this._context.exposeBinding(
+      progress,
+      params.name,
+      (source, ...args) => {
+        /**
+         * When reusing the context, we might have some bindings called late enough,
+         * after context and page dispatchers have been disposed.
+         */
+        if (this._disposed) {
+          return;
+        }
+        const pageDispatcher = PageDispatcher.from(this, source.page);
+        const binding = new BindingCallDispatcher(pageDispatcher, params.name, source, args);
+        this._dispatchEvent('bindingCall', { binding });
+        return binding.promise();
+      },
+      undefined,
+      params.noGlobal
+    );
     this._disposables.push(binding);
     return { disposable: new DisposableDispatcher(this, binding) };
   }
 
-  async newPage(params: channels.BrowserContextNewPageParams, progress: Progress): Promise<channels.BrowserContextNewPageResult> {
+  async newPage(_params: channels.BrowserContextNewPageParams, progress: Progress): Promise<channels.BrowserContextNewPageResult> {
     return { page: PageDispatcher.from(this, await this._context.newPage(progress)) };
   }
 
@@ -289,27 +337,27 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
   }
 
   async addCookies(params: channels.BrowserContextAddCookiesParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
     await progress.race(this._context.addCookies(params.cookies));
   }
 
   async clearCookies(params: channels.BrowserContextClearCookiesParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
     await progress.race(this._context.clearCookies(parseClearCookiesParams(params)));
   }
 
   async grantPermissions(params: channels.BrowserContextGrantPermissionsParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
     await progress.race(this._context.grantPermissions(params.permissions, params.origin));
   }
 
-  async clearPermissions(params: channels.BrowserContextClearPermissionsParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
+  async clearPermissions(_params: channels.BrowserContextClearPermissionsParams, progress: Progress): Promise<void> {
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
     await progress.race(this._context.clearPermissions());
   }
 
   async setGeolocation(params: channels.BrowserContextSetGeolocationParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
     await progress.race(this._context.setGeolocation(params.geolocation));
   }
 
@@ -322,7 +370,7 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
   }
 
   async setHTTPCredentials(params: channels.BrowserContextSetHTTPCredentialsParams, progress: Progress): Promise<void> {
-    // Note: this operation is deprecated, so we do not properly cleanup.
+    /** Note: this operation is deprecated, so we do not properly cleanup. */
     await this._context.setHTTPCredentials(progress, params.httpCredentials);
   }
 
@@ -336,20 +384,25 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     const hadMatchers = this._interceptionUrlMatchers.length > 0;
     this._interceptionUrlMatchers = params.patterns.map(deserializeURLMatch);
     if (!params.patterns.length) {
-      // Note: it is important to remove the interceptor when there are no patterns,
-      // because that disables the slow-path interception in the browser itself.
-      if (hadMatchers)
+      /**
+       * Note: it is important to remove the interceptor when there are no patterns,
+       * because that disables the slow-path interception in the browser itself.
+       */
+      if (hadMatchers) {
         await progress.race(this._context.removeRequestInterceptor(this._requestInterceptor));
+      }
     } else {
-      if (!hadMatchers)
+      if (!hadMatchers) {
         await this._context.addRequestInterceptor(progress, this._requestInterceptor);
+      }
     }
   }
 
   async setWebSocketInterceptionPatterns(params: channels.PageSetWebSocketInterceptionPatternsParams, progress: Progress): Promise<void> {
     this._webSocketInterceptionPatterns = params.patterns;
-    if (params.patterns.length && !this._routeWebSocketInitScript)
+    if (params.patterns.length && !this._routeWebSocketInitScript) {
       this._routeWebSocketInitScript = await WebSocketRouteDispatcher.install(progress, this.connection, this._context);
+    }
   }
 
   async storageState(params: channels.BrowserContextStorageStateParams, progress: Progress): Promise<channels.BrowserContextStorageStateResult> {
@@ -369,39 +422,55 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
   }
 
   async startRecording(params: channels.BrowserContextStartRecordingParams, progress: Progress): Promise<void> {
-    if (this._recorderApp)
+    if (this._recorderApp) {
       throw new Error('Recording is already in progress.');
-    // Recorder events only go to the connection that started the recording.
-    this._recorderApp = await progress.race(ProgrammaticRecorderApp.start(this._context, params, ({ event, data, page, code }) => {
-      this._dispatchEvent('recorderEvent', { event, data, code, page: PageDispatcher.from(this, page) });
-    }));
+    }
+    /** Recorder events only go to the connection that started the recording. */
+    this._recorderApp = await progress.race(
+      ProgrammaticRecorderApp.start(this._context, params, ({ event, data, page, code }) => {
+        this._dispatchEvent('recorderEvent', { event, data, code, page: PageDispatcher.from(this, page) });
+      })
+    );
   }
 
-  async stopRecording(params: channels.BrowserContextStopRecordingParams, progress: Progress): Promise<void> {
+  async stopRecording(_params: channels.BrowserContextStopRecordingParams, progress: Progress): Promise<void> {
     const recorderApp = this._recorderApp;
     this._recorderApp = undefined;
-    if (recorderApp)
+    if (recorderApp) {
       await progress.race(recorderApp.stop());
+    }
   }
 
-  async exposeConsoleApi(params: channels.BrowserContextExposeConsoleApiParams, progress: Progress): Promise<void> {
+  async exposeConsoleApi(_params: channels.BrowserContextExposeConsoleApiParams, progress: Progress): Promise<void> {
     await this._context.exposeConsoleApi(progress);
   }
 
-  async pause(params: channels.BrowserContextPauseParams, progress: Progress) {
-    // Debugger will take care of this.
+  async pause(_params: channels.BrowserContextPauseParams, _progress: Progress) {
+    /** Debugger will take care of this. */
   }
 
   async newCDPSession(params: channels.BrowserContextNewCDPSessionParams, progress: Progress): Promise<channels.BrowserContextNewCDPSessionResult> {
-    if (this._object._browser.options.browserType !== 'chromium')
+    if (this._object._browser.options.browserType !== 'chromium') {
       throw new Error(`CDP session is only available in Chromium`);
-    if (!params.page && !params.frame || params.page && params.frame)
+    }
+    if ((!params.page && !params.frame) || (params.page && params.frame)) {
       throw new Error(`CDP session must be initiated with either Page or Frame, not none or both`);
+    }
     const crBrowserContext = this._object as CRBrowserContext;
-    return { session: new CDPSessionDispatcher(this, await progress.race(crBrowserContext.newCDPSession((params.page ? params.page as PageDispatcher : params.frame as FrameDispatcher)._object))) };
+    return {
+      session: new CDPSessionDispatcher(
+        this,
+        await progress.race(
+          crBrowserContext.newCDPSession((params.page ? (params.page as PageDispatcher) : (params.frame as FrameDispatcher))._object)
+        )
+      ),
+    };
   }
 
-  async clockFastForward(params: channels.BrowserContextClockFastForwardParams, progress: Progress): Promise<channels.BrowserContextClockFastForwardResult> {
+  async clockFastForward(
+    params: channels.BrowserContextClockFastForwardParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextClockFastForwardResult> {
     await progress.race(this._context.clock.fastForward(params.ticksString ?? params.ticksNumber ?? 0));
   }
 
@@ -414,7 +483,7 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this._clockPaused = true;
   }
 
-  async clockResume(params: channels.BrowserContextClockResumeParams, progress: Progress): Promise<channels.BrowserContextClockResumeResult> {
+  async clockResume(_params: channels.BrowserContextClockResumeParams, progress: Progress): Promise<channels.BrowserContextClockResumeResult> {
     await this._context.clock.resume(progress);
     this._clockPaused = false;
   }
@@ -423,44 +492,63 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     await progress.race(this._context.clock.runFor(params.ticksString ?? params.ticksNumber ?? 0));
   }
 
-  async clockSetFixedTime(params: channels.BrowserContextClockSetFixedTimeParams, progress: Progress): Promise<channels.BrowserContextClockSetFixedTimeResult> {
+  async clockSetFixedTime(
+    params: channels.BrowserContextClockSetFixedTimeParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextClockSetFixedTimeResult> {
     await progress.race(this._context.clock.setFixedTime(params.timeString ?? params.timeNumber ?? 0));
   }
 
-  async clockSetSystemTime(params: channels.BrowserContextClockSetSystemTimeParams, progress: Progress): Promise<channels.BrowserContextClockSetSystemTimeResult> {
+  async clockSetSystemTime(
+    params: channels.BrowserContextClockSetSystemTimeParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextClockSetSystemTimeResult> {
     await progress.race(this._context.clock.setSystemTime(params.timeString ?? params.timeNumber ?? 0));
   }
 
-  async credentialsInstall(params: channels.BrowserContextCredentialsInstallParams, progress: Progress): Promise<channels.BrowserContextCredentialsInstallResult> {
+  async credentialsInstall(
+    _params: channels.BrowserContextCredentialsInstallParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextCredentialsInstallResult> {
     await this._context.credentials.install(progress);
   }
 
-  async credentialsCreate(params: channels.BrowserContextCredentialsCreateParams, progress: Progress): Promise<channels.BrowserContextCredentialsCreateResult> {
+  async credentialsCreate(
+    params: channels.BrowserContextCredentialsCreateParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextCredentialsCreateResult> {
     const credential = await progress.race(this._context.credentials.create(params));
     return { credential };
   }
 
-  async credentialsGet(params: channels.BrowserContextCredentialsGetParams, progress: Progress): Promise<channels.BrowserContextCredentialsGetResult> {
+  async credentialsGet(
+    params: channels.BrowserContextCredentialsGetParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextCredentialsGetResult> {
     const credentials = await progress.race(this._context.credentials.get(params));
     return { credentials };
   }
 
-  async credentialsDelete(params: channels.BrowserContextCredentialsDeleteParams, progress: Progress): Promise<channels.BrowserContextCredentialsDeleteResult> {
+  async credentialsDelete(
+    params: channels.BrowserContextCredentialsDeleteParams,
+    progress: Progress
+  ): Promise<channels.BrowserContextCredentialsDeleteResult> {
     await progress.race(this._context.credentials.delete(params.id));
   }
 
-  async updateSubscription(params: channels.BrowserContextUpdateSubscriptionParams, progress: Progress): Promise<void> {
-    if (params.enabled)
+  async updateSubscription(params: channels.BrowserContextUpdateSubscriptionParams, _progress: Progress): Promise<void> {
+    if (params.enabled) {
       this._subscriptions.add(params.event);
-    else
+    } else {
       this._subscriptions.delete(params.event);
+    }
   }
 
-  async registerSelectorEngine(params: channels.BrowserContextRegisterSelectorEngineParams, progress: Progress): Promise<void> {
+  async registerSelectorEngine(params: channels.BrowserContextRegisterSelectorEngineParams, _progress: Progress): Promise<void> {
     this._object.selectors().register(params.selectorEngine);
   }
 
-  async setTestIdAttributeName(params: channels.BrowserContextSetTestIdAttributeNameParams, progress: Progress): Promise<void> {
+  async setTestIdAttributeName(params: channels.BrowserContextSetTestIdAttributeNameParams, _progress: Progress): Promise<void> {
     this._object.selectors().setTestIdAttributeName(params.testIdAttributeName);
   }
 
@@ -469,27 +557,32 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this._recorderApp = undefined;
     recorderApp?.stop().catch(() => {});
 
-    // Avoid protocol calls for the closed context.
-    if (this._context.isClosingOrClosed())
+    /** Avoid protocol calls for the closed context. */
+    if (this._context.isClosingOrClosed()) {
       return;
+    }
 
-    // Cleanup properly and leave the page in a good state. Other clients may still connect and use it.
+    /** Cleanup properly and leave the page in a good state. Other clients may still connect and use it. */
     this._context.dialogManager.removeDialogHandler(this._dialogHandler);
     this._context.dialogManager.removeDialogClosedListener(this._dialogClosedListener);
     this._interceptionUrlMatchers = [];
     this._context.removeRequestInterceptor(this._requestInterceptor).catch(() => {});
     disposeAll(this._disposables).catch(() => {});
-    if (this._routeWebSocketInitScript)
+    if (this._routeWebSocketInitScript) {
       WebSocketRouteDispatcher.uninstall(this.connection, this._context, this._routeWebSocketInitScript).catch(() => {});
+    }
     this._routeWebSocketInitScript = undefined;
-    if (this._clockPaused)
+    if (this._clockPaused) {
       this._context.clock.resumeNoReply();
+    }
     this._clockPaused = false;
   }
 }
 
-// Flashwright: what a preloaded document's requests do is not reported before its goto shows it,
-// nor after it is put back to a blank tab (see pagePreload.ts).
+/**
+ * Flashwright: what a preloaded document's requests do is not reported before its goto shows it,
+ * nor after it is put back to a blank tab (see pagePreload.ts).
+ */
 function isHiddenByPreload(request: Request): boolean {
   return !!request._preload && !request._preload.shown;
 }

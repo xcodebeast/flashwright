@@ -77,10 +77,15 @@ it('should properly format :nth-child() in strict mode message', async ({ page }
     </div>
   </div>
   `);
-  const error = await page.locator('.foo').hover().catch(e => e);
+  const error = await page
+    .locator('.foo')
+    .hover()
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
-  // Second div has body > div:nth-child(2) > div:nth-child(2) selector which would be ambiguous
-  // if '>' were ' '.
+  /**
+   * Second div has body > div:nth-child(2) > div:nth-child(2) selector which would be ambiguous
+   * if '>' were ' '.
+   */
   expect(error.message).toContain('body > div:nth-child(2) > div:nth-child(2)');
 });
 
@@ -100,7 +105,10 @@ it('should escape class names', async ({ page }) => {
     </div>
   </div>
   `);
-  const error = await page.locator('.foo').hover().catch(e => e);
+  const error = await page
+    .locator('.foo')
+    .hover()
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
   expect(error.message).toContain('<div class=\"foo bar:0');
   expect(error.message).toContain('<div class=\"foo bar:1');
@@ -114,7 +122,9 @@ it('should escape tag names', async ({ page }) => {
       <span>special test description</span>
     </q:template>
   `);
-  const error = await expect(page.getByText('special test description')).toBeVisible().catch(e => e);
+  const error = await expect(page.getByText('special test description'))
+    .toBeVisible()
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
   expect(error.message).toContain(`getByText('special test description').first()`);
   expect(error.message).toContain(`locator('q\\\\:template').filter({ hasText: 'special test description' })`);
@@ -122,7 +132,10 @@ it('should escape tag names', async ({ page }) => {
 
 it('should keep the engine name for a "text=.." selector in strict mode', async ({ page }) => {
   await page.setContent(`<div>..loading</div><div>..loading</div>`);
-  const error = await page.locator('text=..loading').hover().catch(e => e);
+  const error = await page
+    .locator('text=..loading')
+    .hover()
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
   expect(error.message).toContain(`locator('text=..loading')`);
 });

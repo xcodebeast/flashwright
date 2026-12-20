@@ -20,7 +20,7 @@ import type { Tab } from './tab';
 export async function waitForCompletion<R>(tab: Tab, callback: () => Promise<R>): Promise<R> {
   const settleMs = tab.context.config.timeouts?.settle ?? 500;
   const adaptive = !!tab.context.config.timeouts?.adaptiveSettle;
-  const settle = () => adaptive ? tab.waitForQuiet(settleMs) : tab.waitForTimeout(settleMs);
+  const settle = () => (adaptive ? tab.waitForQuiet(settleMs) : tab.waitForTimeout(settleMs));
   const requests: playwright.Request[] = [];
 
   const requestListener = (request: playwright.Request) => requests.push(request);
@@ -39,29 +39,39 @@ export async function waitForCompletion<R>(tab: Tab, callback: () => Promise<R>)
 
   const requestedNavigation = requests.some(request => request.isNavigationRequest());
   if (requestedNavigation) {
-    await tab.page.mainFrame().waitForLoadState('load', { timeout: 10000 }).catch(() => {});
+    await tab.page
+      .mainFrame()
+      .waitForLoadState('load', { timeout: 10000 })
+      .catch(() => {});
     return result;
   }
 
   const promises: Promise<any>[] = [];
   for (const request of requests) {
-    if (['document', 'stylesheet', 'script', 'xhr', 'fetch'].includes(request.resourceType()))
-      promises.push(request.response().then(r => r?.finished()).catch(() => {}));
-    else
+    if (['document', 'stylesheet', 'script', 'xhr', 'fetch'].includes(request.resourceType())) {
+      promises.push(
+        request
+          .response()
+          .then(r => r?.finished())
+          .catch(() => {})
+      );
+    } else {
       promises.push(request.response().catch(() => {}));
+    }
   }
   const timeout = new Promise<void>(resolve => setTimeout(resolve, 5000));
   await Promise.race([Promise.all(promises), timeout]);
-  if (requests.length)
+  if (requests.length) {
     await settle();
+  }
 
   return result;
 }
 
-export function eventWaiter<T>(page: playwright.Page, event: string, timeout: number): { promise: Promise<T | undefined>, abort: () => void } {
+export function eventWaiter<T>(page: playwright.Page, event: string, timeout: number): { promise: Promise<T | undefined>; abort: () => void } {
   const disposables: (() => void)[] = [];
 
-  const eventPromise = new Promise<T | undefined>((resolve, reject) => {
+  const eventPromise = new Promise<T | undefined>((resolve, _reject) => {
     // eslint-disable-next-line no-restricted-syntax
     page.on(event as any, resolve as any);
     // eslint-disable-next-line no-restricted-syntax
@@ -69,7 +79,7 @@ export function eventWaiter<T>(page: playwright.Page, event: string, timeout: nu
   });
 
   let abort: () => void;
-  const abortPromise = new Promise<T | undefined>((resolve, reject) => {
+  const abortPromise = new Promise<T | undefined>((resolve, _reject) => {
     abort = () => resolve(undefined);
   });
 
@@ -80,6 +90,6 @@ export function eventWaiter<T>(page: playwright.Page, event: string, timeout: nu
 
   return {
     promise: Promise.race([eventPromise, abortPromise, timeoutPromise]).finally(() => disposables.forEach(dispose => dispose())),
-    abort: abort!
+    abort: abort!,
   };
 }

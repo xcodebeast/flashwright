@@ -48,12 +48,16 @@ test('reload with alert during load', async ({ cli, server }) => {
 
 test('go-back with dialog during navigation', async ({ cli, server }) => {
   server.setContent('/page1', `<title>Page 1</title><button>Button 1</button>`, 'text/html');
-  server.setContent('/page2', `<title>Page 2</title><button id="btn">Click me</button><script>
+  server.setContent(
+    '/page2',
+    `<title>Page 2</title><button id="btn">Click me</button><script>
     window.addEventListener('beforeunload', (e) => {
       e.preventDefault();
       e.returnValue = '';
     });
-  </script>`, 'text/html');
+  </script>`,
+    'text/html'
+  );
 
   await cli('open', server.PREFIX + '/page1');
   await cli('goto', server.PREFIX + '/page2');
@@ -66,10 +70,14 @@ test('go-back with dialog during navigation', async ({ cli, server }) => {
 });
 
 test('go-forward with dialog during navigation', async ({ cli, server }) => {
-  server.setContent('/page1', `<title>Page 1</title><button id="btn1" onclick="window.addEventListener('beforeunload', (e) => {
+  server.setContent(
+    '/page1',
+    `<title>Page 1</title><button id="btn1" onclick="window.addEventListener('beforeunload', (e) => {
     e.preventDefault();
     e.returnValue = '';
-  })">Button 1</button>`, 'text/html');
+  })">Button 1</button>`,
+    'text/html'
+  );
   server.setContent('/page2', `<title>Page 2</title><button id="btn2">Button 2</button>`, 'text/html');
 
   await cli('open', server.PREFIX + '/page1');

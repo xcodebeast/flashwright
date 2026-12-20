@@ -19,7 +19,7 @@ import { test as it, expect } from './pageTest';
 
 it.skip(({ isAndroid }) => isAndroid);
 
-it('should work', async ({ page, server, browserName, headless, isLinux }) => {
+it('should work', async ({ page, server, browserName: _browserName, headless: _headless, isLinux: _isLinux }) => {
   await page.setViewportSize({ width: 500, height: 500 });
   await page.goto(server.PREFIX + '/grid.html');
   const elementHandle = await page.$('.box:nth-of-type(13)');
@@ -36,7 +36,7 @@ it('should handle nested frames', async ({ page, server }) => {
   expect(box).toEqual({ x: 24, y: 224, width: 268, height: 18 });
 });
 
-it('should get frame box', async ({ page, browserName }) => {
+it('should get frame box', async ({ page, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10977' });
   await page.setViewportSize({ width: 250, height: 250 });
   await page.setContent(`<style>
@@ -58,8 +58,7 @@ it('should get frame box', async ({ page, browserName }) => {
   expect(box).toEqual({ x: 0, y: 0, width: 300, height: 500 });
 });
 
-
-it('should handle scroll offset and click', async ({ page, server }) => {
+it('should handle scroll offset and click', async ({ page, server: _server }) => {
   await page.setContent(`
     <style>* { margin: 0; padding: 0; }</style>
     <div style="width:8000px; height:8000px;">
@@ -78,7 +77,7 @@ it('should handle scroll offset and click', async ({ page, server }) => {
   expect(await page.evaluate(() => window['__clicked'])).toBe(true);
 });
 
-it('should return null for invisible elements', async ({ page, server }) => {
+it('should return null for invisible elements', async ({ page, server: _server }) => {
   await page.setContent('<div style="display:none">hi</div>');
   const element = await page.$('div');
   expect(await element.boundingBox()).toBe(null);
@@ -93,22 +92,25 @@ it('should get bounding box of element inside a cross-origin iframe', async ({ p
   const frame = page.frames()[1];
   const button = await frame.waitForSelector('button');
   const iframeBox = (await (await page.$('iframe')).boundingBox())!;
-  const inner = await button.evaluate(b => { const r = b.getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  const inner = await button.evaluate(b => {
+    const r = b.getBoundingClientRect();
+    return { x: r.left, y: r.top };
+  });
   const box = (await button.boundingBox())!;
   expect(Math.round(box.x)).toBe(Math.round(iframeBox.x + inner.x));
   expect(Math.round(box.y)).toBe(Math.round(iframeBox.y + inner.y));
 });
 
-it('should force a layout', async ({ page, server }) => {
+it('should force a layout', async ({ page, server: _server }) => {
   await page.setViewportSize({ width: 500, height: 500 });
   await page.setContent('<div style="width: 100px; height: 100px">hello</div>');
   const elementHandle = await page.$('div');
-  await page.evaluate(element => element.style.height = '200px', elementHandle);
+  await page.evaluate(element => (element.style.height = '200px'), elementHandle);
   const box = await elementHandle.boundingBox();
   expect(box).toEqual({ x: 8, y: 8, width: 100, height: 200 });
 });
 
-it('should work with SVG nodes', async ({ page, server }) => {
+it('should work with SVG nodes', async ({ page, server: _server }) => {
   await page.setContent(`
       <svg xmlns="http://www.w3.org/2000/svg" width="500" height="500">
         <rect id="theRect" x="30" y="50" width="200" height="300"></rect>
@@ -123,7 +125,7 @@ it('should work with SVG nodes', async ({ page, server }) => {
   expect(pwBoundingBox).toEqual(webBoundingBox);
 });
 
-it('should work when inline box child is outside of viewport', async ({ page, server }) => {
+it('should work when inline box child is outside of viewport', async ({ page, server: _server }) => {
   await page.setContent(`
       <style>
       i {

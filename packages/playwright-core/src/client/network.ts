@@ -45,32 +45,32 @@ import type * as channels from './channels';
 import type { Zone } from '@utils/zones';
 
 export type NetworkCookie = {
-  name: string,
-  value: string,
-  domain: string,
-  path: string,
-  expires: number,
-  httpOnly: boolean,
-  secure: boolean,
-  sameSite: 'Strict' | 'Lax' | 'None'
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires: number;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'Strict' | 'Lax' | 'None';
 };
 
 export type SetNetworkCookieParam = {
-  name: string,
-  value: string,
-  url?: string,
-  domain?: string,
-  path?: string,
-  expires?: number,
-  httpOnly?: boolean,
-  secure?: boolean,
-  sameSite?: 'Strict' | 'Lax' | 'None'
+  name: string;
+  value: string;
+  url?: string;
+  domain?: string;
+  path?: string;
+  expires?: number;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: 'Strict' | 'Lax' | 'None';
 };
 
 export type ClearNetworkCookieOptions = {
-  name?: string | RegExp,
-  domain?: string | RegExp,
-  path?: string | RegExp,
+  name?: string | RegExp;
+  domain?: string | RegExp;
+  path?: string | RegExp;
 };
 
 export function toClearCookiesParams(options: ClearNetworkCookieOptions): channels.BrowserContextClearCookiesParams {
@@ -122,8 +122,9 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
   constructor(parent: ChannelOwner, type: string, guid: string, initializer: channels.RequestInitializer) {
     super(parent, type, guid, initializer);
     this._redirectedFrom = Request.fromNullable(initializer.redirectedFrom);
-    if (this._redirectedFrom)
+    if (this._redirectedFrom) {
       this._redirectedFrom._redirectedTo = this;
+    }
     this._provisionalHeaders = new RawHeaders(initializer.headers);
     this._timing = {
       startTime: 0,
@@ -160,21 +161,23 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
 
   postDataJSON(): Object | null {
     const postData = this.postData();
-    if (!postData)
+    if (!postData) {
       return null;
+    }
 
     const contentType = this.headers()['content-type'];
     if (contentType?.includes('application/x-www-form-urlencoded')) {
       const entries: Record<string, string> = {};
       const parsed = new URLSearchParams(postData);
-      for (const [k, v] of parsed.entries())
+      for (const [k, v] of parsed.entries()) {
         entries[k] = v;
+      }
       return entries;
     }
 
     try {
       return JSON.parse(postData);
-    } catch (e) {
+    } catch {
       throw new Error('POST data is not a valid JSON object: ' + postData);
     }
   }
@@ -183,19 +186,24 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
    * @deprecated
    */
   headers(): Headers {
-    if (this._fallbackOverrides.headers)
+    if (this._fallbackOverrides.headers) {
       return RawHeaders._fromHeadersObjectLossy(this._fallbackOverrides.headers).headers();
+    }
     return this._provisionalHeaders.headers();
   }
 
   async _actualHeaders(): Promise<RawHeaders> {
-    if (this._fallbackOverrides.headers)
+    if (this._fallbackOverrides.headers) {
       return RawHeaders._fromHeadersObjectLossy(this._fallbackOverrides.headers);
+    }
 
     if (!this._actualHeadersPromise) {
-      this._actualHeadersPromise = this._wrapApiCall(async () => {
-        return new RawHeaders((await this._channel.rawRequestHeaders({}, kNoTimeout)).headers);
-      }, { internal: true });
+      this._actualHeadersPromise = this._wrapApiCall(
+        async () => {
+          return new RawHeaders((await this._channel.rawRequestHeaders({}, kNoTimeout)).headers);
+        },
+        { internal: true }
+      );
     }
     return await this._actualHeadersPromise;
   }
@@ -231,11 +239,13 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
     }
     const frame = Frame.from(this._initializer.frame);
     if (!frame._page) {
-      throw new Error([
-        'Frame for this navigation request is not available, because the request',
-        'was issued before the frame is created. You can check whether the request',
-        'is a navigation request by calling isNavigationRequest() method.',
-      ].join('\n'));
+      throw new Error(
+        [
+          'Frame for this navigation request is not available, because the request',
+          'was issued before the frame is created. You can check whether the request',
+          'is a navigation request by calling isNavigationRequest() method.',
+        ].join('\n')
+      );
     }
     return frame;
   }
@@ -260,11 +270,12 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
     return this._redirectedTo;
   }
 
-  failure(): { errorText: string; } | null {
-    if (this._failureText === null)
+  failure(): { errorText: string } | null {
+    if (this._failureText === null) {
       return null;
+    }
     return {
-      errorText: this._failureText
+      errorText: this._failureText,
     };
   }
 
@@ -274,15 +285,17 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
 
   async sizes(): Promise<RequestSizes> {
     const response = await this.response();
-    if (!response)
+    if (!response) {
       throw new Error('Unable to fetch sizes for failed request');
+    }
     return (await response._channel.sizes({}, kNoTimeout)).sizes;
   }
 
   _setResponseEndTiming(responseEndTiming: number) {
     this._timing.responseEnd = responseEndTiming;
-    if (this._timing.responseStart === -1)
+    if (this._timing.responseStart === -1) {
       this._timing.responseStart = responseEndTiming;
+    }
   }
 
   _finalRequest(): Request {
@@ -290,19 +303,23 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
   }
 
   _applyFallbackOverrides(overrides: FallbackOverrides) {
-    if (overrides.url)
+    if (overrides.url) {
       this._fallbackOverrides.url = overrides.url;
-    if (overrides.method)
+    }
+    if (overrides.method) {
       this._fallbackOverrides.method = overrides.method;
-    if (overrides.headers)
+    }
+    if (overrides.headers) {
       this._fallbackOverrides.headers = overrides.headers;
+    }
 
-    if (isString(overrides.postData))
+    if (isString(overrides.postData)) {
       this._fallbackOverrides.postDataBuffer = Buffer.from(overrides.postData, 'utf-8');
-    else if (overrides.postData instanceof Buffer)
+    } else if (overrides.postData instanceof Buffer) {
       this._fallbackOverrides.postDataBuffer = overrides.postData;
-    else if (overrides.postData)
+    } else if (overrides.postData) {
       this._fallbackOverrides.postDataBuffer = Buffer.from(JSON.stringify(overrides.postData), 'utf-8');
+    }
   }
 
   _fallbackOverridesForContinue() {
@@ -332,9 +349,11 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
   }
 
   private async _raceWithTargetClose(promise: Promise<any>): Promise<void> {
-    // When page closes or crashes, we catch any potential rejects from this Route.
-    // Note that page could be missing when routing popup's initial request that
-    // does not have a Page initialized just yet.
+    /**
+     * When page closes or crashes, we catch any potential rejects from this Route.
+     * Note that page could be missing when routing popup's initial request that
+     * does not have a Page initialized just yet.
+     */
     return await this.request()._targetClosedScope().safeRace(promise);
   }
 
@@ -361,13 +380,25 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
     });
   }
 
-  async fetch(options: FallbackOverrides & { maxRedirects?: number, maxRetries?: number, timeout?: number, signal?: AbortSignal } = {}): Promise<APIResponse> {
+  async fetch(
+    options: FallbackOverrides & { maxRedirects?: number; maxRetries?: number; timeout?: number; signal?: AbortSignal } = {}
+  ): Promise<APIResponse> {
     return await this._wrapApiCall(async () => {
       return await this._context.request._innerFetch({ request: this.request(), data: options.postData, ...options });
     });
   }
 
-  async fulfill(options: { response?: api.APIResponse, status?: number, headers?: Headers, contentType?: string, body?: string | Buffer, json?: any, path?: string } = {}) {
+  async fulfill(
+    options: {
+      response?: api.APIResponse;
+      status?: number;
+      headers?: Headers;
+      contentType?: string;
+      body?: string | Buffer;
+      json?: any;
+      path?: string;
+    } = {}
+  ) {
     await this._handleRoute(async () => {
       await this._innerFulfill(options);
     });
@@ -384,7 +415,17 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
     }
   }
 
-  private async _innerFulfill(options: { response?: api.APIResponse, status?: number, headers?: Headers, contentType?: string, body?: string | Buffer, json?: any, path?: string } = {}): Promise<void> {
+  private async _innerFulfill(
+    options: {
+      response?: api.APIResponse;
+      status?: number;
+      headers?: Headers;
+      contentType?: string;
+      body?: string | Buffer;
+      json?: any;
+      path?: string;
+    } = {}
+  ): Promise<void> {
     let fetchResponseUid;
     let { status: statusOption, headers: headersOption, body } = options;
 
@@ -397,10 +438,11 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
       statusOption ??= options.response.status();
       headersOption ??= options.response.headers();
       if (body === undefined && options.path === undefined) {
-        if (options.response._request._connection === this._connection)
+        if (options.response._request._connection === this._connection) {
           fetchResponseUid = (options.response as APIResponse)._fetchUid();
-        else
+        } else {
           body = await options.response.body();
+        }
       }
     }
 
@@ -421,36 +463,46 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
     }
 
     const headers: Headers = {};
-    for (const header of Object.keys(headersOption || {}))
+    for (const header of Object.keys(headersOption || {})) {
       headers[header.toLowerCase()] = String(headersOption![header]);
-    if (options.contentType)
+    }
+    if (options.contentType) {
       headers['content-type'] = String(options.contentType);
-    else if (options.json)
+    } else if (options.json) {
       headers['content-type'] = 'application/json';
-    else if (options.path)
+    } else if (options.path) {
       headers['content-type'] = getMimeTypeForPath(options.path) || 'application/octet-stream';
-    if (length && !('content-length' in headers))
+    }
+    if (length && !('content-length' in headers)) {
       headers['content-length'] = String(length);
+    }
 
-    await this._raceWithTargetClose(this._channel.fulfill({
-      status: statusOption || 200,
-      headers: headersObjectToArray(headers),
-      body,
-      isBase64,
-      fetchResponseUid
-    }, kNoTimeout));
+    await this._raceWithTargetClose(
+      this._channel.fulfill(
+        {
+          status: statusOption || 200,
+          headers: headersObjectToArray(headers),
+          body,
+          isBase64,
+          fetchResponseUid,
+        },
+        kNoTimeout
+      )
+    );
   }
 
   async continue(options: FallbackOverrides = {}) {
     await this._handleRoute(async () => {
       this.request()._applyFallbackOverrides(options);
-      await this._innerContinue(false /* isFallback */);
+      /** isFallback = false */
+      await this._innerContinue(false);
     });
   }
 
   _checkNotHandled() {
-    if (!this._handlingPromise)
+    if (!this._handlingPromise) {
       throw new Error('Route is already handled!');
+    }
   }
 
   _reportHandled(done: boolean) {
@@ -461,13 +513,18 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
 
   async _innerContinue(isFallback: boolean) {
     const options = this.request()._fallbackOverridesForContinue();
-    return await this._raceWithTargetClose(this._channel.continue({
-      url: options.url,
-      method: options.method,
-      headers: options.headers ? headersObjectToArray(options.headers) : undefined,
-      postData: options.postDataBuffer,
-      isFallback,
-    }, kNoTimeout));
+    return await this._raceWithTargetClose(
+      this._channel.continue(
+        {
+          url: options.url,
+          method: options.method,
+          headers: options.headers ? headersObjectToArray(options.headers) : undefined,
+          postData: options.postDataBuffer,
+          isFallback,
+        },
+        kNoTimeout
+      )
+    );
   }
 }
 
@@ -507,15 +564,16 @@ export class WebSocketRoute extends ChannelOwner<channels.WebSocketRouteChannel>
         return [...this._initializer.protocols];
       },
 
-      close: async (options: { code?: number, reason?: string } = {}) => {
+      close: async (options: { code?: number; reason?: string } = {}) => {
         await this._channel.closeServer({ ...options, wasClean: true }, kNoTimeout).catch(() => {});
       },
 
       send: (message: string | Buffer) => {
-        if (isString(message))
+        if (isString(message)) {
           this._channel.sendToServer({ message, isBase64: false }, kNoTimeout).catch(() => {});
-        else
+        } else {
           this._channel.sendToServer({ message: message.toString('base64'), isBase64: true }, kNoTimeout).catch(() => {});
+        }
       },
 
       async [Symbol.asyncDispose]() {
@@ -524,31 +582,35 @@ export class WebSocketRoute extends ChannelOwner<channels.WebSocketRouteChannel>
     };
 
     this._channel.on('messageFromPage', ({ message, isBase64 }) => {
-      if (this._onPageMessage)
+      if (this._onPageMessage) {
         this._onPageMessage(isBase64 ? Buffer.from(message, 'base64') : message);
-      else if (this._connected)
+      } else if (this._connected) {
         this._channel.sendToServer({ message, isBase64 }, kNoTimeout).catch(() => {});
+      }
     });
 
     this._channel.on('messageFromServer', ({ message, isBase64 }) => {
-      if (this._onServerMessage)
+      if (this._onServerMessage) {
         this._onServerMessage(isBase64 ? Buffer.from(message, 'base64') : message);
-      else
+      } else {
         this._channel.sendToPage({ message, isBase64 }, kNoTimeout).catch(() => {});
+      }
     });
 
     this._channel.on('closePage', ({ code, reason, wasClean }) => {
-      if (this._onPageClose)
+      if (this._onPageClose) {
         this._onPageClose(code, reason);
-      else
+      } else {
         this._channel.closeServer({ code, reason, wasClean }, kNoTimeout).catch(() => {});
+      }
     });
 
     this._channel.on('closeServer', ({ code, reason, wasClean }) => {
-      if (this._onServerClose)
+      if (this._onServerClose) {
         this._onServerClose(code, reason);
-      else
+      } else {
         this._channel.closePage({ code, reason, wasClean }, kNoTimeout).catch(() => {});
+      }
     });
   }
 
@@ -560,23 +622,25 @@ export class WebSocketRoute extends ChannelOwner<channels.WebSocketRouteChannel>
     return [...this._initializer.protocols];
   }
 
-  async close(options: { code?: number, reason?: string } = {}) {
+  async close(options: { code?: number; reason?: string } = {}) {
     await this._channel.closePage({ ...options, wasClean: true }, kNoTimeout).catch(() => {});
   }
 
   connectToServer() {
-    if (this._connected)
+    if (this._connected) {
       throw new Error('Already connected to the server');
+    }
     this._connected = true;
     this._channel.connect({}, kNoTimeout).catch(() => {});
     return this._server;
   }
 
   send(message: string | Buffer) {
-    if (isString(message))
+    if (isString(message)) {
       this._channel.sendToPage({ message, isBase64: false }, kNoTimeout).catch(() => {});
-    else
+    } else {
       this._channel.sendToPage({ message: message.toString('base64'), isBase64: true }, kNoTimeout).catch(() => {});
+    }
   }
 
   onMessage(handler: (message: string | Buffer) => any) {
@@ -592,10 +656,13 @@ export class WebSocketRoute extends ChannelOwner<channels.WebSocketRouteChannel>
   }
 
   async _afterHandle() {
-    if (this._connected)
+    if (this._connected) {
       return;
-    // Ensure that websocket is "open" and can send messages without an actual server connection.
-    // If this happens after the page has been closed, ignore the error.
+    }
+    /**
+     * Ensure that websocket is "open" and can send messages without an actual server connection.
+     * If this happens after the page has been closed, ignore the error.
+     */
     await this._channel.ensureOpened({}, kNoTimeout).catch(() => {});
   }
 }
@@ -609,10 +676,13 @@ export class WebSocketRouteHandler {
     this._baseURL = baseURL;
     this.url = url;
     this.handler = handler;
-    // Eagerly validate string globs so that invalid patterns throw at the call site
-    // (e.g. page.routeWebSocket()) rather than silently failing later.
-    if (typeof url === 'string')
+    /**
+     * Eagerly validate string globs so that invalid patterns throw at the call site
+     * (e.g. page.routeWebSocket()) rather than silently failing later.
+     */
+    if (typeof url === 'string') {
       resolveGlobToRegexPattern(baseURL, url, true);
+    }
   }
 
   static prepareInterceptionPatterns(handlers: WebSocketRouteHandler[]) {
@@ -620,13 +690,15 @@ export class WebSocketRouteHandler {
     let all = false;
     for (const handler of handlers) {
       const serialized = serializeURLMatch(handler.url);
-      if (serialized)
+      if (serialized) {
         patterns.push(serialized);
-      else
+      } else {
         all = true;
+      }
     }
-    if (all)
+    if (all) {
       return [{ glob: '**/*' }];
+    }
     return patterns;
   }
 
@@ -690,7 +762,7 @@ export class Response extends ChannelOwner<channels.ResponseChannel> implements 
   }
 
   ok(): boolean {
-    // Status 0 is for file:// URLs
+    /** Status 0 is for file:// URLs */
     return this._initializer.status === 0 || (this._initializer.status >= 200 && this._initializer.status <= 299);
   }
 
@@ -764,11 +836,11 @@ export class Response extends ChannelOwner<channels.ResponseChannel> implements 
     return this._request.frame();
   }
 
-  async serverAddr(): Promise<RemoteAddr|null> {
+  async serverAddr(): Promise<RemoteAddr | null> {
     return (await this._channel.serverAddr({}, kNoTimeout)).value || null;
   }
 
-  async securityDetails(): Promise<SecurityDetails|null> {
+  async securityDetails(): Promise<SecurityDetails | null> {
     return (await this._channel.securityDetails({}, kNoTimeout)).value || null;
   }
 
@@ -790,16 +862,18 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
     this._isClosed = false;
     this._page = parent as Page;
     this._channel.on('frameSent', event => {
-      if (event.opcode === 1)
+      if (event.opcode === 1) {
         this.emit(Events.WebSocket.FrameSent, { payload: event.data });
-      else if (event.opcode === 2)
+      } else if (event.opcode === 2) {
         this.emit(Events.WebSocket.FrameSent, { payload: Buffer.from(event.data, 'base64') });
+      }
     });
     this._channel.on('frameReceived', event => {
-      if (event.opcode === 1)
+      if (event.opcode === 1) {
         this.emit(Events.WebSocket.FrameReceived, { payload: event.data });
-      else if (event.opcode === 2)
+      } else if (event.opcode === 2) {
         this.emit(Events.WebSocket.FrameReceived, { payload: Buffer.from(event.data, 'base64') });
+      }
     });
     this._channel.on('socketError', ({ error }) => this.emit(Events.WebSocket.Error, error));
     this._channel.on('close', () => {
@@ -822,10 +896,12 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
       const predicate = typeof optionsOrPredicate === 'function' ? optionsOrPredicate : optionsOrPredicate.predicate;
       const waiter = Waiter.createForEvent(this, event);
       waiter.rejectOnTimeout(timeoutOptions, `Timeout ${timeoutOptions.timeout}ms exceeded while waiting for event "${event}"`);
-      if (event !== Events.WebSocket.Error)
+      if (event !== Events.WebSocket.Error) {
         waiter.rejectOnEvent(this, Events.WebSocket.Error, new Error('Socket error'));
-      if (event !== Events.WebSocket.Close)
+      }
+      if (event !== Events.WebSocket.Close) {
         waiter.rejectOnEvent(this, Events.WebSocket.Close, new Error('Socket closed'));
+      }
       waiter.rejectOnEvent(this._page, Events.Page.Close, () => this._page._closeErrorWithReason());
       const result = await waiter.waitForEvent(this, event, predicate as any);
       waiter.dispose();
@@ -837,8 +913,9 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
 export function validateHeaders(headers: Headers) {
   for (const key of Object.keys(headers)) {
     const value = headers[key];
-    if (!Object.is(value, undefined) && !isString(value))
+    if (!Object.is(value, undefined) && !isString(value)) {
       throw new Error(`Expected value of header "${key}" to be String, but "${typeof value}" is found.`);
+    }
   }
 }
 
@@ -849,7 +926,7 @@ export class RouteHandler {
   readonly url: URLMatch;
   readonly handler: RouteHandlerCallback;
   private _ignoreException: boolean = false;
-  private _activeInvocations: Set<{ complete: Promise<void>, route: Route }> = new Set();
+  private _activeInvocations: Set<{ complete: Promise<void>; route: Route }> = new Set();
   private _savedZone: Zone;
 
   constructor(baseURL: string | undefined, url: URLMatch, handler: RouteHandlerCallback, times: number = Number.MAX_SAFE_INTEGER) {
@@ -858,10 +935,13 @@ export class RouteHandler {
     this.url = url;
     this.handler = handler;
     this._savedZone = currentZone().without('apiZone');
-    // Eagerly validate string globs so that invalid patterns throw at the call site
-    // (e.g. page.route()) rather than silently aborting requests later.
-    if (typeof url === 'string')
+    /**
+     * Eagerly validate string globs so that invalid patterns throw at the call site
+     * (e.g. page.route()) rather than silently aborting requests later.
+     */
+    if (typeof url === 'string') {
       resolveGlobToRegexPattern(baseURL, url);
+    }
   }
 
   static prepareInterceptionPatterns(handlers: RouteHandler[]) {
@@ -869,13 +949,15 @@ export class RouteHandler {
     let all = false;
     for (const handler of handlers) {
       const serialized = serializeURLMatch(handler.url);
-      if (serialized)
+      if (serialized) {
         patterns.push(serialized);
-      else
+      } else {
         all = true;
+      }
     }
-    if (all)
+    if (all) {
       return [{ glob: '**/*' }];
+    }
     return patterns;
   }
 
@@ -888,18 +970,24 @@ export class RouteHandler {
   }
 
   private async _handleImpl(route: Route): Promise<boolean> {
-    const handlerInvocation = { complete: new ManualPromise(), route } ;
+    const handlerInvocation = { complete: new ManualPromise(), route };
     this._activeInvocations.add(handlerInvocation);
     try {
       return await this._handleInternal(route);
     } catch (e) {
-      // If the handler was stopped (without waiting for completion), we ignore all exceptions.
-      if (this._ignoreException)
+      /** If the handler was stopped (without waiting for completion), we ignore all exceptions. */
+      if (this._ignoreException) {
         return false;
+      }
       if (isTargetClosedError(e)) {
-        // We are failing in the handler because the target close closed.
-        // Give user a hint!
-        rewriteErrorMessage(e, `"${e.message}" while running route callback.\nConsider awaiting \`await page.unrouteAll({ behavior: 'ignoreErrors' })\`\nbefore the end of the test to ignore remaining routes in flight.`);
+        /**
+         * We are failing in the handler because the target close closed.
+         * Give user a hint!
+         */
+        rewriteErrorMessage(
+          e,
+          `"${e.message}" while running route callback.\nConsider awaiting \`await page.unrouteAll({ behavior: 'ignoreErrors' })\`\nbefore the end of the test to ignore remaining routes in flight.`
+        );
       }
       throw e;
     } finally {
@@ -909,17 +997,20 @@ export class RouteHandler {
   }
 
   async stop(behavior: 'wait' | 'ignoreErrors') {
-    // When a handler is manually unrouted or its page/context is closed we either
-    // - wait for the current handler invocations to finish
-    // - or do not wait, if the user opted out of it, but swallow all exceptions
-    //   that happen after the unroute/close.
+    /**
+     * When a handler is manually unrouted or its page/context is closed we either
+     * - wait for the current handler invocations to finish
+     * - or do not wait, if the user opted out of it, but swallow all exceptions
+     *   that happen after the unroute/close.
+     */
     if (behavior === 'ignoreErrors') {
       this._ignoreException = true;
     } else {
       const promises = [];
       for (const activation of this._activeInvocations) {
-        if (!activation.route._didThrow)
+        if (!activation.route._didThrow) {
           promises.push(activation.complete);
+        }
       }
       await Promise.all(promises);
     }
@@ -928,12 +1019,9 @@ export class RouteHandler {
   private async _handleInternal(route: Route): Promise<boolean> {
     ++this.handledCount;
     const handledPromise = route._startHandling();
-    // Extract handler into a variable to avoid [RouteHandler.handler] in the stack.
+    /** Extract handler into a variable to avoid [RouteHandler.handler] in the stack. */
     const handler = this.handler;
-    const [handled] = await Promise.all([
-      handledPromise,
-      handler(route, route.request()),
-    ]);
+    const [handled] = await Promise.all([handledPromise, handler(route, route.request())]);
     return handled;
   }
 
@@ -947,22 +1035,27 @@ export class RawHeaders {
   private _headersMap = new MultiMap<string, string>();
 
   static _fromHeadersObjectLossy(headers: Headers): RawHeaders {
-    const headersArray: HeadersArray = Object.entries(headers).map(([name, value]) => ({
-      name, value
-    })).filter(header => header.value !== undefined);
+    const headersArray: HeadersArray = Object.entries(headers)
+      .map(([name, value]) => ({
+        name,
+        value,
+      }))
+      .filter(header => header.value !== undefined);
     return new RawHeaders(headersArray);
   }
 
   constructor(headers: HeadersArray) {
     this._headersArray = headers;
-    for (const header of headers)
+    for (const header of headers) {
       this._headersMap.set(header.name.toLowerCase(), header.value);
+    }
   }
 
   get(name: string): string | null {
     const values = this.getAll(name);
-    if (!values || !values.length)
+    if (!values || !values.length) {
       return null;
+    }
     return values.join(name.toLowerCase() === 'set-cookie' ? '\n' : ', ');
   }
 
@@ -972,8 +1065,9 @@ export class RawHeaders {
 
   headers(): Headers {
     const result: Headers = {};
-    for (const name of this._headersMap.keys())
+    for (const name of this._headersMap.keys()) {
       result[name] = this.get(name)!;
+    }
     return result;
   }
 

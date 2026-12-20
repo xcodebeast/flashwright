@@ -37,7 +37,7 @@ const verifyElement = defineTabTool({
   handle: async (tab, params, response) => {
     for (const frame of tab.page.frames()) {
       const locator = frame.getByRole(params.role as Parameters<playwright.Frame['getByRole']>[0], { name: params.accessibleName });
-      if (await locator.count() > 0) {
+      if ((await locator.count()) > 0) {
         const resolved = await locator.normalize();
         response.addAction({ name: 'assertVisible', selector: locatorSelector(resolved) });
         response.addTextResult('Done');
@@ -55,7 +55,9 @@ const verifyText = defineTabTool({
     title: 'Verify text visible',
     description: `Verify text is visible on the page. Prefer ${verifyElement.schema.name} if possible.`,
     inputSchema: z.object({
-      text: z.string().describe('TEXT to verify. Can be found in the snapshot like this: \`- role "Accessible Name": {TEXT}\` or like this: \`- text: {TEXT}\`'),
+      text: z
+        .string()
+        .describe('TEXT to verify. Can be found in the snapshot like this: \`- role "Accessible Name": {TEXT}\` or like this: \`- text: {TEXT}\`'),
     }),
     type: 'assertion',
   },
@@ -63,7 +65,7 @@ const verifyText = defineTabTool({
   handle: async (tab, params, response) => {
     for (const frame of tab.page.frames()) {
       const locator = frame.getByText(params.text).filter({ visible: true });
-      if (await locator.count() > 0) {
+      if ((await locator.count()) > 0) {
         const resolved = await locator.normalize();
         response.addAction({ name: 'assertVisible', selector: locatorSelector(resolved) });
         response.addTextResult('Done');
@@ -93,7 +95,7 @@ const verifyList = defineTabTool({
     const itemTexts: string[] = [];
     for (const item of params.items) {
       const itemLocator = locator.getByText(item);
-      if (await itemLocator.count() === 0) {
+      if ((await itemLocator.count()) === 0) {
         response.addError(`Item "${item}" not found`);
         return;
       }
@@ -142,9 +144,4 @@ const verifyValue = defineTabTool({
   },
 });
 
-export default [
-  verifyElement,
-  verifyText,
-  verifyList,
-  verifyValue,
-];
+export default [verifyElement, verifyText, verifyList, verifyValue];

@@ -20,7 +20,7 @@ import type { CliResult } from './extension-fixtures';
 import type { Page } from 'playwright';
 
 const test = base.extend<{
-  startAttach: () => Promise<{ confirmationPage: Page, cliPromise: Promise<CliResult> }>,
+  startAttach: () => Promise<{ confirmationPage: Page; cliPromise: Promise<CliResult> }>;
 }>({
   startAttach: async ({ browserWithExtension, cli }, use) => {
     await use(async () => {

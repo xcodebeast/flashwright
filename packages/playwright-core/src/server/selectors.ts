@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { InvalidSelectorError,  parseSelector, stringifySelector, visitAllSelectorParts } from '@isomorphic/selectorParser';
+import { InvalidSelectorError, parseSelector, stringifySelector, visitAllSelectorParts } from '@isomorphic/selectorParser';
 import { createGuid } from '@utils/crypto';
 
 import type { ParsedSelector } from '@isomorphic/selectorParser';
@@ -28,41 +28,63 @@ export class Selectors {
   private _testIdAttributeName: string;
 
   constructor(engines: channels.SelectorEngine[], testIdAttributeName: string | undefined) {
-    // Note: keep in sync with InjectedScript class.
+    /** Note: keep in sync with InjectedScript class. */
     this._builtinEngines = new Set([
-      'css', 'css:light',
-      'xpath', 'xpath:light',
-      '_react', '_vue',
-      'text', 'text:light',
-      'id', 'id:light',
-      'data-testid', 'data-testid:light',
-      'data-test-id', 'data-test-id:light',
-      'data-test', 'data-test:light',
-      'nth', 'visible', 'internal:control',
-      'internal:has', 'internal:has-not',
-      'internal:has-text', 'internal:has-not-text',
-      'internal:and', 'internal:or', 'internal:chain',
-      'role', 'internal:attr', 'internal:label', 'internal:text',
-      'internal:role', 'internal:testid', 'internal:describe',
-      'aria-ref', 'aria-template'
+      'css',
+      'css:light',
+      'xpath',
+      'xpath:light',
+      '_react',
+      '_vue',
+      'text',
+      'text:light',
+      'id',
+      'id:light',
+      'data-testid',
+      'data-testid:light',
+      'data-test-id',
+      'data-test-id:light',
+      'data-test',
+      'data-test:light',
+      'nth',
+      'visible',
+      'internal:control',
+      'internal:has',
+      'internal:has-not',
+      'internal:has-text',
+      'internal:has-not-text',
+      'internal:and',
+      'internal:or',
+      'internal:chain',
+      'role',
+      'internal:attr',
+      'internal:label',
+      'internal:text',
+      'internal:role',
+      'internal:testid',
+      'internal:describe',
+      'aria-ref',
+      'aria-template',
     ]);
-    this._builtinEnginesInMainWorld = new Set([
-      '_react', '_vue',
-    ]);
+    this._builtinEnginesInMainWorld = new Set(['_react', '_vue']);
     this._engines = new Map();
     this._testIdAttributeName = testIdAttributeName ?? 'data-testid';
-    for (const engine of engines)
+    for (const engine of engines) {
       this.register(engine);
+    }
   }
 
   register(engine: channels.SelectorEngine) {
-    if (!engine.name.match(/^[a-zA-Z_0-9-]+$/))
+    if (!engine.name.match(/^[a-zA-Z_0-9-]+$/)) {
       throw new Error('Selector engine name may only contain [a-zA-Z0-9_] characters');
-    // Note: we keep 'zs' for future use.
-    if (this._builtinEngines.has(engine.name) || engine.name === 'zs' || engine.name === 'zs:light')
+    }
+    /** Note: we keep 'zs' for future use. */
+    if (this._builtinEngines.has(engine.name) || engine.name === 'zs' || engine.name === 'zs:light') {
       throw new Error(`"${engine.name}" is a predefined selector engine`);
-    if (this._engines.has(engine.name))
+    }
+    if (this._engines.has(engine.name)) {
       throw new Error(`"${engine.name}" selector engine has been already registered`);
+    }
     this._engines.set(engine.name, engine);
   }
 
@@ -80,16 +102,19 @@ export class Selectors {
     visitAllSelectorParts(parsed, part => {
       const name = part.name;
       const custom = this._engines.get(name);
-      if (!custom && !this._builtinEngines.has(name))
+      if (!custom && !this._builtinEngines.has(name)) {
         throw new InvalidSelectorError(`Unknown engine "${name}" while parsing selector ${stringifySelector(parsed)}`);
-      if (custom && !custom.contentScript)
+      }
+      if (custom && !custom.contentScript) {
         needsMainWorld = true;
-      if (this._builtinEnginesInMainWorld.has(name))
+      }
+      if (this._builtinEnginesInMainWorld.has(name)) {
         needsMainWorld = true;
+      }
     });
     return {
       parsed,
-      world: needsMainWorld ? 'main' as const : 'utility' as const,
+      world: needsMainWorld ? ('main' as const) : ('utility' as const),
       strict,
     };
   }

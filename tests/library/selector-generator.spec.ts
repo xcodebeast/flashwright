@@ -18,28 +18,38 @@ import { contextTest as it, expect } from '../config/browserTest';
 import type { Page, Frame } from 'playwright-core';
 
 async function generate(pageOrFrame: Page | Frame, target: string, expected?: string): Promise<string> {
-  return pageOrFrame.$eval(target, (e, expected) => {
-    const playwright = (window as any).playwright;
-    const selector = playwright.selector(e);
-    const expectedTarget = expected ? playwright.$(expected) : e;
-    if (playwright.$(selector) === expectedTarget)
-      return selector;
-    return 'FAILED: ' + selector;
-  }, expected);
+  return pageOrFrame.$eval(
+    target,
+    (e, expected) => {
+      const playwright = (window as any).playwright;
+      const selector = playwright.selector(e);
+      const expectedTarget = expected ? playwright.$(expected) : e;
+      if (playwright.$(selector) === expectedTarget) {
+        return selector;
+      }
+      return 'FAILED: ' + selector;
+    },
+    expected
+  );
 }
 
 async function generateNoText(pageOrFrame: Page | Frame, target: string): Promise<string> {
-  return pageOrFrame.$eval(target, e => (window as any).__injectedScript.generateSelector(e, { noText: true, testIdAttributeName: 'data-testid' }).selector);
+  return pageOrFrame.$eval(
+    target,
+    e => (window as any).__injectedScript.generateSelector(e, { noText: true, testIdAttributeName: 'data-testid' }).selector
+  );
 }
 
 it.describe('selector generator', () => {
   it.skip(({ mode }) => mode !== 'default');
 
-  it.beforeEach(async ({ context, page }) => {
-    // Make sure `page`(fixture) is created before enabling recorder, so that
-    // we properly wait for `extendInjectedScript` call to finish. Otherwise
-    // if the page is created later, there is a race between ConsoleAPI
-    // initialization and playwright.selector(e) call in `generate()` function above.
+  it.beforeEach(async ({ context, page: _page }) => {
+    /**
+     * Make sure `page`(fixture) is created before enabling recorder, so that
+     * we properly wait for `extendInjectedScript` call to finish. Otherwise
+     * if the page is created later, there is a race between ConsoleAPI
+     * initialization and playwright.selector(e) call in `generate()` function above.
+     */
     await (context as any)._showRecorder({ language: 'javascript' });
   });
 
@@ -95,7 +105,9 @@ it.describe('selector generator', () => {
       <button aria-description="Upload report">Submit</button>
       <button aria-description="Upload photo">Submit</button>
     `);
-    expect(await generate(page, 'button[aria-description="Upload report"]')).toBe('internal:role=button[name="Submit"i][description="Upload report"i]');
+    expect(await generate(page, 'button[aria-description="Upload report"]')).toBe(
+      'internal:role=button[name="Submit"i][description="Upload report"i]'
+    );
     expect(await generate(page, 'button[aria-description="Upload photo"]')).toBe('internal:role=button[name="Submit"i][description="Upload photo"i]');
   });
 
@@ -126,13 +138,18 @@ it.describe('selector generator', () => {
     expect(await generate(page, 'button:first-of-type')).toBe('internal:role=button[name="Submit"i] >> nth=0');
   });
 
-  it('should use consistent exactness for name and description', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41032' }
-  }, async ({ page }) => {
-    // The public getByRole API has a single `exact` flag that covers both
-    // `name` and `description`, so the producer must not emit a candidate
-    // that mixes substring name with exact description (or vice versa).
-    await page.setContent(`
+  it(
+    'should use consistent exactness for name and description',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41032' },
+    },
+    async ({ page }) => {
+      /**
+       * The public getByRole API has a single `exact` flag that covers both
+       * `name` and `description`, so the producer must not emit a candidate
+       * that mixes substring name with exact description (or vice versa).
+       */
+      await page.setContent(`
       <table>
         <tr title="table row 1">
           <td>foo</td><td>bar</td><td>baz</td><td>foo</td><td>bar</td><td>baz</td><td>foo</td><td>bar</td><td>baz</td>
@@ -142,11 +159,12 @@ it.describe('selector generator', () => {
         </tr>
       </table>
     `);
-    const selector = await generate(page, 'tr[title="table row 1"]');
-    // Both name and description must share the same case-sensitivity flag.
-    expect(selector).not.toMatch(/\[name="[^"]*"i\]\[description="[^"]*"s\]/);
-    expect(selector).not.toMatch(/\[name="[^"]*"s\]\[description="[^"]*"i\]/);
-  });
+      const selector = await generate(page, 'tr[title="table row 1"]');
+      /** Both name and description must share the same case-sensitivity flag. */
+      expect(selector).not.toMatch(/\[name="[^"]*"i\]\[description="[^"]*"s\]/);
+      expect(selector).not.toMatch(/\[name="[^"]*"s\]\[description="[^"]*"i\]/);
+    }
+  );
 
   it('should use description when role has no name', async ({ page }) => {
     await page.setContent(`
@@ -229,7 +247,10 @@ it.describe('selector generator', () => {
 
     const checkPage = async (page: Page) => {
       await page.setContent(content);
-      const error = await page.locator('.foo').hover().catch(e => e);
+      const error = await page
+        .locator('.foo')
+        .hover()
+        .catch(e => e);
       expect(error.message).toContain('strict mode violation');
       expect(error.message).toContain('<div class=\"foo bar:0');
       expect(error.message).toContain('<div class=\"foo bar:1');
@@ -238,12 +259,12 @@ it.describe('selector generator', () => {
     };
 
     playwright.selectors.setTestIdAttribute('data-custom-id');
-    // Check page and context that were created before setting the attribute.
+    /** Check page and context that were created before setting the attribute. */
     await checkPage(page);
 
     const context2 = await contextFactory();
     const page2 = await context2.newPage();
-    // Check page and context that were created after setting the attribute.
+    /** Check page and context that were created after setting the attribute. */
     await checkPage(page2);
   });
 
@@ -350,7 +371,9 @@ it.describe('selector generator', () => {
       <div>Text that goes on and on and on and on and on and on and on and on and X on and on and on and on and on and on and on</div>
       </div>
     `);
-    expect(await generate(page, '#id > div')).toBe(`#id >> internal:text="Text that goes on and on and on and on and on and on and on and on and on and"i`);
+    expect(await generate(page, '#id > div')).toBe(
+      `#id >> internal:text="Text that goes on and on and on and on and on and on and on and on and on and"i`
+    );
   });
 
   it('should use nested ordinals', async ({ page }) => {
@@ -384,7 +407,7 @@ it.describe('selector generator', () => {
       </div>
       <div><b class="foo"></b></div>
     `);
-    await page.$eval('[mark="1"]', c => c.parentElement.className = 'foo 12.bar.baz[&x]-_?"\'');
+    await page.$eval('[mark="1"]', c => (c.parentElement.className = 'foo 12.bar.baz[&x]-_?"\''));
     expect(await generate(page, 'c[mark="1"]')).toBe(`.foo.\\31 2\\.bar\\.baz\\[\\&x\\]-_\\?\\"\\' > c`);
   });
 
@@ -521,11 +544,11 @@ it.describe('selector generator', () => {
     expect(await generate(page, 'ng\\:switch')).toBe('ng\\:switch');
 
     await page.setContent(`<button><span></span></button><button></button>`);
-    await page.$eval('span', span => span.textContent = `!#'!?"\\:`);
+    await page.$eval('span', span => (span.textContent = `!#'!?"\\:`));
     expect(await generate(page, 'button')).toBe(`internal:role=button[name="!#'!?\\"\\\\:"i]`);
 
     await page.setContent(`<div><span></span></div>`);
-    await page.$eval('div', div => div.id = `!#'!?"\\:`);
+    await page.$eval('div', div => (div.id = `!#'!?"\\:`));
     expect(await generate(page, 'div')).toBe(`[id="!#'!?\\"\\\\:"]`);
   });
 

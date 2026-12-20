@@ -30,7 +30,7 @@ it('should return immediately when already truthy', async ({ page }) => {
 it('should accept ElementHandle arguments', async ({ page }) => {
   await page.setContent('<div id=a></div><div id=b>value</div>');
   const handle = await page.$('#b');
-  await page.locator('#a').waitForFunction((element, other) => other.textContent === 'value', handle);
+  await page.locator('#a').waitForFunction((_element, other) => other.textContent === 'value', handle);
 });
 
 it('should accept string expression', async ({ page }) => {
@@ -53,12 +53,14 @@ it('should wait for element to appear and survive rerender', async ({ page }) =>
       const next = document.createElement('div');
       next.id = 'target';
       next.textContent = String(count);
-      if (prev)
+      if (prev) {
         prev.remove();
+      }
       document.body.appendChild(next);
       prev = next;
-      if (count < 3)
+      if (count < 3) {
         window.builtins.setTimeout(tick, 500);
+      }
     };
     window.builtins.setTimeout(tick, 500);
   });
@@ -67,22 +69,31 @@ it('should wait for element to appear and survive rerender', async ({ page }) =>
 
 it('should throw when predicate throws', async ({ page }) => {
   await page.setContent('<div id=target>no</div>');
-  const error = await page.locator('#target').waitForFunction(() => {
-    throw new Error('oh my');
-  }).catch(e => e);
+  const error = await page
+    .locator('#target')
+    .waitForFunction(() => {
+      throw new Error('oh my');
+    })
+    .catch(e => e);
   expect(error.message).toContain('oh my');
 });
 
 it('should throw on strict mode violation', async ({ page }) => {
   await page.setContent('<div class=x>1</div><div class=x>2</div>');
-  const error = await page.locator('div.x').waitForFunction(() => true).catch(e => e);
+  const error = await page
+    .locator('div.x')
+    .waitForFunction(() => true)
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
 });
 
 it('should abort via signal', async ({ page }) => {
   await page.setContent('<div id=target>no</div>');
   const controller = new AbortController();
-  const promise = page.locator('#target').waitForFunction(element => element.textContent === 'yes', undefined, { timeout: 0, signal: controller.signal }).catch(e => e);
+  const promise = page
+    .locator('#target')
+    .waitForFunction(element => element.textContent === 'yes', undefined, { timeout: 0, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(100);
   const reason = new Error('Aborted by user');
   controller.abort(reason);
@@ -95,7 +106,10 @@ it('should abort via already-aborted signal', async ({ page }) => {
   await page.setContent('<div id=target>no</div>');
   const controller = new AbortController();
   controller.abort('already aborted');
-  const error = await page.locator('#target').waitForFunction(() => true, undefined, { signal: controller.signal }).catch(e => e);
+  const error = await page
+    .locator('#target')
+    .waitForFunction(() => true, undefined, { signal: controller.signal })
+    .catch(e => e);
   expect(error.name).toBe('AbortError');
   expect(error.cause).toBe('already aborted');
 });

@@ -20,8 +20,9 @@ import { verifyViewport } from '../config/utils';
 import fs from 'fs';
 
 function maybeFilterCookies(channel: string | undefined, cookies: any[]) {
-  if (channel?.startsWith('msedge'))
+  if (channel?.startsWith('msedge')) {
     return cookies.filter(c => !c.domain.endsWith('microsoft.com'));
+  }
   return cookies;
 }
 
@@ -33,52 +34,61 @@ it('context.cookies() should work @smoke', async ({ server, launchPersistent, de
     return document.cookie;
   });
   expect(documentCookie).toBe('username=John Doe');
-  expect(maybeFilterCookies(channel, await page.context().cookies())).toEqual([{
-    name: 'username',
-    value: 'John Doe',
-    domain: server.HOSTNAME,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: defaultSameSiteCookieValue,
-  }]);
+  expect(maybeFilterCookies(channel, await page.context().cookies())).toEqual([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: server.HOSTNAME,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: defaultSameSiteCookieValue,
+    },
+  ]);
 });
 
 it('context.addCookies() should work', async ({ server, launchPersistent, browserName, isWindows, channel }) => {
   const { page } = await launchPersistent();
   await page.goto(server.EMPTY_PAGE);
-  await page.context().addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'username',
-    value: 'John Doe',
-    sameSite: 'Lax',
-  }]);
+  await page.context().addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'username',
+      value: 'John Doe',
+      sameSite: 'Lax',
+    },
+  ]);
   expect(await page.evaluate(() => document.cookie)).toBe('username=John Doe');
-  expect(maybeFilterCookies(channel, await page.context().cookies())).toEqual([{
-    name: 'username',
-    value: 'John Doe',
-    domain: server.HOSTNAME,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
+  expect(maybeFilterCookies(channel, await page.context().cookies())).toEqual([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: server.HOSTNAME,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
 });
 
 it('context.clearCookies() should work', async ({ server, launchPersistent, channel }) => {
   const { page } = await launchPersistent();
   await page.goto(server.EMPTY_PAGE);
-  await page.context().addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'cookie1',
-    value: '1'
-  }, {
-    url: server.EMPTY_PAGE,
-    name: 'cookie2',
-    value: '2'
-  }]);
+  await page.context().addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'cookie1',
+      value: '1',
+    },
+    {
+      url: server.EMPTY_PAGE,
+      name: 'cookie2',
+      value: '2',
+    },
+  ]);
   expect(await page.evaluate('document.cookie')).toBe('cookie1=1; cookie2=2');
   await page.context().clearCookies();
   await page.reload();
@@ -101,10 +111,7 @@ it('should support deviceScaleFactor option', async ({ launchPersistent }) => {
 it('should support userAgent option', async ({ server, launchPersistent }) => {
   const { page } = await launchPersistent({ userAgent: 'foobar' });
   expect(await page.evaluate(() => navigator.userAgent)).toBe('foobar');
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
   expect(request.headers['user-agent']).toBe('foobar');
 });
 
@@ -120,11 +127,12 @@ it('should support javascriptEnabled option', async ({ launchPersistent, browser
   const { page } = await launchPersistent({ javaScriptEnabled: false });
   await page.goto('data:text/html, <script>var something = "forbidden"</script>');
   let error = null;
-  await page.evaluate('something').catch(e => error = e);
-  if (browserName === 'webkit')
-    expect(error.message).toContain('Can\'t find variable: something');
-  else
+  await page.evaluate('something').catch(e => (error = e));
+  if (browserName === 'webkit') {
+    expect(error.message).toContain("Can't find variable: something");
+  } else {
     expect(error.message).toContain('something is not defined');
+  }
 });
 
 it('should support httpCredentials option', async ({ server, launchPersistent }) => {
@@ -144,16 +152,13 @@ it('should support acceptDownloads option', async ({ server, launchPersistent, m
   it.skip(mode !== 'default', 'download.path() is not available in remote mode');
 
   const { page } = await launchPersistent();
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end(`Hello world`);
   });
   await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a')
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   const path = await download.path();
   expect(fs.existsSync(path)).toBeTruthy();
   expect(fs.readFileSync(path).toString()).toBe('Hello world');

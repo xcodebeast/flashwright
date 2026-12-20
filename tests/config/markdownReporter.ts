@@ -20,12 +20,15 @@ import path from 'path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestError } from '@playwright/test/reporter';
 
 type MarkdownReporterOptions = {
-  configDir: string, // TODO: make it public?
+  /** TODO: make it public? */
+  configDir: string;
 };
 
-// Produces the markdown summary of a merged report and writes it to a file. The actual PR
-// comment is posted by a separate workflow step (see postReportComment.js) once the HTML
-// report has been uploaded as an artifact and its URL is known.
+/**
+ * Produces the markdown summary of a merged report and writes it to a file. The actual PR
+ * comment is posted by a separate workflow step (see postReportComment.js) once the HTML
+ * report has been uploaded as an artifact and its URL is known.
+ */
 class MarkdownReporter implements Reporter {
   private _options: MarkdownReporterOptions;
   private _fatalErrors: TestError[] = [];
@@ -49,7 +52,7 @@ class MarkdownReporter implements Reporter {
     this._fatalErrors.push(error);
   }
 
-  async onEnd(result: FullResult) {
+  async onEnd(_result: FullResult) {
     const summary = this._generateSummary();
     const lines: string[] = [];
     const incompleteWarning = this._incompleteRunWarning();
@@ -57,8 +60,9 @@ class MarkdownReporter implements Reporter {
       lines.push(incompleteWarning);
       lines.push(``);
     }
-    if (this._fatalErrors.length)
+    if (this._fatalErrors.length) {
       lines.push(`**${this._fatalErrors.length} fatal errors, not part of any test**`);
+    }
     if (summary.unexpected.length) {
       lines.push(`**${summary.unexpected.length} failed**`);
       this._printTestList(':x:', summary.unexpected, lines);
@@ -94,8 +98,9 @@ class MarkdownReporter implements Reporter {
 
   private _incompleteRunWarning(): string | undefined {
     const conclusion = process.env.WORKFLOW_RUN_CONCLUSION;
-    if (!conclusion || conclusion === 'success' || conclusion === 'failure')
+    if (!conclusion || conclusion === 'success' || conclusion === 'failure') {
       return undefined;
+    }
     return `> [!WARNING]\n> The triggering workflow run ended with status \`${conclusion}\`. Results below may be incomplete — blob reports from cancelled or timed-out shards are missing, so passing/failing counts do not reflect the full test suite.`;
   }
 
@@ -112,8 +117,9 @@ class MarkdownReporter implements Reporter {
       switch (test.outcome()) {
         case 'skipped': {
           if (test.results.some(result => result.status === 'interrupted')) {
-            if (test.results.some(result => !!result.error))
+            if (test.results.some(result => !!result.error)) {
               interruptedToPrint.push(test);
+            }
             interrupted.push(test);
           } else if (!test.results.length || test.expectedStatus !== 'skipped') {
             ++didNotRun;
@@ -122,9 +128,15 @@ class MarkdownReporter implements Reporter {
           }
           break;
         }
-        case 'expected': ++expected; break;
-        case 'unexpected': unexpected.push(test); break;
-        case 'flaky': flaky.push(test); break;
+        case 'expected':
+          ++expected;
+          break;
+        case 'unexpected':
+          unexpected.push(test);
+          break;
+        case 'flaky':
+          flaky.push(test);
+          break;
       }
     });
 
@@ -139,17 +151,18 @@ class MarkdownReporter implements Reporter {
   }
 
   private _printTestList(prefix: string, tests: TestCase[], lines: string[], suffix?: string) {
-    for (const test of tests)
+    for (const test of tests) {
       lines.push(`${prefix} ${formatTestTitle(this._config.rootDir, test)}${suffix || ''}`);
+    }
     lines.push(``);
   }
 }
 
 function formatTestTitle(rootDir: string, test: TestCase): string {
-  // root, project, file, ...describes, test
+  /** root, project, file, ...describes, test */
   const [, projectName, , ...titles] = test.titlePath();
   const relativeTestPath = path.relative(rootDir, test.location.file);
-  // intentionally leave out column to prevent writing test.spec.ts:100:5 - GitHub turns that into 💯
+  /** intentionally leave out column to prevent writing test.spec.ts:100:5 - GitHub turns that into 💯 */
   const location = `${relativeTestPath}:${test.location.line}`;
   const projectTitle = projectName ? `[${projectName}] › ` : '';
   const testTitle = `${projectTitle}${location} › ${titles.join(' › ')}`;

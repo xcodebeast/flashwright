@@ -33,8 +33,9 @@ function firefoxUserPrefs() {
     'remote.bidi.dismiss_file_pickers.enabled': true,
   };
   const prefsString = process.env.PWTEST_FIREFOX_USER_PREFS;
-  if (!prefsString)
+  if (!prefsString) {
     return defaultPrefs;
+  }
   return { ...defaultPrefs, ...JSON.parse(prefsString) };
 }
 process.env.PLAYWRIGHT_PROXY_BYPASS_FOR_TESTING = '<-loopback>';
@@ -42,18 +43,20 @@ process.env.PLAYWRIGHT_PROXY_BYPASS_FOR_TESTING = '<-loopback>';
 const outputDir = path.join(__dirname, '..', '..', 'test-results');
 const testDir = path.join(__dirname, '..');
 const reporters = () => {
-  const result: ReporterDescription[] = process.env.CI ? [
-    hasDebugOutput ? ['list'] : ['dot'],
-    ['json', { outputFile: path.join(outputDir, 'report.json') }],
-    ['blob'],
-    ['../config/parquetReporter.ts'],
-    ['./csvReporter', { outputFile: path.join(outputDir, 'report.csv') }],
-    ['./expectationReporter', { rebase: false }],
-  ] : [
-    ['html', { open: 'on-failure' }],
-    ['./csvReporter', { outputFile: path.join(outputDir, 'report.csv') }],
-    ['./expectationReporter', { rebase: false }],
-  ];
+  const result: ReporterDescription[] = process.env.CI
+    ? [
+        hasDebugOutput ? ['list'] : ['dot'],
+        ['json', { outputFile: path.join(outputDir, 'report.json') }],
+        ['blob'],
+        ['../config/parquetReporter.ts'],
+        ['./csvReporter', { outputFile: path.join(outputDir, 'report.csv') }],
+        ['./expectationReporter', { rebase: false }],
+      ]
+    : [
+        ['html', { open: 'on-failure' }],
+        ['./csvReporter', { outputFile: path.join(outputDir, 'report.csv') }],
+        ['./expectationReporter', { rebase: false }],
+      ];
   return result;
 };
 
@@ -70,7 +73,8 @@ const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions & TestModeW
   workers: undefined,
   fullyParallel: !process.env.CI,
   forbidOnly: !!process.env.CI,
-  retries: 0, // No retries even on CI for now.
+  /** No retries even on CI for now. */
+  retries: 0,
   reporter: reporters(),
   projects: [],
 };
@@ -78,31 +82,33 @@ const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions & TestModeW
 type BrowserName = 'chromium' | 'firefox';
 
 const getExecutablePath = (browserName: BrowserName) => {
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     return process.env.BIDI_CRPATH;
-  if (browserName === 'firefox')
+  }
+  if (browserName === 'firefox') {
     return process.env.BIDI_FFPATH;
+  }
 };
 
 const browserToChannels = {
-  'chromium': ['bidi-chromium', 'bidi-chrome-canary', 'bidi-chrome'],
-  'firefox': ['moz-firefox', 'moz-firefox-beta', 'moz-firefox-nightly'],
+  chromium: ['bidi-chromium', 'bidi-chrome-canary', 'bidi-chrome'],
+  firefox: ['moz-firefox', 'moz-firefox-beta', 'moz-firefox-nightly'],
 };
 
 for (const [key, channels] of Object.entries(browserToChannels)) {
   const browserName: any = key;
   const executablePath = getExecutablePath(browserName);
-  if (executablePath && !process.env.TEST_WORKER_INDEX)
+  if (executablePath && !process.env.TEST_WORKER_INDEX) {
     console.error(`Using executable at ${executablePath}`);
+  }
   for (const channel of channels) {
-    const testIgnore: RegExp[] = [
-      /library\/inspector/,
-      /page\/page-leaks.spec.ts/,
-    ];
-    if (browserName.toLowerCase().includes('firefox'))
+    const testIgnore: RegExp[] = [/library\/inspector/, /page\/page-leaks.spec.ts/];
+    if (browserName.toLowerCase().includes('firefox')) {
       testIgnore.push(/chromium/);
-    if (browserName.toLowerCase().includes('chromium'))
+    }
+    if (browserName.toLowerCase().includes('chromium')) {
       testIgnore.push(/firefox/);
+    }
     for (const folder of ['library', 'page']) {
       config.projects.push({
         name: `${channel}-${folder}`,

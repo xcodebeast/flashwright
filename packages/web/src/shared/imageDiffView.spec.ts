@@ -22,11 +22,7 @@ test.use({ viewport: { width: 1000, height: 800 } });
 
 test('should render links', async ({ mount }) => {
   const component = await mount<typeof Default>('shared/imageDiffView/Default');
-  await expect(component.locator('a')).toHaveText([
-    'screenshot-diff.png',
-    'screenshot-actual.png',
-    'screenshot-expected.png',
-  ]);
+  await expect(component.locator('a')).toHaveText(['screenshot-diff.png', 'screenshot-actual.png', 'screenshot-expected.png']);
 });
 
 test('should show diff by default', async ({ mount }) => {

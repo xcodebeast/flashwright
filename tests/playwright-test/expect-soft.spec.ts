@@ -25,7 +25,7 @@ test('soft expects should compile', async ({ runTSC }) => {
         test.expect.soft(1+1, 'custom expect message').toBe(3);
         test.expect.soft(1+1, { message: 'custom expect message' }).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -38,7 +38,7 @@ test('soft expects should work', async ({ runInlineTest }) => {
         test.expect.soft(1+1).toBe(3);
         console.log('%% woof-woof');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toEqual(['woof-woof']);
@@ -54,7 +54,7 @@ test('should report a mixture of soft and non-soft errors', async ({ runInlineTe
         test.expect(3/3, 'three div three').toBe(7);
         test.expect.soft(6-4, { message: 'six minus four' }).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: one plus one');
@@ -72,7 +72,7 @@ test('testInfo should contain all soft expect errors', async ({ runInlineTest })
         test.expect.soft(2*2, 'two times two').toBe(5);
         test.expect(testInfo.errors.length, 'must be exactly two errors').toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: one plus one');

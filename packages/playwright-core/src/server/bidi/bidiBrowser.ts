@@ -35,11 +35,12 @@ import type { HttpCredentials } from '@protocol/structs';
 import type { BidiSession } from './bidiConnection';
 import type * as channels from '../channels';
 
-
 export type BidiBrowserOptions = {
-  // Authenticate against a proxy with a Proxy-Authorization header on every request,
-  // or by answering the proxy's auth challenge with the credentials.
-  proxyAuthentication: 'header' | 'credentials',
+  /**
+   * Authenticate against a proxy with a Proxy-Authorization header on every request,
+   * or by answering the proxy's auth challenge with the credentials.
+   */
+  proxyAuthentication: 'header' | 'credentials';
 };
 
 export class BidiBrowser extends Browser {
@@ -52,10 +53,16 @@ export class BidiBrowser extends Browser {
   private readonly _eventListeners: RegisteredListener[];
   private _cacheBehavior: bidi.Network.SetCacheBehaviorParameters['cacheBehavior'] = 'default';
 
-  static async connect(parent: SdkObject, transport: ConnectionTransport, options: BrowserOptions, bidiOptions: BidiBrowserOptions): Promise<BidiBrowser> {
+  static async connect(
+    parent: SdkObject,
+    transport: ConnectionTransport,
+    options: BrowserOptions,
+    bidiOptions: BidiBrowserOptions
+  ): Promise<BidiBrowser> {
     const browser = new BidiBrowser(parent, transport, options, bidiOptions);
-    if ((options as any).__testHookOnConnectToBrowser)
+    if ((options as any).__testHookOnConnectToBrowser) {
       await (options as any).__testHookOnConnectToBrowser();
+    }
 
     browser._bidiSessionInfo = await browser._browserSession.send('session.new', {
       capabilities: {
@@ -66,36 +73,33 @@ export class BidiBrowser extends Browser {
             default: bidi.Session.UserPromptHandlerType.Ignore,
           },
           'webSocketUrl': true,
-          // Chrome with WebDriver BiDi does not support prerendering
-          // yet because WebDriver BiDi behavior is not specified. See
-          // https://github.com/w3c/webdriver-bidi/issues/321.
+          /**
+           * Chrome with WebDriver BiDi does not support prerendering
+           * yet because WebDriver BiDi behavior is not specified. See
+           * https://github.com/w3c/webdriver-bidi/issues/321.
+           */
           'goog:prerenderingDisabled': true,
         },
-      }
+      },
     });
 
     await browser._browserSession.send('session.subscribe', {
-      events: [
-        'browsingContext',
-        'network',
-        'log',
-        'script',
-        'input',
-      ],
+      events: ['browsingContext', 'network', 'log', 'script', 'input'],
     });
 
     await browser._browserSession.send('network.addIntercept', { phases: [bidi.Network.InterceptPhase.AuthRequired] });
 
     await browser._browserSession.send('network.addDataCollector', {
       dataTypes: [bidi.Network.DataType.Response],
-      maxEncodedDataSize: 20_000_000, // same default as in CDP: https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/inspector/inspector_network_agent.cc;l=134;drc=4128411589187a396829a827f59a655bed876aa7
+      /** same default as in CDP: https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/inspector/inspector_network_agent.cc;l=134;drc=4128411589187a396829a827f59a655bed876aa7 */
+      maxEncodedDataSize: 20_000_000,
     });
 
     if (options.persistent) {
       const context = new BidiBrowserContext(browser, undefined, options.persistent);
       browser._defaultContext = context;
       await context.initialize();
-      // Create default page as we cannot get access to the existing one.
+      /** Create default page as we cannot get access to the existing one. */
       const page = await browser._defaultContext.doCreateNewPage();
       await page.waitForInitializedOrError();
     }
@@ -161,19 +165,24 @@ export class BidiBrowser extends Browser {
         page._session.addFrameBrowsingContext(event.context);
         const frame = page._page.frameManager.frameAttached(event.context, parentFrameId);
         frame._url = event.url;
-        page._getFrameNode(frame).then(node => {
-          const attributes = node?.value?.attributes;
-          frame._name = attributes?.name ?? attributes?.id ?? '';
-        }, () => {});
+        page._getFrameNode(frame).then(
+          node => {
+            const attributes = node?.value?.attributes;
+            frame._name = attributes?.name ?? attributes?.id ?? '';
+          },
+          () => {}
+        );
         return;
       }
       return;
     }
     let context = this._contexts.get(event.userContext);
-    if (!context)
+    if (!context) {
       context = this._defaultContext as BidiBrowserContext;
-    if (!context)
+    }
+    if (!context) {
       return;
+    }
     context.doGrantGlobalPermissionsForURL(event.url);
     const session = this._connection.createMainFrameBrowsingContextSession(event.context);
     const opener = event.originalOpener && this._findPageForFrame(event.originalOpener);
@@ -188,31 +197,35 @@ export class BidiBrowser extends Browser {
       const parentFrameId = event.parent;
       for (const page of this._bidiPages.values()) {
         const parentFrame = page._page.frameManager.frame(parentFrameId);
-        if (!parentFrame)
+        if (!parentFrame) {
           continue;
+        }
         page._page.frameManager.frameDetached(event.context);
         return;
       }
       return;
     }
     const bidiPage = this._bidiPages.get(event.context);
-    if (!bidiPage)
+    if (!bidiPage) {
       return;
+    }
     bidiPage.didClose();
     this._bidiPages.delete(event.context);
   }
 
   private _onScriptRealmDestroyed(event: bidi.Script.RealmDestroyedParameters) {
     for (const page of this._bidiPages.values()) {
-      if (page._onRealmDestroyed(event))
+      if (page._onRealmDestroyed(event)) {
         return;
+      }
     }
   }
 
   private _findPageForFrame(frameId: string) {
     for (const page of this._bidiPages.values()) {
-      if (page._page.frameManager.frame(frameId))
+      if (page._page.frameManager.frame(frameId)) {
         return page;
+      }
     }
   }
 }
@@ -225,8 +238,9 @@ export class BidiBrowserContext extends BrowserContext {
 
   constructor(browser: BidiBrowser, browserContextId: string | undefined, options: types.BrowserContextOptions) {
     super(browser, options, browserContextId);
-    if (browser._bidiOptions.proxyAuthentication === 'header')
+    if (browser._bidiOptions.proxyAuthentication === 'header') {
       this.authenticateProxyViaHeader();
+    }
   }
 
   private _bidiPages() {
@@ -234,44 +248,53 @@ export class BidiBrowserContext extends BrowserContext {
   }
 
   override async initialize() {
-    const promises: Promise<any>[] = [
-      super.initialize(),
-    ];
+    const promises: Promise<any>[] = [super.initialize()];
     promises.push(this.extendInjectedScript(rawBidiInsertTextSource.source));
-    const downloadBehavior: bidi.Browser.DownloadBehavior = this._options.acceptDownloads === 'accept' ?
-      { type: 'allowed', destinationFolder: this._browser.options.downloadsPath } :
-      { type: 'denied' };
-    promises.push(this._browser._browserSession.send('browser.setDownloadBehavior', {
-      downloadBehavior,
-      userContexts: [this._userContextId()],
-    }));
-    promises.push(this.doUpdateDefaultViewport());
-    if (this._options.geolocation)
-      promises.push(this.setGeolocation(this._options.geolocation));
-    if (this._options.locale) {
-      promises.push(this._browser._browserSession.send('emulation.setLocaleOverride', {
-        locale: this._options.locale,
+    const downloadBehavior: bidi.Browser.DownloadBehavior =
+      this._options.acceptDownloads === 'accept' ? { type: 'allowed', destinationFolder: this._browser.options.downloadsPath } : { type: 'denied' };
+    promises.push(
+      this._browser._browserSession.send('browser.setDownloadBehavior', {
+        downloadBehavior,
         userContexts: [this._userContextId()],
-      }));
+      })
+    );
+    promises.push(this.doUpdateDefaultViewport());
+    if (this._options.geolocation) {
+      promises.push(this.setGeolocation(this._options.geolocation));
+    }
+    if (this._options.locale) {
+      promises.push(
+        this._browser._browserSession.send('emulation.setLocaleOverride', {
+          locale: this._options.locale,
+          userContexts: [this._userContextId()],
+        })
+      );
     }
     if (this._options.timezoneId) {
-      promises.push(this._browser._browserSession.send('emulation.setTimezoneOverride', {
-        timezone: this._options.timezoneId,
-        userContexts: [this._userContextId()],
-      }));
+      promises.push(
+        this._browser._browserSession.send('emulation.setTimezoneOverride', {
+          timezone: this._options.timezoneId,
+          userContexts: [this._userContextId()],
+        })
+      );
     }
     if (this._options.userAgent) {
-      promises.push(this._browser._browserSession.send('emulation.setUserAgentOverride', {
-        userAgent: this._options.userAgent,
-        userContexts: [this._userContextId()],
-      }));
+      promises.push(
+        this._browser._browserSession.send('emulation.setUserAgentOverride', {
+          userAgent: this._options.userAgent,
+          userContexts: [this._userContextId()],
+        })
+      );
     }
-    if (this._options.extraHTTPHeaders)
+    if (this._options.extraHTTPHeaders) {
       promises.push(this.doUpdateExtraHTTPHeaders());
-    if (this._options.permissions)
+    }
+    if (this._options.permissions) {
       promises.push(this.doGrantPermissions('*', this._options.permissions));
-    if (this._options.offline)
+    }
+    if (this._options.offline) {
       promises.push(this.doUpdateOffline());
+    }
     await Promise.all(promises);
   }
 
@@ -291,21 +314,25 @@ export class BidiBrowserContext extends BrowserContext {
   }
 
   async doGetCookies(urls: string[]): Promise<channels.NetworkCookie[]> {
-    const { cookies } = await this._browser._browserSession.send('storage.getCookies',
-        { partition: { type: 'storageKey', userContext: this._browserContextId } });
-    return network.filterCookies(cookies.map((c: bidi.Network.Cookie) => {
-      const copy: channels.NetworkCookie = {
-        name: c.name,
-        value: bidiBytesValueToString(c.value),
-        domain: c.domain,
-        path: c.path,
-        httpOnly: c.httpOnly,
-        secure: c.secure,
-        expires: c.expiry ?? -1,
-        sameSite: c.sameSite ? fromBidiSameSite(c.sameSite) : 'None',
-      };
-      return copy;
-    }), urls);
+    const { cookies } = await this._browser._browserSession.send('storage.getCookies', {
+      partition: { type: 'storageKey', userContext: this._browserContextId },
+    });
+    return network.filterCookies(
+      cookies.map((c: bidi.Network.Cookie) => {
+        const copy: channels.NetworkCookie = {
+          name: c.name,
+          value: bidiBytesValueToString(c.value),
+          domain: c.domain,
+          path: c.path,
+          httpOnly: c.httpOnly,
+          secure: c.secure,
+          expires: c.expiry ?? -1,
+          sameSite: c.sameSite ? fromBidiSameSite(c.sameSite) : 'None',
+        };
+        return copy;
+      }),
+      urls
+    );
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]) {
@@ -319,39 +346,40 @@ export class BidiBrowserContext extends BrowserContext {
         httpOnly: c.httpOnly,
         secure: c.secure,
         sameSite: c.sameSite && toBidiSameSite(c.sameSite),
-        expiry: (c.expires === -1 || c.expires === undefined) ? undefined : Math.round(c.expires),
+        expiry: c.expires === -1 || c.expires === undefined ? undefined : Math.round(c.expires),
       };
       try {
-        return await this._browser._browserSession.send('storage.setCookie',
-            { cookie, partition: { type: 'storageKey', userContext: this._browserContextId, sourceOrigin: c.partitionKey } });
+        return await this._browser._browserSession.send('storage.setCookie', {
+          cookie,
+          partition: { type: 'storageKey', userContext: this._browserContextId, sourceOrigin: c.partitionKey },
+        });
       } catch (e) {
-        if (!e.message.startsWith('Protocol error (storage.setCookie): unable to set cookie'))
+        if (!e.message.startsWith('Protocol error (storage.setCookie): unable to set cookie')) {
           throw e;
+        }
       }
     });
     await Promise.all(promises);
   }
 
   async doClearCookies() {
-    await this._browser._browserSession.send('storage.deleteCookies',
-        { partition: { type: 'storageKey', userContext: this._browserContextId } });
+    await this._browser._browserSession.send('storage.deleteCookies', { partition: { type: 'storageKey', userContext: this._browserContextId } });
   }
 
   async doGrantPermissions(origin: string, permissions: string[]) {
-    if (origin === 'null')
+    if (origin === 'null') {
       return;
-    const protocolPermissions = permissions.flatMap(
-        permission => permission === 'local-network-access' ? ['local-network', 'loopback-network'] : permission
+    }
+    const protocolPermissions = permissions.flatMap(permission =>
+      permission === 'local-network-access' ? ['local-network', 'loopback-network'] : permission
     );
     const currentPermissions = this._originToPermissions.get(origin) || [];
     const toGrant = protocolPermissions.filter(permission => !currentPermissions.includes(permission));
     this._originToPermissions.set(origin, [...currentPermissions, ...toGrant]);
     if (origin === '*') {
-      await Promise.all(this._bidiPages().flatMap(page =>
-        page._page.frames().map(frame =>
-          this.doGrantPermissions(new URL(frame._url).origin, permissions)
-        )
-      ));
+      await Promise.all(
+        this._bidiPages().flatMap(page => page._page.frames().map(frame => this.doGrantPermissions(new URL(frame._url).origin, permissions)))
+      );
     } else {
       await Promise.all(toGrant.map(permission => this._setPermission(origin, permission, bidi.Permissions.PermissionState.Granted)));
     }
@@ -359,18 +387,22 @@ export class BidiBrowserContext extends BrowserContext {
 
   async doGrantGlobalPermissionsForURL(url: string) {
     const permissions = this._originToPermissions.get('*');
-    if (!permissions)
+    if (!permissions) {
       return;
+    }
     await this.doGrantPermissions(new URL(url).origin, permissions);
   }
 
   async doClearPermissions() {
     const currentPermissions = [...this._originToPermissions.entries()];
     this._originToPermissions = new Map();
-    await Promise.all(currentPermissions.flatMap(([origin, permissions]) => {
-      if (origin !== '*')
-        return permissions.map(p => this._setPermission(origin, p, bidi.Permissions.PermissionState.Prompt));
-    }));
+    await Promise.all(
+      currentPermissions.flatMap(([origin, permissions]) => {
+        if (origin !== '*') {
+          return permissions.map(p => this._setPermission(origin, p, bidi.Permissions.PermissionState.Prompt));
+        }
+      })
+    );
   }
 
   private async _setPermission(origin: string, permission: string, state: bidi.Permissions.PermissionState) {
@@ -387,14 +419,18 @@ export class BidiBrowserContext extends BrowserContext {
   async setGeolocation(geolocation?: types.Geolocation): Promise<void> {
     verifyGeolocation(geolocation);
     this._options.geolocation = geolocation;
-    // Setting geolocation on the user context automatically applies it to all existing
-    // pages in the context in Bidi.
+    /**
+     * Setting geolocation on the user context automatically applies it to all existing
+     * pages in the context in Bidi.
+     */
     await this._browser._browserSession.send('emulation.setGeolocationOverride', {
-      coordinates: geolocation ? {
-        latitude: geolocation.latitude,
-        longitude: geolocation.longitude,
-        accuracy: geolocation.accuracy,
-      } : null,
+      coordinates: geolocation
+        ? {
+            latitude: geolocation.latitude,
+            longitude: geolocation.longitude,
+            accuracy: geolocation.accuracy,
+          }
+        : null,
       userContexts: [this._userContextId()],
     });
   }
@@ -424,13 +460,14 @@ export class BidiBrowserContext extends BrowserContext {
 
   async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> {
     this._options.httpCredentials = httpCredentials;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as BidiPage).updateHttpCredentials();
+    }
   }
 
   async doAddInitScript(initScript: InitScript) {
     const { script } = await this._browser._browserSession.send('script.addPreloadScript', {
-      // TODO: remove function call from the source.
+      /** TODO: remove function call from the source. */
       functionDeclaration: `() => { return ${initScript.source} }`,
       userContexts: [this._userContextId()],
     });
@@ -441,8 +478,9 @@ export class BidiBrowserContext extends BrowserContext {
     const ids: string[] = [];
     for (const script of initScripts) {
       const id = this._initScriptIds.get(script);
-      if (id)
+      if (id) {
         ids.push(id);
+      }
       this._initScriptIds.delete(script);
     }
     await Promise.all(ids.map(script => this._browser._browserSession.send('script.removePreloadScript', { script })));
@@ -451,9 +489,11 @@ export class BidiBrowserContext extends BrowserContext {
   async doUpdateRequestInterception(): Promise<void> {
     let interceptPromise = Promise.resolve<any>(undefined);
     if (this.requestInterceptors.length > 0 && !this._interceptId) {
-      interceptPromise = this._browser._browserSession.send('network.addIntercept', {
-        phases: [bidi.Network.InterceptPhase.BeforeRequestSent],
-      }).then(({ intercept }) => this._interceptId = intercept);
+      interceptPromise = this._browser._browserSession
+        .send('network.addIntercept', {
+          phases: [bidi.Network.InterceptPhase.BeforeRequestSent],
+        })
+        .then(({ intercept }) => (this._interceptId = intercept));
     }
     if (this.requestInterceptors.length === 0 && this._interceptId) {
       const intercept = this._interceptId;
@@ -464,8 +504,9 @@ export class BidiBrowserContext extends BrowserContext {
   }
 
   override async doUpdateDefaultViewport() {
-    if (!this._options.viewport && !this._options.screen)
+    if (!this._options.viewport && !this._options.screen) {
       return;
+    }
 
     const screenSize = (this._options.screen || this._options.viewport)!;
     const viewportSize = (this._options.viewport || this._options.screen)!;
@@ -473,7 +514,7 @@ export class BidiBrowserContext extends BrowserContext {
       this._browser._browserSession.send('browsingContext.setViewport', {
         viewport: {
           width: viewportSize.width,
-          height: viewportSize.height
+          height: viewportSize.height,
         },
         devicePixelRatio: this._options.deviceScaleFactor || 1,
         userContexts: [this._userContextId()],
@@ -488,97 +529,114 @@ export class BidiBrowserContext extends BrowserContext {
           height: screenSize.height,
         },
         userContexts: [this._userContextId()],
-      })
+      }),
     ]);
   }
 
-  override async doUpdateDefaultEmulatedMedia() {
-  }
+  override async doUpdateDefaultEmulatedMedia() {}
 
   override async doExposePlaywrightBinding() {
-    const args: bidi.Script.ChannelValue[] = [{
-      type: 'channel',
-      value: {
-        channel: kPlaywrightBindingChannel,
-        ownership: bidi.Script.ResultOwnership.Root,
-      }
-    }];
+    const args: bidi.Script.ChannelValue[] = [
+      {
+        type: 'channel',
+        value: {
+          channel: kPlaywrightBindingChannel,
+          ownership: bidi.Script.ResultOwnership.Root,
+        },
+      },
+    ];
     const functionDeclaration = `function addMainBinding(callback) { globalThis['${PageBinding.kBindingName}'] = callback; }`;
     const promises = [];
-    promises.push(this._browser._browserSession.send('script.addPreloadScript', {
-      functionDeclaration,
-      arguments: args,
-      userContexts: [this._userContextId()],
-    }));
-    promises.push(...this._bidiPages().map(page => {
-      const realms = [...page._contextIdToContext].filter(([realm, context]) => context.world === 'main').map(([realm, context]) => realm);
-      return Promise.all(realms.map(realm => {
-        return page._session.send('script.callFunction', {
-          functionDeclaration,
-          arguments: args,
-          target: { realm },
-          awaitPromise: false,
-          userActivation: false,
-        });
-      }));
-    }));
+    promises.push(
+      this._browser._browserSession.send('script.addPreloadScript', {
+        functionDeclaration,
+        arguments: args,
+        userContexts: [this._userContextId()],
+      })
+    );
+    promises.push(
+      ...this._bidiPages().map(page => {
+        const realms = [...page._contextIdToContext].filter(([_realm, context]) => context.world === 'main').map(([realm, _context]) => realm);
+        return Promise.all(
+          realms.map(realm => {
+            return page._session.send('script.callFunction', {
+              functionDeclaration,
+              arguments: args,
+              target: { realm },
+              awaitPromise: false,
+              userActivation: false,
+            });
+          })
+        );
+      })
+    );
     await Promise.all(promises);
   }
 
-  override async clearCache(): Promise<void> {
-  }
+  override async clearCache(): Promise<void> {}
 
-  async doClose(reason: string | undefined): Promise<void | 'close-browser'> {
+  async doClose(_reason: string | undefined): Promise<void | 'close-browser'> {
     if (!this._browserContextId) {
-      // Closing persistent context should close the browser.
+      /** Closing persistent context should close the browser. */
       return 'close-browser';
     }
     await this._browser._browserSession.send('browser.removeUserContext', {
-      userContext: this._browserContextId
+      userContext: this._browserContextId,
     });
     await Promise.all(this._bidiPages().map(bidiPage => bidiPage._page.closedPromise));
     this._browser._contexts.delete(this._browserContextId);
   }
 
-  async cancelDownload(uuid: string) {
-  }
+  async cancelDownload(_uuid: string) {}
 
   private _userContextId(): bidi.Browser.UserContext {
-    if (this._browserContextId)
+    if (this._browserContextId) {
       return this._browserContextId;
-    // Default context always has same id, see
-    // https://w3c.github.io/webdriver-bidi/#default-user-context
+    }
+    /**
+     * Default context always has same id, see
+     * https://w3c.github.io/webdriver-bidi/#default-user-context
+     */
     return 'default';
   }
 }
 
 function fromBidiSameSite(sameSite: bidi.Network.SameSite): channels.NetworkCookie['sameSite'] {
   switch (sameSite) {
-    case 'strict': return 'Strict';
-    case 'lax': return 'Lax';
-    case 'none': return 'None';
-    case 'default': return 'Lax';
+    case 'strict':
+      return 'Strict';
+    case 'lax':
+      return 'Lax';
+    case 'none':
+      return 'None';
+    case 'default':
+      return 'Lax';
   }
   return 'None';
 }
 
 function toBidiSameSite(sameSite: channels.SetNetworkCookie['sameSite']): bidi.Network.SameSite {
   switch (sameSite) {
-    case 'Strict': return bidi.Network.SameSite.Strict;
-    case 'Lax': return bidi.Network.SameSite.Lax;
-    case 'None': return bidi.Network.SameSite.None;
+    case 'Strict':
+      return bidi.Network.SameSite.Strict;
+    case 'Lax':
+      return bidi.Network.SameSite.Lax;
+    case 'None':
+      return bidi.Network.SameSite.None;
   }
   return bidi.Network.SameSite.None;
 }
 
 function getProxyConfiguration(proxySettings?: types.ProxySettings): bidi.Session.ManualProxyConfiguration | undefined {
-  if (!proxySettings)
+  if (!proxySettings) {
     return undefined;
+  }
 
   const proxy: bidi.Session.ManualProxyConfiguration = {
     proxyType: 'manual',
   };
-  const url = new URL(proxySettings.server);  // Validate proxy server.
+  /** Validate proxy server. */
+  const url = new URL(proxySettings.server);
   switch (url.protocol) {
     case 'http:':
       proxy.httpProxy = url.host;
@@ -598,8 +656,9 @@ function getProxyConfiguration(proxySettings?: types.ProxySettings): bidi.Sessio
       throw new Error('Invalid proxy server protocol: ' + proxySettings.server);
   }
   const bypass = proxySettings.bypass ?? process.env.PLAYWRIGHT_PROXY_BYPASS_FOR_TESTING;
-  if (bypass)
+  if (bypass) {
     proxy.noProxy = bypass.split(',');
+  }
 
   return proxy;
 }
@@ -607,12 +666,13 @@ function getProxyConfiguration(proxySettings?: types.ProxySettings): bidi.Sessio
 export function getScreenOrientation(isMobile: boolean, viewportSize: types.Size) {
   const screenOrientation: bidi.Emulation.ScreenOrientation = {
     type: 'landscape-primary',
-    natural: bidi.Emulation.ScreenOrientationNatural.Landscape
+    natural: bidi.Emulation.ScreenOrientationNatural.Landscape,
   };
   if (isMobile) {
     screenOrientation.natural = bidi.Emulation.ScreenOrientationNatural.Portrait;
-    if (viewportSize.width <= viewportSize.height)
+    if (viewportSize.width <= viewportSize.height) {
       screenOrientation.type = 'portrait-primary';
+    }
   }
   return screenOrientation;
 }

@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// This is the only dependency this file is allowed to have, because we are fine with a dupe.
-// See DEPS.list for more details.
+/**
+ * This is the only dependency this file is allowed to have, because we are fine with a dupe.
+ * See DEPS.list for more details.
+ */
 import clipPaths from './clipPaths';
 
 import type { Point } from '@isomorphic/types';
@@ -64,8 +66,7 @@ interface RecorderTool {
   onScroll?(event: Event): void;
 }
 
-class NoneTool implements RecorderTool {
-}
+class NoneTool implements RecorderTool {}
 
 class InspectTool implements RecorderTool {
   private _recorder: Recorder;
@@ -89,10 +90,12 @@ class InspectTool implements RecorderTool {
 
   onClick(event: MouseEvent) {
     consumeEvent(event);
-    if (event.button !== 0)
+    if (event.button !== 0) {
       return;
-    if (this._hoveredModel?.selector)
+    }
+    if (this._hoveredModel?.selector) {
       this._commit(this._hoveredModel.selector, this._hoveredModel);
+    }
   }
 
   onPointerDown(event: PointerEvent) {
@@ -114,15 +117,19 @@ class InspectTool implements RecorderTool {
   onMouseMove(event: MouseEvent) {
     consumeEvent(event);
     let target: HTMLElement | null = this._recorder.deepEventTarget(event);
-    if (!target.isConnected)
+    if (!target.isConnected) {
       target = null;
-    if (this._hoveredElement === target)
+    }
+    if (this._hoveredElement === target) {
       return;
+    }
     this._hoveredElement = target;
 
     let model: HighlightModel | null = null;
     if (this._hoveredElement) {
-      const generated = this._recorder.injectedScript.generateSelector(this._hoveredElement, { testIdAttributeName: this._recorder.state.testIdAttributeName });
+      const generated = this._recorder.injectedScript.generateSelector(this._hoveredElement, {
+        testIdAttributeName: this._recorder.state.testIdAttributeName,
+      });
       model = {
         selector: generated.selector,
         elements: generated.elements,
@@ -131,8 +138,9 @@ class InspectTool implements RecorderTool {
       };
     }
 
-    if (this._hoveredModel?.selector === model?.selector)
+    if (this._hoveredModel?.selector === model?.selector) {
       return;
+    }
     this._hoveredModel = model;
     this._recorder.updateHighlight(model, true);
   }
@@ -144,16 +152,18 @@ class InspectTool implements RecorderTool {
   onMouseLeave(event: MouseEvent) {
     consumeEvent(event);
     const window = this._recorder.injectedScript.window;
-    // Leaving iframe.
-    if (window.top !== window && this._recorder.deepEventTarget(event).nodeType === Node.DOCUMENT_NODE)
+    /** Leaving iframe. */
+    if (window.top !== window && this._recorder.deepEventTarget(event).nodeType === Node.DOCUMENT_NODE) {
       this._reset(true);
+    }
   }
 
   onKeyDown(event: KeyboardEvent) {
     consumeEvent(event);
     if (event.key === 'Escape') {
-      if (this._assertVisibility)
+      if (this._assertVisibility) {
         this._recorder.setMode('recording');
+      }
     }
   }
 
@@ -161,7 +171,7 @@ class InspectTool implements RecorderTool {
     consumeEvent(event);
   }
 
-  onScroll(event: Event) {
+  onScroll(_event: Event) {
     this._reset(false);
   }
 
@@ -205,17 +215,21 @@ class RecordActionTool implements RecorderTool {
   }
 
   private _installObserverIfNeeded() {
-    if (this._observer)
+    if (this._observer) {
       return;
-    if (!this._recorder.injectedScript.document?.body)
+    }
+    if (!this._recorder.injectedScript.document?.body) {
       return;
+    }
     this._observer = new MutationObserver(mutations => {
-      if (!this._hoveredElement)
+      if (!this._hoveredElement) {
         return;
+      }
       for (const mutation of mutations) {
         for (const node of mutation.removedNodes) {
-          if (node === this._hoveredElement || node.contains(this._hoveredElement))
+          if (node === this._hoveredElement || node.contains(this._hoveredElement)) {
             this._resetHoveredModel();
+          }
         }
       }
     });
@@ -234,150 +248,185 @@ class RecordActionTool implements RecorderTool {
   onClick(event: MouseEvent) {
     if (this._dialog.isShowing()) {
       if (event.button === 2 && event.type === 'auxclick') {
-        // Note: in some browsers, e.g. firefox mac,
-        // auxclick event arrives after contextmenu and should be consumed.
+        /**
+         * Note: in some browsers, e.g. firefox mac,
+         * auxclick event arrives after contextmenu and should be consumed.
+         */
         consumeEvent(event);
       }
       return;
     }
 
-    // in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
-    // So we check the hovered element instead, and if it is a range input, we skip click handling
-    if (isRangeInput(this._hoveredElement))
+    /**
+     * in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
+     * So we check the hovered element instead, and if it is a range input, we skip click handling
+     */
+    if (isRangeInput(this._hoveredElement)) {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
-      return;
-
-    if (event.button === 2 && event.type === 'auxclick') {
-      // A right-click we are performing on behalf of the dialog is recorded via onContextMenu.
-      if (!this._performingActions.size)
-        this._showActionListDialog(event);
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
     }
 
-    // Keyboard-activated clicks, e.g. Enter on a button or Space on a checkbox,
-    // come with zero detail and are recorded in onKeyDown instead.
-    if (event.detail === 0)
+    if (event.button === 2 && event.type === 'auxclick') {
+      /** A right-click we are performing on behalf of the dialog is recorded via onContextMenu. */
+      if (!this._performingActions.size) {
+        this._showActionListDialog(event);
+      }
       return;
+    }
+
+    /**
+     * Keyboard-activated clicks, e.g. Enter on a button or Space on a checkbox,
+     * come with zero detail and are recorded in onKeyDown instead.
+     */
+    if (event.detail === 0) {
+      return;
+    }
 
     const target = this._recorder.deepEventTarget(event);
     const checkbox = asCheckbox(target);
     if (checkbox && event.detail === 1) {
-      // Note: inputElement.checked already reflects the new state inside this event handler.
-      this._recordAction({
-        name: checkbox.checked ? 'check' : 'uncheck',
-        selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
-      }, { autoExpect: true });
+      /** Note: inputElement.checked already reflects the new state inside this event handler. */
+      this._recordAction(
+        {
+          name: checkbox.checked ? 'check' : 'uncheck',
+          selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
+        },
+        { autoExpect: true }
+      );
       return;
     }
 
-    this._recordAction({
-      name: 'click',
-      selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
-      position: positionForEvent(event),
-      button: buttonForEvent(event),
-      modifiers: modifiersForEvent(event),
-      clickCount: event.detail
-    }, { autoExpect: true });
+    this._recordAction(
+      {
+        name: 'click',
+        selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
+        position: positionForEvent(event),
+        button: buttonForEvent(event),
+        modifiers: modifiersForEvent(event),
+        clickCount: event.detail,
+      },
+      { autoExpect: true }
+    );
   }
 
   onContextMenu(event: MouseEvent) {
     if (this._dialog.isShowing()) {
-      // Note: in some browsers, e.g. chromium windows,
-      // contextmenu event arrives after auxclick and should be consumed.
+      /**
+       * Note: in some browsers, e.g. chromium windows,
+       * contextmenu event arrives after auxclick and should be consumed.
+       */
       consumeEvent(event);
       return;
     }
-    if (this._shouldIgnoreMouseEvent(event))
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
     if (this._performingActions.size) {
-      // The dialog is performing a right-click for us; record it naturally instead of reopening the dialog.
+      /** The dialog is performing a right-click for us; record it naturally instead of reopening the dialog. */
       const target = this._recorder.deepEventTarget(event);
-      this._recordAction({
-        name: 'click',
-        selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
-        position: positionForEvent(event),
-        button: 'right',
-        modifiers: modifiersForEvent(event),
-        clickCount: 1,
-      }, { autoExpect: true });
+      this._recordAction(
+        {
+          name: 'click',
+          selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
+          position: positionForEvent(event),
+          button: 'right',
+          modifiers: modifiersForEvent(event),
+          clickCount: 1,
+        },
+        { autoExpect: true }
+      );
       return;
     }
     this._showActionListDialog(event);
   }
 
   onPointerDown(event: PointerEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
     this._consumeRightButtonEvent(event);
   }
 
   onPointerUp(event: PointerEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
     this._consumeRightButtonEvent(event);
   }
 
   onMouseDown(event: MouseEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
     this._consumeRightButtonEvent(event);
     this._activeModel = this._hoveredModel;
   }
 
   onMouseUp(event: MouseEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
     this._consumeRightButtonEvent(event);
   }
 
   onMouseMove(event: MouseEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
+    }
     const target = this._recorder.deepEventTarget(event);
-    if (this._hoveredElement === target)
+    if (this._hoveredElement === target) {
       return;
+    }
     this._hoveredElement = target;
     this._updateModelForHoveredElement();
   }
 
   onMouseLeave(event: MouseEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
+    }
     const window = this._recorder.injectedScript.window;
-    // Leaving iframe.
+    /** Leaving iframe. */
     if (window.top !== window && this._recorder.deepEventTarget(event).nodeType === Node.DOCUMENT_NODE) {
       this._hoveredElement = null;
       this._updateModelForHoveredElement();
     }
   }
 
-  onFocus(event: Event) {
-    if (this._dialog.isShowing())
+  onFocus(_event: Event) {
+    if (this._dialog.isShowing()) {
       return;
+    }
     this._onFocus(true);
   }
 
   onInput(event: Event) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
+    }
     const target = this._recorder.deepEventTarget(event);
 
     if (target.nodeName === 'INPUT' && (target as HTMLInputElement).type.toLowerCase() === 'file') {
-      // When the file input is hidden and triggered by another element (e.g. a button with
-      // onclick="input.click()"), the hover model points to the trigger, not the input.
-      // Derive the selector from the actual target element in that case.
-      const selector = target === this._hoveredElement && this._hoveredModel
-        ? this._hoveredModel.selector
-        : this._selectorForElement(target);
+      /**
+       * When the file input is hidden and triggered by another element (e.g. a button with
+       * onclick="input.click()"), the hover model points to the trigger, not the input.
+       * Derive the selector from the actual target element in that case.
+       */
+      const selector = target === this._hoveredElement && this._hoveredModel ? this._hoveredModel.selector : this._selectorForElement(target);
       this._recordAction({
         name: 'setInputFiles',
         selector,
@@ -389,7 +438,7 @@ class RecordActionTool implements RecorderTool {
     if (isRangeInput(target)) {
       this._recordAction({
         name: 'fill',
-        // must use hoveredModel instead of activeModel for it to work in webkit
+        /** must use hoveredModel instead of activeModel for it to work in webkit */
         selector: this._hoveredModel?.selector ?? this._selectorForElement(target),
         text: target.value,
       });
@@ -398,12 +447,14 @@ class RecordActionTool implements RecorderTool {
 
     if (['INPUT', 'TEXTAREA'].includes(target.nodeName) || target.isContentEditable) {
       if (target.nodeName === 'INPUT' && ['checkbox', 'radio'].includes((target as HTMLInputElement).type.toLowerCase())) {
-        // Checkbox is handled in click, no need to record a duplicate action for the input event.
+        /** Checkbox is handled in click, no need to record a duplicate action for the input event. */
         return;
       }
 
-      // By the time the input event arrives, the contenteditable already contains the new text.
-      // Generate a selector that does not depend on that text, so that it works before the fill.
+      /**
+       * By the time the input event arrives, the contenteditable already contains the new text.
+       * Generate a selector that does not depend on that text, so that it works before the fill.
+       */
       const selector = target.isContentEditable ? this._selectorForElement(target, { noText: true }) : this._activeSelectorForEvent(event);
       this._recordAction({
         name: 'fill',
@@ -423,84 +474,98 @@ class RecordActionTool implements RecorderTool {
   }
 
   onKeyDown(event: KeyboardEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
-    if (!this._shouldGenerateKeyPressFor(event))
+    }
+    if (!this._shouldGenerateKeyPressFor(event)) {
       return;
-    // Similarly to click, trigger checkbox on key event, not input.
+    }
+    /** Similarly to click, trigger checkbox on key event, not input. */
     if (event.key === ' ') {
       const checkbox = asCheckbox(this._recorder.deepEventTarget(event));
       if (checkbox && event.detail === 0) {
-        this._recordAction({
-          name: checkbox.checked ? 'uncheck' : 'check',
-          selector: this._activeSelectorForEvent(event),
-        }, { autoExpect: true });
+        this._recordAction(
+          {
+            name: checkbox.checked ? 'uncheck' : 'check',
+            selector: this._activeSelectorForEvent(event),
+          },
+          { autoExpect: true }
+        );
         return;
       }
     }
 
-    this._recordAction({
-      name: 'press',
-      selector: this._activeSelectorForEvent(event),
-      key: event.key,
-      modifiers: modifiersForEvent(event),
-    }, { autoExpect: true });
+    this._recordAction(
+      {
+        name: 'press',
+        selector: this._activeSelectorForEvent(event),
+        key: event.key,
+        modifiers: modifiersForEvent(event),
+      },
+      { autoExpect: true }
+    );
   }
 
-  onScroll(event: Event) {
-    if (this._dialog.isShowing())
+  onScroll(_event: Event) {
+    if (this._dialog.isShowing()) {
       return;
+    }
     this._resetHoveredModel();
   }
 
   private _showActionListDialog(event: MouseEvent) {
-    // Right click is always intercepted and opens the actions dialog instead of being passed to the page.
+    /** Right click is always intercepted and opens the actions dialog instead of being passed to the page. */
     consumeEvent(event);
     const model = this._hoveredModel ?? this._modelForElement(this._recorder.deepEventTarget(event));
-    if (!model)
+    if (!model) {
       return;
+    }
     const actionPosition = positionForEvent(event);
-    const actions: { title: string, cb: () => void }[] = [
+    const actions: { title: string; cb: () => void }[] = [
       {
         title: 'Click',
-        cb: () => this._performAction({
-          name: 'click',
-          selector: model.selector,
-          position: actionPosition,
-          button: 'left',
-          modifiers: 0,
-          clickCount: 1,
-        }),
+        cb: () =>
+          this._performAction({
+            name: 'click',
+            selector: model.selector,
+            position: actionPosition,
+            button: 'left',
+            modifiers: 0,
+            clickCount: 1,
+          }),
       },
       {
         title: 'Right click',
-        cb: () => this._performAction({
-          name: 'click',
-          selector: model.selector,
-          position: actionPosition,
-          button: 'right',
-          modifiers: 0,
-          clickCount: 1,
-        }),
+        cb: () =>
+          this._performAction({
+            name: 'click',
+            selector: model.selector,
+            position: actionPosition,
+            button: 'right',
+            modifiers: 0,
+            clickCount: 1,
+          }),
       },
       {
         title: 'Double click',
-        cb: () => this._performAction({
-          name: 'click',
-          selector: model.selector,
-          position: actionPosition,
-          button: 'left',
-          modifiers: 0,
-          clickCount: 2,
-        }),
+        cb: () =>
+          this._performAction({
+            name: 'click',
+            selector: model.selector,
+            position: actionPosition,
+            button: 'left',
+            modifiers: 0,
+            clickCount: 2,
+          }),
       },
       {
         title: 'Hover',
-        cb: () => this._recordAction({
-          name: 'hover',
-          selector: model.selector,
-          position: actionPosition,
-        }),
+        cb: () =>
+          this._recordAction({
+            name: 'hover',
+            selector: model.selector,
+            position: actionPosition,
+          }),
       },
       {
         title: 'Pick locator',
@@ -541,11 +606,16 @@ class RecordActionTool implements RecorderTool {
 
   private _onFocus(userGesture: boolean) {
     const activeElement = deepActiveElement(this._recorder.document);
-    // Firefox dispatches "focus" event to body when clicking on a backgrounded headed browser window.
-    // We'd like to ignore this stray event.
-    if (userGesture && activeElement === this._recorder.document.body)
+    /**
+     * Firefox dispatches "focus" event to body when clicking on a backgrounded headed browser window.
+     * We'd like to ignore this stray event.
+     */
+    if (userGesture && activeElement === this._recorder.document.body) {
       return;
-    const result = activeElement ? this._recorder.injectedScript.generateSelector(activeElement, { testIdAttributeName: this._recorder.state.testIdAttributeName }) : null;
+    }
+    const result = activeElement
+      ? this._recorder.injectedScript.generateSelector(activeElement, { testIdAttributeName: this._recorder.state.testIdAttributeName })
+      : null;
     this._activeModel = result && result.selector ? { ...result, color: HighlightColors.action } : null;
     if (userGesture) {
       this._hoveredElement = activeElement as HTMLElement | null;
@@ -558,36 +628,48 @@ class RecordActionTool implements RecorderTool {
   }
 
   private _consumeRightButtonEvent(event: MouseEvent) {
-    // Right click is intercepted to open the actions dialog, so the page should not see it.
-    if (event.button === 2 && !this._performingActions.size)
+    /** Right click is intercepted to open the actions dialog, so the page should not see it. */
+    if (event.button === 2 && !this._performingActions.size) {
       consumeEvent(event);
+    }
   }
 
   private _selectorForElement(element: HTMLElement, options?: { noText?: boolean }): string {
-    return this._recorder.injectedScript.generateSelector(element, { ...options, testIdAttributeName: this._recorder.state.testIdAttributeName }).selector;
+    return this._recorder.injectedScript.generateSelector(element, { ...options, testIdAttributeName: this._recorder.state.testIdAttributeName })
+      .selector;
   }
 
   private _modelForElement(element: HTMLElement): HighlightModelWithSelector | null {
-    const { selector, elements } = this._recorder.injectedScript.generateSelector(element, { testIdAttributeName: this._recorder.state.testIdAttributeName });
+    const { selector, elements } = this._recorder.injectedScript.generateSelector(element, {
+      testIdAttributeName: this._recorder.state.testIdAttributeName,
+    });
     return selector ? { selector, elements, color: HighlightColors.action } : null;
   }
 
   private _activeSelectorForEvent(event: Event): string {
     const target = this._recorder.deepEventTarget(event);
-    if (this._activeModel && this._activeModel.elements[0] === target)
+    if (this._activeModel && this._activeModel.elements[0] === target) {
       return this._activeModel.selector;
+    }
     return this._selectorForElement(target);
   }
 
   private _reportPerformedActionForTests() {
-    if (!this._recorder.injectedScript.isUnderTest)
+    if (!this._recorder.injectedScript.isUnderTest) {
       return;
-    // Serialize all to string as we cannot attribute console message to isolated world
-    // in Firefox.
-    console.error('Action performed for test: ' + JSON.stringify({ // eslint-disable-line no-console
-      hovered: this._hoveredModel ? this._hoveredModel.selector : null,
-      active: this._activeModel ? this._activeModel.selector : null,
-    }));
+    }
+    /**
+     * Serialize all to string as we cannot attribute console message to isolated world
+     * in Firefox.
+     */
+    // eslint-disable-next-line no-console
+    console.error(
+      'Action performed for test: ' +
+        JSON.stringify({
+          hovered: this._hoveredModel ? this._hoveredModel.selector : null,
+          active: this._activeModel ? this._activeModel.selector : null,
+        })
+    );
   }
 
   private _recordAction(action: actions.Action, options?: { autoExpect?: boolean }) {
@@ -599,58 +681,77 @@ class RecordActionTool implements RecorderTool {
 
     this._performingActions.add(action);
 
-    void this._recorder.performAction(action).finally(() => {
-      this._performingActions.delete(action);
-      // If that was a keyboard action, it similarly requires new selectors for active model.
-      this._onFocus(false);
-    }).then(() => this._reportPerformedActionForTests());
+    void this._recorder
+      .performAction(action)
+      .finally(() => {
+        this._performingActions.delete(action);
+        /** If that was a keyboard action, it similarly requires new selectors for active model. */
+        this._onFocus(false);
+      })
+      .then(() => this._reportPerformedActionForTests());
   }
 
   private _shouldGenerateKeyPressFor(event: KeyboardEvent): boolean {
-    // IME can generate keyboard events that don't provide a value for the key property (e.g. chrome autofill)
-    if (typeof event.key !== 'string')
+    /** IME can generate keyboard events that don't provide a value for the key property (e.g. chrome autofill) */
+    if (typeof event.key !== 'string') {
       return false;
-
-    // Enter aka. new line is handled in input event.
-    if (event.key === 'Enter' && (this._recorder.deepEventTarget(event).nodeName === 'TEXTAREA' || this._recorder.deepEventTarget(event).isContentEditable))
-      return false;
-    // Backspace, Delete, AltGraph are changing input, will handle it there.
-    if (['Backspace', 'Delete', 'AltGraph'].includes(event.key))
-      return false;
-    // Ignore the QWERTZ shortcut for creating a at sign on MacOS
-    if (event.key === '@' && event.code === 'KeyL')
-      return false;
-    // Allow and ignore common used shortcut for pasting.
-    if (navigator.platform.includes('Mac')) {
-      if (event.key === 'v' && event.metaKey)
-        return false;
-    } else {
-      if (event.key === 'v' && event.ctrlKey)
-        return false;
-      if (event.key === 'Insert' && event.shiftKey)
-        return false;
     }
-    if (['Shift', 'Control', 'Meta', 'Alt', 'Process'].includes(event.key))
+
+    /** Enter aka. new line is handled in input event. */
+    if (
+      event.key === 'Enter' &&
+      (this._recorder.deepEventTarget(event).nodeName === 'TEXTAREA' || this._recorder.deepEventTarget(event).isContentEditable)
+    ) {
       return false;
+    }
+    /** Backspace, Delete, AltGraph are changing input, will handle it there. */
+    if (['Backspace', 'Delete', 'AltGraph'].includes(event.key)) {
+      return false;
+    }
+    /** Ignore the QWERTZ shortcut for creating a at sign on MacOS */
+    if (event.key === '@' && event.code === 'KeyL') {
+      return false;
+    }
+    /** Allow and ignore common used shortcut for pasting. */
+    if (navigator.platform.includes('Mac')) {
+      if (event.key === 'v' && event.metaKey) {
+        return false;
+      }
+    } else {
+      if (event.key === 'v' && event.ctrlKey) {
+        return false;
+      }
+      if (event.key === 'Insert' && event.shiftKey) {
+        return false;
+      }
+    }
+    if (['Shift', 'Control', 'Meta', 'Alt', 'Process'].includes(event.key)) {
+      return false;
+    }
     const hasModifier = event.ctrlKey || event.altKey || event.metaKey;
-    if (event.key.length === 1 && !hasModifier)
+    if (event.key.length === 1 && !hasModifier) {
       return !!asCheckbox(this._recorder.deepEventTarget(event));
+    }
     return true;
   }
 
   private _updateModelForHoveredElement() {
     this._installObserverIfNeeded();
-    if (this._performingActions.size)
+    if (this._performingActions.size) {
       return;
+    }
     if (!this._hoveredElement || !this._hoveredElement.isConnected) {
       this._hoveredModel = null;
       this._hoveredElement = null;
       this._updateHighlight(true);
       return;
     }
-    const { selector, elements } = this._recorder.injectedScript.generateSelector(this._hoveredElement, { testIdAttributeName: this._recorder.state.testIdAttributeName });
-    if (this._hoveredModel && this._hoveredModel.selector === selector)
+    const { selector, elements } = this._recorder.injectedScript.generateSelector(this._hoveredElement, {
+      testIdAttributeName: this._recorder.state.testIdAttributeName,
+    });
+    if (this._hoveredModel && this._hoveredModel.selector === selector) {
       return;
+    }
     this._hoveredModel = selector ? { selector, elements, color: HighlightColors.action } : null;
     this._updateHighlight(true);
   }
@@ -668,7 +769,7 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   install() {
-    // No highlight for the lightweight recorder.
+    /** No highlight for the lightweight recorder. */
     this._recorder.highlight.uninstall();
   }
 
@@ -677,21 +778,26 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   onClick(event: MouseEvent) {
-    // in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
-    // So we check the hovered element instead, and if it is a range input, we skip click handling
+    /**
+     * in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
+     * So we check the hovered element instead, and if it is a range input, we skip click handling
+     */
     const element = this._recorder.deepEventTarget(event);
-    if (isRangeInput(element))
+    if (isRangeInput(element)) {
       return;
-    // Right clicks are handled by 'contextmenu' event if its auxclick
-    if (event.button === 2 && event.type === 'auxclick')
+    }
+    /** Right clicks are handled by 'contextmenu' event if its auxclick */
+    if (event.button === 2 && event.type === 'auxclick') {
       return;
-    if (this._shouldIgnoreMouseEvent(event))
+    }
+    if (this._shouldIgnoreMouseEvent(event)) {
       return;
+    }
 
     const checkbox = asCheckbox(element);
     const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
     if (checkbox && event.detail === 1) {
-      // Interestingly, inputElement.checked is reversed inside this event handler.
+      /** Interestingly, inputElement.checked is reversed inside this event handler. */
       void this._recorder.recordAction({
         name: checkbox.checked ? 'check' : 'uncheck',
         selector,
@@ -745,7 +851,7 @@ class JsonRecordActionTool implements RecorderTool {
 
     if (['INPUT', 'TEXTAREA'].includes(element.nodeName) || element.isContentEditable) {
       if (element.nodeName === 'INPUT' && ['checkbox', 'radio'].includes((element as HTMLInputElement).type.toLowerCase())) {
-        // Checkbox is handled in click, we can't let input trigger on checkbox - that would mean we dispatched click events while recording.
+        /** Checkbox is handled in click, we can't let input trigger on checkbox - that would mean we dispatched click events while recording. */
         return;
       }
 
@@ -773,13 +879,14 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   onKeyDown(event: KeyboardEvent) {
-    if (!this._shouldGenerateKeyPressFor(event))
+    if (!this._shouldGenerateKeyPressFor(event)) {
       return;
+    }
 
     const element = this._recorder.deepEventTarget(event);
     const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
 
-    // Similarly to click, trigger checkbox on key event, not input.
+    /** Similarly to click, trigger checkbox on key event, not input. */
     if (event.key === ' ') {
       const checkbox = asCheckbox(element);
       if (checkbox && event.detail === 0) {
@@ -808,50 +915,66 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   private _shouldGenerateKeyPressFor(event: KeyboardEvent): boolean {
-    // IME can generate keyboard events that don't provide a value for the key property (e.g. chrome autofill)
-    if (typeof event.key !== 'string')
+    /** IME can generate keyboard events that don't provide a value for the key property (e.g. chrome autofill) */
+    if (typeof event.key !== 'string') {
       return false;
-
-    // Enter aka. new line is handled in input event.
-    if (event.key === 'Enter' && (this._recorder.deepEventTarget(event).nodeName === 'TEXTAREA' || this._recorder.deepEventTarget(event).isContentEditable))
-      return false;
-    // Backspace, Delete, AltGraph are changing input, will handle it there.
-    if (['Backspace', 'Delete', 'AltGraph'].includes(event.key))
-      return false;
-    // Ignore the QWERTZ shortcut for creating a at sign on MacOS
-    if (event.key === '@' && event.code === 'KeyL')
-      return false;
-    // Allow and ignore common used shortcut for pasting.
-    if (navigator.platform.includes('Mac')) {
-      if (event.key === 'v' && event.metaKey)
-        return false;
-    } else {
-      if (event.key === 'v' && event.ctrlKey)
-        return false;
-      if (event.key === 'Insert' && event.shiftKey)
-        return false;
     }
-    if (['Shift', 'Control', 'Meta', 'Alt', 'Process'].includes(event.key))
+
+    /** Enter aka. new line is handled in input event. */
+    if (
+      event.key === 'Enter' &&
+      (this._recorder.deepEventTarget(event).nodeName === 'TEXTAREA' || this._recorder.deepEventTarget(event).isContentEditable)
+    ) {
       return false;
+    }
+    /** Backspace, Delete, AltGraph are changing input, will handle it there. */
+    if (['Backspace', 'Delete', 'AltGraph'].includes(event.key)) {
+      return false;
+    }
+    /** Ignore the QWERTZ shortcut for creating a at sign on MacOS */
+    if (event.key === '@' && event.code === 'KeyL') {
+      return false;
+    }
+    /** Allow and ignore common used shortcut for pasting. */
+    if (navigator.platform.includes('Mac')) {
+      if (event.key === 'v' && event.metaKey) {
+        return false;
+      }
+    } else {
+      if (event.key === 'v' && event.ctrlKey) {
+        return false;
+      }
+      if (event.key === 'Insert' && event.shiftKey) {
+        return false;
+      }
+    }
+    if (['Shift', 'Control', 'Meta', 'Alt', 'Process'].includes(event.key)) {
+      return false;
+    }
     const hasModifier = event.ctrlKey || event.altKey || event.metaKey;
-    if (event.key.length === 1 && !hasModifier)
+    if (event.key.length === 1 && !hasModifier) {
       return !this._isEditable(this._recorder.deepEventTarget(event));
+    }
     return true;
   }
 
   private _isEditable(element: HTMLElement) {
-    if (element.nodeName === 'TEXTAREA' || element.nodeName === 'INPUT')
+    if (element.nodeName === 'TEXTAREA' || element.nodeName === 'INPUT') {
       return true;
-    if (element.isContentEditable)
+    }
+    if (element.isContentEditable) {
       return true;
+    }
     return false;
   }
 
-  private _ariaSnapshot(element: HTMLElement): { ariaSnapshot: string, selector: string, ref?: string };
-  private _ariaSnapshot(element: HTMLElement | undefined): { ariaSnapshot: string, selector?: string, ref?: string } {
+  private _ariaSnapshot(element: HTMLElement): { ariaSnapshot: string; selector: string; ref?: string };
+  private _ariaSnapshot(element: HTMLElement | undefined): { ariaSnapshot: string; selector?: string; ref?: string } {
     const { ariaSnapshot, refs } = this._recorder.injectedScript.ariaSnapshotForRecorder();
     const ref = element ? refs.get(element) : undefined;
-    const elementInfo = element ? this._recorder.injectedScript.generateSelector(element, { testIdAttributeName: this._recorder.state.testIdAttributeName }) : undefined;
+    const elementInfo = element
+      ? this._recorder.injectedScript.generateSelector(element, { testIdAttributeName: this._recorder.state.testIdAttributeName })
+      : undefined;
     return { ariaSnapshot, selector: elementInfo?.selector, ref };
   }
 }
@@ -885,34 +1008,42 @@ class TextAssertionTool implements RecorderTool {
     if (this._kind === 'value') {
       this._commitAssertValue();
     } else {
-      if (!this._dialog.isShowing())
+      if (!this._dialog.isShowing()) {
         this._showDialog();
+      }
     }
   }
 
   onMouseDown(event: MouseEvent) {
     const target = this._recorder.deepEventTarget(event);
-    if (this._elementHasValue(target))
+    if (this._elementHasValue(target)) {
       event.preventDefault();
+    }
   }
 
-  onPointerUp(event: PointerEvent) {
+  onPointerUp(_event: PointerEvent) {
     const target = this._hoverHighlight?.elements[0];
     if (this._kind === 'value' && target && (target.nodeName === 'INPUT' || target.nodeName === 'SELECT') && (target as HTMLInputElement).disabled) {
-      // Click on a disabled input (or select) does not produce a "click" event, but we still want
-      // to assert the value.
+      /**
+       * Click on a disabled input (or select) does not produce a "click" event, but we still want
+       * to assert the value.
+       */
       this._commitAssertValue();
     }
   }
 
   onMouseMove(event: MouseEvent) {
-    if (this._dialog.isShowing())
+    if (this._dialog.isShowing()) {
       return;
+    }
     const target = this._recorder.deepEventTarget(event);
-    if (this._hoverHighlight?.elements[0] === target)
+    if (this._hoverHighlight?.elements[0] === target) {
       return;
+    }
     if (this._kind === 'text' || this._kind === 'snapshot') {
-      this._hoverHighlight = this._recorder.injectedScript.utils.elementText(this._textCache, target).full ? { elements: [target], selector: '', color: HighlightColors.assert } : null;
+      this._hoverHighlight = this._recorder.injectedScript.utils.elementText(this._textCache, target).full
+        ? { elements: [target], selector: '', color: HighlightColors.assert }
+        : null;
     } else if (this._elementHasValue(target)) {
       const generated = this._recorder.injectedScript.generateSelector(target, { testIdAttributeName: this._recorder.state.testIdAttributeName });
       this._hoverHighlight = { selector: generated.selector, elements: generated.elements, color: HighlightColors.assert };
@@ -923,46 +1054,56 @@ class TextAssertionTool implements RecorderTool {
   }
 
   onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape')
+    if (event.key === 'Escape') {
       this._recorder.setMode('recording');
+    }
     consumeEvent(event);
   }
 
-  onScroll(event: Event) {
+  onScroll(_event: Event) {
     this._recorder.updateHighlight(this._hoverHighlight, false);
   }
 
   private _elementHasValue(element: Element) {
-    return element.nodeName === 'TEXTAREA' || element.nodeName === 'SELECT' || (element.nodeName === 'INPUT' && !['button', 'image', 'reset', 'submit'].includes((element as HTMLInputElement).type));
+    return (
+      element.nodeName === 'TEXTAREA' ||
+      element.nodeName === 'SELECT' ||
+      (element.nodeName === 'INPUT' && !['button', 'image', 'reset', 'submit'].includes((element as HTMLInputElement).type))
+    );
   }
 
   private _generateAction(): actions.AssertAction | null {
     this._textCache.clear();
     const target = this._hoverHighlight?.elements[0];
-    if (!target)
+    if (!target) {
       return null;
+    }
     if (this._kind === 'value') {
-      if (!this._elementHasValue(target))
+      if (!this._elementHasValue(target)) {
         return null;
+      }
       const { selector } = this._recorder.injectedScript.generateSelector(target, { testIdAttributeName: this._recorder.state.testIdAttributeName });
       if (target.nodeName === 'INPUT' && ['checkbox', 'radio'].includes((target as HTMLInputElement).type.toLowerCase())) {
         return {
           name: 'assertChecked',
           selector,
-          // Interestingly, inputElement.checked is reversed inside this event handler.
+          /** Interestingly, inputElement.checked is reversed inside this event handler. */
           checked: !(target as HTMLInputElement).checked,
         };
       } else {
         return {
           name: 'assertValue',
           selector,
-          value: (target as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)).value,
+          value: (target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value,
         };
       }
     } else if (this._kind === 'snapshot') {
-      const generated = this._recorder.injectedScript.generateSelector(target, { testIdAttributeName: this._recorder.state.testIdAttributeName, forTextExpect: true });
+      const generated = this._recorder.injectedScript.generateSelector(target, {
+        testIdAttributeName: this._recorder.state.testIdAttributeName,
+        forTextExpect: true,
+      });
       this._hoverHighlight = { selector: generated.selector, elements: generated.elements, color: HighlightColors.assert };
-      // forTextExpect can update the target, re-highlight it.
+      /** forTextExpect can update the target, re-highlight it. */
       this._recorder.updateHighlight(this._hoverHighlight, true);
 
       return {
@@ -971,9 +1112,12 @@ class TextAssertionTool implements RecorderTool {
         ariaSnapshot: this._recorder.injectedScript.ariaSnapshot(target, { mode: 'codegen' }),
       };
     } else {
-      const generated = this._recorder.injectedScript.generateSelector(target, { testIdAttributeName: this._recorder.state.testIdAttributeName, forTextExpect: true });
+      const generated = this._recorder.injectedScript.generateSelector(target, {
+        testIdAttributeName: this._recorder.state.testIdAttributeName,
+        forTextExpect: true,
+      });
       this._hoverHighlight = { selector: generated.selector, elements: generated.elements, color: HighlightColors.assert };
-      // forTextExpect can update the target, re-highlight it.
+      /** forTextExpect can update the target, re-highlight it. */
       this._recorder.updateHighlight(this._hoverHighlight, true);
 
       return {
@@ -986,28 +1130,34 @@ class TextAssertionTool implements RecorderTool {
   }
 
   private _renderValue(action: actions.Action) {
-    if (action?.name === 'assertText')
+    if (action?.name === 'assertText') {
       return this._recorder.injectedScript.utils.normalizeWhiteSpace(action.text);
-    if (action?.name === 'assertChecked')
+    }
+    if (action?.name === 'assertChecked') {
       return String(action.checked);
-    if (action?.name === 'assertValue')
+    }
+    if (action?.name === 'assertValue') {
       return action.value;
-    if (action?.name === 'assertSnapshot')
+    }
+    if (action?.name === 'assertSnapshot') {
       return action.ariaSnapshot;
+    }
     return '';
   }
 
   private _commit() {
-    if (!this._action || !this._dialog.isShowing())
+    if (!this._action || !this._dialog.isShowing()) {
       return;
+    }
     this._dialog.close();
     void this._recorder.recordAction(this._action);
     this._recorder.setMode('recording');
   }
 
   private _showDialog() {
-    if (!this._hoverHighlight?.elements[0])
+    if (!this._hoverHighlight?.elements[0]) {
       return;
+    }
     this._action = this._generateAction();
     if (this._action?.name === 'assertText') {
       this._showTextDialog(this._action);
@@ -1027,8 +1177,9 @@ class TextAssertionTool implements RecorderTool {
     const updateAndValidate = () => {
       const newValue = this._recorder.injectedScript.utils.normalizeWhiteSpace(textElement.value);
       const target = this._hoverHighlight?.elements[0];
-      if (!target)
+      if (!target) {
         return;
+      }
       action.text = newValue;
       const targetText = this._recorder.injectedScript.utils.elementText(this._textCache, target).normalized;
       const matches = newValue && targetText.includes(newValue);
@@ -1048,11 +1199,13 @@ class TextAssertionTool implements RecorderTool {
   }
 
   private _commitAssertValue() {
-    if (this._kind !== 'value')
+    if (this._kind !== 'value') {
       return;
+    }
     const action = this._generateAction();
-    if (!action)
+    if (!action) {
       return;
+    }
     void this._recorder.recordAction(action);
     this._recorder.setMode('recording');
     this._recorder.overlay?.flashToolSucceeded('assertingValue');
@@ -1071,8 +1224,8 @@ class Overlay {
   private _assertValuesToggle: HTMLElement;
   private _assertSnapshotToggle: HTMLElement;
   private _offsetX = 0;
-  private _dragState: { offsetX: number, dragStart: { x: number, y: number } } | undefined;
-  private _measure: { width: number, height: number } = { width: 0, height: 0 };
+  private _dragState: { offsetX: number; dragStart: { x: number; y: number } } | undefined;
+  private _measure: { width: number; height: number } = { width: 0, height: 0 };
 
   constructor(recorder: Recorder) {
     this._recorder = recorder;
@@ -1132,13 +1285,19 @@ class Overlay {
         this._dragState = { offsetX: this._offsetX, dragStart: { x: (event as MouseEvent).clientX, y: 0 } };
       }),
       addEventListener(this._recordToggle, 'click', () => {
-        if (this._recordToggle.classList.contains('disabled'))
+        if (this._recordToggle.classList.contains('disabled')) {
           return;
-        this._recorder.setMode(this._recorder.state.mode === 'none' || this._recorder.state.mode === 'standby' || this._recorder.state.mode === 'inspecting' ? 'recording' : 'standby');
+        }
+        this._recorder.setMode(
+          this._recorder.state.mode === 'none' || this._recorder.state.mode === 'standby' || this._recorder.state.mode === 'inspecting'
+            ? 'recording'
+            : 'standby'
+        );
       }),
       addEventListener(this._pickLocatorToggle, 'click', () => {
-        if (this._pickLocatorToggle.classList.contains('disabled'))
+        if (this._pickLocatorToggle.classList.contains('disabled')) {
           return;
+        }
         const newMode: Record<Mode, Mode> = {
           'inspecting': 'standby',
           'none': 'inspecting',
@@ -1153,20 +1312,24 @@ class Overlay {
         this._recorder.setMode(newMode[this._recorder.state.mode]);
       }),
       addEventListener(this._assertVisibilityToggle, 'click', () => {
-        if (!this._assertVisibilityToggle.classList.contains('disabled'))
+        if (!this._assertVisibilityToggle.classList.contains('disabled')) {
           this._recorder.setMode(this._recorder.state.mode === 'assertingVisibility' ? 'recording' : 'assertingVisibility');
+        }
       }),
       addEventListener(this._assertTextToggle, 'click', () => {
-        if (!this._assertTextToggle.classList.contains('disabled'))
+        if (!this._assertTextToggle.classList.contains('disabled')) {
           this._recorder.setMode(this._recorder.state.mode === 'assertingText' ? 'recording' : 'assertingText');
+        }
       }),
       addEventListener(this._assertValuesToggle, 'click', () => {
-        if (!this._assertValuesToggle.classList.contains('disabled'))
+        if (!this._assertValuesToggle.classList.contains('disabled')) {
           this._recorder.setMode(this._recorder.state.mode === 'assertingValue' ? 'recording' : 'assertingValue');
+        }
       }),
       addEventListener(this._assertSnapshotToggle, 'click', () => {
-        if (!this._assertSnapshotToggle.classList.contains('disabled'))
+        if (!this._assertSnapshotToggle.classList.contains('disabled')) {
           this._recorder.setMode(this._recorder.state.mode === 'assertingSnapshot' ? 'recording' : 'assertingSnapshot');
+        }
       }),
     ];
   }
@@ -1182,7 +1345,13 @@ class Overlay {
   }
 
   setUIState(state: UIState) {
-    const isRecording = state.mode === 'recording' || state.mode === 'assertingText' || state.mode === 'assertingVisibility' || state.mode === 'assertingValue' || state.mode === 'assertingSnapshot' || state.mode === 'recording-inspecting';
+    const isRecording =
+      state.mode === 'recording' ||
+      state.mode === 'assertingText' ||
+      state.mode === 'assertingVisibility' ||
+      state.mode === 'assertingValue' ||
+      state.mode === 'assertingSnapshot' ||
+      state.mode === 'recording-inspecting';
     this._recordToggle.classList.toggle('toggled', isRecording);
     this._recordToggle.title = isRecording ? 'Stop Recording' : 'Start Recording';
     this._pickLocatorToggle.classList.toggle('toggled', state.mode === 'inspecting' || state.mode === 'recording-inspecting');
@@ -1198,20 +1367,22 @@ class Overlay {
       this._offsetX = state.overlay.offsetX;
       this._updateVisualPosition();
     }
-    if (state.mode === 'none')
+    if (state.mode === 'none') {
       this._hideOverlay();
-    else
+    } else {
       this._showOverlay();
+    }
   }
 
   flashToolSucceeded(tool: 'assertingVisibility' | 'assertingSnapshot' | 'assertingValue') {
     let element: Element;
-    if (tool === 'assertingVisibility')
+    if (tool === 'assertingVisibility') {
       element = this._assertVisibilityToggle;
-    else if (tool === 'assertingSnapshot')
+    } else if (tool === 'assertingSnapshot') {
       element = this._assertSnapshotToggle;
-    else
+    } else {
       element = this._assertValuesToggle;
+    }
     element.classList.add('succeeded');
     this._recorder.injectedScript.utils.builtins.setTimeout(() => element.classList.remove('succeeded'), 2000);
   }
@@ -1221,15 +1392,16 @@ class Overlay {
   }
 
   private _showOverlay() {
-    if (!this._overlayElement.hasAttribute('hidden'))
+    if (!this._overlayElement.hasAttribute('hidden')) {
       return;
+    }
     this._overlayElement.removeAttribute('hidden');
     this._updateVisualPosition();
   }
 
   private _updateVisualPosition() {
     this._measure = this._overlayElement.getBoundingClientRect();
-    this._overlayElement.style.left = ((this._recorder.injectedScript.window.innerWidth - this._measure.width) / 2 + this._offsetX) + 'px';
+    this._overlayElement.style.left = (this._recorder.injectedScript.window.innerWidth - this._measure.width) / 2 + this._offsetX + 'px';
   }
 
   onMouseMove(event: MouseEvent) {
@@ -1266,7 +1438,7 @@ class Overlay {
     return false;
   }
 
-  onDblClick(event: MouseEvent) {
+  onDblClick(_event: MouseEvent) {
     return false;
   }
 }
@@ -1289,7 +1461,7 @@ export class Recorder {
   readonly document: Document;
   private _delegate: RecorderDelegate = {};
 
-  constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api', hideToolbar?: boolean }) {
+  constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api'; hideToolbar?: boolean }) {
     this.document = injectedScript.document;
     this.injectedScript = injectedScript;
     this.highlight = injectedScript.createHighlight();
@@ -1317,8 +1489,10 @@ export class Recorder {
     `);
     this.installListeners();
     injectedScript.utils.cacheNormalizedWhitespaces();
-    if (injectedScript.isUnderTest)
-      console.error('Recorder script ready for test'); // eslint-disable-line no-console
+    if (injectedScript.isUnderTest) {
+      // eslint-disable-next-line no-console
+      console.error('Recorder script ready for test');
+    }
     injectedScript.consoleApi.install();
   }
 
@@ -1345,7 +1519,7 @@ export class Recorder {
     ];
 
     this.highlight.install();
-    // some frameworks erase the DOM on hydration, this ensures it's reattached
+    /** some frameworks erase the DOM on hydration, this ensures it's reattached */
     let recreationInterval: number | undefined;
     const recreate = () => {
       this.highlight.install();
@@ -1362,29 +1536,37 @@ export class Recorder {
 
   private _switchCurrentTool() {
     const newTool = this._tools[this.state.mode];
-    if (newTool === this._currentTool)
+    if (newTool === this._currentTool) {
       return;
+    }
     this._currentTool.uninstall?.();
     this.clearHighlight();
     this._currentTool = newTool;
     this._currentTool.install?.();
     const cursor = newTool.cursor?.();
-    if (cursor)
+    if (cursor) {
       this.injectedScript.document.body?.setAttribute('data-pw-cursor', cursor);
+    }
   }
 
   setUIState(state: UIState, delegate: RecorderDelegate) {
     this._delegate = delegate;
 
-    if (state.actionPoint && this.state.actionPoint && state.actionPoint.x === this.state.actionPoint.x && state.actionPoint.y === this.state.actionPoint.y) {
-      // All good.
+    if (
+      state.actionPoint &&
+      this.state.actionPoint &&
+      state.actionPoint.x === this.state.actionPoint.x &&
+      state.actionPoint.y === this.state.actionPoint.y
+    ) {
+      /** All good. */
     } else if (!state.actionPoint && !this.state.actionPoint) {
-      // All good.
+      /** All good. */
     } else {
-      if (state.actionPoint)
+      if (state.actionPoint) {
         this.highlight.showActionPoint(state.actionPoint.x, state.actionPoint.y);
-      else
+      } else {
         this.highlight.hideActionPoint();
+      }
     }
 
     this.state = state;
@@ -1398,137 +1580,172 @@ export class Recorder {
   }
 
   private _onClick(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this.overlay?.onClick(event))
+    }
+    if (this.overlay?.onClick(event)) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onClick?.(event);
   }
 
   private _onDblClick(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this.overlay?.onDblClick(event))
+    }
+    if (this.overlay?.onDblClick(event)) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onDblClick?.(event);
   }
 
   private _onContextMenu(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    // Note: in chromium windows, context menu event always includes overlay,
-    // even for right-click on the page. Therefore, we do not check the overlay
-    // as in any other events. This is fine, because we do not need context menu
-    // to work in our overlay anyway.
+    }
+    /**
+     * Note: in chromium windows, context menu event always includes overlay,
+     * even for right-click on the page. Therefore, we do not check the overlay
+     * as in any other events. This is fine, because we do not need context menu
+     * to work in our overlay anyway.
+     */
     this._currentTool.onContextMenu?.(event);
   }
 
   private _onDragStart(event: DragEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onDragStart?.(event);
   }
 
   private _onPointerDown(event: PointerEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onPointerDown?.(event);
   }
 
   private _onPointerUp(event: PointerEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onPointerUp?.(event);
   }
 
   private _onMouseDown(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onMouseDown?.(event);
   }
 
   private _onMouseUp(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this.overlay?.onMouseUp(event))
+    }
+    if (this.overlay?.onMouseUp(event)) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onMouseUp?.(event);
   }
 
   private _onMouseMove(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this.overlay?.onMouseMove(event))
+    }
+    if (this.overlay?.onMouseMove(event)) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onMouseMove?.(event);
   }
 
   private _onMouseEnter(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onMouseEnter?.(event);
   }
 
   private _onMouseLeave(event: MouseEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onMouseLeave?.(event);
   }
 
   private _onFocus(event: Event) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onFocus?.(event);
   }
 
   private _onScroll(event: Event) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
+    }
     this.highlight.hideActionPoint();
     this._currentTool.onScroll?.(event);
   }
 
   private _onInput(event: Event) {
-    if (this._ignoreOverlayEvent(event))
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onInput?.(event);
   }
 
   private _onKeyDown(event: KeyboardEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onKeyDown?.(event);
   }
 
   private _onKeyUp(event: KeyboardEvent) {
-    if (!event.isTrusted)
+    if (!event.isTrusted) {
       return;
-    if (this._ignoreOverlayEvent(event))
+    }
+    if (this._ignoreOverlayEvent(event)) {
       return;
+    }
     this._currentTool.onKeyUp?.(event);
   }
 
@@ -1538,14 +1755,17 @@ export class Recorder {
 
   private _updateHighlight(model: HighlightModel | null, userGesture: boolean) {
     let tooltipText = model?.tooltipText;
-    if (tooltipText === undefined && model?.selector)
+    if (tooltipText === undefined && model?.selector) {
       tooltipText = this.injectedScript.utils.asLocator(this.state.language, model.selector);
-    if (model)
+    }
+    if (model) {
       this.highlight.updateHighlight(model.elements.map(element => ({ element, color: model.color, tooltipText })));
-    else
+    } else {
       this.highlight.clearHighlight();
-    if (userGesture)
+    }
+    if (userGesture) {
       this._delegate.highlightUpdated?.();
+    }
   }
 
   private _ignoreOverlayEvent(event: Event) {
@@ -1557,8 +1777,9 @@ export class Recorder {
 
   deepEventTarget(event: Event): HTMLElement {
     for (const element of event.composedPath()) {
-      if (!this.overlay?.contains(element as Element))
+      if (!this.overlay?.contains(element as Element)) {
         return element as HTMLElement;
+      }
     }
     return event.composedPath()[0] as HTMLElement;
   }
@@ -1575,12 +1796,16 @@ export class Recorder {
   private _computeAutoExpectPrecondition(action: actions.Action, autoExpect: boolean): string | undefined {
     const previousSnapshot = this._lastActionAutoexpectSnapshot;
     this._lastActionAutoexpectSnapshot = this._captureAutoExpectSnapshot();
-    if (!autoExpect || isAssertAction(action) || !this._lastActionAutoexpectSnapshot)
+    if (!autoExpect || isAssertAction(action) || !this._lastActionAutoexpectSnapshot) {
       return;
+    }
     const element = this.injectedScript.utils.findNewElement(previousSnapshot?.root, this._lastActionAutoexpectSnapshot.root);
-    let preconditionSelector = element ? this.injectedScript.generateSelector(element, { testIdAttributeName: this.state.testIdAttributeName }).selector : undefined;
-    if ('selector' in action && preconditionSelector === action.selector)
+    let preconditionSelector = element
+      ? this.injectedScript.generateSelector(element, { testIdAttributeName: this.state.testIdAttributeName }).selector
+      : undefined;
+    if ('selector' in action && preconditionSelector === action.selector) {
       preconditionSelector = undefined;
+    }
     return preconditionSelector;
   }
 
@@ -1593,7 +1818,7 @@ export class Recorder {
     await this._delegate.recordAction?.(action, preconditionSelector);
   }
 
-  setOverlayState(state: { offsetX: number; }) {
+  setOverlayState(state: { offsetX: number }) {
     void this._delegate.setOverlayState?.(state);
   }
 
@@ -1617,13 +1842,7 @@ class Dialog {
     return !!this._dialogElement;
   }
 
-  show(options: {
-    label: string;
-    body: Element;
-    onCommit?: () => void;
-    onCancel?: () => void;
-    autosize?: boolean;
-  }) {
+  show(options: { label: string; body: Element; onCommit?: () => void; onCancel?: () => void; autosize?: boolean }) {
     const acceptButton = this._recorder.document.createElement('x-pw-tool-item');
     acceptButton.title = 'Accept';
     acceptButton.classList.add('accept');
@@ -1640,8 +1859,9 @@ class Dialog {
     });
 
     this._dialogElement = this._recorder.document.createElement('x-pw-dialog');
-    if (options.autosize)
+    if (options.autosize) {
       this._dialogElement.classList.add('autosize');
+    }
 
     this._keyboardListener = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -1650,18 +1870,19 @@ class Dialog {
         return;
       }
       if (options.onCommit && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        if (this._dialogElement)
+        if (this._dialogElement) {
           options.onCommit();
+        }
         return;
       }
     };
 
-    this._onGlassPaneClickHandler = (event: MouseEvent) => {
+    this._onGlassPaneClickHandler = (_event: MouseEvent) => {
       this.close();
       options.onCancel?.();
     };
 
-    // Ensure any clicks in the dialog are caught, rather than passing through to the page and thus closing the dialog
+    /** Ensure any clicks in the dialog are caught, rather than passing through to the page and thus closing the dialog */
     this._dialogElement.addEventListener('click', event => event.stopPropagation());
 
     const toolbarElement = this._recorder.document.createElement('x-pw-tools-list');
@@ -1669,8 +1890,9 @@ class Dialog {
     labelElement.textContent = options.label;
     toolbarElement.appendChild(labelElement);
     toolbarElement.appendChild(this._recorder.document.createElement('x-spacer'));
-    if (options.onCommit)
+    if (options.onCommit) {
       toolbarElement.appendChild(acceptButton);
+    }
     toolbarElement.appendChild(cancelButton);
 
     this._dialogElement.appendChild(toolbarElement);
@@ -1684,15 +1906,17 @@ class Dialog {
   }
 
   moveTo(top: number, left: number) {
-    if (!this._dialogElement)
+    if (!this._dialogElement) {
       return;
+    }
     this._dialogElement.style.top = top + 'px';
     this._dialogElement.style.left = left + 'px';
   }
 
   close() {
-    if (!this._dialogElement)
+    if (!this._dialogElement) {
       return;
+    }
     this._dialogElement.remove();
     this._recorder.highlight.offGlassPaneClick(this._onGlassPaneClickHandler!);
     this._recorder.document.removeEventListener('keydown', this._keyboardListener!);
@@ -1702,8 +1926,9 @@ class Dialog {
 
 function deepActiveElement(document: Document): Element | null {
   let activeElement = document.activeElement;
-  while (activeElement && activeElement.shadowRoot && activeElement.shadowRoot.activeElement)
+  while (activeElement && activeElement.shadowRoot && activeElement.shadowRoot.activeElement) {
     activeElement = activeElement.shadowRoot.activeElement;
+  }
   return activeElement;
 }
 
@@ -1713,17 +1938,21 @@ function modifiersForEvent(event: MouseEvent | KeyboardEvent): number {
 
 function buttonForEvent(event: MouseEvent): 'left' | 'middle' | 'right' {
   switch (event.which) {
-    case 1: return 'left';
-    case 2: return 'middle';
-    case 3: return 'right';
+    case 1:
+      return 'left';
+    case 2:
+      return 'middle';
+    case 3:
+      return 'right';
   }
   return 'left';
 }
 
-function positionForEvent(event: MouseEvent): Point |undefined {
-  const targetElement = (event.target as HTMLElement);
-  if (targetElement.nodeName !== 'CANVAS')
+function positionForEvent(event: MouseEvent): Point | undefined {
+  const targetElement = event.target as HTMLElement;
+  if (targetElement.nodeName !== 'CANVAS') {
     return;
+  }
   return {
     x: event.offsetX,
     y: event.offsetY,
@@ -1748,28 +1977,32 @@ type HighlightModelWithSelector = HighlightModel & {
 };
 
 function asCheckbox(node: Node | null): HTMLInputElement | null {
-  if (!node || node.nodeName !== 'INPUT')
+  if (!node || node.nodeName !== 'INPUT') {
     return null;
+  }
   const inputElement = node as HTMLInputElement;
   return ['checkbox', 'radio'].includes(inputElement.type) ? inputElement : null;
 }
 
 function isRangeInput(node: Node | null): node is HTMLInputElement {
-  if (!node || node.nodeName !== 'INPUT')
+  if (!node || node.nodeName !== 'INPUT') {
     return false;
+  }
   const inputElement = node as HTMLInputElement;
   return inputElement.type.toLowerCase() === 'range';
 }
 
-// Non-text input types that open native pickers.
+/** Non-text input types that open native pickers. */
 const kNativePickerInputTypes = new Set(['color', 'date', 'datetime-local', 'file', 'month', 'range', 'time', 'week']);
 
 function shouldIgnoreMouseEvent(target: Node): boolean {
   const nodeName = target.nodeName;
-  if (nodeName === 'SELECT' || nodeName === 'OPTION')
+  if (nodeName === 'SELECT' || nodeName === 'OPTION') {
     return true;
-  if (nodeName === 'INPUT' && kNativePickerInputTypes.has((target as HTMLInputElement).type))
+  }
+  if (nodeName === 'INPUT' && kNativePickerInputTypes.has((target as HTMLInputElement).type)) {
     return true;
+  }
   return false;
 }
 
@@ -1782,13 +2015,14 @@ function addEventListener(target: EventTarget, eventName: string, listener: Even
 }
 
 function removeEventListeners(listeners: (() => void)[]) {
-  for (const listener of listeners)
+  for (const listener of listeners) {
     listener();
+  }
   listeners.splice(0, listeners.length);
 }
 
 export type SvgJson = {
-  // for instance, <g> elements are not supported in clipPaths
+  /** for instance, <g> elements are not supported in clipPaths */
   tagName: 'svg' | 'defs' | 'clipPath' | 'path';
   attrs?: Record<string, string>;
   children?: SvgJson[];
@@ -1797,12 +2031,14 @@ export type SvgJson = {
 function createSvgElement(doc: Document, { tagName, attrs, children }: SvgJson): SVGElement {
   const elem = doc.createElementNS('http://www.w3.org/2000/svg', tagName);
   if (attrs) {
-    for (const [k, v] of Object.entries(attrs))
+    for (const [k, v] of Object.entries(attrs)) {
       elem.setAttribute(k, v);
+    }
   }
   if (children) {
-    for (const c of children)
+    for (const c of children) {
       elem.appendChild(createSvgElement(doc, c));
+    }
   }
 
   return elem;

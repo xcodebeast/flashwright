@@ -48,7 +48,7 @@ let nodes = md.parse(content);
 documentation.renderLinksInNodes(nodes);
 
 {
-  // Reduce by one heading level
+  /** Reduce by one heading level */
   visitAll(nodes, node => {
     if (node.type === 'h4')
       node.type = 'h3';
@@ -61,7 +61,7 @@ documentation.renderLinksInNodes(nodes);
   });
 }
 
-// Find the version heading and use it as a starting point in the output.
+/** Find the version heading and use it as a starting point in the output. */
 {
   let foundVersion = false;
   visitAll(nodes, node => {

@@ -32,15 +32,19 @@ it('should reject when frame detaches', async ({ page, server, browserName }) =>
   await page.goto(server.PREFIX + '/frames/one-frame.html');
 
   server.setRoute('/one-style.css', () => {});
-  const navigationPromise = page.frames()[1].goto(server.PREFIX + '/one-style.html').catch(e => e);
+  const navigationPromise = page
+    .frames()[1]
+    .goto(server.PREFIX + '/one-style.html')
+    .catch(e => e);
   await server.waitForRequest('/one-style.css');
 
   await page.$eval('iframe', frame => frame.remove());
   const error = await navigationPromise;
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(error.message.includes('net::ERR_ABORTED') || error.message.toLowerCase().includes('frame was detached')).toBe(true);
-  else
+  } else {
     expect(error.message.toLowerCase()).toContain('frame was detached');
+  }
 });
 
 it('should continue after client redirect', async ({ page, server, isAndroid, browserName, isBidi }) => {
@@ -56,22 +60,22 @@ it('should continue after client redirect', async ({ page, server, isAndroid, br
 
 it('should return matching responses', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // Attach three frames.
+  /** Attach three frames. */
   const frames = [
     await attachFrame(page, 'frame1', server.EMPTY_PAGE),
     await attachFrame(page, 'frame2', server.EMPTY_PAGE),
     await attachFrame(page, 'frame3', server.EMPTY_PAGE),
   ];
   const serverResponses = [];
-  server.setRoute('/0.html', (req, res) => serverResponses.push(res));
-  server.setRoute('/1.html', (req, res) => serverResponses.push(res));
-  server.setRoute('/2.html', (req, res) => serverResponses.push(res));
+  server.setRoute('/0.html', (_req, res) => serverResponses.push(res));
+  server.setRoute('/1.html', (_req, res) => serverResponses.push(res));
+  server.setRoute('/2.html', (_req, res) => serverResponses.push(res));
   const navigations = [];
   for (let i = 0; i < 3; ++i) {
     navigations.push(frames[i].goto(server.PREFIX + '/' + i + '.html'));
     await server.waitForRequest('/' + i + '.html');
   }
-  // Respond from server out-of-order.
+  /** Respond from server out-of-order. */
   const serverResponseTexts = ['AAA', 'BBB', 'CCC'];
   for (const i of [1, 2, 0]) {
     serverResponses[i].end(serverResponseTexts[i]);

@@ -28,7 +28,12 @@ it('should work @smoke', async ({ page }) => {
 
   await page.setContent(`<div> ye </div><div>ye</div>`);
   expect(await page.$eval(`text="ye"`, e => e.outerHTML)).toBe('<div> ye </div>');
-  expect(await page.getByText('ye', { exact: true }).first().evaluate(e => e.outerHTML)).toContain('> ye </div>');
+  expect(
+    await page
+      .getByText('ye', { exact: true })
+      .first()
+      .evaluate(e => e.outerHTML)
+  ).toContain('> ye </div>');
 
   await page.setContent(`<div>yo</div><div>"ya</div><div> hello world! </div>`);
   expect(await page.$eval(`text="\\"ya"`, e => e.outerHTML)).toBe('<div>"ya</div>');
@@ -45,19 +50,21 @@ it('should work @smoke', async ({ page }) => {
   expect(await page.$eval(`"yo" >> 'ya'`, e => e.outerHTML)).toBe('<div>ya</div>');
 
   await page.setContent(`<div>yo<span id="s1"></span></div><div>yo<span id="s2"></span><span id="s3"></span></div>`);
-  expect(await page.$$eval(`text=yo`, es => es.map(e => e.outerHTML).join('\n'))).toBe('<div>yo<span id="s1"></span></div>\n<div>yo<span id="s2"></span><span id="s3"></span></div>');
+  expect(await page.$$eval(`text=yo`, es => es.map(e => e.outerHTML).join('\n'))).toBe(
+    '<div>yo<span id="s1"></span></div>\n<div>yo<span id="s2"></span><span id="s3"></span></div>'
+  );
 
   await page.setContent(`<div>'</div><div>"</div><div>\\</div><div>x</div>`);
-  expect(await page.$eval(`text='\\''`, e => e.outerHTML)).toBe('<div>\'</div>');
+  expect(await page.$eval(`text='\\''`, e => e.outerHTML)).toBe("<div>'</div>");
   expect(await page.$eval(`text='"'`, e => e.outerHTML)).toBe('<div>"</div>');
   expect(await page.$eval(`text="\\""`, e => e.outerHTML)).toBe('<div>"</div>');
-  expect(await page.$eval(`text="'"`, e => e.outerHTML)).toBe('<div>\'</div>');
+  expect(await page.$eval(`text="'"`, e => e.outerHTML)).toBe("<div>'</div>");
   expect(await page.$eval(`text="\\x"`, e => e.outerHTML)).toBe('<div>x</div>');
   expect(await page.$eval(`text='\\x'`, e => e.outerHTML)).toBe('<div>x</div>');
   expect(await page.$eval(`text='\\\\'`, e => e.outerHTML)).toBe('<div>\\</div>');
   expect(await page.$eval(`text="\\\\"`, e => e.outerHTML)).toBe('<div>\\</div>');
   expect(await page.$eval(`text="`, e => e.outerHTML)).toBe('<div>"</div>');
-  expect(await page.$eval(`text='`, e => e.outerHTML)).toBe('<div>\'</div>');
+  expect(await page.$eval(`text='`, e => e.outerHTML)).toBe("<div>'</div>");
   expect(await page.$eval(`"x"`, e => e.outerHTML)).toBe('<div>x</div>');
   expect(await page.$eval(`'x'`, e => e.outerHTML)).toBe('<div>x</div>');
   let error = await page.$(`"`).catch(e => e);
@@ -67,7 +74,7 @@ it('should work @smoke', async ({ page }) => {
 
   await page.setContent(`<div> ' </div><div> " </div>`);
   expect(await page.$eval(`text="`, e => e.outerHTML)).toBe('<div> " </div>');
-  expect(await page.$eval(`text='`, e => e.outerHTML)).toBe('<div> \' </div>');
+  expect(await page.$eval(`text='`, e => e.outerHTML)).toBe("<div> ' </div>");
 
   await page.setContent(`<div>Hi''&gt;&gt;foo=bar</div>`);
   expect(await page.$eval(`text="Hi''>>foo=bar"`, e => e.outerHTML)).toBe(`<div>Hi''&gt;&gt;foo=bar</div>`);
@@ -183,16 +190,20 @@ it('should work across nodes', async ({ page }) => {
   expect(await page.$$eval(`text=/world/`, els => els.length)).toBe(1);
 });
 
-it('text-is() should ignore comments', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33976' }
-}, async ({ page }) => {
-  await page.setContent(`<div id=me>hel<!-- comment -->lo
+it(
+  'text-is() should ignore comments',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33976' },
+  },
+  async ({ page }) => {
+    await page.setContent(`<div id=me>hel<!-- comment -->lo
   <!-- comment -->
   world</div>`);
-  expect(await page.$eval(`:text-is("hello world")`, e => e.id)).toBe('me');
-  expect(await page.locator('div', { hasText: 'hello world' }).getAttribute('id')).toBe('me');
-  expect(await page.getByText('hello world', { exact: true }).getAttribute('id')).toBe('me');
-});
+    expect(await page.$eval(`:text-is("hello world")`, e => e.id)).toBe('me');
+    expect(await page.locator('div', { hasText: 'hello world' }).getAttribute('id')).toBe('me');
+    expect(await page.getByText('hello world', { exact: true }).getAttribute('id')).toBe('me');
+  }
+);
 
 it('should work with text nodes in quoted mode', async ({ page }) => {
   await page.setContent(`<div id=target1>Hello<span id=target2>wo  rld  </span>  Hi again  </div>`);
@@ -212,24 +223,24 @@ it('should clear caches', async ({ page }) => {
   await page.setContent(`<div id=target1>text</div><div id=target2>text</div>`);
   const div = await page.$('#target1');
 
-  await div.evaluate(div => div.textContent = 'text');
+  await div.evaluate(div => (div.textContent = 'text'));
   expect(await page.$eval(`text=text`, e => e.id)).toBe('target1');
-  await div.evaluate(div => div.textContent = 'foo');
+  await div.evaluate(div => (div.textContent = 'foo'));
   expect(await page.$eval(`text=text`, e => e.id)).toBe('target2');
 
-  await div.evaluate(div => div.textContent = 'text');
+  await div.evaluate(div => (div.textContent = 'text'));
   expect(await page.$eval(`:text("text")`, e => e.id)).toBe('target1');
-  await div.evaluate(div => div.textContent = 'foo');
+  await div.evaluate(div => (div.textContent = 'foo'));
   expect(await page.$eval(`:text("text")`, e => e.id)).toBe('target2');
 
-  await div.evaluate(div => div.textContent = 'text');
+  await div.evaluate(div => (div.textContent = 'text'));
   expect(await page.$$eval(`text=text`, els => els.length)).toBe(2);
-  await div.evaluate(div => div.textContent = 'foo');
+  await div.evaluate(div => (div.textContent = 'foo'));
   expect(await page.$$eval(`text=text`, els => els.length)).toBe(1);
 
-  await div.evaluate(div => div.textContent = 'text');
+  await div.evaluate(div => (div.textContent = 'text'));
   expect(await page.$$eval(`:text("text")`, els => els.length)).toBe(2);
-  await div.evaluate(div => div.textContent = 'foo');
+  await div.evaluate(div => (div.textContent = 'foo'));
   expect(await page.$$eval(`:text("text")`, els => els.length)).toBe(1);
 });
 
@@ -309,15 +320,18 @@ it('should work with large DOM', async ({ page }) => {
   const measure = false;
   for (const selector of selectors) {
     const time1 = Date.now();
-    for (let i = 0; i < (measure ? 10 : 1); i++)
+    for (let i = 0; i < (measure ? 10 : 1); i++) {
       await page.$$eval(selector, els => els.length);
-    if (measure)
+    }
+    if (measure) {
       console.log(`pw("${selector}"): ` + (Date.now() - time1));
+    }
 
     if (measure && !selector.includes('text')) {
       const time2 = Date.now();
-      for (let i = 0; i < (measure ? 10 : 1); i++)
+      for (let i = 0; i < (measure ? 10 : 1); i++) {
         await page.evaluate(selector => document.querySelectorAll(selector).length, selector);
+      }
       console.log(`qs("${selector}"): ` + (Date.now() - time2));
     }
   }
@@ -381,7 +395,7 @@ it('should work for open shadow roots', async ({ page, server }) => {
   expect(await page.$(`text:light=root3`)).toBe(null);
 });
 
-it('should prioritize light dom over shadow dom in the same parent', async ({ page, server }) => {
+it('should prioritize light dom over shadow dom in the same parent', async ({ page, server: _server }) => {
   await page.evaluate(() => {
     const div = document.createElement('div');
     document.body.appendChild(div);
@@ -398,7 +412,7 @@ it('should prioritize light dom over shadow dom in the same parent', async ({ pa
   expect(await page.$eval(`div >> text=Hello`, e => e.textContent)).toBe('Hello from light');
 });
 
-it('should waitForSelector with distributed elements', async ({ page, server }) => {
+it('should waitForSelector with distributed elements', async ({ page, server: _server }) => {
   const promise = page.waitForSelector(`div >> text=Hello`);
   await page.evaluate(() => {
     const div = document.createElement('div');
@@ -418,7 +432,7 @@ it('should waitForSelector with distributed elements', async ({ page, server }) 
   expect(await handle.textContent()).toBe('Hello from light');
 });
 
-it('should match root after >>', async ({ page, server }) => {
+it('should match root after >>', async ({ page, server: _server }) => {
   await page.setContent('<section>test</section>');
   const element = await page.$('css=section >> text=test');
   expect(element).toBeTruthy();
@@ -470,11 +484,11 @@ it('should work with paired quotes in the middle of selector', async ({ page }) 
   await page.setContent(`<div>pattern "^-?\\d+$"</div>`);
   expect(await page.locator(`div >> text=pattern "^-?\\d+$`).isVisible());
   expect(await page.locator(`div >> text=pattern "^-?\\d+$"`).isVisible());
-  // Should double escape inside quoted text.
+  /** Should double escape inside quoted text. */
   expect(await page.locator(`div >> text='pattern "^-?\\\\d+$"'`).isVisible());
   await expect(page.locator(`div >> text=pattern "^-?\\d+$`)).toBeVisible();
   await expect(page.locator(`div >> text=pattern "^-?\\d+$"`)).toBeVisible();
-  // Should double escape inside quoted text.
+  /** Should double escape inside quoted text. */
   await expect(page.locator(`div >> text='pattern "^-?\\\\d+$"'`)).toBeVisible();
 });
 

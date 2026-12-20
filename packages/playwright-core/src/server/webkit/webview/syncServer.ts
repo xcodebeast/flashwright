@@ -20,8 +20,10 @@ import { createHttpServer } from '@utils/network';
 
 import type { IncomingMessage, Server, ServerResponse } from 'http';
 
-// Receives the parsed JSON request body and returns a value that is serialized
-// back to the caller as JSON.
+/**
+ * Receives the parsed JSON request body and returns a value that is serialized
+ * back to the caller as JSON.
+ */
 type SyncHandler = (body: any) => Promise<any>;
 
 export type SyncHandlerRegistration = {
@@ -29,10 +31,12 @@ export type SyncHandlerRegistration = {
   dispose(): void;
 };
 
-// Small HTTP server that lets page-side scripts perform synchronous XHR calls
-// into the server. Each handler is registered under an unguessable guid path so
-// the endpoint cannot be discovered by a script running in the page just by
-// knowing the (randomly bound) port.
+/**
+ * Small HTTP server that lets page-side scripts perform synchronous XHR calls
+ * into the server. Each handler is registered under an unguessable guid path so
+ * the endpoint cannot be discovered by a script running in the page just by
+ * knowing the (randomly bound) port.
+ */
 export class SyncServer {
   private readonly _server: Server;
   private readonly _baseUrl: string;
@@ -48,8 +52,9 @@ export class SyncServer {
       });
     });
     const address = server.address();
-    if (!address || typeof address === 'string')
+    if (!address || typeof address === 'string') {
       throw new Error('SyncServer: failed to bind HTTP server');
+    }
     return new SyncServer(server, `http://127.0.0.1:${address.port}`);
   }
 
@@ -91,8 +96,10 @@ export class SyncServer {
     const url = new URL(req.url || '/', this._baseUrl);
     const handler = this._handlers.get(url.pathname.slice(1));
     if (req.method !== 'POST' || !handler) {
-      // Either the handler is gone or the page raced ahead of addHandler. Reply
-      // 404 so the page-side override silently falls through.
+      /**
+       * Either the handler is gone or the page raced ahead of addHandler. Reply
+       * 404 so the page-side override silently falls through.
+       */
       res.statusCode = 404;
       res.end();
       return;
@@ -100,7 +107,9 @@ export class SyncServer {
 
     let body = '';
     req.setEncoding('utf8');
-    req.on('data', chunk => { body += chunk; });
+    req.on('data', chunk => {
+      body += chunk;
+    });
     req.on('end', async () => {
       let parsed: any;
       try {

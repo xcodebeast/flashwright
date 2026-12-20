@@ -23,13 +23,19 @@ const { parseAttributeSelector } = _iso;
 
 const parse = (selector: string) => parseAttributeSelector(selector, false);
 const serialize = (parsed: AttributeSelector) => {
-  return parsed.name + parsed.attributes.map(attr => {
-    const path = attr.jsonPath.map(token => /^[a-zA-Z0-9]+$/i.test(token) ? token : JSON.stringify(token)).join('.');
-    if (attr.op === '<truthy>')
-      return '[' + path + ']';
-    const value = attr.value instanceof RegExp ? attr.value.toString() : JSON.stringify(attr.value);
-    return '[' + path + ' ' + attr.op + ' ' + value + (attr.caseSensitive ? ']' : ' i]');
-  }).join('');
+  return (
+    parsed.name +
+    parsed.attributes
+      .map(attr => {
+        const path = attr.jsonPath.map(token => (/^[a-zA-Z0-9]+$/i.test(token) ? token : JSON.stringify(token))).join('.');
+        if (attr.op === '<truthy>') {
+          return '[' + path + ']';
+        }
+        const value = attr.value instanceof RegExp ? attr.value.toString() : JSON.stringify(attr.value);
+        return '[' + path + ' ' + attr.op + ' ' + value + (attr.caseSensitive ? ']' : ' i]');
+      })
+      .join('')
+  );
 };
 
 function expectError(selector: string) {
@@ -101,7 +107,9 @@ it('should parse bool', async () => {
   expect(serialize(parse(`ColorButton[enabled= false] `))).toBe('ColorButton[enabled = false]');
   expect(serialize(parse(`ColorButton[enabled  =true] `))).toBe('ColorButton[enabled = true]');
   expect(serialize(parse(`ColorButton[enabled  =true][ color = "red"]`))).toBe('ColorButton[enabled = true][color = "red"]');
-  expect(serialize(parse(`ColorButton[ enabled  =true][ color = "red"i][nested.index =  6]`))).toBe('ColorButton[enabled = true][color = "red" i][nested.index = 6]');
+  expect(serialize(parse(`ColorButton[ enabled  =true][ color = "red"i][nested.index =  6]`))).toBe(
+    'ColorButton[enabled = true][color = "red" i][nested.index = 6]'
+  );
 });
 
 it('should parse regex', async () => {

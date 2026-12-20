@@ -51,7 +51,10 @@ import type * as types from '../types';
 
 const UTILITY_WORLD_NAME = '__playwright_utility_world__';
 
-const enableFrameSessions = !process.env.WK_DISABLE_FRAME_SESSIONS && parseInt(registry.findExecutable('webkit').revision!, 10) >= 2245 && parseInt(registry.findExecutable('webkit').revision!, 10) <= 2255;
+const enableFrameSessions =
+  !process.env.WK_DISABLE_FRAME_SESSIONS &&
+  parseInt(registry.findExecutable('webkit').revision!, 10) >= 2245 &&
+  parseInt(registry.findExecutable('webkit').revision!, 10) <= 2255;
 
 export class WKPage implements PageDelegate {
   readonly rawMouse: RawMouseImpl;
@@ -72,15 +75,23 @@ export class WKPage implements PageDelegate {
   readonly _browserContext: WKBrowserContext;
   private _firstNonInitialNavigationCommittedPromise: Promise<void>;
   private _firstNonInitialNavigationCommittedFulfill = () => {};
-  _firstNonInitialNavigationCommittedReject = (e: Error) => {};
-  private _lastConsoleMessage: { derivedType: string, text: string, handles: JSHandle[]; count: number, location: types.ConsoleMessageLocation; } | null = null;
+  _firstNonInitialNavigationCommittedReject = (_e: Error) => {};
+  private _lastConsoleMessage: {
+    derivedType: string;
+    text: string;
+    handles: JSHandle[];
+    count: number;
+    location: types.ConsoleMessageLocation;
+  } | null = null;
   private readonly _requestIdToResponseReceivedPayloadEvent = new Map<string, Protocol.Network.responseReceivedPayload>();
   private _timestampBaselineForWebSocket = new Map<string, number>();
-  // Holds window features for the next popup being opened via window.open,
-  // until the popup page proxy arrives.
+  /**
+   * Holds window features for the next popup being opened via window.open,
+   * until the popup page proxy arrives.
+   */
   private _nextWindowOpenPopupFeatures?: string[];
   private _screencastGeneration: number = 0;
-  // FIXME: remove this once WebKit is on wall clock.
+  /** FIXME: remove this once WebKit is on wall clock. */
   private _screencastClockOffset = 0;
 
   constructor(browserContext: WKBrowserContext, pageProxySession: WKSession, opener: WKPage | null) {
@@ -107,31 +118,35 @@ export class WKPage implements PageDelegate {
       this._firstNonInitialNavigationCommittedFulfill = f;
       this._firstNonInitialNavigationCommittedReject = r;
     });
-    // Avoid unhandled rejection on disconnect in the middle of initialization.
+    /** Avoid unhandled rejection on disconnect in the middle of initialization. */
     this._firstNonInitialNavigationCommittedPromise.catch(() => {});
     if (opener && !browserContext._options.noDefaultViewport && opener._nextWindowOpenPopupFeatures) {
       const viewportSize = helper.getViewportSizeFromWindowFeatures(opener._nextWindowOpenPopupFeatures);
       opener._nextWindowOpenPopupFeatures = undefined;
-      if (viewportSize)
+      if (viewportSize) {
         this._page.setEmulatedSizeFromWindowOpen({ viewport: viewportSize, screen: viewportSize });
+      }
     }
   }
 
   private async _initializePageProxySession() {
-    if (this._page.isStorageStatePage)
+    if (this._page.isStorageStatePage) {
       return;
+    }
     const promises: Promise<any>[] = [
       this._pageProxySession.send('Dialog.enable'),
       this._pageProxySession.send('Emulation.setActiveAndFocused', { active: true }),
     ];
     const contextOptions = this._browserContext._options;
-    if (contextOptions.javaScriptEnabled === false)
+    if (contextOptions.javaScriptEnabled === false) {
       promises.push(this._pageProxySession.send('Emulation.setJavaScriptEnabled', { enabled: false }));
+    }
     promises.push(this._updateViewport());
     promises.push(this.updateHttpCredentials());
     if (this._browserContext._permissions.size) {
-      for (const [key, value] of this._browserContext._permissions)
+      for (const [key, value] of this._browserContext._permissions) {
         promises.push(this._grantPermissions(key, value));
+      }
     }
     startAutomaticVideoRecording(this._page);
     await Promise.all(promises);
@@ -146,41 +161,52 @@ export class WKPage implements PageDelegate {
     this._workers.setSession(session);
   }
 
-  // This method is called for provisional targets as well. The session passed as the parameter
-  // may be different from the current session and may be destroyed without becoming current.
+  /**
+   * This method is called for provisional targets as well. The session passed as the parameter
+   * may be different from the current session and may be destroyed without becoming current.
+   */
   async _initializeSession(session: WKSession, provisional: boolean, resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void) {
     await this._initializeSessionMayThrow(session, resourceTreeHandler).catch(e => {
-      // Provisional session can be disposed at any time, for example due to new navigation initiating
-      // a new provisional page.
-      if (provisional && session.isDisposed())
+      /**
+       * Provisional session can be disposed at any time, for example due to new navigation initiating
+       * a new provisional page.
+       */
+      if (provisional && session.isDisposed()) {
         return;
-      // Swallow initialization errors due to newer target swap in,
-      // since we will reinitialize again.
-      if (this._session === session)
+      }
+      /**
+       * Swallow initialization errors due to newer target swap in,
+       * since we will reinitialize again.
+       */
+      if (this._session === session) {
         throw e;
+      }
     });
   }
 
   private async _initializeSessionMayThrow(session: WKSession, resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void) {
     const [, frameTree] = await Promise.all([
-      // Page agent must be enabled before Runtime.
+      /** Page agent must be enabled before Runtime. */
       session.send('Page.enable'),
       session.send('Page.getResourceTree'),
     ] as const);
     resourceTreeHandler(frameTree);
     const promises: Promise<any>[] = [
-      // Resource tree should be received before first execution context.
+      /** Resource tree should be received before first execution context. */
       session.send('Runtime.enable'),
-      session.send('Page.createUserWorld', { name: UTILITY_WORLD_NAME }).catch(_ => {}),  // Worlds are per-process
+      /** Worlds are per-process */
+      session.send('Page.createUserWorld', { name: UTILITY_WORLD_NAME }).catch(_ => {}),
       session.send('Network.enable'),
-      this._workers.initializeSession(session)
+      this._workers.initializeSession(session),
     ];
-    if (enableFrameSessions)
+    if (enableFrameSessions) {
       this._initializeFrameSessions(frameTree.frameTree, promises);
-    else
+    } else {
       promises.push(session.send('Console.enable'));
-    if (this._page.browserContext.needsPlaywrightBinding())
+    }
+    if (this._page.browserContext.needsPlaywrightBinding()) {
       promises.push(session.send('Runtime.addBinding', { name: PageBinding.kBindingName }));
+    }
     if (this._page.needsRequestInterceptionOrBlocking()) {
       promises.push(session.send('Network.setInterceptionEnabled', { enabled: true }));
       promises.push(session.send('Network.setResourceCachingDisabled', { disabled: true }));
@@ -192,34 +218,57 @@ export class WKPage implements PageDelegate {
     }
 
     const contextOptions = this._browserContext._options;
-    if (contextOptions.userAgent)
+    if (contextOptions.userAgent) {
       promises.push(session.send('Page.overrideUserAgent', { value: contextOptions.userAgent }));
+    }
     const emulatedMedia = this._page.emulatedMedia();
-    if (emulatedMedia.media || emulatedMedia.colorScheme || emulatedMedia.reducedMotion || emulatedMedia.forcedColors || emulatedMedia.contrast)
-      promises.push(WKPage._setEmulateMedia(session, emulatedMedia.media, emulatedMedia.colorScheme, emulatedMedia.reducedMotion, emulatedMedia.forcedColors, emulatedMedia.contrast));
+    if (emulatedMedia.media || emulatedMedia.colorScheme || emulatedMedia.reducedMotion || emulatedMedia.forcedColors || emulatedMedia.contrast) {
+      promises.push(
+        WKPage._setEmulateMedia(
+          session,
+          emulatedMedia.media,
+          emulatedMedia.colorScheme,
+          emulatedMedia.reducedMotion,
+          emulatedMedia.forcedColors,
+          emulatedMedia.contrast
+        )
+      );
+    }
     const bootstrapScript = this._calculateBootstrapScript();
-    if (bootstrapScript.length)
+    if (bootstrapScript.length) {
       promises.push(session.send('Page.setBootstrapScript', { source: bootstrapScript }));
-    this._page.frames().map(frame => frame.evaluateExpression(nullProgress, bootstrapScript).catch(e => {}));
-    if (contextOptions.bypassCSP)
+    }
+    this._page.frames().map(frame => frame.evaluateExpression(nullProgress, bootstrapScript).catch(_e => {}));
+    if (contextOptions.bypassCSP) {
       promises.push(session.send('Page.setBypassCSP', { enabled: true }));
+    }
     const emulatedSize = this._page.emulatedSize();
     if (emulatedSize) {
-      promises.push(session.send('Page.setScreenSizeOverride', {
-        width: emulatedSize.screen.width,
-        height: emulatedSize.screen.height,
-      }));
+      promises.push(
+        session.send('Page.setScreenSizeOverride', {
+          width: emulatedSize.screen.width,
+          height: emulatedSize.screen.height,
+        })
+      );
     }
-    promises.push(session.send('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false /* lowerCase */) }));
-    if (contextOptions.offline !== undefined)
+    promises.push(
+      /** lowerCase = false */
+      session.send('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false) })
+    );
+    if (contextOptions.offline !== undefined) {
       promises.push(session.send('Network.setEmulateOfflineState', { offline: contextOptions.offline }));
+    }
     promises.push(session.send('Page.setTouchEmulationEnabled', { enabled: !!contextOptions.hasTouch }));
     if (contextOptions.timezoneId) {
-      promises.push(session.send('Page.setTimeZone', { timeZone: contextOptions.timezoneId }).
-          catch(e => { throw new Error(`Invalid timezone ID: ${contextOptions.timezoneId}`); }));
+      promises.push(
+        session.send('Page.setTimeZone', { timeZone: contextOptions.timezoneId }).catch(_e => {
+          throw new Error(`Invalid timezone ID: ${contextOptions.timezoneId}`);
+        })
+      );
     }
-    if (this._page.fileChooserIntercepted())
+    if (this._page.fileChooserIntercepted()) {
       promises.push(session.send('Page.setInterceptFileChooserDialog', { enabled: true }));
+    }
     promises.push(session.send('Page.overrideSetting', { setting: 'FullScreenEnabled', value: !contextOptions.isMobile }));
     promises.push(session.send('Page.overrideSetting', { setting: 'NotificationsEnabled', value: !contextOptions.isMobile }));
     promises.push(session.send('Page.overrideSetting', { setting: 'PointerLockEnabled', value: !contextOptions.isMobile }));
@@ -232,10 +281,12 @@ export class WKPage implements PageDelegate {
 
   private _initializeFrameSessions(frame: Protocol.Page.FrameResourceTree, promises: Promise<any>[]) {
     const session = this._targetIdToFrameSession.get(`frame-${frame.frame.id}`);
-    if (session)
+    if (session) {
       promises.push(session.initialize());
-    for (const childFrame of frame.childFrames || [])
+    }
+    for (const childFrame of frame.childFrames || []) {
       this._initializeFrameSessions(childFrame, promises);
+    }
   }
 
   private _onDidCommitProvisionalTarget(event: Protocol.Target.didCommitProvisionalTargetPayload) {
@@ -274,8 +325,9 @@ export class WKPage implements PageDelegate {
     this._pageProxySession.dispose();
     eventsHelper.removeEventListeners(this._sessionListeners);
     eventsHelper.removeEventListeners(this._eventListeners);
-    if (this._session)
+    if (this._session) {
       this._session.dispose();
+    }
     if (this._provisionalPage) {
       this._provisionalPage._session.dispose();
       this._provisionalPage.dispose();
@@ -294,11 +346,13 @@ export class WKPage implements PageDelegate {
       this._firstNonInitialNavigationCommittedReject(new Error('Initial load failed'));
       return;
     }
-    if (!this._provisionalPage)
+    if (!this._provisionalPage) {
       return;
+    }
     let errorText = event.error;
-    if (errorText.includes('cancelled'))
+    if (errorText.includes('cancelled')) {
       errorText += '; maybe frame was detached?';
+    }
     this._page.frameManager.frameAbortedNavigation(this._page.mainFrame()._id, errorText, event.loaderId);
   }
 
@@ -309,18 +363,21 @@ export class WKPage implements PageDelegate {
   private async _onTargetCreated(event: Protocol.Target.targetCreatedPayload) {
     const { targetInfo } = event;
     const session = new WKSession(this._pageProxySession.connection, targetInfo.targetId, (message: any) => {
-      this._pageProxySession.send('Target.sendMessageToTarget', {
-        message: JSON.stringify(message), targetId: targetInfo.targetId
-      }).catch(e => {
-        session.dispatchMessage({ id: message.id, error: { message: e.message } });
-      });
+      this._pageProxySession
+        .send('Target.sendMessageToTarget', {
+          message: JSON.stringify(message),
+          targetId: targetInfo.targetId,
+        })
+        .catch(e => {
+          session.dispatchMessage({ id: message.id, error: { message: e.message } });
+        });
     });
     if (targetInfo.type === 'frame') {
       if (enableFrameSessions) {
         const wkFrame = new WKFrame(this, session);
         this._targetIdToFrameSession.set(targetInfo.targetId, wkFrame);
-        // TODO: this is racy, we should pause the child frames until their frame agents are initialized.
-        await wkFrame.initialize().catch(e => {});
+        /** TODO: this is racy, we should pause the child frames until their frame agents are initialized. */
+        await wkFrame.initialize().catch(_e => {});
       }
       return;
     }
@@ -340,13 +397,16 @@ export class WKPage implements PageDelegate {
         pageOrError = e;
       }
 
-      if (targetInfo.isPaused)
+      if (targetInfo.isPaused) {
         this._pageProxySession.sendMayFail('Target.resume', { targetId: targetInfo.targetId });
-      if ((pageOrError instanceof Page) && this._page.mainFrame().url() === '') {
+      }
+      if (pageOrError instanceof Page && this._page.mainFrame().url() === '') {
         try {
-          // Initial empty page has an empty url. We should wait until the first real url has been loaded,
-          // even if that url is about:blank. This is especially important for popups, where we need the
-          // actual url before interacting with it.
+          /**
+           * Initial empty page has an empty url. We should wait until the first real url has been loaded,
+           * even if that url is about:blank. This is especially important for popups, where we need the
+           * actual url before interacting with it.
+           */
           await this._firstNonInitialNavigationCommittedPromise;
         } catch (e) {
           pageOrError = e;
@@ -367,26 +427,35 @@ export class WKPage implements PageDelegate {
 
   private _onDispatchMessageFromTarget(event: Protocol.Target.dispatchMessageFromTargetPayload) {
     const { targetId, message } = event;
-    if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId)
+    if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId) {
       this._provisionalPage._session.dispatchMessage(JSON.parse(message));
-    else if (this._session.sessionId === targetId)
+    } else if (this._session.sessionId === targetId) {
       this._session.dispatchMessage(JSON.parse(message));
-    else if (this._targetIdToFrameSession.has(targetId))
+    } else if (this._targetIdToFrameSession.has(targetId)) {
       this._targetIdToFrameSession.get(targetId)!._session.dispatchMessage(JSON.parse(message));
-    else
+    } else {
       throw new Error('Unknown target: ' + targetId);
+    }
   }
 
   private _addSessionListeners() {
     this._sessionListeners = [
       eventsHelper.addEventListener(this._session, 'Page.frameNavigated', event => this._onFrameNavigated(event.frame, false)),
-      eventsHelper.addEventListener(this._session, 'Page.navigatedWithinDocument', event => this._onFrameNavigatedWithinDocument(event.frameId, event.url)),
+      eventsHelper.addEventListener(this._session, 'Page.navigatedWithinDocument', event =>
+        this._onFrameNavigatedWithinDocument(event.frameId, event.url)
+      ),
       eventsHelper.addEventListener(this._session, 'Page.frameAttached', event => this._onFrameAttached(event.frameId, event.parentFrameId)),
       eventsHelper.addEventListener(this._session, 'Page.frameDetached', event => this._onFrameDetached(event.frameId)),
       eventsHelper.addEventListener(this._session, 'Page.willCheckNavigationPolicy', event => this._onWillCheckNavigationPolicy(event.frameId)),
-      eventsHelper.addEventListener(this._session, 'Page.didCheckNavigationPolicy', event => this._onDidCheckNavigationPolicy(event.frameId, event.cancel)),
-      eventsHelper.addEventListener(this._session, 'Page.loadEventFired', event => this._page.frameManager.frameLifecycleEvent(event.frameId, 'load')),
-      eventsHelper.addEventListener(this._session, 'Page.domContentEventFired', event => this._page.frameManager.frameLifecycleEvent(event.frameId, 'domcontentloaded')),
+      eventsHelper.addEventListener(this._session, 'Page.didCheckNavigationPolicy', event =>
+        this._onDidCheckNavigationPolicy(event.frameId, event.cancel)
+      ),
+      eventsHelper.addEventListener(this._session, 'Page.loadEventFired', event =>
+        this._page.frameManager.frameLifecycleEvent(event.frameId, 'load')
+      ),
+      eventsHelper.addEventListener(this._session, 'Page.domContentEventFired', event =>
+        this._page.frameManager.frameLifecycleEvent(event.frameId, 'domcontentloaded')
+      ),
       eventsHelper.addEventListener(this._session, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
       eventsHelper.addEventListener(this._session, 'Runtime.bindingCalled', event => this._onBindingCalled(event.contextId, event.argument)),
       eventsHelper.addEventListener(this._session, 'Console.messageAdded', event => this._onConsoleMessage(event)),
@@ -400,58 +469,91 @@ export class WKPage implements PageDelegate {
       eventsHelper.addEventListener(this._session, 'Network.loadingFinished', e => this._onLoadingFinished(e)),
       eventsHelper.addEventListener(this._session, 'Network.loadingFailed', e => this._onLoadingFailed(this._session, e)),
       eventsHelper.addEventListener(this._session, 'Network.webSocketCreated', e => this._page.frameManager.onWebSocketCreated(e.requestId, e.url)),
-      eventsHelper.addEventListener(this._session, 'Network.webSocketWillSendHandshakeRequest', event => this._onWebSocketWillSendHandshakeRequest(event)),
-      eventsHelper.addEventListener(this._session, 'Network.webSocketHandshakeResponseReceived', e => this._page.frameManager.onWebSocketResponse(e.requestId, {
-        status: e.response.status,
-        statusText: e.response.statusText,
-        headers: headersObjectToArray(e.response.headers, ',', wkSetCookieSeparator),
-      })),
-      eventsHelper.addEventListener(this._session, 'Network.webSocketFrameSent', e => e.response.payloadData && this._page.frameManager.onWebSocketFrameSent(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
-      eventsHelper.addEventListener(this._session, 'Network.webSocketFrameReceived', e => e.response.payloadData && this._page.frameManager.webSocketFrameReceived(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
+      eventsHelper.addEventListener(this._session, 'Network.webSocketWillSendHandshakeRequest', event =>
+        this._onWebSocketWillSendHandshakeRequest(event)
+      ),
+      eventsHelper.addEventListener(this._session, 'Network.webSocketHandshakeResponseReceived', e =>
+        this._page.frameManager.onWebSocketResponse(e.requestId, {
+          status: e.response.status,
+          statusText: e.response.statusText,
+          headers: headersObjectToArray(e.response.headers, ',', wkSetCookieSeparator),
+        })
+      ),
+      eventsHelper.addEventListener(
+        this._session,
+        'Network.webSocketFrameSent',
+        e =>
+          e.response.payloadData &&
+          this._page.frameManager.onWebSocketFrameSent(
+            e.requestId,
+            e.response.opcode,
+            e.response.payloadData,
+            this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp)
+          )
+      ),
+      eventsHelper.addEventListener(
+        this._session,
+        'Network.webSocketFrameReceived',
+        e =>
+          e.response.payloadData &&
+          this._page.frameManager.webSocketFrameReceived(
+            e.requestId,
+            e.response.opcode,
+            e.response.payloadData,
+            this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp)
+          )
+      ),
       eventsHelper.addEventListener(this._session, 'Network.webSocketClosed', event => this._onWebSocketClosed(event)),
-      eventsHelper.addEventListener(this._session, 'Network.webSocketFrameError', e => this._page.frameManager.webSocketError(e.requestId, e.errorMessage)),
+      eventsHelper.addEventListener(this._session, 'Network.webSocketFrameError', e =>
+        this._page.frameManager.webSocketError(e.requestId, e.errorMessage)
+      ),
     ];
   }
-  private async _updateState<T extends keyof Protocol.CommandParameters>(
-    method: T,
-    params?: Protocol.CommandParameters[T]
-  ): Promise<void> {
+  private async _updateState<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<void> {
     await this._forAllSessions(session => session.send(method, params).then());
   }
 
-  private async _forAllSessions(callback: ((session: WKSession) => Promise<void>)): Promise<void> {
-    const sessions = [
-      this._session
-    ];
-    // If the state changes during provisional load, push it to the provisional page
-    // as well to always be in sync with the backend.
-    if (this._provisionalPage)
+  private async _forAllSessions(callback: (session: WKSession) => Promise<void>): Promise<void> {
+    const sessions = [this._session];
+    /**
+     * If the state changes during provisional load, push it to the provisional page
+     * as well to always be in sync with the backend.
+     */
+    if (this._provisionalPage) {
       sessions.push(this._provisionalPage._session);
-    await Promise.all(sessions.map(session => callback(session).catch(e => {})));
+    }
+    await Promise.all(sessions.map(session => callback(session).catch(_e => {})));
   }
 
   private _onWillCheckNavigationPolicy(frameId: string) {
-    // It may happen that new policy check occurs while there is an ongoing
-    // provisional load, in this case it should be safe to ignore it as it will
-    // either:
-    // - end up canceled, e.g. ctrl+click opening link in new tab, having no effect
-    //   on this page
-    // - start new provisional load which we will miss in our signal trackers but
-    //   we certainly won't hang waiting for it to finish and there is high chance
-    //   that the current provisional page will commit navigation canceling the new
-    //   one.
-    if (this._provisionalPage)
+    /**
+     * It may happen that new policy check occurs while there is an ongoing
+     * provisional load, in this case it should be safe to ignore it as it will
+     * either:
+     * - end up canceled, e.g. ctrl+click opening link in new tab, having no effect
+     *   on this page
+     * - start new provisional load which we will miss in our signal trackers but
+     *   we certainly won't hang waiting for it to finish and there is high chance
+     *   that the current provisional page will commit navigation canceling the new
+     *   one.
+     */
+    if (this._provisionalPage) {
       return;
+    }
     this._page.frameManager.frameRequestedNavigation(frameId);
   }
 
   private _onDidCheckNavigationPolicy(frameId: string, cancel?: boolean) {
-    if (!cancel)
+    if (!cancel) {
       return;
-    // This is a cross-process navigation that is canceled in the original page and continues in
-    // the provisional page. Bail out as we are tracking it.
-    if (this._provisionalPage)
+    }
+    /**
+     * This is a cross-process navigation that is canceled in the original page and continues in
+     * the provisional page. Bail out as we are tracking it.
+     */
+    if (this._provisionalPage) {
       return;
+    }
     this._page.frameManager.frameAbortedNavigation(frameId, 'Navigation canceled by policy check');
   }
 
@@ -461,10 +563,12 @@ export class WKPage implements PageDelegate {
     this._page.frameManager.frameLifecycleEvent(frameTree.frame.id, 'domcontentloaded');
     this._page.frameManager.frameLifecycleEvent(frameTree.frame.id, 'load');
 
-    if (!frameTree.childFrames)
+    if (!frameTree.childFrames) {
       return;
-    for (const child of frameTree.childFrames)
+    }
+    for (const child of frameTree.childFrames) {
       this._handleFrameTree(child);
+    }
   }
 
   _onFrameAttached(frameId: string, parentFrameId: string | null): frames.Frame {
@@ -475,11 +579,19 @@ export class WKPage implements PageDelegate {
     const frame = this._page.frameManager.frame(framePayload.id);
     assert(frame);
     this._removeContextsForFrame(frame, true);
-    if (!framePayload.parentId)
+    if (!framePayload.parentId) {
       this._workers.clear();
-    this._page.frameManager.frameCommittedNewDocumentNavigation(framePayload.id, framePayload.url, framePayload.name || '', framePayload.loaderId, initial);
-    if (!initial)
+    }
+    this._page.frameManager.frameCommittedNewDocumentNavigation(
+      framePayload.id,
+      framePayload.url,
+      framePayload.name || '',
+      framePayload.loaderId,
+      initial
+    );
+    if (!initial) {
       this._firstNonInitialNavigationCommittedFulfill();
+    }
   }
 
   private _onFrameNavigatedWithinDocument(frameId: string, url: string) {
@@ -494,27 +606,32 @@ export class WKPage implements PageDelegate {
     for (const [contextId, context] of this._contextIdToContext) {
       if (context.frame === frame) {
         this._contextIdToContext.delete(contextId);
-        if (notifyFrame)
+        if (notifyFrame) {
           frame.contextDestroyed(context);
+        }
       }
     }
   }
 
   private _onExecutionContextCreated(contextPayload: Protocol.Runtime.ExecutionContextDescription) {
-    if (this._contextIdToContext.has(contextPayload.id))
+    if (this._contextIdToContext.has(contextPayload.id)) {
       return;
+    }
     const frame = this._page.frameManager.frame(contextPayload.frameId);
-    if (!frame)
+    if (!frame) {
       return;
+    }
     const delegate = new WKExecutionContext(this._session, contextPayload.id);
-    let worldName: types.World|null = null;
-    if (contextPayload.type === 'normal')
+    let worldName: types.World | null = null;
+    if (contextPayload.type === 'normal') {
       worldName = 'main';
-    else if (contextPayload.type === 'user' && contextPayload.name === UTILITY_WORLD_NAME)
+    } else if (contextPayload.type === 'user' && contextPayload.name === UTILITY_WORLD_NAME) {
       worldName = 'utility';
+    }
     const context = new dom.FrameExecutionContext(delegate, frame, worldName);
-    if (worldName)
+    if (worldName) {
       frame.contextCreated(worldName, context);
+    }
     this._contextIdToContext.set(contextPayload.id, context);
   }
 
@@ -522,31 +639,45 @@ export class WKPage implements PageDelegate {
     const pageOrError = await this._page.waitForInitializedOrError();
     if (!(pageOrError instanceof Error)) {
       const context = this._contextIdToContext.get(contextId);
-      if (context)
+      if (context) {
         await this._page.onBindingCalled(argument, context);
+      }
     }
   }
 
   async navigateFrame(frame: frames.Frame, url: string, referrer: string | undefined): Promise<frames.GotoResult> {
-    if (this._pageProxySession.isDisposed())
+    if (this._pageProxySession.isDisposed()) {
       throw new TargetClosedError(this._page.closeReason());
+    }
     const pageProxyId = this._pageProxySession.sessionId;
-    const result = await this._pageProxySession.connection.browserSession.send('Playwright.navigate', { url, pageProxyId, frameId: frame._id, referrer });
+    const result = await this._pageProxySession.connection.browserSession.send('Playwright.navigate', {
+      url,
+      pageProxyId,
+      frameId: frame._id,
+      referrer,
+    });
     return { newDocumentId: result.loaderId };
   }
 
   _onConsoleMessage(event: Protocol.Console.messageAddedPayload) {
-    // Note: do no introduce await in this function, otherwise we lose the ordering.
-    // For example, frame.setContent relies on this.
+    /**
+     * Note: do no introduce await in this function, otherwise we lose the ordering.
+     * For example, frame.setContent relies on this.
+     */
     const { type, level, text, parameters, url, line: lineNumber, column: columnNumber, source } = event.message;
     if (level === 'error' && source === 'javascript') {
       const { name, message } = splitErrorMessage(text);
 
       let stack: string;
       if (event.message.stackTrace) {
-        stack = text + '\n' + event.message.stackTrace.callFrames.map(callFrame => {
-          return `    at ${callFrame.functionName || 'unknown'} (${callFrame.url}:${callFrame.lineNumber}:${callFrame.columnNumber})`;
-        }).join('\n');
+        stack =
+          text +
+          '\n' +
+          event.message.stackTrace.callFrames
+            .map(callFrame => {
+              return `    at ${callFrame.functionName || 'unknown'} (${callFrame.url}:${callFrame.lineNumber}:${callFrame.columnNumber})`;
+            })
+            .join('\n');
       } else {
         stack = '';
       }
@@ -565,10 +696,11 @@ export class WKPage implements PageDelegate {
     }
 
     let derivedType: string = type || '';
-    if (type === 'log')
+    if (type === 'log') {
       derivedType = level;
-    else if (type === 'timing')
+    } else if (type === 'timing') {
       derivedType = 'timeEnd';
+    }
 
     const handles: JSHandle[] = [];
     for (const p of parameters || []) {
@@ -577,11 +709,12 @@ export class WKPage implements PageDelegate {
         const objectId = JSON.parse(p.objectId);
         context = this._contextIdToContext.get(objectId.injectedScriptId);
       } else {
-        // Pick any context if the parameter is a value.
+        /** Pick any context if the parameter is a value. */
         context = [...this._contextIdToContext.values()].find(c => c.frame === this._page.mainFrame());
       }
-      if (!context)
+      if (!context) {
         return;
+      }
       handles.push(createHandle(context, p));
     }
     this._lastConsoleMessage = {
@@ -600,93 +733,123 @@ export class WKPage implements PageDelegate {
 
   _onConsoleRepeatCountUpdated(event: Protocol.Console.messageRepeatCountUpdatedPayload) {
     if (this._lastConsoleMessage) {
-      const {
-        derivedType,
-        text,
-        handles,
-        count,
-        location
-      } = this._lastConsoleMessage;
+      const { derivedType, text, handles, count, location } = this._lastConsoleMessage;
       const timestamp = event.timestamp ? event.timestamp * 1000 : Date.now();
-      for (let i = count; i < event.count; ++i)
+      for (let i = count; i < event.count; ++i) {
         this._page.addConsoleMessage(null, derivedType, handles, location, handles.length ? undefined : text, timestamp);
+      }
       this._lastConsoleMessage.count = event.count;
     }
   }
 
   _onDialog(event: Protocol.Dialog.javascriptDialogOpeningPayload) {
-    this._page.browserContext.dialogManager.dialogDidOpen(new dialog.Dialog(
+    this._page.browserContext.dialogManager.dialogDidOpen(
+      new dialog.Dialog(
         this._page,
         event.type as dialog.DialogType,
         event.message,
         async (accept: boolean, promptText?: string) => {
-          // TODO: this should actually be a RDP event that notifies about a cancelled navigation attempt.
-          if (event.type === 'beforeunload' && !accept)
+          /** TODO: this should actually be a RDP event that notifies about a cancelled navigation attempt. */
+          if (event.type === 'beforeunload' && !accept) {
             this._page.frameManager.frameAbortedNavigation(this._page.mainFrame()._id, 'navigation cancelled by beforeunload dialog');
+          }
           await this._pageProxySession.send('Dialog.handleJavaScriptDialog', { accept, promptText });
         },
-        event.defaultPrompt));
+        event.defaultPrompt
+      )
+    );
   }
 
   _onDialogClosed() {
     this._page.browserContext.dialogManager.dialogWasClosedInBrowser(this._page);
   }
 
-  private async _onFileChooserOpened(event: {frameId: Protocol.Network.FrameId, element: Protocol.Runtime.RemoteObject}) {
+  private async _onFileChooserOpened(event: { frameId: Protocol.Network.FrameId; element: Protocol.Runtime.RemoteObject }) {
     let handle;
     try {
       const context = await this._page.frameManager.frame(event.frameId)!.mainContext();
-      handle =  createHandle(context, event.element).asElement()!;
-    } catch (e) {
-      // During async processing, frame/context may go away. We should not throw.
+      handle = createHandle(context, event.element).asElement()!;
+    } catch {
+      /** During async processing, frame/context may go away. We should not throw. */
       return;
     }
     await this._page._onFileChooserOpened(handle);
   }
 
-  private static async _setEmulateMedia(session: WKSession, mediaType: types.MediaType, colorScheme: types.ColorScheme, reducedMotion: types.ReducedMotion, forcedColors: types.ForcedColors, contrast: types.Contrast): Promise<void> {
+  private static async _setEmulateMedia(
+    session: WKSession,
+    mediaType: types.MediaType,
+    colorScheme: types.ColorScheme,
+    reducedMotion: types.ReducedMotion,
+    forcedColors: types.ForcedColors,
+    contrast: types.Contrast
+  ): Promise<void> {
     const promises = [];
     promises.push(session.send('Page.setEmulatedMedia', { media: mediaType === 'no-override' ? '' : mediaType }));
     let appearance: any = undefined;
     switch (colorScheme) {
-      case 'light': appearance = 'Light'; break;
-      case 'dark': appearance = 'Dark'; break;
-      case 'no-override': appearance = undefined; break;
+      case 'light':
+        appearance = 'Light';
+        break;
+      case 'dark':
+        appearance = 'Dark';
+        break;
+      case 'no-override':
+        appearance = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersColorScheme', value: appearance }));
     let reducedMotionWk: any = undefined;
     switch (reducedMotion) {
-      case 'reduce': reducedMotionWk = 'Reduce'; break;
-      case 'no-preference': reducedMotionWk = 'NoPreference'; break;
-      case 'no-override': reducedMotionWk = undefined; break;
+      case 'reduce':
+        reducedMotionWk = 'Reduce';
+        break;
+      case 'no-preference':
+        reducedMotionWk = 'NoPreference';
+        break;
+      case 'no-override':
+        reducedMotionWk = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersReducedMotion', value: reducedMotionWk }));
     let forcedColorsWk: any = undefined;
     switch (forcedColors) {
-      case 'active': forcedColorsWk = 'Active'; break;
-      case 'none': forcedColorsWk = 'None'; break;
-      case 'no-override': forcedColorsWk = undefined; break;
+      case 'active':
+        forcedColorsWk = 'Active';
+        break;
+      case 'none':
+        forcedColorsWk = 'None';
+        break;
+      case 'no-override':
+        forcedColorsWk = undefined;
+        break;
     }
     promises.push(session.send('Page.setForcedColors', { forcedColors: forcedColorsWk }));
     let contrastWk: any = undefined;
     switch (contrast) {
-      case 'more': contrastWk = 'More'; break;
-      case 'no-preference': contrastWk = 'NoPreference'; break;
-      case 'no-override': contrastWk = undefined; break;
+      case 'more':
+        contrastWk = 'More';
+        break;
+      case 'no-preference':
+        contrastWk = 'NoPreference';
+        break;
+      case 'no-override':
+        contrastWk = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersContrast', value: contrastWk }));
     await Promise.all(promises);
   }
 
   async updateExtraHTTPHeaders(): Promise<void> {
-    await this._updateState('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false /* lowerCase */) });
+    await this._updateState('Network.setExtraHTTPHeaders', {
+      /** lowerCase = false */
+      headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false),
+    });
   }
 
   _calculateExtraHTTPHeaders(): types.HeadersArray {
-    return network.mergeHeaders([
-      this._browserContext._options.extraHTTPHeaders,
-      this._page.extraHTTPHeaders(),
-    ]);
+    return network.mergeHeaders([this._browserContext._options.extraHTTPHeaders, this._page.extraHTTPHeaders()]);
   }
 
   async updateEmulateMedia(): Promise<void> {
@@ -710,15 +873,16 @@ export class WKPage implements PageDelegate {
 
   async bringToFront(): Promise<void> {
     await this._pageProxySession.send('Target.activate', {
-      targetId: this._session.sessionId
+      targetId: this._session.sessionId,
     });
   }
 
   async _updateViewport(): Promise<void> {
     const options = this._browserContext._options;
     const emulatedSize = this._page.emulatedSize();
-    if (!emulatedSize)
+    if (!emulatedSize) {
       return;
+    }
     const viewportSize = emulatedSize.viewport;
     const screenSize = emulatedSize.screen;
     const promises: Promise<any>[] = [
@@ -726,7 +890,7 @@ export class WKPage implements PageDelegate {
         width: viewportSize.width,
         height: viewportSize.height,
         fixedLayout: !!options.isMobile,
-        deviceScaleFactor: options.deviceScaleFactor || 1
+        deviceScaleFactor: options.deviceScaleFactor || 1,
       }),
       this._session.send('Page.setScreenSizeOverride', {
         width: screenSize.width,
@@ -739,10 +903,13 @@ export class WKPage implements PageDelegate {
     }
     await Promise.all(promises);
 
-    // WPE WebKit is failing in mesa due to a race condition if we start interacting
-    // with the page too quickly.
-    if (!this._browserContext._browser?.options.headful && (hostPlatform === 'ubuntu22.04-x64' || hostPlatform.startsWith('debian12')))
+    /**
+     * WPE WebKit is failing in mesa due to a race condition if we start interacting
+     * with the page too quickly.
+     */
+    if (!this._browserContext._browser?.options.headful && (hostPlatform === 'ubuntu22.04-x64' || hostPlatform.startsWith('debian12'))) {
       await new Promise(r => setTimeout(r, 500));
+    }
   }
 
   async updateRequestInterception(): Promise<void> {
@@ -759,13 +926,18 @@ export class WKPage implements PageDelegate {
   }
 
   async updateHttpCredentials() {
-    const credentials = (this._browserContext._options.httpCredentials || []).map(c => ({ username: c.username, password: c.password, origin: c.origin }));
+    const credentials = (this._browserContext._options.httpCredentials || []).map(c => ({
+      username: c.username,
+      password: c.password,
+      origin: c.origin,
+    }));
     await this._pageProxySession.send('Emulation.setAuthCredentials', { credentials, proxyCredentials: this._browserContext.proxyCredentials() });
   }
 
   async updateFileChooserInterception() {
     const enabled = this._page.fileChooserIntercepted();
-    await this._session.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {}); // target can be closed.
+    /** target can be closed. */
+    await this._session.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {});
   }
 
   async reload(): Promise<void> {
@@ -773,30 +945,38 @@ export class WKPage implements PageDelegate {
   }
 
   goBack(): Promise<boolean> {
-    return this._session.send('Page.goBack').then(() => true).catch(error => {
-      if (error instanceof Error && error.message.includes(`Protocol error (Page.goBack): Failed to go`))
-        return false;
-      throw error;
-    });
+    return this._session
+      .send('Page.goBack')
+      .then(() => true)
+      .catch(error => {
+        if (error instanceof Error && error.message.includes(`Protocol error (Page.goBack): Failed to go`)) {
+          return false;
+        }
+        throw error;
+      });
   }
 
   goForward(): Promise<boolean> {
-    return this._session.send('Page.goForward').then(() => true).catch(error => {
-      if (error instanceof Error && error.message.includes(`Protocol error (Page.goForward): Failed to go`))
-        return false;
-      throw error;
-    });
+    return this._session
+      .send('Page.goForward')
+      .then(() => true)
+      .catch(error => {
+        if (error instanceof Error && error.message.includes(`Protocol error (Page.goForward): Failed to go`)) {
+          return false;
+        }
+        throw error;
+      });
   }
 
   async requestGC(): Promise<void> {
     await this._session.send('Heap.gc');
   }
 
-  async addInitScript(initScript: InitScript): Promise<void> {
+  async addInitScript(_initScript: InitScript): Promise<void> {
     await this._updateBootstrapScript();
   }
 
-  async removeInitScripts(initScripts: InitScript[]): Promise<void> {
+  async removeInitScripts(_initScripts: InitScript[]): Promise<void> {
     await this._updateBootstrapScript();
   }
 
@@ -806,8 +986,9 @@ export class WKPage implements PageDelegate {
 
   private _calculateBootstrapScript(): string {
     const scripts: string[] = [];
-    if (!this._page.browserContext._options.isMobile)
+    if (!this._page.browserContext._options.isMobile) {
       scripts.push('delete window.orientation');
+    }
     scripts.push('if (!window.safari) window.safari = { pushNotification: { toString() { return "[object SafariRemoteNotification]"; } } };');
     scripts.push('if (!window.GestureEvent) window.GestureEvent = function GestureEvent() {};');
     scripts.push(this._publicKeyCredentialScript());
@@ -822,7 +1003,7 @@ export class WKPage implements PageDelegate {
        * We polyfill the subset that's used for feature detection, so that login flows that'd work in Safari don't crash with "PublicKeyCredential is not defined" in CI.
        * https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential
        */
-      // Flashwright: a class declaration, because esbuild drops the names of class expressions.
+      /** Flashwright: a class declaration, because esbuild drops the names of class expressions. */
       class PublicKeyCredential {
         constructor() {
           throw new TypeError('Illegal constructor');
@@ -853,72 +1034,97 @@ export class WKPage implements PageDelegate {
     });
   }
 
-  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number; }): Promise<void> {
+  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number }): Promise<void> {
     await this._session.send('Page.setDefaultBackgroundColorOverride', { color });
   }
 
   private _toolbarHeight(): number {
     if (this._page.browserContext._browser?.options.headful) {
-      // note: historically, value for mac10.15 was 55
-      if (hostPlatform === 'mac26-arm64' || hostPlatform === 'mac26')
+      /** note: historically, value for mac10.15 was 55 */
+      if (hostPlatform === 'mac26-arm64' || hostPlatform === 'mac26') {
         return 69;
+      }
       return 59;
     }
     return 0;
   }
 
   private validateScreenshotDimension(side: number, omitDeviceScaleFactor: boolean) {
-    // Cairo based implementations (Linux and Windows) have hard limit of 32767
-    // (see https://github.com/microsoft/playwright/issues/16727).
-    if (process.platform === 'darwin')
+    /**
+     * Cairo based implementations (Linux and Windows) have hard limit of 32767
+     * (see https://github.com/microsoft/playwright/issues/16727).
+     */
+    if (process.platform === 'darwin') {
       return;
-    if (!omitDeviceScaleFactor && this._page.browserContext._options.deviceScaleFactor)
+    }
+    if (!omitDeviceScaleFactor && this._page.browserContext._options.deviceScaleFactor) {
       side = Math.ceil(side * this._page.browserContext._options.deviceScaleFactor);
-    if (side > 32767)
+    }
+    if (side > 32767) {
       throw new Error('Cannot take screenshot larger than 32767 pixels on any dimension');
+    }
   }
 
-  async takeScreenshot(progress: Progress, format: string, documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device'): Promise<Buffer> {
+  async takeScreenshot(
+    progress: Progress,
+    format: string,
+    documentRect: types.Rect | undefined,
+    viewportRect: types.Rect | undefined,
+    quality: number | undefined,
+    _fitsViewport: boolean,
+    scale: 'css' | 'device'
+  ): Promise<Buffer> {
     const rect = (documentRect || viewportRect)!;
     const omitDeviceScaleFactor = scale === 'css';
     this.validateScreenshotDimension(rect.width, omitDeviceScaleFactor);
     this.validateScreenshotDimension(rect.height, omitDeviceScaleFactor);
-    // WebKit on macOS has no built-in WebP encoder, so capture a PNG and re-encode it.
+    /** WebKit on macOS has no built-in WebP encoder, so capture a PNG and re-encode it. */
     const recodePngToWebp = format === 'webp' && process.platform === 'darwin';
-    const result = await progress.race(this._session.send('Page.snapshotRect', { ...rect, coordinateSystem: documentRect ? 'Page' : 'Viewport', omitDeviceScaleFactor, format: (recodePngToWebp ? 'png' : format) as 'png' | 'jpeg' | 'webp', quality: recodePngToWebp ? undefined : quality }));
-    // Strip the 'data:image/<format>;base64,' prefix.
+    const result = await progress.race(
+      this._session.send('Page.snapshotRect', {
+        ...rect,
+        coordinateSystem: documentRect ? 'Page' : 'Viewport',
+        omitDeviceScaleFactor,
+        format: (recodePngToWebp ? 'png' : format) as 'png' | 'jpeg' | 'webp',
+        quality: recodePngToWebp ? undefined : quality,
+      })
+    );
+    /** Strip the 'data:image/<format>;base64,' prefix. */
     const buffer = Buffer.from(result.dataURL.substring(result.dataURL.indexOf(',') + 1), 'base64');
     if (recodePngToWebp) {
       const png = PNG.sync.read(buffer);
       const image = { width: png.width, height: png.height, data: png.data };
-      // Match the native WebKit encoder: webp quality 100 (or omitted) is lossless.
-      return (quality === undefined || quality >= 100) ? encodeWebp(image, { lossless: true }) : encodeWebp(image, { quality });
+      /** Match the native WebKit encoder: webp quality 100 (or omitted) is lossless. */
+      return quality === undefined || quality >= 100 ? encodeWebp(image, { lossless: true }) : encodeWebp(image, { quality });
     }
     return buffer;
   }
 
   async getContentFrame(handle: dom.ElementHandle): Promise<frames.Frame | null> {
     const nodeInfo = await this._session.send('DOM.describeNode', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
-    if (!nodeInfo.contentFrameId)
+    if (!nodeInfo.contentFrameId) {
       return null;
+    }
     return this._page.frameManager.frame(nodeInfo.contentFrameId);
   }
 
   async getOwnerFrame(handle: dom.ElementHandle): Promise<string | null> {
-    if (!handle._objectId)
+    if (!handle._objectId) {
       return null;
+    }
     const nodeInfo = await this._session.send('DOM.describeNode', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
     return nodeInfo.ownerFrameId || null;
   }
 
   async getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
     const quads = await this.getContentQuads(handle);
-    if (!quads || !quads.length)
+    if (!quads || !quads.length) {
       return null;
+    }
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -935,25 +1141,33 @@ export class WKPage implements PageDelegate {
   }
 
   async scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
-    return await this._session.send('DOM.scrollIntoViewIfNeeded', {
-      objectId: handle._objectId,
-      rect,
-    }).then(() => 'done' as const).catch(e => {
-      if (e instanceof Error && e.message.includes('Node does not have a layout object'))
-        return 'error:notvisible';
-      if (e instanceof Error && e.message.includes('Node is detached from document'))
-        return 'error:notconnected';
-      throw e;
-    });
+    return await this._session
+      .send('DOM.scrollIntoViewIfNeeded', {
+        objectId: handle._objectId,
+        rect,
+      })
+      .then(() => 'done' as const)
+      .catch(e => {
+        if (e instanceof Error && e.message.includes('Node does not have a layout object')) {
+          return 'error:notvisible';
+        }
+        if (e instanceof Error && e.message.includes('Node is detached from document')) {
+          return 'error:notconnected';
+        }
+        throw e;
+      });
   }
 
-  startScreencast(options: { width: number, height: number, quality: number }) {
-    this._pageProxySession.send('Screencast.startScreencast', {
-      quality: options.quality,
-      width: options.width,
-      height: options.height,
-      toolbarHeight: this._toolbarHeight(),
-    }).then(({ generation }) => this._screencastGeneration = generation).catch(() => {});
+  startScreencast(options: { width: number; height: number; quality: number }) {
+    this._pageProxySession
+      .send('Screencast.startScreencast', {
+        quality: options.quality,
+        width: options.width,
+        height: options.height,
+        toolbarHeight: this._toolbarHeight(),
+      })
+      .then(({ generation }) => (this._screencastGeneration = generation))
+      .catch(() => {});
   }
 
   stopScreencast() {
@@ -963,17 +1177,20 @@ export class WKPage implements PageDelegate {
   private _onScreencastFrame(event: Protocol.Screencast.screencastFramePayload) {
     const generation = this._screencastGeneration;
     const buffer = Buffer.from(event.data, 'base64');
-    // event.timestamp is monotonic seconds, anchor it to the wall clock at the first frame.
-    if (!this._screencastClockOffset)
+    /** event.timestamp is monotonic seconds, anchor it to the wall clock at the first frame. */
+    if (!this._screencastClockOffset) {
       this._screencastClockOffset = Date.now() - event.timestamp * 1000;
-    void this._page.screencast.onScreencastFrame({
-      buffer,
-      frameSwapWallTime: event.timestamp * 1000 + this._screencastClockOffset,
-      viewportWidth: event.deviceWidth,
-      viewportHeight: event.deviceHeight,
-    }).then(() => {
-      this._pageProxySession.sendMayFail('Screencast.screencastFrameAck', { generation });
-    });
+    }
+    void this._page.screencast
+      .onScreencastFrame({
+        buffer,
+        frameSwapWallTime: event.timestamp * 1000 + this._screencastClockOffset,
+        viewportWidth: event.deviceWidth,
+        viewportHeight: event.deviceHeight,
+      })
+      .then(() => {
+        this._pageProxySession.sendMayFail('Screencast.screencastFrameAck', { generation });
+      });
   }
 
   rafCountForStablePosition(): number {
@@ -982,56 +1199,61 @@ export class WKPage implements PageDelegate {
 
   async getContentQuads(handle: dom.ElementHandle): Promise<types.Quad[] | null> {
     const result = await this._session.sendMayFail('DOM.getContentQuads', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
-    if (!result)
+    if (!result) {
       return null;
+    }
     return result.quads.map(quad => [
       { x: quad[0], y: quad[1] },
       { x: quad[2], y: quad[3] },
       { x: quad[4], y: quad[5] },
-      { x: quad[6], y: quad[7] }
+      { x: quad[6], y: quad[7] },
     ]);
   }
 
   async setInputFilePaths(progress: Progress, handle: dom.ElementHandle<HTMLInputElement>, paths: string[]): Promise<void> {
     const pageProxyId = this._pageProxySession.sessionId;
     const objectId = handle._objectId;
-    if (this._browserContext._browser?.options.channel === 'webkit-wsl')
+    if (this._browserContext._browser?.options.channel === 'webkit-wsl') {
       paths = await progress.race(Promise.all(paths.map(path => translatePathToWSL(path))));
-    await progress.race(Promise.all([
-      this._pageProxySession.connection.browserSession.send('Playwright.grantFileReadAccess', { pageProxyId, paths }),
-      this._session.send('DOM.setInputFiles', { objectId, paths })
-    ]));
+    }
+    await progress.race(
+      Promise.all([
+        this._pageProxySession.connection.browserSession.send('Playwright.grantFileReadAccess', { pageProxyId, paths }),
+        this._session.send('DOM.setInputFiles', { objectId, paths }),
+      ])
+    );
   }
 
   async adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
     const result = await this._session.sendMayFail('DOM.resolveNode', {
       objectId: handle._objectId,
-      executionContextId: (to.delegate as WKExecutionContext)._contextId
+      executionContextId: (to.delegate as WKExecutionContext)._contextId,
     });
-    if (!result || result.object.subtype === 'null')
+    if (!result || result.object.subtype === 'null') {
       throw new Error(dom.kUnableToAdoptErrorMessage);
+    }
     return createHandle(to, result.object) as dom.ElementHandle<T>;
   }
 
-  async inputActionEpilogue(): Promise<void> {
-  }
+  async inputActionEpilogue(): Promise<void> {}
 
-  async resetForReuse(progress: Progress): Promise<void> {
-  }
+  async resetForReuse(_progress: Progress): Promise<void> {}
 
   async getFrameElement(frame: frames.Frame): Promise<dom.ElementHandle> {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
+    }
     const context = await parent.mainContext();
     const result = await this._session.send('DOM.resolveNode', {
       frameId: frame._id,
-      executionContextId: (context.delegate as WKExecutionContext)._contextId
+      executionContextId: (context.delegate as WKExecutionContext)._contextId,
     });
-    if (!result || result.object.subtype === 'null')
+    if (!result || result.object.subtype === 'null') {
       throw new Error('Frame has been detached.');
+    }
     return createHandle(context, result.object) as dom.ElementHandle;
   }
 
@@ -1039,7 +1261,7 @@ export class WKPage implements PageDelegate {
     const navigationRequest = provisionalPage.coopNavigationRequest();
     for (const [requestId, request] of this._requestIdToRequest) {
       if (request.request === navigationRequest) {
-        // Make sure the request completes if the provisional navigation is canceled.
+        /** Make sure the request completes if the provisional navigation is canceled. */
         this._onLoadingFailed(provisionalPage._session, {
           requestId: requestId,
           errorText: 'Provisional navigation canceled.',
@@ -1063,44 +1285,52 @@ export class WKPage implements PageDelegate {
   }
 
   _onRequestWillBeSent(session: WKSession, event: Protocol.Network.requestWillBeSentPayload) {
-    if (event.request.url.startsWith('data:'))
+    if (event.request.url.startsWith('data:')) {
       return;
-    // WebKit started dispatching network events for about:blank after https://commits.webkit.org/292206@main.
-    if (event.request.url.startsWith('about:'))
+    }
+    /** WebKit started dispatching network events for about:blank after https://commits.webkit.org/292206@main. */
+    if (event.request.url.startsWith('about:')) {
       return;
+    }
 
-    // We do not support intercepting redirects.
-    if (this._page.needsRequestInterceptionOrBlocking() && !event.redirectResponse)
+    /** We do not support intercepting redirects. */
+    if (this._page.needsRequestInterceptionOrBlocking() && !event.redirectResponse) {
       this._requestIdToRequestWillBeSentEvent.set(event.requestId, event);
-    else
+    } else {
       this._onRequest(session, event, false);
+    }
   }
 
   private _onRequest(session: WKSession, event: Protocol.Network.requestWillBeSentPayload, intercepted: boolean) {
     let redirectedFrom: WKInterceptableRequest | null = null;
     if (event.redirectResponse) {
       const request = this._requestIdToRequest.get(event.requestId);
-      // If we connect late to the target, we could have missed the requestWillBeSent event.
+      /** If we connect late to the target, we could have missed the requestWillBeSent event. */
       if (request) {
         this._handleRequestRedirect(request, event.requestId, event.redirectResponse, event.timestamp);
         redirectedFrom = request;
       }
     }
     const frame = redirectedFrom ? redirectedFrom.request.frame() : this._page.frameManager.frame(event.frameId);
-    // sometimes we get stray network events for detached frames
-    // TODO(einbinder) why?
-    if (!frame)
+    /**
+     * sometimes we get stray network events for detached frames
+     * TODO(einbinder) why?
+     */
+    if (!frame) {
       return;
+    }
 
-    // TODO(einbinder) this will fail if we are an XHR document request
+    /** TODO(einbinder) this will fail if we are an XHR document request */
     const isNavigationRequest = event.type === 'Document';
     const documentId = isNavigationRequest ? event.loaderId : undefined;
     const request = new WKInterceptableRequest(session, frame, event, redirectedFrom, documentId);
     let route;
     if (intercepted) {
       route = new WKRouteImpl(session, event.requestId);
-      // There is no point in waiting for the raw headers in Network.responseReceived when intercepting.
-      // Use provisional headers as raw headers, so that client can call allHeaders() from the route handler.
+      /**
+       * There is no point in waiting for the raw headers in Network.responseReceived when intercepting.
+       * Use provisional headers as raw headers, so that client can call allHeaders() from the route handler.
+       */
       request.request.setRawRequestHeaders(null);
     }
     this._requestIdToRequest.set(event.requestId, request);
@@ -1123,8 +1353,10 @@ export class WKPage implements PageDelegate {
   _onRequestIntercepted(session: WKSession, event: Protocol.Network.requestInterceptedPayload) {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (!requestWillBeSentEvent) {
-      // Intercepted, although we do not intend to allow interception.
-      // Just continue.
+      /**
+       * Intercepted, although we do not intend to allow interception.
+       * Just continue.
+       */
       session.sendMayFail('Network.interceptWithRequest', { requestId: event.requestId });
       return;
     }
@@ -1136,14 +1368,17 @@ export class WKPage implements PageDelegate {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (requestWillBeSentEvent) {
       this._requestIdToRequestWillBeSentEvent.delete(event.requestId);
-      // We received a response, so the request won't be intercepted (e.g. it was handled by a
-      // service worker and we don't intercept service workers).
+      /**
+       * We received a response, so the request won't be intercepted (e.g. it was handled by a
+       * service worker and we don't intercept service workers).
+       */
       this._onRequest(session, requestWillBeSentEvent, false);
     }
     const request = this._requestIdToRequest.get(event.requestId);
-    // FileUpload sends a response without a matching request.
-    if (!request)
+    /** FileUpload sends a response without a matching request. */
+    if (!request) {
       return;
+    }
 
     this._requestIdToResponseReceivedPayloadEvent.set(event.requestId, event);
     const response = request.createResponse(event.response);
@@ -1153,20 +1388,25 @@ export class WKPage implements PageDelegate {
       this._onLoadingFailed(session, {
         requestId: event.requestId,
         errorText: 'Aborted: 204 No Content',
-        timestamp: event.timestamp
+        timestamp: event.timestamp,
       });
     }
   }
 
   _onLoadingFinished(event: Protocol.Network.loadingFinishedPayload) {
     const request = this._requestIdToRequest.get(event.requestId);
-    // For certain requestIds we never receive requestWillBeSent event.
-    // @see https://crbug.com/750469
-    if (!request)
+    /**
+     * For certain requestIds we never receive requestWillBeSent event.
+     * @see https://crbug.com/750469
+     */
+    if (!request) {
       return;
+    }
 
-    // Under certain conditions we never get the Network.responseReceived
-    // event from protocol. @see https://crbug.com/883475
+    /**
+     * Under certain conditions we never get the Network.responseReceived
+     * event from protocol. @see https://crbug.com/883475
+     */
     const response = request.request._existingResponse();
     if (response) {
       const responseReceivedPayload = this._requestIdToResponseReceivedPayloadEvent.get(event.requestId);
@@ -1183,7 +1423,7 @@ export class WKPage implements PageDelegate {
 
       response._requestFinished(helper.secondsToRoundishMillis(event.timestamp - request._timestamp));
     } else {
-      // Use provisional headers if we didn't have the response with raw headers.
+      /** Use provisional headers if we didn't have the response with raw headers. */
       request.request.setRawRequestHeaders(null);
     }
 
@@ -1196,16 +1436,21 @@ export class WKPage implements PageDelegate {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (requestWillBeSentEvent) {
       this._requestIdToRequestWillBeSentEvent.delete(event.requestId);
-      // If loading failed, the request won't be intercepted (e.g. it was handled by a
-      // service worker and we don't intercept service workers).
+      /**
+       * If loading failed, the request won't be intercepted (e.g. it was handled by a
+       * service worker and we don't intercept service workers).
+       */
       this._onRequest(session, requestWillBeSentEvent, false);
     }
 
     const request = this._requestIdToRequest.get(event.requestId);
-    // For certain requestIds we never receive requestWillBeSent event.
-    // @see https://crbug.com/750469
-    if (!request)
+    /**
+     * For certain requestIds we never receive requestWillBeSent event.
+     * @see https://crbug.com/750469
+     */
+    if (!request) {
       return;
+    }
 
     const response = request.request._existingResponse();
     if (response) {
@@ -1216,7 +1461,7 @@ export class WKPage implements PageDelegate {
       response.setEncodedBodySize(null);
       response._requestFinished(helper.secondsToRoundishMillis(event.timestamp - request._timestamp));
     } else {
-      // Use provisional headers if we didn't have the response with raw headers.
+      /** Use provisional headers if we didn't have the response with raw headers. */
       request.request.setRawRequestHeaders(null);
     }
     this._requestIdToRequest.delete(event.requestId);
@@ -1253,8 +1498,9 @@ export class WKPage implements PageDelegate {
     ]);
     const filtered = permissions.map(permission => {
       const protocolPermission = webPermissionToProtocol.get(permission);
-      if (!protocolPermission)
+      if (!protocolPermission) {
         throw new Error('Unknown permission: ' + permission);
+      }
       return protocolPermission;
     });
     await this._pageProxySession.send('Emulation.grantPermissions', { origin, permissions: filtered });
@@ -1268,8 +1514,7 @@ export class WKPage implements PageDelegate {
     return true;
   }
 
-  async setDockTile(image: Buffer): Promise<void> {
-  }
+  async setDockTile(_image: Buffer): Promise<void> {}
 }
 
 class WKFrame {
@@ -1284,8 +1529,9 @@ class WKFrame {
   }
 
   async initialize() {
-    if (this._initializePromise)
+    if (this._initializePromise) {
       return this._initializePromise;
+    }
     this._initializePromise = this._initializeImpl();
     return this._initializePromise;
   }
@@ -1295,8 +1541,10 @@ class WKFrame {
       eventsHelper.addEventListener(this._session, 'Console.messageAdded', event => this._page._onConsoleMessage(event)),
       eventsHelper.addEventListener(this._session, 'Console.messageRepeatCountUpdated', event => this._page._onConsoleRepeatCountUpdated(event)),
     ];
-    // Child frames will actually inherit the console agent state from the main frame,
-    // but we keep the logic uniform as we don't know if we are a main frame or not.
+    /**
+     * Child frames will actually inherit the console agent state from the main frame,
+     * but we keep the logic uniform as we don't know if we are a main frame or not.
+     */
     await this._session.send('Console.enable');
   }
 
@@ -1321,26 +1569,30 @@ class WKFrame {
  * NB: They look IPv4 and IPv6's with ports but use an alternative notation.
  */
 function parseRemoteAddress(value?: string) {
-  if (!value)
+  if (!value) {
     return;
+  }
 
   try {
     const colon = value.lastIndexOf(':');
     const dot = value.lastIndexOf('.');
-    if (dot < 0) { // IPv6ish:port
+    if (dot < 0) {
+      /** IPv6ish:port */
       return {
         ipAddress: `[${value.slice(0, colon)}]`,
-        port: +value.slice(colon + 1)
+        port: +value.slice(colon + 1),
       };
     }
 
-    if (colon > dot) { // IPv4:port
+    if (colon > dot) {
+      /** IPv4:port */
       const [address, port] = value.split(':');
       return {
         ipAddress: address,
         port: +port,
       };
-    } else { // IPv6ish.port
+    } else {
+      /** IPv6ish.port */
       const [address, port] = value.split('.');
       return {
         ipAddress: `[${address}]`,
@@ -1350,7 +1602,6 @@ function parseRemoteAddress(value?: string) {
   } catch (_) {}
 }
 
-
 /**
  * Adapted from Source/WebInspectorUI/UserInterface/Models/Resource.js in
  * WebKit codebase.
@@ -1358,10 +1609,12 @@ function parseRemoteAddress(value?: string) {
 function isLoadedSecurely(url: string, timing: network.ResourceTiming) {
   try {
     const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'wss:' && u.protocol !== 'sftp:')
+    if (u.protocol !== 'https:' && u.protocol !== 'wss:' && u.protocol !== 'sftp:') {
       return false;
-    if (timing.secureConnectionStart === -1 && timing.connectStart !== -1)
+    }
+    if (timing.secureConnectionStart === -1 && timing.connectStart !== -1) {
       return false;
+    }
     return true;
   } catch (_) {}
 }

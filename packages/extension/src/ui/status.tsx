@@ -16,7 +16,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, TabItem  } from './tabItem';
+import { Button, TabItem } from './tabItem';
 import { AuthTokenSection } from './authToken';
 
 type ConnectionStatus = {
@@ -37,10 +37,12 @@ const StatusApp: React.FC = () => {
   const loadStatus = async () => {
     const response = await chrome.runtime.sendMessage({ type: 'getConnectionStatus' });
     const statuses = (response.connections ?? []) as ConnectionStatus[];
-    const loaded = await Promise.all(statuses.map(async ({ id, clientName, connectedTabIds }) => {
-      const tabs = await Promise.all(connectedTabIds.map(tabId => chrome.tabs.get(tabId).catch(() => undefined)));
-      return { id, clientName, tabs: tabs.filter(tab => !!tab) };
-    }));
+    const loaded = await Promise.all(
+      statuses.map(async ({ id, clientName, connectedTabIds }) => {
+        const tabs = await Promise.all(connectedTabIds.map(tabId => chrome.tabs.get(tabId).catch(() => undefined)));
+        return { id, clientName, tabs: tabs.filter(tab => !!tab) };
+      })
+    );
     setConnections(loaded);
   };
 
@@ -72,16 +74,10 @@ const StatusApp: React.FC = () => {
                   Disconnect
                 </Button>
               </div>
-              <div className='tab-section-title'>
-                {connection.tabs.length === 1 ? 'Accessible page:' : 'Accessible pages:'}
-              </div>
+              <div className='tab-section-title'>{connection.tabs.length === 1 ? 'Accessible page:' : 'Accessible pages:'}</div>
               <div>
                 {connection.tabs.map(tab => (
-                  <TabItem
-                    key={tab.id}
-                    tab={tab}
-                    onClick={() => openTab(tab.id!)}
-                  />
+                  <TabItem key={tab.id} tab={tab} onClick={() => openTab(tab.id!)} />
                 ))}
               </div>
             </div>
@@ -97,7 +93,7 @@ const StatusApp: React.FC = () => {
   );
 };
 
-// Initialize the React app
+/** Initialize the React app */
 const container = document.getElementById('root');
 if (container) {
   const root = createRoot(container);

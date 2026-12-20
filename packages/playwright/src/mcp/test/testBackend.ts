@@ -44,11 +44,11 @@ export const testServerBackendTools: TestTool<any>[] = [
 export class TestServerBackend extends EventEmitter implements tools.ServerBackend {
   readonly name = 'Playwright';
   readonly version = '0.0.1';
-  private _options: { muteConsole?: boolean, headless?: boolean };
+  private _options: { muteConsole?: boolean; headless?: boolean };
   private _context: TestContext | undefined;
   private _configPath: string | undefined;
 
-  constructor(configPath: string | undefined, options?: { muteConsole?: boolean, headless?: boolean }) {
+  constructor(configPath: string | undefined, options?: { muteConsole?: boolean; headless?: boolean }) {
     super();
     this._options = options || {};
     this._configPath = configPath;
@@ -60,8 +60,9 @@ export class TestServerBackend extends EventEmitter implements tools.ServerBacke
 
   async callTool(name: string, args: tools.CallToolRequest['params']['arguments'], signal: AbortSignal): Promise<tools.CallToolResult> {
     const tool = testServerBackendTools.find(tool => tool.schema.name === name);
-    if (!tool)
+    if (!tool) {
       throw new Error(`Tool not found: ${name}. Available tools: ${testServerBackendTools.map(tool => tool.schema.name).join(', ')}`);
+    }
     try {
       return await tool.handle(this._context!, tool.schema.inputSchema.parse(args || {}), signal);
     } catch (e) {
@@ -75,9 +76,11 @@ export class TestServerBackend extends EventEmitter implements tools.ServerBacke
 }
 
 function wrapBrowserTool(tool: tools.Tool): TestTool {
-  const inputSchema = typesWithIntent.includes(tool.schema.type) ? (tool.schema.inputSchema as any).extend({
-    intent: zod.string().describe('The intent of the call, for example the test step description plan idea')
-  }) : tool.schema.inputSchema;
+  const inputSchema = typesWithIntent.includes(tool.schema.type)
+    ? (tool.schema.inputSchema as any).extend({
+        intent: zod.string().describe('The intent of the call, for example the test step description plan idea'),
+      })
+    : tool.schema.inputSchema;
   return {
     schema: {
       ...tool.schema,

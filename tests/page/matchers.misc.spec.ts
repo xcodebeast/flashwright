@@ -18,7 +18,7 @@ import { stripAnsi } from '../config/utils';
 import { test as it, expect } from './pageTest';
 
 it.describe(() => {
-  // Flashwright: the page changes from a timer in the test while the assertion waits.
+  /** Flashwright: the page changes from a timer in the test while the assertion waits. */
   it.use({ failFastWhenIdle: false });
 
   it('should outlive frame navigation', async ({ page, server }) => {
@@ -30,16 +30,22 @@ it.describe(() => {
   });
 });
 
-it('should print no-locator-resolved error when locator matcher did not resolve to any element', async ({ page, server }) => {
+it('should print no-locator-resolved error when locator matcher did not resolve to any element', async ({ page, server: _server }) => {
   const myLocator = page.locator('.nonexisting');
   const expectWithShortLivingTimeout = expect.configure({ timeout: 10 });
   const locatorMatchers = [
-    () => expectWithShortLivingTimeout(myLocator).toBeAttached(),                 // Boolean matcher
-    () => expectWithShortLivingTimeout(myLocator).toHaveJSProperty('abc', 'abc'), // Equal matcher
-    () => expectWithShortLivingTimeout(myLocator).not.toHaveText('abc'),          // Text matcher - pass / string
-    () => expectWithShortLivingTimeout(myLocator).not.toHaveText(/abc/),          // Text matcher - pass / RegExp
-    () => expectWithShortLivingTimeout(myLocator).toContainText('abc'),           // Text matcher - fail / string
-    () => expectWithShortLivingTimeout(myLocator).toContainText(/abc/),           // Text matcher - fail / RegExp
+    /** Boolean matcher */
+    () => expectWithShortLivingTimeout(myLocator).toBeAttached(),
+    /** Equal matcher */
+    () => expectWithShortLivingTimeout(myLocator).toHaveJSProperty('abc', 'abc'),
+    /** Text matcher - pass / string */
+    () => expectWithShortLivingTimeout(myLocator).not.toHaveText('abc'),
+    /** Text matcher - pass / RegExp */
+    () => expectWithShortLivingTimeout(myLocator).not.toHaveText(/abc/),
+    /** Text matcher - fail / string */
+    () => expectWithShortLivingTimeout(myLocator).toContainText('abc'),
+    /** Text matcher - fail / RegExp */
+    () => expectWithShortLivingTimeout(myLocator).toContainText(/abc/),
   ];
   for (const matcher of locatorMatchers) {
     await it.step(matcher.toString(), async () => {

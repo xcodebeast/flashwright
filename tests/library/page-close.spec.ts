@@ -30,7 +30,9 @@ test('should close page with active dialog', async ({ page }) => {
 test('expect should not print timed out error message when page closes', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
   const [error] = await Promise.all([
-    expect(page.locator('div')).toHaveText('hey', { timeout: 100000 }).catch(e => e),
+    expect(page.locator('div'))
+      .toHaveText('hey', { timeout: 100000 })
+      .catch(e => e),
     page.close(),
   ]);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected)`);
@@ -49,24 +51,31 @@ test('addLocatorHandler should throw when page closes', async ({ page, server })
     (window as any).clicked = 0;
     (window as any).setupAnnoyingInterstitial('mouseover', 1);
   });
-  const error = await page.locator('#target').click().catch(e => e);
+  const error = await page
+    .locator('#target')
+    .click()
+    .catch(e => e);
   expect(error.message).toContain('custom reason');
 });
 
-test('should reject all promises when page is closed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43647' } }, async ({ page, server }) => {
-  server.setRoute('/hang', () => {});
-  const requestPromise = server.waitForRequest('/hang');
-  await page.setContent(`<iframe src="${server.PREFIX}/hang"></iframe>`, { waitUntil: 'domcontentloaded' });
-  await requestPromise;
-  const frameErrorPromise = page.frames()[1].evaluate(() => new Promise<void>(() => {})).catch(e => e);
-  let error = null;
-  await Promise.all([
-    page.evaluate(() => new Promise(r => {})).catch(e => error = e),
-    page.close(),
-  ]);
-  expect(error.message).toContain(kTargetClosedErrorMessage);
-  expect((await frameErrorPromise).message).toContain(kTargetClosedErrorMessage);
-});
+test(
+  'should reject all promises when page is closed',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43647' } },
+  async ({ page, server }) => {
+    server.setRoute('/hang', () => {});
+    const requestPromise = server.waitForRequest('/hang');
+    await page.setContent(`<iframe src="${server.PREFIX}/hang"></iframe>`, { waitUntil: 'domcontentloaded' });
+    await requestPromise;
+    const frameErrorPromise = page
+      .frames()[1]
+      .evaluate(() => new Promise<void>(() => {}))
+      .catch(e => e);
+    let error = null;
+    await Promise.all([page.evaluate(() => new Promise(_r => {})).catch(e => (error = e)), page.close()]);
+    expect(error.message).toContain(kTargetClosedErrorMessage);
+    expect((await frameErrorPromise).message).toContain(kTargetClosedErrorMessage);
+  }
+);
 
 test('should set the page close state', async ({ page }) => {
   expect(page.isClosed()).toBe(false);
@@ -75,10 +84,7 @@ test('should set the page close state', async ({ page }) => {
 });
 
 test('should pass page to close event', async ({ page }) => {
-  const [closedPage] = await Promise.all([
-    page.waitForEvent('close'),
-    page.close()
-  ]);
+  const [closedPage] = await Promise.all([page.waitForEvent('close'), page.close()]);
   expect(closedPage).toBe(page);
 });
 
@@ -86,7 +92,7 @@ test('should terminate network waiters', async ({ page, server }) => {
   const results = await Promise.all([
     page.waitForRequest(server.EMPTY_PAGE).catch(e => e),
     page.waitForResponse(server.EMPTY_PAGE).catch(e => e),
-    page.close()
+    page.close(),
   ]);
   for (let i = 0; i < 2; i++) {
     const message = results[i].message;
@@ -96,18 +102,12 @@ test('should terminate network waiters', async ({ page, server }) => {
 });
 
 test('should be callable twice', async ({ page }) => {
-  await Promise.all([
-    page.close(),
-    page.close(),
-  ]);
+  await Promise.all([page.close(), page.close()]);
   await page.close();
 });
 
 test('should return null if parent page has been closed', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('about:blank')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank'))]);
   await page.close();
   const opener = await popup.opener();
   expect(opener).toBe(null);
@@ -115,13 +115,13 @@ test('should return null if parent page has been closed', async ({ page }) => {
 
 test('should fail with error upon disconnect', async ({ page }) => {
   let error;
-  const waitForPromise = page.waitForEvent('download').catch(e => error = e);
+  const waitForPromise = page.waitForEvent('download').catch(e => (error = e));
   await page.close();
   await waitForPromise;
   expect(error.message).toContain(kTargetClosedErrorMessage);
 });
 
-test('page.close should work with window.close', async function({ page }) {
+test('page.close should work with window.close', async function ({ page }) {
   const closedPromise = new Promise(x => page.on('close', x));
   await page.close();
   await closedPromise;
@@ -130,15 +130,12 @@ test('page.close should work with window.close', async function({ page }) {
 test('should not throw UnhandledPromiseRejection when page closes', async ({ page, browserName, isWindows }) => {
   test.fixme(browserName === 'firefox' && isWindows, 'makes the next test to always timeout');
 
-  await Promise.all([
-    page.close(),
-    page.mouse.click(1, 2),
-  ]).catch(e => {});
+  await Promise.all([page.close(), page.mouse.click(1, 2)]).catch(_e => {});
 });
 
-test('interrupt request.response() and request.allHeaders() on page.close', async ({ page, server, browserName, channel }) => {
+test('interrupt request.response() and request.allHeaders() on page.close', async ({ page, server, browserName, channel: _channel }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27227' });
-  server.setRoute('/one-style.css', (req, res) => {
+  server.setRoute('/one-style.css', (_req, res) => {
     res.setHeader('Content-Type', 'text/css');
   });
   const reqPromise = page.waitForRequest('**/one-style.css');
@@ -148,22 +145,20 @@ test('interrupt request.response() and request.allHeaders() on page.close', asyn
   const headersPromise = req.allHeaders().catch(e => e);
   await page.close();
   expect((await respPromise).message).toContain(kTargetClosedErrorMessage);
-  // All headers are the same as "provisional" headers in Firefox.
-  if (browserName === 'firefox')
+  /** All headers are the same as "provisional" headers in Firefox. */
+  if (browserName === 'firefox') {
     expect((await headersPromise)['user-agent']).toBeTruthy();
-  else
+  } else {
     expect((await headersPromise).message).toContain(kTargetClosedErrorMessage);
+  }
 });
 
 test('should not treat navigations as new popups', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('a'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('a')]);
   let badSecondPopup = false;
-  page.on('popup', () => badSecondPopup = true);
+  page.on('popup', () => (badSecondPopup = true));
   await popup.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
   await page.close();
   expect(badSecondPopup).toBe(false);
@@ -179,23 +174,22 @@ test('should not result in unhandled rejection', async ({ page }) => {
     return undefined;
   });
   await closedPromise;
-  // Make a round-trip to be sure we did not throw immediately after closing.
+  /** Make a round-trip to be sure we did not throw immediately after closing. */
   expect(await page.evaluate('1 + 1').catch(e => e)).toBeInstanceOf(Error);
 });
 
 test('should reject response.finished if page closes', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/get', (req, res) => {
-    // In Firefox, |fetch| will be hanging until it receives |Content-Type| header
-    // from server.
+  server.setRoute('/get', (_req, res) => {
+    /**
+     * In Firefox, |fetch| will be hanging until it receives |Content-Type| header
+     * from server.
+     */
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.write('hello ');
   });
-  // send request and wait for server response
-  const [pageResponse] = await Promise.all([
-    page.waitForEvent('response'),
-    page.evaluate(() => fetch('./get', { method: 'GET' })),
-  ]);
+  /** send request and wait for server response */
+  const [pageResponse] = await Promise.all([page.waitForEvent('response'), page.evaluate(() => fetch('./get', { method: 'GET' }))]);
 
   const finishPromise = pageResponse.finished().catch(e => e);
   await page.close();
@@ -206,10 +200,7 @@ test('should reject response.finished if page closes', async ({ page, server }) 
 test('should not throw when continuing while page is closing', async ({ page, server }) => {
   let done;
   await page.route('**/*', async route => {
-    done = Promise.all([
-      void route.continue(),
-      page.close(),
-    ]);
+    done = Promise.all([void route.continue(), page.close()]);
   });
   await page.goto(server.EMPTY_PAGE).catch(e => e);
   await done;

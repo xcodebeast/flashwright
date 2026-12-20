@@ -18,7 +18,16 @@ import { buildAnnotatedImage, saveAnnotationAsDownload } from './annotationImage
 import { buildAnnotationZip } from './annotationZip';
 
 import type { Annotation } from './annotations';
-import type { ApiCall, DashboardChannel, DashboardChannelEvents, DebuggerSource, MouseButton, SessionStatus, SubmittedAnnotationFrame, Tab } from './dashboardChannel';
+import type {
+  ApiCall,
+  DashboardChannel,
+  DashboardChannelEvents,
+  DebuggerSource,
+  MouseButton,
+  SessionStatus,
+  SubmittedAnnotationFrame,
+  Tab,
+} from './dashboardChannel';
 import type { ClientInfo } from '../../playwright-core/src/tools/cli-client/registry';
 import type { BrowserDescriptor } from '../../playwright-core/src/serverRegistry';
 
@@ -26,9 +35,7 @@ export type { SessionStatus } from './dashboardChannel';
 
 export type Mode = 'readonly' | 'interactive' | 'annotate';
 
-export type RecordingState =
-  | { phase: 'recording' }
-  | { phase: 'stopped'; blob: Blob; blobUrl: string };
+export type RecordingState = { phase: 'recording' } | { phase: 'stopped'; blob: Blob; blobUrl: string };
 
 export type AnnotateFrame = {
   id: string;
@@ -51,23 +58,25 @@ export type AnnotateSession = {
 };
 
 export type DashboardState = {
-  // Session model state.
+  /** Session model state. */
   sessions: SessionStatus[];
   clientInfo: ClientInfo | undefined;
   loadingSessions: boolean;
-  // Dashboard / page state.
+  /** Dashboard / page state. */
   tabs: Tab[] | null;
   liveFrame: DashboardChannelEvents['frame'] | undefined;
   annotateSession: AnnotateSession | null;
   pendingCapture: boolean;
   mode: Mode;
   recording: RecordingState | null;
-  // Debugger / actions panel.
+  /** Debugger / actions panel. */
   debuggerPanelOpen: boolean;
   apiCalls: ApiCall[];
   debuggerPaused: boolean;
-  // Pause was requested, but the debugger has not paused yet — it engages
-  // before the next action.
+  /**
+   * Pause was requested, but the debugger has not paused yet — it engages
+   * before the next action.
+   */
   debuggerPauseRequested: boolean;
   debuggerSource: DebuggerSource | null;
 };
@@ -96,8 +105,10 @@ export class DashboardModel {
 
   private _client: DashboardChannel;
   private _listeners = new Set<Listener>();
-  // Monotonic token to invalidate in-flight screenshot requests when
-  // pendingAnnotate is cleared or replaced.
+  /**
+   * Monotonic token to invalidate in-flight screenshot requests when
+   * pendingAnnotate is cleared or replaced.
+   */
   private _requestId = 0;
 
   constructor(client: DashboardChannel) {
@@ -108,16 +119,20 @@ export class DashboardModel {
     client.on('annotate', () => this.enterAnnotate('cli'));
     client.on('cancelAnnotate', () => this.cancelAnnotate(false));
     client.on('apiCalls', params => this._emit({ apiCalls: params.apiCalls }));
-    client.on('debuggerPaused', params => this._emit({ debuggerPaused: params.paused, debuggerPauseRequested: params.paused ? false : this.state.debuggerPauseRequested }));
+    client.on('debuggerPaused', params =>
+      this._emit({ debuggerPaused: params.paused, debuggerPauseRequested: params.paused ? false : this.state.debuggerPauseRequested })
+    );
     client.on('debuggerSource', params => this._emit({ debuggerSource: params.source }));
   }
 
   subscribe(listener: Listener): () => void {
     this._listeners.add(listener);
-    return () => { this._listeners.delete(listener); };
+    return () => {
+      this._listeners.delete(listener);
+    };
   }
 
-  // Session actions.
+  /** Session actions. */
 
   sessionByGuid(guid: string): SessionStatus | undefined {
     return this.state.sessions.find(s => s.browser.guid === guid);
@@ -131,7 +146,7 @@ export class DashboardModel {
     void this._client.setVisible({ visible });
   }
 
-  // Tab actions.
+  /** Tab actions. */
 
   selectTab(tab: Tab) {
     void this._client.selectTab({ browser: tab.browser, context: tab.context, page: tab.page });
@@ -145,7 +160,7 @@ export class DashboardModel {
     void this._client.newTab({ browser, context });
   }
 
-  // Navigation.
+  /** Navigation. */
 
   navigate(url: string) {
     void this._client.navigate({ url });
@@ -163,7 +178,7 @@ export class DashboardModel {
     void this._client.reload();
   }
 
-  // Input.
+  /** Input. */
 
   mousemove(x: number, y: number) {
     void this._client.mousemove({ x, y });
@@ -189,20 +204,23 @@ export class DashboardModel {
     void this._client.keyup({ key });
   }
 
-  // Dashboard / page actions.
+  /** Dashboard / page actions. */
 
   toggleInteractive() {
     const next: Mode = this.state.mode === 'interactive' ? 'readonly' : 'interactive';
-    if (next === 'interactive')
+    if (next === 'interactive') {
       void this._enterInteractive();
-    else
+    } else {
       this._emit({ mode: next });
+    }
   }
 
-  // Public action methods are sync fire-and-forget wrappers around the
-  // async private implementations. Callers from the GUI use the sync
-  // variants; intra-model flows `await` the private variants when they
-  // need to sequence mode switches correctly.
+  /**
+   * Public action methods are sync fire-and-forget wrappers around the
+   * async private implementations. Callers from the GUI use the sync
+   * variants; intra-model flows `await` the private variants when they
+   * need to sequence mode switches correctly.
+   */
 
   enterInteractive() {
     void this._enterInteractive();
@@ -218,32 +236,37 @@ export class DashboardModel {
 
   selectAnnotateFrame(id: string, focusAnnotationId?: string) {
     const session = this.state.annotateSession;
-    if (!session || !session.frames.find(f => f.id === id))
+    if (!session || !session.frames.find(f => f.id === id)) {
       return;
+    }
     this._emit({ annotateSession: { ...session, selectedFrameId: id, focusAnnotationId: focusAnnotationId ?? null }, mode: 'annotate' });
   }
 
   toggleSelectFrame(id: string) {
     const session = this.state.annotateSession;
-    if (!session)
+    if (!session) {
       return;
-    if (session.selectedFrameId === id)
+    }
+    if (session.selectedFrameId === id) {
       this._emit({ annotateSession: { ...session, selectedFrameId: null, focusAnnotationId: null }, mode: 'readonly' });
-    else
+    } else {
       this.selectAnnotateFrame(id);
+    }
   }
 
   deselectFrame() {
     const session = this.state.annotateSession;
-    if (!session || session.selectedFrameId === null)
+    if (!session || session.selectedFrameId === null) {
       return;
+    }
     this._emit({ annotateSession: { ...session, selectedFrameId: null, focusAnnotationId: null }, mode: 'readonly' });
   }
 
   removeAnnotateFrame(id: string) {
     const session = this.state.annotateSession;
-    if (!session)
+    if (!session) {
       return;
+    }
     const frames = session.frames.filter(f => f.id !== id);
     if (frames.length === 0) {
       this.cancelAnnotate();
@@ -255,16 +278,18 @@ export class DashboardModel {
 
   updateFrameAnnotations(frameId: string, annotations: Annotation[]) {
     const session = this.state.annotateSession;
-    if (!session)
+    if (!session) {
       return;
-    const frames = session.frames.map(f => f.id === frameId ? { ...f, annotations } : f);
+    }
+    const frames = session.frames.map(f => (f.id === frameId ? { ...f, annotations } : f));
     this._emit({ annotateSession: { ...session, frames } });
   }
 
   updateFeedback(feedback: string) {
     const session = this.state.annotateSession;
-    if (!session)
+    if (!session) {
       return;
+    }
     this._emit({ annotateSession: { ...session, feedback } });
   }
 
@@ -284,7 +309,7 @@ export class DashboardModel {
     void this._discardRecording();
   }
 
-  // Debugger / actions panel.
+  /** Debugger / actions panel. */
 
   toggleDebuggerPanel() {
     this._emit({ debuggerPanelOpen: !this.state.debuggerPanelOpen });
@@ -307,8 +332,9 @@ export class DashboardModel {
   cancelAnnotate(notifyServer = true) {
     this._requestId++;
     const s = this.state;
-    if (notifyServer && s.annotateSession?.initiator === 'cli')
+    if (notifyServer && s.annotateSession?.initiator === 'cli') {
       void this._client.cancelAnnotation();
+    }
     this._emit({
       mode: s.mode === 'annotate' ? 'readonly' : s.mode,
       annotateSession: null,
@@ -318,8 +344,9 @@ export class DashboardModel {
 
   async submitAnnotateSession() {
     const session = this.state.annotateSession;
-    if (!session)
+    if (!session) {
       return;
+    }
     const frames: SubmittedAnnotationFrame[] = [];
     for (const frame of session.frames) {
       const data = await renderFrameToBase64Png(frame);
@@ -340,16 +367,20 @@ export class DashboardModel {
       const blob = await buildAnnotationZip(frames, session.feedback);
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const saved = await saveAnnotationAsDownload(blob, `annotations-${stamp}.zip`);
-      if (!saved)
-        return; // user cancelled the file picker — keep the session open
+      if (!saved) {
+        return;
+        /** user cancelled the file picker — keep the session open */
+      }
     }
     this.cancelAnnotate();
   }
 
   private async _enterInteractive() {
     const s = this.state;
-    // Interactive coexists with the annotate sidebar; only the overlay is
-    // dismissed so the live page is reachable.
+    /**
+     * Interactive coexists with the annotate sidebar; only the overlay is
+     * dismissed so the live page is reachable.
+     */
     this._emit({
       mode: 'interactive',
       annotateSession: s.annotateSession?.selectedFrameId
@@ -361,9 +392,10 @@ export class DashboardModel {
   private async _enterAnnotate(initiator: 'cli' | 'user') {
     const s = this.state;
     if (s.annotateSession) {
-      // Session already open: capture another frame and select it.
-      if (initiator === 'cli' && s.annotateSession.initiator !== 'cli')
+      /** Session already open: capture another frame and select it. */
+      if (initiator === 'cli' && s.annotateSession.initiator !== 'cli') {
         this._emit({ annotateSession: { ...s.annotateSession, initiator: 'cli' } });
+      }
       await this._addAnnotateFrame();
       return;
     }
@@ -372,18 +404,20 @@ export class DashboardModel {
   }
 
   private async _addAnnotateFrame(initiator?: 'cli' | 'user') {
-    if (this.state.pendingCapture)
+    if (this.state.pendingCapture) {
       return;
+    }
     const myId = ++this._requestId;
     this._emit({ pendingCapture: true });
     let frameData: Awaited<ReturnType<DashboardChannel['screenshot']>> | undefined;
     try {
       frameData = await this._client.screenshot();
     } catch {
-      // ignore
+      /** ignore */
     }
-    if (myId !== this._requestId)
+    if (myId !== this._requestId) {
       return;
+    }
     if (!frameData) {
       this._emit({ pendingCapture: false });
       return;
@@ -410,16 +444,18 @@ export class DashboardModel {
 
   private async _completeAnnotation() {
     const s = this.state;
-    if (s.annotateSession?.initiator === 'cli')
+    if (s.annotateSession?.initiator === 'cli') {
       await this.submitAnnotateSession().catch(() => {});
-    else
+    } else {
       this.cancelAnnotate();
+    }
   }
 
   private async _startRecording() {
-    // Recording closes any open annotate session.
-    if (this.state.annotateSession)
+    /** Recording closes any open annotate session. */
+    if (this.state.annotateSession) {
       this.cancelAnnotate();
+    }
     await this._client.startRecording();
     this._emit({ recording: { phase: 'recording' } });
   }
@@ -429,10 +465,12 @@ export class DashboardModel {
     const chunks: Blob[] = [];
     while (true) {
       const { data, eof } = await this._client.readStream({ streamId });
-      if (data)
+      if (data) {
         chunks.push(base64ToBlob(data, 'video/webm'));
-      if (eof)
+      }
+      if (eof) {
         break;
+      }
     }
     const blob = new Blob(chunks, { type: 'video/webm' });
     const blobUrl = URL.createObjectURL(blob);
@@ -446,22 +484,25 @@ export class DashboardModel {
         const { streamId } = await this._client.stopRecording();
         while (true) {
           const { eof } = await this._client.readStream({ streamId });
-          if (eof)
+          if (eof) {
             break;
+          }
         }
       } catch {
-        // Ignore; still transition out.
+        /** Ignore; still transition out. */
       }
     }
-    if (s.recording?.phase === 'stopped')
+    if (s.recording?.phase === 'stopped') {
       URL.revokeObjectURL(s.recording.blobUrl);
+    }
     this._emit({ recording: null });
   }
 
   private _emit(partial: Partial<DashboardState>) {
     this.state = { ...this.state, ...partial };
-    for (const listener of this._listeners)
+    for (const listener of this._listeners) {
       listener();
+    }
   }
 }
 
@@ -474,8 +515,9 @@ async function renderFrameToBase64Png(frame: AnnotateFrame): Promise<string | un
     return undefined;
   }
   const blob = await buildAnnotatedImage(img, frame.viewportWidth, frame.viewportHeight, frame.annotations);
-  if (!blob)
+  if (!blob) {
     return undefined;
+  }
   const buf = await blob.arrayBuffer();
   return new Uint8Array(buf).toBase64();
 }

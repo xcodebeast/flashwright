@@ -28,8 +28,16 @@ export const setupPage = defineTestTool({
     title: 'Setup planner page',
     description: 'Setup the page for test planning',
     inputSchema: z.object({
-      project: z.string().optional().describe('Project to use for setup. For example: "chromium", if no project is provided uses the first project in the config.'),
-      seedFile: z.string().optional().describe('A seed file contains a single test that is used to setup the page for testing, for example: "tests/seed.spec.ts". If no seed file is provided, a default seed file is created.'),
+      project: z
+        .string()
+        .optional()
+        .describe('Project to use for setup. For example: "chromium", if no project is provided uses the first project in the config.'),
+      seedFile: z
+        .string()
+        .optional()
+        .describe(
+          'A seed file contains a single test that is used to setup the page for testing, for example: "tests/seed.spec.ts". If no seed file is provided, a default seed file is created.'
+        ),
     }),
     type: 'readOnly',
   },
@@ -43,18 +51,29 @@ export const setupPage = defineTestTool({
 
 const planSchema = z.object({
   overview: z.string().describe('A brief overview of the application to be tested'),
-  suites: z.array(z.object({
-    name: z.string().describe('The name of the suite'),
-    seedFile: z.string().describe('A seed file that was used to setup the page for testing.'),
-    tests: z.array(z.object({
-      name: z.string().describe('The name of the test'),
-      file: z.string().describe('The file the test should be saved to, for example: "tests/<suite-name>/<test-name>.spec.ts".'),
-      steps: z.array(z.object({
-        perform: z.string().optional().describe(`Action to perform. For example: 'Click on the "Submit" button'.`),
-        expect: z.string().array().describe(`Expected result of the action where appropriate. For example: 'The page should show the "Thank you for your submission" message'`),
-      })),
-    })),
-  })),
+  suites: z.array(
+    z.object({
+      name: z.string().describe('The name of the suite'),
+      seedFile: z.string().describe('A seed file that was used to setup the page for testing.'),
+      tests: z.array(
+        z.object({
+          name: z.string().describe('The name of the test'),
+          file: z.string().describe('The file the test should be saved to, for example: "tests/<suite-name>/<test-name>.spec.ts".'),
+          steps: z.array(
+            z.object({
+              perform: z.string().optional().describe(`Action to perform. For example: 'Click on the "Submit" button'.`),
+              expect: z
+                .string()
+                .array()
+                .describe(
+                  `Expected result of the action where appropriate. For example: 'The page should show the "Thank you for your submission" message'`
+                ),
+            })
+          ),
+        })
+      ),
+    })
+  ),
 });
 
 export const submitTestPlan = defineTestTool({
@@ -66,12 +85,14 @@ export const submitTestPlan = defineTestTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params) => {
+  handle: async (_context, params) => {
     return {
-      content: [{
-        type: 'text',
-        text: JSON.stringify(params, null, 2),
-      }],
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(params, null, 2),
+        },
+      ],
     };
   },
 });
@@ -113,22 +134,26 @@ export const saveTestPlan = defineTestTool({
         lines.push(`**Steps:**`);
         for (let k = 0; k < test.steps.length; k++) {
           lines.push(`  ${k + 1}. ${test.steps[k].perform ?? '-'}`);
-          for (const expect of test.steps[k].expect)
+          for (const expect of test.steps[k].expect) {
             lines.push(`    - expect: ${expect}`);
+          }
         }
       }
     }
     lines.push(``);
     const resolvedFile = resolveWithinRoot(context.rootPath, params.fileName);
-    if (!resolvedFile)
+    if (!resolvedFile) {
       throw new Error(`Plan file name must be a relative path inside the workspace: ${params.fileName}`);
+    }
     await fs.promises.mkdir(path.dirname(resolvedFile), { recursive: true });
     await fs.promises.writeFile(resolvedFile, lines.join('\n'));
     return {
-      content: [{
-        type: 'text',
-        text: `Test plan saved to ${params.fileName}`,
-      }],
+      content: [
+        {
+          type: 'text',
+          text: `Test plan saved to ${params.fileName}`,
+        },
+      ],
     };
   },
 });

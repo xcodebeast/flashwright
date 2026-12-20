@@ -70,13 +70,7 @@ test('should respect shard=1/2', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a1-test1-done',
-    'a1-test2-done',
-    'a1-test3-done',
-    'a1-test4-done',
-    'a2-test1-done',
-  ]);
+  expect(result.outputLines).toEqual(['a1-test1-done', 'a1-test2-done', 'a1-test3-done', 'a1-test4-done', 'a2-test1-done']);
 });
 
 test('should respect shard=2/2', async ({ runInlineTest }) => {
@@ -84,13 +78,7 @@ test('should respect shard=2/2', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a2-test2-done',
-    'a3-test1-done',
-    'a3-test2-done',
-    'a4-test1-done',
-    'a4-test2-done',
-  ]);
+  expect(result.outputLines).toEqual(['a2-test2-done', 'a3-test1-done', 'a3-test2-done', 'a4-test1-done', 'a4-test2-done']);
 });
 
 test('should respect shard=1/3', async ({ runInlineTest }) => {
@@ -98,12 +86,7 @@ test('should respect shard=1/3', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a1-test1-done',
-    'a1-test2-done',
-    'a1-test3-done',
-    'a1-test4-done',
-  ]);
+  expect(result.outputLines).toEqual(['a1-test1-done', 'a1-test2-done', 'a1-test3-done', 'a1-test4-done']);
 });
 
 test('should respect shard=2/3', async ({ runInlineTest }) => {
@@ -111,11 +94,7 @@ test('should respect shard=2/3', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a2-test1-done',
-    'a2-test2-done',
-    'a3-test1-done',
-  ]);
+  expect(result.outputLines).toEqual(['a2-test1-done', 'a2-test2-done', 'a3-test1-done']);
 });
 
 test('should respect shard=3/3', async ({ runInlineTest }) => {
@@ -123,11 +102,7 @@ test('should respect shard=3/3', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a3-test2-done',
-    'a4-test1-done',
-    'a4-test2-done',
-  ]);
+  expect(result.outputLines).toEqual(['a3-test2-done', 'a4-test1-done', 'a4-test2-done']);
 });
 
 test('should respect shard=3/4', async ({ runInlineTest }) => {
@@ -135,10 +110,7 @@ test('should respect shard=3/4', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a3-test1-done',
-    'a3-test2-done',
-  ]);
+  expect(result.outputLines).toEqual(['a3-test1-done', 'a3-test2-done']);
 });
 
 test('should exit with shard=/3', async ({ runInlineTest }) => {
@@ -157,22 +129,19 @@ test('should not produce skipped tests for zero-sized shards', async ({ runInlin
 });
 
 test('should respect shard=1/2 in config', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    ...tests,
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      ...tests,
+      'playwright.config.js': `
       module.exports = { shard: { current: 1, total: 2 } };
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a1-test1-done',
-    'a1-test2-done',
-    'a1-test3-done',
-    'a1-test4-done',
-    'a2-test1-done',
-  ]);
+  expect(result.outputLines).toEqual(['a1-test1-done', 'a1-test2-done', 'a1-test3-done', 'a1-test4-done', 'a2-test1-done']);
 });
 
 test('should work with workers=1 and --fully-parallel', async ({ runInlineTest }) => {
@@ -228,10 +197,7 @@ test('should skip dependency when project is sharded out', async ({ runInlineTes
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'setup in setup2',
-    'test in tests2',
-  ]);
+  expect(result.outputLines).toEqual(['setup in setup2', 'test in tests2']);
 });
 
 test('should not shard mode:default suites', async ({ runInlineTest }) => {
@@ -293,11 +259,14 @@ test('should not shard mode:default suites', async ({ runInlineTest }) => {
   }
 });
 
-test('should shard tests with beforeAll based on shards total instead of workers', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33077' },
-}, async ({ runInlineTest }) => {
-  const tests = {
-    'a.spec.ts': `
+test(
+  'should shard tests with beforeAll based on shards total instead of workers',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33077' },
+  },
+  async ({ runInlineTest }) => {
+    const tests = {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
 
       test.describe.configure({ mode: 'parallel' });
@@ -311,50 +280,39 @@ test('should shard tests with beforeAll based on shards total instead of workers
         });
       }
     `,
-  };
+    };
 
-  {
-    const result = await runInlineTest(tests, { shard: '1/4', workers: 1 });
-    expect(result.exitCode).toBe(0);
-    expect(result.passed).toBe(2);
-    expect(result.outputLines).toEqual(['beforeAll', 'test1', 'test2']);
+    {
+      const result = await runInlineTest(tests, { shard: '1/4', workers: 1 });
+      expect(result.exitCode).toBe(0);
+      expect(result.passed).toBe(2);
+      expect(result.outputLines).toEqual(['beforeAll', 'test1', 'test2']);
+    }
+    {
+      const result = await runInlineTest(tests, { shard: '2/4', workers: 1 });
+      expect(result.exitCode).toBe(0);
+      expect(result.passed).toBe(2);
+      expect(result.outputLines).toEqual(['beforeAll', 'test3', 'test4']);
+    }
+    {
+      const result = await runInlineTest(tests, { shard: '7/8', workers: 6 });
+      expect(result.exitCode).toBe(0);
+      expect(result.passed).toBe(1);
+      expect(result.outputLines).toEqual(['beforeAll', 'test7']);
+    }
   }
-  {
-    const result = await runInlineTest(tests, { shard: '2/4', workers: 1 });
-    expect(result.exitCode).toBe(0);
-    expect(result.passed).toBe(2);
-    expect(result.outputLines).toEqual(['beforeAll', 'test3', 'test4']);
-  }
-  {
-    const result = await runInlineTest(tests, { shard: '7/8', workers: 6 });
-    expect(result.exitCode).toBe(0);
-    expect(result.passed).toBe(1);
-    expect(result.outputLines).toEqual(['beforeAll', 'test7']);
-  }
-});
+);
 
 test('should respect custom shard weights', async ({ runInlineTest }) => {
   await test.step('shard 1', async () => {
-    const result = await runInlineTest(tests, { 'shard': '1/2', 'workers': 1 }, { PWTEST_SHARD_WEIGHTS: '40:60' });
+    const result = await runInlineTest(tests, { shard: '1/2', workers: 1 }, { PWTEST_SHARD_WEIGHTS: '40:60' });
     expect.soft(result.exitCode).toBe(0);
-    expect.soft(result.outputLines).toEqual([
-      'a1-test1-done',
-      'a1-test2-done',
-      'a1-test3-done',
-      'a1-test4-done',
-    ]);
+    expect.soft(result.outputLines).toEqual(['a1-test1-done', 'a1-test2-done', 'a1-test3-done', 'a1-test4-done']);
   });
   await test.step('shard 2', async () => {
-    const result = await runInlineTest(tests, { 'shard': '2/2', 'workers': 1 }, { PWTEST_SHARD_WEIGHTS: '40:60' });
+    const result = await runInlineTest(tests, { shard: '2/2', workers: 1 }, { PWTEST_SHARD_WEIGHTS: '40:60' });
     expect.soft(result.exitCode).toBe(0);
-    expect.soft(result.outputLines).toEqual([
-      'a2-test1-done',
-      'a2-test2-done',
-      'a3-test1-done',
-      'a3-test2-done',
-      'a4-test1-done',
-      'a4-test2-done',
-    ]);
+    expect.soft(result.outputLines).toEqual(['a2-test1-done', 'a2-test2-done', 'a3-test1-done', 'a3-test2-done', 'a4-test1-done', 'a4-test2-done']);
   });
 });
 

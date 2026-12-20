@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import * as React from 'react';
 import type * as trace from '@isomorphic/trace/trace';
@@ -25,9 +25,9 @@ export type VideoThumbnail = {
 };
 
 export type VideoSource = {
-  // Blob url of the whole video, so that the player can seek without range requests.
+  /** Blob url of the whole video, so that the player can seek without range requests. */
   readonly url: string | undefined;
-  // Keyframes for the film strip, the player renders the video itself.
+  /** Keyframes for the film strip, the player renders the video itself. */
   readonly thumbnails: VideoThumbnail[];
 };
 
@@ -43,18 +43,20 @@ const cache = new Map<string, CacheEntry>();
 const maxThumbnails = 120;
 const thumbnailsPerSecond = 2;
 
-export function useVideoSources(videos: { video: trace.VideoTraceEvent, url: string }[]): VideoSource[] {
+export function useVideoSources(videos: { video: trace.VideoTraceEvent; url: string }[]): VideoSource[] {
   const [, setVersion] = React.useState(0);
   const entries = videos.map(({ video, url }) => ensureEntry(video, url));
   const urls = videos.map(({ url }) => url).join('\n');
   React.useEffect(() => {
     const listener = () => setVersion(version => version + 1);
     const subscribed = urls ? urls.split('\n').map(url => cache.get(url)!) : [];
-    for (const entry of subscribed)
+    for (const entry of subscribed) {
       entry.listeners.add(listener);
+    }
     return () => {
-      for (const entry of subscribed)
+      for (const entry of subscribed) {
         entry.listeners.delete(listener);
+      }
     };
   }, [urls]);
   return entries;
@@ -78,8 +80,9 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
   entry.url = objectUrl;
-  for (const listener of entry.listeners)
+  for (const listener of entry.listeners) {
     listener();
+  }
   const element = document.createElement('video');
   element.muted = true;
   element.preload = 'auto';
@@ -94,8 +97,9 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
       element.currentTime = Number.MAX_SAFE_INTEGER;
       await new Promise<void>(resolve => element.addEventListener('seeked', () => resolve(), { once: true }));
       duration = element.duration;
-      if (!isFinite(duration) || duration <= 0)
+      if (!isFinite(duration) || duration <= 0) {
         return;
+      }
     }
     const width = element.videoWidth || video.width;
     const height = element.videoHeight || video.height;
@@ -103,8 +107,9 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
-    if (!context)
+    if (!context) {
       return;
+    }
     const count = Math.max(1, Math.min(maxThumbnails, Math.ceil(duration * thumbnailsPerSecond)));
     const step = duration / count;
     for (let i = 0; i <= count; ++i) {
@@ -112,27 +117,30 @@ async function generateThumbnails(entry: CacheEntry, video: trace.VideoTraceEven
       await seek(element, time);
       context.drawImage(element, 0, 0, width, height);
       const frame = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
-      if (!frame)
+      if (!frame) {
         continue;
+      }
       entry.thumbnails.push({
         timestamp: video.timestamp + time * 1000,
         url: URL.createObjectURL(frame),
         width,
         height,
       });
-      for (const listener of entry.listeners)
+      for (const listener of entry.listeners) {
         listener();
+      }
     }
   } finally {
-    // The blob url outlives thumbnail generation, the player seeks in it.
+    /** The blob url outlives thumbnail generation, the player seeks in it. */
     element.removeAttribute('src');
     element.load();
   }
 }
 
 async function seek(element: HTMLVideoElement, time: number): Promise<void> {
-  if (Math.abs(element.currentTime - time) < 0.001 && element.readyState >= 2)
+  if (Math.abs(element.currentTime - time) < 0.001 && element.readyState >= 2) {
     return;
+  }
   await new Promise<void>(resolve => {
     element.addEventListener('seeked', () => resolve(), { once: true });
     element.currentTime = time;

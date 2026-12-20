@@ -25,9 +25,11 @@ export class Screencast implements api.Screencast {
   private _page: Page;
   private _started = false;
   private _savePath: string | undefined;
-  private _onFrame: ((frame: { data: Buffer, timestamp: number, viewportWidth: number, viewportHeight: number }) => Promise<any>) | null = null;
+  private _onFrame: ((frame: { data: Buffer; timestamp: number; viewportWidth: number; viewportHeight: number }) => Promise<any>) | null = null;
   private _artifact: Artifact | undefined;
-  private _onInputAction: ((action: { timestamp: number, point?: { x: number, y: number }, box?: { x: number, y: number, width: number, height: number } }) => void) | undefined;
+  private _onInputAction:
+    | ((action: { timestamp: number; point?: { x: number; y: number }; box?: { x: number; y: number; width: number; height: number } }) => void)
+    | undefined;
 
   constructor(page: Page) {
     this._page = page;
@@ -41,22 +43,35 @@ export class Screencast implements api.Screencast {
     this._page._channel.on('screencastInputAction', action => this._onInputAction?.(action));
   }
 
-  async start(options: { onFrame?: (frame: { data: Buffer, timestamp: number, viewportWidth: number, viewportHeight: number }) => Promise<any>|any, path?: string, size?: { width: number, height: number }, quality?: number, fps?: number } = {}): Promise<DisposableStub> {
-    if (this._started)
+  async start(
+    options: {
+      onFrame?: (frame: { data: Buffer; timestamp: number; viewportWidth: number; viewportHeight: number }) => Promise<any> | any;
+      path?: string;
+      size?: { width: number; height: number };
+      quality?: number;
+      fps?: number;
+    } = {}
+  ): Promise<DisposableStub> {
+    if (this._started) {
       throw new Error('Screencast is already started');
+    }
     this._started = true;
-    if (options.onFrame)
+    if (options.onFrame) {
       this._onFrame = options.onFrame;
-    // Flashwright: not part of the API; the test runner's --video follows the page's actions.
+    }
+    /** Flashwright: not part of the API; the test runner's --video follows the page's actions. */
     this._onInputAction = (options as any)._onInputAction;
-    const result = await this._page._channel.screencastStart({
-      size: options.size,
-      quality: options.quality,
-      fps: options.fps,
-      sendFrames: !!options.onFrame,
-      record: !!options.path,
-      followActions: this._onInputAction ? true : undefined,
-    }, kNoTimeout);
+    const result = await this._page._channel.screencastStart(
+      {
+        size: options.size,
+        quality: options.quality,
+        fps: options.fps,
+        sendFrames: !!options.onFrame,
+        record: !!options.path,
+        followActions: this._onInputAction ? true : undefined,
+      },
+      kNoTimeout
+    );
     if (result.artifact) {
       this._artifact = Artifact.from(result.artifact);
       this._savePath = options.path;
@@ -70,15 +85,25 @@ export class Screencast implements api.Screencast {
       this._onFrame = null;
       this._onInputAction = undefined;
       await this._page._channel.screencastStop({}, kNoTimeout);
-      if (this._savePath)
+      if (this._savePath) {
         await this._artifact?.saveAs(this._savePath);
+      }
       this._artifact = undefined;
       this._savePath = undefined;
     });
   }
 
-  async showActions(options?: { duration?: number, position?: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right', fontSize?: number, cursor?: 'none' | 'pointer', style?: { point?: string, highlight?: string, title?: string } }): Promise<DisposableStub> {
-    await this._page._channel.screencastShowActions({ duration: options?.duration, position: options?.position, fontSize: options?.fontSize, cursor: options?.cursor, style: options?.style }, kNoTimeout);
+  async showActions(options?: {
+    duration?: number;
+    position?: 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right';
+    fontSize?: number;
+    cursor?: 'none' | 'pointer';
+    style?: { point?: string; highlight?: string; title?: string };
+  }): Promise<DisposableStub> {
+    await this._page._channel.screencastShowActions(
+      { duration: options?.duration, position: options?.position, fontSize: options?.fontSize, cursor: options?.cursor, style: options?.style },
+      kNoTimeout
+    );
     return new DisposableStub(() => this._page._channel.screencastHideActions({}, kNoTimeout));
   }
 
@@ -91,7 +116,7 @@ export class Screencast implements api.Screencast {
     return new DisposableStub(() => this._page._channel.screencastRemoveOverlay({ id }, kNoTimeout));
   }
 
-  async showChapter(title: string, options?: { description?: string, duration?: number }): Promise<void> {
+  async showChapter(title: string, options?: { description?: string; duration?: number }): Promise<void> {
     await this._page._channel.screencastChapter({ title, ...options }, kNoTimeout);
   }
 

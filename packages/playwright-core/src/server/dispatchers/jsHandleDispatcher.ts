@@ -27,7 +27,10 @@ import type { Progress } from '../progress';
 
 export type JSHandleDispatcherParentScope = PageDispatcher | FrameDispatcher | WorkerDispatcher | ElectronApplicationDispatcher;
 
-export class JSHandleDispatcher<ParentScope extends JSHandleDispatcherParentScope = JSHandleDispatcherParentScope> extends Dispatcher<js.JSHandle, channels.JSHandleChannel, ParentScope> implements channels.JSHandleChannel {
+export class JSHandleDispatcher<ParentScope extends JSHandleDispatcherParentScope = JSHandleDispatcherParentScope>
+  extends Dispatcher<js.JSHandle, channels.JSHandleChannel, ParentScope>
+  implements channels.JSHandleChannel
+{
   _type_JSHandle = true;
 
   static fromJSHandle(scope: JSHandleDispatcherParentScope, handle: js.JSHandle): JSHandleDispatcher {
@@ -35,54 +38,70 @@ export class JSHandleDispatcher<ParentScope extends JSHandleDispatcherParentScop
   }
 
   protected constructor(scope: ParentScope, jsHandle: js.JSHandle) {
-    // Do not call this directly, use createHandle() instead.
+    /** Do not call this directly, use createHandle() instead. */
     super(scope, jsHandle, jsHandle.asElement() ? 'ElementHandle' : 'JSHandle', {
       preview: jsHandle.toString(),
     });
     jsHandle._setPreviewCallback(preview => this._dispatchEvent('previewUpdated', { preview }));
   }
 
-  async evaluateExpression(params: channels.JSHandleEvaluateExpressionParams, progress: Progress): Promise<channels.JSHandleEvaluateExpressionResult> {
+  async evaluateExpression(
+    params: channels.JSHandleEvaluateExpressionParams,
+    progress: Progress
+  ): Promise<channels.JSHandleEvaluateExpressionResult> {
     const jsHandle = await this._object.evaluateExpression(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg));
     return { value: serializeResult(jsHandle) };
   }
 
-  async evaluateExpressionHandle(params: channels.JSHandleEvaluateExpressionHandleParams, progress: Progress): Promise<channels.JSHandleEvaluateExpressionHandleResult> {
-    const jsHandle = await this._object.evaluateExpressionHandle(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg));
-    // If "jsHandle" is an ElementHandle, it belongs to the same frame as "this".
+  async evaluateExpressionHandle(
+    params: channels.JSHandleEvaluateExpressionHandleParams,
+    progress: Progress
+  ): Promise<channels.JSHandleEvaluateExpressionHandleResult> {
+    const jsHandle = await this._object.evaluateExpressionHandle(
+      progress,
+      params.expression,
+      { isFunction: params.isFunction },
+      parseArgument(params.arg)
+    );
+    /** If "jsHandle" is an ElementHandle, it belongs to the same frame as "this". */
     return { handle: ElementHandleDispatcher.fromJSOrElementHandle(this.parentScope() as FrameDispatcher, jsHandle) };
   }
 
   async getProperty(params: channels.JSHandleGetPropertyParams, progress: Progress): Promise<channels.JSHandleGetPropertyResult> {
     const jsHandle = await this._object.getProperty(progress, params.name);
-    // If "jsHandle" is an ElementHandle, it belongs to the same frame as "this".
+    /** If "jsHandle" is an ElementHandle, it belongs to the same frame as "this". */
     return { handle: ElementHandleDispatcher.fromJSOrElementHandle(this.parentScope() as FrameDispatcher, jsHandle) };
   }
 
-  async getPropertyList(params: channels.JSHandleGetPropertyListParams, progress: Progress): Promise<channels.JSHandleGetPropertyListResult> {
+  async getPropertyList(_params: channels.JSHandleGetPropertyListParams, progress: Progress): Promise<channels.JSHandleGetPropertyListResult> {
     const map = await this._object.getProperties(progress);
     const properties = [];
     for (const [name, value] of map) {
-      // If "jsHandle" is an ElementHandle, it belongs to the same frame as "this".
+      /** If "jsHandle" is an ElementHandle, it belongs to the same frame as "this". */
       properties.push({ name, value: ElementHandleDispatcher.fromJSOrElementHandle(this.parentScope() as FrameDispatcher, value) });
     }
     return { properties };
   }
 
-  async jsonValue(params: channels.JSHandleJsonValueParams, progress: Progress): Promise<channels.JSHandleJsonValueResult> {
+  async jsonValue(_params: channels.JSHandleJsonValueParams, progress: Progress): Promise<channels.JSHandleJsonValueResult> {
     return { value: serializeResult(await this._object.jsonValue(progress)) };
   }
 
-  async dispose(_: any, progress: Progress) {
+  async dispose(_: any, _progress: Progress) {
     this._object.dispose();
     this._dispose();
   }
 }
 
-// Generic channel parser converts guids to JSHandleDispatchers,
-// and this function takes care of converting them into underlying JSHandles.
+/**
+ * Generic channel parser converts guids to JSHandleDispatchers,
+ * and this function takes care of converting them into underlying JSHandles.
+ */
 export function parseArgument(arg: channels.SerializedArgument): any {
-  return parseSerializedValue(arg.value, arg.handles.map(a => (a as JSHandleDispatcher)._object));
+  return parseSerializedValue(
+    arg.value,
+    arg.handles.map(a => (a as JSHandleDispatcher)._object)
+  );
 }
 
 export function parseValue(v: channels.SerializedValue): any {

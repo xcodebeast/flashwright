@@ -1,9 +1,11 @@
-// Single source of truth for the mapping between idiomatic npm imports and
-// the keys exported from `playwright-core/lib/utilsBundle`.
-//
-// Each entry: package specifier → { default?, named?: {srcName: bundleKey}, namespace? }
-// `lockfile` and `extract` have no clean npm equivalent (they wrap in-tree
-// third_party files) and intentionally remain as direct utilsBundle imports.
+/**
+ * Single source of truth for the mapping between idiomatic npm imports and
+ * the keys exported from `playwright-core/lib/utilsBundle`.
+ *
+ * Each entry: package specifier → { default?, named?: {srcName: bundleKey}, namespace? }
+ * `lockfile` and `extract` have no clean npm equivalent (they wrap in-tree
+ * third_party files) and intentionally remain as direct utilsBundle imports.
+ */
 
 /** @type {Record<string, { default?: string, named?: Record<string,string>, namespace?: string }>} */
 const MAPPING = {
@@ -45,10 +47,12 @@ const MAPPING = {
       ListToolsRequestSchema: 'ListToolsRequestSchema',
     },
   },
-  // Transitive deps of in-tree third_party extractZip.ts / lockfile.ts.
-  // Callers use `@utils/third_party/*` which routes through coreBundle.utils;
-  // their transitive imports of these npm packages need to stay external and
-  // come from utilsBundle just like any other vendored package.
+  /**
+   * Transitive deps of in-tree third_party extractZip.ts / lockfile.ts.
+   * Callers use `@utils/third_party/*` which routes through coreBundle.utils;
+   * their transitive imports of these npm packages need to stay external and
+   * come from utilsBundle just like any other vendored package.
+   */
   'graceful-fs': { default: 'gracefulFs', namespace: 'gracefulFs' },
   'retry': { default: 'retry' },
   'signal-exit': { named: { onExit: 'onExit' } },

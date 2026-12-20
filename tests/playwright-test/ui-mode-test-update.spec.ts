@@ -52,7 +52,7 @@ test('should pick new / deleted files', async ({ runUITest, writeFiles, deleteFi
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
       test('fails', () => {});
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -98,7 +98,7 @@ test('should pick new / deleted tests', async ({ runUITest, writeFiles, deleteFi
       test('passes', () => {});
       test('new', () => {});
       test('fails', () => {});
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -117,7 +117,7 @@ test('should pick new / deleted tests', async ({ runUITest, writeFiles, deleteFi
     'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('new', () => {});
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -129,7 +129,11 @@ test('should pick new / deleted tests', async ({ runUITest, writeFiles, deleteFi
   `);
 });
 
-test('should not loose run information after execution if test wrote into testDir', async ({ runUITest, writeFiles, deleteFile }) => {
+test('should not loose run information after execution if test wrote into testDir', async ({
+  runUITest,
+  writeFiles: _writeFiles,
+  deleteFile: _deleteFile,
+}) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30300' });
   const { page } = await runUITest({
     'a.test.ts': `
@@ -150,16 +154,10 @@ test('should not loose run information after execution if test wrote into testDi
   await page.waitForTimeout(5_000);
   await expect(page.getByText('Did not run')).toBeHidden();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /After Hooks[\d.]+m?s/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /After Hooks[\d.]+m?s/]);
 });
 
-test('should pick new / deleted nested tests', async ({ runUITest, writeFiles, deleteFile }) => {
+test('should pick new / deleted nested tests', async ({ runUITest, writeFiles, deleteFile: _deleteFile }) => {
   const { page } = await runUITest(basicTestTree);
   await expect.poll(dumpTestTree(page)).toContain(`
     ▼ ◯ a.test.ts
@@ -187,7 +185,7 @@ test('should pick new / deleted nested tests', async ({ runUITest, writeFiles, d
         test('inner new', () => {});
         test('inner fails', () => {});
       });
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toContain(`
@@ -213,23 +211,25 @@ test('should update test locations', async ({ runUITest, writeFiles }) => {
   `);
 
   const messages: any[] = [];
-  await page.exposeBinding('__logForTest', (source, arg) => messages.push(arg));
+  await page.exposeBinding('__logForTest', (_source, arg) => messages.push(arg));
 
   const passesItemLocator = page.getByRole('treeitem', { name: 'passes' });
   await passesItemLocator.hover();
   await passesItemLocator.getByTitle('Show source').click();
   await page.getByTitle('Open in VS Code').click();
 
-  expect(messages).toEqual([{
-    method: 'open',
-    params: {
-      location: {
-        file: expect.stringContaining('a.test.ts'),
-        line: 3,
-        column: 11,
-      }
+  expect(messages).toEqual([
+    {
+      method: 'open',
+      params: {
+        location: {
+          file: expect.stringContaining('a.test.ts'),
+          line: 3,
+          column: 11,
+        },
+      },
     },
-  }]);
+  ]);
 
   await writeFiles({
     'a.test.ts': `
@@ -237,7 +237,7 @@ test('should update test locations', async ({ runUITest, writeFiles }) => {
       test('new-test', () => {});
 
       test('passes', () => {});
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toContain(`
@@ -251,19 +251,19 @@ test('should update test locations', async ({ runUITest, writeFiles }) => {
   await passesItemLocator.getByTitle('Show source').click();
   await page.getByTitle('Open in VS Code').click();
 
-  expect(messages).toEqual([{
-    method: 'open',
-    params: {
-      location: {
-        file: expect.stringContaining('a.test.ts'),
-        line: 5,
-        column: 11,
-      }
+  expect(messages).toEqual([
+    {
+      method: 'open',
+      params: {
+        location: {
+          file: expect.stringContaining('a.test.ts'),
+          line: 5,
+          column: 11,
+        },
+      },
     },
-  }]);
+  ]);
 
-  await expect(
-      page.getByTestId('source-code').locator('.source-tab-file-name')
-  ).toHaveText('a.test.ts');
+  await expect(page.getByTestId('source-code').locator('.source-tab-file-name')).toHaveText('a.test.ts');
   await expect(page.locator('.CodeMirror-code')).toContainText(`3      test('new-test', () => {});`);
 });

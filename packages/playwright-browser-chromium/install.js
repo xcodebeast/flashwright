@@ -20,7 +20,7 @@ try {
   if (!require('playwright-core/lib/coreBundle').utils.isLikelyNpxGlobal())
     install = require('playwright-core/lib/coreBundle').registry.installBrowsersForNpmInstall;
 } catch (e) {
-  // Dev build, don't install browsers by default.
+  /** Dev build, don't install browsers by default. */
 }
 
 if (install)

@@ -34,7 +34,7 @@ test('should validate dependencies correctly if skipped during install', async (
     env: {
       PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: '1',
       DEBUG: 'pw:install',
-    }
+    },
   });
   expect(result).toContain(`Skipping host requirements validation logic because`);
 
@@ -47,7 +47,7 @@ test('should validate dependencies correctly if skipped during install', async (
     const result = await exec('node test.js', {
       env: {
         PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: '1',
-      }
+      },
     });
     expect(result).toContain(`Skipping host requirements validation logic because`);
   });
@@ -80,7 +80,7 @@ test('should not validate dependencies on launch if validated during install', a
   const result = await exec('npx playwright install chromium', {
     env: {
       DEBUG: 'pw:install',
-    }
+    },
   });
   expect(result).toContain(`validating host requirements for "chromium"`);
   expect(result).not.toContain(`validating host requirements for "firefox"`);

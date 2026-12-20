@@ -20,8 +20,9 @@ import { attachFrame } from '../config/utils';
 import fs from 'fs';
 
 function adjustServerHeaders(headers: Object, browserName: string) {
-  if (browserName === 'firefox')
+  if (browserName === 'firefox') {
     delete headers['priority'];
+  }
   return headers;
 }
 
@@ -62,7 +63,7 @@ it('should work for a redirect', async ({ page, server }) => {
   expect(requests[1].url()).toBe(server.PREFIX + '/empty.html');
 });
 
-// https://github.com/microsoft/playwright/issues/3993
+/** https://github.com/microsoft/playwright/issues/3993 */
 it('should not work for a redirect and interception', async ({ page, server }) => {
   server.setRedirect('/foo.html', '/empty.html');
   const requests = [];
@@ -80,12 +81,13 @@ it('should not work for a redirect and interception', async ({ page, server }) =
 
 it('should return headers', async ({ page, server, browserName }) => {
   const response = await page.goto(server.EMPTY_PAGE);
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(response.request().headers()['user-agent']).toContain('Chrome');
-  else if (browserName === 'firefox')
+  } else if (browserName === 'firefox') {
     expect(response.request().headers()['user-agent']).toContain('Firefox');
-  else if (browserName === 'webkit')
+  } else if (browserName === 'webkit') {
     expect(response.request().headers()['user-agent']).toContain('WebKit');
+  }
 });
 
 it('should get the same headers as the server', async ({ page, server, browserName, platform, isElectron, browserMajorVersion, channel }) => {
@@ -101,19 +103,27 @@ it('should get the same headers as the server', async ({ page, server, browserNa
   expect(headers).toEqual(adjustServerHeaders(serverRequest.headers, browserName));
 });
 
-it('should not return allHeaders() until they are available', async ({ page, server, browserName, platform, isElectron, browserMajorVersion, channel }) => {
+it('should not return allHeaders() until they are available', async ({
+  page,
+  server,
+  browserName,
+  platform,
+  isElectron,
+  browserMajorVersion,
+  channel,
+}) => {
   it.skip(isElectron && browserMajorVersion < 99, 'This needs Chromium >= 99');
   it.fail(browserName === 'webkit' && platform === 'win32' && channel !== 'webkit-wsl', 'Curl does not show accept-encoding and accept-language');
 
   let requestHeadersPromise;
-  page.on('request', request => requestHeadersPromise = request.allHeaders());
+  page.on('request', request => (requestHeadersPromise = request.allHeaders()));
   let responseHeadersPromise;
-  page.on('response', response => responseHeadersPromise = response.allHeaders());
+  page.on('response', response => (responseHeadersPromise = response.allHeaders()));
 
   let serverRequest;
   server.setRoute('/empty.html', async (request, response) => {
     serverRequest = request;
-    response.writeHead(200, { 'foo': 'bar' });
+    response.writeHead(200, { foo: 'bar' });
     await new Promise(f => setTimeout(f, 3000));
     response.end('done');
   });
@@ -160,7 +170,7 @@ it('should not get preflight CORS requests when intercepting', async ({ page, se
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
         'Access-Control-Allow-Headers': '*',
-        'Cache-Control': 'no-cache'
+        'Cache-Control': 'no-cache',
       });
       response.end();
       return;
@@ -168,12 +178,12 @@ it('should not get preflight CORS requests when intercepting', async ({ page, se
     response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
     response.end('done');
   });
-  // First check the browser will send preflight request when interception is OFF.
+  /** First check the browser will send preflight request when interception is OFF. */
   {
     const text = await page.evaluate(async url => {
       const data = await fetch(url, {
         method: 'DELETE',
-        headers: { 'X-PINGOTHER': 'pingpong' }
+        headers: { 'X-PINGOTHER': 'pingpong' },
       });
       return data.text();
     }, server.CROSS_PROCESS_PREFIX + '/something');
@@ -181,7 +191,7 @@ it('should not get preflight CORS requests when intercepting', async ({ page, se
     expect(requests).toEqual(['OPTIONS', 'DELETE']);
   }
 
-  // Now check the browser will NOT send preflight request when interception is ON.
+  /** Now check the browser will NOT send preflight request when interception is ON. */
   {
     requests.length = 0;
     const routed = [];
@@ -193,25 +203,26 @@ it('should not get preflight CORS requests when intercepting', async ({ page, se
     const text = await page.evaluate(async url => {
       const data = await fetch(url, {
         method: 'DELETE',
-        headers: { 'X-PINGOTHER': 'pingpong' }
+        headers: { 'X-PINGOTHER': 'pingpong' },
       });
       return data.text();
     }, server.CROSS_PROCESS_PREFIX + '/something');
     expect(text).toBe('done');
-    // Check that there was no preflight (OPTIONS) request.
+    /** Check that there was no preflight (OPTIONS) request. */
     expect(routed).toEqual(['DELETE']);
-    if (browserName === 'firefox' && !isBidi)
+    if (browserName === 'firefox' && !isBidi) {
       expect(requests).toEqual(['OPTIONS', 'DELETE']);
-    else
+    } else {
       expect(requests).toEqual(['DELETE']);
+    }
   }
 });
 
 it('should return postData', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   let request = null;
-  page.on('request', r => request = r);
+  page.on('request', r => (request = r));
   await page.evaluate(() => fetch('./post', { method: 'POST', body: JSON.stringify({ foo: 'bar' }) }));
   expect(request).toBeTruthy();
   expect(request.postData()).toBe('{"foo":"bar"}');
@@ -219,33 +230,35 @@ it('should return postData', async ({ page, server }) => {
 
 it('should work with binary post data', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   let request = null;
-  page.on('request', r => request = r);
+  page.on('request', r => (request = r));
   await page.evaluate(async () => {
     await fetch('./post', { method: 'POST', body: new Uint8Array(Array.from(Array(256).keys())) });
   });
   expect(request).toBeTruthy();
   const buffer = request.postDataBuffer();
   expect(buffer.length).toBe(256);
-  for (let i = 0; i < 256; ++i)
+  for (let i = 0; i < 256; ++i) {
     expect(buffer[i]).toBe(i);
+  }
 });
 
 it('should work with binary post data and interception', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   let request = null;
   await page.route('/post', route => route.continue());
-  page.on('request', r => request = r);
+  page.on('request', r => (request = r));
   await page.evaluate(async () => {
     await fetch('./post', { method: 'POST', body: new Uint8Array(Array.from(Array(256).keys())) });
   });
   expect(request).toBeTruthy();
   const buffer = request.postDataBuffer();
   expect(buffer.length).toBe(256);
-  for (let i = 0; i < 256; ++i)
+  for (let i = 0; i < 256; ++i) {
     expect(buffer[i]).toBe(i);
+  }
 });
 
 it('should override post data content type', async ({ page, server }) => {
@@ -260,7 +273,7 @@ it('should override post data content type', async ({ page, server }) => {
     headers['content-type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
     void route.continue({
       headers,
-      postData: request.postData()
+      postData: request.postData(),
     });
   });
   await page.evaluate(async () => {
@@ -277,37 +290,41 @@ it('should get |undefined| with postData() when there is no post data', async ({
 
 it('should parse the json post data', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   let request = null;
-  page.on('request', r => request = r);
+  page.on('request', r => (request = r));
   await page.evaluate(() => fetch('./post', { method: 'POST', body: JSON.stringify({ foo: 'bar' }) }));
   expect(request).toBeTruthy();
-  expect(request.postDataJSON()).toEqual({ 'foo': 'bar' });
+  expect(request.postDataJSON()).toEqual({ foo: 'bar' });
 });
 
 it('should parse the data if content-type is application/x-www-form-urlencoded', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   let request = null;
-  page.on('request', r => request = r);
-  await page.setContent(`<form method='POST' action='/post'><input type='text' name='foo' value='bar'><input type='number' name='baz' value='123'><input type='submit'></form>`);
+  page.on('request', r => (request = r));
+  await page.setContent(
+    `<form method='POST' action='/post'><input type='text' name='foo' value='bar'><input type='number' name='baz' value='123'><input type='submit'></form>`
+  );
   await page.click('input[type=submit]');
   expect(request).toBeTruthy();
-  expect(request.postDataJSON()).toEqual({ 'foo': 'bar', 'baz': '123' });
+  expect(request.postDataJSON()).toEqual({ foo: 'bar', baz: '123' });
 });
 
 it('should parse the data if content-type is application/x-www-form-urlencoded; charset=UTF-8', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29872' });
   await page.goto(server.EMPTY_PAGE);
   const requestPromise = page.waitForRequest('**/post');
-  await page.evaluate(() => fetch('./post', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-    },
-    body: 'foo=bar&baz=123'
-  }));
-  expect((await requestPromise).postDataJSON()).toEqual({ 'foo': 'bar', 'baz': '123' });
+  await page.evaluate(() =>
+    fetch('./post', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      },
+      body: 'foo=bar&baz=123',
+    })
+  );
+  expect((await requestPromise).postDataJSON()).toEqual({ foo: 'bar', baz: '123' });
 });
 
 it('should get |undefined| with postDataJSON() when there is no post data', async ({ page, server }) => {
@@ -320,7 +337,7 @@ it('should return multipart/form-data', async ({ page, server, browserName, brow
   it.skip(browserName === 'chromium' && browserMajorVersion < 126, 'Requires a recent enough protocol');
 
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/post', (req, res) => res.end());
+  server.setRoute('/post', (_req, res) => res.end());
   await page.route('**/*', route => route.continue());
   const requestPromise = page.waitForRequest('**/post');
   await page.evaluate(async () => {
@@ -342,8 +359,8 @@ it('should return multipart/form-data', async ({ page, server, browserName, brow
 
 it('should return event source', async ({ page, server }) => {
   const SSE_MESSAGE = { foo: 'bar' };
-  // 1. Setup server-sent events on server that immediately sends a message to the client.
-  server.setRoute('/sse', (req, res) => {
+  /** 1. Setup server-sent events on server that immediately sends a message to the client. */
+  server.setRoute('/sse', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Connection': 'keep-alive',
@@ -351,17 +368,19 @@ it('should return event source', async ({ page, server }) => {
     });
     res.write(`data: ${JSON.stringify(SSE_MESSAGE)}\n\n`);
   });
-  // 2. Subscribe to page request events.
+  /** 2. Subscribe to page request events. */
   await page.goto(server.EMPTY_PAGE);
   const requests = [];
   page.on('request', request => requests.push(request));
-  // 3. Connect to EventSource in browser and return first message.
-  expect(await page.evaluate(() => {
-    const eventSource = new EventSource('/sse');
-    return new Promise(resolve => {
-      eventSource.onmessage = e => resolve(JSON.parse(e.data));
-    });
-  })).toEqual(SSE_MESSAGE);
+  /** 3. Connect to EventSource in browser and return first message. */
+  expect(
+    await page.evaluate(() => {
+      const eventSource = new EventSource('/sse');
+      return new Promise(resolve => {
+        eventSource.onmessage = e => resolve(JSON.parse(e.data));
+      });
+    })
+  ).toEqual(SSE_MESSAGE);
   expect(requests[0].resourceType()).toBe('eventsource');
 });
 
@@ -387,42 +406,49 @@ it('should return navigation bit when navigating to image', async ({ page, serve
 it('should report raw headers', async ({ page, server, browserName, platform, isElectron, browserMajorVersion, channel }) => {
   it.skip(isElectron && browserMajorVersion < 99, 'This needs Chromium >= 99');
 
-  let expectedHeaders: { name: string, value: string }[];
+  let expectedHeaders: { name: string; value: string }[];
   server.setRoute('/headers', (req, res) => {
     expectedHeaders = [];
-    for (let i = 0; i < req.rawHeaders.length; i += 2)
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
       expectedHeaders.push({ name: req.rawHeaders[i], value: req.rawHeaders[i + 1] });
+    }
     if (browserName === 'webkit' && platform === 'win32' && channel !== 'webkit-wsl') {
       expectedHeaders = expectedHeaders.filter(({ name }) => name.toLowerCase() !== 'accept-encoding');
-      // Convert "value": "en-US, en-US" => "en-US"
+      /** Convert "value": "en-US, en-US" => "en-US" */
       expectedHeaders = expectedHeaders.map(e => {
         const { name, value } = e;
-        if (name.toLowerCase() !== 'accept-language')
+        if (name.toLowerCase() !== 'accept-language') {
           return e;
+        }
         const values = value.split(',').map(v => v.trim());
-        if (values.length === 1)
+        if (values.length === 1) {
           return e;
-        if (values[0] !== values[1])
+        }
+        if (values[0] !== values[1]) {
           return e;
+        }
         return { name, value: values[0] };
       });
     }
-    if (browserName === 'firefox')
+    if (browserName === 'firefox') {
       expectedHeaders = expectedHeaders.filter(({ name }) => name.toLowerCase() !== 'priority');
+    }
 
     res.end();
   });
   await page.goto(server.EMPTY_PAGE);
   const [request] = await Promise.all([
     page.waitForRequest('**/*'),
-    page.evaluate(() => fetch('/headers', {
-      headers: [
-        ['header-a', 'value-a'],
-        ['header-b', 'value-b'],
-        ['header-a', 'value-a-1'],
-        ['header-a', 'value-a-2'],
-      ]
-    }))
+    page.evaluate(() =>
+      fetch('/headers', {
+        headers: [
+          ['header-a', 'value-a'],
+          ['header-b', 'value-b'],
+          ['header-a', 'value-a-1'],
+          ['header-a', 'value-a-2'],
+        ],
+      })
+    ),
   ]);
   const headers = await request.headersArray();
   expect(headers.sort((a, b) => a.name.localeCompare(b.name))).toEqual(expectedHeaders.sort((a, b) => a.name.localeCompare(b.name)));
@@ -460,8 +486,9 @@ it('should report all cookies in one header', async ({ page, server, isElectron,
 
   const expectedHeaders = {};
   server.setRoute('/headers', (req, res) => {
-    for (let i = 0; i < req.rawHeaders.length; i += 2)
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
       expectedHeaders[req.rawHeaders[i]] = req.rawHeaders[i + 1];
+    }
     res.end();
   });
 
@@ -503,7 +530,7 @@ it('page.reload return 304 status code', async ({ page, server, browserName, isB
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29441' });
   it.fixme(browserName === 'firefox' && !isBidi, 'Does not send second request');
   let requestNumber = 0;
-  server.setRoute('/test.html', (req, res) => {
+  server.setRoute('/test.html', (_req, res) => {
     ++requestNumber;
     const headers = {
       'cf-cache-status': 'DYNAMIC',
@@ -511,10 +538,11 @@ it('page.reload return 304 status code', async ({ page, server, browserName, isB
       'Last-Modified': 'Fri, 05 Jan 2024 01:56:20 GMT',
       'Vary': 'Access-Control-Request-Headers',
     };
-    if (requestNumber === 1)
+    if (requestNumber === 1) {
       res.writeHead(200, headers);
-    else
+    } else {
       res.writeHead(304, 'Not Modified', headers);
+    }
     res.write(`<div>Test</div>`);
     res.end();
   });

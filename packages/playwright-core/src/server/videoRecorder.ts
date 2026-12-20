@@ -44,9 +44,9 @@ export class VideoRecorder {
     this._screencast = screencast;
   }
 
-  start(options: { fileName?: string, size?: { width: number, height: number }, fps?: number }) {
+  start(options: { fileName?: string; size?: { width: number; height: number }; fps?: number }) {
     assert(!this._artifact);
-    // Do this first, it likes to throw.
+    /** Do this first, it likes to throw. */
     const ffmpegPath = registry.findExecutable('ffmpeg')!.executablePathOrDie(this._screencast.page.browserContext._browser.sdkLanguage());
     const outputFile = options.fileName ?? path.join(this._screencast.page.browserContext._browser.options.artifactsDir, createGuid() + '.webm');
 
@@ -60,24 +60,28 @@ export class VideoRecorder {
     };
 
     const { size } = this._screencast.addClient(this._client);
-    // For video files only, prioritize encoding into the given size, regardless of the actual pixel data.
+    /** For video files only, prioritize encoding into the given size, regardless of the actual pixel data. */
     const videoSize = options.size ?? size;
     this._videoRecorder = new FfmpegVideoRecorder(ffmpegPath, videoSize, options.fps ?? kDefaultFps, outputFile);
     this._artifact = new Artifact(this._screencast.page.browserContext, outputFile);
     return this._artifact;
   }
 
-  // Flashwright: settles once the encoder has started, or rejects with the error that stopping the
-  // recording reports when it could not start.
+  /**
+   * Flashwright: settles once the encoder has started, or rejects with the error that stopping the
+   * recording reports when it could not start.
+   */
   private async launched() {
     const error = await this._videoRecorder?.launchError();
-    if (error)
+    if (error) {
       throw error;
+    }
   }
 
   async stop() {
-    if (!this._artifact)
+    if (!this._artifact) {
       return;
+    }
 
     const artifact = this._artifact;
     this._artifact = undefined;
@@ -90,7 +94,7 @@ export class VideoRecorder {
     try {
       await videoRecorder._stop();
     } catch (error) {
-      // Flashwright: whoever saves the video learns why there is none, instead of waiting for it.
+      /** Flashwright: whoever saves the video learns why there is none, instead of waiting for it. */
       await artifact.reportFinished(error);
       throw error;
     }
@@ -98,15 +102,19 @@ export class VideoRecorder {
   }
 }
 
-// Note: it is important to start video recorder before sending Screencast.startScreencast,
-// and it is equally important to send Screencast.startScreencast before sending Target.resume.
+/**
+ * Note: it is important to start video recorder before sending Screencast.startScreencast,
+ * and it is equally important to send Screencast.startScreencast before sending Target.resume.
+ */
 export function startAutomaticVideoRecording(page: Page) {
   const recordVideo = page.browserContext._options.recordVideo;
-  if (!recordVideo)
+  if (!recordVideo) {
     return;
+  }
   const recorder = new VideoRecorder(page.screencast);
-  if (page.browserContext._options.recordVideo?.showActions)
+  if (page.browserContext._options.recordVideo?.showActions) {
     page.screencast.showActions(page.browserContext._options.recordVideo?.showActions);
+  }
   const dir = recordVideo.dir ?? page.browserContext._browser.options.artifactsDir;
   const artifact = recorder.start({ size: recordVideo.size, fps: recordVideo.fps, fileName: path.join(dir, page.guid + '.webm') });
   page.video = artifact;
@@ -118,7 +126,7 @@ class FfmpegVideoRecorder {
   private _process: ChildProcess | null = null;
   private _gracefullyClose: (() => Promise<void>) | null = null;
   private _creationTimeMs: number;
-  private _lastFrame: { timestamp: number, buffer: Buffer } | null = null;
+  private _lastFrame: { timestamp: number; buffer: Buffer } | null = null;
   private _lastWriteNodeTime: number = 0;
   private _isStopped = false;
   private _ffmpegPath: string;
@@ -126,8 +134,9 @@ class FfmpegVideoRecorder {
   private _outputFile: string;
 
   constructor(ffmpegPath: string, size: types.Size, fps: number, outputFile: string) {
-    if (!outputFile.endsWith('.webm'))
+    if (!outputFile.endsWith('.webm')) {
       throw new Error('File must have .webm extension');
+    }
     this._outputFile = outputFile;
     this._ffmpegPath = ffmpegPath;
     this._size = size;
@@ -138,59 +147,63 @@ class FfmpegVideoRecorder {
 
   private async _launch() {
     await mkdirIfNeeded(this._outputFile);
-    // How to tune the codec:
-    // 1. Read vp9 documentation to figure out the options.
-    //   https://developers.google.com/media/vp9/live-encoding
-    //   https://www.webmproject.org/docs/encoder-parameters/
-    // 2. Use the following command to map the options to ffmpeg arguments.
-    //   $ ./third_party/ffmpeg/ffmpeg-mac -h encoder=libvpx-vp9
-    // 3. A bit more about passing vp9 options to ffmpeg.
-    //   https://trac.ffmpeg.org/wiki/Encode/VP9
-    //
-    // How to stress-test video recording (runs 10 recorders in parallel to book all cpus available):
-    //   $ node ./utils/video_stress.js
-    //
-    // We use the following vp9 options:
-    //   "-qmin 0 -qmax 50" - quality variation from 0 to 50.
-    //   "-crf 8" - constrained quality mode (together with -b:v), 0-63, lower means better quality.
-    //   "-deadline realtime -cpu-used 8" - do not use too much cpu to keep up with incoming frames.
-    //     Realtime mode accepts -cpu-used 5-9, higher is faster.
-    //   "-lag-in-frames 0" - do not buffer frames for lookahead, encode as they arrive.
-    //   "-b:v 1M" - video bitrate for the default 800x450 video at 25fps.
-    //     Larger or faster videos get the bitrate scaled with the pixel rate: at 1920x1080 and 60fps
-    //     the 1M budget visibly blurs scrolling text, while the scaled ~14M is visually lossless.
-    //   Note that we can switch to "-qmin 20 -qmax 50 -crf 30" for smaller video size but worse quality.
-    //
-    // We use "pad" and "crop" video filters (-vf option) to resize incoming frames
-    // that might be of the different size to the desired video size.
-    //   https://ffmpeg.org/ffmpeg-filters.html#pad-1
-    //   https://ffmpeg.org/ffmpeg-filters.html#crop
-    //
-    // We wrap each incoming MJPEG frame into a minimal Matroska stream (see ./ebml.ts) with an
-    // explicit timestamp, and let ffmpeg read frame timing from that stream.
-    //   "-f matroska -i pipe:0" forces input to be read from standard input as Matroska.
-    //   "-fpsprobesize 0 -probesize 32 -analyzeduration 0" reduces initial buffering
-    //     while analyzing input fps and other stats.
-    //   Note: "-avioflags direct" must NOT be used here - it breaks Matroska header parsing
-    //     by disabling the input buffering the demuxer needs.
-    //
-    // "-y" means overwrite output.
-    // "-an" means no audio.
-    // "-r 25" forces a constant output frame rate; ffmpeg duplicates frames as needed based on
-    //   the input timestamps, so we don't have to repeat frames ourselves.
-    // "-threads 1" means using one thread. This drastically reduces stalling when
-    //   cpu is overbooked. A single thread can't keep up with larger or faster videos
-    //   (1920x1080 at 60fps encodes below realtime), so we add a thread per 4x the default pixel rate.
-    //   vp9 only parallelizes across tile columns and rows, hence "-tile-columns" and "-row-mt 1".
+    /**
+     * How to tune the codec:
+     * 1. Read vp9 documentation to figure out the options.
+     *   https://developers.google.com/media/vp9/live-encoding
+     *   https://www.webmproject.org/docs/encoder-parameters/
+     * 2. Use the following command to map the options to ffmpeg arguments.
+     *   $ ./third_party/ffmpeg/ffmpeg-mac -h encoder=libvpx-vp9
+     * 3. A bit more about passing vp9 options to ffmpeg.
+     *   https://trac.ffmpeg.org/wiki/Encode/VP9
+     *
+     * How to stress-test video recording (runs 10 recorders in parallel to book all cpus available):
+     *   $ node ./utils/video_stress.js
+     *
+     * We use the following vp9 options:
+     *   "-qmin 0 -qmax 50" - quality variation from 0 to 50.
+     *   "-crf 8" - constrained quality mode (together with -b:v), 0-63, lower means better quality.
+     *   "-deadline realtime -cpu-used 8" - do not use too much cpu to keep up with incoming frames.
+     *     Realtime mode accepts -cpu-used 5-9, higher is faster.
+     *   "-lag-in-frames 0" - do not buffer frames for lookahead, encode as they arrive.
+     *   "-b:v 1M" - video bitrate for the default 800x450 video at 25fps.
+     *     Larger or faster videos get the bitrate scaled with the pixel rate: at 1920x1080 and 60fps
+     *     the 1M budget visibly blurs scrolling text, while the scaled ~14M is visually lossless.
+     *   Note that we can switch to "-qmin 20 -qmax 50 -crf 30" for smaller video size but worse quality.
+     *
+     * We use "pad" and "crop" video filters (-vf option) to resize incoming frames
+     * that might be of the different size to the desired video size.
+     *   https://ffmpeg.org/ffmpeg-filters.html#pad-1
+     *   https://ffmpeg.org/ffmpeg-filters.html#crop
+     *
+     * We wrap each incoming MJPEG frame into a minimal Matroska stream (see ./ebml.ts) with an
+     * explicit timestamp, and let ffmpeg read frame timing from that stream.
+     *   "-f matroska -i pipe:0" forces input to be read from standard input as Matroska.
+     *   "-fpsprobesize 0 -probesize 32 -analyzeduration 0" reduces initial buffering
+     *     while analyzing input fps and other stats.
+     *   Note: "-avioflags direct" must NOT be used here - it breaks Matroska header parsing
+     *     by disabling the input buffering the demuxer needs.
+     *
+     * "-y" means overwrite output.
+     * "-an" means no audio.
+     * "-r 25" forces a constant output frame rate; ffmpeg duplicates frames as needed based on
+     *   the input timestamps, so we don't have to repeat frames ourselves.
+     * "-threads 1" means using one thread. This drastically reduces stalling when
+     *   cpu is overbooked. A single thread can't keep up with larger or faster videos
+     *   (1920x1080 at 60fps encodes below realtime), so we add a thread per 4x the default pixel rate.
+     *   vp9 only parallelizes across tile columns and rows, hence "-tile-columns" and "-row-mt 1".
+     */
 
     const w = this._size.width;
     const h = this._size.height;
-    // Bitrate and encoder threads scale with the pixel rate relative to 800x450 at 25fps:
-    //   800x450 at 25fps   -> scale 1,    bitrate 1000k,  1 thread
-    //   800x800 at 25fps   -> scale 1.78, bitrate 1778k,  1 thread
-    //   1920x1080 at 25fps -> scale 5.76, bitrate 5760k,  2 threads
-    //   1920x1080 at 60fps -> scale 13.8, bitrate 13824k, 4 threads
-    const pixelRateScale = Math.max(1, w * h * this._fps / (800 * 450 * kDefaultFps));
+    /**
+     * Bitrate and encoder threads scale with the pixel rate relative to 800x450 at 25fps:
+     *   800x450 at 25fps   -> scale 1,    bitrate 1000k,  1 thread
+     *   800x800 at 25fps   -> scale 1.78, bitrate 1778k,  1 thread
+     *   1920x1080 at 25fps -> scale 5.76, bitrate 5760k,  2 threads
+     *   1920x1080 at 60fps -> scale 13.8, bitrate 13824k, 4 threads
+     */
+    const pixelRateScale = Math.max(1, (w * h * this._fps) / (800 * 450 * kDefaultFps));
     const bitrate = Math.round(pixelRateScale * 1000);
     const threads = Math.min(8, Math.ceil(pixelRateScale / 4));
     const tileColumns = Math.ceil(Math.log2(threads));
@@ -248,16 +261,18 @@ class FfmpegVideoRecorder {
 
   writeFrame(frame: Buffer, timestamp: number) {
     this._launchPromise.then(error => {
-      if (error)
+      if (error) {
         return;
+      }
       this._writeFrame(frame, timestamp);
     });
   }
 
   private _writeFrame(frame: Buffer, timestamp: number) {
     assert(this._process);
-    if (this._isStopped)
+    if (this._isStopped) {
       return;
+    }
 
     this._emitFrame(frame, timestamp - this._creationTimeMs);
     this._lastFrame = { buffer: frame, timestamp };
@@ -274,14 +289,16 @@ class FfmpegVideoRecorder {
   }
 
   async _stop() {
-    // Only report the error on stop. This allows to make the constructor synchronous.
+    /** Only report the error on stop. This allows to make the constructor synchronous. */
     const error = await this._launchPromise;
-    if (error)
+    if (error) {
       throw error;
-    if (this._isStopped)
+    }
+    if (this._isStopped) {
       return;
+    }
     if (!this._lastFrame) {
-      // ffmpeg only creates a file upon some non-empty input.
+      /** ffmpeg only creates a file upon some non-empty input. */
       this._writeFrame(createWhiteImage(this._size.width, this._size.height), Date.now());
     }
     const addTimeMs = Math.max(monotonicTime() - this._lastWriteNodeTime, 1000);

@@ -30,8 +30,9 @@ export function configsFromIniFile(filePath: string): Map<string, Config> {
   const parsed = ini.parse(content);
   const result = new Map<string, Config>();
   for (const [sectionName, sectionData] of Object.entries(parsed)) {
-    if (typeof sectionData !== 'object' || sectionData === null)
+    if (typeof sectionData !== 'object' || sectionData === null) {
       continue;
+    }
     result.set(sectionName, iniEntriesToConfig(sectionData as Record<string, any>));
   }
   return result;
@@ -54,18 +55,21 @@ function coerceToType(value: any, type: LonghandType): any {
     case 'number':
       return Number(value);
     case 'boolean':
-      if (typeof value === 'boolean')
+      if (typeof value === 'boolean') {
         return value;
+      }
       return value === 'true' || value === '1';
     case 'string[]':
-      if (Array.isArray(value))
+      if (Array.isArray(value)) {
         return value.map(String);
+      }
       return [String(value)];
     case 'size': {
       if (typeof value === 'string' && value.includes('x')) {
         const [w, h] = value.split('x').map(Number);
-        if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0)
+        if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
           return { width: w, height: h };
+        }
       }
       return undefined;
     }
@@ -73,14 +77,17 @@ function coerceToType(value: any, type: LonghandType): any {
 }
 
 function coerceIniValue(value: any): any {
-  if (typeof value !== 'string')
+  if (typeof value !== 'string') {
     return value;
+  }
   const trimmed = value.trim();
-  if (trimmed === '')
+  if (trimmed === '') {
     return trimmed;
+  }
   const num = Number(trimmed);
-  if (!isNaN(num))
+  if (!isNaN(num)) {
     return num;
+  }
   return value;
 }
 
@@ -89,19 +96,20 @@ function setNestedValue(obj: Record<string, any>, dotPath: string, value: any) {
   let current = obj;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i];
-    if (!(part in current) || typeof current[part] !== 'object' || current[part] === null)
+    if (!(part in current) || typeof current[part] !== 'object' || current[part] === null) {
       current[part] = {};
+    }
     current = current[part];
   }
   current[parts[parts.length - 1]] = value;
 }
 
-// Regenerate this based on packages/playwright/src/tools/mcp/config.d.ts when config changes.
+/** Regenerate this based on packages/playwright/src/tools/mcp/config.d.ts when config changes. */
 
 type LonghandType = 'string' | 'number' | 'boolean' | 'string[]' | 'size';
 
 const longhandTypes: Record<string, LonghandType> = {
-  // browser direct
+  /** browser direct */
   'browser.browserName': 'string',
   'browser.isolated': 'boolean',
   'browser.userDataDir': 'string',
@@ -111,7 +119,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.initPage': 'string[]',
   'browser.initScript': 'string[]',
 
-  // browser.launchOptions
+  /** browser.launchOptions */
   'browser.launchOptions.channel': 'string',
   'browser.launchOptions.headless': 'boolean',
   'browser.launchOptions.executablePath': 'string',
@@ -129,7 +137,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.launchOptions.proxy.username': 'string',
   'browser.launchOptions.proxy.password': 'string',
 
-  // browser.contextOptions
+  /** browser.contextOptions */
   'browser.contextOptions.acceptDownloads': 'boolean',
   'browser.contextOptions.baseURL': 'string',
   'browser.contextOptions.bypassCSP': 'boolean',
@@ -153,7 +161,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.contextOptions.userAgent': 'string',
   'browser.contextOptions.viewport': 'size',
 
-  // top-level
+  /** top-level */
   'extension': 'boolean',
   'capabilities': 'string[]',
   'saveSession': 'boolean',
@@ -167,26 +175,26 @@ const longhandTypes: Record<string, LonghandType> = {
   'codegen': 'string',
   'testIdAttribute': 'string',
 
-  // server
+  /** server */
   'server.port': 'number',
   'server.host': 'string',
   'server.allowedHosts': 'string[]',
 
-  // console
+  /** console */
   'console.level': 'string',
 
-  // network
+  /** network */
   'network.allowedOrigins': 'string[]',
   'network.blockedOrigins': 'string[]',
 
-  // timeouts
+  /** timeouts */
   'timeouts.action': 'number',
   'timeouts.idle': 'number',
   'timeouts.navigation': 'number',
   'timeouts.settle': 'number',
   'timeouts.adaptiveSettle': 'boolean',
 
-  // snapshot
+  /** snapshot */
   'snapshot.mode': 'string',
   'snapshot.boxes': 'boolean',
 };

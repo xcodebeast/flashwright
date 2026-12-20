@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// Flashwright: the workersPerProcess option runs several workers in one worker process, which share
-// its browser.
+/**
+ * Flashwright: the workersPerProcess option runs several workers in one worker process, which share
+ * its browser.
+ */
 
 import fs from 'fs';
 import os from 'os';
@@ -28,8 +30,9 @@ function resultsByTitle(report: JSONReport): Map<string, JSONReportTestResult> {
   const results = new Map<string, JSONReportTestResult>();
   const visit = (suite: JSONReport['suites'][number]) => {
     for (const spec of suite.specs) {
-      for (const test of spec.tests)
+      for (const test of spec.tests) {
         results.set(spec.title, test.results[0]);
+      }
     }
     suite.suites?.forEach(visit);
   };
@@ -37,7 +40,7 @@ function resultsByTitle(report: JSONReport): Map<string, JSONReportTestResult> {
   return results;
 }
 
-// Prints each API call with the test and the step it was reported in.
+/** Prints each API call with the test and the step it was reported in. */
 const apiCallReporter = `
   export default class {
     onStepBegin(test, result, step) {
@@ -47,7 +50,7 @@ const apiCallReporter = `
   }
 `;
 
-// Each test waits for the other to start: they run at the same time, in one process.
+/** Each test waits for the other to start: they run at the same time, in one process. */
 const together = `
   globalThis.started = (globalThis.started ?? 0) + 1;
   await expect.poll(() => globalThis.started).toBe(2);
@@ -79,14 +82,25 @@ test('should run tests of several workers at the same time in one process', asyn
   expect(result.exitCode).toBe(0);
   expect(result.report.stats.expected).toBe(2);
   const results = resultsByTitle(result.report);
-  const stdout = (name: string) => results.get(name)!.stdout.map(chunk => 'text' in chunk ? chunk.text : '').join('');
-  const workers = ['one', 'two'].map(name => stdout(name).match(/%%worker (.*)/)![1].split(' '));
+  const stdout = (name: string) =>
+    results
+      .get(name)!
+      .stdout.map(chunk => ('text' in chunk ? chunk.text : ''))
+      .join('');
+  const workers = ['one', 'two'].map(name =>
+    stdout(name)
+      .match(/%%worker (.*)/)![1]
+      .split(' ')
+  );
   expect(workers[0][0]).toBe(workers[1][0]);
   expect(workers[0][1]).not.toBe(workers[1][1]);
   expect(workers[0][2]).not.toBe(workers[1][2]);
-  // What each test does is reported for that test, including what its route handler prints.
+  /** What each test does is reported for that test, including what its route handler prints. */
   const apiCalls = result.outputLines.filter(line => line.startsWith('api '));
-  for (const [name, other] of [['one', 'two'], ['two', 'one']]) {
+  for (const [name, other] of [
+    ['one', 'two'],
+    ['two', 'one'],
+  ]) {
     expect(apiCalls).toContain(`api ${name} > step of ${name} > Navigate`);
     expect(apiCalls.filter(line => line.startsWith(`api ${name} > `)).join('\n')).not.toContain(other);
     expect(stdout(name)).toContain('route of ' + name);
@@ -120,7 +134,7 @@ test('should not fail the other worker of the process on an unhandled error', as
   expect(resultsByTitle(result.report).get('throws')!.errors[0].message).toContain('thrown from a timer');
 });
 
-test('should keep each worker\'s action timeout when the other worker\'s test ends', async ({ runInlineTest }) => {
+test("should keep each worker's action timeout when the other worker's test ends", async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `export default { workers: 2, workersPerProcess: 2, fullyParallel: true, use: { actionTimeout: 1234 } };`,
     'a.spec.ts': `
@@ -176,9 +190,10 @@ test('should share the browser and show each worker its own contexts', async ({ 
 });
 
 test('should give each worker its own process.env', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 2, workersPerProcess: 2, fullyParallel: true };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 2, workersPerProcess: 2, fullyParallel: true };`,
+      'a.spec.ts': `
       import { execFileSync } from 'child_process';
       import { test, expect } from '@playwright/test';
       for (const name of ['one', 'two']) {
@@ -203,7 +218,10 @@ test('should give each worker its own process.env', async ({ runInlineTest }) =>
         });
       }
     `,
-  }, {}, { FROM_RUNNER: 'yes' });
+    },
+    {},
+    { FROM_RUNNER: 'yes' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
@@ -258,9 +276,10 @@ test('should preload pages for each worker of the process', async ({ runInlineTe
       await expect(page.locator('p')).toHaveText('/${name}');
     });
   `;
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 2, workersPerProcess: 2, use: { preloadPages: true } };`,
-    'server.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 2, workersPerProcess: 2, use: { preloadPages: true } };`,
+      'server.ts': `
       import http from 'http';
       export let origin;
       const server = http.createServer((req, res) => {
@@ -274,16 +293,20 @@ test('should preload pages for each worker of the process', async ({ runInlineTe
         f();
       }));
     `,
-    'a.spec.ts': spec('a'),
-    'b.spec.ts': spec('b'),
-  }, {}, { TMPDIR: tmpdir });
+      'a.spec.ts': spec('a'),
+      'b.spec.ts': spec('b'),
+    },
+    {},
+    { TMPDIR: tmpdir }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
 });
 
 test('should take workersPerProcess from the command line', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       for (const name of ['one', 'two']) {
         test(name, async ({}, testInfo) => {
@@ -292,7 +315,9 @@ test('should take workersPerProcess from the command line', async ({ runInlineTe
         });
       }
     `,
-  }, { 'workers': 2, 'workers-per-process': 2, 'fully-parallel': true });
+    },
+    { 'workers': 2, 'workers-per-process': 2, 'fully-parallel': true }
+  );
   expect(result.exitCode).toBe(0);
   expect(new Set(result.outputLines).size).toBe(1);
 });

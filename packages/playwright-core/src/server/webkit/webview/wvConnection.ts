@@ -47,7 +47,7 @@ export class WVConnection {
     });
 
     this._transport.onmessage = this._dispatchMessage.bind(this);
-    // onclose should be set last, since it can be immediately called.
+    /** onclose should be set last, since it can be immediately called. */
     this._transport.onclose = this._onClose.bind(this);
   }
 
@@ -79,8 +79,9 @@ export class WVConnection {
   }
 
   close() {
-    if (!this._closed)
+    if (!this._closed) {
       this._transport.close();
+    }
   }
 }
 
@@ -90,7 +91,7 @@ export class WVSession extends EventEmitter<Protocol.EventMap> {
 
   private _disposed = false;
   private readonly _rawSend: (message: any) => void;
-  private readonly _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: ProtocolError) => void, error: ProtocolError }>();
+  private readonly _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: ProtocolError) => void; error: ProtocolError }>();
   private _crashed: boolean = false;
 
   constructor(connection: WVConnection, sessionId: string, rawSend: (message: any) => void) {
@@ -105,8 +106,9 @@ export class WVSession extends EventEmitter<Protocol.EventMap> {
     method: T,
     params?: Protocol.CommandParameters[T]
   ): Promise<Protocol.CommandReturnValues[T]> {
-    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs)
+    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs) {
       throw new ProtocolError(this._crashed ? 'crashed' : 'closed', undefined, this.connection._browserDisconnectedLogs);
+    }
     const id = this.connection.nextMessageId();
     const messageObj = { id, method, params };
     this._rawSend(messageObj);
@@ -115,7 +117,10 @@ export class WVSession extends EventEmitter<Protocol.EventMap> {
     });
   }
 
-  sendMayFail<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<Protocol.CommandReturnValues[T] | void> {
+  sendMayFail<T extends keyof Protocol.CommandParameters>(
+    method: T,
+    params?: Protocol.CommandParameters[T]
+  ): Promise<Protocol.CommandReturnValues[T] | void> {
     return this.send(method, params).catch(error => debugLogger.log('error', error));
   }
 
@@ -148,7 +153,7 @@ export class WVSession extends EventEmitter<Protocol.EventMap> {
         callback.resolve(object.result);
       }
     } else if (object.id && !object.error) {
-      // Response might come after session has been disposed and rejected all callbacks.
+      /** Response might come after session has been disposed and rejected all callbacks. */
       assert(this.isDisposed(), JSON.stringify(object));
     } else {
       Promise.resolve().then(() => this.emit(object.method, object.params));

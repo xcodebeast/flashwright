@@ -28,11 +28,9 @@ const configShow = defineTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     response.addTextResult(JSON.stringify(context.config, null, 2));
   },
 });
 
-export default [
-  configShow,
-];
+export default [configShow];

@@ -52,12 +52,15 @@ export class Playwright extends SdkObject {
     super(createRootSdkObject(), undefined, 'Playwright');
     this.options = options;
     this.attribution.playwright = this;
-    this.instrumentation.addListener({
-      onBrowserOpen: browser => this._allBrowsers.add(browser),
-      onBrowserClose: browser => this._allBrowsers.delete(browser),
-      onPageOpen: page => this._allPages.add(page),
-      onPageDidClose: page => this._allPages.delete(page),
-    }, null);
+    this.instrumentation.addListener(
+      {
+        onBrowserOpen: browser => this._allBrowsers.add(browser),
+        onBrowserClose: browser => this._allBrowsers.delete(browser),
+        onPageOpen: page => this._allPages.add(page),
+        onPageDidClose: page => this._allPages.delete(page),
+      },
+      null
+    );
     this.chromium = new Chromium(this, new BidiChromium(this));
     this.firefox = new Firefox(this, new BidiFirefox(this));
     this.webkit = new WebKit(this);

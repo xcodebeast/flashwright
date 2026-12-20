@@ -28,7 +28,7 @@ test('should load nested as esm when package.json has type module', async ({ run
       test('check project name', ({}, testInfo) => {
         expect(testInfo.project.name).toBe('foo');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -54,7 +54,7 @@ test('should support import attributes', async ({ runInlineTest }) => {
     'utils.js': `
       import config from './package.json' with { type: 'json' };
       export default config;
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -63,13 +63,14 @@ test('should support import attributes', async ({ runInlineTest }) => {
 });
 
 test('should import esm from ts when package.json has type module', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import * as fs from 'fs';
       export default { projects: [{name: 'foo'}] };
     `,
-    'package.json': JSON.stringify({ type: 'module' }),
-    'a.test.ts': `
+      'package.json': JSON.stringify({ type: 'module' }),
+      'a.test.ts': `
       import { foo } from './b.ts';
       import { bar } from './c.js';
       import { qux } from './d.js';
@@ -82,45 +83,51 @@ test('should import esm from ts when package.json has type module', async ({ run
         expect(qux).toBe('qux');
       });
     `,
-    'b.ts': `
+      'b.ts': `
       export const foo: string = 'foo';
     `,
-    'c.ts': `
+      'c.ts': `
       export const bar: string = 'bar';
     `,
-    'd.js': `
+      'd.js': `
       export const qux = 'qux';
     `,
-  }, {});
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
 });
 
 test('should propagate subprocess exit code in experimental mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': JSON.stringify({ type: 'module' }),
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('failing test', ({}, testInfo) => {
         expect(1).toBe(2);
       });
     `,
-  }, {});
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(1);
 });
 
 test('should respect path resolver in experimental mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': JSON.stringify({ type: 'module' }),
+      'playwright.config.ts': `
       // Make sure that config can use the path mapping.
       import { foo } from 'util/b.js';
       export default {
         projects: [{ name: foo }],
       };
     `,
-    'tsconfig.json': `{
+      'tsconfig.json': `{
       "compilerOptions": {
         "target": "ES2019",
         "module": "commonjs",
@@ -131,7 +138,7 @@ test('should respect path resolver in experimental mode', async ({ runInlineTest
         },
       },
     }`,
-    'a.test.ts': `
+      'a.test.ts': `
       import { foo } from 'util/b.js';
       import { test, expect } from '@playwright/test';
       test('check project name', ({}, testInfo) => {
@@ -139,29 +146,34 @@ test('should respect path resolver in experimental mode', async ({ runInlineTest
         expect(foo).toBe('foo');
       });
     `,
-    'foo/bar/util/b.ts': `
+      'foo/bar/util/b.ts': `
       export const foo: string = 'foo';
     `,
-  }, {});
+    },
+    {}
+  );
 
   expect(result.exitCode).toBe(0);
 });
 
 test('should use source maps', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15202' });
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': `{ "type": "module" }`,
+      'playwright.config.ts': `
       export default { projects: [{name: 'foo'}] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('check project name', ({}, testInfo) => {
         expect(testInfo.project.name).toBe('foo');
       });
-    `
-  }, { reporter: 'list' });
+    `,
+    },
+    { reporter: 'list' }
+  );
 
   const output = result.output;
   expect(result.exitCode).toBe(0);
@@ -181,7 +193,7 @@ test('should use source maps when importing a file throws an error', async ({ ru
       import { test, expect } from '@playwright/test';
 
       throw new Error('Oh my!');
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Error: Oh my!
@@ -195,22 +207,29 @@ test('should use source maps when importing a file throws an error', async ({ ru
   `);
 });
 
-test('should use source maps when importing a file throws an error in legacy mode', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+test(
+  'should use source maps when importing a file throws an error in legacy mode',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'package.json': `{ "type": "module" }`,
+        'playwright.config.ts': `
       export default {};
     `,
-    'a.test.ts': `
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       throw new Error('Oh my!');
-    `
-  }, {}, { 'PLAYWRIGHT_WAIT_FOR_SOURCE_MAPS': '1' });
-  expect(result.exitCode).toBe(1);
-  expect(result.output).toContain(`Error: Oh my!
+    `,
+      },
+      {},
+      { PLAYWRIGHT_WAIT_FOR_SOURCE_MAPS: '1' }
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(`Error: Oh my!
 
    at a.test.ts:4
 
@@ -219,15 +238,17 @@ test('should use source maps when importing a file throws an error in legacy mod
 > 4 |       throw new Error('Oh my!');
     |             ^
   `);
-});
+  }
+);
 
 test('should show the codeframe in errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': `{ "type": "module" }`,
+      'playwright.config.ts': `
       export default { projects: [{name: 'foo'}] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('check project name', ({}, testInfo) => {
@@ -240,45 +261,51 @@ test('should show the codeframe in errors', async ({ runInlineTest }) => {
         error.name = 'FooBarError';
         throw error;
       });
-    `
-  }, { reporter: 'list' }, {
-    FORCE_COLOR: '0',
-  });
+    `,
+    },
+    { reporter: 'list' },
+    {
+      FORCE_COLOR: '0',
+    }
+  );
 
   const output = result.output;
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(2);
   expect(output, 'error carrot—via source maps—is positioned appropriately').toContain(
-      [
-        `    > 5 |         expect(1).toBe(2);`,
-        `        |                   ^`
-      ].join('\n'));
+    [`    > 5 |         expect(1).toBe(2);`, `        |                   ^`].join('\n')
+  );
   expect(result.output).toContain('FooBarError: my-message');
   expect(result.output).not.toContain('at a.test.ts');
   expect(result.output).toContain(`   9 |       test('foobar', async ({}) => {`);
   expect(result.output).toContain(`> 10 |         const error = new Error('my-message');`);
   expect(result.output).toContain('     |                       ^');
-  expect(result.output).toContain('  11 |         error.name = \'FooBarError\';');
+  expect(result.output).toContain("  11 |         error.name = 'FooBarError';");
 });
 
 test('should filter by line', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15200' });
-  const result = await runInlineTest({
-    'package.json': `{ "type": "module" }`,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'package.json': `{ "type": "module" }`,
+      'playwright.config.ts': `
       export default { projects: [{name: 'foo'}] };
     `,
-    'foo/x.spec.ts': `
+      'foo/x.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('one', () => { expect(1).toBe(2); });
       test('two', () => { expect(1).toBe(2); });
       test('three', () => { expect(1).toBe(2); });
     `,
-    'foo/y.spec.ts': `
+      'foo/y.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
     `,
-  }, undefined, undefined, { additionalArgs: ['x.spec.ts:4'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['x.spec.ts:4'] }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toMatch(/x\.spec\.ts.*two/);
@@ -753,31 +780,39 @@ test('should be able to use mergeTests/mergeExpect', async ({ runInlineTest }) =
 
 test('should exit after merge-reports', async ({ runInlineTest, mergeReports }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28699' });
-  const result = await runInlineTest({
-    'merge.config.ts': `
+  const result = await runInlineTest(
+    {
+      'merge.config.ts': `
       export default { reporter: 'line' };
     `,
-    'package.json': JSON.stringify({ type: 'module' }),
-    'nested/folder/a.esm.test.js': `
+      'package.json': JSON.stringify({ type: 'module' }),
+      'nested/folder/a.esm.test.js': `
       import { test, expect } from '@playwright/test';
       test('test 1', ({}, testInfo) => {});
-    `
-  }, undefined, undefined, { additionalArgs: ['--reporter', 'blob'] });
+    `,
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['--reporter', 'blob'] }
+  );
   expect(result.exitCode).toBe(0);
   const { exitCode } = await mergeReports(test.info().outputPath('blob-report'), undefined, { additionalArgs: ['-c', 'merge.config.ts'] });
   expect(exitCode).toBe(0);
 });
 
-test('should load esm -> cjs -> cjs require tree without stalling', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
-}, async ({ runInlineTest }) => {
-  test.setTimeout(10000);
-  const result = await runInlineTest({
-    'playwright.config.js': `
+test(
+  'should load esm -> cjs -> cjs require tree without stalling',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
+  },
+  async ({ runInlineTest }) => {
+    test.setTimeout(10000);
+    const result = await runInlineTest({
+      'playwright.config.js': `
       export default { projects: [{name: 'foo'}] };
     `,
-    'package.json': JSON.stringify({ type: 'module' }),
-    'a.esm.test.js': `
+      'package.json': JSON.stringify({ type: 'module' }),
+      'a.esm.test.js': `
       import { test, expect } from '@playwright/test';
       import * as root from './nested/root_require.js';
       test('check project name', ({}, testInfo) => {
@@ -785,51 +820,54 @@ test('should load esm -> cjs -> cjs require tree without stalling', {
         expect(testInfo.project.name).toBe('foo');
       });
     `,
-    'nested/package.json': JSON.stringify({ type: 'commonjs' }),
-    'nested/root_require.js': `
+      'nested/package.json': JSON.stringify({ type: 'commonjs' }),
+      'nested/root_require.js': `
       const nested = require('./nested_require.js');
       console.log(nested);
     `,
-    'nested/nested_require.js': `
+      'nested/nested_require.js': `
       console.log('nested require');
     `,
-  });
+    });
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-});
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+  }
+);
 
-test('should have source maps when throwing during nested module import', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'a.test.ts': `
+test(
+  'should have source maps when throwing during nested module import',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35706' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'package.json': JSON.stringify({ type: 'module' }),
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       import { foo } from './import1.ts';
       test('dummy', () => {
         expect(foo).toBe('foo');
       });
     `,
-    'import1.ts': `
+      'import1.ts': `
       export { foo } from './import2.ts';
     `,
-    'import2.ts': `
+      'import2.ts': `
       type Foo = { bar: string };
       const fs = require('fs');
       throw new Error('Oh no!');
       export const foo: Foo = { bar: 'foo' };
       console.log(fs.existsSync('does-not-exist.txt'));
     `,
-  });
+    });
 
-  expect(result.exitCode).toBe(1);
-  expect(result.output).toContain(`require is not defined in ES module scope`);
-  expect(result.output).toContain([
-    `  2 |       type Foo = { bar: string };`,
-    `> 3 |       const fs = require('fs');`,
-    `    |                  ^`,
-  ].join('\n'));
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(`require is not defined in ES module scope`);
+    expect(result.output).toContain(
+      [`  2 |       type Foo = { bar: string };`, `> 3 |       const fs = require('fs');`, `    |                  ^`].join('\n')
+    );
 
-  expect(result.output).toContain(`at import2.ts:3`);
-});
+    expect(result.output).toContain(`at import2.ts:3`);
+  }
+);

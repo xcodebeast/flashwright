@@ -77,7 +77,7 @@ test('should print buffers', async ({ runUITest }) => {
   await expect(page.getByTestId('output')).toContainText('HELLO');
 });
 
-test('should show console messages for test', async ({ runUITest }, testInfo) => {
+test('should show console messages for test', async ({ runUITest }, _testInfo) => {
   const { page } = await runUITest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -103,13 +103,7 @@ test('should show console messages for test', async ({ runUITest }, testInfo) =>
     'Colors: RED GREEN',
   ]);
 
-  await expect(page.locator('.console-tab .console-source')).toHaveText([
-    'page',
-    'test',
-    'page',
-    'test',
-    'test',
-  ]);
+  await expect(page.locator('.console-tab .console-source')).toHaveText(['page', 'test', 'page', 'test', 'test']);
 
   await expect.soft(page.getByText('RED', { exact: true })).toHaveCSS('color', 'rgb(205, 49, 49)');
   await expect.soft(page.getByText('GREEN', { exact: true })).toHaveCSS('color', 'rgb(0, 188, 0)');
@@ -157,7 +151,7 @@ test('should collapse repeated console messages for test', async ({ runUITest })
   `);
 });
 
-test('should format console messages in page', async ({ runUITest }, testInfo) => {
+test('should format console messages in page', async ({ runUITest }, _testInfo) => {
   const { page } = await runUITest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -202,7 +196,7 @@ test('should format console messages in page', async ({ runUITest }, testInfo) =
   const label = page.getByText('React DevTools');
   await expect(label).toHaveCSS('color', 'rgb(255, 0, 0)');
   await expect(label).toHaveCSS('font-weight', '700');
-  // blue should not be used, should inherit color red.
+  /** blue should not be used, should inherit color red. */
   await expect(label).toHaveCSS('outline-color', 'rgb(255, 0, 0)');
 
   const link = page.getByText('https://fb.me/react-devtools');
@@ -232,14 +226,11 @@ test('should stream console messages live', async ({ runUITest }) => {
   await page.getByText('Console').click();
   await page.getByText('print').click();
 
-  await expect(page.locator('.console-tab .console-line-message')).toHaveText([
-    'I was logged',
-    'I was clicked',
-  ]);
+  await expect(page.locator('.console-tab .console-line-message')).toHaveText(['I was logged', 'I was clicked']);
   await page.getByTestId('stop-button').click();
 });
 
-test('should print beforeAll console messages once', async ({ runUITest }, testInfo) => {
+test('should print beforeAll console messages once', async ({ runUITest }, _testInfo) => {
   const { page } = await runUITest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -255,10 +246,7 @@ test('should print beforeAll console messages once', async ({ runUITest }, testI
   await page.getByText('Console').click();
   await page.getByText('print').click();
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
-  await expect(page.locator('.console-tab .console-line-message')).toHaveText([
-    'before all log',
-    'test log',
-  ]);
+  await expect(page.locator('.console-tab .console-line-message')).toHaveText(['before all log', 'test log']);
 });
 
 test('should print web server output', async ({ runUITest }, { workerIndex }) => {

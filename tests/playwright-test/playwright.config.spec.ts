@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should fall back to launchOptions', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           launchOptions: {
@@ -28,22 +29,25 @@ test('should fall back to launchOptions', async ({ runInlineTest }) => {
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ headless, channel }) => {
         expect.soft(headless).toBe(false);
         expect.soft(channel).toBe('chrome');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should override launchOptions', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           headless: false,
@@ -55,22 +59,25 @@ test('should override launchOptions', async ({ runInlineTest }) => {
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ headless, channel }) => {
         expect.soft(headless).toBe(false);
         expect.soft(channel).toBe('chrome');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should respect contextOptions', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           contextOptions: {
@@ -93,7 +100,7 @@ test('should respect contextOptions', async ({ runInlineTest }) => {
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ acceptDownloads, bypassCSP, colorScheme, deviceScaleFactor, extraHTTPHeaders, hasTouch, ignoreHTTPSErrors, isMobile, javaScriptEnabled, locale, offline, permissions, timezoneId, userAgent, viewport }) => {
         expect.soft(acceptDownloads).toBe(false);
@@ -113,15 +120,18 @@ test('should respect contextOptions', async ({ runInlineTest }) => {
         expect.soft(viewport).toBe(null);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should override contextOptions', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
         acceptDownloads: false,
@@ -165,7 +175,7 @@ test('should override contextOptions', async ({ runInlineTest }) => {
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ acceptDownloads, bypassCSP, colorScheme, contrast, deviceScaleFactor, extraHTTPHeaders, forcedColors, hasTouch, ignoreHTTPSErrors, isMobile, javaScriptEnabled, locale, offline, permissions, reducedMotion, timezoneId, userAgent, viewport }) => {
         expect.soft(acceptDownloads).toBe(false);
@@ -188,44 +198,50 @@ test('should override contextOptions', async ({ runInlineTest }) => {
         expect.soft(viewport).toBe(null);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should respect testIdAttribute', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           testIdAttribute: 'data-pw',
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div data-pw="myid">Hi</div>');
         await expect(page.getByTestId('myid')).toHaveCount(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should respect testIdAttribute with multiple comma-separated names', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           testIdAttribute: 'data-pw,data-ti',
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent(\`
@@ -237,7 +253,9 @@ test('should respect testIdAttribute with multiple comma-separated names', async
         await expect(page.getByTestId('myid')).toHaveText(['A', 'B']);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);

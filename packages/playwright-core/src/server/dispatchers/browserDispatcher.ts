@@ -29,10 +29,10 @@ import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
 type BrowserDispatcherOptions = {
-  // Do not allow to close this browser.
-  ignoreStopAndKill?: boolean,
-  // Only expose browser contexts created by this dispatcher. By default, all contexts are exposed.
-  isolateContexts?: boolean,
+  /** Do not allow to close this browser. */
+  ignoreStopAndKill?: boolean;
+  /** Only expose browser contexts created by this dispatcher. By default, all contexts are exposed. */
+  isolateContexts?: boolean;
 };
 
 export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChannel, BrowserTypeDispatcher> implements channels.BrowserChannel {
@@ -45,12 +45,16 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     this._options = options;
 
     if (!options.isolateContexts) {
-      this.addObjectListener(Browser.Events.Context, (context: BrowserContext) => this._dispatchEvent('context', { context: BrowserContextDispatcher.from(this, context) }));
+      this.addObjectListener(Browser.Events.Context, (context: BrowserContext) =>
+        this._dispatchEvent('context', { context: BrowserContextDispatcher.from(this, context) })
+      );
       this.addObjectListener(Browser.Events.Disconnected, () => this._didClose());
-      if (browser._defaultContext)
+      if (browser._defaultContext) {
         this._dispatchEvent('context', { context: BrowserContextDispatcher.from(this, browser._defaultContext) });
-      for (const context of browser.contexts())
+      }
+      for (const context of browser.contexts()) {
         this._dispatchEvent('context', { context: BrowserContextDispatcher.from(this, context) });
+      }
     }
   }
 
@@ -60,8 +64,9 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
   }
 
   async newContext(params: channels.BrowserNewContextParams, progress: Progress): Promise<channels.BrowserNewContextResult> {
-    if (params.recordVideo && this._object.attribution.playwright.options.isServer)
+    if (params.recordVideo && this._object.attribution.playwright.options.isServer) {
       params.recordVideo.dir = undefined;
+    }
 
     if (!this._options.isolateContexts) {
       const context = await this._object.newContext(progress, params);
@@ -94,27 +99,43 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     }
   }
 
-  async newContextForRecycle(params: channels.BrowserNewContextForRecycleParams, progress: Progress): Promise<channels.BrowserNewContextForRecycleResult> {
+  async newContextForRecycle(
+    params: channels.BrowserNewContextForRecycleParams,
+    progress: Progress
+  ): Promise<channels.BrowserNewContextForRecycleResult> {
     const { slot, ...contextParams } = params;
-    const context = await this._object.newContextForReuse(progress, contextParams, true /* recycle */, slot);
+    /** recycle = true */
+    const context = await this._object.newContextForReuse(progress, contextParams, true, slot);
     const contextDispatcher = BrowserContextDispatcher.from(this, context);
     this._dispatchEvent('context', { context: contextDispatcher });
     return { context: contextDispatcher };
   }
 
-  async closeRecycledContext(params: channels.BrowserCloseRecycledContextParams, progress: Progress): Promise<channels.BrowserCloseRecycledContextResult> {
+  async closeRecycledContext(
+    params: channels.BrowserCloseRecycledContextParams,
+    progress: Progress
+  ): Promise<channels.BrowserCloseRecycledContextResult> {
     const context = this._object.contextForReuse(params.slot);
     const firstNavigation = context?.takeFirstNavigation();
     const failureScreenshots = (hold: boolean) => {
-      if (!context || !params.failureScreenshots)
+      if (!context || !params.failureScreenshots) {
         return;
+      }
       const { pages: guids, paths, fullPage, omitBackground } = params.failureScreenshots;
       const pages = context.possiblyUninitializedPages();
-      const shots = guids.map((guid, index) => ({ page: pages.find(page => page.guid === guid), path: paths[index] })).filter(shot => shot.page && shot.path);
-      return context.prepareFailureScreenshots(shots.map(shot => shot.page!), shots.map(shot => shot.path), { fullPage, omitBackground }, hold);
+      const shots = guids
+        .map((guid, index) => ({ page: pages.find(page => page.guid === guid), path: paths[index] }))
+        .filter(shot => shot.page && shot.path);
+      return context.prepareFailureScreenshots(
+        shots.map(shot => shot.page!),
+        shots.map(shot => shot.path),
+        { fullPage, omitBackground },
+        hold
+      );
     };
-    if (params.failureScreenshots)
+    if (params.failureScreenshots) {
       context?.willPrepareFailureScreenshots();
+    }
     try {
       return await this._closeRecycledContext(progress, params, context, firstNavigation, failureScreenshots);
     } finally {
@@ -122,34 +143,48 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     }
   }
 
-  private async _closeRecycledContext(progress: Progress, params: channels.BrowserCloseRecycledContextParams, context: BrowserContext | undefined, firstNavigation: channels.BrowserCloseRecycledContextResult['firstNavigation'], failureScreenshots: (hold: boolean) => Promise<void> | undefined): Promise<channels.BrowserCloseRecycledContextResult> {
-    // A context that cannot be recycled again (e.g. it was paused for debugging) closes now, as it
-    // would without recycling. Closing also settles any call that is still waiting on it.
+  private async _closeRecycledContext(
+    progress: Progress,
+    params: channels.BrowserCloseRecycledContextParams,
+    context: BrowserContext | undefined,
+    firstNavigation: channels.BrowserCloseRecycledContextResult['firstNavigation'],
+    failureScreenshots: (hold: boolean) => Promise<void> | undefined
+  ): Promise<channels.BrowserCloseRecycledContextResult> {
+    /**
+     * A context that cannot be recycled again (e.g. it was paused for debugging) closes now, as it
+     * would without recycling. Closing also settles any call that is still waiting on it.
+     */
     if (context && !context.canResetForReuse()) {
       await progress.race(failureScreenshots(false) ?? Promise.resolve());
-      // The context dispatcher disposes itself when the context closes.
+      /** The context dispatcher disposes itself when the context closes. */
       await context.close(progress, { reason: params.reason });
       return { firstNavigation };
     }
     const videos = [context?.endVideos()];
     const contextDispatcher = context ? this.connection.existingDispatcher<BrowserContextDispatcher>(context) : undefined;
-    // As the runner would have before closing the context: before the calls the test left in flight
-    // settle, which could still change the pages, and before the dispatcher goes, which can resume a
-    // paused clock or dismiss a dialog.
+    /**
+     * As the runner would have before closing the context: before the calls the test left in flight
+     * settle, which could still change the pages, and before the dispatcher goes, which can resume a
+     * paused clock or dismiss a dialog.
+     */
     await progress.race(failureScreenshots(!contextDispatcher?.hasPendingOperations()) ?? Promise.resolve());
     if (contextDispatcher) {
-      // Calls the test left in flight get a moment to settle before they are stopped. A popup they
-      // open records until then.
+      /**
+       * Calls the test left in flight get a moment to settle before they are stopped. A popup they
+       * open records until then.
+       */
       await progress.race(contextDispatcher.stopPendingOperations(new Error(params.reason), 50));
       videos.push(context?.endVideos());
     }
     contextDispatcher?._dispose();
-    for (const video of videos)
+    for (const video of videos) {
       video?.catch(() => {});
+    }
     const recycled = context?.startRecycle();
-    if (recycled)
+    if (recycled) {
       await progress.race(recycled);
-    // Like closing a context, which reports a video that could not be recorded.
+    }
+    /** Like closing a context, which reports a video that could not be recorded. */
     await progress.race(Promise.all(videos));
     return { firstNavigation };
   }
@@ -163,20 +198,23 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
   }
 
   async close(params: channels.BrowserCloseParams, progress: Progress): Promise<void> {
-    if (this._options.ignoreStopAndKill)
+    if (this._options.ignoreStopAndKill) {
       return;
+    }
     await this._object.close(progress, params);
   }
 
-  async killForExit(params: channels.BrowserKillForExitParams, progress: Progress): Promise<void> {
-    if (this._options.ignoreStopAndKill)
+  async killForExit(_params: channels.BrowserKillForExitParams, _progress: Progress): Promise<void> {
+    if (this._options.ignoreStopAndKill) {
       return;
+    }
     this._object.killForExit();
   }
 
-  async killForTests(params: channels.BrowserKillForTestsParams, progress: Progress): Promise<void> {
-    if (this._options.ignoreStopAndKill)
+  async killForTests(_params: channels.BrowserKillForTestsParams, progress: Progress): Promise<void> {
+    if (this._options.ignoreStopAndKill) {
       return;
+    }
     await this._object.killForTests(progress);
   }
 
@@ -184,26 +222,32 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     return { userAgent: this._object.userAgent() };
   }
 
-  async newBrowserCDPSession(params: channels.BrowserNewBrowserCDPSessionParams, progress: Progress): Promise<channels.BrowserNewBrowserCDPSessionResult> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
-    if (this._object.options.browserType !== 'chromium')
+  async newBrowserCDPSession(
+    _params: channels.BrowserNewBrowserCDPSessionParams,
+    progress: Progress
+  ): Promise<channels.BrowserNewBrowserCDPSessionResult> {
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
+    if (this._object.options.browserType !== 'chromium') {
       throw new Error(`CDP session is only available in Chromium`);
+    }
     const crBrowser = this._object as CRBrowser;
     return { session: new CDPSessionDispatcher(this, await progress.race(crBrowser.newBrowserCDPSession())) };
   }
 
   async startTracing(params: channels.BrowserStartTracingParams, progress: Progress): Promise<void> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
-    if (this._object.options.browserType !== 'chromium')
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
+    if (this._object.options.browserType !== 'chromium') {
       throw new Error(`Tracing is only available in Chromium`);
+    }
     const crBrowser = this._object as CRBrowser;
     await progress.race(crBrowser.startTracing(params.page ? (params.page as PageDispatcher)._object : undefined, params));
   }
 
-  async stopTracing(params: channels.BrowserStopTracingParams, progress: Progress): Promise<channels.BrowserStopTracingResult> {
-    // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
-    if (this._object.options.browserType !== 'chromium')
+  async stopTracing(_params: channels.BrowserStopTracingParams, progress: Progress): Promise<channels.BrowserStopTracingResult> {
+    /** Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway. */
+    if (this._object.options.browserType !== 'chromium') {
       throw new Error(`Tracing is only available in Chromium`);
+    }
     const crBrowser = this._object as CRBrowser;
     return { artifact: ArtifactDispatcher.from(this, await progress.race(crBrowser.stopTracing())) };
   }
@@ -212,11 +256,13 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     return await this._object.startServer(progress, params.title, params);
   }
 
-  async stopServer(params: channels.BrowserStopServerParams, progress: Progress): Promise<void> {
+  async stopServer(_params: channels.BrowserStopServerParams, progress: Progress): Promise<void> {
     await this._object.stopServer(progress);
   }
 
   async cleanupContexts() {
-    await Promise.all(Array.from(this._isolatedContexts).map(context => context.close(nullProgress, { reason: 'Global context cleanup (connection terminated)' })));
+    await Promise.all(
+      Array.from(this._isolatedContexts).map(context => context.close(nullProgress, { reason: 'Global context cleanup (connection terminated)' }))
+    );
   }
 }

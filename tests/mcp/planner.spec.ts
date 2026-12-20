@@ -42,7 +42,8 @@ test('planner_setup_page', async ({ startClient }) => {
     },
   });
 
-  expect(response).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction
+  expect(response).toHaveTextResponse(
+    expect.stringContaining(`### Paused at end of test. ready for interaction
 
 ### Page state
 - Page URL: about:blank
@@ -51,16 +52,19 @@ test('planner_setup_page', async ({ startClient }) => {
 \`\`\`yaml
 - button "Submit" [ref=e2]
 \`\`\`
-`));
+`)
+  );
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      intent: 'Click on the "Submit" button',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        intent: 'Click on the "Submit" button',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('button', { name: 'Submit' }).click();`,
     snapshot: expect.stringContaining(`- button "Submit"`),
   });
@@ -83,21 +87,25 @@ test('planner_setup_page seed resolution', async ({ startClient }) => {
 
   const { client } = await startClient();
 
-  // Relative to test dir.
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'seed.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
+  /** Relative to test dir. */
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'seed.test.ts',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
 
-  // Relative to config dir.
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'tests/seed.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
+  /** Relative to config dir. */
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'tests/seed.test.ts',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
 });
 
 test('planner_setup_page seed resolution - rootPath', async ({ startClient }) => {
@@ -120,12 +128,14 @@ test('planner_setup_page seed resolution - rootPath', async ({ startClient }) =>
     roots: [{ name: 'root', uri: url.pathToFileURL(test.info().outputPath('')).toString() }],
   });
 
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'packages/my-app/tests/seed.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'packages/my-app/tests/seed.test.ts',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test.`));
 });
 
 test('planner_setup_page with dependencies', async ({ startClient }) => {
@@ -154,15 +164,17 @@ test('planner_setup_page with dependencies', async ({ startClient }) => {
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'seed.test.ts',
-      project: 'chromium',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'seed.test.ts',
+        project: 'chromium',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
-  // Should pause at the target test, not in a dependency or any other stray project.
+  /** Should pause at the target test, not in a dependency or any other stray project. */
   expect(fs.existsSync(path.join(baseDir, 'test-results', 'auth.setup.ts-auth-setup', 'auth.txt'))).toBe(true);
   expect(fs.existsSync(path.join(baseDir, 'test-results', 'seed-template-chromium', 'template.txt'))).toBe(true);
   expect(fs.existsSync(path.join(baseDir, 'test-results', 'seed-template-ignored', 'template.txt'))).toBe(false);
@@ -175,23 +187,27 @@ test('planner_setup_page (loading error)', async ({ startClient }) => {
     `,
   });
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'seed.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining('Error: loading error'));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'seed.test.ts',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining('Error: loading error'));
 });
 
 test('planner_setup_page (wrong test location)', async ({ startClient }) => {
   await writeFiles({});
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'a.test.ts',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'a.test.ts',
+      },
+    })
+  ).toEqual({
     content: [{ type: 'text', text: `Error: seed test not found.` }],
     isError: true,
   });
@@ -200,10 +216,12 @@ test('planner_setup_page (wrong test location)', async ({ startClient }) => {
 test('planner_setup_page (no test location)', async ({ startClient }) => {
   await writeFiles({});
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {},
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 });
 
 test('planner_setup_page chooses top-level project', async ({ startClient }) => {
@@ -219,10 +237,12 @@ test('planner_setup_page chooses top-level project', async ({ startClient }) => 
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {},
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
   expect(fs.existsSync(path.join(baseDir, 'one', 'seed.spec.ts'))).toBe(false);
   expect(fs.existsSync(path.join(baseDir, 'two', 'seed.spec.ts'))).toBe(true);
@@ -245,10 +265,12 @@ test('planner_setup_page without location respects testsDir', async ({ startClie
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {},
+    })
+  ).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction`));
 
   expect(fs.existsSync(test.info().outputPath('tests', 'seed.spec.ts'))).toBe(true);
 });

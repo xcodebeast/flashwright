@@ -20,10 +20,7 @@ import { browserTest as it, expect } from '../config/browserTest';
 it('should work @smoke', async ({ contextFactory, server }) => {
   const context = await contextFactory();
   const page = await context.newPage();
-  const [request] = await Promise.all([
-    page.waitForEvent('requestfinished'),
-    page.goto(server.EMPTY_PAGE)
-  ]);
+  const [request] = await Promise.all([page.waitForEvent('requestfinished'), page.goto(server.EMPTY_PAGE)]);
   const timing = request.timing();
   verifyConnectionTimingConsistency(timing);
   expect(timing.requestStart).toBeGreaterThanOrEqual(timing.connectEnd);
@@ -51,14 +48,11 @@ it('should work for subresource', async ({ contextFactory, server, browserName, 
   await context.close();
 });
 
-it('should work for SSL', async ({ browser, httpsServer, browserName, platform }) => {
+it('should work for SSL', async ({ browser, httpsServer, browserName: _browserName, platform: _platform }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20654' });
 
   const page = await browser.newPage({ ignoreHTTPSErrors: true });
-  const [request] = await Promise.all([
-    page.waitForEvent('requestfinished'),
-    page.goto(httpsServer.EMPTY_PAGE)
-  ]);
+  const [request] = await Promise.all([page.waitForEvent('requestfinished'), page.goto(httpsServer.EMPTY_PAGE)]);
   const timing = request.timing();
   verifyConnectionTimingConsistency(timing);
   expect(timing.requestStart).toBeGreaterThanOrEqual(timing.connectEnd);
@@ -103,10 +97,10 @@ it('should work for redirect', async ({ contextFactory, browserName, server }) =
 it('should work when serving from memory cache', async ({ contextFactory, server, browserName, isBidi }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright-java/issues/1080' });
   it.fixme(browserName === 'firefox' && !isBidi, 'Response event is not fired in Firefox');
-  server.setRoute('/one-style.css', (req, res) => {
+  server.setRoute('/one-style.css', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/css',
-      'Cache-Control': 'public, max-age=10031518'
+      'Cache-Control': 'public, max-age=10031518',
     });
     res.end(`body { background: red }`);
   });
@@ -114,10 +108,7 @@ it('should work when serving from memory cache', async ({ contextFactory, server
   const context = await contextFactory();
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/one-style.html');
-  const [response] = await Promise.all([
-    page.waitForResponse('**/one-style.css'),
-    page.reload()
-  ]);
+  const [response] = await Promise.all([page.waitForResponse('**/one-style.css'), page.reload()]);
   await response.finished();
 
   const timing = response.request().timing();
@@ -129,7 +120,7 @@ it('should work when serving from memory cache', async ({ contextFactory, server
 });
 
 function verifyTimingValue(value: number, previous: number) {
-  expect(value === -1 || value > 0 && value >= previous);
+  expect(value === -1 || (value > 0 && value >= previous));
 }
 
 function verifyConnectionTimingConsistency(timing) {

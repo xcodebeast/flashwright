@@ -17,15 +17,18 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should retry failures', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'retry-failures.spec.js': `
+  const result = await runInlineTest(
+    {
+      'retry-failures.spec.js': `
       import { test, expect } from '@playwright/test';
       test('flake', async ({}, testInfo) => {
         // Passes on the second run.
         expect(testInfo.retry).toBe(1);
       });
-    `
-  }, { retries: 10 });
+    `,
+    },
+    { retries: 10 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
   expect(result.results.length).toBe(2);
@@ -51,7 +54,7 @@ test('should retry based on config', async ({ runInlineTest }) => {
         // Passes on the third run.
         expect(testInfo.retry).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -116,14 +119,17 @@ test('should retry based on test.describe.configure', async ({ runInlineTest }) 
 });
 
 test('should retry timeout', async ({ runInlineTest }) => {
-  const { exitCode, passed, failed, output } = await runInlineTest({
-    'one-timeout.spec.js': `
+  const { exitCode, passed, failed, output } = await runInlineTest(
+    {
+      'one-timeout.spec.js': `
       import { test, expect } from '@playwright/test';
       test('timeout', async () => {
         await new Promise(f => setTimeout(f, 10000));
       });
-    `
-  }, { timeout: 1000, retries: 2, reporter: 'dot' });
+    `,
+    },
+    { timeout: 1000, retries: 2, reporter: 'dot' }
+  );
   expect(exitCode).toBe(1);
   expect(passed).toBe(0);
   expect(failed).toBe(1);
@@ -131,30 +137,36 @@ test('should retry timeout', async ({ runInlineTest }) => {
 });
 
 test('should fail on unexpected pass with retries', async ({ runInlineTest }) => {
-  const { exitCode, failed, output } = await runInlineTest({
-    'unexpected-pass.spec.js': `
+  const { exitCode, failed, output } = await runInlineTest(
+    {
+      'unexpected-pass.spec.js': `
       import { test, expect } from '@playwright/test';
       test('succeeds', () => {
         test.fail();
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { retries: 1 });
+    `,
+    },
+    { retries: 1 }
+  );
   expect(exitCode).toBe(1);
   expect(failed).toBe(1);
   expect(output).toContain('Expected to fail, but passed.');
 });
 
 test('should retry unexpected pass', async ({ runInlineTest }) => {
-  const { exitCode, passed, failed, output } = await runInlineTest({
-    'unexpected-pass.spec.js': `
+  const { exitCode, passed, failed, output } = await runInlineTest(
+    {
+      'unexpected-pass.spec.js': `
       import { test, expect } from '@playwright/test';
       test('succeeds', () => {
         test.fail();
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { retries: 2, reporter: 'dot' });
+    `,
+    },
+    { retries: 2, reporter: 'dot' }
+  );
   expect(exitCode).toBe(1);
   expect(passed).toBe(0);
   expect(failed).toBe(1);
@@ -162,8 +174,9 @@ test('should retry unexpected pass', async ({ runInlineTest }) => {
 });
 
 test('should not retry expected failure', async ({ runInlineTest }) => {
-  const { exitCode, passed, failed, output } = await runInlineTest({
-    'expected-failure.spec.js': `
+  const { exitCode, passed, failed, output } = await runInlineTest(
+    {
+      'expected-failure.spec.js': `
       import { test, expect } from '@playwright/test';
       test('fails', () => {
         test.fail();
@@ -173,8 +186,10 @@ test('should not retry expected failure', async ({ runInlineTest }) => {
       test('non-empty remaining',() => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { retries: 2, reporter: 'dot' });
+    `,
+    },
+    { retries: 2, reporter: 'dot' }
+  );
   expect(exitCode).toBe(0);
   expect(passed).toBe(2);
   expect(failed).toBe(0);
@@ -182,8 +197,9 @@ test('should not retry expected failure', async ({ runInlineTest }) => {
 });
 
 test('should retry unhandled rejection', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'unhandled-rejection.spec.js': `
+  const result = await runInlineTest(
+    {
+      'unhandled-rejection.spec.js': `
       import { test, expect } from '@playwright/test';
       test('unhandled rejection', async () => {
         setTimeout(() => {
@@ -191,8 +207,10 @@ test('should retry unhandled rejection', async ({ runInlineTest }) => {
         });
         await new Promise(f => setTimeout(f, 2000));
       });
-    `
-  }, { retries: 2, reporter: 'dot' });
+    `,
+    },
+    { retries: 2, reporter: 'dot' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
@@ -201,8 +219,9 @@ test('should retry unhandled rejection', async ({ runInlineTest }) => {
 });
 
 test('should retry beforeAll failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         throw new Error('BeforeAll is bugged!');
@@ -211,8 +230,10 @@ test('should retry beforeAll failure', async ({ runInlineTest }) => {
       });
       test('another passing test', async () => {
       });
-    `
-  }, { retries: 2, reporter: 'dot' });
+    `,
+    },
+    { retries: 2, reporter: 'dot' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
@@ -222,8 +243,9 @@ test('should retry beforeAll failure', async ({ runInlineTest }) => {
 });
 
 test('should retry worker fixture setup failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       import { test as base, expect } from '@playwright/test';
       export const test = base.extend({
         worker: [ async () => {
@@ -231,12 +253,14 @@ test('should retry worker fixture setup failure', async ({ runInlineTest }) => {
         }, { scope: 'worker' } ]
       });
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test } from './helper';
       test('passing test', async ({ worker }) => {
       });
-    `
-  }, { retries: 2, reporter: 'dot' });
+    `,
+    },
+    { retries: 2, reporter: 'dot' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
@@ -245,37 +269,43 @@ test('should retry worker fixture setup failure', async ({ runInlineTest }) => {
 });
 
 test('failed and skipped on retry should be marked as flaky', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('flaky test', async ({}, testInfo) => {
         if (!testInfo.retry)
           throw new Error('Failed on first run');
         test.skip(true, 'Skipped on first retry');
       });
-    `
-  }, { retries: 1, reporter: 'dot' });
+    `,
+    },
+    { retries: 1, reporter: 'dot' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(0);
   expect(result.flaky).toBe(1);
   expect(result.output).toContain('Failed on first run');
-  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'Skipped on first retry', location: expect.anything() }]);
+  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'Skipped on first retry', location: expect.anything() },
+  ]);
 });
 
 test('should run isolated retries at the end of the run', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = { retries: 3, retryStrategy: 'isolated' };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('a', ({}, testInfo) => {
         console.log('\\n%%a-' + testInfo.retry);
         expect(testInfo.retry).toBe(3);
       });
     `,
-    'b.test.js': `
+      'b.test.js': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ retries: 2 });
       test('b', ({}, testInfo) => {
@@ -283,20 +313,14 @@ test('should run isolated retries at the end of the run', async ({ runInlineTest
         expect(testInfo.retry).toBe(2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(2);
   expect(result.results.length).toBe(7);
-  // First attempts run before any retry, and each retry round is interleaved.
-  expect(result.outputLines).toEqual([
-    'a-0',
-    'b-0',
-    'a-1',
-    'b-1',
-    'a-2',
-    'b-2',
-    'a-3',
-  ]);
+  /** First attempts run before any retry, and each retry round is interleaved. */
+  expect(result.outputLines).toEqual(['a-0', 'b-0', 'a-1', 'b-1', 'a-2', 'b-2', 'a-3']);
 });
 
 test('should run isolated retries one by one in a single worker', async ({ runInlineTest }) => {
@@ -323,20 +347,31 @@ test('should run isolated retries one by one in a single worker', async ({ runIn
   expect(result.flaky).toBe(2);
   expect(result.results.length).toBe(4);
   const lines = result.outputLines;
-  // First attempts run in parallel workers, before any retry.
-  expect(lines.slice(0, 2).map(line => line.split('/')[0]).sort()).toEqual(['a-0', 'b-0']);
-  expect(lines.slice(2).map(line => line.split('/')[0]).sort()).toEqual(['a-1', 'b-1']);
-  // Both retries run in the same worker, one by one.
+  /** First attempts run in parallel workers, before any retry. */
+  expect(
+    lines
+      .slice(0, 2)
+      .map(line => line.split('/')[0])
+      .sort()
+  ).toEqual(['a-0', 'b-0']);
+  expect(
+    lines
+      .slice(2)
+      .map(line => line.split('/')[0])
+      .sort()
+  ).toEqual(['a-1', 'b-1']);
+  /** Both retries run in the same worker, one by one. */
   const retryWorkers = lines.slice(2).map(line => line.split('/')[1]);
   expect(retryWorkers[0]).toBe(retryWorkers[1]);
 });
 
 test('should not defer remaining tests with isolated retries', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = { retries: 1, retryStrategy: 'isolated' };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('a1', ({}, testInfo) => {
         console.log('\\n%%a1-' + testInfo.retry);
@@ -346,24 +381,22 @@ test('should not defer remaining tests with isolated retries', async ({ runInlin
         console.log('\\n%%a2-' + testInfo.retry);
       });
     `,
-    'b.test.js': `
+      'b.test.js': `
       import { test, expect } from '@playwright/test';
       test('b1', ({}, testInfo) => {
         console.log('\\n%%b1-' + testInfo.retry);
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(2);
   expect(result.passed).toBe(1);
-  // After "a1" fails, "a2" keeps its priority in the queue and runs
-  // before "b1", while the retry of "a1" is deferred to the end.
-  expect(result.outputLines).toEqual([
-    'a1-0',
-    'a2-0',
-    'b1-0',
-    'a1-1',
-    'b1-1',
-  ]);
+  /**
+   * After "a1" fails, "a2" keeps its priority in the queue and runs
+   * before "b1", while the retry of "a1" is deferred to the end.
+   */
+  expect(result.outputLines).toEqual(['a1-0', 'a2-0', 'b1-0', 'a1-1', 'b1-1']);
 });

@@ -28,7 +28,7 @@ test('connect by channel name error', async ({ cli }) => {
 });
 
 test('attach --cdp=<channel> defaults session name to the channel', async ({ cli }) => {
-  // Connection fails, but the daemon writes its err log under the resolved session name.
+  /** Connection fails, but the daemon writes its err log under the resolved session name. */
   await cli('attach', '--cdp=chrome-dev');
   const folder = await daemonFolder();
   expect(folder).toBeTruthy();
@@ -57,11 +57,15 @@ test('attach via cdp URL keeps the default session', async ({ cdpServer, cli, se
   expect(listOutput).toContain('(attached)');
 });
 
-test('attach via cdp URL honors PLAYWRIGHT_CLI_SESSION as session name', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/414' } }, async ({ cdpServer, cli }) => {
-  await cdpServer.start();
-  const { exitCode } = await cli('attach', `--cdp=${cdpServer.endpoint}`, { env: { PLAYWRIGHT_CLI_SESSION: 'myname' } });
-  expect(exitCode).toBe(0);
-});
+test(
+  'attach via cdp URL honors PLAYWRIGHT_CLI_SESSION as session name',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/414' } },
+  async ({ cdpServer, cli }) => {
+    await cdpServer.start();
+    const { exitCode } = await cli('attach', `--cdp=${cdpServer.endpoint}`, { env: { PLAYWRIGHT_CLI_SESSION: 'myname' } });
+    expect(exitCode).toBe(0);
+  }
+);
 
 test('attach rejects combining --cdp, --endpoint, or --extension', async ({ cli }) => {
   const { error, exitCode } = await cli('attach', '--cdp=chrome-dev', '--endpoint=/tmp/foo');
@@ -104,9 +108,12 @@ test('cdp server', async ({ cdpServer, cli, server }) => {
   await page.goto(server.HELLO_WORLD);
 
   const configPath = test.info().outputPath('config.ini');
-  await fs.promises.writeFile(configPath, `
+  await fs.promises.writeFile(
+    configPath,
+    `
 browser.isolated=false
-`);
+`
+  );
   await cli('attach', `--cdp=${cdpServer.endpoint}`, `--config=${configPath}`);
   const { inlineSnapshot } = await cli('snapshot');
   expect(inlineSnapshot).toContain(`- generic [active] [ref=e1]: Hello, world!`);
@@ -142,29 +149,33 @@ test('tracing-start-stop over cdp', async ({ cdpServer, cli, server }, testInfo)
   expect(fs.existsSync(testInfo.outputPath('.playwright-cli', 'traces', `trace-${timestamp}.network`))).toBeTruthy();
 });
 
-test('attach via cdp with a crashed page', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ cdpServer, cli, server }) => {
-  const browserContext = await cdpServer.start();
-  const [page] = browserContext.pages();
-  await page.goto(server.HELLO_WORLD);
-  const crashedPage = await browserContext.newPage();
-  await crashedPage.goto(server.PREFIX + '/title.html');
-  crashedPage.goto('chrome://crash').catch(() => {});
-  await crashedPage.waitForEvent('crash');
+test(
+  'attach via cdp with a crashed page',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
+  },
+  async ({ cdpServer, cli, server }) => {
+    const browserContext = await cdpServer.start();
+    const [page] = browserContext.pages();
+    await page.goto(server.HELLO_WORLD);
+    const crashedPage = await browserContext.newPage();
+    await crashedPage.goto(server.PREFIX + '/title.html');
+    crashedPage.goto('chrome://crash').catch(() => {});
+    await crashedPage.waitForEvent('crash');
 
-  // Attaching should not hang on the crashed page, and should not list it.
-  const { output: attachOutput, exitCode } = await cli('attach', `--cdp=${cdpServer.endpoint}`);
-  expect(exitCode).toBe(0);
-  expect(attachOutput).toContain(`### Page
+    /** Attaching should not hang on the crashed page, and should not list it. */
+    const { output: attachOutput, exitCode } = await cli('attach', `--cdp=${cdpServer.endpoint}`);
+    expect(exitCode).toBe(0);
+    expect(attachOutput).toContain(`### Page
 - Page URL: ${server.HELLO_WORLD}
 - Page Title: Title`);
-  expect(attachOutput).not.toContain('### Open tabs');
+    expect(attachOutput).not.toContain('### Open tabs');
 
-  const { output: listOutput } = await cli('tab-list');
-  expect(listOutput).toBe(`### Result
+    const { output: listOutput } = await cli('tab-list');
+    expect(listOutput).toBe(`### Result
 - 0: (current) [Title](${server.HELLO_WORLD})`);
 
-  const { inlineSnapshot } = await cli('snapshot');
-  expect(inlineSnapshot).toContain(`- generic [active] [ref=e1]: Hello, world!`);
-});
+    const { inlineSnapshot } = await cli('snapshot');
+    expect(inlineSnapshot).toContain(`- generic [active] [ref=e1]: Hello, world!`);
+  }
+);

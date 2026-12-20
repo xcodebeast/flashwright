@@ -16,13 +16,13 @@
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 import { bundle } from './bundle';
 import { storyTypes } from './tests/storyTypes';
 import packageJSON from './package.json';
-import path from 'path';
 import { istanbul } from '../../utils/build/viteIstanbul';
 
-// https://vitejs.dev/config/
+/** https://vitejs.dev/config/ */
 export default defineConfig({
   base: '',
   plugins: [
@@ -33,7 +33,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      // Flashwright: the hard fork in vendor/.
+      /** Flashwright: the hard fork in vendor/. */
       '@zip.js/zip.js/lib/zip-core.js': path.resolve(__dirname, '../../vendor/zip.js/lib/zip-core.js'),
       '@web': path.resolve(__dirname, '../web/src'),
       '@isomorphic': path.resolve(__dirname, '../isomorphic'),
@@ -50,7 +50,7 @@ export default defineConfig({
         manualChunks: undefined,
         inlineDynamicImports: true,
         entryFileNames: 'report.js',
-        assetFileNames: (assetInfo) => assetInfo.names.some(n => n.endsWith('.css')) ? 'report.css' : '[name][extname]',
+        assetFileNames: assetInfo => (assetInfo.names.some(n => n.endsWith('.css')) ? 'report.css' : '[name][extname]'),
       },
     },
   },

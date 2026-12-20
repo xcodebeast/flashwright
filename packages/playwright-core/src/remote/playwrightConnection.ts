@@ -39,7 +39,14 @@ export class PlaywrightConnection {
   private _onDisconnectPromise: Promise<void> | undefined;
   private _root: DispatcherScope;
 
-  constructor(semaphore: Semaphore, transport: ServerTransport, controller: boolean, playwright: Playwright, initialize: () => Promise<PlaywrightInitializeResult>, id: string) {
+  constructor(
+    semaphore: Semaphore,
+    transport: ServerTransport,
+    controller: boolean,
+    playwright: Playwright,
+    initialize: () => Promise<PlaywrightInitializeResult>,
+    id: string
+  ) {
     this._transport = transport;
     this._semaphore = semaphore;
     this._id = id;
@@ -51,10 +58,12 @@ export class PlaywrightConnection {
       await lock;
       if (!transport.isClosed()) {
         const messageString = JSON.stringify(message);
-        if (debugLogger.isEnabled('server:channel'))
+        if (debugLogger.isEnabled('server:channel')) {
           debugLogger.log('server:channel', `[${this._id}] ${monotonicTime() * 1000} SEND ► ${messageString}`);
-        if (debugLogger.isEnabled('server:metadata'))
+        }
+        if (debugLogger.isEnabled('server:metadata')) {
           this.logServerMetadata(message, messageString, 'SEND');
+        }
         transport.send(messageString);
       }
     };
@@ -69,10 +78,12 @@ export class PlaywrightConnection {
         this.close({ code: 1007, reason: 'Malformed message' });
         return;
       }
-      if (debugLogger.isEnabled('server:channel'))
+      if (debugLogger.isEnabled('server:channel')) {
         debugLogger.log('server:channel', `[${this._id}] ${monotonicTime() * 1000} ◀ RECV ${messageString}`);
-      if (debugLogger.isEnabled('server:metadata'))
+      }
+      if (debugLogger.isEnabled('server:metadata')) {
         this.logServerMetadata(jsonMessage, messageString, 'RECV');
+      }
       this._dispatcherConnection.dispatch(jsonMessage);
     });
 
@@ -91,19 +102,20 @@ export class PlaywrightConnection {
         const browser = options.preLaunchedBrowser;
         browser.options.sdkLanguage = params.sdkLanguage;
         browser.on(Browser.Events.Disconnected, () => {
-          // Underlying browser did close for some reason - force disconnect the client.
+          /** Underlying browser did close for some reason - force disconnect the client. */
           this.close({ code: 1001, reason: 'Browser closed' });
         });
       }
       if (options.preLaunchedAndroidDevice) {
         const androidDevice = options.preLaunchedAndroidDevice;
         androidDevice.on(AndroidDevice.Events.Close, () => {
-          // Underlying android device did close for some reason - force disconnect the client.
+          /** Underlying android device did close for some reason - force disconnect the client. */
           this.close({ code: 1001, reason: 'Android device disconnected' });
         });
       }
-      if (options.dispose)
+      if (options.dispose) {
         this._cleanups.push(options.dispose);
+      }
 
       const dispatcher = new PlaywrightDispatcher(scope, playwright, options);
       this._cleanups.push(() => dispatcher.cleanup());
@@ -113,8 +125,9 @@ export class PlaywrightConnection {
   }
 
   private _onDisconnect(error?: Error): Promise<void> {
-    if (!this._onDisconnectPromise)
+    if (!this._onDisconnectPromise) {
       this._onDisconnectPromise = this._doDisconnect(error);
+    }
     return this._onDisconnectPromise;
   }
 
@@ -123,8 +136,9 @@ export class PlaywrightConnection {
     await this._root.stopPendingOperations(new Error('Disconnected')).catch(() => {});
     this._root._dispose();
     debugLogger.log('server', `[${this._id}] starting cleanup`);
-    for (const cleanup of this._cleanups)
+    for (const cleanup of this._cleanups) {
       await cleanup().catch(() => {});
+    }
     this._semaphore.release();
     debugLogger.log('server', `[${this._id}] finished cleanup`);
   }
@@ -135,18 +149,17 @@ export class PlaywrightConnection {
       id: (message as any).id,
       guid: (message as any).guid,
       method: (message as any).method,
-      payloadSizeInBytes: Buffer.byteLength(messageString, 'utf-8')
+      payloadSizeInBytes: Buffer.byteLength(messageString, 'utf-8'),
     };
     debugLogger.log('server:metadata', (direction === 'SEND' ? 'SEND ► ' : '◀ RECV ') + JSON.stringify(serverLogMetadata));
   }
 
-  async close(reason?: { code: number, reason: string }) {
+  async close(reason?: { code: number; reason: string }) {
     if (!this._onDisconnectPromise) {
       debugLogger.log('server', `[${this._id}] force closing connection: ${reason?.reason || ''} (${reason?.code || 0})`);
       try {
         this._transport.close(reason);
-      } catch (e) {
-      }
+      } catch {}
     }
     await this._onDisconnect();
   }

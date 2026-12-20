@@ -23,7 +23,7 @@ for (const mcpHeadless of [false, true]) {
 
     test('browser', async ({ client, server, mcpBrowser }) => {
       test.skip(!['chrome', 'msedge', 'chromium'].includes(mcpBrowser ?? ''), 'Only chrome is supported for this test');
-      server.setRoute('/', (req, res) => {
+      server.setRoute('/', (_req, res) => {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end(`
           <body></body>

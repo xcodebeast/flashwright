@@ -16,31 +16,41 @@
 
 type PageLike = { evaluate(pageFunction: any): Promise<any> };
 
-// Folds the worker's counters, served by its coverage route in instrumented builds,
-// into the page's, from where the tracing coverage reads.
+/**
+ * Folds the worker's counters, served by its coverage route in instrumented builds,
+ * into the page's, from where the tracing coverage reads.
+ */
 export async function mergeServiceWorkerCoverage(page: PageLike) {
-  if (!process.env.PWTEST_COVERAGE)
+  if (!process.env.PWTEST_COVERAGE) {
     return;
-  await page.evaluate(async () => {
-    if (!navigator.serviceWorker?.controller)
-      return;
-    const response = await fetch('coverage');
-    if (!response.ok)
-      return;
-    const taken = await response.json();
-    const coverage = (window as any).__coverage__ ??= {};
-    for (const [file, data] of Object.entries<any>(taken)) {
-      const existing = coverage[file];
-      if (!existing) {
-        coverage[file] = data;
-        continue;
+  }
+  await page
+    .evaluate(async () => {
+      if (!navigator.serviceWorker?.controller) {
+        return;
       }
-      for (const key of Object.keys(data.s))
-        existing.s[key] += data.s[key];
-      for (const key of Object.keys(data.f))
-        existing.f[key] += data.f[key];
-      for (const key of Object.keys(data.b))
-        existing.b[key] = existing.b[key].map((count: number, i: number) => count + data.b[key][i]);
-    }
-  }).catch(() => {});
+      const response = await fetch('coverage');
+      if (!response.ok) {
+        return;
+      }
+      const taken = await response.json();
+      const coverage = ((window as any).__coverage__ ??= {});
+      for (const [file, data] of Object.entries<any>(taken)) {
+        const existing = coverage[file];
+        if (!existing) {
+          coverage[file] = data;
+          continue;
+        }
+        for (const key of Object.keys(data.s)) {
+          existing.s[key] += data.s[key];
+        }
+        for (const key of Object.keys(data.f)) {
+          existing.f[key] += data.f[key];
+        }
+        for (const key of Object.keys(data.b)) {
+          existing.b[key] = existing.b[key].map((count: number, i: number) => count + data.b[key][i]);
+        }
+      }
+    })
+    .catch(() => {});
 }

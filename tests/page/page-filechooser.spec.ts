@@ -23,7 +23,7 @@ import { parseMultipart } from '../config/multipart';
 
 import type formidable from 'formidable';
 
-test('should upload multiple large files', async ({ page, server, isAndroid, mode }, testInfo) => {
+test('should upload multiple large files', async ({ page, server, isAndroid, mode: _mode }, testInfo) => {
   test.skip(isAndroid);
   test.slow();
 
@@ -32,14 +32,15 @@ test('should upload multiple large files', async ({ page, server, isAndroid, mod
   const uploadFile = testInfo.outputPath('50MB_1.zip');
   const str = 'A'.repeat(1024);
   const stream = fs.createWriteStream(uploadFile);
-  // 49 is close to the actual limit
+  /** 49 is close to the actual limit */
   for (let i = 0; i < 49 * 1024; i++) {
     await new Promise<void>((fulfill, reject) => {
       stream.write(str, err => {
-        if (err)
+        if (err) {
           reject(err);
-        else
+        } else {
           fulfill();
+        }
       });
     });
   }
@@ -61,35 +62,26 @@ test('should upload multiple large files', async ({ page, server, isAndroid, mod
   await Promise.all(uploadFiles.map(path => fs.promises.unlink(path)));
 });
 
-test('should emit event once', async ({ page, server }) => {
+test('should emit event once', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    new Promise(f => page.once('filechooser', f)),
-    page.click('input'),
-  ]);
+  const [chooser] = await Promise.all([new Promise(f => page.once('filechooser', f)), page.click('input')]);
   expect(chooser).toBeTruthy();
 });
 
-test('should emit event via prepend', async ({ page, server }) => {
+test('should emit event via prepend', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    new Promise(f => page.prependListener('filechooser', f)),
-    page.click('input'),
-  ]);
+  const [chooser] = await Promise.all([new Promise(f => page.prependListener('filechooser', f)), page.click('input')]);
   expect(chooser).toBeTruthy();
 });
 
 test('should emit event for iframe', async ({ page, server }) => {
   const frame = await attachFrame(page, 'frame1', server.EMPTY_PAGE);
   await frame.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    new Promise(f => page.once('filechooser', f)),
-    frame.click('input'),
-  ]);
+  const [chooser] = await Promise.all([new Promise(f => page.once('filechooser', f)), frame.click('input')]);
   expect(chooser).toBeTruthy();
 });
 
-test('should emit event on/off', async ({ page, server }) => {
+test('should emit event on/off', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
   const [chooser] = await Promise.all([
     new Promise(f => {
@@ -104,7 +96,7 @@ test('should emit event on/off', async ({ page, server }) => {
   expect(chooser).toBeTruthy();
 });
 
-test('should emit event addListener/removeListener', async ({ page, server }) => {
+test('should emit event addListener/removeListener', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
   const [chooser] = await Promise.all([
     new Promise(f => {
@@ -119,12 +111,9 @@ test('should emit event addListener/removeListener', async ({ page, server }) =>
   expect(chooser).toBeTruthy();
 });
 
-test('should work when file input is attached to DOM', async ({ page, server }) => {
+test('should work when file input is attached to DOM', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(chooser).toBeTruthy();
 });
 
@@ -135,9 +124,9 @@ test('should work when file input is not attached to DOM', async ({ page, asset 
       const el = document.createElement('input');
       el.type = 'file';
       el.click();
-      await new Promise(x => el.oninput = x);
+      await new Promise(x => (el.oninput = x));
       const reader = new FileReader();
-      const promise = new Promise(fulfill => reader.onload = fulfill);
+      const promise = new Promise(fulfill => (reader.onload = fulfill));
       reader.readAsText(el.files[0]);
       return promise.then(() => reader.result);
     }),
@@ -145,7 +134,7 @@ test('should work when file input is not attached to DOM', async ({ page, asset 
   expect(content).toBe('contents of the file');
 });
 
-test('should not throw when filechooser belongs to iframe', async ({ page, server, browserName }) => {
+test('should not throw when filechooser belongs to iframe', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/frames/one-frame.html');
   const frame = page.mainFrame().childFrames()[0];
   await frame.setContent(`
@@ -159,10 +148,7 @@ test('should not throw when filechooser belongs to iframe', async ({ page, serve
       });
     </script>
   `);
-  await Promise.all([
-    page.waitForEvent('filechooser'),
-    frame.click('div')
-  ]);
+  await Promise.all([page.waitForEvent('filechooser'), frame.click('div')]);
   await page.waitForFunction(() => (window as any).__done);
 });
 
@@ -182,39 +168,42 @@ test('should not throw when frame is detached immediately', async ({ page, serve
       });
     </script>
   `);
-  page.on('filechooser', () => {});  // To ensure we handle file choosers.
+  /** To ensure we handle file choosers. */
+  page.on('filechooser', () => {});
   await frame.click('div');
   await page.waitForFunction(() => (window as any).__done);
 });
 
 test('should respect timeout', async ({ page, playwright }) => {
   let error = null;
-  await page.waitForEvent('filechooser', { timeout: 1 }).catch(e => error = e);
+  await page.waitForEvent('filechooser', { timeout: 1 }).catch(e => (error = e));
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
 
 test('should respect default timeout when there is no custom timeout', async ({ page, playwright }) => {
   page.setDefaultTimeout(1);
   let error = null;
-  await page.waitForEvent('filechooser').catch(e => error = e);
+  await page.waitForEvent('filechooser').catch(e => (error = e));
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
 
 test('should prioritize exact timeout over default timeout', async ({ page, playwright }) => {
   page.setDefaultTimeout(0);
   let error = null;
-  await page.waitForEvent('filechooser', { timeout: 1 }).catch(e => error = e);
+  await page.waitForEvent('filechooser', { timeout: 1 }).catch(e => (error = e));
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
 
-test('should work with no timeout', async ({ page, server }) => {
+test('should work with no timeout', async ({ page, server: _server }) => {
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 0 }),
-    page.evaluate(() => window.builtins.setTimeout(() => {
-      const el = document.createElement('input');
-      el.type = 'file';
-      el.click();
-    }, 50))
+    page.evaluate(() =>
+      window.builtins.setTimeout(() => {
+        const el = document.createElement('input');
+        el.type = 'file';
+        el.click();
+      }, 50)
+    ),
   ]);
   expect(chooser).toBeTruthy();
 });
@@ -228,7 +217,7 @@ test('should abort with signal', async ({ page }) => {
   expect(error.cause).toBe('Aborted by user');
 });
 
-test('should return the same file chooser when there are many watchdogs simultaneously', async ({ page, server }) => {
+test('should return the same file chooser when there are many watchdogs simultaneously', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
   const [fileChooser1, fileChooser2] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -240,10 +229,7 @@ test('should return the same file chooser when there are many watchdogs simultan
 
 test('should accept single file', async ({ page, asset }) => {
   await page.setContent(`<input type=file oninput='javascript:console.timeStamp()'>`);
-  const [fileChooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(fileChooser.page()).toBe(page);
   expect(fileChooser.element()).toBeTruthy();
   await fileChooser.setFiles(asset('file-to-upload.txt'));
@@ -251,9 +237,8 @@ test('should accept single file', async ({ page, asset }) => {
   expect(await page.$eval('input', input => input.files[0].name)).toBe('file-to-upload.txt');
 });
 
-// @see https://github.com/microsoft/playwright/issues/4704
+/** @see https://github.com/microsoft/playwright/issues/4704 */
 test('should not trim big uploaded files', async ({ page, server }) => {
-
   const uploaded = new Promise<Record<string, formidable.File>>(resolve => {
     server.setRoute('/upload', async (req, res) => {
       const { files } = await parseMultipart(req);
@@ -282,9 +267,9 @@ test('should be able to read selected file', async ({ page, asset }) => {
     page.waitForEvent('filechooser').then(fileChooser => fileChooser.setFiles(asset('file-to-upload.txt'))),
     page.$eval('input', async picker => {
       picker.click();
-      await new Promise(x => picker.oninput = x);
+      await new Promise(x => (picker.oninput = x));
       const reader = new FileReader();
-      const promise = new Promise(fulfill => reader.onload = fulfill);
+      const promise = new Promise(fulfill => (reader.onload = fulfill));
       reader.readAsText(picker.files[0]);
       return promise.then(() => reader.result);
     }),
@@ -298,7 +283,7 @@ test('should be able to reset selected files with empty file list', async ({ pag
     page.waitForEvent('filechooser').then(fileChooser => fileChooser.setFiles(asset('file-to-upload.txt'))),
     page.$eval('input', async picker => {
       picker.click();
-      await new Promise(x => picker.oninput = x);
+      await new Promise(x => (picker.oninput = x));
       return picker.files.length;
     }),
   ]);
@@ -307,37 +292,28 @@ test('should be able to reset selected files with empty file list', async ({ pag
     page.waitForEvent('filechooser').then(fileChooser => fileChooser.setFiles([])),
     page.$eval('input', async picker => {
       picker.click();
-      await new Promise(x => picker.oninput = x);
+      await new Promise(x => (picker.oninput = x));
       return picker.files.length;
     }),
   ]);
   expect(fileLength2).toBe(0);
 });
 
-test('should work for single file pick', async ({ page, server }) => {
+test('should work for single file pick', async ({ page, server: _server }) => {
   await page.setContent(`<input type=file>`);
-  const [fileChooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(fileChooser.isMultiple()).toBe(false);
 });
 
-test('should work for "multiple"', async ({ page, server }) => {
+test('should work for "multiple"', async ({ page, server: _server }) => {
   await page.setContent(`<input multiple type=file>`);
-  const [fileChooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(fileChooser.isMultiple()).toBe(true);
 });
 
-test('should work for "webkitdirectory"', async ({ page, server }) => {
+test('should work for "webkitdirectory"', async ({ page, server: _server }) => {
   await page.setContent(`<input multiple webkitdirectory type=file>`);
-  const [fileChooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(fileChooser.isMultiple()).toBe(true);
 });
 
@@ -349,29 +325,20 @@ test('should emit event after navigation', async ({ page, server, browserName, b
   page.on('filechooser', () => logs.push('filechooser'));
   await page.goto(server.PREFIX + '/empty.html');
   await page.setContent(`<input type=file>`);
-  await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
   await page.setContent(`<input type=file>`);
-  await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.click('input'),
-  ]);
+  await Promise.all([page.waitForEvent('filechooser'), page.click('input')]);
   expect(logs).toEqual(['filechooser', 'filechooser']);
 });
 
 test('should trigger listener added before navigation', async ({ page, server, browserMajorVersion, isElectron }) => {
   test.skip(isElectron && browserMajorVersion <= 98);
-  // Add listener before cross process navigation.
+  /** Add listener before cross process navigation. */
   const chooserPromise = new Promise(f => page.once('filechooser', f));
   await page.goto(server.PREFIX + '/empty.html');
   await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
   await page.setContent(`<input type=file>`);
-  const [chooser] = await Promise.all([
-    chooserPromise,
-    page.click('input'),
-  ]);
+  const [chooser] = await Promise.all([chooserPromise, page.click('input')]);
   expect(chooser).toBeTruthy();
 });

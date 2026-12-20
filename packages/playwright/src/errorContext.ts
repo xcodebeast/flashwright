@@ -40,8 +40,9 @@ export function buildErrorContext(options: {
 
   const meaningfulErrors = errors.filter(e => !!e.message);
 
-  if (!meaningfulErrors.length && !pageSnapshot)
+  if (!meaningfulErrors.length && !pageSnapshot) {
     return undefined;
+  }
 
   const lines = [
     fixTestInstructions,
@@ -55,59 +56,37 @@ export function buildErrorContext(options: {
     lines.push('', '# Error details');
 
     for (const error of meaningfulErrors) {
-      lines.push(
-          '',
-          '```',
-          stripAnsiEscapes(error.message || ''),
-          '```',
-      );
+      lines.push('', '```', stripAnsiEscapes(error.message || ''), '```');
       if (error.errorContext) {
-        lines.push(
-            '',
-            '```yaml',
-            error.errorContext,
-            '```',
-        );
+        lines.push('', '```yaml', error.errorContext, '```');
       }
     }
   }
 
   if (pageSnapshot) {
-    lines.push(
-        '',
-        '# Page snapshot',
-        '',
-        '```yaml',
-        pageSnapshot,
-        '```',
-    );
+    lines.push('', '# Page snapshot', '', '```yaml', pageSnapshot, '```');
   }
 
   const lastError = meaningfulErrors[meaningfulErrors.length - 1];
   const codeFrame = lastError ? buildCodeFrame(lastError, location) : undefined;
   if (codeFrame) {
-    lines.push(
-        '',
-        '# Test source',
-        '',
-        '```ts',
-        codeFrame,
-        '```',
-    );
+    lines.push('', '# Test source', '', '```ts', codeFrame, '```');
   }
 
   return lines.join('\n');
 }
 
-function buildCodeFrame(error: TestInfoError, testLocation: { file: string; line: number; column: number }): string | undefined {
+function buildCodeFrame(error: TestInfoError, _testLocation: { file: string; line: number; column: number }): string | undefined {
   const stack = error.stack;
-  if (!stack)
+  if (!stack) {
     return undefined;
+  }
 
   const parsed = parseErrorStack(stack);
   const errorLocation = parsed.location;
-  if (!errorLocation)
+  if (!errorLocation) {
     return undefined;
+  }
 
   let source: string;
   try {
@@ -124,8 +103,16 @@ function buildCodeFrame(error: TestInfoError, testLocation: { file: string; line
   const scope = sourceLines.slice(start, end);
   const lineNumberWidth = String(end).length;
   const message = stripAnsiEscapes(error.message || '').split('\n')[0] || undefined;
-  const frame = scope.map((line, index) => `${(start + index + 1) === errorLocation.line ? '> ' : '  '}${(start + index + 1).toString().padEnd(lineNumberWidth, ' ')} | ${line}`);
-  if (message)
-    frame.splice(errorLocation.line - start, 0, `${' '.repeat(lineNumberWidth + 2)} | ${' '.repeat(Math.max(0, errorLocation.column - 2))} ^ ${message}`);
+  const frame = scope.map(
+    (line, index) =>
+      `${start + index + 1 === errorLocation.line ? '> ' : '  '}${(start + index + 1).toString().padEnd(lineNumberWidth, ' ')} | ${line}`
+  );
+  if (message) {
+    frame.splice(
+      errorLocation.line - start,
+      0,
+      `${' '.repeat(lineNumberWidth + 2)} | ${' '.repeat(Math.max(0, errorLocation.column - 2))} ^ ${message}`
+    );
+  }
   return frame.join('\n');
 }

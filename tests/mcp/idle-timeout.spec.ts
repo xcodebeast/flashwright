@@ -16,47 +16,53 @@
 
 import { test, expect, formatLog } from './fixtures';
 
-test('closes the browser after the idle timeout and relaunches it on the next call', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42548' },
-}, async ({ startClient, server }) => {
-  const { client, stderr } = await startClient({
-    args: ['--idle-timeout=500'],
-    env: { DEBUG: 'pw:mcp:test' },
-  });
+test(
+  'closes the browser after the idle timeout and relaunches it on the next call',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42548' },
+  },
+  async ({ startClient, server }) => {
+    const { client, stderr } = await startClient({
+      args: ['--idle-timeout=500'],
+      env: { DEBUG: 'pw:mcp:test' },
+    });
 
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  });
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    });
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create browser (persistent)': 1,
-    'create context': 1,
-    'close browser': 1,
-  });
+    await expect
+      .poll(() => formatLog(stderr()))
+      .toEqual({
+        'create browser (persistent)': 1,
+        'create context': 1,
+        'close browser': 1,
+      });
 
-  const response = await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  });
-  expect(response).toHaveResponse({
-    snapshot: expect.stringContaining(`Hello, world!`),
-  });
+    const response = await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    });
+    expect(response).toHaveResponse({
+      snapshot: expect.stringContaining(`Hello, world!`),
+    });
 
-  const nextResponse = await client.callTool({
-    name: 'browser_snapshot',
-    arguments: {},
-  });
-  expect(nextResponse).toHaveResponse({
-    inlineSnapshot: expect.stringContaining(`Hello, world!`),
-  });
+    const nextResponse = await client.callTool({
+      name: 'browser_snapshot',
+      arguments: {},
+    });
+    expect(nextResponse).toHaveResponse({
+      inlineSnapshot: expect.stringContaining(`Hello, world!`),
+    });
 
-  expect(formatLog(stderr())).toEqual({
-    'create browser (persistent)': 2,
-    'create context': 2,
-    'close browser': 1,
-  });
-});
+    expect(formatLog(stderr())).toEqual({
+      'create browser (persistent)': 2,
+      'create context': 2,
+      'close browser': 1,
+    });
+  }
+);
 
 test('cdp endpoint only disconnects on idle and reconnects to the same pages', async ({ cdpServer, startClient, server }) => {
   const browserContext = await cdpServer.start();
@@ -65,18 +71,22 @@ test('cdp endpoint only disconnects on idle and reconnects to the same pages', a
     env: { DEBUG: 'pw:mcp:test' },
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`Hello, world!`),
   });
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create browser (cdp)': 1,
-    'create context': 1,
-    'close browser': 1,
-  });
+  await expect
+    .poll(() => formatLog(stderr()))
+    .toEqual({
+      'create browser (cdp)': 1,
+      'create context': 1,
+      'close browser': 1,
+    });
   expect(browserContext.pages().map(page => page.url())).toContain(server.HELLO_WORLD);
 
   const response = await client.callTool({

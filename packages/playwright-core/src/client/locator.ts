@@ -17,7 +17,15 @@
 import { inspect } from 'util';
 
 import { asLocatorDescription, locatorCustomDescription } from '@isomorphic/locatorGenerators';
-import { getByAltTextSelector, getByLabelSelector, getByPlaceholderSelector, getByRoleSelector, getByTestIdSelector, getByTextSelector, getByTitleSelector } from '@isomorphic/locatorUtils';
+import {
+  getByAltTextSelector,
+  getByLabelSelector,
+  getByPlaceholderSelector,
+  getByRoleSelector,
+  getByTestIdSelector,
+  getByTextSelector,
+  getByTitleSelector,
+} from '@isomorphic/locatorUtils';
 import { kAnyFrameSelector } from '@isomorphic/selectorParser';
 import { escapeForTextSelector } from '@isomorphic/stringUtils';
 import { isString } from '@isomorphic/rtti';
@@ -36,7 +44,6 @@ import type { AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
 import type { ByRoleOptions } from '@isomorphic/locatorUtils';
 import type * as channels from './channels';
 
-
 export type LocatorOptions = {
   hasText?: string | RegExp;
   hasNotText?: string | RegExp;
@@ -54,48 +61,64 @@ export class Locator implements api.Locator {
     this._frame = frame;
     this._selector = selector;
 
-    if (options?.hasText)
+    if (options?.hasText) {
       this._selector += ` >> internal:has-text=${escapeForTextSelector(options.hasText, false)}`;
+    }
 
-    if (options?.hasNotText)
+    if (options?.hasNotText) {
       this._selector += ` >> internal:has-not-text=${escapeForTextSelector(options.hasNotText, false)}`;
+    }
 
     if (options?.has) {
       const locator = options.has;
-      if (locator._frame !== frame)
+      if (locator._frame !== frame) {
         throw new Error(`Inner "has" locator must belong to the same frame.`);
+      }
       this._selector += ` >> internal:has=` + JSON.stringify(locator._selector);
     }
 
     if (options?.hasNot) {
       const locator = options.hasNot;
-      if (locator._frame !== frame)
+      if (locator._frame !== frame) {
         throw new Error(`Inner "hasNot" locator must belong to the same frame.`);
+      }
       this._selector += ` >> internal:has-not=` + JSON.stringify(locator._selector);
     }
 
-    if (options?.visible !== undefined)
+    if (options?.visible !== undefined) {
       this._selector += ` >> visible=${options.visible ? 'true' : 'false'}`;
+    }
 
-    if (inspect.custom)
+    if (inspect.custom) {
       (this as any)[inspect.custom] = () => this._inspect();
+    }
   }
 
-  private async _withElement<R>(task: (handle: ElementHandle<SVGElement | HTMLElement>, timeout?: number) => Promise<R>, options: { title: string, internal?: boolean, timeout?: number, signal?: AbortSignal }): Promise<R> {
+  private async _withElement<R>(
+    task: (handle: ElementHandle<SVGElement | HTMLElement>, timeout?: number) => Promise<R>,
+    options: { title: string; internal?: boolean; timeout?: number; signal?: AbortSignal }
+  ): Promise<R> {
     const timeout = this._frame._timeout({ timeout: options.timeout }).timeout;
     const deadline = timeout ? monotonicTime() + timeout : 0;
 
-    return await this._frame._wrapApiCall<R>(async () => {
-      const result = await this._frame._channel.waitForSelector({ selector: this._selector, strict: true, state: 'attached' }, { signal: options.signal, timeout });
-      const handle = ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
-      if (!handle)
-        throw new Error(`Could not resolve ${this._selector} to DOM Element`);
-      try {
-        return await task(handle, deadline ? deadline - monotonicTime() : 0);
-      } finally {
-        await handle.dispose();
-      }
-    }, { title: options.title, internal: options.internal });
+    return await this._frame._wrapApiCall<R>(
+      async () => {
+        const result = await this._frame._channel.waitForSelector(
+          { selector: this._selector, strict: true, state: 'attached' },
+          { signal: options.signal, timeout }
+        );
+        const handle = ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
+        if (!handle) {
+          throw new Error(`Could not resolve ${this._selector} to DOM Element`);
+        }
+        try {
+          return await task(handle, deadline ? deadline - monotonicTime() : 0);
+        } finally {
+          await handle.dispose();
+        }
+      },
+      { title: options.title, internal: options.internal }
+    );
   }
 
   _equals(locator: Locator) {
@@ -133,20 +156,39 @@ export class Locator implements api.Locator {
     });
   }
 
-  async drop(payload: DropPayload, options: Omit<channels.FrameDropOptions, 'payloads' | 'localPaths' | 'streams' | 'data' | 'force' | 'trial'> & TimeoutOptions = {}) {
+  async drop(
+    payload: DropPayload,
+    options: Omit<channels.FrameDropOptions, 'payloads' | 'localPaths' | 'streams' | 'data' | 'force' | 'trial'> & TimeoutOptions = {}
+  ) {
     await this._frame._drop(this._selector, payload, { strict: true, ...options });
   }
 
-  async evaluate<R, Arg>(pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>, arg?: Arg, options?: TimeoutOptions & EvaluateOptions): Promise<R> {
-    return await this._withElement(h => h.evaluate(pageFunction, arg, options), { title: 'Evaluate', timeout: options?.timeout, signal: options?.signal });
+  async evaluate<R, Arg>(
+    pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>,
+    arg?: Arg,
+    options?: TimeoutOptions & EvaluateOptions
+  ): Promise<R> {
+    return await this._withElement(h => h.evaluate(pageFunction, arg, options), {
+      title: 'Evaluate',
+      timeout: options?.timeout,
+      signal: options?.signal,
+    });
   }
 
   async evaluateAll<R, Arg>(pageFunction: structs.PageFunctionOn<Element[], Arg, R>, arg?: Arg): Promise<R> {
     return await this._frame.$$eval(this._selector, pageFunction, arg);
   }
 
-  async evaluateHandle<R, Arg>(pageFunction: structs.PageFunctionOn<any, Arg, R>, arg?: Arg, options?: TimeoutOptions & EvaluateOptions): Promise<structs.SmartHandle<R>> {
-    return await this._withElement(h => h.evaluateHandle(pageFunction, arg, options), { title: 'Evaluate', timeout: options?.timeout, signal: options?.signal });
+  async evaluateHandle<R, Arg>(
+    pageFunction: structs.PageFunctionOn<any, Arg, R>,
+    arg?: Arg,
+    options?: TimeoutOptions & EvaluateOptions
+  ): Promise<structs.SmartHandle<R>> {
+    return await this._withElement(h => h.evaluateHandle(pageFunction, arg, options), {
+      title: 'Evaluate',
+      timeout: options?.timeout,
+      signal: options?.signal,
+    });
   }
 
   async fill(value: string, options: channels.ElementHandleFillOptions & TimeoutOptions = {}): Promise<void> {
@@ -158,7 +200,7 @@ export class Locator implements api.Locator {
   }
 
   async _highlight() {
-    // VS Code extension uses this one, keep it for now.
+    /** VS Code extension uses this one, keep it for now. */
     return await this._frame._highlight(this._selector);
   }
 
@@ -173,10 +215,12 @@ export class Locator implements api.Locator {
   }
 
   locator(selectorOrLocator: string | Locator, options?: Omit<LocatorOptions, 'visible'>): Locator {
-    if (isString(selectorOrLocator))
+    if (isString(selectorOrLocator)) {
       return new Locator(this._frame, this._selector + ' >> ' + selectorOrLocator, options);
-    if (selectorOrLocator._frame !== this._frame)
+    }
+    if (selectorOrLocator._frame !== this._frame) {
       throw new Error(`Locators must belong to the same frame.`);
+    }
     return new Locator(this._frame, this._selector + ' >> internal:chain=' + JSON.stringify(selectorOrLocator._selector), options);
   }
 
@@ -257,14 +301,16 @@ export class Locator implements api.Locator {
   }
 
   and(locator: Locator): Locator {
-    if (locator._frame !== this._frame)
+    if (locator._frame !== this._frame) {
       throw new Error(`Locators must belong to the same frame.`);
+    }
     return new Locator(this._frame, this._selector + ` >> internal:and=` + JSON.stringify(locator._selector));
   }
 
   or(locator: Locator): Locator {
-    if (locator._frame !== this._frame)
+    if (locator._frame !== this._frame) {
       throw new Error(`Locators must belong to the same frame.`);
+    }
     return new Locator(this._frame, this._selector + ` >> internal:or=` + JSON.stringify(locator._selector));
   }
 
@@ -333,41 +379,68 @@ export class Locator implements api.Locator {
     return await this._frame.press(this._selector, key, { strict: true, ...options });
   }
 
-  async screenshot(options: Omit<channels.ElementHandleScreenshotOptions, 'mask'> & TimeoutOptions & { path?: string, mask?: api.Locator[] } = {}): Promise<Buffer> {
+  async screenshot(
+    options: Omit<channels.ElementHandleScreenshotOptions, 'mask'> & TimeoutOptions & { path?: string; mask?: api.Locator[] } = {}
+  ): Promise<Buffer> {
     const mask = options.mask as Locator[] | undefined;
-    return await this._withElement((h, timeout) => h.screenshot({ ...options, mask, timeout }), { title: 'Screenshot', timeout: options.timeout, signal: options.signal });
+    return await this._withElement((h, timeout) => h.screenshot({ ...options, mask, timeout }), {
+      title: 'Screenshot',
+      timeout: options.timeout,
+      signal: options.signal,
+    });
   }
 
-  async ariaSnapshot(options: TimeoutOptions & { mode?: 'ai' | 'default', depth?: number, boxes?: boolean } = {}): Promise<string> {
-    const result = await this._frame._channel.ariaSnapshot({ mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes }, this._frame._timeout(options));
+  async ariaSnapshot(options: TimeoutOptions & { mode?: 'ai' | 'default'; depth?: number; boxes?: boolean } = {}): Promise<string> {
+    const result = await this._frame._channel.ariaSnapshot(
+      { mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes },
+      this._frame._timeout(options)
+    );
     return result.snapshot;
   }
 
-  async ariaSnapshotJSON(options: TimeoutOptions & { mode?: 'ai' | 'default', depth?: number, boxes?: boolean } = {}): Promise<AriaSnapshotJSON> {
-    const result = await this._frame._channel.ariaSnapshotJSON({ mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes }, this._frame._timeout(options));
+  async ariaSnapshotJSON(options: TimeoutOptions & { mode?: 'ai' | 'default'; depth?: number; boxes?: boolean } = {}): Promise<AriaSnapshotJSON> {
+    const result = await this._frame._channel.ariaSnapshotJSON(
+      { mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes },
+      this._frame._timeout(options)
+    );
     return result.snapshot;
   }
 
   async scrollIntoViewIfNeeded(options: channels.ElementHandleScrollIntoViewIfNeededOptions & TimeoutOptions = {}) {
-    return await this._withElement((h, timeout) => h.scrollIntoViewIfNeeded({ ...options, timeout }), { title: 'Scroll into view', timeout: options.timeout, signal: options.signal });
+    return await this._withElement((h, timeout) => h.scrollIntoViewIfNeeded({ ...options, timeout }), {
+      title: 'Scroll into view',
+      timeout: options.timeout,
+      signal: options.signal,
+    });
   }
 
-  async selectOption(values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null, options: SelectOptionOptions = {}): Promise<string[]> {
+  async selectOption(
+    values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null,
+    options: SelectOptionOptions = {}
+  ): Promise<string[]> {
     return await this._frame.selectOption(this._selector, values, { strict: true, ...options });
   }
 
   async selectText(options: channels.ElementHandleSelectTextOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._withElement((h, timeout) => h.selectText({ ...options, timeout }), { title: 'Select text', timeout: options.timeout, signal: options.signal });
+    return await this._withElement((h, timeout) => h.selectText({ ...options, timeout }), {
+      title: 'Select text',
+      timeout: options.timeout,
+      signal: options.signal,
+    });
   }
 
   async setChecked(checked: boolean, options?: channels.ElementHandleCheckOptions & TimeoutOptions) {
-    if (checked)
+    if (checked) {
       await this.check(options);
-    else
+    } else {
       await this.uncheck(options);
+    }
   }
 
-  async setInputFiles(files: string | FilePayload | string[] | FilePayload[], options: channels.ElementHandleSetInputFilesOptions & TimeoutOptions = {}) {
+  async setInputFiles(
+    files: string | FilePayload | string[] | FilePayload[],
+    options: channels.ElementHandleSetInputFilesOptions & TimeoutOptions = {}
+  ) {
     return await this._frame.setInputFiles(this._selector, files, { strict: true, ...options });
   }
 
@@ -392,7 +465,7 @@ export class Locator implements api.Locator {
   }
 
   async all(): Promise<Locator[]> {
-    return new Array(await this.count()).fill(0).map((e, i) => this.nth(i));
+    return new Array(await this.count()).fill(0).map((_e, i) => this.nth(i));
   }
 
   async allInnerTexts(): Promise<string[]> {
@@ -406,19 +479,28 @@ export class Locator implements api.Locator {
   waitFor(options: channels.FrameWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }): Promise<void>;
   waitFor(options?: channels.FrameWaitForSelectorOptions & TimeoutOptions): Promise<void>;
   async waitFor(options?: channels.FrameWaitForSelectorOptions & TimeoutOptions): Promise<void> {
-    await this._frame._channel.waitForSelector({ selector: this._selector, strict: true, omitReturnValue: true, ...options }, this._frame._timeout(options));
+    await this._frame._channel.waitForSelector(
+      { selector: this._selector, strict: true, omitReturnValue: true, ...options },
+      this._frame._timeout(options)
+    );
   }
 
-  async waitForFunction<R, Arg>(pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>, arg?: Arg, options?: TimeoutOptions): Promise<void> {
-    await this._frame._channel.waitForFunction({
-      selector: this._selector,
-      strict: true,
-      expression: String(pageFunction),
-      isFunction: typeof pageFunction === 'function',
-      arg: serializeArgument(arg),
-    }, this._frame._timeout(options));
+  async waitForFunction<R, Arg>(
+    pageFunction: structs.PageFunctionOn<SVGElement | HTMLElement, Arg, R>,
+    arg?: Arg,
+    options?: TimeoutOptions
+  ): Promise<void> {
+    await this._frame._channel.waitForFunction(
+      {
+        selector: this._selector,
+        strict: true,
+        expression: String(pageFunction),
+        isFunction: typeof pageFunction === 'function',
+        arg: serializeArgument(arg),
+      },
+      this._frame._timeout(options)
+    );
   }
-
 
   async _expect(expression: string, options: FrameExpectParams): Promise<ExpectResult> {
     return this._frame._expect(expression, {
@@ -446,16 +528,19 @@ export class FrameLocator implements api.FrameLocator {
   }
 
   private _childSelector(selector: string): string {
-    if (this._frameSelector === kAnyFrameSelector)
+    if (this._frameSelector === kAnyFrameSelector) {
       return this._frameSelector + ' >> ' + selector;
+    }
     return this._frameSelector + ' >> internal:control=enter-frame >> ' + selector;
   }
 
   locator(selectorOrLocator: string | Locator, options?: LocatorOptions): Locator {
-    if (isString(selectorOrLocator))
+    if (isString(selectorOrLocator)) {
       return new Locator(this._frame, this._childSelector(selectorOrLocator), options);
-    if (selectorOrLocator._frame !== this._frame)
+    }
+    if (selectorOrLocator._frame !== this._frame) {
       throw new Error(`Locators must belong to the same frame.`);
+    }
     return new Locator(this._frame, this._childSelector(selectorOrLocator._selector), options);
   }
 
@@ -496,8 +581,9 @@ export class FrameLocator implements api.FrameLocator {
   }
 
   private _nthSelector(nth: string): string {
-    if (this._frameSelector === kAnyFrameSelector)
+    if (this._frameSelector === kAnyFrameSelector) {
       throw new Error(`Selecting the nth frame is not allowed on frameLocator().`);
+    }
     return this._frameSelector + ` >> nth=${nth}`;
   }
 
@@ -525,8 +611,10 @@ export function setTestIdAttribute(attributeName: string) {
 }
 
 function cssObjectToString(style: Record<string, string | number>): string {
-  return Object.entries(style).map(([key, value]) => {
-    const property = key.startsWith('--') ? key : key.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-    return `${property}: ${value}`;
-  }).join('; ');
+  return Object.entries(style)
+    .map(([key, value]) => {
+      const property = key.startsWith('--') ? key : key.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+      return `${property}: ${value}`;
+    })
+    .join('; ');
 }

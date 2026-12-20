@@ -70,9 +70,15 @@ export class WVPage implements PageDelegate {
   readonly _browserContext: WVBrowserContext;
   private _firstNonInitialNavigationCommittedPromise: Promise<void>;
   private _firstNonInitialNavigationCommittedFulfill = () => {};
-  _firstNonInitialNavigationCommittedReject = (e: Error) => {};
+  _firstNonInitialNavigationCommittedReject = (_e: Error) => {};
   private _initializedPromise = new ManualPromise<void>();
-  private _lastConsoleMessage: { derivedType: string, text: string, handles: JSHandle[]; count: number, location: types.ConsoleMessageLocation; } | null = null;
+  private _lastConsoleMessage: {
+    derivedType: string;
+    text: string;
+    handles: JSHandle[];
+    count: number;
+    location: types.ConsoleMessageLocation;
+  } | null = null;
   private readonly _requestIdToResponseReceivedPayloadEvent = new Map<string, Protocol.Network.responseReceivedPayload>();
   private _timestampBaselineForWebSocket = new Map<string, number>();
 
@@ -98,7 +104,7 @@ export class WVPage implements PageDelegate {
       this._firstNonInitialNavigationCommittedFulfill = f;
       this._firstNonInitialNavigationCommittedReject = r;
     });
-    // Avoid unhandled rejection on disconnect in the middle of initialization.
+    /** Avoid unhandled rejection on disconnect in the middle of initialization. */
     this._firstNonInitialNavigationCommittedPromise.catch(() => {});
 
     this._dialogHandler = syncServer?.addHandler(body => this._onBridgeDialog(body));
@@ -108,32 +114,56 @@ export class WVPage implements PageDelegate {
     return this._initializedPromise;
   }
 
-  updateEmulatedViewportSize(preserveWindowBoundaries?: boolean): Promise<void> {
+  updateEmulatedViewportSize(_preserveWindowBoundaries?: boolean): Promise<void> {
     throw new Error('Method not implemented.');
   }
 
-  private static async _setEmulateMedia(session: WVSession, mediaType: types.MediaType, colorScheme: types.ColorScheme, reducedMotion: types.ReducedMotion, contrast: types.Contrast): Promise<void> {
+  private static async _setEmulateMedia(
+    session: WVSession,
+    mediaType: types.MediaType,
+    colorScheme: types.ColorScheme,
+    reducedMotion: types.ReducedMotion,
+    contrast: types.Contrast
+  ): Promise<void> {
     const promises = [];
     promises.push(session.send('Page.setEmulatedMedia', { media: mediaType === 'no-override' ? '' : mediaType }));
     let appearance: any = undefined;
     switch (colorScheme) {
-      case 'light': appearance = 'Light'; break;
-      case 'dark': appearance = 'Dark'; break;
-      case 'no-override': appearance = undefined; break;
+      case 'light':
+        appearance = 'Light';
+        break;
+      case 'dark':
+        appearance = 'Dark';
+        break;
+      case 'no-override':
+        appearance = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersColorScheme', value: appearance }));
     let reducedMotionWk: any = undefined;
     switch (reducedMotion) {
-      case 'reduce': reducedMotionWk = 'Reduce'; break;
-      case 'no-preference': reducedMotionWk = 'NoPreference'; break;
-      case 'no-override': reducedMotionWk = undefined; break;
+      case 'reduce':
+        reducedMotionWk = 'Reduce';
+        break;
+      case 'no-preference':
+        reducedMotionWk = 'NoPreference';
+        break;
+      case 'no-override':
+        reducedMotionWk = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersReducedMotion', value: reducedMotionWk }));
     let contrastWk: any = undefined;
     switch (contrast) {
-      case 'more': contrastWk = 'More'; break;
-      case 'no-preference': contrastWk = 'NoPreference'; break;
-      case 'no-override': contrastWk = undefined; break;
+      case 'more':
+        contrastWk = 'More';
+        break;
+      case 'no-preference':
+        contrastWk = 'NoPreference';
+        break;
+      case 'no-override':
+        contrastWk = undefined;
+        break;
     }
     promises.push(session.send('Page.overrideUserPreference', { name: 'PrefersContrast', value: contrastWk }));
     await Promise.all(promises);
@@ -176,11 +206,11 @@ export class WVPage implements PageDelegate {
     throw new Error('Method not implemented.');
   }
 
-  setInputFilePaths(progress: Progress, handle: dom.ElementHandle<HTMLInputElement>, files: string[]): Promise<void> {
+  setInputFilePaths(_progress: Progress, _handle: dom.ElementHandle<HTMLInputElement>, _files: string[]): Promise<void> {
     throw new Error('Method not implemented.');
   }
 
-  startScreencast(options: { width: number; height: number; quality: number; }): void {
+  startScreencast(_options: { width: number; height: number; quality: number }): void {
     throw new Error('Method not implemented.');
   }
 
@@ -199,26 +229,38 @@ export class WVPage implements PageDelegate {
     this._addSessionListeners();
   }
 
-  // This method is called for provisional targets as well. The session passed as the parameter
-  // may be different from the current session and may be destroyed without becoming current.
-  async _initializeSession(session: WVSession, provisional: boolean, resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void): Promise<void> {
+  /**
+   * This method is called for provisional targets as well. The session passed as the parameter
+   * may be different from the current session and may be destroyed without becoming current.
+   */
+  async _initializeSession(
+    session: WVSession,
+    provisional: boolean,
+    resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void
+  ): Promise<void> {
     await this._initializeSessionMayThrow(session, resourceTreeHandler).catch(e => {
-      // Provisional session can be disposed at any time, for example due to new navigation initiating
-      // a new provisional page.
-      if (provisional && session.isDisposed())
+      /**
+       * Provisional session can be disposed at any time, for example due to new navigation initiating
+       * a new provisional page.
+       */
+      if (provisional && session.isDisposed()) {
         return;
-      // Swallow initialization errors due to newer target swap in,
-      // since we will reinitialize again.
-      if (this._session === session)
+      }
+      /**
+       * Swallow initialization errors due to newer target swap in,
+       * since we will reinitialize again.
+       */
+      if (this._session === session) {
         throw e;
+      }
     });
   }
 
-  private async _initializeSessionMayThrow(session: WVSession, resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void): Promise<void> {
-    const [, frameTree] = await Promise.all([
-      session.send('Page.enable'),
-      session.send('Page.getResourceTree'),
-    ] as const);
+  private async _initializeSessionMayThrow(
+    session: WVSession,
+    resourceTreeHandler: (r: Protocol.Page.getResourceTreeReturnValue) => void
+  ): Promise<void> {
+    const [, frameTree] = await Promise.all([session.send('Page.enable'), session.send('Page.getResourceTree')] as const);
     resourceTreeHandler(frameTree);
     await Promise.all([
       session.send('Runtime.enable'),
@@ -227,14 +269,19 @@ export class WVPage implements PageDelegate {
       this._workers.initializeSession(session),
       session.sendMayFail('Page.setBootstrapScript', { source: this._calculateBootstrapScript() }),
       session.sendMayFail('Runtime.evaluate', { expression: saveGlobalsSnapshotSource, returnByValue: true } as any),
-      session.sendMayFail('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false /* lowerCase */) }),
+      session.sendMayFail('Network.setExtraHTTPHeaders', {
+        /** lowerCase = false */
+        headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false),
+      }),
     ]);
     const emulatedMedia = this._page.emulatedMedia();
-    if (emulatedMedia.media || emulatedMedia.colorScheme || emulatedMedia.reducedMotion || emulatedMedia.contrast)
+    if (emulatedMedia.media || emulatedMedia.colorScheme || emulatedMedia.reducedMotion || emulatedMedia.contrast) {
       await WVPage._setEmulateMedia(session, emulatedMedia.media, emulatedMedia.colorScheme, emulatedMedia.reducedMotion, emulatedMedia.contrast);
+    }
     const contextOptions = this._browserContext._options;
-    if (contextOptions.userAgent)
+    if (contextOptions.userAgent) {
       await session.sendMayFail('Page.overrideUserAgent', { value: contextOptions.userAgent });
+    }
     if (this._page.needsRequestInterceptionOrBlocking()) {
       await Promise.all([
         session.sendMayFail('Network.setInterceptionEnabled', { enabled: true }),
@@ -242,8 +289,10 @@ export class WVPage implements PageDelegate {
         session.sendMayFail('Network.addInterception', { url: '.*', stage: 'request', isRegex: true }),
       ]);
     }
-    // Inject the page-side input dispatcher and dialog bridge into the
-    // currently-loaded document too — bootstrap only applies to future navigations.
+    /**
+     * Inject the page-side input dispatcher and dialog bridge into the
+     * currently-loaded document too — bootstrap only applies to future navigations.
+     */
     await session.sendMayFail('Runtime.evaluate', { expression: webViewInputBootstrapSource, returnByValue: true } as any);
     await session.sendMayFail('Runtime.evaluate', { expression: sameDocumentNavigationBridgeSource, returnByValue: true } as any);
     if (this._dialogHandler) {
@@ -256,19 +305,23 @@ export class WVPage implements PageDelegate {
 
   private _createSession(targetId: string): WVSession {
     const session: WVSession = new WVSession(this._outerSession.connection, targetId, (message: any) => {
-      this._outerSession.send('Target.sendMessageToTarget', {
-        targetId,
-        message: JSON.stringify(message),
-      }).catch(e => {
-        session.dispatchMessage({ id: message.id, error: { message: e.message } });
-      });
+      this._outerSession
+        .send('Target.sendMessageToTarget', {
+          targetId,
+          message: JSON.stringify(message),
+        })
+        .catch(e => {
+          session.dispatchMessage({ id: message.id, error: { message: e.message } });
+        });
     });
     return session;
   }
 
   private async _onTargetCreated(event: Protocol.Target.targetCreatedPayload) {
-    // The Target domain only exists for the top-level web-page target, so send it as soon as we know it exists.
-    // Commands sent before the first Target.targetCreated event may be silently dropped as targets may not exist yet.
+    /**
+     * The Target domain only exists for the top-level web-page target, so send it as soon as we know it exists.
+     * Commands sent before the first Target.targetCreated event may be silently dropped as targets may not exist yet.
+     */
     if (!this._sentPauseOnStart) {
       this._sentPauseOnStart = true;
       await this._outerSession.sendMayFail('Target.setPauseOnStart', { pauseOnStart: true });
@@ -276,12 +329,15 @@ export class WVPage implements PageDelegate {
 
     const { targetInfo } = event;
     if (targetInfo.type !== 'page') {
-      // Site-isolated WebKit (iOS 26+) reports a separate target per frame. We
-      // drive the whole page through the top-level page target, so out-of-process
-      // frame targets are not attached. Resume any paused ones so navigation in
-      // the owning page is not blocked waiting on them.
-      if (targetInfo.isPaused)
+      /**
+       * Site-isolated WebKit (iOS 26+) reports a separate target per frame. We
+       * drive the whole page through the top-level page target, so out-of-process
+       * frame targets are not attached. Resume any paused ones so navigation in
+       * the owning page is not blocked waiting on them.
+       */
+      if (targetInfo.isPaused) {
         this._outerSession.sendMayFail('Target.resume', { targetId: targetInfo.targetId });
+      }
       return;
     }
     const session = this._createSession(targetInfo.targetId);
@@ -294,8 +350,9 @@ export class WVPage implements PageDelegate {
       } catch (e) {
         pageOrError = e as Error;
       }
-      if (targetInfo.isPaused)
+      if (targetInfo.isPaused) {
         this._outerSession.sendMayFail('Target.resume', { targetId: targetInfo.targetId });
+      }
       await this._page.reportAsNew(undefined, pageOrError instanceof Page ? undefined : pageOrError);
       this._initializedPromise.resolve();
     } else {
@@ -311,10 +368,11 @@ export class WVPage implements PageDelegate {
 
   private _onDispatchMessageFromTarget(event: Protocol.Target.dispatchMessageFromTargetPayload) {
     const { targetId, message } = event;
-    if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId)
+    if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId) {
       this._provisionalPage._session.dispatchMessage(JSON.parse(message));
-    else if (this._session && this._session.sessionId === targetId)
+    } else if (this._session && this._session.sessionId === targetId) {
       this._session.dispatchMessage(JSON.parse(message));
+    }
   }
 
   private _onDidCommitProvisionalTarget(event: Protocol.Target.didCommitProvisionalTargetPayload) {
@@ -343,18 +401,15 @@ export class WVPage implements PageDelegate {
 
   private async _onBridgeDialog(body: any): Promise<{ accept: boolean; promptText?: string }> {
     const type = body?.type;
-    if (type !== 'alert' && type !== 'confirm' && type !== 'prompt')
+    if (type !== 'alert' && type !== 'confirm' && type !== 'prompt') {
       throw new Error(`Invalid dialog type: ${type}`);
+    }
     const message = typeof body?.message === 'string' ? body.message : '';
     const defaultValue = typeof body?.defaultValue === 'string' ? body.defaultValue : '';
     return await new Promise<{ accept: boolean; promptText?: string }>(resolve => {
-      this._page.browserContext.dialogManager.dialogDidOpen(new dialog.Dialog(
-          this._page,
-          type,
-          message,
-          async (accept: boolean, promptText?: string) => resolve({ accept, promptText }),
-          defaultValue,
-      ));
+      this._page.browserContext.dialogManager.dialogDidOpen(
+        new dialog.Dialog(this._page, type, message, async (accept: boolean, promptText?: string) => resolve({ accept, promptText }), defaultValue)
+      );
     });
   }
 
@@ -362,8 +417,9 @@ export class WVPage implements PageDelegate {
     this._dialogHandler?.dispose();
     eventsHelper.removeEventListeners(this._sessionListeners);
     eventsHelper.removeEventListeners(this._eventListeners);
-    if (this._session)
+    if (this._session) {
       this._session.dispose();
+    }
     if (this._provisionalPage) {
       this._provisionalPage._session.dispose();
       this._provisionalPage.dispose();
@@ -383,8 +439,12 @@ export class WVPage implements PageDelegate {
       eventsHelper.addEventListener(session, 'Page.navigatedWithinDocument', event => this._onFrameNavigatedWithinDocument(event.frameId, event.url)),
       eventsHelper.addEventListener(session, 'Page.frameAttached', event => this._onFrameAttached(event.frameId, event.parentFrameId)),
       eventsHelper.addEventListener(session, 'Page.frameDetached', event => this._onFrameDetached(event.frameId)),
-      eventsHelper.addEventListener(session, 'Page.loadEventFired', event => this._page.frameManager.frameLifecycleEvent(this._page.mainFrame()._id, 'load')),
-      eventsHelper.addEventListener(session, 'Page.domContentEventFired', event => this._page.frameManager.frameLifecycleEvent(this._page.mainFrame()._id, 'domcontentloaded')),
+      eventsHelper.addEventListener(session, 'Page.loadEventFired', _event =>
+        this._page.frameManager.frameLifecycleEvent(this._page.mainFrame()._id, 'load')
+      ),
+      eventsHelper.addEventListener(session, 'Page.domContentEventFired', _event =>
+        this._page.frameManager.frameLifecycleEvent(this._page.mainFrame()._id, 'domcontentloaded')
+      ),
       eventsHelper.addEventListener(session, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
       eventsHelper.addEventListener(session, 'Console.messageAdded', event => this._onConsoleMessage(event)),
       eventsHelper.addEventListener(session, 'Console.messageRepeatCountUpdated', event => this._onConsoleRepeatCountUpdated(event)),
@@ -395,30 +455,49 @@ export class WVPage implements PageDelegate {
       eventsHelper.addEventListener(session, 'Network.loadingFailed', e => this._onLoadingFailed(session, e)),
       eventsHelper.addEventListener(session, 'Network.webSocketCreated', e => this._page.frameManager.onWebSocketCreated(e.requestId, e.url)),
       eventsHelper.addEventListener(session, 'Network.webSocketWillSendHandshakeRequest', event => this._onWebSocketWillSendHandshakeRequest(event)),
-      eventsHelper.addEventListener(session, 'Network.webSocketHandshakeResponseReceived', e => this._page.frameManager.onWebSocketResponse(e.requestId, {
-        status: e.response.status,
-        statusText: e.response.statusText,
-        headers: headersObjectToArray(e.response.headers, ','),
-      })),
-      eventsHelper.addEventListener(session, 'Network.webSocketFrameSent', e => e.response.payloadData && this._page.frameManager.onWebSocketFrameSent(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
-      eventsHelper.addEventListener(session, 'Network.webSocketFrameReceived', e => e.response.payloadData && this._page.frameManager.webSocketFrameReceived(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
+      eventsHelper.addEventListener(session, 'Network.webSocketHandshakeResponseReceived', e =>
+        this._page.frameManager.onWebSocketResponse(e.requestId, {
+          status: e.response.status,
+          statusText: e.response.statusText,
+          headers: headersObjectToArray(e.response.headers, ','),
+        })
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.webSocketFrameSent',
+        e =>
+          e.response.payloadData &&
+          this._page.frameManager.onWebSocketFrameSent(
+            e.requestId,
+            e.response.opcode,
+            e.response.payloadData,
+            this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp)
+          )
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.webSocketFrameReceived',
+        e =>
+          e.response.payloadData &&
+          this._page.frameManager.webSocketFrameReceived(
+            e.requestId,
+            e.response.opcode,
+            e.response.payloadData,
+            this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp)
+          )
+      ),
       eventsHelper.addEventListener(session, 'Network.webSocketClosed', event => this._onWebSocketClosed(event)),
       eventsHelper.addEventListener(session, 'Network.webSocketFrameError', e => this._page.frameManager.webSocketError(e.requestId, e.errorMessage)),
     ];
   }
 
-  private async _updateState<T extends keyof Protocol.CommandParameters>(
-    method: T,
-    params?: Protocol.CommandParameters[T]
-  ): Promise<void> {
+  private async _updateState<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<void> {
     await this._forAllSessions(session => session.send(method, params).then());
   }
 
-  private async _forAllSessions(callback: ((session: WVSession) => Promise<void>)): Promise<void> {
-    const sessions = [
-      this._session
-    ];
-    await Promise.all(sessions.map(session => callback(session).catch(e => {})));
+  private async _forAllSessions(callback: (session: WVSession) => Promise<void>): Promise<void> {
+    const sessions = [this._session];
+    await Promise.all(sessions.map(session => callback(session).catch(_e => {})));
   }
 
   private _handleFrameTree(frameTree: Protocol.Page.FrameResourceTree) {
@@ -427,10 +506,12 @@ export class WVPage implements PageDelegate {
     this._page.frameManager.frameLifecycleEvent(frameTree.frame.id, 'domcontentloaded');
     this._page.frameManager.frameLifecycleEvent(frameTree.frame.id, 'load');
 
-    if (!frameTree.childFrames)
+    if (!frameTree.childFrames) {
       return;
-    for (const child of frameTree.childFrames)
+    }
+    for (const child of frameTree.childFrames) {
       this._handleFrameTree(child);
+    }
   }
 
   _onFrameAttached(frameId: string, parentFrameId: string | null): frames.Frame {
@@ -438,17 +519,28 @@ export class WVPage implements PageDelegate {
   }
 
   private _onFrameNavigated(framePayload: Protocol.Page.Frame, initial: boolean) {
-    // The stock WebKit RDP has no Page.frameAttached event, so we discover child
-    // frames lazily on their first navigation.
-    if (!this._page.frameManager.frame(framePayload.id))
+    /**
+     * The stock WebKit RDP has no Page.frameAttached event, so we discover child
+     * frames lazily on their first navigation.
+     */
+    if (!this._page.frameManager.frame(framePayload.id)) {
       this._onFrameAttached(framePayload.id, framePayload.parentId || null);
+    }
     const frame = this._page.frameManager.frame(framePayload.id)!;
     this._removeContextsForFrame(frame, true);
-    if (!framePayload.parentId)
+    if (!framePayload.parentId) {
       this._workers.clear();
-    this._page.frameManager.frameCommittedNewDocumentNavigation(framePayload.id, framePayload.url, framePayload.name || '', framePayload.loaderId, initial);
-    if (!initial)
+    }
+    this._page.frameManager.frameCommittedNewDocumentNavigation(
+      framePayload.id,
+      framePayload.url,
+      framePayload.name || '',
+      framePayload.loaderId,
+      initial
+    );
+    if (!initial) {
       this._firstNonInitialNavigationCommittedFulfill();
+    }
     const pending = this._pendingMainFrameLoaderResolvers.get(framePayload.id);
     if (pending) {
       this._pendingMainFrameLoaderResolvers.delete(framePayload.id);
@@ -468,32 +560,38 @@ export class WVPage implements PageDelegate {
     for (const [contextId, context] of this._contextIdToContext) {
       if (context.frame === frame) {
         this._contextIdToContext.delete(contextId);
-        if (notifyFrame)
+        if (notifyFrame) {
           frame.contextDestroyed(context);
+        }
       }
     }
   }
 
   private _onExecutionContextCreated(contextPayload: Protocol.Runtime.ExecutionContextDescription) {
-    if (this._contextIdToContext.has(contextPayload.id))
+    if (this._contextIdToContext.has(contextPayload.id)) {
       return;
+    }
     const frame = this._page.frameManager.frame(contextPayload.frameId);
-    if (!frame)
+    if (!frame) {
       return;
-    if (contextPayload.type !== 'normal')
+    }
+    if (contextPayload.type !== 'normal') {
       return;
+    }
     const delegate = new WVExecutionContext(this._session, contextPayload.id);
     const context = new dom.FrameExecutionContext(delegate, frame, 'main');
     frame.contextCreated('main', context);
     this._contextIdToContext.set(contextPayload.id, context);
   }
 
-  async navigateFrame(frame: frames.Frame, url: string, referrer: string | undefined): Promise<frames.GotoResult> {
-    if (frame.parentFrame())
+  async navigateFrame(frame: frames.Frame, url: string, _referrer: string | undefined): Promise<frames.GotoResult> {
+    if (frame.parentFrame()) {
       throw new Error('Navigating subframes is not supported on stock WebKit RDP — only the main frame can be navigated.');
+    }
 
-    if (url.startsWith('data:'))
+    if (url.startsWith('data:')) {
       return await this._navigateToDataUrl(frame, url);
+    }
     return await this._navigateMainFrame(frame, url);
   }
 
@@ -515,13 +613,12 @@ export class WVPage implements PageDelegate {
 
   private async _navigateToDataUrl(frame: frames.Frame, url: string): Promise<frames.GotoResult> {
     const match = /^data:([^,]*),([\s\S]*)$/.exec(url);
-    if (!match)
+    if (!match) {
       throw new Error(`Invalid data URL: ${url.slice(0, 80)}`);
+    }
     const meta = match[1];
     const data = match[2];
-    const content = /;base64$/i.test(meta)
-      ? Buffer.from(data, 'base64').toString('utf8')
-      : decodeURIComponent(data);
+    const content = /;base64$/i.test(meta) ? Buffer.from(data, 'base64').toString('utf8') : decodeURIComponent(data);
     const result = await this._navigateMainFrame(frame, 'about:blank');
     await this._session.sendMayFail('Runtime.evaluate', {
       expression: `(function() { document.open(); document.write(${JSON.stringify(content)}); document.close(); })()`,
@@ -530,8 +627,10 @@ export class WVPage implements PageDelegate {
   }
 
   _onConsoleMessage(event: Protocol.Console.messageAddedPayload) {
-    // Note: do no introduce await in this function, otherwise we lose the ordering.
-    // For example, frame.setContent relies on this.
+    /**
+     * Note: do no introduce await in this function, otherwise we lose the ordering.
+     * For example, frame.setContent relies on this.
+     */
     const { type, level, text, parameters, url, line: lineNumber, column: columnNumber, source } = event.message;
 
     if (level === 'debug' && parameters && parameters.length >= 2 && parameters[0].type === 'string') {
@@ -539,8 +638,9 @@ export class WVPage implements PageDelegate {
 
       if (bindingName.value === BINDING_CALL_TAG && bindingArg.type === 'string') {
         const context = this._bindingCallContext(parameters);
-        if (context)
+        if (context) {
           this._page.onBindingCalled(bindingArg.value, context).catch(e => debugLogger.log('error', e));
+        }
         return;
       }
 
@@ -555,9 +655,14 @@ export class WVPage implements PageDelegate {
 
       let stack: string;
       if (event.message.stackTrace) {
-        stack = text + '\n' + event.message.stackTrace.callFrames.map(callFrame => {
-          return `    at ${callFrame.functionName || 'unknown'} (${callFrame.url}:${callFrame.lineNumber}:${callFrame.columnNumber})`;
-        }).join('\n');
+        stack =
+          text +
+          '\n' +
+          event.message.stackTrace.callFrames
+            .map(callFrame => {
+              return `    at ${callFrame.functionName || 'unknown'} (${callFrame.url}:${callFrame.lineNumber}:${callFrame.columnNumber})`;
+            })
+            .join('\n');
       } else {
         stack = '';
       }
@@ -576,10 +681,11 @@ export class WVPage implements PageDelegate {
     }
 
     let derivedType: string = type || '';
-    if (type === 'log')
+    if (type === 'log') {
       derivedType = level;
-    else if (type === 'timing')
+    } else if (type === 'timing') {
       derivedType = 'timeEnd';
+    }
 
     const handles: JSHandle[] = [];
     for (const p of parameters || []) {
@@ -588,11 +694,12 @@ export class WVPage implements PageDelegate {
         const objectId = JSON.parse(p.objectId);
         context = this._contextIdToContext.get(objectId.injectedScriptId);
       } else {
-        // Pick any context if the parameter is a value.
+        /** Pick any context if the parameter is a value. */
         context = [...this._contextIdToContext.values()].find(c => c.frame === this._page.mainFrame());
       }
-      if (!context)
+      if (!context) {
         return;
+      }
       handles.push(createHandle(context, p));
     }
     this._lastConsoleMessage = {
@@ -620,22 +727,20 @@ export class WVPage implements PageDelegate {
 
   _onConsoleRepeatCountUpdated(event: Protocol.Console.messageRepeatCountUpdatedPayload) {
     if (this._lastConsoleMessage) {
-      const {
-        derivedType,
-        text,
-        handles,
-        count,
-        location
-      } = this._lastConsoleMessage;
+      const { derivedType, text, handles, count, location } = this._lastConsoleMessage;
       const timestamp = event.timestamp ? event.timestamp * 1000 : Date.now();
-      for (let i = count; i < event.count; ++i)
+      for (let i = count; i < event.count; ++i) {
         this._page.addConsoleMessage(null, derivedType, handles, location, handles.length ? undefined : text, timestamp);
+      }
       this._lastConsoleMessage.count = event.count;
     }
   }
 
   async updateExtraHTTPHeaders(): Promise<void> {
-    await this._updateState('Network.setExtraHTTPHeaders', { headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false /* lowerCase */) });
+    await this._updateState('Network.setExtraHTTPHeaders', {
+      /** lowerCase = false */
+      headers: headersArrayToObject(this._calculateExtraHTTPHeaders(), false),
+    });
   }
 
   _calculateExtraHTTPHeaders(): types.HeadersArray {
@@ -653,8 +758,7 @@ export class WVPage implements PageDelegate {
     await this._updateState('Page.overrideUserAgent', { value: contextOptions.userAgent });
   }
 
-  async bringToFront(): Promise<void> {
-  }
+  async bringToFront(): Promise<void> {}
 
   noUtilityWorld() {
     return true;
@@ -679,20 +783,22 @@ export class WVPage implements PageDelegate {
   }
 
   async setCookies(cookies: Protocol.Page.Cookie[]): Promise<void> {
-    for (const cookie of cookies)
+    for (const cookie of cookies) {
       await this._session.send('Page.setCookie', { cookie });
+    }
   }
 
-  async deleteCookies(cookies: { cookieName: string, url: string }[]): Promise<void> {
-    for (const { cookieName, url } of cookies)
+  async deleteCookies(cookies: { cookieName: string; url: string }[]): Promise<void> {
+    for (const { cookieName, url } of cookies) {
       await this._session.send('Page.deleteCookie', { cookieName, url });
+    }
   }
 
-  async addInitScript(initScript: InitScript): Promise<void> {
+  async addInitScript(_initScript: InitScript): Promise<void> {
     await this._updateBootstrapScript();
   }
 
-  async removeInitScripts(initScripts: InitScript[]): Promise<void> {
+  async removeInitScripts(_initScripts: InitScript[]): Promise<void> {
     await this._updateBootstrapScript();
   }
 
@@ -706,9 +812,11 @@ export class WVPage implements PageDelegate {
 
   private _calculateBootstrapScript(): string {
     const scripts: string[] = [];
-    // The injected script lives in the main world here, so snapshot the globals it
-    // depends on before any page script runs and stash them on a non-standard property
-    // that the injected script falls back to if the page later deletes them.
+    /**
+     * The injected script lives in the main world here, so snapshot the globals it
+     * depends on before any page script runs and stash them on a non-standard property
+     * that the injected script falls back to if the page later deletes them.
+     */
     scripts.push(saveGlobalsSnapshotSource);
     if (!this._page.browserContext._options.isMobile) {
       scripts.push('delete window.orientation');
@@ -721,8 +829,9 @@ export class WVPage implements PageDelegate {
     scripts.push(bindingBridgeSource);
     scripts.push(sameDocumentNavigationBridgeSource);
     scripts.push(webViewInputBootstrapSource);
-    if (this._dialogHandler)
+    if (this._dialogHandler) {
       scripts.push(dialogBridgeSource(this._dialogHandler.endpoint));
+    }
     scripts.push(...this._page.allInitScripts().map(script => script.source));
     return scripts.join(';\n');
   }
@@ -734,7 +843,7 @@ export class WVPage implements PageDelegate {
        * We polyfill the subset that's used for feature detection, so that login flows that'd work in Safari don't crash with "PublicKeyCredential is not defined" in CI.
        * https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential
        */
-      // Flashwright: a class declaration, because esbuild drops the names of class expressions.
+      /** Flashwright: a class declaration, because esbuild drops the names of class expressions. */
       class PublicKeyCredential {
         constructor() {
           throw new TypeError('Illegal constructor');
@@ -766,26 +875,40 @@ export class WVPage implements PageDelegate {
     this._session.connection.close();
   }
 
-  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number; }): Promise<void> {
+  async setBackgroundColor(_color?: { r: number; g: number; b: number; a: number }): Promise<void> {
     throw new Error('Method not implemented');
   }
 
   private validateScreenshotDimension(side: number, omitDeviceScaleFactor: boolean) {
-    // Cairo based implementations (Linux and Windows) have hard limit of 32767
-    // (see https://github.com/microsoft/playwright/issues/16727).
-    if (process.platform === 'darwin')
+    /**
+     * Cairo based implementations (Linux and Windows) have hard limit of 32767
+     * (see https://github.com/microsoft/playwright/issues/16727).
+     */
+    if (process.platform === 'darwin') {
       return;
-    if (!omitDeviceScaleFactor && this._page.browserContext._options.deviceScaleFactor)
+    }
+    if (!omitDeviceScaleFactor && this._page.browserContext._options.deviceScaleFactor) {
       side = Math.ceil(side * this._page.browserContext._options.deviceScaleFactor);
-    if (side > 32767)
+    }
+    if (side > 32767) {
       throw new Error('Cannot take screenshot larger than 32767 pixels on any dimension');
+    }
   }
 
-  async takeScreenshot(progress: Progress, format: string, documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device'): Promise<Buffer> {
+  async takeScreenshot(
+    progress: Progress,
+    format: string,
+    documentRect: types.Rect | undefined,
+    viewportRect: types.Rect | undefined,
+    quality: number | undefined,
+    _fitsViewport: boolean,
+    scale: 'css' | 'device'
+  ): Promise<Buffer> {
     const rect = (documentRect || viewportRect)!;
     const omitDeviceScaleFactor = scale === 'css';
-    if (omitDeviceScaleFactor)
+    if (omitDeviceScaleFactor) {
       throw new Error('css screenshots are not implemented');
+    }
     this.validateScreenshotDimension(rect.width, omitDeviceScaleFactor);
     this.validateScreenshotDimension(rect.height, omitDeviceScaleFactor);
     const result = await progress.race(this._session.send('Page.snapshotRect', { ...rect, coordinateSystem: documentRect ? 'Page' : 'Viewport' }));
@@ -795,16 +918,17 @@ export class WVPage implements PageDelegate {
       buffer = jpegjs.encode(PNG.sync.read(buffer), quality).data;
     } else if (format === 'webp') {
       const png = PNG.sync.read(buffer);
-      // Match the native WebKit encoder: webp quality 100 (or omitted) is lossless.
-      buffer = (quality === undefined || quality >= 100) ? encodeWebp(png, { lossless: true }) : encodeWebp(png, { quality });
+      /** Match the native WebKit encoder: webp quality 100 (or omitted) is lossless. */
+      buffer = quality === undefined || quality >= 100 ? encodeWebp(png, { lossless: true }) : encodeWebp(png, { quality });
     }
     return buffer;
   }
 
   async getContentFrame(handle: dom.ElementHandle): Promise<frames.Frame | null> {
-    if (!handle._objectId)
+    if (!handle._objectId) {
       return null;
-    // A frame-owner node's contentDocument.frameId is the framed document's frame.
+    }
+    /** A frame-owner node's contentDocument.frameId is the framed document's frame. */
     const { node } = await this._requestNodeViaDOM(handle._objectId);
     const frameId = node?.contentDocument?.frameId;
     return frameId ? this._page.frameManager.frame(frameId) : null;
@@ -812,33 +936,37 @@ export class WVPage implements PageDelegate {
 
   async getOwnerFrame(handle: dom.ElementHandle): Promise<string | null> {
     if (handle._objectId) {
-      // A node's frameId is its containing frame, even for a cross-frame handle.
+      /** A node's frameId is its containing frame, even for a cross-frame handle. */
       const { node } = await this._requestNodeViaDOM(handle._objectId);
-      if (node?.frameId)
+      if (node?.frameId) {
         return node.frameId;
+      }
     }
     return handle._frame._id;
   }
 
-  // Resolves a Runtime objectId to its DOM.Node. DOM.requestNode streams the node
-  // and its ancestor path through DOM.setChildNodes, but only once DOM.getDocument
-  // has let the agent observe the document. Returns the requested node along with
-  // every node seen along the way, keyed by id.
-  private async _requestNodeViaDOM(objectId: string): Promise<{ node: Protocol.DOM.Node | undefined, nodesById: Map<number, Protocol.DOM.Node> }> {
+  /**
+   * Resolves a Runtime objectId to its DOM.Node. DOM.requestNode streams the node
+   * and its ancestor path through DOM.setChildNodes, but only once DOM.getDocument
+   * has let the agent observe the document. Returns the requested node along with
+   * every node seen along the way, keyed by id.
+   */
+  private async _requestNodeViaDOM(objectId: string): Promise<{ node: Protocol.DOM.Node | undefined; nodesById: Map<number, Protocol.DOM.Node> }> {
     const nodesById = new Map<number, Protocol.DOM.Node>();
     const collect = (nodes: Protocol.DOM.Node[] | undefined) => {
       for (const node of nodes || []) {
         nodesById.set(node.nodeId, node);
         collect(node.children);
         collect(node.shadowRoots);
-        if (node.contentDocument)
+        if (node.contentDocument) {
           collect([node.contentDocument]);
-        if (node.templateContent)
+        }
+        if (node.templateContent) {
           collect([node.templateContent]);
+        }
       }
     };
-    const listener = eventsHelper.addEventListener(this._session, 'DOM.setChildNodes',
-        (e: Protocol.DOM.setChildNodesPayload) => collect(e.nodes));
+    const listener = eventsHelper.addEventListener(this._session, 'DOM.setChildNodes', (e: Protocol.DOM.setChildNodesPayload) => collect(e.nodes));
     try {
       const { root } = await this._session.send('DOM.getDocument');
       collect([root]);
@@ -853,8 +981,9 @@ export class WVPage implements PageDelegate {
 
   async getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
     const quads = await this.getContentQuads(handle);
-    if (!quads || !quads.length)
+    if (!quads || !quads.length) {
       return null;
+    }
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -872,25 +1001,30 @@ export class WVPage implements PageDelegate {
 
   async scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
     const result = await handle.evaluateInUtility(([, node, rect]) => {
-      if (!node.isConnected)
+      if (!node.isConnected) {
         return 'error:notconnected';
-      if (!(node instanceof Element))
+      }
+      if (!(node instanceof Element)) {
         return 'error:notvisible';
+      }
       const box = node.getBoundingClientRect();
-      if (!box.width && !box.height && !node.getClientRects().length)
+      if (!box.width && !box.height && !node.getClientRects().length) {
         return 'error:notvisible';
+      }
       const innerW = document.documentElement.clientWidth;
       const innerH = document.documentElement.clientHeight;
       const target = rect
         ? { left: box.left + rect.x, top: box.top + rect.y, right: box.left + rect.x + rect.width, bottom: box.top + rect.y + rect.height }
         : { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
       const fullyVisible = target.left >= 0 && target.top >= 0 && target.right <= innerW && target.bottom <= innerH;
-      if (!fullyVisible)
+      if (!fullyVisible) {
         node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      }
       return 'done';
     }, rect ?? null);
-    if (result === 'error:notvisible' || result === 'error:notconnected' || result === 'done')
+    if (result === 'error:notvisible' || result === 'error:notconnected' || result === 'done') {
       return result;
+    }
     return 'error:notconnected';
   }
 
@@ -901,13 +1035,17 @@ export class WVPage implements PageDelegate {
   async getContentQuads(handle: dom.ElementHandle): Promise<types.Quad[] | null> {
     const result = await handle.evaluateInUtility(([, node]) => {
       let element: Element | null = node as Element;
-      while (element && element.nodeType !== 1 /* Node.ELEMENT_NODE */)
+      /** Node.ELEMENT_NODE = 1 */
+      while (element && element.nodeType !== 1) {
         element = element.parentNode as Element | null;
-      if (!element)
+      }
+      if (!element) {
         return null;
+      }
       const rects = element.getClientRects();
-      if (!rects.length)
+      if (!rects.length) {
         return null;
+      }
       return Array.from(rects, r => [
         { x: r.left, y: r.top },
         { x: r.right, y: r.top },
@@ -915,38 +1053,43 @@ export class WVPage implements PageDelegate {
         { x: r.left, y: r.bottom },
       ]);
     }, {});
-    if (!result || typeof result === 'string')
+    if (!result || typeof result === 'string') {
       return null;
+    }
     let quads = result as types.Quad[];
     let frame: frames.Frame | null = handle._frame;
     while (frame?.parentFrame()) {
       const frameElement = await this.getFrameElement(frame).catch(() => null);
-      if (!frameElement)
+      if (!frameElement) {
         return null;
-      const offset = await frameElement.evaluateInUtility(([injected, iframe]) => {
-        const element = iframe as Element;
-        const style = injected.describeIFrameStyle(element);
-        if (style === 'error:notconnected' || style === 'transformed')
-          return null;
-        const rect = element.getBoundingClientRect();
-        return { x: rect.left + style.left, y: rect.top + style.top };
-      }, {}).finally(() => frameElement.dispose());
-      if (!offset || typeof offset === 'string')
+      }
+      const offset = await frameElement
+        .evaluateInUtility(([injected, iframe]) => {
+          const element = iframe as Element;
+          const style = injected.describeIFrameStyle(element);
+          if (style === 'error:notconnected' || style === 'transformed') {
+            return null;
+          }
+          const rect = element.getBoundingClientRect();
+          return { x: rect.left + style.left, y: rect.top + style.top };
+        }, {})
+        .finally(() => frameElement.dispose());
+      if (!offset || typeof offset === 'string') {
         return null;
+      }
       quads = quads.map(quad => quad.map(point => ({ x: point.x + offset.x, y: point.y + offset.y })) as types.Quad);
       frame = frame.parentFrame();
     }
     return quads;
   }
 
-  async adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
+  async adoptElementHandle<T extends Node>(_handle: dom.ElementHandle<T>, _to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
     throw new Error('Method not implemented');
   }
 
-  async inputActionEpilogue(): Promise<void> {
-  }
+  async inputActionEpilogue(): Promise<void> {}
 
-  async deepestFrameForPoint(progress: Progress, x: number, y: number): Promise<{ frame: frames.Frame, point: types.Point }> {
+  async deepestFrameForPoint(progress: Progress, x: number, y: number): Promise<{ frame: frames.Frame; point: types.Point }> {
     const path = await this.framePointerPath(progress, x, y);
     return path[path.length - 1];
   }
@@ -955,19 +1098,22 @@ export class WVPage implements PageDelegate {
     let frame: frames.Frame = this._page.mainFrame();
     for (;;) {
       const context = await progress.race(frame.mainContext());
-      const iframe = await progress.race(context.evaluateHandle(() => (globalThis as any).__pwWebViewInput.activeIFrame())) as dom.ElementHandle;
+      const iframe = (await progress.race(context.evaluateHandle(() => (globalThis as any).__pwWebViewInput.activeIFrame()))) as dom.ElementHandle;
       const childFrame = await this._childFrameAndDispose(progress, iframe);
-      if (!childFrame)
+      if (!childFrame) {
         break;
+      }
       frame = childFrame;
     }
     return frame;
   }
 
-  // Walk from the main frame into the deepest <iframe> that contains the point,
-  // recording each frame and the point translated into that frame's coordinates.
-  async framePointerPath(progress: Progress, x: number, y: number): Promise<{ frame: frames.Frame, point: types.Point }[]> {
-    const path: { frame: frames.Frame, point: types.Point }[] = [];
+  /**
+   * Walk from the main frame into the deepest <iframe> that contains the point,
+   * recording each frame and the point translated into that frame's coordinates.
+   */
+  async framePointerPath(progress: Progress, x: number, y: number): Promise<{ frame: frames.Frame; point: types.Point }[]> {
+    const path: { frame: frames.Frame; point: types.Point }[] = [];
     let frame: frames.Frame = this._page.mainFrame();
     let point: types.Point = { x, y };
     for (;;) {
@@ -975,10 +1121,11 @@ export class WVPage implements PageDelegate {
       const context = await progress.race(frame.mainContext());
       const position = await progress.race(context.evaluateHandle(p => (globalThis as any).__pwWebViewInput.positionInIFrame(p.x, p.y), point));
       try {
-        const iframe = await position.getProperty(progress, 'iframe') as dom.ElementHandle;
+        const iframe = (await position.getProperty(progress, 'iframe')) as dom.ElementHandle;
         const childFrame = await this._childFrameAndDispose(progress, iframe);
-        if (!childFrame)
+        if (!childFrame) {
           break;
+        }
         frame = childFrame;
         point = await progress.race(position.evaluate(result => ({ x: result.x, y: result.y })));
       } finally {
@@ -996,16 +1143,18 @@ export class WVPage implements PageDelegate {
     }
   }
 
-  async resetForReuse(progress: Progress): Promise<void> {
-  }
+  async resetForReuse(_progress: Progress): Promise<void> {}
 
   async getFrameElement(frame: frames.Frame): Promise<dom.ElementHandle> {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
-    // Requesting the frame's own document streams its ancestor path, which
-    // includes the owner element (and its siblings). Pick the one whose
-    // contentDocument is this frame, then resolve it in the parent's context.
+    }
+    /**
+     * Requesting the frame's own document streams its ancestor path, which
+     * includes the owner element (and its siblings). Pick the one whose
+     * contentDocument is this frame, then resolve it in the parent's context.
+     */
     const documentHandle = await (await frame.mainContext()).evaluateHandle(() => document);
     let ownerNodeId: number | undefined;
     try {
@@ -1022,8 +1171,9 @@ export class WVPage implements PageDelegate {
       documentHandle.dispose();
     }
     const resolved = ownerNodeId !== undefined ? await this._session.sendMayFail('DOM.resolveNode', { nodeId: ownerNodeId }) : null;
-    if (!resolved || resolved.object.subtype === 'null')
+    if (!resolved || resolved.object.subtype === 'null') {
       throw new Error('Frame has been detached.');
+    }
     return createHandle(await parent.mainContext(), resolved.object) as dom.ElementHandle;
   }
 
@@ -1039,31 +1189,36 @@ export class WVPage implements PageDelegate {
   }
 
   _onRequestWillBeSent(session: WVSession, event: Protocol.Network.requestWillBeSentPayload) {
-    if (event.request.url.startsWith('data:'))
+    if (event.request.url.startsWith('data:')) {
       return;
-    // WebKit started dispatching network events for about:blank after https://commits.webkit.org/292206@main.
-    if (event.request.url.startsWith('about:'))
+    }
+    /** WebKit started dispatching network events for about:blank after https://commits.webkit.org/292206@main. */
+    if (event.request.url.startsWith('about:')) {
       return;
+    }
 
-    // We do not support intercepting redirects.
-    if (this._page.needsRequestInterceptionOrBlocking() && !event.redirectResponse)
+    /** We do not support intercepting redirects. */
+    if (this._page.needsRequestInterceptionOrBlocking() && !event.redirectResponse) {
       this._requestIdToRequestWillBeSentEvent.set(event.requestId, event);
-    else
+    } else {
       this._onRequest(session, event, false);
+    }
   }
 
   private _onRequest(session: WVSession, event: Protocol.Network.requestWillBeSentPayload, intercepted: boolean) {
     let redirectedFrom: WVInterceptableRequest | null = null;
     if (event.redirectResponse) {
       const request = this._requestIdToRequest.get(event.requestId);
-      // If we connect late to the target, we could have missed the requestWillBeSent event.
+      /** If we connect late to the target, we could have missed the requestWillBeSent event. */
       if (request) {
         this._handleRequestRedirect(request, event.requestId, event.redirectResponse, event.timestamp);
         redirectedFrom = request;
       }
     }
-    // The frame may be null for a subframe document request that arrives before
-    // Page.frameNavigated creates its frame.
+    /**
+     * The frame may be null for a subframe document request that arrives before
+     * Page.frameNavigated creates its frame.
+     */
     const frame = redirectedFrom ? redirectedFrom.request.frame() : (this._page.frameManager.frame(event.frameId) ?? null);
     const isNavigationRequest = event.type === 'Document';
     const documentId = isNavigationRequest ? event.loaderId : undefined;
@@ -1071,8 +1226,10 @@ export class WVPage implements PageDelegate {
     let route;
     if (intercepted) {
       route = new WVRouteImpl(session, event.requestId);
-      // There is no point in waiting for the raw headers in Network.responseReceived when intercepting.
-      // Use provisional headers as raw headers, so that client can call allHeaders() from the route handler.
+      /**
+       * There is no point in waiting for the raw headers in Network.responseReceived when intercepting.
+       * Use provisional headers as raw headers, so that client can call allHeaders() from the route handler.
+       */
       request.request.setRawRequestHeaders(null);
     }
     this._requestIdToRequest.set(event.requestId, request);
@@ -1095,8 +1252,10 @@ export class WVPage implements PageDelegate {
   _onRequestIntercepted(session: WVSession, event: Protocol.Network.requestInterceptedPayload) {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (!requestWillBeSentEvent) {
-      // Intercepted, although we do not intend to allow interception.
-      // Just continue.
+      /**
+       * Intercepted, although we do not intend to allow interception.
+       * Just continue.
+       */
       session.sendMayFail('Network.interceptWithRequest', { requestId: event.requestId });
       return;
     }
@@ -1108,14 +1267,17 @@ export class WVPage implements PageDelegate {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (requestWillBeSentEvent) {
       this._requestIdToRequestWillBeSentEvent.delete(event.requestId);
-      // We received a response, so the request won't be intercepted (e.g. it was handled by a
-      // service worker and we don't intercept service workers).
+      /**
+       * We received a response, so the request won't be intercepted (e.g. it was handled by a
+       * service worker and we don't intercept service workers).
+       */
       this._onRequest(session, requestWillBeSentEvent, false);
     }
     const request = this._requestIdToRequest.get(event.requestId);
-    // FileUpload sends a response without a matching request.
-    if (!request)
+    /** FileUpload sends a response without a matching request. */
+    if (!request) {
       return;
+    }
 
     this._requestIdToResponseReceivedPayloadEvent.set(event.requestId, event);
     const response = request.createResponse(event.response);
@@ -1125,20 +1287,25 @@ export class WVPage implements PageDelegate {
       this._onLoadingFailed(session, {
         requestId: event.requestId,
         errorText: 'Aborted: 204 No Content',
-        timestamp: event.timestamp
+        timestamp: event.timestamp,
       });
     }
   }
 
   _onLoadingFinished(event: Protocol.Network.loadingFinishedPayload) {
     const request = this._requestIdToRequest.get(event.requestId);
-    // For certain requestIds we never receive requestWillBeSent event.
-    // @see https://crbug.com/750469
-    if (!request)
+    /**
+     * For certain requestIds we never receive requestWillBeSent event.
+     * @see https://crbug.com/750469
+     */
+    if (!request) {
       return;
+    }
 
-    // Under certain conditions we never get the Network.responseReceived
-    // event from protocol. @see https://crbug.com/883475
+    /**
+     * Under certain conditions we never get the Network.responseReceived
+     * event from protocol. @see https://crbug.com/883475
+     */
     const response = request.request._existingResponse();
     if (response) {
       const responseReceivedPayload = this._requestIdToResponseReceivedPayloadEvent.get(event.requestId);
@@ -1155,7 +1322,7 @@ export class WVPage implements PageDelegate {
 
       response._requestFinished(helper.secondsToRoundishMillis(event.timestamp - request._timestamp));
     } else {
-      // Use provisional headers if we didn't have the response with raw headers.
+      /** Use provisional headers if we didn't have the response with raw headers. */
       request.request.setRawRequestHeaders(null);
     }
 
@@ -1168,16 +1335,21 @@ export class WVPage implements PageDelegate {
     const requestWillBeSentEvent = this._requestIdToRequestWillBeSentEvent.get(event.requestId);
     if (requestWillBeSentEvent) {
       this._requestIdToRequestWillBeSentEvent.delete(event.requestId);
-      // If loading failed, the request won't be intercepted (e.g. it was handled by a
-      // service worker and we don't intercept service workers).
+      /**
+       * If loading failed, the request won't be intercepted (e.g. it was handled by a
+       * service worker and we don't intercept service workers).
+       */
       this._onRequest(session, requestWillBeSentEvent, false);
     }
 
     const request = this._requestIdToRequest.get(event.requestId);
-    // For certain requestIds we never receive requestWillBeSent event.
-    // @see https://crbug.com/750469
-    if (!request)
+    /**
+     * For certain requestIds we never receive requestWillBeSent event.
+     * @see https://crbug.com/750469
+     */
+    if (!request) {
       return;
+    }
 
     const response = request.request._existingResponse();
     if (response) {
@@ -1188,7 +1360,7 @@ export class WVPage implements PageDelegate {
       response.setEncodedBodySize(null);
       response._requestFinished(helper.secondsToRoundishMillis(event.timestamp - request._timestamp));
     } else {
-      // Use provisional headers if we didn't have the response with raw headers.
+      /** Use provisional headers if we didn't have the response with raw headers. */
       request.request.setRawRequestHeaders(null);
     }
     this._requestIdToRequest.delete(event.requestId);
@@ -1218,31 +1390,34 @@ export class WVPage implements PageDelegate {
     return true;
   }
 
-  async setDockTile(image: Buffer): Promise<void> {
-  }
+  async setDockTile(_image: Buffer): Promise<void> {}
 }
 
 function parseRemoteAddress(value?: string) {
-  if (!value)
+  if (!value) {
     return;
+  }
 
   try {
     const colon = value.lastIndexOf(':');
     const dot = value.lastIndexOf('.');
-    if (dot < 0) { // IPv6ish:port
+    if (dot < 0) {
+      /** IPv6ish:port */
       return {
         ipAddress: `[${value.slice(0, colon)}]`,
-        port: +value.slice(colon + 1)
+        port: +value.slice(colon + 1),
       };
     }
 
-    if (colon > dot) { // IPv4:port
+    if (colon > dot) {
+      /** IPv4:port */
       const [address, port] = value.split(':');
       return {
         ipAddress: address,
         port: +port,
       };
-    } else { // IPv6ish.port
+    } else {
+      /** IPv6ish.port */
       const [address, port] = value.split('.');
       return {
         ipAddress: `[${address}]`,
@@ -1255,10 +1430,12 @@ function parseRemoteAddress(value?: string) {
 function isLoadedSecurely(url: string, timing: network.ResourceTiming) {
   try {
     const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'wss:' && u.protocol !== 'sftp:')
+    if (u.protocol !== 'https:' && u.protocol !== 'wss:' && u.protocol !== 'sftp:') {
       return false;
-    if (timing.secureConnectionStart === -1 && timing.connectStart !== -1)
+    }
+    if (timing.secureConnectionStart === -1 && timing.connectStart !== -1) {
       return false;
+    }
     return true;
   } catch (_) {}
 }

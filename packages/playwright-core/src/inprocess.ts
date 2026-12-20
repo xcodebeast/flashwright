@@ -25,19 +25,23 @@ import type { Playwright as PlaywrightAPI } from './client/playwright';
 import type { Language } from '@isomorphic/locatorGenerators';
 
 export function createInProcessPlaywright(): PlaywrightAPI {
-  const playwright = createPlaywright({ sdkLanguage: (process.env.PW_LANG_NAME as Language | undefined) || 'javascript', isClientCollocatedWithServer: true });
+  const playwright = createPlaywright({
+    sdkLanguage: (process.env.PW_LANG_NAME as Language | undefined) || 'javascript',
+    isClientCollocatedWithServer: true,
+  });
   setCoreDir(packageRoot);
   const clientConnection = new Connection();
   clientConnection.useRawBuffers();
-  const dispatcherConnection = new DispatcherConnection(true /* in process */);
+  /** in process */
+  const dispatcherConnection = new DispatcherConnection(true);
 
-  // Dispatch synchronously at first.
+  /** Dispatch synchronously at first. */
   dispatcherConnection.onmessage = message => clientConnection.dispatch(message);
   clientConnection.onmessage = message => dispatcherConnection.dispatch(message);
 
   const rootScope = new RootDispatcher(dispatcherConnection);
 
-  // Initialize Playwright channel.
+  /** Initialize Playwright channel. */
   new PlaywrightDispatcher(rootScope, playwright);
   const playwrightAPI = clientConnection.getObjectWithKnownName('Playwright') as PlaywrightAPI;
   playwrightAPI.chromium._serverLauncher = new BrowserServerLauncherImpl('chromium');
@@ -45,15 +49,17 @@ export function createInProcessPlaywright(): PlaywrightAPI {
   playwrightAPI.webkit._serverLauncher = new BrowserServerLauncherImpl('webkit');
   playwrightAPI._android._serverLauncher = new AndroidServerLauncherImpl();
 
-  // Switch to async dispatch after we got Playwright object.
+  /** Switch to async dispatch after we got Playwright object. */
   dispatcherConnection.onmessage = message => setImmediate(() => clientConnection.dispatch(message));
   clientConnection.onmessage = message => setImmediate(() => dispatcherConnection.dispatch(message));
 
   clientConnection.toImpl = x => {
-    if (x instanceof Connection)
+    if (x instanceof Connection) {
       return x === clientConnection ? dispatcherConnection : undefined;
-    if (!x)
+    }
+    if (!x) {
       return dispatcherConnection._dispatcherByGuid.get('');
+    }
     return dispatcherConnection._dispatcherByGuid.get(x._guid)!._object;
   };
   return playwrightAPI;

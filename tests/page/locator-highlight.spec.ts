@@ -22,7 +22,7 @@ it.skip(({ mode }) => mode !== 'default', 'Highlight element has a closed shadow
 it('should highlight locator', async ({ page }) => {
   await page.setContent(`<input type='text' />`);
   await page.locator('input').highlight();
-  await expect(page.locator('x-pw-tooltip')).toHaveText('locator(\'input\')');
+  await expect(page.locator('x-pw-tooltip')).toHaveText("locator('input')");
   await expect(page.locator('x-pw-highlight')).toBeVisible();
   const box1 = roundBox(await page.locator('input').boundingBox());
   const box2 = roundBox(await page.locator('x-pw-highlight').boundingBox());

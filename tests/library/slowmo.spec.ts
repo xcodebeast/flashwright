@@ -23,9 +23,10 @@ async function checkSlowMo(toImpl: (api: any) => any, page: Page, task: () => Pr
   let didSlowMo = false;
   const dispatcherConnection = toImpl((page as any)._connection);
   const orig = dispatcherConnection._doSlowMo;
-  dispatcherConnection._doSlowMo = async (sdkObject: any) => {
-    if (didSlowMo)
+  dispatcherConnection._doSlowMo = async (_sdkObject: any) => {
+    if (didSlowMo) {
       throw new Error('already did slowmo');
+    }
     await new Promise(x => setTimeout(x, 100));
     didSlowMo = true;
   };
@@ -185,8 +186,12 @@ async function checkFrameSlowMo(toImpl: (api: any) => any, page: Page, server: T
   await checkSlowMo(toImpl, page, task.bind(null, frame));
 }
 
-
-async function checkElementSlowMo(toImpl: (api: any) => any, page: Page, selector: string, task: (element: ElementHandle<HTMLElement>) => Promise<unknown>) {
+async function checkElementSlowMo(
+  toImpl: (api: any) => any,
+  page: Page,
+  selector: string,
+  task: (element: ElementHandle<HTMLElement>) => Promise<unknown>
+) {
   await page.setContent(`
     <button>a</button>
     <input type="checkbox" class="check">

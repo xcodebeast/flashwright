@@ -32,26 +32,26 @@ import { inheritAndCleanEnv } from '../config/utils';
 export { countTimes } from '../config/commonFixtures';
 
 type CliRunResult = {
-  exitCode: number,
-  output: string,
-  outputLines: string[],
+  exitCode: number;
+  output: string;
+  outputLines: string[];
 };
 
 export type RunResult = {
-  exitCode: number,
-  output: string,
-  stdout: string,
-  stderr: string,
-  outputLines: string[],
-  rawOutput: string,
-  passed: number,
-  failed: number,
-  flaky: number,
-  skipped: number,
-  interrupted: number,
-  didNotRun: number,
-  report: JSONReport,
-  results: JSONReportTestResult[],
+  exitCode: number;
+  output: string;
+  stdout: string;
+  stderr: string;
+  outputLines: string[];
+  rawOutput: string;
+  passed: number;
+  failed: number;
+  flaky: number;
+  skipped: number;
+  interrupted: number;
+  didNotRun: number;
+  report: JSONReport;
+  results: JSONReportTestResult[];
 };
 
 type TSCResult = {
@@ -79,13 +79,16 @@ export async function writeFiles(testInfo: TestInfo, files: Files, initial: bool
     };
   }
 
-  await Promise.all(Object.keys(files).map(async name => {
-    const fullName = path.join(baseDir, name);
-    if (files[name] === undefined)
-      return;
-    await fs.promises.mkdir(path.dirname(fullName), { recursive: true });
-    await fs.promises.writeFile(fullName, files[name]);
-  }));
+  await Promise.all(
+    Object.keys(files).map(async name => {
+      const fullName = path.join(baseDir, name);
+      if (files[name] === undefined) {
+        return;
+      }
+      await fs.promises.mkdir(path.dirname(fullName), { recursive: true });
+      await fs.promises.writeFile(fullName, files[name]);
+    })
+  );
 
   return baseDir;
 }
@@ -95,16 +98,18 @@ export const cliEntrypoint = path.join(__dirname, '../../packages/playwright-tes
 const configFile = (baseDir: string, files: Files): string | undefined => {
   for (const [name, content] of Object.entries(files)) {
     if (name.includes('playwright.config')) {
-      if (content.includes('reporter:') || content.includes('reportSlowTests:'))
+      if (content.includes('reporter:') || content.includes('reportSlowTests:')) {
         return path.resolve(baseDir, name);
+      }
     }
   }
   return undefined;
 };
 
 function findPackageJSONDir(files: Files, dir: string) {
-  while (dir && !files[dir + '/package.json'])
+  while (dir && !files[dir + '/package.json']) {
     dir = path.dirname(dir);
+  }
   return dir;
 }
 
@@ -119,19 +124,29 @@ function toParamList(params: any): string[] {
   return paramList;
 }
 
-function startPlaywrightTest(childProcess: CommonFixtures['childProcess'], baseDir: string, params: any, env: NodeJS.ProcessEnv, options: RunOptions): TestChildProcess {
+function startPlaywrightTest(
+  childProcess: CommonFixtures['childProcess'],
+  baseDir: string,
+  params: any,
+  env: NodeJS.ProcessEnv,
+  options: RunOptions
+): TestChildProcess {
   const paramList = toParamList(params);
   const args = ['test'];
-  args.push(
-      '--workers=2',
-      ...paramList
-  );
-  if (options.additionalArgs)
+  args.push('--workers=2', ...paramList);
+  if (options.additionalArgs) {
     args.push(...options.additionalArgs);
+  }
   return startPlaywrightChildProcess(childProcess, baseDir, args, env, options);
 }
 
-function startPlaywrightChildProcess(childProcess: CommonFixtures['childProcess'], baseDir: string, args: string[], env: NodeJS.ProcessEnv, options: RunOptions): TestChildProcess {
+function startPlaywrightChildProcess(
+  childProcess: CommonFixtures['childProcess'],
+  baseDir: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  options: RunOptions
+): TestChildProcess {
   return childProcess({
     command: ['node', cliEntrypoint, ...args],
     env: inheritAndCleanEnv(env),
@@ -139,14 +154,23 @@ function startPlaywrightChildProcess(childProcess: CommonFixtures['childProcess'
   });
 }
 
-async function runPlaywrightTest(childProcess: CommonFixtures['childProcess'], baseDir: string, params: any, env: NodeJS.ProcessEnv, options: RunOptions, files: Files, mergeReports: (reportFolder: string, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<CliRunResult>, useIntermediateMergeReport: boolean): Promise<RunResult> {
+async function runPlaywrightTest(
+  childProcess: CommonFixtures['childProcess'],
+  baseDir: string,
+  params: any,
+  env: NodeJS.ProcessEnv,
+  options: RunOptions,
+  files: Files,
+  mergeReports: (reportFolder: string, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<CliRunResult>,
+  useIntermediateMergeReport: boolean
+): Promise<RunResult> {
   let reporter;
   if (useIntermediateMergeReport) {
     reporter = params.reporter;
     params.reporter = 'blob';
   }
   const reportFile = path.join(baseDir, 'report.json');
-  // When we have useIntermediateMergeReport, we want the JSON reporter only at the merge step.
+  /** When we have useIntermediateMergeReport, we want the JSON reporter only at the merge step. */
   const envWithJsonReporter = {
     PW_TEST_REPORTER: 'json',
     PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
@@ -158,11 +182,13 @@ async function runPlaywrightTest(childProcess: CommonFixtures['childProcess'], b
 
   if (useIntermediateMergeReport) {
     const additionalArgs = [];
-    if (reporter)
+    if (reporter) {
       additionalArgs.push('--reporter', reporter);
+    }
     const config = configFile(baseDir, files);
-    if (config)
+    if (config) {
       additionalArgs.push('--config', config);
+    }
     const cwd = options.cwd ? path.resolve(baseDir, options.cwd) : baseDir;
     const packageRoot = path.resolve(baseDir, findPackageJSONDir(files, options.cwd ?? ''));
     const relativeBlobReportPath = path.relative(cwd, path.join(packageRoot, 'blob-report'));
@@ -182,18 +208,21 @@ async function runPlaywrightTest(childProcess: CommonFixtures['childProcess'], b
 
   const results: JSONReportTestResult[] = [];
   function visitSuites(suites?: JSONReportSuite[]) {
-    if (!suites)
+    if (!suites) {
       return;
+    }
     for (const suite of suites) {
       for (const spec of suite.specs) {
-        for (const test of spec.tests)
+        for (const test of spec.tests) {
           results.push(...test.results);
+        }
       }
       visitSuites(suite.suites);
     }
   }
-  if (report)
+  if (report) {
     visitSuites(report.suites);
+  }
 
   return {
     ...parsed,
@@ -206,7 +235,12 @@ async function runPlaywrightTest(childProcess: CommonFixtures['childProcess'], b
   };
 }
 
-async function runPlaywrightCLI(childProcess: CommonFixtures['childProcess'], args: string[], baseDir: string, env: NodeJS.ProcessEnv): Promise<{ output: string, stdout: string, stderr: string, exitCode: number }> {
+async function runPlaywrightCLI(
+  childProcess: CommonFixtures['childProcess'],
+  args: string[],
+  baseDir: string,
+  env: NodeJS.ProcessEnv
+): Promise<{ output: string; stdout: string; stderr: string; exitCode: number }> {
   const testProcess = childProcess({
     command: ['node', cliEntrypoint, ...args],
     env: inheritAndCleanEnv(env),
@@ -218,169 +252,180 @@ async function runPlaywrightCLI(childProcess: CommonFixtures['childProcess'], ar
 
 export type RunOptions = {
   additionalArgs?: string[];
-  cwd?: string,
+  cwd?: string;
 };
 type Fixtures = {
   writeFiles: (files: Files) => Promise<string>;
   deleteFile: (file: string) => Promise<void>;
   git: (command: string) => void;
   runInlineTest: (files: Files, params?: Params, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<RunResult>;
-  runCLICommand: (files: Files, command: string, args?: string[]) => Promise<{ stdout: string, stderr: string, exitCode: number }>;
+  runCLICommand: (files: Files, command: string, args?: string[]) => Promise<{ stdout: string; stderr: string; exitCode: number }>;
   startCLICommand: (files: Files, command: string, args?: string[], options?: RunOptions, env?: NodeJS.ProcessEnv) => Promise<TestChildProcess>;
   runWatchTest: (files: Files, params?: Params, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<TestChildProcess>;
   interactWithTestRunner: (files: Files, params?: Params, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<TestChildProcess>;
   runTSC: (files: Files) => Promise<TSCResult>;
-  mergeReports: (reportFolder: string, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<CliRunResult>
+  mergeReports: (reportFolder: string, env?: NodeJS.ProcessEnv, options?: RunOptions) => Promise<CliRunResult>;
   useIntermediateMergeReport: boolean;
-  nodeVersion: { major: number, minor: number, patch: number };
+  nodeVersion: { major: number; minor: number; patch: number };
 };
 
 export const test = base
-    .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures as any)
-    .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures as any)
-    .extend<Fixtures>({
-      writeFiles: async ({}, use, testInfo) => {
-        await use(files => writeFiles(testInfo, files, false));
-      },
+  .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures as any)
+  .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures as any)
+  .extend<Fixtures>({
+    writeFiles: async ({}, use, testInfo) => {
+      await use(files => writeFiles(testInfo, files, false));
+    },
 
-      deleteFile: async ({}, use, testInfo) => {
-        await use(async file => {
-          const baseDir = testInfo.outputPath();
-          await fs.promises.unlink(path.join(baseDir, file));
-        });
-      },
-
-      git: async ({}, use, testInfo) => {
+    deleteFile: async ({}, use, testInfo) => {
+      await use(async file => {
         const baseDir = testInfo.outputPath();
-        const git = (command: string) => execSync(`git ${command}`, { cwd: baseDir, stdio: process.env.PWTEST_DEBUG ? 'inherit' : 'ignore' });
-        git(`init --initial-branch=main`);
-        git(`config --local user.name "Robert Botman"`);
-        git(`config --local user.email "botty@mcbotface.com"`);
-        git(`config --local core.autocrlf false`);
-        await use((command: string) => git(command));
-      },
+        await fs.promises.unlink(path.join(baseDir, file));
+      });
+    },
 
-      runInlineTest: async ({ childProcess, mergeReports, useIntermediateMergeReport }, use, testInfo: TestInfo) => {
-        const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
-        await use(async (files: Files, params: Params = {}, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
-          const baseDir = await writeFiles(testInfo, files, true);
-          return await runPlaywrightTest(childProcess, baseDir, params, { PWTEST_CACHE_DIR: cacheDir, ...env }, options, files, mergeReports, useIntermediateMergeReport);
+    git: async ({}, use, testInfo) => {
+      const baseDir = testInfo.outputPath();
+      const git = (command: string) => execSync(`git ${command}`, { cwd: baseDir, stdio: process.env.PWTEST_DEBUG ? 'inherit' : 'ignore' });
+      git(`init --initial-branch=main`);
+      git(`config --local user.name "Robert Botman"`);
+      git(`config --local user.email "botty@mcbotface.com"`);
+      git(`config --local core.autocrlf false`);
+      await use((command: string) => git(command));
+    },
+
+    runInlineTest: async ({ childProcess, mergeReports, useIntermediateMergeReport }, use, testInfo: TestInfo) => {
+      const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
+      await use(async (files: Files, params: Params = {}, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
+        const baseDir = await writeFiles(testInfo, files, true);
+        return await runPlaywrightTest(
+          childProcess,
+          baseDir,
+          params,
+          { PWTEST_CACHE_DIR: cacheDir, ...env },
+          options,
+          files,
+          mergeReports,
+          useIntermediateMergeReport
+        );
+      });
+      await removeFolders([cacheDir]);
+    },
+
+    runCLICommand: async ({ childProcess }, use, testInfo: TestInfo) => {
+      const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
+      await use(async (files: Files, command: string, args?: string[]) => {
+        const baseDir = await writeFiles(testInfo, files, true);
+        return await runPlaywrightCLI(childProcess, [command, ...(args || [])], baseDir, { PWTEST_CACHE_DIR: cacheDir });
+      });
+      await removeFolders([cacheDir]);
+    },
+
+    startCLICommand: async ({ childProcess }, use, testInfo: TestInfo) => {
+      const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
+      await use(async (files: Files, command: string, args?: string[], options: RunOptions = {}, env: NodeJS.ProcessEnv = {}) => {
+        const baseDir = await writeFiles(testInfo, files, true);
+        return startPlaywrightChildProcess(childProcess, baseDir, [command, ...(args || [])], { ...env, PWTEST_CACHE_DIR: cacheDir }, options);
+      });
+      await removeFolders([cacheDir]);
+    },
+
+    runWatchTest: async ({ interactWithTestRunner }, use, _testInfo: TestInfo) => {
+      await use((files, params, env, options) => interactWithTestRunner(files, params, { ...env, PWTEST_WATCH: '1' }, options));
+    },
+
+    interactWithTestRunner: async ({ childProcess }, use, testInfo: TestInfo) => {
+      const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
+      let testProcess: TestChildProcess | undefined;
+      await use(async (files: Files, params: Params = {}, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
+        const baseDir = await writeFiles(testInfo, files, true);
+        testProcess = startPlaywrightTest(childProcess, baseDir, params, { PWTEST_CACHE_DIR: cacheDir, ...env }, options);
+        return testProcess;
+      });
+      await testProcess?.kill();
+      await removeFolders([cacheDir]);
+    },
+
+    runTSC: async ({ childProcess }, use, testInfo) => {
+      testInfo.slow();
+
+      await use(async files => {
+        const baseDir = await writeFiles(testInfo, { 'tsconfig.json': JSON.stringify(TSCONFIG), ...files }, true);
+        const tsc = childProcess({
+          /** TypeScript 6: these scenarios include options that TypeScript 7 removed, such as baseUrl. */
+          command: [process.execPath, require.resolve('typescript/bin/tsc'), '-p', baseDir],
+          cwd: baseDir,
+          shell: true,
         });
-        await removeFolders([cacheDir]);
-      },
+        const { exitCode } = await tsc.exited;
+        return { exitCode, output: tsc.output };
+      });
+    },
 
-      runCLICommand: async ({ childProcess }, use, testInfo: TestInfo) => {
-        const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
-        await use(async (files: Files, command: string, args?: string[]) => {
-          const baseDir = await writeFiles(testInfo, files, true);
-          return await runPlaywrightCLI(childProcess, [command, ...(args || [])], baseDir, { PWTEST_CACHE_DIR: cacheDir });
+    mergeReports: async ({ childProcess }, use) => {
+      await use(async (reportFolder: string, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
+        const command = ['node', cliEntrypoint, 'merge-reports', reportFolder];
+        if (options.additionalArgs) {
+          command.push(...options.additionalArgs);
+        }
+
+        const cwd = options.cwd ? path.resolve(test.info().outputDir, options.cwd) : test.info().outputDir;
+        const testProcess = childProcess({
+          command,
+          env: inheritAndCleanEnv(env),
+          cwd,
         });
-        await removeFolders([cacheDir]);
-      },
+        const { exitCode } = await testProcess.exited;
+        const output = testProcess.output.toString();
+        return {
+          exitCode,
+          output,
+          outputLines: parseOutputLines(output),
+        };
+      });
+    },
 
-      startCLICommand: async ({ childProcess }, use, testInfo: TestInfo) => {
-        const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
-        await use(async (files: Files, command: string, args?: string[], options: RunOptions = {}, env: NodeJS.ProcessEnv = {}) => {
-          const baseDir = await writeFiles(testInfo, files, true);
-          return startPlaywrightChildProcess(childProcess, baseDir, [command, ...(args || [])], { ...env, PWTEST_CACHE_DIR: cacheDir }, options);
-        });
-        await removeFolders([cacheDir]);
-      },
+    nodeVersion: async ({}, use) => {
+      const [major, minor, patch] = process.versions.node.split('.');
+      await use({ major: +major, minor: +minor, patch: +patch });
+    },
 
-      runWatchTest: async ({ interactWithTestRunner }, use, testInfo: TestInfo) => {
-        await use((files, params, env, options) => interactWithTestRunner(files, params, { ...env, PWTEST_WATCH: '1' }, options));
-      },
-
-      interactWithTestRunner: async ({ childProcess }, use, testInfo: TestInfo) => {
-        const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-cache-'));
-        let testProcess: TestChildProcess | undefined;
-        await use(async (files: Files, params: Params = {}, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
-          const baseDir = await writeFiles(testInfo, files, true);
-          testProcess = startPlaywrightTest(childProcess, baseDir, params, { PWTEST_CACHE_DIR: cacheDir, ...env }, options);
-          return testProcess;
-        });
-        await testProcess?.kill();
-        await removeFolders([cacheDir]);
-      },
-
-      runTSC: async ({ childProcess }, use, testInfo) => {
-        testInfo.slow();
-
-        await use(async files => {
-          const baseDir = await writeFiles(testInfo, { 'tsconfig.json': JSON.stringify(TSCONFIG), ...files }, true);
-          const tsc = childProcess({
-            // TypeScript 6: these scenarios include options that TypeScript 7 removed, such as baseUrl.
-            command: [process.execPath, require.resolve('typescript/bin/tsc'), '-p', baseDir],
-            cwd: baseDir,
-            shell: true,
-          });
-          const { exitCode } = await tsc.exited;
-          return { exitCode, output: tsc.output };
-        });
-      },
-
-      mergeReports: async ({ childProcess }, use) => {
-        await use(async (reportFolder: string, env: NodeJS.ProcessEnv = {}, options: RunOptions = {}) => {
-          const command = ['node', cliEntrypoint, 'merge-reports', reportFolder];
-          if (options.additionalArgs)
-            command.push(...options.additionalArgs);
-
-          const cwd = options.cwd ? path.resolve(test.info().outputDir, options.cwd) : test.info().outputDir;
-          const testProcess = childProcess({
-            command,
-            env: inheritAndCleanEnv(env),
-            cwd,
-          });
-          const { exitCode } = await testProcess.exited;
-          const output = testProcess.output.toString();
-          return {
-            exitCode,
-            output,
-            outputLines: parseOutputLines(output),
-          };
-        });
-      },
-
-      nodeVersion: async ({}, use) => {
-        const [major, minor, patch] = process.versions.node.split('.');
-        await use({ major: +major, minor: +minor, patch: +patch });
-      },
-
-      useIntermediateMergeReport: async ({}, use) => {
-        await use(process.env.PWTEST_INTERMEDIATE_BLOB_REPORT === '1');
-      },
-    });
+    useIntermediateMergeReport: async ({}, use) => {
+      await use(process.env.PWTEST_INTERMEDIATE_BLOB_REPORT === '1');
+    },
+  });
 
 const TSCONFIG = {
-  'compilerOptions': {
-    'target': 'ESNext',
-    'moduleResolution': 'node',
-    'module': 'commonjs',
-    'strict': true,
-    'esModuleInterop': true,
-    'allowSyntheticDefaultImports': true,
-    'rootDir': '.',
-    'lib': ['esnext', 'dom', 'DOM.Iterable'],
-    'types': ['node'],
-    'noEmit': true,
-    'skipLibCheck': true,
-    'ignoreDeprecations': '6.0',
+  compilerOptions: {
+    target: 'ESNext',
+    moduleResolution: 'node',
+    module: 'commonjs',
+    strict: true,
+    esModuleInterop: true,
+    allowSyntheticDefaultImports: true,
+    rootDir: '.',
+    lib: ['esnext', 'dom', 'DOM.Iterable'],
+    types: ['node'],
+    noEmit: true,
+    skipLibCheck: true,
+    ignoreDeprecations: '6.0',
   },
-  'exclude': [
-    'node_modules'
-  ]
+  exclude: ['node_modules'],
 };
 
 export { expect } from './stable-test-runner';
 
-const asciiRegex = new RegExp('[\\u001B\\u009B][[\\]()#;?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)|(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))', 'g');
+const asciiRegex = new RegExp(
+  '[\\u001B\\u009B][[\\]()#;?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)|(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))',
+  'g'
+);
 export function stripAnsi(str: string): string {
   return str.replace(asciiRegex, '');
 }
 
 export function createImage(width: number, height: number, r: number = 0, g: number = 0, b: number = 0, a: number = 255): Buffer {
   const image = new PNG({ width, height });
-  // Make both images red.
+  /** Make both images red. */
   for (let i = 0; i < width * height; ++i) {
     image.data[i * 4 + 0] = r;
     image.data[i * 4 + 1] = g;
@@ -402,8 +447,9 @@ export function createWebpImage(width: number, height: number, r: number = 0, g:
 export function paintBlackPixels(image: Buffer, blackPixelsCount: number): Buffer {
   const png = PNG.sync.read(image);
   for (let i = 0; i < blackPixelsCount; ++i) {
-    for (let j = 0; j < 3; ++j)
+    for (let j = 0; j < 3; ++j) {
       png.data[i * 4 + j] = 0;
+    }
   }
   return PNG.sync.write(png);
 }
@@ -411,8 +457,9 @@ export function paintBlackPixels(image: Buffer, blackPixelsCount: number): Buffe
 function filterTests(result: RunResult, filter: (spec: JSONReportSpec) => boolean) {
   const tests: JSONReportTest[] = [];
   const visit = (suite: JSONReportSuite) => {
-    for (const spec of suite.specs)
+    for (const spec of suite.specs) {
       spec.tests.forEach(t => filter(spec) && tests.push(t));
+    }
     suite.suites?.forEach(s => visit(s));
   };
   visit(result.report.suites[0]);
@@ -425,13 +472,19 @@ export function expectTestHelper(result: RunResult) {
     for (const test of tests) {
       expect(test.expectedStatus, `title: ${title}`).toBe(expectedStatus);
       expect(test.status, `title: ${title}`).toBe(status);
-      expect(test.annotations.map(a => a.type), `title: ${title}`).toEqual(annotations);
+      expect(
+        test.annotations.map(a => a.type),
+        `title: ${title}`
+      ).toEqual(annotations);
     }
   };
 }
 
 function parseOutputLines(output: string): string[] {
-  return output.split('\n').filter(line => line.startsWith('%%')).map(line => line.substring(2).trim());
+  return output
+    .split('\n')
+    .filter(line => line.startsWith('%%'))
+    .map(line => line.substring(2).trim());
 }
 
 export function parseTestRunnerOutput(output: string) {
@@ -439,7 +492,7 @@ export function parseTestRunnerOutput(output: string) {
     let result = 0;
     let match = re.exec(output);
     while (match) {
-      result += (+match[1]);
+      result += +match[1];
       match = re.exec(output);
     }
     return result;
@@ -466,7 +519,5 @@ export function parseTestRunnerOutput(output: string) {
 }
 
 export async function removeFolders(dirs: string[]): Promise<Error[]> {
-  return await Promise.all(dirs.map((dir: string) =>
-    fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 }).catch(e => e)
-  ));
+  return await Promise.all(dirs.map((dir: string) => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 }).catch(e => e)));
 }

@@ -18,7 +18,28 @@ import { parseAttributeSelector } from '@isomorphic/selectorParser';
 import { normalizeWhiteSpace } from '@isomorphic/stringUtils';
 
 import { elementSafeTagName } from './domUtils';
-import { accessibleNameCannotContain, beginAriaCaches, endAriaCaches, getAriaChecked, getAriaDisabled, getAriaExpanded, getAriaLevel, getAriaPressed, getAriaRole, getAriaSelected, getElementAccessibleDescription, getElementAccessibleNameText, isElementHiddenForAria, kAriaCheckedRoles, kAriaExpandedRoles, kAriaLevelRoles, kAriaPressedRoles, kAriaSelectedRoles, nameNeedle, tagsWithImplicitRole } from './roleUtils';
+import {
+  accessibleNameCannotContain,
+  beginAriaCaches,
+  endAriaCaches,
+  getAriaChecked,
+  getAriaDisabled,
+  getAriaExpanded,
+  getAriaLevel,
+  getAriaPressed,
+  getAriaRole,
+  getAriaSelected,
+  getElementAccessibleDescription,
+  getElementAccessibleNameText,
+  isElementHiddenForAria,
+  kAriaCheckedRoles,
+  kAriaExpandedRoles,
+  kAriaLevelRoles,
+  kAriaPressedRoles,
+  kAriaSelectedRoles,
+  nameNeedle,
+  tagsWithImplicitRole,
+} from './roleUtils';
 import { matchesAttributePart } from './selectorUtils';
 
 import type { AttributeSelectorOperator, AttributeSelectorPart } from '@isomorphic/selectorParser';
@@ -45,18 +66,27 @@ const kSupportedAttributes = ['selected', 'checked', 'pressed', 'expanded', 'lev
 kSupportedAttributes.sort();
 
 function validateSupportedRole(attr: string, roles: string[], role: string) {
-  if (!roles.includes(role))
-    throw new Error(`"${attr}" attribute is only supported for roles: ${roles.slice().sort().map(role => `"${role}"`).join(', ')}`);
+  if (!roles.includes(role)) {
+    throw new Error(
+      `"${attr}" attribute is only supported for roles: ${roles
+        .slice()
+        .sort()
+        .map(role => `"${role}"`)
+        .join(', ')}`
+    );
+  }
 }
 
 function validateSupportedValues(attr: AttributeSelectorPart, values: any[]) {
-  if (attr.op !== '<truthy>' && !values.includes(attr.value))
+  if (attr.op !== '<truthy>' && !values.includes(attr.value)) {
     throw new Error(`"${attr.name}" must be one of ${values.map(v => JSON.stringify(v)).join(', ')}`);
+  }
 }
 
 function validateSupportedOp(attr: AttributeSelectorPart, ops: AttributeSelectorOperator[]) {
-  if (!ops.includes(attr.op))
+  if (!ops.includes(attr.op)) {
     throw new Error(`"${attr.name}" does not support "${attr.op}" matcher`);
+  }
 }
 
 function validateAttributes(attrs: AttributeSelectorPart[], role: string): RoleEngineOptions {
@@ -93,11 +123,13 @@ function validateAttributes(attrs: AttributeSelectorPart[], role: string): RoleE
       }
       case 'level': {
         validateSupportedRole(attr.name, kAriaLevelRoles, role);
-        // Level is a number, convert it from string.
-        if (typeof attr.value === 'string')
+        /** Level is a number, convert it from string. */
+        if (typeof attr.value === 'string') {
           attr.value = +attr.value;
-        if (attr.op !== '=' || typeof attr.value !== 'number' || Number.isNaN(attr.value))
+        }
+        if (attr.op !== '=' || typeof attr.value !== 'number' || Number.isNaN(attr.value)) {
           throw new Error(`"level" attribute must be compared to a number`);
+        }
         options.level = attr.value;
         break;
       }
@@ -108,20 +140,24 @@ function validateAttributes(attrs: AttributeSelectorPart[], role: string): RoleE
         break;
       }
       case 'name': {
-        if (attr.op === '<truthy>')
+        if (attr.op === '<truthy>') {
           throw new Error(`"name" attribute must have a value`);
-        if (typeof attr.value !== 'string' && !(attr.value instanceof RegExp))
+        }
+        if (typeof attr.value !== 'string' && !(attr.value instanceof RegExp)) {
           throw new Error(`"name" attribute must be a string or a regular expression`);
+        }
         options.name = attr.value;
         options.nameOp = attr.op;
         options.nameExact = attr.caseSensitive;
         break;
       }
       case 'description': {
-        if (attr.op === '<truthy>')
+        if (attr.op === '<truthy>') {
           throw new Error(`"description" attribute must have a value`);
-        if (typeof attr.value !== 'string' && !(attr.value instanceof RegExp))
+        }
+        if (typeof attr.value !== 'string' && !(attr.value instanceof RegExp)) {
           throw new Error(`"description" attribute must be a string or a regular expression`);
+        }
         options.description = attr.value;
         options.descriptionOp = attr.op;
         options.descriptionExact = attr.caseSensitive;
@@ -143,78 +179,115 @@ function validateAttributes(attrs: AttributeSelectorPart[], role: string): RoleE
 
 function queryRole(scope: SelectorRoot, options: RoleEngineOptions, internal: boolean): Element[] {
   const result: Element[] = [];
-  // Flashwright: see accessibleNameCannotContain(). Where it can rarely tell, as in rows that hold
-  // images, it is not asked any longer.
+  /**
+   * Flashwright: see accessibleNameCannotContain(). Where it can rarely tell, as in rows that hold
+   * images, it is not asked any longer.
+   */
   const needle = options.name === undefined ? undefined : nameNeedle(options.name, !!options.nameExact);
   let asked = 0;
   let unknown = 0;
   const match = (element: Element) => {
-    if (getAriaRole(element) !== options.role)
+    if (getAriaRole(element) !== options.role) {
       return;
-    if (options.selected !== undefined && getAriaSelected(element) !== options.selected)
+    }
+    if (options.selected !== undefined && getAriaSelected(element) !== options.selected) {
       return;
-    if (options.checked !== undefined && getAriaChecked(element) !== options.checked)
+    }
+    if (options.checked !== undefined && getAriaChecked(element) !== options.checked) {
       return;
-    if (options.pressed !== undefined && getAriaPressed(element) !== options.pressed)
+    }
+    if (options.pressed !== undefined && getAriaPressed(element) !== options.pressed) {
       return;
-    if (options.expanded !== undefined && getAriaExpanded(element) !== options.expanded)
+    }
+    if (options.expanded !== undefined && getAriaExpanded(element) !== options.expanded) {
       return;
-    if (options.level !== undefined && getAriaLevel(element) !== options.level)
+    }
+    if (options.level !== undefined && getAriaLevel(element) !== options.level) {
       return;
-    if (options.disabled !== undefined && getAriaDisabled(element) !== options.disabled)
+    }
+    if (options.disabled !== undefined && getAriaDisabled(element) !== options.disabled) {
       return;
+    }
     if (needle && (asked < 16 || unknown * 2 < asked)) {
       const cannotContain = accessibleNameCannotContain(element, needle, !!options.includeHidden);
       ++asked;
-      if (cannotContain === undefined)
+      if (cannotContain === undefined) {
         ++unknown;
-      else if (cannotContain)
+      } else if (cannotContain) {
         return;
+      }
     }
     if (!options.includeHidden) {
       const isHidden = isElementHiddenForAria(element);
-      if (isHidden)
+      if (isHidden) {
         return;
+      }
     }
     if (options.name !== undefined) {
-      // Always normalize whitespace in the accessible name.
+      /** Always normalize whitespace in the accessible name. */
       const accessibleName = normalizeWhiteSpace(getElementAccessibleNameText(element, !!options.includeHidden));
-      if (typeof options.name === 'string')
+      if (typeof options.name === 'string') {
         options.name = normalizeWhiteSpace(options.name);
-      // internal:role assumes that [name="foo"i] also means substring.
-      if (internal && !options.nameExact && options.nameOp === '=')
+      }
+      /** internal:role assumes that [name="foo"i] also means substring. */
+      if (internal && !options.nameExact && options.nameOp === '=') {
         options.nameOp = '*=';
-      if (!matchesAttributePart(accessibleName, { name: '', jsonPath: [], op: options.nameOp || '=', value: options.name, caseSensitive: !!options.nameExact }))
+      }
+      if (
+        !matchesAttributePart(accessibleName, {
+          name: '',
+          jsonPath: [],
+          op: options.nameOp || '=',
+          value: options.name,
+          caseSensitive: !!options.nameExact,
+        })
+      ) {
         return;
+      }
     }
     if (options.description !== undefined) {
-      // Always normalize whitespace in the accessible description.
+      /** Always normalize whitespace in the accessible description. */
       const accessibleDescription = normalizeWhiteSpace(getElementAccessibleDescription(element, !!options.includeHidden).text);
-      if (typeof options.description === 'string')
+      if (typeof options.description === 'string') {
         options.description = normalizeWhiteSpace(options.description);
-      // internal:role assumes that [description="foo"i] also means substring.
-      if (internal && !options.descriptionExact && options.descriptionOp === '=')
+      }
+      /** internal:role assumes that [description="foo"i] also means substring. */
+      if (internal && !options.descriptionExact && options.descriptionOp === '=') {
         options.descriptionOp = '*=';
-      if (!matchesAttributePart(accessibleDescription, { name: '', jsonPath: [], op: options.descriptionOp || '=', value: options.description, caseSensitive: !!options.descriptionExact }))
+      }
+      if (
+        !matchesAttributePart(accessibleDescription, {
+          name: '',
+          jsonPath: [],
+          op: options.descriptionOp || '=',
+          value: options.description,
+          caseSensitive: !!options.descriptionExact,
+        })
+      ) {
         return;
+      }
     }
     result.push(element);
   };
 
-  // Flashwright: without a role attribute, only some tags can have the role.
+  /** Flashwright: without a role attribute, only some tags can have the role. */
   const tags = tagsWithImplicitRole(options.role);
   const query = (root: Element | ShadowRoot | Document) => {
     const shadows: ShadowRoot[] = [];
-    if ((root as Element).shadowRoot)
+    if ((root as Element).shadowRoot) {
       shadows.push((root as Element).shadowRoot!);
-    // Flashwright: the elements of querySelectorAll('*'), in the same order, without a list of them.
-    const walker = (root.ownerDocument ?? root as Document).createTreeWalker(root, 1 /* NodeFilter.SHOW_ELEMENT */);
+    }
+    /** Flashwright: the elements of querySelectorAll('*'), in the same order, without a list of them. */
+    /** NodeFilter.SHOW_ELEMENT = 1 */
+    const walker = (root.ownerDocument ?? (root as Document)).createTreeWalker(root, 1);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const element = node as Element;
-      if (!tags || tags.has(elementSafeTagName(element)) || element.getAttribute('role'))
+      if (!tags || tags.has(elementSafeTagName(element)) || element.getAttribute('role')) {
         match(element);
-      if (element.shadowRoot)
+      }
+      if (element.shadowRoot) {
         shadows.push(element.shadowRoot);
+      }
     }
     shadows.forEach(query);
   };
@@ -228,8 +301,9 @@ export function createRoleEngine(internal: boolean): SelectorEngine {
     queryAll: (scope: SelectorRoot, selector: string): Element[] => {
       const parsed = parseAttributeSelector(selector, true);
       const role = parsed.name.toLowerCase();
-      if (!role)
+      if (!role) {
         throw new Error(`Role must not be empty`);
+      }
       const options = validateAttributes(parsed.attributes, role);
       beginAriaCaches();
       try {
@@ -237,6 +311,6 @@ export function createRoleEngine(internal: boolean): SelectorEngine {
       } finally {
         endAriaCaches();
       }
-    }
+    },
   };
 }

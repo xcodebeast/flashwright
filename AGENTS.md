@@ -4,7 +4,7 @@ Flashwright is a fork of Playwright that keeps its API and behavior and removes 
 
 ## Rules
 
-1. Keep upstream merges cheap. Change upstream files only where time is spent, keep each change small, and mark it with a `Flashwright:` comment that says why. New code goes in new files where possible. Pristine Playwright releases are imported on the `upstream/playwright` branch and merged into `main`.
+1. Keep upstream merges cheap. Change upstream files only where time is spent, keep each change small, and mark it with a `Flashwright:` JSDoc comment that says why. New code goes in new files where possible. Pristine Playwright releases are imported on the `upstream/playwright` branch and merged into `main`.
 2. Functionality comes first. A speedup that changes what a test observes needs an explicit, documented reason and an opt-out (see `FLASHWRIGHT_ISOLATION=strict`). List remaining differences in README.md.
 3. Measure before and after with `node bench/run.mjs <scenario> <workers> <iterations> stock,fork` and `node bench/matrix.mjs`. Report the matrix, not single favorable runs.
 4. Run upstream suites as the regression bar: `tests/page` on `chromium-page`, and `tests/playwright-test` for runner changes. Compare failures against pristine upstream (built in `workbench/pw-src`) on the same machine; flakes must show the same rate there.
@@ -39,37 +39,39 @@ Package directory = npm name unless specified.
 
 ## Build & Lint
 
+Use Bun 1.5.0 and Node 26. Run `bun ci` to install dependencies. Use JSDoc blocks for comments. Only required tool directives and shebangs may use other comment forms.
+
 ```bash
-npm run build # Full build
-npm run watch # Recommended development mode
-npm run flint # All lint/type/codegen checks
+bun run build # Full build
+bun run watch # Recommended development mode
+bun run flint # All lint/type/codegen checks
 ```
 
 Assume watch is running, code is current, and types/channels/validators regenerate automatically.
 
-`flint` runs in parallel: eslint, tsc, doclint, check-deps, generate_channels, generate_types, lint-tests, test-types, lint-packages, code-snippet linting.
+`flint` runs in parallel: Bun lint, progress checks, tsc, doclint, check-deps, generate_channels, generate_types, lint-tests, test-types, lint-packages, code-snippet linting.
 
-**Always run `npm run flint` and fix errors before committing. Never run `tsc --noEmit` or individual lint commands separately.**
+**Always run `bun run flint` and fix errors before committing. Never run `tsc --noEmit` or individual lint commands separately.**
 
 ## Testing
 
 Commands (project = `chromium|firefox|webkit`):
 
 ```bash
-npm run ctest <filter> # Chromium library; preferred during development
-npm run test <filter> -- --project=<project> # Library, all/per-project
-npm run ttest <filter> # Test runner
-npm run ctest-mcp <filter> # Chromium MCP
-npm run test-mcp <filter> -- --project=<project> # MCP, per-project
+bun run ctest <filter> # Chromium library; preferred during development
+bun run test <filter> --project=<project> # Library, all/per-project
+bun run ttest <filter> # Test runner
+bun run ctest-mcp <filter> # Chromium MCP
+bun run test-mcp <filter> --project=<project> # MCP, per-project
 ```
 
 Filters:
 
 ```bash
-npm run ctest tests/page/locator-click.spec.ts
-npm run ctest tests/page/locator-click.spec.ts:12
-npm run ctest -- --grep "should click"
-npm run ctest-mcp snapshot # Partial filename
+bun run ctest tests/page/locator-click.spec.ts
+bun run ctest tests/page/locator-click.spec.ts:12
+bun run ctest --grep "should click"
+bun run ctest-mcp snapshot # Partial filename
 ```
 
 ### Suites & Fixtures

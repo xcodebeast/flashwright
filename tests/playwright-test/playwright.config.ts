@@ -22,22 +22,19 @@ import { defineConfig, type ReporterDescription } from './stable-test-runner';
 import * as path from 'path';
 
 const reporters = () => {
-  const result: ReporterDescription[] = process.env.CI ? [
-    ['dot'],
-    ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }],
-    ['../config/parquetReporter.ts'],
-  ] : [
-    ['list']
-  ];
-  if (process.env.PWTEST_COVERAGE)
+  const result: ReporterDescription[] = process.env.CI
+    ? [['dot'], ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }], ['../config/parquetReporter.ts']]
+    : [['list']];
+  if (process.env.PWTEST_COVERAGE) {
     result.push(['coverage', { outputDir: path.join(__dirname, '..', '..', 'coverage', 'html-reporter') }]);
+  }
   return result;
 };
 export default defineConfig({
   timeout: 30000,
   use: {
-    // Coverage of the html reporter and trace viewer pages, built with PWTEST_COVERAGE=1.
-    trace: process.env.PWTEST_COVERAGE ? { mode: 'on', snapshots: false, screenshots: false, _coverage: true } as any : 'off',
+    /** Coverage of the html reporter and trace viewer pages, built with PWTEST_COVERAGE=1. */
+    trace: process.env.PWTEST_COVERAGE ? ({ mode: 'on', snapshots: false, screenshots: false, _coverage: true } as any) : 'off',
   },
   forbidOnly: !!process.env.CI,
   workers: undefined,
@@ -52,7 +49,7 @@ export default defineConfig({
       name: 'image_tools',
       testDir: path.join(__dirname, '../image_tools'),
       testIgnore: [path.join(__dirname, '../fixtures/**')],
-    }
+    },
   ],
   reporter: reporters(),
   tag: process.env.PW_TAG,

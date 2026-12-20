@@ -64,8 +64,9 @@ test('should pick and print a random seed', async ({ runInlineTest }) => {
 });
 
 test('should keep serial suites together in parallel mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'parallel' });
       ${Array.from({ length: count }, (_, i) => `test('test${i}', () => console.log('\\n%%test${i}'));`).join('\n')}
@@ -74,7 +75,9 @@ test('should keep serial suites together in parallel mode', async ({ runInlineTe
         ${Array.from({ length: count }, (_, i) => `test('serial${i}', () => { expect(counter++).toBe(${i}); console.log('\\n%%serial${i}'); });`).join('\n')}
       });
     `,
-  }, { workers: 1, shuffle: '7' });
+    },
+    { workers: 1, shuffle: '7' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2 * count);
   const lines = result.outputLines;

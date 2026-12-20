@@ -51,7 +51,8 @@ test('should print the correct context options for custom settings', async ({ br
     '--user-agent=hardkodemium',
     '--viewport-size=1280,720',
     '--target=csharp',
-    server.EMPTY_PAGE]);
+    server.EMPTY_PAGE,
+  ]);
   const expectedResult = `
 using var playwright = await Playwright.CreateAsync();
 await using var browser = await playwright.${capitalize(browserName)}.LaunchAsync(new()
@@ -97,7 +98,13 @@ var context = await browser.NewContextAsync(playwright.Devices["Pixel 2"]);`;
   await cli.waitFor(expectedResult);
 });
 
-test('should print the correct context options when using a device and additional options', async ({ browserName, channel, runCLI, server, proxyServer }) => {
+test('should print the correct context options when using a device and additional options', async ({
+  browserName,
+  channel,
+  runCLI,
+  server,
+  proxyServer,
+}) => {
   test.skip(browserName !== 'webkit');
 
   proxyServer.forwardTo(server.PORT);
@@ -111,7 +118,8 @@ test('should print the correct context options when using a device and additiona
     '--user-agent=hardkodemium',
     '--viewport-size=1280,720',
     '--target=csharp',
-    server.EMPTY_PAGE]);
+    server.EMPTY_PAGE,
+  ]);
   const expectedResult = `
 using var playwright = await Playwright.CreateAsync();
 await using var browser = await playwright.${capitalize(browserName)}.LaunchAsync(new()
@@ -129,9 +137,13 @@ var context = await browser.NewContextAsync(new()
     {
         Latitude = 37.819722m,
         Longitude = -122.478611m,
-    },${process.platform === 'linux' && browserName === 'webkit' ? '' : `
+    },${
+      process.platform === 'linux' && browserName === 'webkit'
+        ? ''
+        : `
     HasTouch = true,
-    IsMobile = true,`}
+    IsMobile = true,`
+    }
     Locale = "es",
     Permissions = new[] { "geolocation" },
     Screen = new()

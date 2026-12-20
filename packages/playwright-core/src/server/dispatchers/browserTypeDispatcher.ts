@@ -24,28 +24,36 @@ import type { RootDispatcher } from './dispatcher';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
-export class BrowserTypeDispatcher extends Dispatcher<BrowserType, channels.BrowserTypeChannel, RootDispatcher> implements channels.BrowserTypeChannel {
+export class BrowserTypeDispatcher
+  extends Dispatcher<BrowserType, channels.BrowserTypeChannel, RootDispatcher>
+  implements channels.BrowserTypeChannel
+{
   _type_BrowserType = true;
   private readonly _denyLaunch: boolean;
   constructor(scope: RootDispatcher, browserType: BrowserType, denyLaunch: boolean) {
     super(scope, browserType, 'BrowserType', {
       executablePath: browserType.executablePath(),
-      name: browserType.name()
+      name: browserType.name(),
     });
     this._denyLaunch = denyLaunch;
   }
 
   async launch(params: channels.BrowserTypeLaunchParams, progress: Progress): Promise<channels.BrowserTypeLaunchResult> {
-    if (this._denyLaunch)
+    if (this._denyLaunch) {
       throw new Error(`Launching more browsers is not allowed.`);
+    }
 
     const browser = await this._object.launch(progress, params);
     return { browser: new BrowserDispatcher(this, browser) };
   }
 
-  async launchPersistentContext(params: channels.BrowserTypeLaunchPersistentContextParams, progress: Progress): Promise<channels.BrowserTypeLaunchPersistentContextResult> {
-    if (this._denyLaunch)
+  async launchPersistentContext(
+    params: channels.BrowserTypeLaunchPersistentContextParams,
+    progress: Progress
+  ): Promise<channels.BrowserTypeLaunchPersistentContextResult> {
+    if (this._denyLaunch) {
       throw new Error(`Launching more browsers is not allowed.`);
+    }
 
     const browserContext = await this._object.launchPersistentContext(progress, params.userDataDir, params);
     const browserDispatcher = new BrowserDispatcher(this, browserContext._browser);
@@ -54,8 +62,9 @@ export class BrowserTypeDispatcher extends Dispatcher<BrowserType, channels.Brow
   }
 
   async connectOverCDP(params: channels.BrowserTypeConnectOverCDPParams, progress: Progress): Promise<channels.BrowserTypeConnectOverCDPResult> {
-    if (this._denyLaunch)
+    if (this._denyLaunch) {
       throw new Error(`Launching more browsers is not allowed.`);
+    }
 
     const browser = await this._object.connectOverCDP(progress, params);
     const browserDispatcher = new BrowserDispatcher(this, browser);
@@ -66,8 +75,9 @@ export class BrowserTypeDispatcher extends Dispatcher<BrowserType, channels.Brow
   }
 
   async connectToWorker(params: channels.BrowserTypeConnectToWorkerParams, progress: Progress): Promise<channels.BrowserTypeConnectToWorkerResult> {
-    if (this._denyLaunch)
+    if (this._denyLaunch) {
       throw new Error(`Launching more browsers is not allowed.`);
+    }
     const worker = await this._object.connectToWorker(progress, params.endpoint);
     return { worker: new WorkerDispatcher(this, worker) };
   }

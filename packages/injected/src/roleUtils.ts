@@ -16,8 +16,29 @@
 
 import * as css from '@isomorphic/cssTokenizer';
 
-import { beginDOMCaches, closestCrossShadow, elementSafeTagName, enclosingShadowRootOrDocument, endDOMCaches, getElementComputedDisplay, getElementComputedStyle, getElementLabelElements, isElementStyleVisibilityVisible, isListBoxSelect, isVisibleTextNode, parentElementOrShadowHost } from './domUtils';
-import { beginPseudoContentCaches, endPseudoContentCaches, kOwnContent, kPseudoContent, mayHaveContent, mayHavePseudoContent, stylesAreKnown } from './pseudoContent';
+import {
+  beginDOMCaches,
+  closestCrossShadow,
+  elementSafeTagName,
+  enclosingShadowRootOrDocument,
+  endDOMCaches,
+  getElementComputedDisplay,
+  getElementComputedStyle,
+  getElementLabelElements,
+  isElementStyleVisibilityVisible,
+  isListBoxSelect,
+  isVisibleTextNode,
+  parentElementOrShadowHost,
+} from './domUtils';
+import {
+  beginPseudoContentCaches,
+  endPseudoContentCaches,
+  kOwnContent,
+  kPseudoContent,
+  mayHaveContent,
+  mayHavePseudoContent,
+  stylesAreKnown,
+} from './pseudoContent';
 
 import type { AriaRole } from '@isomorphic/ariaSnapshot';
 
@@ -25,10 +46,11 @@ function hasExplicitAccessibleName(e: Element) {
   return e.hasAttribute('aria-label') || e.hasAttribute('aria-labelledby');
 }
 
-// https://www.w3.org/TR/wai-aria-practices/examples/landmarks/HTML5.html
-const kAncestorPreventingLandmark = 'article:not([role]), aside:not([role]), main:not([role]), nav:not([role]), section:not([role]), [role=article], [role=complementary], [role=main], [role=navigation], [role=region]';
+/** https://www.w3.org/TR/wai-aria-practices/examples/landmarks/HTML5.html */
+const kAncestorPreventingLandmark =
+  'article:not([role]), aside:not([role]), main:not([role]), nav:not([role]), section:not([role]), [role=article], [role=complementary], [role=main], [role=navigation], [role=region]';
 
-// https://www.w3.org/TR/wai-aria-1.2/#global_states
+/** https://www.w3.org/TR/wai-aria-1.2/#global_states */
 const kGlobalAriaAttributes: [string, string[] | undefined][] = [
   ['aria-atomic', undefined],
   ['aria-busy', undefined],
@@ -36,21 +58,35 @@ const kGlobalAriaAttributes: [string, string[] | undefined][] = [
   ['aria-current', undefined],
   ['aria-describedby', undefined],
   ['aria-details', undefined],
-  // Global use deprecated in ARIA 1.2
-  // ['aria-disabled', undefined],
+  /**
+   * Global use deprecated in ARIA 1.2
+   * ['aria-disabled', undefined],
+   */
   ['aria-dropeffect', undefined],
-  // Global use deprecated in ARIA 1.2
-  // ['aria-errormessage', undefined],
+  /**
+   * Global use deprecated in ARIA 1.2
+   * ['aria-errormessage', undefined],
+   */
   ['aria-flowto', undefined],
   ['aria-grabbed', undefined],
-  // Global use deprecated in ARIA 1.2
-  // ['aria-haspopup', undefined],
+  /**
+   * Global use deprecated in ARIA 1.2
+   * ['aria-haspopup', undefined],
+   */
   ['aria-hidden', undefined],
-  // Global use deprecated in ARIA 1.2
-  // ['aria-invalid', undefined],
+  /**
+   * Global use deprecated in ARIA 1.2
+   * ['aria-invalid', undefined],
+   */
   ['aria-keyshortcuts', undefined],
-  ['aria-label', ['caption', 'code', 'deletion', 'emphasis', 'generic', 'insertion', 'paragraph', 'presentation', 'strong', 'subscript', 'superscript']],
-  ['aria-labelledby', ['caption', 'code', 'deletion', 'emphasis', 'generic', 'insertion', 'paragraph', 'presentation', 'strong', 'subscript', 'superscript']],
+  [
+    'aria-label',
+    ['caption', 'code', 'deletion', 'emphasis', 'generic', 'insertion', 'paragraph', 'presentation', 'strong', 'subscript', 'superscript'],
+  ],
+  [
+    'aria-labelledby',
+    ['caption', 'code', 'deletion', 'emphasis', 'generic', 'insertion', 'paragraph', 'presentation', 'strong', 'subscript', 'superscript'],
+  ],
   ['aria-live', undefined],
   ['aria-owns', undefined],
   ['aria-relevant', undefined],
@@ -68,153 +104,177 @@ function hasTabIndex(element: Element) {
 }
 
 function isFocusable(element: Element) {
-  // TODO:
-  // - "inert" attribute makes the whole substree not focusable
-  // - when dialog is open on the page - everything but the dialog is not focusable
+  /**
+   * TODO:
+   * - "inert" attribute makes the whole substree not focusable
+   * - when dialog is open on the page - everything but the dialog is not focusable
+   */
   return !isNativelyDisabled(element) && (isNativelyFocusable(element) || hasTabIndex(element));
 }
 
 function isNativelyFocusable(element: Element) {
   const tagName = elementSafeTagName(element);
-  if (['BUTTON', 'DETAILS', 'SELECT', 'TEXTAREA'].includes(tagName))
+  if (['BUTTON', 'DETAILS', 'SELECT', 'TEXTAREA'].includes(tagName)) {
     return true;
-  if (tagName === 'A' || tagName === 'AREA')
+  }
+  if (tagName === 'A' || tagName === 'AREA') {
     return element.hasAttribute('href');
-  if (tagName === 'INPUT')
+  }
+  if (tagName === 'INPUT') {
     return !(element as HTMLInputElement).hidden;
+  }
   return false;
 }
 
-// https://w3c.github.io/html-aam/#html-element-role-mappings
-// https://www.w3.org/TR/html-aria/#docconformance
+/**
+ * https://w3c.github.io/html-aam/#html-element-role-mappings
+ * https://www.w3.org/TR/html-aria/#docconformance
+ */
 const kImplicitRoleByTagName: { [tagName: string]: (e: Element) => AriaRole | null } = {
-  'A': (e: Element) => {
+  A: (e: Element) => {
     return e.hasAttribute('href') ? 'link' : null;
   },
-  'AREA': (e: Element) => {
+  AREA: (e: Element) => {
     return e.hasAttribute('href') ? 'link' : null;
   },
-  'ARTICLE': () => 'article',
-  'ASIDE': () => 'complementary',
-  'BLOCKQUOTE': () => 'blockquote',
-  'BUTTON': () => 'button',
-  'CAPTION': () => 'caption',
-  'CODE': () => 'code',
-  'DATALIST': () => 'listbox',
-  'DD': () => 'definition',
-  'DEL': () => 'deletion',
-  'DETAILS': () => 'group',
-  'DFN': () => 'term',
-  'DIALOG': () => 'dialog',
-  'DT': () => 'term',
-  'EM': () => 'emphasis',
-  'FIELDSET': () => 'group',
-  'FIGURE': () => 'figure',
-  'FOOTER': (e: Element) => closestCrossShadow(e, kAncestorPreventingLandmark) ? null : 'contentinfo',
-  'FORM': (e: Element) => hasExplicitAccessibleName(e) ? 'form' : null,
-  'H1': () => 'heading',
-  'H2': () => 'heading',
-  'H3': () => 'heading',
-  'H4': () => 'heading',
-  'H5': () => 'heading',
-  'H6': () => 'heading',
-  'HEADER': (e: Element) => closestCrossShadow(e, kAncestorPreventingLandmark) ? null : 'banner',
-  'HR': () => 'separator',
-  'HTML': () => 'document',
-  'IMG': (e: Element) => (e.getAttribute('alt') === '') && !e.getAttribute('title') && !hasGlobalAriaAttribute(e) && !hasTabIndex(e) ? 'presentation' : 'img',
-  'INPUT': (e: Element) => {
+  ARTICLE: () => 'article',
+  ASIDE: () => 'complementary',
+  BLOCKQUOTE: () => 'blockquote',
+  BUTTON: () => 'button',
+  CAPTION: () => 'caption',
+  CODE: () => 'code',
+  DATALIST: () => 'listbox',
+  DD: () => 'definition',
+  DEL: () => 'deletion',
+  DETAILS: () => 'group',
+  DFN: () => 'term',
+  DIALOG: () => 'dialog',
+  DT: () => 'term',
+  EM: () => 'emphasis',
+  FIELDSET: () => 'group',
+  FIGURE: () => 'figure',
+  FOOTER: (e: Element) => (closestCrossShadow(e, kAncestorPreventingLandmark) ? null : 'contentinfo'),
+  FORM: (e: Element) => (hasExplicitAccessibleName(e) ? 'form' : null),
+  H1: () => 'heading',
+  H2: () => 'heading',
+  H3: () => 'heading',
+  H4: () => 'heading',
+  H5: () => 'heading',
+  H6: () => 'heading',
+  HEADER: (e: Element) => (closestCrossShadow(e, kAncestorPreventingLandmark) ? null : 'banner'),
+  HR: () => 'separator',
+  HTML: () => 'document',
+  IMG: (e: Element) =>
+    e.getAttribute('alt') === '' && !e.getAttribute('title') && !hasGlobalAriaAttribute(e) && !hasTabIndex(e) ? 'presentation' : 'img',
+  INPUT: (e: Element) => {
     const type = (e as HTMLInputElement).type.toLowerCase();
     if (['email', 'search', 'tel', 'text', 'url', ''].includes(type)) {
-      // https://html.spec.whatwg.org/multipage/input.html#concept-input-list
+      /** https://html.spec.whatwg.org/multipage/input.html#concept-input-list */
       const list = getIdRefs(e, e.getAttribute('list'))[0];
-      if (list && elementSafeTagName(list) === 'DATALIST')
+      if (list && elementSafeTagName(list) === 'DATALIST') {
         return 'combobox';
+      }
       return type === 'search' ? 'searchbox' : 'textbox';
     }
-    if (type === 'hidden')
+    if (type === 'hidden') {
       return null;
-    // File inputs do not have a role by the spec: https://www.w3.org/TR/html-aam-1.0/#el-input-file.
-    // However, there are open issues about fixing it: https://github.com/w3c/aria/issues/1926.
-    // All browsers report it as a button, and it is rendered as a button, so we do "button".
-    if (type === 'file')
+    }
+    /**
+     * File inputs do not have a role by the spec: https://www.w3.org/TR/html-aam-1.0/#el-input-file.
+     * However, there are open issues about fixing it: https://github.com/w3c/aria/issues/1926.
+     * All browsers report it as a button, and it is rendered as a button, so we do "button".
+     */
+    if (type === 'file') {
       return 'button';
+    }
     return inputTypeToRole[type] || 'textbox';
   },
-  'INS': () => 'insertion',
-  'LI': () => 'listitem',
-  'MAIN': () => 'main',
-  'MARK': () => 'mark',
-  'MATH': () => 'math',
-  'MENU': () => 'list',
-  'METER': () => 'meter',
-  'NAV': () => 'navigation',
-  'OL': () => 'list',
-  'OPTGROUP': () => 'group',
-  'OPTION': () => 'option',
-  'OUTPUT': () => 'status',
-  'P': () => 'paragraph',
-  'PROGRESS': () => 'progressbar',
-  'SEARCH': () => 'search',
-  'SECTION': (e: Element) => hasExplicitAccessibleName(e) ? 'region' : null,
-  'SELECT': (e: Element) => isListBoxSelect(e as HTMLSelectElement) ? 'listbox' : 'combobox',
-  'STRONG': () => 'strong',
-  'SUB': () => 'subscript',
-  'SUP': () => 'superscript',
-  // For <svg> we default to Chrome behavior:
-  // - Chrome reports 'img'.
-  // - Firefox reports 'diagram' that is not in official ARIA spec yet.
-  // - Safari reports 'no role', but still computes accessible name.
-  'SVG': () => 'img',
-  'TABLE': () => 'table',
-  'TBODY': () => 'rowgroup',
-  'TD': (e: Element) => {
+  INS: () => 'insertion',
+  LI: () => 'listitem',
+  MAIN: () => 'main',
+  MARK: () => 'mark',
+  MATH: () => 'math',
+  MENU: () => 'list',
+  METER: () => 'meter',
+  NAV: () => 'navigation',
+  OL: () => 'list',
+  OPTGROUP: () => 'group',
+  OPTION: () => 'option',
+  OUTPUT: () => 'status',
+  P: () => 'paragraph',
+  PROGRESS: () => 'progressbar',
+  SEARCH: () => 'search',
+  SECTION: (e: Element) => (hasExplicitAccessibleName(e) ? 'region' : null),
+  SELECT: (e: Element) => (isListBoxSelect(e as HTMLSelectElement) ? 'listbox' : 'combobox'),
+  STRONG: () => 'strong',
+  SUB: () => 'subscript',
+  SUP: () => 'superscript',
+  /**
+   * For <svg> we default to Chrome behavior:
+   * - Chrome reports 'img'.
+   * - Firefox reports 'diagram' that is not in official ARIA spec yet.
+   * - Safari reports 'no role', but still computes accessible name.
+   */
+  SVG: () => 'img',
+  TABLE: () => 'table',
+  TBODY: () => 'rowgroup',
+  TD: (e: Element) => {
     const table = closestCrossShadow(e, 'table');
     const role = table ? getExplicitAriaRole(table) : '';
-    return (role === 'grid' || role === 'treegrid') ? 'gridcell' : 'cell';
+    return role === 'grid' || role === 'treegrid' ? 'gridcell' : 'cell';
   },
-  'TEXTAREA': () => 'textbox',
-  'TFOOT': () => 'rowgroup',
-  'TH': (e: Element) => {
+  TEXTAREA: () => 'textbox',
+  TFOOT: () => 'rowgroup',
+  TH: (e: Element) => {
     const scope = e.getAttribute('scope');
-    if (scope === 'col' || scope === 'colgroup')
+    if (scope === 'col' || scope === 'colgroup') {
       return 'columnheader';
-    if (scope === 'row' || scope === 'rowgroup')
+    }
+    if (scope === 'row' || scope === 'rowgroup') {
       return 'rowheader';
+    }
 
     const nextSibling = e.nextElementSibling;
     const prevSibling = e.previousElementSibling;
 
     const row = !!e.parentElement && elementSafeTagName(e.parentElement) === 'TR' ? e.parentElement : undefined;
 
-    // Chromium/Safari: A TH that is the only cell in a table is not labeling any content, thus it's technically not a header. Do not assign a role.
-    // Firefox: Follows the spec and assigns `columnheader`. We prioritize Chrome/Safari semantics.
+    /**
+     * Chromium/Safari: A TH that is the only cell in a table is not labeling any content, thus it's technically not a header. Do not assign a role.
+     * Firefox: Follows the spec and assigns `columnheader`. We prioritize Chrome/Safari semantics.
+     */
     if (!nextSibling && !prevSibling) {
       if (row) {
         const table = closestCrossShadow(row, 'table') as HTMLTableElement | undefined;
-        // If there's only one row in the table, this TH has no column to head
-        if (table && table.rows.length <= 1)
+        /** If there's only one row in the table, this TH has no column to head */
+        if (table && table.rows.length <= 1) {
           return null;
+        }
       }
       return 'columnheader';
     }
 
-    // Tables are built up incrementally by iterating over them in a particular pattern. In order to emulate this,
-    // we check only immediate siblings and occasionally the parent row
-    // This doesn't seem to directly follow the spec, but matches Chromium behavior
-    // https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/accessibility/ax_node_object.cc;l=1585-1623
-    if (isHeaderCell(nextSibling) && isHeaderCell(prevSibling))
+    /**
+     * Tables are built up incrementally by iterating over them in a particular pattern. In order to emulate this,
+     * we check only immediate siblings and occasionally the parent row
+     * This doesn't seem to directly follow the spec, but matches Chromium behavior
+     * https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/accessibility/ax_node_object.cc;l=1585-1623
+     */
+    if (isHeaderCell(nextSibling) && isHeaderCell(prevSibling)) {
       return 'columnheader';
+    }
 
-    if (isNonEmptyDataCell(nextSibling) || isNonEmptyDataCell(prevSibling))
+    if (isNonEmptyDataCell(nextSibling) || isNonEmptyDataCell(prevSibling)) {
       return 'rowheader';
+    }
 
-    // As long as we didn't exclude it above, it's still a TH, so default to columnheader
+    /** As long as we didn't exclude it above, it's still a TH, so default to columnheader */
     return 'columnheader';
   },
-  'THEAD': () => 'rowgroup',
-  'TIME': () => 'time',
-  'TR': () => 'row',
-  'UL': () => 'list',
+  THEAD: () => 'rowgroup',
+  TIME: () => 'time',
+  TR: () => 'row',
+  UL: () => 'list',
 };
 
 function isHeaderCell(element: Element | null): boolean {
@@ -222,108 +282,116 @@ function isHeaderCell(element: Element | null): boolean {
 }
 
 function isNonEmptyDataCell(element: Element | null): boolean {
-  if (!element || elementSafeTagName(element) !== 'TD')
+  if (!element || elementSafeTagName(element) !== 'TD') {
     return false;
+  }
   return !!(element.textContent?.trim() || element.children.length > 0);
 }
 
 const kPresentationInheritanceParents: { [tagName: string]: string[] } = {
-  'DD': ['DL', 'DIV'],
-  'DIV': ['DL'],
-  'DT': ['DL', 'DIV'],
-  'LI': ['OL', 'UL'],
-  'TBODY': ['TABLE'],
-  'TD': ['TR'],
-  'TFOOT': ['TABLE'],
-  'TH': ['TR'],
-  'THEAD': ['TABLE'],
-  'TR': ['THEAD', 'TBODY', 'TFOOT', 'TABLE'],
+  DD: ['DL', 'DIV'],
+  DIV: ['DL'],
+  DT: ['DL', 'DIV'],
+  LI: ['OL', 'UL'],
+  TBODY: ['TABLE'],
+  TD: ['TR'],
+  TFOOT: ['TABLE'],
+  TH: ['TR'],
+  THEAD: ['TABLE'],
+  TR: ['THEAD', 'TBODY', 'TFOOT', 'TABLE'],
 };
 
-// Flashwright: the roles that each tag above can give, so that a query by role only computes the
-// roles of the elements that can have it: an element without a role attribute has the role its tag
-// gives it, or none, or the presentation role of its parent. Keep in sync with
-// kImplicitRoleByTagName: a tag missing here can have any role.
+/**
+ * Flashwright: the roles that each tag above can give, so that a query by role only computes the
+ * roles of the elements that can have it: an element without a role attribute has the role its tag
+ * gives it, or none, or the presentation role of its parent. Keep in sync with
+ * kImplicitRoleByTagName: a tag missing here can have any role.
+ */
 const kImplicitRolesByTagName: { [tagName: string]: AriaRole[] } = {
-  'A': ['link'],
-  'AREA': ['link'],
-  'ARTICLE': ['article'],
-  'ASIDE': ['complementary'],
-  'BLOCKQUOTE': ['blockquote'],
-  'BUTTON': ['button'],
-  'CAPTION': ['caption'],
-  'CODE': ['code'],
-  'DATALIST': ['listbox'],
-  'DD': ['definition'],
-  'DEL': ['deletion'],
-  'DETAILS': ['group'],
-  'DFN': ['term'],
-  'DIALOG': ['dialog'],
-  'DT': ['term'],
-  'EM': ['emphasis'],
-  'FIELDSET': ['group'],
-  'FIGURE': ['figure'],
-  'FOOTER': ['contentinfo'],
-  'FORM': ['form'],
-  'H1': ['heading'],
-  'H2': ['heading'],
-  'H3': ['heading'],
-  'H4': ['heading'],
-  'H5': ['heading'],
-  'H6': ['heading'],
-  'HEADER': ['banner'],
-  'HR': ['separator'],
-  'HTML': ['document'],
-  'IMG': ['img', 'presentation'],
-  'INPUT': ['button', 'checkbox', 'combobox', 'radio', 'searchbox', 'slider', 'spinbutton', 'textbox'],
-  'INS': ['insertion'],
-  'LI': ['listitem'],
-  'MAIN': ['main'],
-  'MARK': ['mark'],
-  'MATH': ['math'],
-  'MENU': ['list'],
-  'METER': ['meter'],
-  'NAV': ['navigation'],
-  'OL': ['list'],
-  'OPTGROUP': ['group'],
-  'OPTION': ['option'],
-  'OUTPUT': ['status'],
-  'P': ['paragraph'],
-  'PROGRESS': ['progressbar'],
-  'SEARCH': ['search'],
-  'SECTION': ['region'],
-  'SELECT': ['combobox', 'listbox'],
-  'STRONG': ['strong'],
-  'SUB': ['subscript'],
-  'SUP': ['superscript'],
-  'SVG': ['img'],
-  'TABLE': ['table'],
-  'TBODY': ['rowgroup'],
-  'TD': ['cell', 'gridcell'],
-  'TEXTAREA': ['textbox'],
-  'TFOOT': ['rowgroup'],
-  'TH': ['columnheader', 'rowheader'],
-  'THEAD': ['rowgroup'],
-  'TIME': ['time'],
-  'TR': ['row'],
-  'UL': ['list'],
+  A: ['link'],
+  AREA: ['link'],
+  ARTICLE: ['article'],
+  ASIDE: ['complementary'],
+  BLOCKQUOTE: ['blockquote'],
+  BUTTON: ['button'],
+  CAPTION: ['caption'],
+  CODE: ['code'],
+  DATALIST: ['listbox'],
+  DD: ['definition'],
+  DEL: ['deletion'],
+  DETAILS: ['group'],
+  DFN: ['term'],
+  DIALOG: ['dialog'],
+  DT: ['term'],
+  EM: ['emphasis'],
+  FIELDSET: ['group'],
+  FIGURE: ['figure'],
+  FOOTER: ['contentinfo'],
+  FORM: ['form'],
+  H1: ['heading'],
+  H2: ['heading'],
+  H3: ['heading'],
+  H4: ['heading'],
+  H5: ['heading'],
+  H6: ['heading'],
+  HEADER: ['banner'],
+  HR: ['separator'],
+  HTML: ['document'],
+  IMG: ['img', 'presentation'],
+  INPUT: ['button', 'checkbox', 'combobox', 'radio', 'searchbox', 'slider', 'spinbutton', 'textbox'],
+  INS: ['insertion'],
+  LI: ['listitem'],
+  MAIN: ['main'],
+  MARK: ['mark'],
+  MATH: ['math'],
+  MENU: ['list'],
+  METER: ['meter'],
+  NAV: ['navigation'],
+  OL: ['list'],
+  OPTGROUP: ['group'],
+  OPTION: ['option'],
+  OUTPUT: ['status'],
+  P: ['paragraph'],
+  PROGRESS: ['progressbar'],
+  SEARCH: ['search'],
+  SECTION: ['region'],
+  SELECT: ['combobox', 'listbox'],
+  STRONG: ['strong'],
+  SUB: ['subscript'],
+  SUP: ['superscript'],
+  SVG: ['img'],
+  TABLE: ['table'],
+  TBODY: ['rowgroup'],
+  TD: ['cell', 'gridcell'],
+  TEXTAREA: ['textbox'],
+  TFOOT: ['rowgroup'],
+  TH: ['columnheader', 'rowheader'],
+  THEAD: ['rowgroup'],
+  TIME: ['time'],
+  TR: ['row'],
+  UL: ['list'],
 };
 
 let tagsByImplicitRole: Map<string, Set<string>> | undefined;
 
-// The tags of the elements without a role attribute that can have `role`, or undefined when any
-// element can have it.
+/**
+ * The tags of the elements without a role attribute that can have `role`, or undefined when any
+ * element can have it.
+ */
 export function tagsWithImplicitRole(role: string): Set<string> | undefined {
-  if (role === 'none' || role === 'presentation')
+  if (role === 'none' || role === 'presentation') {
     return;
+  }
   if (!tagsByImplicitRole) {
     tagsByImplicitRole = new Map();
     const unlisted = Object.keys(kImplicitRoleByTagName).filter(tagName => !kImplicitRolesByTagName[tagName]);
-    for (const roleName of validRoles)
+    for (const roleName of validRoles) {
       tagsByImplicitRole.set(roleName, new Set(unlisted));
+    }
     for (const [tagName, roles] of Object.entries(kImplicitRolesByTagName)) {
-      for (const roleName of roles)
+      for (const roleName of roles) {
         tagsByImplicitRole.get(roleName)!.add(tagName);
+      }
     }
   }
   return tagsByImplicitRole.get(role);
@@ -331,69 +399,159 @@ export function tagsWithImplicitRole(role: string): Set<string> | undefined {
 
 function getImplicitAriaRole(element: Element): AriaRole | null {
   const implicitRole = kImplicitRoleByTagName[elementSafeTagName(element)]?.(element) || '';
-  if (!implicitRole)
+  if (!implicitRole) {
     return null;
-  // Inherit presentation role when required.
-  // https://www.w3.org/TR/wai-aria-1.2/#conflict_resolution_presentation_none
+  }
+  /**
+   * Inherit presentation role when required.
+   * https://www.w3.org/TR/wai-aria-1.2/#conflict_resolution_presentation_none
+   */
   return inheritedPresentationRole(element) ?? implicitRole;
 }
 
-// Flashwright: the presentation role an element inherits through the chain of its ancestors, or
-// null. The cells of a row, the rows of a table, the items of a list share the rest of the chain.
+/**
+ * Flashwright: the presentation role an element inherits through the chain of its ancestors, or
+ * null. The cells of a row, the rows of a table, the items of a list share the rest of the chain.
+ */
 function inheritedPresentationRole(ancestor: Element): AriaRole | null {
   const cached = cacheInheritedPresentationRole?.get(ancestor);
-  if (cached !== undefined)
+  if (cached !== undefined) {
     return cached;
+  }
   let role: AriaRole | null = null;
   const parent = parentElementOrShadowHost(ancestor);
   const parents = kPresentationInheritanceParents[elementSafeTagName(ancestor)];
   if (parents && parent && parents.includes(elementSafeTagName(parent))) {
     const parentExplicitRole = getExplicitAriaRole(parent);
-    if ((parentExplicitRole === 'none' || parentExplicitRole === 'presentation') && !hasPresentationConflictResolution(parent, parentExplicitRole))
+    if ((parentExplicitRole === 'none' || parentExplicitRole === 'presentation') && !hasPresentationConflictResolution(parent, parentExplicitRole)) {
       role = parentExplicitRole;
-    else
+    } else {
       role = inheritedPresentationRole(parent);
+    }
   }
   cacheInheritedPresentationRole?.set(ancestor, role);
   return role;
 }
 
-const validRoles: AriaRole[] = ['alert', 'alertdialog', 'application', 'article', 'banner', 'blockquote', 'button', 'caption', 'cell', 'checkbox', 'code', 'columnheader', 'combobox',
-  'complementary', 'contentinfo', 'definition', 'deletion', 'dialog', 'directory', 'document', 'emphasis', 'feed', 'figure', 'form', 'generic', 'grid',
-  'gridcell', 'group', 'heading', 'img', 'insertion', 'link', 'list', 'listbox', 'listitem', 'log', 'main', 'mark', 'marquee', 'math', 'meter', 'menu',
-  'menubar', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'navigation', 'none', 'note', 'option', 'paragraph', 'presentation', 'progressbar', 'radio', 'radiogroup',
-  'region', 'row', 'rowgroup', 'rowheader', 'scrollbar', 'search', 'searchbox', 'separator', 'slider',
-  'spinbutton', 'status', 'strong', 'subscript', 'superscript', 'switch', 'tab', 'table', 'tablist', 'tabpanel', 'term', 'textbox', 'time', 'timer',
-  'toolbar', 'tooltip', 'tree', 'treegrid', 'treeitem'];
+const validRoles: AriaRole[] = [
+  'alert',
+  'alertdialog',
+  'application',
+  'article',
+  'banner',
+  'blockquote',
+  'button',
+  'caption',
+  'cell',
+  'checkbox',
+  'code',
+  'columnheader',
+  'combobox',
+  'complementary',
+  'contentinfo',
+  'definition',
+  'deletion',
+  'dialog',
+  'directory',
+  'document',
+  'emphasis',
+  'feed',
+  'figure',
+  'form',
+  'generic',
+  'grid',
+  'gridcell',
+  'group',
+  'heading',
+  'img',
+  'insertion',
+  'link',
+  'list',
+  'listbox',
+  'listitem',
+  'log',
+  'main',
+  'mark',
+  'marquee',
+  'math',
+  'meter',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'navigation',
+  'none',
+  'note',
+  'option',
+  'paragraph',
+  'presentation',
+  'progressbar',
+  'radio',
+  'radiogroup',
+  'region',
+  'row',
+  'rowgroup',
+  'rowheader',
+  'scrollbar',
+  'search',
+  'searchbox',
+  'separator',
+  'slider',
+  'spinbutton',
+  'status',
+  'strong',
+  'subscript',
+  'superscript',
+  'switch',
+  'tab',
+  'table',
+  'tablist',
+  'tabpanel',
+  'term',
+  'textbox',
+  'time',
+  'timer',
+  'toolbar',
+  'tooltip',
+  'tree',
+  'treegrid',
+  'treeitem',
+];
 
-// Flashwright: a set for the lookup, below.
+/** Flashwright: a set for the lookup, below. */
 const validRoleSet = new Set<string>(validRoles);
 
 function getExplicitAriaRole(element: Element): AriaRole | null {
-  // Flashwright: most elements have no role attribute, and a query asks for every element's role
-  // (also for the ancestors of each cell, row or list item, see getImplicitAriaRole).
+  /**
+   * Flashwright: most elements have no role attribute, and a query asks for every element's role
+   * (also for the ancestors of each cell, row or list item, see getImplicitAriaRole).
+   */
   const attribute = element.getAttribute('role');
-  if (!attribute)
+  if (!attribute) {
     return null;
+  }
   const cached = cacheExplicitAriaRole?.get(element);
-  if (cached !== undefined)
+  if (cached !== undefined) {
     return cached;
-  // https://www.w3.org/TR/wai-aria-1.2/#document-handling_author-errors_roles
+  }
+  /** https://www.w3.org/TR/wai-aria-1.2/#document-handling_author-errors_roles */
   const roles = attribute.split(' ').map(role => role.trim());
-  const role = roles.find(role => validRoleSet.has(role)) as AriaRole || null;
+  const role = (roles.find(role => validRoleSet.has(role)) as AriaRole) || null;
   cacheExplicitAriaRole?.set(element, role);
   return role;
 }
 
 function hasPresentationConflictResolution(element: Element, role: string | null) {
-  // https://www.w3.org/TR/wai-aria-1.2/#conflict_resolution_presentation_none
+  /** https://www.w3.org/TR/wai-aria-1.2/#conflict_resolution_presentation_none */
   return hasGlobalAriaAttribute(element, role) || isFocusable(element);
 }
 
 export function getAriaRole(element: Element): AriaRole | null {
   const cached = cacheAriaRole?.get(element);
-  if (cached !== undefined)
+  if (cached !== undefined) {
     return cached;
+  }
   const role = computeAriaRole(element);
   cacheAriaRole?.set(element, role);
   return role;
@@ -401,12 +559,14 @@ export function getAriaRole(element: Element): AriaRole | null {
 
 function computeAriaRole(element: Element): AriaRole | null {
   const explicitRole = getExplicitAriaRole(element);
-  if (!explicitRole)
+  if (!explicitRole) {
     return getImplicitAriaRole(element);
+  }
   if (explicitRole === 'none' || explicitRole === 'presentation') {
     const implicitRole = getImplicitAriaRole(element);
-    if (hasPresentationConflictResolution(element, implicitRole))
+    if (hasPresentationConflictResolution(element, implicitRole)) {
       return implicitRole;
+    }
   }
   return explicitRole;
 }
@@ -415,7 +575,7 @@ function getAriaBoolean(attr: string | null) {
   return attr === null ? undefined : attr.toLowerCase() === 'true';
 }
 
-// Flashwright: sets for the checks that run for every element an accessible name visits.
+/** Flashwright: sets for the checks that run for every element an accessible name visits. */
 const kIgnoredForAriaTags = new Set(['STYLE', 'SCRIPT', 'NOSCRIPT', 'TEMPLATE']);
 const kPresentationRoles = new Set(['presentation', 'none']);
 
@@ -423,30 +583,40 @@ export function isElementIgnoredForAria(element: Element) {
   return kIgnoredForAriaTags.has(elementSafeTagName(element));
 }
 
-// https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion, but including "none" and "presentation" roles
-// Not implemented:
-//   `Any descendants of elements that have the characteristic "Children Presentational: True"`
-// https://www.w3.org/TR/wai-aria-1.2/#aria-hidden
+/**
+ * https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion, but including "none" and "presentation" roles
+ * Not implemented:
+ *   `Any descendants of elements that have the characteristic "Children Presentational: True"`
+ * https://www.w3.org/TR/wai-aria-1.2/#aria-hidden
+ */
 export function isElementHiddenForAria(element: Element): boolean {
-  if (isElementIgnoredForAria(element))
+  if (isElementIgnoredForAria(element)) {
     return true;
+  }
   const style = getElementComputedStyle(element);
   const isSlot = element.nodeName === 'SLOT';
   if (getElementComputedDisplay(element) === 'contents' && !isSlot) {
-    // display:contents is not rendered itself, but its child nodes are.
+    /** display:contents is not rendered itself, but its child nodes are. */
     for (let child = element.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 1 /* Node.ELEMENT_NODE */ && !isElementHiddenForAria(child as Element))
+      /** Node.ELEMENT_NODE = 1 */
+      if (child.nodeType === 1 && !isElementHiddenForAria(child as Element)) {
         return false;
-      if (child.nodeType === 3 /* Node.TEXT_NODE */ && isVisibleTextNode(child as Text))
+      }
+      /** Node.TEXT_NODE = 3 */
+      if (child.nodeType === 3 && isVisibleTextNode(child as Text)) {
         return false;
+      }
     }
     return true;
   }
-  // Note: <option> inside <select> are not affected by visibility or content-visibility.
-  // Same goes for <slot>.
+  /**
+   * Note: <option> inside <select> are not affected by visibility or content-visibility.
+   * Same goes for <slot>.
+   */
   const isOptionInsideSelect = element.nodeName === 'OPTION' && !!element.closest('select');
-  if (!isOptionInsideSelect && !isSlot && !isElementStyleVisibilityVisible(element, style))
+  if (!isOptionInsideSelect && !isSlot && !isElementStyleVisibilityVisible(element, style)) {
     return true;
+  }
   return belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element);
 }
 
@@ -455,23 +625,27 @@ function belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element: Element): boolean
   if (hidden === undefined) {
     hidden = false;
 
-    // When parent has a shadow root, all light dom children must be assigned to a slot,
-    // otherwise they are not rendered and considered hidden for aria.
-    // Note: needed for <option> and <slot>, which skip checkVisibility above.
-    if (element.parentElement && element.parentElement.shadowRoot && !element.assignedSlot)
+    /**
+     * When parent has a shadow root, all light dom children must be assigned to a slot,
+     * otherwise they are not rendered and considered hidden for aria.
+     * Note: needed for <option> and <slot>, which skip checkVisibility above.
+     */
+    if (element.parentElement && element.parentElement.shadowRoot && !element.assignedSlot) {
       hidden = true;
+    }
 
-    // display:none and aria-hidden=true are considered hidden for aria.
+    /** display:none and aria-hidden=true are considered hidden for aria. */
     if (!hidden) {
       const style = getElementComputedStyle(element);
       hidden = !style || getElementComputedDisplay(element) === 'none' || getAriaBoolean(element.getAttribute('aria-hidden')) === true;
     }
 
-    // Check recursively.
+    /** Check recursively. */
     if (!hidden) {
       const parent = parentElementOrShadowHost(element);
-      if (parent)
+      if (parent) {
         hidden = belongsToDisplayNoneOrAriaHiddenOrNonSlotted(parent);
+      }
     }
     cacheIsHidden?.set(element, hidden);
   }
@@ -479,55 +653,75 @@ function belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element: Element): boolean
 }
 
 function getIdRefs(element: Element, ref: string | null): Element[] {
-  if (!ref)
+  if (!ref) {
     return [];
+  }
   const root = enclosingShadowRootOrDocument(element);
-  if (!root)
+  if (!root) {
     return [];
+  }
   try {
     const ids = ref.split(' ').filter(id => !!id);
     const result: Element[] = [];
     for (const id of ids) {
-      // https://www.w3.org/TR/wai-aria-1.2/#mapping_additional_relations_error_processing
-      // "If more than one element has the same ID, the user agent SHOULD use the first element found with the given ID"
+      /**
+       * https://www.w3.org/TR/wai-aria-1.2/#mapping_additional_relations_error_processing
+       * "If more than one element has the same ID, the user agent SHOULD use the first element found with the given ID"
+       */
       const firstElement = root.querySelector('#' + CSS.escape(id));
-      if (firstElement && !result.includes(firstElement))
+      if (firstElement && !result.includes(firstElement)) {
         result.push(firstElement);
+      }
     }
     return result;
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 
 function trimFlatString(s: string): string {
-  // "Flat string" at https://w3c.github.io/accname/#terminology
+  /** "Flat string" at https://w3c.github.io/accname/#terminology */
   return s.trim();
 }
 
 function asFlatString(s: string): string {
-  // "Flat string" at https://w3c.github.io/accname/#terminology
-  // Note that non-breaking spaces are preserved.
-  return s.split('\u00A0').map(chunk => chunk.replace(/\r\n/g, '\n').replace(/[\u200b\u00ad]/g, '').replace(/\s\s*/g, ' ')).join('\u00A0').trim();
+  /**
+   * "Flat string" at https://w3c.github.io/accname/#terminology
+   * Note that non-breaking spaces are preserved.
+   */
+  return s
+    .split('\u00A0')
+    .map(chunk =>
+      chunk
+        .replace(/\r\n/g, '\n')
+        .replace(/[\u200b\u00ad]/g, '')
+        .replace(/\s\s*/g, ' ')
+    )
+    .join('\u00A0')
+    .trim();
 }
 
 function queryInAriaOwned(element: Element, selector: string): Element[] {
   const result = [...element.querySelectorAll(selector)];
   for (const owned of getIdRefs(element, element.getAttribute('aria-owns'))) {
-    if (owned.matches(selector))
+    if (owned.matches(selector)) {
       result.push(owned);
+    }
     result.push(...owned.querySelectorAll(selector));
   }
   return result;
 }
 
 export function getCSSContent(element: Element, pseudo?: '::before' | '::after') {
-  // Relevant spec: 2.6.2 from https://w3c.github.io/accname/#computation-steps.
-  // Additional considerations: https://github.com/w3c/accname/issues/204.
-  const cache = pseudo === '::before' ? cachePseudoContentBefore : (pseudo === '::after' ? cachePseudoContentAfter : cachePseudoContent);
-  if (cache?.has(element))
+  /**
+   * Relevant spec: 2.6.2 from https://w3c.github.io/accname/#computation-steps.
+   * Additional considerations: https://github.com/w3c/accname/issues/204.
+   */
+  const cache = pseudo === '::before' ? cachePseudoContentBefore : pseudo === '::after' ? cachePseudoContentAfter : cachePseudoContent;
+  if (cache?.has(element)) {
     return cache?.get(element);
-  // Flashwright: see pseudoContent.ts.
+  }
+  /** Flashwright: see pseudoContent.ts. */
   if (pseudo && !mayHavePseudoContent(element)) {
     cache?.set(element, undefined);
     return undefined;
@@ -539,34 +733,40 @@ export function getCSSContent(element: Element, pseudo?: '::before' | '::after')
     const contentValue = style.content;
     if (contentValue && contentValue !== 'none' && contentValue !== 'normal') {
       if (style.display !== 'none' && style.visibility !== 'hidden') {
-        // Note: all browsers ignore display:none and visibility:hidden pseudos.
+        /** Note: all browsers ignore display:none and visibility:hidden pseudos. */
         content = parseCSSContentPropertyAsString(element, contentValue, !!pseudo);
       }
     }
   }
 
   if (pseudo && content !== undefined) {
-    // SPEC DIFFERENCE.
-    // Spec says "CSS textual content, without a space", but we account for display
-    // to pass "name_file-label-inline-block-styles-manual.html"
+    /**
+     * SPEC DIFFERENCE.
+     * Spec says "CSS textual content, without a space", but we account for display
+     * to pass "name_file-label-inline-block-styles-manual.html"
+     */
     const display = style?.display || 'inline';
-    if (display !== 'inline')
-      content =  ' ' + content + ' ';
+    if (display !== 'inline') {
+      content = ' ' + content + ' ';
+    }
   }
 
-  if (cache)
+  if (cache) {
     cache.set(element, content);
+  }
   return content;
 }
 
 function parseCSSContentPropertyAsString(element: Element, content: string, isPseudo: boolean): string | undefined {
-  // Welcome to the mini CSS parser!
-  // It aims to support the following syntax and any subset of it:
-  // content: "one" attr(...) "two" "three" / "alt" attr(...) "more alt"
-  // See https://developer.mozilla.org/en-US/docs/Web/CSS/content for more details.
+  /**
+   * Welcome to the mini CSS parser!
+   * It aims to support the following syntax and any subset of it:
+   * content: "one" attr(...) "two" "three" / "alt" attr(...) "more alt"
+   * See https://developer.mozilla.org/en-US/docs/Web/CSS/content for more details.
+   */
 
   if (!content || content === 'none' || content === 'normal') {
-    // Common fast path.
+    /** Common fast path. */
     return;
   }
 
@@ -574,13 +774,17 @@ function parseCSSContentPropertyAsString(element: Element, content: string, isPs
     let tokens = css.tokenize(content).filter(token => !(token instanceof css.WhitespaceToken));
     const delimIndex = tokens.findIndex(token => token instanceof css.DelimToken && token.value === '/');
     if (delimIndex !== -1) {
-      // Use the alternative text part when exists.
-      // content: ... / "alternative text"
+      /**
+       * Use the alternative text part when exists.
+       * content: ... / "alternative text"
+       */
       tokens = tokens.slice(delimIndex + 1);
     } else if (!isPseudo) {
-      // For non-pseudo elements, the only valid content is a url() or various gradients.
-      // Therefore, we follow Chrome and only consider the alternative text.
-      // Firefox, on the other hand, calculates accessible name to be empty.
+      /**
+       * For non-pseudo elements, the only valid content is a url() or various gradients.
+       * Therefore, we follow Chrome and only consider the alternative text.
+       * Firefox, on the other hand, calculates accessible name to be empty.
+       */
       return;
     }
 
@@ -588,66 +792,142 @@ function parseCSSContentPropertyAsString(element: Element, content: string, isPs
     let index = 0;
     while (index < tokens.length) {
       if (tokens[index] instanceof css.StringToken) {
-        // content: "some text"
+        /** content: "some text" */
         accumulated.push(tokens[index].value as string);
         index++;
-      } else if (index + 2 < tokens.length && tokens[index] instanceof css.FunctionToken && tokens[index].value === 'attr' && tokens[index + 1] instanceof css.IdentToken && tokens[index + 2] instanceof css.CloseParenToken) {
-        // content: attr(...)
-        // Firefox does not resolve attribute accessors in content, so we do it manually.
+      } else if (
+        index + 2 < tokens.length &&
+        tokens[index] instanceof css.FunctionToken &&
+        tokens[index].value === 'attr' &&
+        tokens[index + 1] instanceof css.IdentToken &&
+        tokens[index + 2] instanceof css.CloseParenToken
+      ) {
+        /**
+         * content: attr(...)
+         * Firefox does not resolve attribute accessors in content, so we do it manually.
+         */
         const attrName = tokens[index + 1].value as string;
         accumulated.push(element.getAttribute(attrName) || '');
         index += 3;
       } else {
-        // Failed to parse the content, so ignore it.
+        /** Failed to parse the content, so ignore it. */
         return;
       }
     }
     return accumulated.join('');
-  } catch {
-  }
+  } catch {}
 }
 
 export function getAriaLabelledByElements(element: Element): Element[] | null {
   const ref = element.getAttribute('aria-labelledby');
-  if (ref === null)
+  if (ref === null) {
     return null;
+  }
   const refs = getIdRefs(element, ref);
-  // step 2b:
-  // "if the current node has an aria-labelledby attribute that contains at least one valid IDREF"
-  // Therefore, if none of the refs match an element, we consider aria-labelledby to be missing.
+  /**
+   * step 2b:
+   * "if the current node has an aria-labelledby attribute that contains at least one valid IDREF"
+   * Therefore, if none of the refs match an element, we consider aria-labelledby to be missing.
+   */
   return refs.length ? refs : null;
 }
 
 function allowsNameFromContent(role: string, targetDescendant: boolean) {
-  // SPEC: https://w3c.github.io/aria/#namefromcontent
-  //
-  // Note: there is a spec proposal https://github.com/w3c/aria/issues/1821 that
-  // is roughly aligned with what Chrome/Firefox do, and we follow that.
-  //
-  // See chromium implementation here:
-  // https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/accessibility/ax_object.cc;l=6338;drc=3decef66bc4c08b142a19db9628e9efe68973e64;bpv=0;bpt=1
+  /**
+   * SPEC: https://w3c.github.io/aria/#namefromcontent
+   *
+   * Note: there is a spec proposal https://github.com/w3c/aria/issues/1821 that
+   * is roughly aligned with what Chrome/Firefox do, and we follow that.
+   *
+   * See chromium implementation here:
+   * https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/accessibility/ax_object.cc;l=6338;drc=3decef66bc4c08b142a19db9628e9efe68973e64;bpv=0;bpt=1
+   */
   const alwaysAllowsNameFromContent = kAlwaysAllowsNameFromContentRoles.has(role);
   const descendantAllowsNameFromContent = targetDescendant && kDescendantAllowsNameFromContentRoles.has(role);
   return alwaysAllowsNameFromContent || descendantAllowsNameFromContent;
 }
 
-const kAlwaysAllowsNameFromContentRoles = new Set(['button', 'cell', 'checkbox', 'columnheader', 'gridcell', 'heading', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'radio', 'row', 'rowheader', 'switch', 'tab', 'tooltip', 'treeitem']);
-const kDescendantAllowsNameFromContentRoles = new Set(['', 'caption', 'code', 'contentinfo', 'definition', 'deletion', 'emphasis', 'insertion', 'list', 'listitem', 'mark', 'none', 'paragraph', 'presentation', 'region', 'row', 'rowgroup', 'section', 'strong', 'subscript', 'superscript', 'table', 'term', 'time']);
+const kAlwaysAllowsNameFromContentRoles = new Set([
+  'button',
+  'cell',
+  'checkbox',
+  'columnheader',
+  'gridcell',
+  'heading',
+  'link',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'row',
+  'rowheader',
+  'switch',
+  'tab',
+  'tooltip',
+  'treeitem',
+]);
+const kDescendantAllowsNameFromContentRoles = new Set([
+  '',
+  'caption',
+  'code',
+  'contentinfo',
+  'definition',
+  'deletion',
+  'emphasis',
+  'insertion',
+  'list',
+  'listitem',
+  'mark',
+  'none',
+  'paragraph',
+  'presentation',
+  'region',
+  'row',
+  'rowgroup',
+  'section',
+  'strong',
+  'subscript',
+  'superscript',
+  'table',
+  'term',
+  'time',
+]);
 
 export type AccessibleName = CompositeString & {
-  derivedFromContent: boolean,
+  derivedFromContent: boolean;
 };
 
 function computeAccessibleNameComposite(element: Element, includeHidden: boolean, collectElements: boolean): AccessibleName {
-  // https://w3c.github.io/accname/#computation-steps
+  /** https://w3c.github.io/accname/#computation-steps */
 
-  // step 1.
-  // https://w3c.github.io/aria/#namefromprohibited
-  const elementProhibitsNaming = ['caption', 'code', 'definition', 'deletion', 'emphasis', 'generic', 'insertion', 'mark', 'paragraph', 'presentation', 'strong', 'subscript', 'suggestion', 'superscript', 'term', 'time'].includes(getAriaRole(element) || '');
-  if (elementProhibitsNaming)
+  /**
+   * step 1.
+   * https://w3c.github.io/aria/#namefromprohibited
+   */
+  const elementProhibitsNaming = [
+    'caption',
+    'code',
+    'definition',
+    'deletion',
+    'emphasis',
+    'generic',
+    'insertion',
+    'mark',
+    'paragraph',
+    'presentation',
+    'strong',
+    'subscript',
+    'suggestion',
+    'superscript',
+    'term',
+    'time',
+  ].includes(getAriaRole(element) || '');
+  if (elementProhibitsNaming) {
     return { ...emptyCompositeString(), derivedFromContent: false };
+  }
 
-  // step 2.
+  /** step 2. */
   const outDerivedFromContent = { value: false };
   const result = getTextAlternativeInternal(element, {
     includeHidden,
@@ -660,86 +940,103 @@ function computeAccessibleNameComposite(element: Element, includeHidden: boolean
 }
 
 export function getElementAccessibleName(element: Element, includeHidden: boolean): AccessibleName {
-  const cache = (includeHidden ? cacheAccessibleNameHidden : cacheAccessibleName);
+  const cache = includeHidden ? cacheAccessibleNameHidden : cacheAccessibleName;
   let accessibleName = cache?.get(element);
   if (accessibleName === undefined) {
-    accessibleName = computeAccessibleNameComposite(element, includeHidden, true /* collectElements */);
+    /** collectElements = true */
+    accessibleName = computeAccessibleNameComposite(element, includeHidden, true);
     cache?.set(element, accessibleName);
   }
   return accessibleName;
 }
 
 export function getElementAccessibleNameText(element: Element, includeHidden: boolean): string {
-  // Reuse the element-collecting composite if it happens to be cached, otherwise compute text only.
+  /** Reuse the element-collecting composite if it happens to be cached, otherwise compute text only. */
   const composite = (includeHidden ? cacheAccessibleNameHidden : cacheAccessibleName)?.get(element);
-  if (composite !== undefined)
+  if (composite !== undefined) {
     return composite.text;
-  const cache = (includeHidden ? cacheAccessibleNameTextHidden : cacheAccessibleNameText);
+  }
+  const cache = includeHidden ? cacheAccessibleNameTextHidden : cacheAccessibleNameText;
   let text = cache?.get(element);
   if (text === undefined) {
-    text = computeAccessibleNameComposite(element, includeHidden, false /* collectElements */).text;
+    /** collectElements = false */
+    text = computeAccessibleNameComposite(element, includeHidden, false).text;
     cache?.set(element, text);
   }
   return text;
 }
 
-// Flashwright: a role query with a name computes the accessible name of each element of the role,
-// most of the query for the rows of a large table, while most of these names are only computed to
-// find that they do not match. The name of an element whose name comes from its content, made of
-// elements that add their content, their aria-label or nothing, holds the same characters in the
-// same order as these, apart from white space: nameCharacters() collects them without looking at
-// any computed style but for pseudo-element and own content that style sheets may give, and tells
-// that the name cannot contain the characters a match needs.
-export type NameNeedle = { characters: string, fold: (text: string) => string };
+/**
+ * Flashwright: a role query with a name computes the accessible name of each element of the role,
+ * most of the query for the rows of a large table, while most of these names are only computed to
+ * find that they do not match. The name of an element whose name comes from its content, made of
+ * elements that add their content, their aria-label or nothing, holds the same characters in the
+ * same order as these, apart from white space: nameCharacters() collects them without looking at
+ * any computed style but for pseudo-element and own content that style sheets may give, and tells
+ * that the name cannot contain the characters a match needs.
+ */
+export type NameNeedle = { characters: string; fold: (text: string) => string };
 
-// The characters any name that matches has, folded as the comparison does: names and strings are
-// compared after normalizeWhiteSpace(), in upper case unless the match is case-sensitive, and
-// regular expressions with the i flag compare canonicalized code units.
+/**
+ * The characters any name that matches has, folded as the comparison does: names and strings are
+ * compared after normalizeWhiteSpace(), in upper case unless the match is case-sensitive, and
+ * regular expressions with the i flag compare canonicalized code units.
+ */
 export function nameNeedle(name: string | RegExp, caseSensitive: boolean): NameNeedle | undefined {
   let literal: string | undefined;
   let fold = stripWhiteSpace;
   if (typeof name === 'string') {
     literal = name;
-    if (!caseSensitive)
+    if (!caseSensitive) {
       fold = text => stripWhiteSpace(text).toUpperCase();
+    }
   } else if (/^[ims]*$/.test(name.flags)) {
     literal = regexLiteral(name.source);
-    if (name.flags.includes('i'))
+    if (name.flags.includes('i')) {
       fold = text => canonicalize(stripWhiteSpace(text));
+    }
   }
-  if (literal === undefined)
+  if (literal === undefined) {
     return;
+  }
   const characters = fold(literal);
   return characters ? { characters, fold } : undefined;
 }
 
-// True when the element's name cannot contain the needle, false when it may, undefined when this
-// cannot tell.
+/**
+ * True when the element's name cannot contain the needle, false when it may, undefined when this
+ * cannot tell.
+ */
 export function accessibleNameCannotContain(element: Element, needle: NameNeedle, includeHidden: boolean): boolean | undefined {
-  if (!stylesAreKnown() || !checkVisibilityOfVisibility(element))
+  if (!stylesAreKnown() || !checkVisibilityOfVisibility(element)) {
     return;
+  }
   const characters = nameCharacters(element, includeHidden);
-  // Upper case maps code points: a surrogate on either side of white space the name has and the
-  // characters do not would pair up differently.
-  if (characters === undefined || /[\ud800-\udfff]/.test(characters))
+  /**
+   * Upper case maps code points: a surrogate on either side of white space the name has and the
+   * characters do not would pair up differently.
+   */
+  if (characters === undefined || /[\ud800-\udfff]/.test(characters)) {
     return;
+  }
   return !needle.fold(characters).includes(needle.characters);
 }
 
-// What normalizeWhiteSpace() and asFlatString() collapse, trim or remove.
+/** What normalizeWhiteSpace() and asFlatString() collapse, trim or remove. */
 function stripWhiteSpace(text: string): string {
   return text.replace(/[\s\u200b\u00ad]+/g, '');
 }
 
-// The string a regular expression without special characters matches.
+/** The string a regular expression without special characters matches. */
 function regexLiteral(source: string): string | undefined {
   let literal = '';
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
     if (c === '\\') {
       const next = source[++i];
-      if (next === undefined || /[0-9A-Za-z]/.test(next))
+      if (next === undefined || /[0-9A-Za-z]/.test(next)) {
         return;
+      }
       literal += next;
     } else if ('^$.*+?()[]{}|/'.includes(c)) {
       return;
@@ -750,7 +1047,7 @@ function regexLiteral(source: string): string | undefined {
   return literal;
 }
 
-// https://tc39.es/ecma262/#sec-runtime-semantics-canonicalize-ch, without the u or v flag.
+/** https://tc39.es/ecma262/#sec-runtime-semantics-canonicalize-ch, without the u or v flag. */
 function canonicalize(text: string): string {
   let result = '';
   for (let i = 0; i < text.length; i++) {
@@ -764,164 +1061,284 @@ function canonicalize(text: string): string {
 let visibilityPropertySupported: boolean | undefined;
 const kCheckVisibilityOptions = { visibilityProperty: true };
 
-// checkVisibility() looks at the visibility property only where it knows the option.
+/** checkVisibility() looks at the visibility property only where it knows the option. */
 function checkVisibilityOfVisibility(element: Element): boolean {
   if (visibilityPropertySupported === undefined) {
     let read = false;
-    element.checkVisibility({ get visibilityProperty() {
-      read = true;
-      return true;
-    } } as CheckVisibilityOptions);
+    element.checkVisibility({
+      get visibilityProperty() {
+        read = true;
+        return true;
+      },
+    } as CheckVisibilityOptions);
     visibilityPropertySupported = read;
   }
   return visibilityPropertySupported;
 }
 
-// Elements that a name from content takes the content of (step 2f, for descendants), unless
-// labelled, with no text alternative of their own (step 2e) but buttons' labels; images are taken
-// apart. Without a role
-// attribute, their implicit roles (or none, also inherited) all allow names from content in
-// descendants (allowsNameFromContent), and none is an embedded control (step 2c).
-const kNameContentTags = new Set(['A', 'ABBR', 'B', 'BDI', 'BDO', 'BR', 'BUTTON', 'CITE', 'CODE', 'DATA', 'DD', 'DEL', 'DFN', 'DIV', 'DL', 'DT', 'EM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I', 'INS', 'KBD', 'LABEL', 'LI', 'MARK', 'OL', 'P', 'PRE', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TIME', 'TR', 'U', 'UL', 'VAR', 'WBR']);
+/**
+ * Elements that a name from content takes the content of (step 2f, for descendants), unless
+ * labelled, with no text alternative of their own (step 2e) but buttons' labels; images are taken
+ * apart. Without a role
+ * attribute, their implicit roles (or none, also inherited) all allow names from content in
+ * descendants (allowsNameFromContent), and none is an embedded control (step 2c).
+ */
+const kNameContentTags = new Set([
+  'A',
+  'ABBR',
+  'B',
+  'BDI',
+  'BDO',
+  'BR',
+  'BUTTON',
+  'CITE',
+  'CODE',
+  'DATA',
+  'DD',
+  'DEL',
+  'DFN',
+  'DIV',
+  'DL',
+  'DT',
+  'EM',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'I',
+  'INS',
+  'KBD',
+  'LABEL',
+  'LI',
+  'MARK',
+  'OL',
+  'P',
+  'PRE',
+  'S',
+  'SAMP',
+  'SMALL',
+  'SPAN',
+  'STRONG',
+  'SUB',
+  'SUP',
+  'TBODY',
+  'TD',
+  'TFOOT',
+  'TH',
+  'THEAD',
+  'TIME',
+  'TR',
+  'U',
+  'UL',
+  'VAR',
+  'WBR',
+]);
 const kNameTargetTags = new Set(['A', 'BUTTON', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TD', 'TH', 'TR']);
-const kEmbeddedControlRoles = new Set(['textbox', 'searchbox', 'combobox', 'listbox', 'progressbar', 'scrollbar', 'slider', 'spinbutton', 'meter', 'menu']);
+const kEmbeddedControlRoles = new Set([
+  'textbox',
+  'searchbox',
+  'combobox',
+  'listbox',
+  'progressbar',
+  'scrollbar',
+  'slider',
+  'spinbutton',
+  'meter',
+  'menu',
+]);
 const kHTMLNamespace = 'http://www.w3.org/1999/xhtml';
 const kSVGNamespace = 'http://www.w3.org/2000/svg';
 
-// The characters of the element's name, as getTextAlternativeInternal() puts them together, or
-// undefined when it takes anything this does not follow.
+/**
+ * The characters of the element's name, as getTextAlternativeInternal() puts them together, or
+ * undefined when it takes anything this does not follow.
+ */
 function nameCharacters(target: Element, includeHidden: boolean): string | undefined {
-  // The target, named from its content (steps 2b to 2f, and 2i with no title).
-  if (!kNameTargetTags.has(elementSafeTagName(target)) || target.namespaceURI !== kHTMLNamespace || !kAlwaysAllowsNameFromContentRoles.has(getAriaRole(target) || ''))
+  /** The target, named from its content (steps 2b to 2f, and 2i with no title). */
+  if (
+    !kNameTargetTags.has(elementSafeTagName(target)) ||
+    target.namespaceURI !== kHTMLNamespace ||
+    !kAlwaysAllowsNameFromContentRoles.has(getAriaRole(target) || '')
+  ) {
     return;
-  if (target.shadowRoot || target.hasAttribute('role') || target.hasAttribute('aria-labelledby') || target.hasAttribute('aria-owns') || target.hasAttribute('title'))
+  }
+  if (
+    target.shadowRoot ||
+    target.hasAttribute('role') ||
+    target.hasAttribute('aria-labelledby') ||
+    target.hasAttribute('aria-owns') ||
+    target.hasAttribute('title')
+  ) {
     return;
-  // aria-hidden on the target or around it hides what the target holds also where it does not hide
-  // the target (display: contents), which descendants do not look for below.
+  }
+  /**
+   * aria-hidden on the target or around it hides what the target holds also where it does not hide
+   * the target (display: contents), which descendants do not look for below.
+   */
   if (!includeHidden) {
     for (let element: Element | undefined = target; element; element = parentElementOrShadowHost(element)) {
-      if (getAriaBoolean(element.getAttribute('aria-hidden')) === true)
+      if (getAriaBoolean(element.getAttribute('aria-hidden')) === true) {
         return;
+      }
     }
   }
   const targetLabel = target.getAttribute('aria-label') || '';
-  if (trimFlatString(targetLabel))
+  if (trimFlatString(targetLabel)) {
     return targetLabel;
-  // A live list of labels looks through the document whenever it changed: the DOM caches list them once.
-  if (elementSafeTagName(target) === 'BUTTON' && getElementLabelElements(target)?.length)
+  }
+  /** A live list of labels looks through the document whenever it changed: the DOM caches list them once. */
+  if (elementSafeTagName(target) === 'BUTTON' && getElementLabelElements(target)?.length) {
     return;
+  }
 
   let characters = '';
-  // As innerAccumulatedElementText().
+  /** As innerAccumulatedElementText(). */
   const content = (element: Element): boolean => {
     const styled = mayHaveContent(element);
-    if (styled & kPseudoContent)
+    if (styled & kPseudoContent) {
       characters += getCSSContent(element, '::before') || '';
+    }
     const own = styled & kOwnContent ? getCSSContent(element) : undefined;
     if (own !== undefined) {
       characters += own;
     } else {
       for (let child = element.firstChild; child; child = child.nextSibling) {
-        if (child.nodeType === 3 /* Node.TEXT_NODE */)
+        /** Node.TEXT_NODE = 3 */
+        if (child.nodeType === 3) {
           characters += child.textContent || '';
-        else if (child.nodeType === 1 /* Node.ELEMENT_NODE */ && !descendant(child as Element))
+          /** Node.ELEMENT_NODE = 1 */
+        } else if (child.nodeType === 1 && !descendant(child as Element)) {
           return false;
+        }
       }
     }
-    if (styled & kPseudoContent)
+    if (styled & kPseudoContent) {
       characters += getCSSContent(element, '::after') || '';
+    }
     return true;
   };
-  // As getTextAlternativeInternal() for a descendant of the target.
+  /** As getTextAlternativeInternal() for a descendant of the target. */
   const descendant = (element: Element): boolean => {
-    if (element.shadowRoot)
+    if (element.shadowRoot) {
       return false;
+    }
     const tagName = elementSafeTagName(element);
-    // isElementHiddenForAria() does not look at their visibility.
-    if (tagName === 'OPTION' || tagName === 'SLOT')
+    /** isElementHiddenForAria() does not look at their visibility. */
+    if (tagName === 'OPTION' || tagName === 'SLOT') {
       return false;
+    }
     const hasAttributes = element.hasAttributes();
-    // Step 2a: what is hidden adds nothing, but for the ways isElementHiddenForAria() looks into.
+    /** Step 2a: what is hidden adds nothing, but for the ways isElementHiddenForAria() looks into. */
     if (!includeHidden) {
-      if (isElementIgnoredForAria(element))
+      if (isElementIgnoredForAria(element)) {
         return true;
+      }
       const ariaHidden = hasAttributes && getAriaBoolean(element.getAttribute('aria-hidden')) === true;
-      if (ariaHidden || !element.checkVisibility(kCheckVisibilityOptions))
+      if (ariaHidden || !element.checkVisibility(kCheckVisibilityOptions)) {
         return getElementComputedDisplay(element) !== 'contents';
+      }
     }
     const isImage = (tagName === 'IMG' && element.namespaceURI === kHTMLNamespace) || (tagName === 'SVG' && element.namespaceURI === kSVGNamespace);
     if (hasAttributes) {
-      if (element.hasAttribute('role') || element.hasAttribute('aria-labelledby') || element.hasAttribute('aria-owns') || element.hasAttribute('contenteditable') || (!isImage && element.hasAttribute('title')))
+      if (
+        element.hasAttribute('role') ||
+        element.hasAttribute('aria-labelledby') ||
+        element.hasAttribute('aria-owns') ||
+        element.hasAttribute('contenteditable') ||
+        (!isImage && element.hasAttribute('title'))
+      ) {
         return false;
-      // Step 2d, before which step 2c looks for roles that only an element with a role attribute
-      // or a tag other than kNameContentTags' would have.
+      }
+      /**
+       * Step 2d, before which step 2c looks for roles that only an element with a role attribute
+       * or a tag other than kNameContentTags' would have.
+       */
       const ariaLabel = element.getAttribute('aria-label') || '';
       if (trimFlatString(ariaLabel)) {
-        if (kEmbeddedControlRoles.has(getAriaRole(element) || ''))
+        if (kEmbeddedControlRoles.has(getAriaRole(element) || '')) {
           return false;
+        }
         characters += ariaLabel;
         return true;
       }
     }
-    // Steps 2e to 2i of images.
+    /** Steps 2e to 2i of images. */
     if (tagName === 'IMG' && isImage) {
-      if (kPresentationRoles.has(getAriaRole(element) || ''))
+      if (kPresentationRoles.has(getAriaRole(element) || '')) {
         return content(element);
+      }
       const alt = element.getAttribute('alt') || '';
       characters += trimFlatString(alt) ? alt : element.getAttribute('title') || '';
       return true;
     }
     if (isImage) {
       for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
-        if (elementSafeTagName(child) === 'TITLE')
+        if (elementSafeTagName(child) === 'TITLE') {
           return false;
+        }
       }
       const title = element.getAttribute('title') || '';
-      if (trimFlatString(title))
+      if (trimFlatString(title)) {
         characters += title;
+      }
       return true;
     }
-    if (!kNameContentTags.has(tagName) || element.namespaceURI !== kHTMLNamespace)
+    if (!kNameContentTags.has(tagName) || element.namespaceURI !== kHTMLNamespace) {
       return false;
-    // Step 2e.
-    if (tagName === 'BUTTON' && getElementLabelElements(element)?.length)
+    }
+    /** Step 2e. */
+    if (tagName === 'BUTTON' && getElementLabelElements(element)?.length) {
       return false;
-    // Step 2f.
+    }
+    /** Step 2f. */
     return content(element);
   };
   return content(target) ? characters : undefined;
 }
 
 export type AccessibleDescription = {
-  text: string,
-  derivedFromContent: boolean,
+  text: string;
+  derivedFromContent: boolean;
 };
 
 export function getElementAccessibleDescription(element: Element, includeHidden: boolean): AccessibleDescription {
-  const cache = (includeHidden ? cacheAccessibleDescriptionHidden : cacheAccessibleDescription);
+  const cache = includeHidden ? cacheAccessibleDescriptionHidden : cacheAccessibleDescription;
   let accessibleDescription = cache?.get(element);
 
   if (accessibleDescription === undefined) {
-    // https://w3c.github.io/accname/#mapping_additional_nd_description
-    // https://www.w3.org/TR/html-aam-1.0/#accdesc-computation
+    /**
+     * https://w3c.github.io/accname/#mapping_additional_nd_description
+     * https://www.w3.org/TR/html-aam-1.0/#accdesc-computation
+     */
     accessibleDescription = { text: '', derivedFromContent: false };
 
     if (element.hasAttribute('aria-describedby')) {
-      // precedence 1
+      /** precedence 1 */
       const describedBy = getIdRefs(element, element.getAttribute('aria-describedby'));
-      accessibleDescription.text = asFlatString(describedBy.map(ref => getTextAlternativeInternal(ref, {
-        includeHidden,
-        visitedElements: new Set(),
-        embeddedInDescribedBy: { element: ref, hidden: isElementHiddenForAria(ref) },
-      }).text).join(' '));
+      accessibleDescription.text = asFlatString(
+        describedBy
+          .map(
+            ref =>
+              getTextAlternativeInternal(ref, {
+                includeHidden,
+                visitedElements: new Set(),
+                embeddedInDescribedBy: { element: ref, hidden: isElementHiddenForAria(ref) },
+              }).text
+          )
+          .join(' ')
+      );
       accessibleDescription.derivedFromContent = describedBy.some(ref => ref === element || element.contains(ref));
     } else if (element.hasAttribute('aria-description')) {
-      // precedence 2
+      /** precedence 2 */
       accessibleDescription.text = asFlatString(element.getAttribute('aria-description') || '');
     } else {
-      // TODO: handle precedence 3 - html-aam-specific cases like table>caption.
-      // https://www.w3.org/TR/html-aam-1.0/#accdesc-computation
-      // precedence 4
+      /**
+       * TODO: handle precedence 3 - html-aam-specific cases like table>caption.
+       * https://www.w3.org/TR/html-aam-1.0/#accdesc-computation
+       * precedence 4
+       */
       accessibleDescription.text = asFlatString(element.getAttribute('title') || '');
     }
 
@@ -930,8 +1347,10 @@ export function getElementAccessibleDescription(element: Element, includeHidden:
   return accessibleDescription;
 }
 
-// Roles where `aria-invalid` is conceptually meaningful per WAI-ARIA 1.2.
-// See https://www.w3.org/TR/wai-aria-1.2/#aria-invalid for the supported list.
+/**
+ * Roles where `aria-invalid` is conceptually meaningful per WAI-ARIA 1.2.
+ * See https://www.w3.org/TR/wai-aria-1.2/#aria-invalid for the supported list.
+ */
 export const kAriaInvalidRoles = [
   'application',
   'checkbox',
@@ -950,19 +1369,23 @@ export const kAriaInvalidRoles = [
 ];
 
 export function getAriaInvalid(element: Element): 'false' | 'true' | 'grammar' | 'spelling' {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-invalid
-  // This state is being deprecated as a global state in ARIA 1.2.
-  // In future versions it will only be allowed on roles where it is specifically supported.
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-invalid
+   * This state is being deprecated as a global state in ARIA 1.2.
+   * In future versions it will only be allowed on roles where it is specifically supported.
+   */
   const ariaInvalid = element.getAttribute('aria-invalid');
-  if (!ariaInvalid || ariaInvalid.trim() === '' || ariaInvalid.toLocaleLowerCase() === 'false')
+  if (!ariaInvalid || ariaInvalid.trim() === '' || ariaInvalid.toLocaleLowerCase() === 'false') {
     return 'false';
-  if (ariaInvalid === 'true' || ariaInvalid === 'grammar' || ariaInvalid === 'spelling')
+  }
+  if (ariaInvalid === 'true' || ariaInvalid === 'grammar' || ariaInvalid === 'spelling') {
     return ariaInvalid;
+  }
   return 'true';
 }
 
 function getValidityInvalid(element: Element) {
-  if ('validity' in element){
+  if ('validity' in element) {
     const validity = element.validity as ValidityState | undefined;
     return validity?.valid === false;
   }
@@ -970,9 +1393,11 @@ function getValidityInvalid(element: Element) {
 }
 
 export function getElementAccessibleErrorMessage(element: Element): string {
-  // SPEC: https://w3c.github.io/aria/#aria-errormessage
-  //
-  // TODO: support https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/validationMessage
+  /**
+   * SPEC: https://w3c.github.io/aria/#aria-errormessage
+   *
+   * TODO: support https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/validationMessage
+   */
   const cache = cacheAccessibleErrorMessage;
   let accessibleErrorMessage = cacheAccessibleErrorMessage?.get(element);
 
@@ -984,14 +1409,18 @@ export function getElementAccessibleErrorMessage(element: Element): string {
     if (isAriaInvalid || isValidityInvalid) {
       const errorMessageId = element.getAttribute('aria-errormessage');
       const errorMessages = getIdRefs(element, errorMessageId);
-      // Ideally, this should be a separate "embeddedInErrorMessage", but it would follow the exact same rules.
-      // Relevant vague spec: https://w3c.github.io/core-aam/#ariaErrorMessage.
-      const parts = errorMessages.map(errorMessage => asFlatString(
+      /**
+       * Ideally, this should be a separate "embeddedInErrorMessage", but it would follow the exact same rules.
+       * Relevant vague spec: https://w3c.github.io/core-aam/#ariaErrorMessage.
+       */
+      const parts = errorMessages.map(errorMessage =>
+        asFlatString(
           getTextAlternativeInternal(errorMessage, {
             visitedElements: new Set(),
             embeddedInDescribedBy: { element: errorMessage, hidden: isElementHiddenForAria(errorMessage) },
           }).text
-      ));
+        )
+      );
       accessibleErrorMessage = parts.join(' ').trim();
     }
     cache?.set(element, accessibleErrorMessage);
@@ -1000,17 +1429,19 @@ export function getElementAccessibleErrorMessage(element: Element): string {
 }
 
 type AccessibleNameOptions = {
-  visitedElements: Set<Element>,
-  collectElements?: boolean,
-  includeHidden?: boolean,
-  // Set to true during the computation when the name is derived from the content of the target
-  // element, e.g. inner text or aria-labelledby pointing inside the element.
-  outDerivedFromContent?: { value: boolean },
-  embeddedInDescribedBy?: { element: Element, hidden: boolean },
-  embeddedInLabelledBy?: { element: Element, hidden: boolean },
-  embeddedInLabel?: { element: Element, hidden: boolean },
-  embeddedInNativeTextAlternative?: { element: Element, hidden: boolean },
-  embeddedInTargetElement?: 'self' | 'descendant',
+  visitedElements: Set<Element>;
+  collectElements?: boolean;
+  includeHidden?: boolean;
+  /**
+   * Set to true during the computation when the name is derived from the content of the target
+   * element, e.g. inner text or aria-labelledby pointing inside the element.
+   */
+  outDerivedFromContent?: { value: boolean };
+  embeddedInDescribedBy?: { element: Element; hidden: boolean };
+  embeddedInLabelledBy?: { element: Element; hidden: boolean };
+  embeddedInLabel?: { element: Element; hidden: boolean };
+  embeddedInNativeTextAlternative?: { element: Element; hidden: boolean };
+  embeddedInTargetElement?: 'self' | 'descendant';
 };
 
 function insideTargetElement(options: AccessibleNameOptions) {
@@ -1018,26 +1449,31 @@ function insideTargetElement(options: AccessibleNameOptions) {
 }
 
 function getTextAlternativeInternal(element: Element, options: AccessibleNameOptions): CompositeString {
-  if (options.visitedElements.has(element))
+  if (options.visitedElements.has(element)) {
     return emptyCompositeString();
+  }
 
-  // Flashwright: the same options, unless they change.
-  const childOptions: AccessibleNameOptions = options.embeddedInTargetElement === 'self' ? {
-    ...options,
-    embeddedInTargetElement: 'descendant',
-  } : options;
+  /** Flashwright: the same options, unless they change. */
+  const childOptions: AccessibleNameOptions =
+    options.embeddedInTargetElement === 'self'
+      ? {
+          ...options,
+          embeddedInTargetElement: 'descendant',
+        }
+      : options;
 
-  // step 2a. Hidden Not Referenced: If the current node is hidden and is:
-  // Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden.
-  // Nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
+  /**
+   * step 2a. Hidden Not Referenced: If the current node is hidden and is:
+   * Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden.
+   * Nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
+   */
   if (!options.includeHidden) {
     const isEmbeddedInHiddenReferenceTraversal =
       !!options.embeddedInLabelledBy?.hidden ||
       !!options.embeddedInDescribedBy?.hidden ||
       !!options.embeddedInNativeTextAlternative?.hidden ||
       !!options.embeddedInLabel?.hidden;
-    if (isElementIgnoredForAria(element) ||
-      (!isEmbeddedInHiddenReferenceTraversal && isElementHiddenForAria(element))) {
+    if (isElementIgnoredForAria(element) || (!isEmbeddedInHiddenReferenceTraversal && isElementHiddenForAria(element))) {
       options.visitedElements.add(element);
       return emptyCompositeString();
     }
@@ -1045,22 +1481,31 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
 
   const labelledBy = getAriaLabelledByElements(element);
 
-  // step 2b. LabelledBy:
-  // Otherwise, if the current node has an aria-labelledby attribute that contains
-  // at least one valid IDREF, and the current node is not already part of an ongoing
-  // aria-labelledby or aria-describedby traversal, process its IDREFs in the order they occur...
+  /**
+   * step 2b. LabelledBy:
+   * Otherwise, if the current node has an aria-labelledby attribute that contains
+   * at least one valid IDREF, and the current node is not already part of an ongoing
+   * aria-labelledby or aria-describedby traversal, process its IDREFs in the order they occur...
+   */
   if (!options.embeddedInLabelledBy) {
-    const accessibleName = joinCompositeString((labelledBy || []).map(ref => getTextAlternativeInternal(ref, {
-      ...options,
-      embeddedInLabelledBy: { element: ref, hidden: isElementHiddenForAria(ref) },
-      embeddedInDescribedBy: undefined,
-      embeddedInTargetElement: undefined,
-      embeddedInLabel: undefined,
-      embeddedInNativeTextAlternative: undefined,
-    })), ' ', options.collectElements);
+    const accessibleName = joinCompositeString(
+      (labelledBy || []).map(ref =>
+        getTextAlternativeInternal(ref, {
+          ...options,
+          embeddedInLabelledBy: { element: ref, hidden: isElementHiddenForAria(ref) },
+          embeddedInDescribedBy: undefined,
+          embeddedInTargetElement: undefined,
+          embeddedInLabel: undefined,
+          embeddedInNativeTextAlternative: undefined,
+        })
+      ),
+      ' ',
+      options.collectElements
+    );
     if (accessibleName.text) {
-      if (options.outDerivedFromContent && insideTargetElement(options) && (labelledBy || []).some(ref => ref === element || element.contains(ref)))
+      if (options.outDerivedFromContent && insideTargetElement(options) && (labelledBy || []).some(ref => ref === element || element.contains(ref))) {
         options.outDerivedFromContent.value = true;
+      }
       return accessibleName;
     }
   }
@@ -1068,23 +1513,26 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
   const role = getAriaRole(element) || '';
   const tagName = elementSafeTagName(element);
 
-  // step 2c:
-  //   if the current node is a control embedded within the label (e.g. any element directly referenced by aria-labelledby) for another widget...
-  //
-  // also step 2d "skip to rule Embedded Control" section:
-  //   If traversal of the current node is due to recursion and the current node is an embedded control...
-  // Note this is not strictly by the spec, because spec only applies this logic when "aria-label" is present.
-  // However, browsers and and wpt test name_heading-combobox-focusable-alternative-manual.html follow this behavior,
-  // and there is an issue filed for this: https://github.com/w3c/accname/issues/64
+  /**
+   * step 2c:
+   *   if the current node is a control embedded within the label (e.g. any element directly referenced by aria-labelledby) for another widget...
+   *
+   * also step 2d "skip to rule Embedded Control" section:
+   *   If traversal of the current node is due to recursion and the current node is an embedded control...
+   * Note this is not strictly by the spec, because spec only applies this logic when "aria-label" is present.
+   * However, browsers and and wpt test name_heading-combobox-focusable-alternative-manual.html follow this behavior,
+   * and there is an issue filed for this: https://github.com/w3c/accname/issues/64
+   */
   if (!!options.embeddedInLabel || !!options.embeddedInLabelledBy || options.embeddedInTargetElement === 'descendant') {
-    const isOwnLabel = [...getElementLabelElements(element) || []].includes(element as any);
+    const isOwnLabel = [...(getElementLabelElements(element) || [])].includes(element as any);
     const isOwnLabelledBy = (labelledBy || []).includes(element);
     if (!isOwnLabel && !isOwnLabelledBy) {
-      // Searchbox is a subclass of textbox, so it is handled the same way.
+      /** Searchbox is a subclass of textbox, so it is handled the same way. */
       if (role === 'textbox' || role === 'searchbox') {
         options.visitedElements.add(element);
-        if (tagName === 'INPUT' || tagName === 'TEXTAREA')
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA') {
           return compositeString((element as HTMLInputElement | HTMLTextAreaElement).value, element, options.collectElements);
+        }
         return compositeString(element.textContent, element, options.collectElements);
       }
       if (['combobox', 'listbox'].includes(role)) {
@@ -1092,134 +1540,166 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
         let selectedOptions: Element[];
         if (tagName === 'SELECT') {
           selectedOptions = [...(element as HTMLSelectElement).selectedOptions];
-          if (!selectedOptions.length && (element as HTMLSelectElement).options.length)
+          if (!selectedOptions.length && (element as HTMLSelectElement).options.length) {
             selectedOptions.push((element as HTMLSelectElement).options[0]);
+          }
         } else {
           const listbox = role === 'combobox' ? queryInAriaOwned(element, '*').find(e => getAriaRole(e) === 'listbox') : element;
           selectedOptions = listbox ? queryInAriaOwned(listbox, '[aria-selected="true"]').filter(e => getAriaRole(e) === 'option') : [];
         }
         if (!selectedOptions.length && tagName === 'INPUT') {
-          // SPEC DIFFERENCE:
-          // This fallback is not explicitly mentioned in the spec, but all browsers and
-          // wpt test name_heading-combobox-focusable-alternative-manual.html do this.
+          /**
+           * SPEC DIFFERENCE:
+           * This fallback is not explicitly mentioned in the spec, but all browsers and
+           * wpt test name_heading-combobox-focusable-alternative-manual.html do this.
+           */
           return compositeString((element as HTMLInputElement).value, element, options.collectElements);
         }
-        return joinCompositeString(selectedOptions.map(option => getTextAlternativeInternal(option, childOptions)), ' ', options.collectElements);
+        return joinCompositeString(
+          selectedOptions.map(option => getTextAlternativeInternal(option, childOptions)),
+          ' ',
+          options.collectElements
+        );
       }
       if (['progressbar', 'scrollbar', 'slider', 'spinbutton', 'meter'].includes(role)) {
         options.visitedElements.add(element);
-        if (element.hasAttribute('aria-valuetext'))
+        if (element.hasAttribute('aria-valuetext')) {
           return compositeString(element.getAttribute('aria-valuetext'), element, options.collectElements);
-        if (element.hasAttribute('aria-valuenow'))
+        }
+        if (element.hasAttribute('aria-valuenow')) {
           return compositeString(element.getAttribute('aria-valuenow'), element, options.collectElements);
+        }
         return compositeString(element.getAttribute('value'), element, options.collectElements);
       }
       if (['menu'].includes(role)) {
-        // https://github.com/w3c/accname/issues/67#issuecomment-553196887
+        /** https://github.com/w3c/accname/issues/67#issuecomment-553196887 */
         options.visitedElements.add(element);
         return emptyCompositeString();
       }
     }
   }
 
-  // step 2d.
+  /** step 2d. */
   const ariaLabel = element.getAttribute('aria-label') || '';
   if (trimFlatString(ariaLabel)) {
     options.visitedElements.add(element);
     return compositeString(ariaLabel, element, options.collectElements);
   }
 
-  // step 2e.
+  /** step 2e. */
   if (!kPresentationRoles.has(role)) {
-    // https://w3c.github.io/html-aam/#input-type-button-input-type-submit-and-input-type-reset-accessible-name-computation
-    //
-    // SPEC DIFFERENCE.
-    // Spec says to ignore this when aria-labelledby is defined.
-    // WebKit follows the spec, while Chromium and Firefox do not.
-    // We align with Chromium and Firefox here.
+    /**
+     * https://w3c.github.io/html-aam/#input-type-button-input-type-submit-and-input-type-reset-accessible-name-computation
+     *
+     * SPEC DIFFERENCE.
+     * Spec says to ignore this when aria-labelledby is defined.
+     * WebKit follows the spec, while Chromium and Firefox do not.
+     * We align with Chromium and Firefox here.
+     */
     if (tagName === 'INPUT' && ['button', 'submit', 'reset'].includes((element as HTMLInputElement).type)) {
       options.visitedElements.add(element);
       const value = (element as HTMLInputElement).value || '';
-      if (trimFlatString(value))
+      if (trimFlatString(value)) {
         return compositeString(value, element, options.collectElements);
-      if ((element as HTMLInputElement).type === 'submit')
+      }
+      if ((element as HTMLInputElement).type === 'submit') {
         return compositeString('Submit', element, options.collectElements);
-      if ((element as HTMLInputElement).type === 'reset')
+      }
+      if ((element as HTMLInputElement).type === 'reset') {
         return compositeString('Reset', element, options.collectElements);
+      }
       const title = element.getAttribute('title') || '';
       return compositeString(title, element, options.collectElements);
     }
 
-    // SPEC DIFFERENCE.
-    // There is no spec for this, but Chromium/WebKit do "Choose File" so we follow that.
-    // All browsers respect labels, aria-labelledby and aria-label.
-    // No browsers respect the title attribute, although w3c accname tests disagree. We follow browsers.
+    /**
+     * SPEC DIFFERENCE.
+     * There is no spec for this, but Chromium/WebKit do "Choose File" so we follow that.
+     * All browsers respect labels, aria-labelledby and aria-label.
+     * No browsers respect the title attribute, although w3c accname tests disagree. We follow browsers.
+     */
     if (tagName === 'INPUT' && (element as HTMLInputElement).type === 'file') {
       options.visitedElements.add(element);
       const labels = getElementLabelElements(element) || [];
-      if (labels.length && !options.embeddedInLabelledBy)
+      if (labels.length && !options.embeddedInLabelledBy) {
         return getAccessibleNameFromAssociatedLabels(labels, options);
+      }
       return compositeString('Choose File', element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#input-type-image-accessible-name-computation
-    //
-    // SPEC DIFFERENCE.
-    // Spec says to ignore this when aria-labelledby is defined, but all browsers take it into account.
+    /**
+     * https://w3c.github.io/html-aam/#input-type-image-accessible-name-computation
+     *
+     * SPEC DIFFERENCE.
+     * Spec says to ignore this when aria-labelledby is defined, but all browsers take it into account.
+     */
     if (tagName === 'INPUT' && (element as HTMLInputElement).type === 'image') {
       options.visitedElements.add(element);
       const labels = getElementLabelElements(element) || [];
-      if (labels.length && !options.embeddedInLabelledBy)
+      if (labels.length && !options.embeddedInLabelledBy) {
         return getAccessibleNameFromAssociatedLabels(labels, options);
+      }
       const alt = element.getAttribute('alt') || '';
-      if (trimFlatString(alt))
+      if (trimFlatString(alt)) {
         return compositeString(alt, element, options.collectElements);
+      }
       const title = element.getAttribute('title') || '';
-      if (trimFlatString(title))
+      if (trimFlatString(title)) {
         return compositeString(title, element, options.collectElements);
-      // SPEC DIFFERENCE.
-      // Spec says return localized "Submit Query", but browsers and axe-core insist on "Submit".
+      }
+      /**
+       * SPEC DIFFERENCE.
+       * Spec says return localized "Submit Query", but browsers and axe-core insist on "Submit".
+       */
       return compositeString('Submit', element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#button-element-accessible-name-computation
+    /** https://w3c.github.io/html-aam/#button-element-accessible-name-computation */
     if (!labelledBy && tagName === 'BUTTON') {
       options.visitedElements.add(element);
       const labels = getElementLabelElements(element) || [];
-      if (labels.length)
+      if (labels.length) {
         return getAccessibleNameFromAssociatedLabels(labels, options);
-      // From here, fallthrough to step 2f.
+      }
+      /** From here, fallthrough to step 2f. */
     }
 
-    // https://w3c.github.io/html-aam/#output-element-accessible-name-computation
+    /** https://w3c.github.io/html-aam/#output-element-accessible-name-computation */
     if (!labelledBy && tagName === 'OUTPUT') {
       options.visitedElements.add(element);
       const labels = getElementLabelElements(element) || [];
-      if (labels.length)
+      if (labels.length) {
         return getAccessibleNameFromAssociatedLabels(labels, options);
+      }
       return compositeString(element.getAttribute('title') || '', element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#input-type-text-input-type-password-input-type-number-input-type-search-input-type-tel-input-type-email-input-type-url-and-textarea-element-accessible-name-computation
-    // https://w3c.github.io/html-aam/#other-form-elements-accessible-name-computation
-    // For "other form elements", we count select and any other input.
-    //
-    // Note: WebKit does not follow the spec and uses placeholder when aria-labelledby is present.
+    /**
+     * https://w3c.github.io/html-aam/#input-type-text-input-type-password-input-type-number-input-type-search-input-type-tel-input-type-email-input-type-url-and-textarea-element-accessible-name-computation
+     * https://w3c.github.io/html-aam/#other-form-elements-accessible-name-computation
+     * For "other form elements", we count select and any other input.
+     *
+     * Note: WebKit does not follow the spec and uses placeholder when aria-labelledby is present.
+     */
     if (!labelledBy && (tagName === 'TEXTAREA' || tagName === 'SELECT' || tagName === 'INPUT' || tagName === 'METER' || tagName === 'PROGRESS')) {
       options.visitedElements.add(element);
       const labels = getElementLabelElements(element) || [];
-      if (labels.length)
+      if (labels.length) {
         return getAccessibleNameFromAssociatedLabels(labels, options);
+      }
 
-      const usePlaceholder = (tagName === 'INPUT' && ['text', 'password', 'number', 'search', 'tel', 'email', 'url'].includes((element as HTMLInputElement).type)) || tagName === 'TEXTAREA';
+      const usePlaceholder =
+        (tagName === 'INPUT' && ['text', 'password', 'number', 'search', 'tel', 'email', 'url'].includes((element as HTMLInputElement).type)) ||
+        tagName === 'TEXTAREA';
       const placeholder = element.getAttribute('placeholder') || '';
       const title = element.getAttribute('title') || '';
-      if (!usePlaceholder || title)
+      if (!usePlaceholder || title) {
         return compositeString(title, element, options.collectElements);
+      }
       return compositeString(placeholder, element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#fieldset-and-legend-elements
+    /** https://w3c.github.io/html-aam/#fieldset-and-legend-elements */
     if (!labelledBy && tagName === 'FIELDSET') {
       options.visitedElements.add(element);
       for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
@@ -1234,7 +1714,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
       return compositeString(title, element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#figure-and-figcaption-elements
+    /** https://w3c.github.io/html-aam/#figure-and-figcaption-elements */
     if (!labelledBy && tagName === 'FIGURE') {
       options.visitedElements.add(element);
       for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
@@ -1249,20 +1729,23 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
       return compositeString(title, element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#img-element
-    //
-    // SPEC DIFFERENCE.
-    // Spec says to ignore this when aria-labelledby is defined, but all browsers take it into account.
+    /**
+     * https://w3c.github.io/html-aam/#img-element
+     *
+     * SPEC DIFFERENCE.
+     * Spec says to ignore this when aria-labelledby is defined, but all browsers take it into account.
+     */
     if (tagName === 'IMG') {
       options.visitedElements.add(element);
       const alt = element.getAttribute('alt') || '';
-      if (trimFlatString(alt))
+      if (trimFlatString(alt)) {
         return compositeString(alt, element, options.collectElements);
+      }
       const title = element.getAttribute('title') || '';
       return compositeString(title, element, options.collectElements);
     }
 
-    // https://w3c.github.io/html-aam/#table-element
+    /** https://w3c.github.io/html-aam/#table-element */
     if (tagName === 'TABLE') {
       options.visitedElements.add(element);
       for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
@@ -1273,27 +1756,33 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
           });
         }
       }
-      // SPEC DIFFERENCE.
-      // Spec does not say a word about <table summary="...">, but all browsers actually support it.
+      /**
+       * SPEC DIFFERENCE.
+       * Spec does not say a word about <table summary="...">, but all browsers actually support it.
+       */
       const summary = element.getAttribute('summary') || '';
-      if (summary)
+      if (summary) {
         return compositeString(summary, element, options.collectElements);
-      // SPEC DIFFERENCE.
-      // Spec says "if the table element has a title attribute, then use that attribute".
-      // We ignore title to pass "name_from_content-manual.html".
+      }
+      /**
+       * SPEC DIFFERENCE.
+       * Spec says "if the table element has a title attribute, then use that attribute".
+       * We ignore title to pass "name_from_content-manual.html".
+       */
     }
 
-    // https://w3c.github.io/html-aam/#area-element
+    /** https://w3c.github.io/html-aam/#area-element */
     if (tagName === 'AREA') {
       options.visitedElements.add(element);
       const alt = element.getAttribute('alt') || '';
-      if (trimFlatString(alt))
+      if (trimFlatString(alt)) {
         return compositeString(alt, element, options.collectElements);
+      }
       const title = element.getAttribute('title') || '';
       return compositeString(title, element, options.collectElements);
     }
 
-    // https://www.w3.org/TR/svg-aam-1.0/#mapping_additional_nd
+    /** https://www.w3.org/TR/svg-aam-1.0/#mapping_additional_nd */
     if (tagName === 'SVG' || (element as SVGElement).ownerSVGElement) {
       options.visitedElements.add(element);
       for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
@@ -1314,35 +1803,43 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     }
   }
 
-  // See https://w3c.github.io/html-aam/#summary-element-accessible-name-computation for "summary"-specific check.
+  /** See https://w3c.github.io/html-aam/#summary-element-accessible-name-computation for "summary"-specific check. */
   const shouldNameFromContentForSummary = tagName === 'SUMMARY' && !kPresentationRoles.has(role);
 
-  // step 2f + step 2h.
-  if (allowsNameFromContent(role, options.embeddedInTargetElement === 'descendant') ||
-      shouldNameFromContentForSummary ||
-      !!options.embeddedInLabelledBy || !!options.embeddedInDescribedBy ||
-      !!options.embeddedInLabel || !!options.embeddedInNativeTextAlternative) {
+  /** step 2f + step 2h. */
+  if (
+    allowsNameFromContent(role, options.embeddedInTargetElement === 'descendant') ||
+    shouldNameFromContentForSummary ||
+    !!options.embeddedInLabelledBy ||
+    !!options.embeddedInDescribedBy ||
+    !!options.embeddedInLabel ||
+    !!options.embeddedInNativeTextAlternative
+  ) {
     options.visitedElements.add(element);
     const accessibleName = innerAccumulatedElementText(element, childOptions);
-    // Spec says "Return the accumulated text if it is not the empty string". However, that is not really
-    // compatible with the real browser behavior and wpt tests, where an element with empty contents will fallback to the title.
-    // So we follow the spec everywhere except for the target element itself. This can probably be improved.
+    /**
+     * Spec says "Return the accumulated text if it is not the empty string". However, that is not really
+     * compatible with the real browser behavior and wpt tests, where an element with empty contents will fallback to the title.
+     * So we follow the spec everywhere except for the target element itself. This can probably be improved.
+     */
     const maybeTrimmedAccessibleName = options.embeddedInTargetElement === 'self' ? trimFlatString(accessibleName.text) : accessibleName.text;
     if (maybeTrimmedAccessibleName) {
-      if (options.outDerivedFromContent && insideTargetElement(options) && trimFlatString(accessibleName.text))
+      if (options.outDerivedFromContent && insideTargetElement(options) && trimFlatString(accessibleName.text)) {
         options.outDerivedFromContent.value = true;
-      // This element owns the accumulated content - record it alongside the descendants it was computed from.
+      }
+      /** This element owns the accumulated content - record it alongside the descendants it was computed from. */
       accessibleName.elements?.add(element);
       return accessibleName;
     }
   }
 
-  // step 2i.
+  /** step 2i. */
   if (!kPresentationRoles.has(role) || tagName === 'IFRAME' || tagName === 'FRAME') {
     options.visitedElements.add(element);
     const title = element.getAttribute('title') || '';
-    if (trimFlatString(title))
+    if (trimFlatString(title)) {
       return compositeString(title, element, options.collectElements);
+    }
   }
 
   options.visitedElements.add(element);
@@ -1353,48 +1850,61 @@ function innerAccumulatedElementText(element: Element, options: AccessibleNameOp
   const tokens: string[] = [];
   const elements = options.collectElements ? new Set<Element>() : undefined;
   const visit = (node: Node, skipSlotted: boolean) => {
-    if (skipSlotted && (node as Element | Text).assignedSlot)
+    if (skipSlotted && (node as Element | Text).assignedSlot) {
       return;
-    if (node.nodeType === 1 /* Node.ELEMENT_NODE */) {
+    }
+    /** Node.ELEMENT_NODE = 1 */
+    if (node.nodeType === 1) {
       const display = getElementComputedDisplay(node as Element) || 'inline';
       const childComposite = getTextAlternativeInternal(node as Element, options);
       let token = childComposite.text;
-      for (const contributor of childComposite.elements || [])
+      for (const contributor of childComposite.elements || []) {
         elements?.add(contributor);
-      // SPEC DIFFERENCE.
-      // Spec says "append the result to the accumulated text", assuming "with space".
-      // However, multiple tests insist that inline elements do not add a space.
-      // Additionally, <br> insists on a space anyway, see "name_file-label-inline-block-elements-manual.html"
-      if (display !== 'inline' || node.nodeName === 'BR')
+      }
+      /**
+       * SPEC DIFFERENCE.
+       * Spec says "append the result to the accumulated text", assuming "with space".
+       * However, multiple tests insist that inline elements do not add a space.
+       * Additionally, <br> insists on a space anyway, see "name_file-label-inline-block-elements-manual.html"
+       */
+      if (display !== 'inline' || node.nodeName === 'BR') {
         token = ' ' + token + ' ';
+      }
       tokens.push(token);
-    } else if (node.nodeType === 3 /* Node.TEXT_NODE */) {
-      // step 2g.
+      /** Node.TEXT_NODE = 3 */
+    } else if (node.nodeType === 3) {
+      /** step 2g. */
       tokens.push(node.textContent || '');
     }
   };
   tokens.push(getCSSContent(element, '::before') || '');
   const content = getCSSContent(element);
   if (content !== undefined) {
-    // `content` CSS property replaces everything inside the element.
-    // I was not able to find any spec or description on how this interacts with accname,
-    // so this is a guess based on what browsers do.
+    /**
+     * `content` CSS property replaces everything inside the element.
+     * I was not able to find any spec or description on how this interacts with accname,
+     * so this is a guess based on what browsers do.
+     */
     tokens.push(content);
   } else {
-    // step 2h.
+    /** step 2h. */
     const assignedNodes = element.nodeName === 'SLOT' ? (element as HTMLSlotElement).assignedNodes() : [];
     if (assignedNodes.length) {
-      for (const child of assignedNodes)
+      for (const child of assignedNodes) {
         visit(child, false);
-    } else {
-      for (let child = element.firstChild; child; child = child.nextSibling)
-        visit(child, true);
-      if (element.shadowRoot) {
-        for (let child = element.shadowRoot.firstChild; child; child = child.nextSibling)
-          visit(child, true);
       }
-      for (const owned of getIdRefs(element, element.getAttribute('aria-owns')))
+    } else {
+      for (let child = element.firstChild; child; child = child.nextSibling) {
+        visit(child, true);
+      }
+      if (element.shadowRoot) {
+        for (let child = element.shadowRoot.firstChild; child; child = child.nextSibling) {
+          visit(child, true);
+        }
+      }
+      for (const owned of getIdRefs(element, element.getAttribute('aria-owns'))) {
         visit(owned, true);
+      }
     }
   }
   tokens.push(getCSSContent(element, '::after') || '');
@@ -1403,12 +1913,16 @@ function innerAccumulatedElementText(element: Element, options: AccessibleNameOp
 
 export const kAriaSelectedRoles = ['gridcell', 'option', 'row', 'tab', 'rowheader', 'columnheader', 'treeitem'];
 export function getAriaSelected(element: Element): boolean {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-selected
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
-  if (elementSafeTagName(element) === 'OPTION')
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-selected
+   * https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+   */
+  if (elementSafeTagName(element) === 'OPTION') {
     return (element as HTMLOptionElement).selected;
-  if (kAriaSelectedRoles.includes(getAriaRole(element) || ''))
+  }
+  if (kAriaSelectedRoles.includes(getAriaRole(element) || '')) {
     return getAriaBoolean(element.getAttribute('aria-selected')) === true;
+  }
   return false;
 }
 
@@ -1429,63 +1943,114 @@ export function getCheckedWithoutMixed(element: Element): boolean | 'error' {
 
 function getChecked(element: Element, allowMixed: boolean): boolean | 'mixed' | 'error' {
   const tagName = elementSafeTagName(element);
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-checked
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
-  if (allowMixed && tagName === 'INPUT' && (element as HTMLInputElement).indeterminate)
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-checked
+   * https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+   */
+  if (allowMixed && tagName === 'INPUT' && (element as HTMLInputElement).indeterminate) {
     return 'mixed';
-  if (tagName === 'INPUT' && ['checkbox', 'radio'].includes((element as HTMLInputElement).type))
+  }
+  if (tagName === 'INPUT' && ['checkbox', 'radio'].includes((element as HTMLInputElement).type)) {
     return (element as HTMLInputElement).checked;
+  }
   if (kAriaCheckedRoles.includes(getAriaRole(element) || '')) {
     const checked = element.getAttribute('aria-checked');
-    if (checked === 'true')
+    if (checked === 'true') {
       return true;
-    if (allowMixed && checked === 'mixed')
+    }
+    if (allowMixed && checked === 'mixed') {
       return 'mixed';
+    }
     return false;
   }
   return 'error';
 }
 
-// https://w3c.github.io/aria/#aria-readonly
-const kAriaReadonlyRoles = ['checkbox', 'combobox', 'grid', 'gridcell', 'listbox', 'radiogroup', 'slider', 'spinbutton', 'textbox', 'columnheader', 'rowheader', 'searchbox', 'switch', 'treegrid'];
+/** https://w3c.github.io/aria/#aria-readonly */
+const kAriaReadonlyRoles = [
+  'checkbox',
+  'combobox',
+  'grid',
+  'gridcell',
+  'listbox',
+  'radiogroup',
+  'slider',
+  'spinbutton',
+  'textbox',
+  'columnheader',
+  'rowheader',
+  'searchbox',
+  'switch',
+  'treegrid',
+];
 export function getReadonly(element: Element): boolean | 'error' {
   const tagName = elementSafeTagName(element);
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-checked
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName))
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-checked
+   * https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+   */
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tagName)) {
     return element.hasAttribute('readonly');
-  if (kAriaReadonlyRoles.includes(getAriaRole(element) || ''))
+  }
+  if (kAriaReadonlyRoles.includes(getAriaRole(element) || '')) {
     return element.getAttribute('aria-readonly') === 'true';
-  if ((element as HTMLElement).isContentEditable)
+  }
+  if ((element as HTMLElement).isContentEditable) {
     return false;
+  }
   return 'error';
 }
 
 export const kAriaPressedRoles = ['button'];
 export function getAriaPressed(element: Element): boolean | 'mixed' {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-pressed
+  /** https://www.w3.org/TR/wai-aria-1.2/#aria-pressed */
   if (kAriaPressedRoles.includes(getAriaRole(element) || '')) {
     const pressed = element.getAttribute('aria-pressed');
-    if (pressed === 'true')
+    if (pressed === 'true') {
       return true;
-    if (pressed === 'mixed')
+    }
+    if (pressed === 'mixed') {
       return 'mixed';
+    }
   }
   return false;
 }
 
-export const kAriaExpandedRoles = ['application', 'button', 'checkbox', 'combobox', 'gridcell', 'link', 'listbox', 'menuitem', 'row', 'rowheader', 'tab', 'treeitem', 'columnheader', 'menuitemcheckbox', 'menuitemradio', 'rowheader', 'switch'];
+export const kAriaExpandedRoles = [
+  'application',
+  'button',
+  'checkbox',
+  'combobox',
+  'gridcell',
+  'link',
+  'listbox',
+  'menuitem',
+  'row',
+  'rowheader',
+  'tab',
+  'treeitem',
+  'columnheader',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'rowheader',
+  'switch',
+];
 export function getAriaExpanded(element: Element): boolean | undefined {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-expanded
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
-  if (elementSafeTagName(element) === 'DETAILS')
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-expanded
+   * https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+   */
+  if (elementSafeTagName(element) === 'DETAILS') {
     return (element as HTMLDetailsElement).open;
+  }
   if (kAriaExpandedRoles.includes(getAriaRole(element) || '')) {
     const expanded = element.getAttribute('aria-expanded');
-    if (expanded === null)
+    if (expanded === null) {
       return undefined;
-    if (expanded === 'true')
+    }
+    if (expanded === 'true') {
       return true;
+    }
     return false;
   }
   return undefined;
@@ -1493,29 +2058,72 @@ export function getAriaExpanded(element: Element): boolean | undefined {
 
 export const kAriaLevelRoles = ['heading', 'listitem', 'row', 'treeitem'];
 export function getAriaLevel(element: Element): number {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-level
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
-  const native = { 'H1': 1, 'H2': 2, 'H3': 3, 'H4': 4, 'H5': 5, 'H6': 6 }[elementSafeTagName(element)];
-  if (native)
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-level
+   * https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+   */
+  const native = { H1: 1, H2: 2, H3: 3, H4: 4, H5: 5, H6: 6 }[elementSafeTagName(element)];
+  if (native) {
     return native;
+  }
   if (kAriaLevelRoles.includes(getAriaRole(element) || '')) {
     const attr = element.getAttribute('aria-level');
     const value = attr === null ? Number.NaN : Number(attr);
-    if (Number.isInteger(value) && value >= 1)
+    if (Number.isInteger(value) && value >= 1) {
       return value;
+    }
   }
   return 0;
 }
 
-export const kAriaDisabledRoles = ['application', 'button', 'composite', 'gridcell', 'group', 'input', 'link', 'menuitem', 'scrollbar', 'separator', 'tab', 'checkbox', 'columnheader', 'combobox', 'grid', 'listbox', 'menu', 'menubar', 'menuitemcheckbox', 'menuitemradio', 'option', 'radio', 'radiogroup', 'row', 'rowheader', 'searchbox', 'select', 'slider', 'spinbutton', 'switch', 'tablist', 'textbox', 'toolbar', 'tree', 'treegrid', 'treeitem'];
+export const kAriaDisabledRoles = [
+  'application',
+  'button',
+  'composite',
+  'gridcell',
+  'group',
+  'input',
+  'link',
+  'menuitem',
+  'scrollbar',
+  'separator',
+  'tab',
+  'checkbox',
+  'columnheader',
+  'combobox',
+  'grid',
+  'listbox',
+  'menu',
+  'menubar',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'radiogroup',
+  'row',
+  'rowheader',
+  'searchbox',
+  'select',
+  'slider',
+  'spinbutton',
+  'switch',
+  'tablist',
+  'textbox',
+  'toolbar',
+  'tree',
+  'treegrid',
+  'treeitem',
+];
 export function getAriaDisabled(element: Element): boolean {
-  // https://www.w3.org/TR/wai-aria-1.2/#aria-disabled
-  // Note that aria-disabled applies to all descendants, so we look up the hierarchy.
+  /**
+   * https://www.w3.org/TR/wai-aria-1.2/#aria-disabled
+   * Note that aria-disabled applies to all descendants, so we look up the hierarchy.
+   */
   return isNativelyDisabled(element) || hasExplicitAriaDisabled(element);
 }
 
 function isNativelyDisabled(element: Element) {
-  // https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings
+  /** https://www.w3.org/TR/html-aam-1.0/#html-attribute-state-and-property-mappings */
   const isNativeFormControl = ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'OPTGROUP'].includes(elementSafeTagName(element));
   return isNativeFormControl && (element.hasAttribute('disabled') || belongsToDisabledOptGroup(element) || belongsToDisabledFieldSet(element));
 }
@@ -1526,15 +2134,17 @@ function belongsToDisabledOptGroup(element: Element): boolean {
 
 function belongsToDisabledFieldSet(element: Element): boolean {
   const fieldSetElement = element?.closest('FIELDSET[DISABLED]');
-  if (!fieldSetElement)
+  if (!fieldSetElement) {
     return false;
+  }
   const legendElement = fieldSetElement.querySelector(':scope > LEGEND');
   return !legendElement || !legendElement.contains(element);
 }
 
 function hasExplicitAriaDisabled(element: Element): boolean {
-  if (!kAriaDisabledRoles.includes(getAriaRole(element) || ''))
+  if (!kAriaDisabledRoles.includes(getAriaRole(element) || '')) {
     return false;
+  }
   return hasAriaDisabledInChain(element);
 }
 
@@ -1547,7 +2157,7 @@ function hasAriaDisabledInChain(element: Element): boolean {
     } else if (attribute === 'false') {
       result = false;
     } else {
-      // aria-disabled works across shadow boundaries.
+      /** aria-disabled works across shadow boundaries. */
       const parent = parentElementOrShadowHost(element);
       result = parent ? hasAriaDisabledInChain(parent) : false;
     }
@@ -1557,14 +2167,22 @@ function hasAriaDisabledInChain(element: Element): boolean {
 }
 
 function getAccessibleNameFromAssociatedLabels(labels: Iterable<HTMLLabelElement>, options: AccessibleNameOptions): CompositeString {
-  return joinCompositeString([...labels].map(label => getTextAlternativeInternal(label, {
-    ...options,
-    embeddedInLabel: { element: label, hidden: isElementHiddenForAria(label) },
-    embeddedInNativeTextAlternative: undefined,
-    embeddedInLabelledBy: undefined,
-    embeddedInDescribedBy: undefined,
-    embeddedInTargetElement: undefined,
-  })).filter(accessibleName => !!accessibleName.text), ' ', options.collectElements);
+  return joinCompositeString(
+    [...labels]
+      .map(label =>
+        getTextAlternativeInternal(label, {
+          ...options,
+          embeddedInLabel: { element: label, hidden: isElementHiddenForAria(label) },
+          embeddedInNativeTextAlternative: undefined,
+          embeddedInLabelledBy: undefined,
+          embeddedInDescribedBy: undefined,
+          embeddedInTargetElement: undefined,
+        })
+      )
+      .filter(accessibleName => !!accessibleName.text),
+    ' ',
+    options.collectElements
+  );
 }
 
 export function receivesPointerEvents(element: Element): boolean {
@@ -1593,11 +2211,13 @@ export function receivesPointerEvents(element: Element): boolean {
     }
   }
 
-  if (result === undefined)
+  if (result === undefined) {
     result = true;
+  }
 
-  for (const parent of parents)
+  for (const parent of parents) {
     cache.set(parent, result);
+  }
   return result;
 }
 
@@ -1665,19 +2285,19 @@ export function endAriaCaches() {
 }
 
 const inputTypeToRole: Record<string, AriaRole> = {
-  'button': 'button',
-  'checkbox': 'checkbox',
-  'image': 'button',
-  'number': 'spinbutton',
-  'radio': 'radio',
-  'range': 'slider',
-  'reset': 'button',
-  'submit': 'button',
+  button: 'button',
+  checkbox: 'checkbox',
+  image: 'button',
+  number: 'spinbutton',
+  radio: 'radio',
+  range: 'slider',
+  reset: 'button',
+  submit: 'button',
 };
 
 type CompositeString = {
-  text: string,
-  elements?: Set<Element>,
+  text: string;
+  elements?: Set<Element>;
 };
 
 function emptyCompositeString(): CompositeString {
@@ -1694,8 +2314,9 @@ function joinCompositeString(parts: CompositeString[], separator: string, collec
   if (collectElements) {
     elements = new Set();
     for (const part of parts) {
-      for (const element of part.elements || [])
+      for (const element of part.elements || []) {
         elements.add(element);
+      }
     }
   }
   return { text: parts.map(part => part.text).join(separator), elements };

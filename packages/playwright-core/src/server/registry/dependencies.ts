@@ -34,53 +34,67 @@ const dockerVersionFilePath = '/ms-playwright/.docker-info';
 export async function writeDockerVersion(dockerImageNameTemplate: string) {
   await fs.promises.mkdir(path.dirname(dockerVersionFilePath), { recursive: true });
   await fs.promises.writeFile(dockerVersionFilePath, JSON.stringify(dockerVersion(dockerImageNameTemplate), null, 2), 'utf8');
-  // Make sure version file is globally accessible.
+  /** Make sure version file is globally accessible. */
   await fs.promises.chmod(dockerVersionFilePath, 0o777);
 }
 
-export function dockerVersion(dockerImageNameTemplate: string): { driverVersion: string, dockerImageName: string } {
+export function dockerVersion(dockerImageNameTemplate: string): { driverVersion: string; dockerImageName: string } {
   return {
     driverVersion: languageBindingVersion,
     dockerImageName: dockerImageNameTemplate.replace('%version%', languageBindingVersion),
   };
 }
 
-// The Playwright release that browsers.json comes from: Playwright's Docker images of that version have
-// these browsers.
+/**
+ * The Playwright release that browsers.json comes from: Playwright's Docker images of that version have
+ * these browsers.
+ */
 const browsersPlaywrightVersion = '1.65.1';
 
-// The image that has this version's browsers: Playwright's own images follow Playwright's versions, and
-// the ones marked with `mark-docker-image` this package's.
-export function requiredDockerImage(dockerInfo: { dockerImageName: string, driverVersion: string }): { version: string, dockerImageName: string } {
+/**
+ * The image that has this version's browsers: Playwright's own images follow Playwright's versions, and
+ * the ones marked with `mark-docker-image` this package's.
+ */
+export function requiredDockerImage(dockerInfo: { dockerImageName: string; driverVersion: string }): { version: string; dockerImageName: string } {
   const version = dockerInfo.dockerImageName.startsWith('mcr.microsoft.com/playwright') ? browsersPlaywrightVersion : languageBindingVersion;
   return { version, dockerImageName: dockerInfo.dockerImageName.replace(dockerInfo.driverVersion, version) };
 }
 
-export function readDockerVersionSync(): null | { driverVersion: string, dockerImageName: string, dockerImageNameTemplate: string } {
+export function readDockerVersionSync(): null | { driverVersion: string; dockerImageName: string; dockerImageNameTemplate: string } {
   try {
     const data = JSON.parse(fs.readFileSync(dockerVersionFilePath, 'utf8'));
     return {
       ...data,
       dockerImageNameTemplate: data.dockerImageName.replace(data.driverVersion, '%version%'),
     };
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
 const checkExecutable = (filePath: string) => {
-  if (process.platform === 'win32')
+  if (process.platform === 'win32') {
     return filePath.endsWith('.exe');
-  return fs.promises.access(filePath, fs.constants.X_OK).then(() => true).catch(() => false);
+  }
+  return fs.promises
+    .access(filePath, fs.constants.X_OK)
+    .then(() => true)
+    .catch(() => false);
 };
 
 function isSupportedWindowsVersion(): boolean {
-  if (os.platform() !== 'win32' || os.arch() !== 'x64')
+  if (os.platform() !== 'win32' || os.arch() !== 'x64') {
     return false;
-  const [major, minor] = os.release().split('.').map(token => parseInt(token, 10));
-  // This is based on: https://stackoverflow.com/questions/42524606/how-to-get-windows-version-using-node-js/44916050#44916050
-  // The table with versions is taken from: https://docs.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoexw#remarks
-  // Windows 7 is not supported and is encoded as `6.1`.
+  }
+  const [major, minor] = os
+    .release()
+    .split('.')
+    .map(token => parseInt(token, 10));
+  /**
+   * This is based on: https://stackoverflow.com/questions/42524606/how-to-get-windows-version-using-node-js/44916050#44916050
+   * The table with versions is taken from: https://docs.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoexw#remarks
+   * Windows 7 is not supported and is encoded as `6.1`.
+   */
   return major > 6 || (major === 6 && minor > 1);
 }
 
@@ -95,20 +109,23 @@ export async function installDependenciesWindows(targets: Set<DependencyGroup>, 
       return;
     }
     const { code } = await spawnAsync(command, args, { cwd: binPath, stdio: 'inherit' });
-    if (code !== 0)
+    if (code !== 0) {
       throw new Error('Failed to install windows dependencies!');
+    }
   }
 }
 
 export async function installDependenciesLinux(targets: Set<DependencyGroup>, dryRun: boolean) {
   const libraries: string[] = [];
   const platform = hostPlatform;
-  if (!isOfficiallySupportedPlatform)
-    console.warn(`BEWARE: your OS is not officially supported by Playwright; installing dependencies for ${platform} as a fallback.`); // eslint-disable-line no-console
+  if (!isOfficiallySupportedPlatform) {
+    // eslint-disable-next-line no-console
+    console.warn(`BEWARE: your OS is not officially supported by Playwright; installing dependencies for ${platform} as a fallback.`);
+  }
   for (const target of targets) {
     const info = deps[platform];
     if (!info) {
-      console.warn(`Cannot install dependencies for ${platform} with Playwright ${getPlaywrightVersion()}!`);  // eslint-disable-line no-console
+      console.warn(`Cannot install dependencies for ${platform} with Playwright ${getPlaywrightVersion()}!`); // eslint-disable-line no-console
       return;
     }
     libraries.push(...info[target]);
@@ -118,97 +135,110 @@ export async function installDependenciesLinux(targets: Set<DependencyGroup>, dr
     await reportMissingDependenciesLinux(uniqueLibraries);
     return;
   }
-  console.log(`Installing dependencies...`);  // eslint-disable-line no-console
+  console.log(`Installing dependencies...`); // eslint-disable-line no-console
   const commands: string[] = [];
   commands.push('apt-get update');
-  commands.push(['apt-get', 'install', '-y', '--no-install-recommends',
-    ...uniqueLibraries,
-  ].join(' '));
-  const { command, args, elevatedPermissions } = await transformCommandsForRoot(commands);
-  if (elevatedPermissions)
-    console.log('Switching to root user to install dependencies...'); // eslint-disable-line no-console
+  commands.push(['apt-get', 'install', '-y', '--no-install-recommends', ...uniqueLibraries].join(' '));
+  const { command, args, elevatedPermissions } = await transformCommandsForRoot(commands);
+  if (elevatedPermissions) {
+    // eslint-disable-next-line no-console
+    console.log('Switching to root user to install dependencies...');
+  }
   const child = childProcess.spawn(command, args, { stdio: 'inherit' });
   await new Promise<void>((resolve, reject) => {
-    child.on('exit', (code: number) => code === 0 ? resolve() : reject(new Error(`Installation process exited with code: ${code}`)));
+    child.on('exit', (code: number) => (code === 0 ? resolve() : reject(new Error(`Installation process exited with code: ${code}`))));
     child.on('error', reject);
   });
 }
 
 async function reportMissingDependenciesLinux(packages: string[]) {
-  // `apt-get install -s` simulates the install: it does not need root and does not
-  // modify the system. Stdout includes one `Inst <package> ...` line per package
-  // that would be installed (i.e. that is currently missing).
+  /**
+   * `apt-get install -s` simulates the install: it does not need root and does not
+   * modify the system. Stdout includes one `Inst <package> ...` line per package
+   * that would be installed (i.e. that is currently missing).
+   */
   const { code, stdout, stderr, error } = await spawnAsync('apt-get', ['install', '-s', '--no-install-recommends', ...packages], {});
-  if (error)
+  if (error) {
     throw new Error(`Failed to run 'apt-get install -s' to simulate dependency install: ${error.message}`);
-  if (code !== 0)
+  }
+  if (code !== 0) {
     throw new Error(`'apt-get install -s' exited with code ${code}:\n${stderr || stdout}`);
+  }
   const missingPackages: string[] = [];
   for (const line of stdout.split('\n')) {
     const match = /^Inst (\S+) /.exec(line);
-    if (match)
+    if (match) {
       missingPackages.push(match[1]);
+    }
   }
   if (!missingPackages.length) {
     console.log('All system dependencies are installed.'); // eslint-disable-line no-console
     return;
   }
   // eslint-disable-next-line no-console
-  console.log(`Missing system dependencies (${missingPackages.length}):\n${missingPackages.sort().map(p => `  ${p}`).join('\n')}`);
+  console.log(
+    `Missing system dependencies (${missingPackages.length}):\n${missingPackages
+      .sort()
+      .map(p => `  ${p}`)
+      .join('\n')}`
+  );
   process.exitCode = 1;
 }
 
 export async function validateDependenciesWindows(sdkLanguage: string, windowsExeAndDllDirectories: string[]) {
   const directoryPaths = windowsExeAndDllDirectories;
   const lddPaths: string[] = [];
-  for (const directoryPath of directoryPaths)
+  for (const directoryPath of directoryPaths) {
     lddPaths.push(...(await executablesOrSharedLibraries(directoryPath)));
+  }
   const allMissingDeps = await Promise.all(lddPaths.map(lddPath => missingFileDependenciesWindows(sdkLanguage, lddPath)));
   const missingDeps: Set<string> = new Set();
   for (const deps of allMissingDeps) {
-    for (const dep of deps)
+    for (const dep of deps) {
       missingDeps.add(dep);
+    }
   }
 
-  if (!missingDeps.size)
+  if (!missingDeps.size) {
     return;
+  }
 
   let isCrtMissing = false;
   let isMediaFoundationMissing = false;
   for (const dep of missingDeps) {
-    if (dep.startsWith('api-ms-win-crt') || dep === 'vcruntime140.dll' || dep === 'vcruntime140_1.dll' || dep === 'msvcp140.dll')
+    if (dep.startsWith('api-ms-win-crt') || dep === 'vcruntime140.dll' || dep === 'vcruntime140_1.dll' || dep === 'msvcp140.dll') {
       isCrtMissing = true;
-    else if (dep === 'mf.dll' || dep === 'mfplat.dll' ||  dep === 'msmpeg2vdec.dll' || dep === 'evr.dll' || dep === 'avrt.dll')
+    } else if (dep === 'mf.dll' || dep === 'mfplat.dll' || dep === 'msmpeg2vdec.dll' || dep === 'evr.dll' || dep === 'avrt.dll') {
       isMediaFoundationMissing = true;
+    }
   }
 
   const details = [];
 
   if (isCrtMissing) {
     details.push(
-        `Some of the Universal C Runtime files cannot be found on the system. You can fix`,
-        `that by installing Microsoft Visual C++ Redistributable for Visual Studio from:`,
-        `https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads`,
-        ``);
+      `Some of the Universal C Runtime files cannot be found on the system. You can fix`,
+      `that by installing Microsoft Visual C++ Redistributable for Visual Studio from:`,
+      `https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads`,
+      ``
+    );
   }
 
   if (isMediaFoundationMissing) {
     details.push(
-        `Some of the Media Foundation files cannot be found on the system. If you are`,
-        `on Windows Server try fixing this by running the following command in PowerShell`,
-        `as Administrator:`,
-        ``,
-        `    Install-WindowsFeature Server-Media-Foundation`,
-        ``,
-        `For Windows N editions visit:`,
-        `https://support.microsoft.com/en-us/help/3145500/media-feature-pack-list-for-windows-n-editions`,
-        ``);
+      `Some of the Media Foundation files cannot be found on the system. If you are`,
+      `on Windows Server try fixing this by running the following command in PowerShell`,
+      `as Administrator:`,
+      ``,
+      `    Install-WindowsFeature Server-Media-Foundation`,
+      ``,
+      `For Windows N editions visit:`,
+      `https://support.microsoft.com/en-us/help/3145500/media-feature-pack-list-for-windows-n-editions`,
+      ``
+    );
   }
 
-  details.push(
-      `Full list of missing libraries:`,
-      `    ${[...missingDeps].join('\n    ')}`,
-      ``);
+  details.push(`Full list of missing libraries:`, `    ${[...missingDeps].join('\n    ')}`, ``);
 
   const message = `Host system is missing dependencies!\n\n${details.join('\n')}`;
   if (isSupportedWindowsVersion()) {
@@ -224,27 +254,33 @@ export async function validateDependenciesWindows(sdkLanguage: string, windowsEx
 export async function validateDependenciesLinux(sdkLanguage: string, linuxLddDirectories: string[], dlOpenLibraries: string[]) {
   const directoryPaths = linuxLddDirectories;
   const lddPaths: string[] = [];
-  for (const directoryPath of directoryPaths)
+  for (const directoryPath of directoryPaths) {
     lddPaths.push(...(await executablesOrSharedLibraries(directoryPath)));
+  }
   const missingDepsPerFile = await Promise.all(lddPaths.map(lddPath => missingFileDependencies(lddPath, directoryPaths)));
   const missingDeps: Set<string> = new Set();
   for (const deps of missingDepsPerFile) {
-    for (const dep of deps)
+    for (const dep of deps) {
       missingDeps.add(dep);
+    }
   }
-  for (const dep of (await missingDLOPENLibraries(dlOpenLibraries)))
+  for (const dep of await missingDLOPENLibraries(dlOpenLibraries)) {
     missingDeps.add(dep);
-  if (!missingDeps.size)
+  }
+  if (!missingDeps.size) {
     return;
+  }
   const allMissingDeps = new Set(missingDeps);
-  // Check Ubuntu version.
+  /** Check Ubuntu version. */
   const missingPackages = new Set();
 
-  const libraryToPackageNameMapping = deps[hostPlatform] ? {
-    ...(deps[hostPlatform]?.lib2package || {}),
-    ...MANUAL_LIBRARY_TO_PACKAGE_NAME_UBUNTU,
-  } : {};
-  // Translate missing dependencies to package names to install with apt.
+  const libraryToPackageNameMapping = deps[hostPlatform]
+    ? {
+        ...(deps[hostPlatform]?.lib2package || {}),
+        ...MANUAL_LIBRARY_TO_PACKAGE_NAME_UBUNTU,
+      }
+    : {};
+  /** Translate missing dependencies to package names to install with apt. */
   for (const missingDep of missingDeps) {
     const packageName = libraryToPackageNameMapping[missingDep];
     if (packageName) {
@@ -255,53 +291,60 @@ export async function validateDependenciesLinux(sdkLanguage: string, linuxLddDir
 
   const maybeSudo = process.getuid?.() && os.platform() !== 'win32' ? 'sudo ' : '';
   const dockerInfo = readDockerVersionSync();
-  const errorLines = [
-    `Host system is missing dependencies to run browsers.`,
-  ];
-  // Ignore patch versions when comparing docker container version and Playwright version:
-  // we **NEVER** roll browsers in patch releases, so native dependencies do not change.
+  const errorLines = [`Host system is missing dependencies to run browsers.`];
+  /**
+   * Ignore patch versions when comparing docker container version and Playwright version:
+   * we **NEVER** roll browsers in patch releases, so native dependencies do not change.
+   */
   const requiredImage = dockerInfo ? requiredDockerImage(dockerInfo) : undefined;
   if (dockerInfo && requiredImage && !dockerInfo.driverVersion.startsWith(requiredImage.version.split('.').slice(0, 2).join('.') + '.')) {
-    // We are running in a docker container with unmatching version.
-    // In this case, we know how to install dependencies in it.
-    errorLines.push(...[
-      `This is most likely due to Docker image version not matching the browsers' version:`,
-      `- Browsers    : ${requiredImage.version}`,
-      `- Docker image: ${dockerInfo.driverVersion}`,
-      ``,
-      `Either:`,
-      `- (recommended) use Docker image "${requiredImage.dockerImageName}"`,
-      `- (alternative 1) run the following command inside Docker to install missing dependencies:`,
-      ``,
-      `    ${maybeSudo}${buildPlaywrightCLICommand(sdkLanguage, 'install-deps')}`,
-      ``,
-      `- (alternative 2) use apt inside Docker:`,
-      ``,
-      `    ${maybeSudo}apt-get install ${[...missingPackages].join('\\\n        ')}`,
-      ``,
-      `<3 Playwright Team`,
-    ]);
+    /**
+     * We are running in a docker container with unmatching version.
+     * In this case, we know how to install dependencies in it.
+     */
+    errorLines.push(
+      ...[
+        `This is most likely due to Docker image version not matching the browsers' version:`,
+        `- Browsers    : ${requiredImage.version}`,
+        `- Docker image: ${dockerInfo.driverVersion}`,
+        ``,
+        `Either:`,
+        `- (recommended) use Docker image "${requiredImage.dockerImageName}"`,
+        `- (alternative 1) run the following command inside Docker to install missing dependencies:`,
+        ``,
+        `    ${maybeSudo}${buildPlaywrightCLICommand(sdkLanguage, 'install-deps')}`,
+        ``,
+        `- (alternative 2) use apt inside Docker:`,
+        ``,
+        `    ${maybeSudo}apt-get install ${[...missingPackages].join('\\\n        ')}`,
+        ``,
+        `<3 Playwright Team`,
+      ]
+    );
   } else if (missingPackages.size && !missingDeps.size) {
-    // Only known dependencies are missing for browsers.
-    // Suggest installation with a Playwright CLI.
-    errorLines.push(...[
-      `Please install them with the following command:`,
-      ``,
-      `    ${maybeSudo}${buildPlaywrightCLICommand(sdkLanguage, 'install-deps')}`,
-      ``,
-      `Alternatively, use apt:`,
-      `    ${maybeSudo}apt-get install ${[...missingPackages].join('\\\n        ')}`,
-      ``,
-      `<3 Playwright Team`,
-    ]);
+    /**
+     * Only known dependencies are missing for browsers.
+     * Suggest installation with a Playwright CLI.
+     */
+    errorLines.push(
+      ...[
+        `Please install them with the following command:`,
+        ``,
+        `    ${maybeSudo}${buildPlaywrightCLICommand(sdkLanguage, 'install-deps')}`,
+        ``,
+        `Alternatively, use apt:`,
+        `    ${maybeSudo}apt-get install ${[...missingPackages].join('\\\n        ')}`,
+        ``,
+        `<3 Playwright Team`,
+      ]
+    );
   } else {
-    // Unhappy path: we either run on unknown distribution, or we failed to resolve all missing
-    // libraries to package names.
-    // Print missing libraries only:
-    errorLines.push(...[
-      `Missing libraries:`,
-      ...[...allMissingDeps].map(dep => '    ' + dep),
-    ]);
+    /**
+     * Unhappy path: we either run on unknown distribution, or we failed to resolve all missing
+     * libraries to package names.
+     * Print missing libraries only:
+     */
+    errorLines.push(...[`Missing libraries:`, ...[...allMissingDeps].map(dep => '    ' + dep)]);
   }
 
   throw new Error('\n' + wrapInASCIIBox(errorLines.join('\n'), 1));
@@ -319,20 +362,27 @@ function isSharedLib(basename: string) {
 }
 
 async function executablesOrSharedLibraries(directoryPath: string): Promise<string[]> {
-  if (!fs.existsSync(directoryPath))
+  if (!fs.existsSync(directoryPath)) {
     return [];
+  }
   const allPaths = (await fs.promises.readdir(directoryPath)).map(file => path.resolve(directoryPath, file));
   const allStats = await Promise.all(allPaths.map(aPath => fs.promises.stat(aPath)));
-  const filePaths = allPaths.filter((aPath, index) => (allStats[index] as any).isFile());
+  const filePaths = allPaths.filter((_aPath, index) => (allStats[index] as any).isFile());
 
-  const executablersOrLibraries = (await Promise.all(filePaths.map(async filePath => {
-    const basename = path.basename(filePath).toLowerCase();
-    if (isSharedLib(basename))
-      return filePath;
-    if (await checkExecutable(filePath))
-      return filePath;
-    return false;
-  }))).filter(Boolean);
+  const executablersOrLibraries = (
+    await Promise.all(
+      filePaths.map(async filePath => {
+        const basename = path.basename(filePath).toLowerCase();
+        if (isSharedLib(basename)) {
+          return filePath;
+        }
+        if (await checkExecutable(filePath)) {
+          return filePath;
+        }
+        return false;
+      })
+    )
+  ).filter(Boolean);
 
   return executablersOrLibraries as string[];
 }
@@ -347,17 +397,23 @@ async function missingFileDependenciesWindows(sdkLanguage: string, filePath: str
       LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ? `${process.env.LD_LIBRARY_PATH}:${dirname}` : dirname,
     },
   });
-  if (code !== 0)
+  if (code !== 0) {
     return [];
-  const missingDeps = stdout.split('\n').map(line => line.trim()).filter(line => line.endsWith('not found') && line.includes('=>')).map(line => line.split('=>')[0].trim().toLowerCase());
+  }
+  const missingDeps = stdout
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.endsWith('not found') && line.includes('=>'))
+    .map(line => line.split('=>')[0].trim().toLowerCase());
   return missingDeps;
 }
 
 async function missingFileDependencies(filePath: string, extraLDPaths: string[]): Promise<Array<string>> {
   const dirname = path.dirname(filePath);
   let LD_LIBRARY_PATH = extraLDPaths.join(':');
-  if (process.env.LD_LIBRARY_PATH)
+  if (process.env.LD_LIBRARY_PATH) {
     LD_LIBRARY_PATH = `${process.env.LD_LIBRARY_PATH}:${LD_LIBRARY_PATH}`;
+  }
   const { stdout, code } = await spawnAsync('ldd', [filePath], {
     cwd: dirname,
     env: {
@@ -365,47 +421,61 @@ async function missingFileDependencies(filePath: string, extraLDPaths: string[])
       LD_LIBRARY_PATH,
     },
   });
-  if (code !== 0)
+  if (code !== 0) {
     return [];
-  const missingDeps = stdout.split('\n').map(line => line.trim()).filter(line => line.endsWith('not found') && line.includes('=>')).map(line => line.split('=>')[0].trim());
+  }
+  const missingDeps = stdout
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.endsWith('not found') && line.includes('=>'))
+    .map(line => line.split('=>')[0].trim());
   return missingDeps;
 }
 
 async function missingDLOPENLibraries(libraries: string[]): Promise<string[]> {
-  if (!libraries.length)
+  if (!libraries.length) {
     return [];
-  // NOTE: Using full-qualified path to `ldconfig` since `/sbin` is not part of the
-  // default PATH in CRON.
-  // @see https://github.com/microsoft/playwright/issues/3397
+  }
+  /**
+   * NOTE: Using full-qualified path to `ldconfig` since `/sbin` is not part of the
+   * default PATH in CRON.
+   * @see https://github.com/microsoft/playwright/issues/3397
+   */
   const { stdout, code, error } = await spawnAsync('/sbin/ldconfig', ['-p'], {});
-  if (code !== 0 || error)
+  if (code !== 0 || error) {
     return [];
+  }
   const isLibraryAvailable = (library: string) => stdout.toLowerCase().includes(library.toLowerCase());
   return libraries.filter(library => !isLibraryAvailable(library));
 }
 
-const MANUAL_LIBRARY_TO_PACKAGE_NAME_UBUNTU: { [s: string]: string} = {
-  // libgstlibav.so (the only actual library provided by gstreamer1.0-libav) is not
-  // in the ldconfig cache, so we detect the actual library required for playing h.264
-  // and if it's missing recommend installing missing gstreamer lib.
-  // gstreamer1.0-libav -> libavcodec57 -> libx264-152
+const MANUAL_LIBRARY_TO_PACKAGE_NAME_UBUNTU: { [s: string]: string } = {
+  /**
+   * libgstlibav.so (the only actual library provided by gstreamer1.0-libav) is not
+   * in the ldconfig cache, so we detect the actual library required for playing h.264
+   * and if it's missing recommend installing missing gstreamer lib.
+   * gstreamer1.0-libav -> libavcodec57 -> libx264-152
+   */
   'libx264.so': 'gstreamer1.0-libav',
 };
 
 function quoteProcessArgs(args: string[]): string[] {
   return args.map(arg => {
-    if (arg.includes(' '))
+    if (arg.includes(' ')) {
       return `"${arg}"`;
+    }
     return arg;
   });
 }
 
-export async function transformCommandsForRoot(commands: string[]): Promise<{ command: string, args: string[], elevatedPermissions: boolean}> {
+export async function transformCommandsForRoot(commands: string[]): Promise<{ command: string; args: string[]; elevatedPermissions: boolean }> {
   const isRoot = process.getuid?.() === 0;
-  if (isRoot)
+  if (isRoot) {
     return { command: 'sh', args: ['-c', `${commands.join('&& ')}`], elevatedPermissions: false };
+  }
   const sudoExists = await spawnAsync('which', ['sudo']);
-  if (sudoExists.code === 0)
+  if (sudoExists.code === 0) {
     return { command: 'sudo', args: ['--', 'sh', '-c', `${commands.join('&& ')}`], elevatedPermissions: true };
+  }
   return { command: 'su', args: ['root', '-c', `${commands.join('&& ')}`], elevatedPermissions: true };
 }

@@ -81,8 +81,9 @@ export class Registry {
 
   async loadEntry(clientInfo: ClientInfo, sessionName: string): Promise<SessionFile> {
     const entry = await Registry._loadSessionEntry(clientInfo.daemonProfilesDir, sessionName + '.session');
-    if (!entry)
+    if (!entry) {
       throw new Error(`Could not start the session "${sessionName}"`);
+    }
 
     const key = clientKey(clientInfo);
     let list = this._files.get(key);
@@ -91,8 +92,9 @@ export class Registry {
       this._files.set(key, list);
     }
     const oldIndex = list.findIndex(e => e.config.name === sessionName);
-    if (oldIndex !== -1)
+    if (oldIndex !== -1) {
       list.splice(oldIndex, 1);
+    }
     list.push(entry);
     return entry;
   }
@@ -102,11 +104,13 @@ export class Registry {
       const fileName = path.join(daemonDir, file);
       const data = await fs.promises.readFile(fileName, 'utf-8');
       const config = JSON.parse(data) as SessionConfig;
-      // Sessions from 0.1.0 support.
-      if (!config.name)
+      /** Sessions from 0.1.0 support. */
+      if (!config.name) {
         config.name = path.basename(file, '.session');
-      if (!config.timestamp)
+      }
+      if (!config.timestamp) {
         config.timestamp = 0;
+      }
       return { file: fileName, config, daemonDir };
     } catch {
       return undefined;
@@ -119,16 +123,19 @@ export class Registry {
     for (const workspaceDirHash of hashDirs) {
       const daemonDir = path.join(baseDaemonDir(), workspaceDirHash);
       const stat = await fs.promises.stat(daemonDir);
-      if (!stat.isDirectory())
+      if (!stat.isDirectory()) {
         continue;
+      }
 
       const files = await fs.promises.readdir(daemonDir).catch(() => []);
       for (const file of files) {
-        if (!file.endsWith('.session'))
+        if (!file.endsWith('.session')) {
           continue;
+        }
         const entry = await Registry._loadSessionEntry(daemonDir, file);
-        if (!entry)
+        if (!entry) {
           continue;
+        }
         const key = entry.config.workspaceDir || workspaceDirHash;
         let list = sessions.get(key);
         if (!list) {
@@ -143,25 +150,30 @@ export class Registry {
 }
 
 function computeBaseDaemonDir(): string {
-  if (process.env.PWTEST_DAEMON_SESSION_DIR)
+  if (process.env.PWTEST_DAEMON_SESSION_DIR) {
     return process.env.PWTEST_DAEMON_SESSION_DIR;
+  }
 
   let localCacheDir: string | undefined;
-  if (process.platform === 'linux')
+  if (process.platform === 'linux') {
     localCacheDir = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
-  if (process.platform === 'darwin')
+  }
+  if (process.platform === 'darwin') {
     localCacheDir = path.join(os.homedir(), 'Library', 'Caches');
-  if (process.platform === 'win32')
+  }
+  if (process.platform === 'win32') {
     localCacheDir = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  if (!localCacheDir)
+  }
+  if (!localCacheDir) {
     throw new Error('Unsupported platform: ' + process.platform);
+  }
   return path.join(localCacheDir, 'ms-playwright', 'daemon');
 }
 
 let _baseDaemonDir: string | undefined;
 
 export function baseDaemonDir(): string {
-  return _baseDaemonDir ??= computeBaseDaemonDir();
+  return (_baseDaemonDir ??= computeBaseDaemonDir());
 }
 
 export function createClientInfo(): ClientInfo {
@@ -184,11 +196,13 @@ export function createClientInfo(): ClientInfo {
 function findWorkspaceDir(startDir: string): string | undefined {
   let dir = startDir;
   for (let i = 0; i < 10; i++) {
-    if (fs.existsSync(path.join(dir, '.playwright')))
+    if (fs.existsSync(path.join(dir, '.playwright'))) {
       return dir;
+    }
     const parentDir = path.dirname(dir);
-    if (parentDir === dir)
+    if (parentDir === dir) {
       break;
+    }
     dir = parentDir;
   }
   return undefined;

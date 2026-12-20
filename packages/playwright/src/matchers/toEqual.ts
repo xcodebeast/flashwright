@@ -23,7 +23,7 @@ import type { Locator } from 'playwright-core';
 import type { ExpectResult } from 'playwright-core/lib/client/frame';
 import type { ExpectMatcherStateInternal } from './matchers';
 
-// Omit colon and one or more spaces, so can call getLabelPrinter.
+/** Omit colon and one or more spaces, so can call getLabelPrinter. */
 const EXPECTED_LABEL = 'Expected';
 const RECEIVED_LABEL = 'Received';
 
@@ -34,7 +34,7 @@ export async function toEqual<T>(
   receiverType: 'Locator',
   query: (isNot: boolean, timeout: number, signal?: AbortSignal) => Promise<ExpectResult>,
   expected: T,
-  options: { timeout?: number, contains?: boolean, signal?: AbortSignal } = {},
+  options: { timeout?: number; contains?: boolean; signal?: AbortSignal } = {}
 ): Promise<MatcherResult<any, any>> {
   expectTypes(locator, [receiverType], matcherName);
 
@@ -48,7 +48,7 @@ export async function toEqual<T>(
       name: matcherName,
       message: () => '',
       pass,
-      expected
+      expected,
     };
   }
 
@@ -63,26 +63,15 @@ export async function toEqual<T>(
   } else if (Array.isArray(expected) && Array.isArray(receivedValue)) {
     const normalizedExpected = expected.map((exp, index) => {
       const rec = receivedValue[index];
-      if (isRegExp(exp))
+      if (isRegExp(exp)) {
         return exp.test(rec) ? rec : exp;
+      }
 
       return exp;
     });
-    printedDiff = this.utils.printDiffOrStringify(
-        normalizedExpected,
-        receivedValue,
-        EXPECTED_LABEL,
-        RECEIVED_LABEL,
-        false,
-    );
+    printedDiff = this.utils.printDiffOrStringify(normalizedExpected, receivedValue, EXPECTED_LABEL, RECEIVED_LABEL, false);
   } else {
-    printedDiff = this.utils.printDiffOrStringify(
-        expected,
-        receivedValue,
-        EXPECTED_LABEL,
-        RECEIVED_LABEL,
-        false,
-    );
+    printedDiff = this.utils.printDiffOrStringify(expected, receivedValue, EXPECTED_LABEL, RECEIVED_LABEL, false);
   }
   const message = () => {
     return formatMatcherMessage(this.utils, {
@@ -101,12 +90,15 @@ export async function toEqual<T>(
     });
   };
 
-  // Passing the actual and expected objects so that a custom reporter
-  // could access them, for example in order to display a custom visual diff,
-  // or create a different error message
+  /**
+   * Passing the actual and expected objects so that a custom reporter
+   * could access them, for example in order to display a custom visual diff,
+   * or create a different error message
+   */
   return {
     actual: receivedValue,
-    expected, message,
+    expected,
+    message,
     name: matcherName,
     pass,
     log,

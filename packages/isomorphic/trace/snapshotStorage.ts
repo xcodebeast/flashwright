@@ -21,11 +21,11 @@ import type { RenderedSnapshotHtml } from './snapshotRenderer';
 import type { ActionPhase, FrameSnapshot, ResourceSnapshot } from './trace';
 import type { PageEntry } from './entries';
 
-
 export class SnapshotStorage {
   private _snapshotsByFrameId = new Map<string, FrameSnapshot[]>();
   private _renderersByCallIdAndPhase = new Map<string, SnapshotRenderer[]>();
-  private _cache = new LRUCache<SnapshotRenderer, RenderedSnapshotHtml>(100_000_000);  // 100MB per each trace
+  /** 100MB per each trace */
+  private _cache = new LRUCache<SnapshotRenderer, RenderedSnapshotHtml>(100_000_000);
   private _resources: ResourceSnapshot[] = [];
   private _resourceUrlsWithOverrides = new Set<string>();
 
@@ -35,8 +35,9 @@ export class SnapshotStorage {
   }
 
   addFrameSnapshot(snapshot: FrameSnapshot, screencastFrames: PageEntry['screencastFrames']) {
-    for (const override of snapshot.resourceOverrides)
+    for (const override of snapshot.resourceOverrides) {
       override.url = rewriteURLForCustomProtocol(override.url);
+    }
     let frameSnapshots = this._snapshotsByFrameId.get(snapshot.frameId);
     if (!frameSnapshots) {
       frameSnapshots = [];
@@ -58,7 +59,7 @@ export class SnapshotStorage {
 
   snapshotForCall(callId: string, phase: ActionPhase, frameId?: string): SnapshotRenderer | undefined {
     const renderers = this._renderersByCallIdAndPhase.get(callIdAndPhase(callId, phase)) || [];
-    return renderers.find(r => frameId ? r.snapshot().frameId === frameId : r.snapshot().isMainFrame);
+    return renderers.find(r => (frameId ? r.snapshot().frameId === frameId : r.snapshot().isMainFrame));
   }
 
   snapshotsForTest() {
@@ -66,14 +67,17 @@ export class SnapshotStorage {
   }
 
   finalize() {
-    // Resources are not necessarily sorted in the trace file, so sort them now.
+    /** Resources are not necessarily sorted in the trace file, so sort them now. */
     this._resources.sort((a, b) => (a._monotonicTime || 0) - (b._monotonicTime || 0));
-    // Resources that have overrides should not be cached, otherwise we might get stale content
-    // while serving snapshots with different override values.
+    /**
+     * Resources that have overrides should not be cached, otherwise we might get stale content
+     * while serving snapshots with different override values.
+     */
     for (const frameSnapshots of this._snapshotsByFrameId.values()) {
       for (const snapshot of frameSnapshots) {
-        for (const override of snapshot.resourceOverrides)
+        for (const override of snapshot.resourceOverrides) {
           this._resourceUrlsWithOverrides.add(override.url);
+        }
       }
     }
   }

@@ -29,8 +29,10 @@ const test = baseTest.extend<{ runServer: () => Promise<PlaywrightServer> }>({
     });
     if (server) {
       await server.close();
-      // Give any connected browsers a chance to disconnect to avoid
-      // poisoning next test with quasy-alive browsers.
+      /**
+       * Give any connected browsers a chance to disconnect to avoid
+       * poisoning next test with quasy-alive browsers.
+       */
       await new Promise(f => setTimeout(f, 1000));
     }
   },
@@ -38,20 +40,24 @@ const test = baseTest.extend<{ runServer: () => Promise<PlaywrightServer> }>({
 
 test('should reuse browser', async ({ runInlineTest, runServer }) => {
   const server = await runServer();
-  const result = await runInlineTest({
-    'src/a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'src/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async ({ browser }) => {
         console.log('%%' + process.env.TEST_WORKER_INDEX + ':' + browser._guid);
       });
     `,
-    'src/b.test.ts': `
+      'src/b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('b', async ({ browser }) => {
         console.log('%%' + process.env.TEST_WORKER_INDEX + ':' + browser._guid);
       });
     `,
-  }, { workers: 2 }, { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() });
+    },
+    { workers: 2 },
+    { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -64,8 +70,9 @@ test('should reuse browser', async ({ runInlineTest, runServer }) => {
 
 test('should reuse browser with special characters in the launch options', async ({ runInlineTest, runServer }) => {
   const server = await runServer();
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         use: {
           launchOptions: {
@@ -76,19 +83,22 @@ test('should reuse browser with special characters in the launch options', async
         }
       }
     `,
-    'src/a.test.ts': `
+      'src/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async ({ browser }) => {
         console.log('%%' + process.env.TEST_WORKER_INDEX + ':' + browser._guid);
       });
     `,
-    'src/b.test.ts': `
+      'src/b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('b', async ({ browser }) => {
         console.log('%%' + process.env.TEST_WORKER_INDEX + ':' + browser._guid);
       });
     `,
-  }, { workers: 2 }, { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() });
+    },
+    { workers: 2 },
+    { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -101,8 +111,9 @@ test('should reuse browser with special characters in the launch options', async
 
 test('should produce correct test steps', async ({ runInlineTest, runServer }) => {
   const server = await runServer();
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         stepTitle(step) {
           return step.subtitle ? step.title + ' ' + step.subtitle : step.title;
@@ -116,14 +127,17 @@ test('should produce correct test steps', async ({ runInlineTest, runServer }) =
       }
       module.exports = Reporter;
     `,
-    'src/a.test.ts': `
+      'src/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async ({ page }) => {
         await page.goto('about:blank');
         await page.evaluate(() => console.log('hello'));
       });
     `,
-  }, { reporter: './reporter.ts,list' }, { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() });
+    },
+    { reporter: './reporter.ts,list' },
+    { PW_TEST_REUSE_CONTEXT: '1', PW_TEST_CONNECT_WS_ENDPOINT: server.wsEndpoint() }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -149,6 +163,6 @@ test('should produce correct test steps', async ({ runInlineTest, runServer }) =
     'onStepEnd [fixture] Fixture "page"',
     'onStepBegin [fixture] Fixture "context"',
     'onStepEnd [fixture] Fixture "context"',
-    'onStepEnd [hook] After Hooks'
+    'onStepEnd [hook] After Hooks',
   ]);
 });

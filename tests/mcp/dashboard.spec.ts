@@ -22,10 +22,12 @@ import { test, expect, installSaveFilePickerMock, spawnDashboardServer } from '.
 
 function displayPath(p: string): string {
   const home = os.homedir();
-  if (p === home)
+  if (p === home) {
     return '~';
-  if (p.startsWith(home + path.sep))
+  }
+  if (p.startsWith(home + path.sep)) {
     return '~' + p.slice(home.length);
+  }
   return p;
 }
 
@@ -81,11 +83,11 @@ test('should show current workspace sessions first', async ({ cli, server, start
     const workspaceGroups = dashboard.getByRole('region', { name: /^Workspace / });
     await expect(workspaceGroups).toHaveCount(2);
 
-    // Current workspace (first) should be first.
+    /** Current workspace (first) should be first. */
     await expect(workspaceGroups.nth(0).getByRole('heading', { level: 3 })).toHaveText(displayPath(first));
     await expect(workspaceGroups.nth(0).getByRole('region', { name: /^Session / })).toHaveCount(1);
 
-    // Other workspace (second) should be second.
+    /** Other workspace (second) should be second. */
     await expect(workspaceGroups.nth(1).getByRole('heading', { level: 3 })).toHaveText(displayPath(second));
     await expect(workspaceGroups.nth(1).getByRole('region', { name: /^Session / })).toHaveCount(1);
   };
@@ -145,7 +147,7 @@ test('should allow typing in omnibox in interactive mode', async ({ cli, server,
   await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
   await expect(dashboard.locator('#omnibox')).toHaveValue(/page1/);
 
-  // Enter interactive mode.
+  /** Enter interactive mode. */
   await dashboard.getByRole('button', { name: 'Enable interactive mode' }).click();
   await expect(dashboard.getByRole('main')).toHaveClass(/interactive/);
 
@@ -166,18 +168,18 @@ test('save recording streams WebM bytes to the chosen file', async ({ cli, serve
   await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
   await expect(dashboard.locator('img#display')).toBeVisible();
 
-  // Enter recording mode from the normal toolbar.
+  /** Enter recording mode from the normal toolbar. */
   await dashboard.getByRole('button', { name: 'Record video' }).click();
   await expect(dashboard.locator('.mode-record-label')).toBeVisible();
 
-  // Click the toggled record button again to transition to the 'stopped' phase.
+  /** Click the toggled record button again to transition to the 'stopped' phase. */
   await dashboard.getByRole('button', { name: 'Stop recording' }).click();
 
-  // Save the recording.
+  /** Save the recording. */
   await dashboard.getByRole('button', { name: 'Save recording' }).click();
 
   const bytes = await awaitBytes();
-  // WebM files start with the EBML magic bytes.
+  /** WebM files start with the EBML magic bytes. */
   expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
 });
 

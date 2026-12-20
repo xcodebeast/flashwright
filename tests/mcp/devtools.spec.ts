@@ -25,10 +25,12 @@ test('browser_highlight', async ({ boundBrowser, startClient }) => {
   const { client } = await startClient({ args: [`--endpoint=default`] });
   await client.callTool({ name: 'browser_snapshot' });
 
-  expect(await client.callTool({
-    name: 'browser_highlight',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_highlight',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     result: `Highlighted Submit button`,
   });
 
@@ -46,26 +48,30 @@ test('browser_highlight with style', async ({ boundBrowser, startClient }) => {
   const { client } = await startClient({ args: [`--endpoint=default`] });
   await client.callTool({ name: 'browser_snapshot' });
 
-  expect(await client.callTool({
-    name: 'browser_highlight',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      style: 'outline: 3px solid rgb(255, 0, 0); background-color: rgba(0, 255, 0, 0.25)',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_highlight',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        style: 'outline: 3px solid rgb(255, 0, 0); background-color: rgba(0, 255, 0, 0.25)',
+      },
+    })
+  ).toHaveResponse({
     result: `Highlighted Submit button`,
   });
 
   const highlight = page.locator('x-pw-highlight');
   await expect(highlight).toBeVisible();
-  expect(await highlight.evaluate((el: HTMLElement) => ({
-    // Browsers serialize the 'outline' shorthand in different orders, check the longhands.
-    outlineWidth: el.style.outlineWidth,
-    outlineStyle: el.style.outlineStyle,
-    outlineColor: el.style.outlineColor,
-    backgroundColor: el.style.backgroundColor,
-  }))).toEqual({
+  expect(
+    await highlight.evaluate((el: HTMLElement) => ({
+      /** Browsers serialize the 'outline' shorthand in different orders, check the longhands. */
+      outlineWidth: el.style.outlineWidth,
+      outlineStyle: el.style.outlineStyle,
+      outlineColor: el.style.outlineColor,
+      backgroundColor: el.style.backgroundColor,
+    }))
+  ).toEqual({
     outlineWidth: '3px',
     outlineStyle: 'solid',
     outlineColor: 'rgb(255, 0, 0)',
@@ -86,10 +92,12 @@ test('browser_hide_highlight', async ({ boundBrowser, startClient }) => {
   });
   await expect(page.locator('x-pw-highlight')).toBeVisible();
 
-  expect(await client.callTool({
-    name: 'browser_hide_highlight',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_hide_highlight',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     result: `Hid highlight for Submit button`,
   });
   await expect(page.locator('x-pw-highlight')).toHaveCount(0);
@@ -100,16 +108,18 @@ test('browser_resume completes when context closes', async ({ boundBrowser, star
   await page.setContent(`<button>Submit</button>`);
   const context = boundBrowser.contexts()[0];
 
-  // Pause the debugger before the next action.
+  /** Pause the debugger before the next action. */
   await context.debugger.requestPause();
   const clickPromise = page.click('button');
   await new Promise<void>(resolve => context.debugger.once('pausedstatechanged', resolve));
   expect(context.debugger.pausedDetails()).toBeTruthy();
 
-  // browser_resume without step or location resumes execution and
-  // waits for either the next pause or context close. Closing the
-  // context after resume simulates a test finishing with no further
-  // breakpoints. Before the fix, this would hang indefinitely.
+  /**
+   * browser_resume without step or location resumes execution and
+   * waits for either the next pause or context close. Closing the
+   * context after resume simulates a test finishing with no further
+   * breakpoints. Before the fix, this would hang indefinitely.
+   */
   const { client } = await startClient({ args: [`--endpoint=default`] });
   const resumePromise = client.callTool({ name: 'browser_resume' });
 
@@ -129,10 +139,12 @@ test('browser_hide_highlight all', async ({ boundBrowser, startClient }) => {
   await client.callTool({ name: 'browser_highlight', arguments: { element: 'Go link', target: 'e3' } });
   await expect(page.locator('x-pw-highlight')).toHaveCount(2);
 
-  expect(await client.callTool({
-    name: 'browser_hide_highlight',
-    arguments: {},
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_hide_highlight',
+      arguments: {},
+    })
+  ).toHaveResponse({
     result: 'Hid page highlight',
   });
   await expect(page.locator('x-pw-highlight')).toHaveCount(0);

@@ -21,18 +21,18 @@ import fs from 'fs';
 
 const { spawnAsync } = utils;
 
-async function runInitAgents(options?: { args?: string[], cwd?: string }): Promise<{stdout: string, stderr: string, code: number | null, error?: Error}> {
-  const result = await spawnAsync('npx', [
-    'playwright', 'init-agents',
-    ...(options?.args || []),
-  ], {
+async function runInitAgents(options?: {
+  args?: string[];
+  cwd?: string;
+}): Promise<{ stdout: string; stderr: string; code: number | null; error?: Error }> {
+  const result = await spawnAsync('npx', ['playwright', 'init-agents', ...(options?.args || [])], {
     cwd: options?.cwd,
     shell: true,
   });
   return result;
 }
 
-test('create seed file default', async ({  }) => {
+test('create seed file default', async ({}) => {
   const baseDir = await writeFiles({
     'playwright.config.ts': `
       module.exports = {};
@@ -46,7 +46,7 @@ test('create seed file default', async ({  }) => {
   expect(fs.existsSync(path.join(baseDir, 'seed.spec.ts'))).toBe(true);
 });
 
-test('create seed file with --project', async ({  }) => {
+test('create seed file with --project', async ({}) => {
   const baseDir = await writeFiles({
     'playwright.config.ts': `
       module.exports = { projects: [{ name: 'foo', testDir: 'foo/e2e' }, { name: 'bar', testDir: 'bar/e2e' }, ] };
@@ -60,7 +60,7 @@ test('create seed file with --project', async ({  }) => {
   expect(fs.existsSync(path.join(baseDir, 'bar', 'e2e', 'seed.spec.ts'))).toBe(true);
 });
 
-test('create seed file with --config', async ({  }) => {
+test('create seed file with --config', async ({}) => {
   const baseDir = await writeFiles({
     'custom/playwright.config.ts': `
       module.exports = { projects: [{ name: 'foo', testDir: 'foo/e2e' }, { name: 'bar', testDir: 'bar/e2e' }, ] };
@@ -74,7 +74,7 @@ test('create seed file with --config', async ({  }) => {
   expect(fs.existsSync(path.join(baseDir, 'custom', 'bar', 'e2e', 'seed.spec.ts'))).toBe(true);
 });
 
-test('claude generates correct mcp config', async ({  }) => {
+test('claude generates correct mcp config', async ({}) => {
   const baseDir = await writeFiles({
     'playwright.config.ts': `module.exports = {};`,
   });
@@ -91,7 +91,7 @@ test('claude generates correct mcp config', async ({  }) => {
   }
 });
 
-test('codex generates agent toml files', async ({  }) => {
+test('codex generates agent toml files', async ({}) => {
   const baseDir = await writeFiles({
     'playwright.config.ts': `module.exports = {};`,
   });
@@ -122,24 +122,26 @@ test('codex generates agent toml files', async ({  }) => {
   expect(healerToml).toMatch(/enabled_tools = \[[^\]]*"test_debug"[^\]]*\]/);
 });
 
-test('init-skills installs all skills', async ({  }) => {
+test('init-skills installs all skills', async ({}) => {
   const baseDir = await writeFiles({});
 
   await spawnAsync('npx', ['playwright', 'init-skills'], { cwd: baseDir, shell: true });
 
-  for (const skill of ['playwright-cli', 'playwright-component-testing', 'playwright-trace'])
+  for (const skill of ['playwright-cli', 'playwright-component-testing', 'playwright-trace']) {
     expect(fs.existsSync(path.join(baseDir, '.claude', 'skills', skill, 'SKILL.md'))).toBe(true);
+  }
   expect(fs.existsSync(path.join(baseDir, '.claude', 'skills', 'playwright-cli', 'references', 'tracing.md'))).toBe(true);
 
   const traceSkill = fs.readFileSync(path.join(baseDir, '.claude', 'skills', 'playwright-trace', 'SKILL.md'), 'utf-8');
   expect(traceSkill.match(/^allowed-tools: .*/gm)).toEqual(['allowed-tools: Bash(npx playwright trace:*)']);
 });
 
-test('init-skills installs into .agents with --loop agents', async ({  }) => {
+test('init-skills installs into .agents with --loop agents', async ({}) => {
   const baseDir = await writeFiles({});
 
   await spawnAsync('npx', ['playwright', 'init-skills', '--loop', 'agents'], { cwd: baseDir, shell: true });
 
-  for (const skill of ['playwright-cli', 'playwright-component-testing', 'playwright-trace'])
+  for (const skill of ['playwright-cli', 'playwright-component-testing', 'playwright-trace']) {
     expect(fs.existsSync(path.join(baseDir, '.agents', 'skills', skill, 'SKILL.md'))).toBe(true);
+  }
 });

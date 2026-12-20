@@ -59,7 +59,7 @@ class TestServer {
     this._configCLIOverrides = configCLIOverrides;
   }
 
-  async start(options: { host?: string, port?: number }): Promise<HttpServer> {
+  async start(options: { host?: string; port?: number }): Promise<HttpServer> {
     this._dispatcher = new TestServerDispatcher(this._configLocation, this._configCLIOverrides);
     return await coreServer.startTraceViewerServer({
       host: options.host,
@@ -102,7 +102,7 @@ export type RunTestsParams = {
   workers?: number | string;
   updateSnapshots?: 'all' | 'changed' | 'missing' | 'none' | 'default';
   updateSourceMethod?: 'overwrite' | 'patch' | '3way';
-  reporters?: string[],
+  reporters?: string[];
   trace?: 'on' | 'off';
   video?: 'on' | 'off';
   projects?: string[];
@@ -124,8 +124,9 @@ export class TestServerDispatcher implements TestServerInterface {
       onconnect: () => {},
       dispatch: (method, params) => (this as any)[method](params),
       onclose: () => {
-        if (this._closeOnDisconnect)
+        if (this._closeOnDisconnect) {
           gracefullyProcessExitDoNotHang(0);
+        }
       },
     };
 
@@ -138,7 +139,7 @@ export class TestServerDispatcher implements TestServerInterface {
     return await createReporterForTestServer(this._serializer, messageSink);
   }
 
-  private async _collectingReporter(): Promise<{ reporter: ReporterV2, report: ReportEntry[] }> {
+  private async _collectingReporter(): Promise<{ reporter: ReporterV2; report: ReportEntry[] }> {
     const report: ReportEntry[] = [];
     return {
       reporter: await createReporterForTestServer(this._serializer, e => report.push(e)),
@@ -147,7 +148,7 @@ export class TestServerDispatcher implements TestServerInterface {
   }
 
   async initialize(params: Parameters<TestServerInterface['initialize']>[0]): ReturnType<TestServerInterface['initialize']> {
-    // Note: this method can be called multiple times, for example from a new connection after UI mode reload.
+    /** Note: this method can be called multiple times, for example from a new connection after UI mode reload. */
     this._serializer = params.serializer;
     this._closeOnDisconnect = !!params.closeOnDisconnect;
     await this._testRunner.initialize({
@@ -159,8 +160,9 @@ export class TestServerDispatcher implements TestServerInterface {
   async ping() {}
 
   async open(params: Parameters<TestServerInterface['open']>[0]): ReturnType<TestServerInterface['open']> {
-    if (isUnderTest())
+    if (isUnderTest()) {
       return;
+    }
     // eslint-disable-next-line no-console
     open('vscode://file/' + params.location.file + ':' + params.location.line).catch(e => console.error(e));
   }
@@ -169,7 +171,7 @@ export class TestServerDispatcher implements TestServerInterface {
     this._testRunner.resizeTerminal(params);
   }
 
-  async checkBrowsers(): Promise<{ hasBrowsers: boolean; }> {
+  async checkBrowsers(): Promise<{ hasBrowsers: boolean }> {
     return { hasBrowsers: this._testRunner.hasSomeBrowsers() };
   }
 
@@ -177,7 +179,7 @@ export class TestServerDispatcher implements TestServerInterface {
     await this._testRunner.installBrowsers();
   }
 
-  async runGlobalSetup(params: Parameters<TestServerInterface['runGlobalSetup']>[0]): ReturnType<TestServerInterface['runGlobalSetup']> {
+  async runGlobalSetup(_params: Parameters<TestServerInterface['runGlobalSetup']>[0]): ReturnType<TestServerInterface['runGlobalSetup']> {
     const { reporter, report } = await this._collectingReporter();
     this._globalSetupReport = report;
     const { status, env } = await this._testRunner.runGlobalSetup([reporter, new ListReporter()]);
@@ -191,7 +193,7 @@ export class TestServerDispatcher implements TestServerInterface {
     return { status, report };
   }
 
-  async clearCache(params: Parameters<TestServerInterface['clearCache']>[0]): ReturnType<TestServerInterface['clearCache']> {
+  async clearCache(_params: Parameters<TestServerInterface['clearCache']>[0]): ReturnType<TestServerInterface['clearCache']> {
     await this._testRunner.clearCache();
   }
 
@@ -218,11 +220,13 @@ export class TestServerDispatcher implements TestServerInterface {
     return { status };
   }
 
-  async watch(params: { fileNames: string[]; }) {
+  async watch(params: { fileNames: string[] }) {
     await this._testRunner.watch(params.fileNames);
   }
 
-  async findRelatedTestFiles(params: Parameters<TestServerInterface['findRelatedTestFiles']>[0]): ReturnType<TestServerInterface['findRelatedTestFiles']> {
+  async findRelatedTestFiles(
+    params: Parameters<TestServerInterface['findRelatedTestFiles']>[0]
+  ): ReturnType<TestServerInterface['findRelatedTestFiles']> {
     return this._testRunner.findRelatedTestFiles(params.files);
   }
 
@@ -241,11 +245,12 @@ export class TestServerDispatcher implements TestServerInterface {
 
   private _setInterceptStdio(interceptStdio: boolean) {
     /* eslint-disable no-restricted-properties */
-    if (process.env.PWTEST_DEBUG)
+    if (process.env.PWTEST_DEBUG) {
       return;
+    }
     if (interceptStdio) {
       if (debug.log === originalDebugLog) {
-        // Only if debug.log hasn't already been tampered with, don't intercept any DEBUG=* logging
+        /** Only if debug.log hasn't already been tampered with, don't intercept any DEBUG=* logging */
         debug.log = (...args) => {
           const string = util.format(...args) + '\n';
           return (originalStderrWrite as any).apply(process.stderr, [string]);
@@ -262,9 +267,11 @@ export class TestServerDispatcher implements TestServerInterface {
       process.stdout.write = stdoutWrite;
       process.stderr.write = stderrWrite;
 
-      // Override isTTY to prevent reporters from thinking they can block and wait for user SIGINT.
-      // We don't have a test for this, so be careful!
-      // https://github.com/microsoft/playwright/issues/37867
+      /**
+       * Override isTTY to prevent reporters from thinking they can block and wait for user SIGINT.
+       * We don't have a test for this, so be careful!
+       * https://github.com/microsoft/playwright/issues/37867
+       */
       // @ts-expect-error types are wrong, isTTY can be undefined
       process.stdin.isTTY = undefined;
     } else {
@@ -277,7 +284,11 @@ export class TestServerDispatcher implements TestServerInterface {
   }
 }
 
-export async function runUIMode(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: TraceViewerServerOptions & TraceViewerRedirectOptions): Promise<reporterTypes.FullResult['status']> {
+export async function runUIMode(
+  configFile: string | undefined,
+  configCLIOverrides: ipc.ConfigCLIOverrides,
+  options: TraceViewerServerOptions & TraceViewerRedirectOptions
+): Promise<reporterTypes.FullResult['status']> {
   const configLocation = configLoader.resolveConfigLocation(configFile);
   return await innerRunTestServer(configLocation, configCLIOverrides, options, async (server: HttpServer, cancelPromise: ManualPromise<void>) => {
     const uiModePath = coreServer.traceViewerPath(undefined, { ...options, webApp: 'uiMode.html' });
@@ -298,21 +309,28 @@ export async function runUIMode(configFile: string | undefined, configCLIOverrid
   });
 }
 
-// Pick first channel that is used by one of the projects, to ensure it is installed on the machine.
+/** Pick first channel that is used by one of the projects, to ensure it is installed on the machine. */
 async function installedChromiumChannelForUI(configLocation: ConfigLocation, configCLIOverrides: ipc.ConfigCLIOverrides) {
-  const config = await configLoader.loadConfig(configLocation, configCLIOverrides).catch(e => null);
-  if (!config)
+  const config = await configLoader.loadConfig(configLocation, configCLIOverrides).catch(_e => null);
+  if (!config) {
     return undefined;
-  if (config.projects.some(p => (!p.project.use.browserName || p.project.use.browserName === 'chromium') && !p.project.use.channel))
+  }
+  if (config.projects.some(p => (!p.project.use.browserName || p.project.use.browserName === 'chromium') && !p.project.use.channel)) {
     return undefined;
+  }
   for (const channel of ['chromium', 'chrome', 'msedge']) {
-    if (config.projects.some(p => p.project.use.channel === channel))
+    if (config.projects.some(p => p.project.use.channel === channel)) {
       return channel;
+    }
   }
   return undefined;
 }
 
-export async function runTestServer(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: { host?: string, port?: number }): Promise<reporterTypes.FullResult['status']> {
+export async function runTestServer(
+  configFile: string | undefined,
+  configCLIOverrides: ipc.ConfigCLIOverrides,
+  options: { host?: string; port?: number }
+): Promise<reporterTypes.FullResult['status']> {
   const configLocation = configLoader.resolveConfigLocation(configFile);
   return await innerRunTestServer(configLocation, configCLIOverrides, options, async server => {
     // eslint-disable-next-line no-console
@@ -320,7 +338,12 @@ export async function runTestServer(configFile: string | undefined, configCLIOve
   });
 }
 
-async function innerRunTestServer(configLocation: ConfigLocation, configCLIOverrides: ipc.ConfigCLIOverrides, options: { host?: string, port?: number }, openUI: (server: HttpServer, cancelPromise: ManualPromise<void>) => Promise<void>): Promise<reporterTypes.FullResult['status']> {
+async function innerRunTestServer(
+  configLocation: ConfigLocation,
+  configCLIOverrides: ipc.ConfigCLIOverrides,
+  options: { host?: string; port?: number },
+  openUI: (server: HttpServer, cancelPromise: ManualPromise<void>) => Promise<void>
+): Promise<reporterTypes.FullResult['status']> {
   const testServer = new TestServer(configLocation, configCLIOverrides);
   const cancelPromise = new ManualPromise<void>();
   const sigintWatcher = new SigIntWatcher();
@@ -344,14 +367,17 @@ type StdioPayload = {
 };
 
 function chunkToPayload(type: 'stdout' | 'stderr', chunk: Buffer | string): StdioPayload {
-  if (chunk instanceof Uint8Array)
+  if (chunk instanceof Uint8Array) {
     return { type, buffer: chunk.toString('base64') };
+  }
   return { type, text: chunk };
 }
 
 async function createReporterForTestServer(file: string | undefined, messageSink: (message: any) => void): Promise<ReporterV2> {
   const reporterConstructor = file ? await loadReporter(null, file) : UIModeReporter;
-  return wrapReporterAsV2(new reporterConstructor({
-    _send: messageSink,
-  }));
+  return wrapReporterAsV2(
+    new reporterConstructor({
+      _send: messageSink,
+    })
+  );
 }

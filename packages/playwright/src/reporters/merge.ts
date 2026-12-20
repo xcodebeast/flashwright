@@ -20,7 +20,7 @@ import path from 'path';
 import { isPathInside } from '@utils/fileUtils';
 import { ZipFile } from '@utils/zipFile';
 
-import {  currentBlobReportVersion } from './blob';
+import { currentBlobReportVersion } from './blob';
 import { Multiplexer } from './multiplexer';
 import { JsonStringInternalizer, StringInternPool } from '../isomorphic/stringInternPool';
 import { asFullConfig, asFullResult, TeleReporterReceiver } from '../isomorphic/teleReceiver';
@@ -30,7 +30,20 @@ import { relativeFilePath } from '../util';
 import type { ReporterDescription, TestAnnotation } from '../../types/test';
 import type { TestError } from '../../types/testReporter';
 import type { FullConfigInternal } from '../common';
-import type { BlobReportMetadata, JsonAttachment, JsonConfig, JsonEvent, JsonFullResult, JsonLocation, JsonOnConfigureEvent, JsonOnEndEvent, JsonOnProjectEvent, JsonProject, JsonSuite, JsonTestCase } from '../isomorphic/teleReceiver';
+import type {
+  BlobReportMetadata,
+  JsonAttachment,
+  JsonConfig,
+  JsonEvent,
+  JsonFullResult,
+  JsonLocation,
+  JsonOnConfigureEvent,
+  JsonOnEndEvent,
+  JsonOnProjectEvent,
+  JsonProject,
+  JsonSuite,
+  JsonTestCase,
+} from '../isomorphic/teleReceiver';
 import type * as blobV1 from './versions/blobV1';
 
 type StatusCallback = (message: string) => void;
@@ -46,7 +59,12 @@ type ReportData = {
 
 export type MergeResult = 'passed' | 'failed';
 
-export async function createMergedReport(config: FullConfigInternal, dir: string, reporterDescriptions: ReporterDescription[], rootDirOverride: string | undefined): Promise<MergeResult> {
+export async function createMergedReport(
+  config: FullConfigInternal,
+  dir: string,
+  reporterDescriptions: ReporterDescription[],
+  rootDirOverride: string | undefined
+): Promise<MergeResult> {
   const reporters = await createReporters(config, 'merge', reporterDescriptions);
   const multiplexer = new Multiplexer(reporters);
   const stringPool = new StringInternPool();
@@ -58,19 +76,22 @@ export async function createMergedReport(config: FullConfigInternal, dir: string
   }
 
   const shardFiles = await sortedShardFiles(dir);
-  if (shardFiles.length === 0)
+  if (shardFiles.length === 0) {
     throw new Error(`No report files found in ${dir}`);
+  }
   const eventData = await mergeEvents(dir, shardFiles, stringPool, printStatus, rootDirOverride);
-  // If explicit config is provided, use platform path separator, otherwise use the one from the report (if any).
+  /** If explicit config is provided, use platform path separator, otherwise use the one from the report (if any). */
   const pathSeparator = rootDirOverride ? path.sep : (eventData.pathSeparatorFromMetadata ?? path.sep);
   const pathPackage = pathSeparator === '/' ? path.posix : path.win32;
   const receiver = new TeleReporterReceiver(multiplexer, {
     mergeProjects: false,
     mergeTestCases: false,
-    // When merging on a different OS, an absolute path like `C:\foo\bar` from win may look like
-    // a relative path on posix, and vice versa.
-    // Therefore, we cannot use `path.resolve()` here - it will resolve relative-looking paths
-    // against `process.cwd()`, while we just want to normalize ".." and "." segments.
+    /**
+     * When merging on a different OS, an absolute path like `C:\foo\bar` from win may look like
+     * a relative path on posix, and vice versa.
+     * Therefore, we cannot use `path.resolve()` here - it will resolve relative-looking paths
+     * against `process.cwd()`, while we just want to normalize ".." and "." segments.
+     */
     resolvePath: (rootDir, relativePath) => stringPool.internString(pathPackage.normalize(pathPackage.join(rootDir, relativePath))),
     configOverrides: config.config,
   });
@@ -78,11 +99,13 @@ export async function createMergedReport(config: FullConfigInternal, dir: string
 
   const dispatchEvents = async (events: JsonEvent[]) => {
     for (const event of events) {
-      if (event.method === 'onEnd')
+      if (event.method === 'onEnd') {
         printStatus(`building final report`);
+      }
       await receiver.dispatch(event);
-      if (event.method === 'onEnd')
+      if (event.method === 'onEnd') {
         printStatus(`finished building report`);
+      }
     }
   };
 
@@ -97,10 +120,12 @@ export async function createMergedReport(config: FullConfigInternal, dir: string
     const events = parseTestEvents(reportJsonl);
     new JsonStringInternalizer(stringPool).traverse(events);
     eventPatchers.patchers.push(new AttachmentPathPatcher(dir));
-    if (metadata.name)
+    if (metadata.name) {
       eventPatchers.patchers.push(new GlobalErrorPatcher(metadata.name));
-    if (config?.tags?.length)
+    }
+    if (config?.tags?.length) {
       eventPatchers.patchers.push(new GlobalErrorPatcher(config.tags.join(' ')));
+    }
     const workerIndexPatcher = new WorkerIndexPatcher(usedWorkers);
     eventPatchers.patchers.push(workerIndexPatcher);
     eventPatchers.patchEvents(events);
@@ -112,8 +137,10 @@ export async function createMergedReport(config: FullConfigInternal, dir: string
     });
   }
   await dispatchEvents(eventData.epilogue);
-  // The merged report status is intentionally not surfaced as a failure - the
-  // merge command only fails when a reporter itself errors.
+  /**
+   * The merged report status is intentionally not surfaced as a failure - the
+   * merge command only fails when a reporter itself errors.
+   */
   return multiplexer.hasReporterErrors() ? 'failed' : 'passed';
 }
 
@@ -122,27 +149,30 @@ const commonEvents = new Set(commonEventNames);
 const commonEventRegex = new RegExp(`${commonEventNames.join('|')}`);
 
 function parseCommonEvents(reportJsonl: Buffer): JsonEvent[] {
-  return splitBufferLines(reportJsonl)
+  return (
+    splitBufferLines(reportJsonl)
       .map(line => line.toString('utf8'))
-      .filter(line => commonEventRegex.test(line)) // quick filter
+      /** quick filter */
+      .filter(line => commonEventRegex.test(line))
       .map(line => JSON.parse(line) as JsonEvent)
-      .filter(event => commonEvents.has(event.method));
+      .filter(event => commonEvents.has(event.method))
+  );
 }
 
 function parseTestEvents(reportJsonl: Buffer): JsonEvent[] {
   return splitBufferLines(reportJsonl)
-      .map(line => line.toString('utf8'))
-      .filter(line => line.length)
-      .map(line => JSON.parse(line) as JsonEvent)
-      .filter(event => !commonEvents.has(event.method));
+    .map(line => line.toString('utf8'))
+    .filter(line => line.length)
+    .map(line => JSON.parse(line) as JsonEvent)
+    .filter(event => !commonEvents.has(event.method));
 }
 
 function splitBufferLines(buffer: Buffer) {
   const lines = [];
   let start = 0;
   while (start < buffer.length) {
-    // 0x0A is the byte for '\n'
-    const end = buffer.indexOf(0x0A, start);
+    /** 0x0A is the byte for '\n' */
+    const end = buffer.indexOf(0x0a, start);
     if (end === -1) {
       lines.push(buffer.slice(start));
       break;
@@ -154,7 +184,7 @@ function splitBufferLines(buffer: Buffer) {
 }
 
 async function extractAndParseReports(dir: string, shardFiles: string[], internalizer: JsonStringInternalizer, printStatus: StatusCallback) {
-  const shardEvents: { zipFile: string, reportFile: string, metadata: BlobReportMetadata, parsedEvents: JsonEvent[] }[] = [];
+  const shardEvents: { zipFile: string; reportFile: string; metadata: BlobReportMetadata; parsedEvents: JsonEvent[] }[] = [];
   await fs.promises.mkdir(path.join(dir, 'resources'), { recursive: true });
 
   const reportNames = new UniqueFileNameGenerator();
@@ -169,9 +199,11 @@ async function extractAndParseReports(dir: string, shardFiles: string[], interna
       if (entryName.endsWith('.jsonl')) {
         reportFile = reportNames.makeUnique(reportFile);
         let parsedEvents = parseCommonEvents(content);
-        // Passing reviver to JSON.parse doesn't work, as the original strings
-        // keep being used. To work around that we traverse the parsed events
-        // as a post-processing step.
+        /**
+         * Passing reviver to JSON.parse doesn't work, as the original strings
+         * keep being used. To work around that we traverse the parsed events
+         * as a post-processing step.
+         */
         internalizer.traverse(parsedEvents);
         const metadata = findMetadata(parsedEvents, file);
         parsedEvents = modernizer.modernize(metadata.version, parsedEvents);
@@ -179,7 +211,7 @@ async function extractAndParseReports(dir: string, shardFiles: string[], interna
           zipFile: absolutePath,
           reportFile,
           metadata,
-          parsedEvents
+          parsedEvents,
         });
       }
       await fs.promises.writeFile(reportFile, content);
@@ -190,15 +222,23 @@ async function extractAndParseReports(dir: string, shardFiles: string[], interna
 }
 
 function findMetadata(events: JsonEvent[], file: string): BlobReportMetadata {
-  if (events[0]?.method !== 'onBlobReportMetadata')
+  if (events[0]?.method !== 'onBlobReportMetadata') {
     throw new Error(`No metadata event found in ${file}`);
+  }
   const metadata = events[0].params;
-  if (metadata.version > currentBlobReportVersion)
+  if (metadata.version > currentBlobReportVersion) {
     throw new Error(`Blob report ${file} was created with a newer version of Playwright.`);
+  }
   return metadata;
 }
 
-async function mergeEvents(dir: string, shardReportFiles: string[], stringPool: StringInternPool, printStatus: StatusCallback, rootDirOverride: string | undefined): Promise<{
+async function mergeEvents(
+  dir: string,
+  shardReportFiles: string[],
+  stringPool: StringInternPool,
+  printStatus: StatusCallback,
+  rootDirOverride: string | undefined
+): Promise<{
   prologue: JsonEvent[];
   reports: ReportData[];
   epilogue: JsonEvent[];
@@ -208,22 +248,26 @@ async function mergeEvents(dir: string, shardReportFiles: string[], stringPool: 
 
   const configureEvents: JsonOnConfigureEvent[] = [];
   const projectEvents: JsonOnProjectEvent[] = [];
-  const endEvents: { event: JsonOnEndEvent, metadata: BlobReportMetadata }[] = [];
+  const endEvents: { event: JsonOnEndEvent; metadata: BlobReportMetadata }[] = [];
 
   const blobs = await extractAndParseReports(dir, shardReportFiles, internalizer, printStatus);
-  // Sort by (report name; shard; file name), so that salt generation below is deterministic when:
-  // - report names are unique;
-  // - report names are missing;
-  // - report names are clashing between shards.
+  /**
+   * Sort by (report name; shard; file name), so that salt generation below is deterministic when:
+   * - report names are unique;
+   * - report names are missing;
+   * - report names are clashing between shards.
+   */
   blobs.sort((a, b) => {
     const nameA = a.metadata.name ?? '';
     const nameB = b.metadata.name ?? '';
-    if (nameA !== nameB)
+    if (nameA !== nameB) {
       return nameA.localeCompare(nameB);
+    }
     const shardA = a.metadata.shard?.current ?? 0;
     const shardB = b.metadata.shard?.current ?? 0;
-    if (shardA !== shardB)
+    if (shardA !== shardB) {
       return shardA - shardB;
+    }
     return a.zipFile.localeCompare(b.zipFile);
   });
 
@@ -233,18 +277,14 @@ async function mergeEvents(dir: string, shardReportFiles: string[], stringPool: 
   const globalTestIdSet = new Set<string>();
 
   for (let i = 0; i < blobs.length; ++i) {
-    // Generate unique salt for each blob.
+    /** Generate unique salt for each blob. */
     const { parsedEvents, metadata, reportFile, zipFile } = blobs[i];
     const eventPatchers = new JsonEventPatchers();
-    eventPatchers.patchers.push(new IdsPatcher(
-        stringPool,
-        metadata.name,
-        String(i),
-        globalTestIdSet,
-    ));
-    // Only patch path separators if we are merging reports with explicit config.
-    if (rootDirOverride)
+    eventPatchers.patchers.push(new IdsPatcher(stringPool, metadata.name, String(i), globalTestIdSet));
+    /** Only patch path separators if we are merging reports with explicit config. */
+    if (rootDirOverride) {
       eventPatchers.patchers.push(new PathSeparatorPatcher(metadata.pathSeparator));
+    }
     eventPatchers.patchEvents(parsedEvents);
 
     let config: JsonConfig | undefined;
@@ -261,7 +301,7 @@ async function mergeEvents(dir: string, shardReportFiles: string[], stringPool: 
       }
     }
 
-    // Save information about the reports to stream their test events later.
+    /** Save information about the reports to stream their test events later. */
     reports.push({
       eventPatchers,
       reportFile,
@@ -273,29 +313,22 @@ async function mergeEvents(dir: string, shardReportFiles: string[], stringPool: 
   }
 
   return {
-    prologue: [
-      mergeConfigureEvents(configureEvents, rootDirOverride),
-      ...projectEvents,
-      { method: 'onBegin', params: undefined },
-    ],
+    prologue: [mergeConfigureEvents(configureEvents, rootDirOverride), ...projectEvents, { method: 'onBegin', params: undefined }],
     reports,
-    epilogue: [
-      mergeEndEvents(endEvents),
-      { method: 'onExit', params: undefined },
-    ],
+    epilogue: [mergeEndEvents(endEvents), { method: 'onExit', params: undefined }],
     pathSeparatorFromMetadata: blobs[0]?.metadata.pathSeparator,
   };
 }
 
 function mergeConfigureEvents(configureEvents: JsonOnConfigureEvent[], rootDirOverride: string | undefined): JsonEvent {
-  if (!configureEvents.length)
+  if (!configureEvents.length) {
     throw new Error('No configure events found');
+  }
   let config: JsonConfig = {
     configFile: undefined,
     globalTimeout: 0,
     maxFailures: 0,
-    metadata: {
-    },
+    metadata: {},
     shard: null,
     rootDir: '',
     version: '',
@@ -303,27 +336,30 @@ function mergeConfigureEvents(configureEvents: JsonOnConfigureEvent[], rootDirOv
     globalSetup: null,
     globalTeardown: null,
   };
-  for (const event of configureEvents)
+  for (const event of configureEvents) {
     config = mergeConfigs(config, event.params.config);
+  }
 
   if (rootDirOverride) {
     config.rootDir = rootDirOverride;
   } else {
     const rootDirs = new Set(configureEvents.map(e => e.params.config.rootDir));
     if (rootDirs.size > 1) {
-      throw new Error([
-        `Blob reports being merged were recorded with different test directories, and`,
-        `merging cannot proceed. This may happen if you are merging reports from`,
-        `machines with different environments, like different operating systems or`,
-        `if the tests ran with different playwright configs.`,
-        ``,
-        `You can force merge by specifying a merge config file with "-c" option. If`,
-        `you'd like all test paths to be correct, make sure 'testDir' in the merge config`,
-        `file points to the actual tests location.`,
-        ``,
-        `Found directories:`,
-        ...rootDirs
-      ].join('\n'));
+      throw new Error(
+        [
+          `Blob reports being merged were recorded with different test directories, and`,
+          `merging cannot proceed. This may happen if you are merging reports from`,
+          `machines with different environments, like different operating systems or`,
+          `if the tests ran with different playwright configs.`,
+          ``,
+          `You can force merge by specifying a merge config file with "-c" option. If`,
+          `you'd like all test paths to be correct, make sure 'testDir' in the merge config`,
+          `file points to the actual tests location.`,
+          ``,
+          `Found directories:`,
+          ...rootDirs,
+        ].join('\n')
+      );
     }
   }
 
@@ -331,7 +367,7 @@ function mergeConfigureEvents(configureEvents: JsonOnConfigureEvent[], rootDirOv
     method: 'onConfigure',
     params: {
       config,
-    }
+    },
   };
 }
 
@@ -356,12 +392,13 @@ function mergeEndEvents(endEvents: { event: JsonOnEndEvent }[]): JsonEvent {
 
   for (const { event } of endEvents) {
     const shardResult = event.params.result;
-    if (shardResult.status === 'failed')
+    if (shardResult.status === 'failed') {
       status = 'failed';
-    else if (shardResult.status === 'timedout' && status !== 'failed')
+    } else if (shardResult.status === 'timedout' && status !== 'failed') {
       status = 'timedout';
-    else if (shardResult.status === 'interrupted' && status !== 'failed' && status !== 'timedout')
+    } else if (shardResult.status === 'interrupted' && status !== 'failed' && status !== 'timedout') {
       status = 'interrupted';
+    }
     startTime = Math.min(startTime, shardResult.startTime);
     endTime = Math.max(endTime, shardResult.startTime + shardResult.duration);
   }
@@ -373,8 +410,8 @@ function mergeEndEvents(endEvents: { event: JsonOnEndEvent }[]): JsonEvent {
   return {
     method: 'onEnd',
     params: {
-      result
-    }
+      result,
+    },
   };
 }
 
@@ -416,12 +453,7 @@ class IdsPatcher {
   private _testIdsMap: Map<string, string>;
   private _globalTestIdSet: Set<string>;
 
-  constructor(
-    stringPool: StringInternPool,
-    botName: string | undefined,
-    salt: string,
-    globalTestIdSet: Set<string>,
-  ) {
+  constructor(stringPool: StringInternPool, botName: string | undefined, salt: string, globalTestIdSet: Set<string>) {
     this._stringPool = stringPool;
     this._botName = botName;
     this._salt = salt;
@@ -455,10 +487,11 @@ class IdsPatcher {
 
   private _updateTestIds(suite: JsonSuite) {
     suite.entries.forEach(entry => {
-      if ('testId' in entry)
+      if ('testId' in entry) {
         this._updateTestId(entry);
-      else
+      } else {
         this._updateTestIds(entry);
+      }
     });
   }
 
@@ -473,10 +506,12 @@ class IdsPatcher {
   private _mapTestId(testId: string): string {
     const t1 = this._stringPool.internString(testId);
     if (this._testIdsMap.has(t1))
-      // already mapped
+    /** already mapped */
+    {
       return this._testIdsMap.get(t1)!;
+    }
     if (this._globalTestIdSet.has(t1)) {
-      // test id is used in another blob, so we need to salt it.
+      /** test id is used in another blob, so we need to salt it. */
       const t2 = this._stringPool.internString(testId + this._salt);
       this._globalTestIdSet.add(t2);
       this._testIdsMap.set(t1, t2);
@@ -489,21 +524,22 @@ class IdsPatcher {
 }
 
 class AttachmentPathPatcher {
-  constructor(private _resourceDir: string) {
-  }
+  constructor(private _resourceDir: string) {}
 
   patchEvent(event: JsonEvent) {
-    if (event.method === 'onAttach')
+    if (event.method === 'onAttach') {
       this._patchAttachments(event.params.attachments);
-    else if (event.method === 'onTestEnd')
+    } else if (event.method === 'onTestEnd') {
       this._patchAttachments(event.params.result.attachments ?? []);
+    }
   }
 
   private _patchAttachments(attachments: JsonAttachment[]) {
     const resourceRoot = path.resolve(this._resourceDir);
     for (const attachment of attachments) {
-      if (!attachment.path)
+      if (!attachment.path) {
         continue;
+      }
       const joined = path.resolve(resourceRoot, attachment.path);
       if (!isPathInside(resourceRoot, joined)) {
         attachment.path = undefined;
@@ -523,8 +559,9 @@ class PathSeparatorPatcher {
   }
 
   patchEvent(jsonEvent: JsonEvent) {
-    if (this._from === this._to)
+    if (this._from === this._to) {
       return;
+    }
     if (jsonEvent.method === 'onProject') {
       this._updateProject(jsonEvent.params.project);
       return;
@@ -536,8 +573,9 @@ class PathSeparatorPatcher {
       testResult.annotations?.forEach(annotation => this._updateAnnotationLocation(annotation));
       testResult.errors.forEach(error => this._updateErrorLocations(error));
       (testResult.attachments ?? []).forEach(attachment => {
-        if (attachment.path)
+        if (attachment.path) {
           attachment.path = this._updatePath(attachment.path);
+        }
       });
       return;
     }
@@ -555,8 +593,9 @@ class PathSeparatorPatcher {
     if (jsonEvent.method === 'onAttach') {
       const attach = jsonEvent.params;
       attach.attachments.forEach(attachment => {
-        if (attachment.path)
+        if (attachment.path) {
           attachment.path = this._updatePath(attachment.path);
+        }
       });
       return;
     }
@@ -571,8 +610,9 @@ class PathSeparatorPatcher {
 
   private _updateSuite(suite: JsonSuite, isFileSuite: boolean = false) {
     this._updateLocation(suite.location);
-    if (isFileSuite)
+    if (isFileSuite) {
       suite.title = this._updatePath(suite.title);
+    }
     for (const entry of suite.entries) {
       if ('testId' in entry) {
         this._updateLocation(entry.location);
@@ -595,8 +635,9 @@ class PathSeparatorPatcher {
   }
 
   private _updateLocation(location?: JsonLocation) {
-    if (location)
+    if (location) {
       location.file = this._updatePath(location.file);
+    }
   }
 
   private _updatePath(text: string): string {
@@ -612,13 +653,16 @@ class GlobalErrorPatcher {
   }
 
   patchEvent(event: JsonEvent) {
-    if (event.method !== 'onError')
+    if (event.method !== 'onError') {
       return;
+    }
     const error = event.params.error;
-    if (error.message !== undefined)
+    if (error.message !== undefined) {
       error.message = this._prefix + error.message;
-    if (error.stack !== undefined)
+    }
+    if (error.stack !== undefined) {
       error.stack = this._prefix + error.stack;
+    }
   }
 }
 
@@ -651,8 +695,9 @@ class JsonEventPatchers {
 
   patchEvents(events: JsonEvent[]) {
     for (const event of events) {
-      for (const patcher of this.patchers)
+      for (const patcher of this.patchers) {
         patcher.patchEvent(event);
+      }
     }
   }
 }
@@ -660,15 +705,17 @@ class JsonEventPatchers {
 class BlobModernizer {
   modernize(fromVersion: number, events: JsonEvent[]): JsonEvent[] {
     const result = [];
-    for (const event of events)
+    for (const event of events) {
       result.push(...this._modernize(fromVersion, event));
+    }
     return result;
   }
 
   private _modernize(fromVersion: number, event: JsonEvent): JsonEvent[] {
     let events = [event];
-    for (let version = fromVersion; version < currentBlobReportVersion; ++version)
+    for (let version = fromVersion; version < currentBlobReportVersion; ++version) {
       events = (this as any)[`_modernize_${version}_to_${version + 1}`].call(this, events);
+    }
     return events;
   }
 

@@ -19,7 +19,7 @@ import { test, expect } from './fixtures';
 test('do not falsely advertise user agent as a test driver', async ({ client, server, mcpBrowser }) => {
   test.skip(mcpBrowser === 'firefox');
   test.skip(mcpBrowser === 'webkit');
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`
       <body></body>
@@ -29,12 +29,14 @@ test('do not falsely advertise user agent as a test driver', async ({ client, se
     `);
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`webdriver: false`),
   });
 });

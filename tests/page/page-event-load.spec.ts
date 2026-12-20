@@ -16,7 +16,6 @@
 
 import { test as it, expect } from './pageTest';
 
-
 it('should fire once', async ({ page, server, browserName, isBidi }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15086' });
   it.fixme(browserName === 'firefox' && !isBidi, 'Firefox sometimes double fires.');
@@ -64,10 +63,7 @@ it('should fire once with iframe navigation', async ({ page, server, browserName
   await page.goto(server.PREFIX + '/home');
   const trackingFrame = page.frameLocator('[name=tracker]');
   await expect(trackingFrame.locator(':scope')).toContainText('request count: 1');
-  const loadFired = Promise.race([
-    page.waitForEvent('load').then(() => 'loadfired'),
-    page.waitForTimeout(1000).then(() => 'timeout'),
-  ]);
+  const loadFired = Promise.race([page.waitForEvent('load').then(() => 'loadfired'), page.waitForTimeout(1000).then(() => 'timeout')]);
   await page.locator('input[type=submit]').click();
   await expect.soft(loadFired).resolves.toBe('timeout');
   expect.soft(count).toBe(1);

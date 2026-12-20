@@ -142,7 +142,7 @@ class Documentation {
    * @param {Renderer} linkRenderer
    */
   setLinkRenderer(linkRenderer) {
-    // @type {Map<string, Class>}
+    /** @type {Map<string, Class>} */
     const classesMap = new Map();
     const membersMap = new Map();
     for (const clazz of this.classesArray) {
@@ -304,10 +304,12 @@ class Class {
       return sortKey(m1).localeCompare(sortKey(m2), 'en', { sensitivity: 'base' });
     });
 
-    // Ideally, we would automatically make options the last argument.
-    // However, that breaks Java, since options are not always last in Java, for example
-    // in page.waitForFileChooser(options, callback).
-    // So, the order must be carefully setup in the md file!
+    /**
+     * Ideally, we would automatically make options the last argument.
+     * However, that breaks Java, since options are not always last in Java, for example
+     * in page.waitForFileChooser(options, callback).
+     * So, the order must be carefully setup in the md file!
+     */
   }
 
   /**
@@ -383,7 +385,7 @@ class Member {
         arg.type?.properties?.sort((p1, p2) => p1.name.localeCompare(p2.name));
       indexArg(arg);
     }
-    // Also index return type properties so they have enclosingMethod set.
+    /** Also index return type properties so they have enclosingMethod set. */
     if (this.kind === 'method' || this.kind === 'property')
       indexArg(this);
   }
@@ -761,7 +763,7 @@ function patchLinksInText(classOrMember, text, classesMap, membersMap, linkRende
       let /** @type {string } */ name;
       let /** @type {Member} */ member;
       if (p2.includes('.')) {
-        // fully-qualified name
+        /** fully-qualified name */
         const [className, memberName, ...rest] = p2.split('.');
         const maybeMember = membersMap.get(`method: ${className}.${memberName}`);
         if (!maybeMember)
@@ -769,7 +771,7 @@ function patchLinksInText(classOrMember, text, classesMap, membersMap, linkRende
         member = maybeMember;
         name = rest.join('.');
       } else {
-        // non-fully-qualified param/option reference from the same method.
+        /** non-fully-qualified param/option reference from the same method. */
         if (!classOrMember || !(classOrMember instanceof Member)) {
           Error.stackTraceLimit = 100;
           throw new Error(`No parent method to find referenced ${match}\n=========\n${text}`);
@@ -786,7 +788,7 @@ function patchLinksInText(classOrMember, text, classesMap, membersMap, linkRende
           throw new Error(`Referenced parameter ${match} not found in the parent method ${member.name}\n=========\n${text}`);
         return linkRenderer({ member, param: { name, alias: param.alias }, href }) || match;
       } else {
-        // p1 === 'option'
+        /** p1 === 'option' */
         const options = member.argsArray.find(a => a.name === 'options');
         const parts = name.split('.');
         const optionName = parts[0];
@@ -819,7 +821,7 @@ function generateSourceCodeComment(spec) {
     if (node.type === 'code' && node.codeLang)
       node.codeLang = parseCodeLang(node.codeLang).highlighter;
   });
-  // 5 is a typical member doc offset.
+  /** 5 is a typical member doc offset. */
   return md.render(comments, { maxColumns: 120 - 5, omitLastCR: true, flattenText: true, noteMode: 'compact' });
 }
 
@@ -892,7 +894,7 @@ function csharpOptionOverloadSuffix(option, type) {
     case 'int': return 'Int';
     case 'long': return 'Int64';
     case 'Date': return 'Date';
-    // Object keeps the original option name, e.g. for `Object|Array<Object>` unions.
+    /** Object keeps the original option name, e.g. for `Object|Array<Object>` unions. */
     case 'Object': return '';
     case 'Array': return 'List';
   }
@@ -934,7 +936,7 @@ function processCodeGroups(spec, language, transformer) {
       if (tabs.length === 1)
         throw new Error(`Lonely tab "${tabs[0].spec.codeLang}". Make sure there are at least two tabs in the group.\n` + md.render([tabs[0].spec]));
 
-      // Validate group consistency.
+      /** Validate group consistency. */
       const groupId = tabs[0].groupId;
       const values = new Set();
       for (const tab of tabs) {
@@ -945,7 +947,7 @@ function processCodeGroups(spec, language, transformer) {
         values.add(tab.value);
       }
 
-      // Append transformed nodes.
+      /** Append transformed nodes. */
       newSpec.push(...transformer(tabs));
     }
     if (i < spec.length)

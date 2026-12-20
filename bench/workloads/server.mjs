@@ -1,5 +1,7 @@
-// Fixture app for the runner workloads: a page with a counter, a delayed status and a
-// backend save endpoint with a fixed delay.
+/**
+ * Fixture app for the runner workloads: a page with a counter, a delayed status and a
+ * backend save endpoint with a fixed delay.
+ */
 import { createServer } from 'node:http';
 import { setTimeout } from 'node:timers/promises';
 
@@ -25,8 +27,10 @@ window.delayStatus = delay => {
 };
 </script></body></html>`;
 
-// A dashboard-like page for the screenshot workloads: text, gradients, borders and shadows
-// across the whole viewport, so encoding and comparing costs what a real app page costs.
+/**
+ * A dashboard-like page for the screenshot workloads: text, gradients, borders and shadows
+ * across the whole viewport, so encoding and comparing costs what a real app page costs.
+ */
 const visualDocument = `<!doctype html><html><head><title>Flashwright visual</title>
 <style>
 body { margin: 0; font: 14px/1.4 sans-serif; background: linear-gradient(135deg, #f6f8fb, #e3e9f3); color: #1d2433 }
@@ -39,8 +43,10 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding:
 <section class="card"><h2>Service ${i + 1}</h2><p>Latency p95 ${(17 + i * 7) % 90} ms, error rate 0.${i}%, ${120 + i * 13} deploys this quarter.</p>
 <div class="bar" style="width: ${30 + (i * 17) % 70}%"></div></section>`).join('')}</main></body></html>`;
 
-// A product gallery like most shops have: 24 images from a CDN-like server, and a details
-// dialog that fades out and is removed when its transition ends.
+/**
+ * A product gallery like most shops have: 24 images from a CDN-like server, and a details
+ * dialog that fades out and is removed when its transition ends.
+ */
 const galleryDocument = `<!doctype html><html><head><title>Flashwright gallery</title>
 <style>
 body { margin: 0; font: 14px/1.4 sans-serif } main { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; padding: 16px }
@@ -60,10 +66,12 @@ document.getElementById('details').onclick = () => {
   document.body.append(dialog);
 };
 </script></body></html>`;
-// A dashboard with a WebGL chart behind its cards and blurred, animated highlights: the kind of page
-// (maps, charts, editors) that headless Chromium draws on the CPU unless gpu is on. The chart counts
-// the frames it drew; the tests wait for it to have drawn a few, as tests of such apps wait for a
-// chart or map to finish drawing.
+/**
+ * A dashboard with a WebGL chart behind its cards and blurred, animated highlights: the kind of page
+ * (maps, charts, editors) that headless Chromium draws on the CPU unless gpu is on. The chart counts
+ * the frames it drew; the tests wait for it to have drawn a few, as tests of such apps wait for a
+ * chart or map to finish drawing.
+ */
 const graphicsDocument = `<!doctype html><html><head><title>Flashwright graphics</title>
 <style>
 body { margin: 0; font: 14px/1.4 sans-serif } canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1 }
@@ -115,7 +123,7 @@ export async function startWorkloadServer({ workload, backendDelay = 20, imageDe
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(visualDocument);
     } else if (request.url.startsWith('/embed')) {
-      // A page with a cross-site iframe (localhost vs 127.0.0.1), like an embedded widget or payment form.
+      /** A page with a cross-site iframe (localhost vs 127.0.0.1), like an embedded widget or payment form. */
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(`<!doctype html><title>Embed</title><h1>Checkout</h1><iframe src="http://localhost:${server.address().port}/widget" width="400" height="200"></iframe>`);
     } else if (request.url.startsWith('/widget')) {
@@ -139,12 +147,12 @@ export async function startWorkloadServer({ workload, backendDelay = 20, imageDe
       response.end();
     }
   });
-  // Both loopback addresses, so that the iframe on `localhost` is reachable however it resolves.
+  /** Both loopback addresses, so that the iframe on `localhost` is reachable however it resolves. */
   await new Promise(resolve => server.listen(0, '::', resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }) };
 }
 
-// One spec per workload: `count` tests that each open the fixture and do one kind of work.
+/** One spec per workload: `count` tests that each open the fixture and do one kind of work. */
 export function workloadSpec(workload, count) {
   const bodies = {
     assets: `await expect(page.locator('pre')).toContainText('const answer = 42;');
@@ -172,27 +180,27 @@ export function workloadSpec(workload, count) {
     expect(response.status()).toBe(200);
     await expect(page.getByRole('status')).toHaveText('Saved ' + name);`,
     failure: `await expect(page.locator('#missing')).toBeVisible({ timeout: 250 });`,
-    // A suite with real failures: every third test fails, and each failure replaces the worker.
+    /** A suite with real failures: every third test fails, and each failure replaces the worker. */
     broken: `await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.locator('#count')).toHaveText(index % 3 ? '1' : '2', { timeout: 250 });`,
-    // Visual regression against a committed baseline.
+    /** Visual regression against a committed baseline. */
     screenshot: `await expect(page).toHaveScreenshot('visual.png');`,
-    // An agent looking at its work: one viewport capture written to disk.
+    /** An agent looking at its work: one viewport capture written to disk. */
     capture: `await page.screenshot({ path: test.info().outputPath('capture.png') });`,
-    // Separate locators exercise mask batching. One locator matching all elements already draws once.
+    /** Separate locators exercise mask batching. One locator matching all elements already draws once. */
     masks: `const mask = Array.from({ length: 16 }, (_, i) => page.locator('.card p').nth(i));
     await page.screenshot({ mask, path: test.info().outputPath('capture.png') });`,
     'mask-grid': `const mask = Array.from({ length: 200 }, (_, i) => page.locator('#r' + i));
     await page.screenshot({ mask, path: test.info().outputPath('capture.png') });`,
-    // Product details opened and closed on a page full of images.
+    /** Product details opened and closed on a page full of images. */
     media: `await page.getByRole('button', { name: 'Details' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();`,
-    // A click on the graphics dashboard, once its chart has drawn 20 frames.
+    /** A click on the graphics dashboard, once its chart has drawn 20 frames. */
     graphics: `await page.waitForFunction(() => window.drawn >= 20);
     await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.locator('#count')).toHaveText('1');`,
-    // A click inside a cross-site iframe.
+    /** A click inside a cross-site iframe. */
     iframe: `const widget = page.frameLocator('iframe');
     await widget.getByRole('button', { name: 'Pay' }).click();
     await expect(widget.locator('span')).toHaveText('Paid');`,
@@ -221,10 +229,12 @@ for (let index = 0; index < ${count}; index++) {
 `;
 }
 
-// The spec files of a workload. `graphics` is a mixed suite: 4 files on the graphics dashboard and
-// 4 files of plain interactions, 4 tests each, for gpu: 'auto' to tell apart.
+/**
+ * The spec files of a workload. `graphics` is a mixed suite: 4 files on the graphics dashboard and
+ * 4 files of plain interactions, 4 tests each, for gpu: 'auto' to tell apart.
+ */
 export function workloadFiles(workload) {
-  // Four files give each worker several chances to reuse the bundle at either matrix setting.
+  /** Four files give each worker several chances to reuse the bundle at either matrix setting. */
   if (workload === 'assets')
     return Object.fromEntries([1, 2, 3, 4].map(i => [`assets-${i}.spec.ts`, workloadSpec(workload, 4)]));
   if (workload !== 'graphics')

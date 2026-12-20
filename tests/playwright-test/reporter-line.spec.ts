@@ -22,14 +22,17 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     test.use({ useIntermediateMergeReport });
 
     test('render unexpected after retry', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           const { test, expect } = require('@playwright/test');
           test('one', async ({}) => {
             expect(1).toBe(0);
           });
         `,
-      }, { retries: 3, reporter: 'line' });
+        },
+        { retries: 3, reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('[1/1] a.test.js:3:11 › one');
       expect(text).toContain('[2/1] (retries) a.test.js:3:11 › one (retry #1)');
@@ -45,8 +48,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should not label passing tests as retries', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           const { test, expect } = require('@playwright/test');
           test('failing', async ({}) => {
             expect(1).toBe(0);
@@ -55,7 +59,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             expect(1).toBe(1);
           });
         `,
-      }, { retries: 1, reporter: 'line' });
+        },
+        { retries: 1, reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('[1/2] a.test.js:3:11 › failing');
       expect(text).toContain('a.test.js:3:11 › failing (retry #1)');
@@ -65,42 +71,52 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('render flaky', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(3);
           });
         `,
-      }, { retries: 3, reporter: 'line' });
+        },
+        { retries: 3, reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('1 flaky');
       expect(result.exitCode).toBe(0);
     });
 
     test('should print flaky failures', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(1);
           });
-        `
-      }, { retries: '1', reporter: 'line' });
+        `,
+        },
+        { retries: '1', reporter: 'line' }
+      );
       expect(result.exitCode).toBe(0);
       expect(result.flaky).toBe(1);
       expect(result.output).toContain('expect(testInfo.retry).toBe(1)');
     });
 
     test('should work on CI', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           const { test, expect } = require('@playwright/test');
           test('one', async ({}) => {
             expect(1).toBe(0);
           });
         `,
-      }, { reporter: 'line' }, { CI: '1' });
+        },
+        { reporter: 'line' },
+        { CI: '1' }
+      );
       const text = result.output;
       expect(text).toContain('[1/1] a.test.js:3:11 › one');
       expect(text).toContain('1 failed');
@@ -109,32 +125,32 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should print output', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}, testInfo) => {
             process.stdout.write('one');
             process.stdout.write('two');
             console.log('full-line');
           });
-        `
-      }, { reporter: 'line' });
+        `,
+        },
+        { reporter: 'line' }
+      );
       expect(result.exitCode).toBe(0);
-      expect(result.output).toContain([
-        'a.spec.ts:3:15 › foobar',
-        'one',
-        '',
-        'two',
-        '',
-        'full-line',
-      ].join('\n'));
+      expect(result.output).toContain(['a.spec.ts:3:15 › foobar', 'one', '', 'two', '', 'full-line'].join('\n'));
     });
 
-    test('should trim multiline step titles to first line', {
-      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31266' }
-    }, async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+    test(
+      'should trim multiline step titles to first line',
+      {
+        annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31266' },
+      },
+      async ({ runInlineTest }) => {
+        const result = await runInlineTest(
+          {
+            'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('passes', async ({}) => {
             await test.step(\`outer
@@ -146,15 +162,20 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             });
           });
         `,
-      }, { reporter: 'line' }, { PLAYWRIGHT_FORCE_TTY: '1' });
-      const text = result.output;
-      expect(text).toContain('[1/1] a.test.ts:3:15 › passes › outer › inner');
-      expect(result.exitCode).toBe(0);
-    });
+          },
+          { reporter: 'line' },
+          { PLAYWRIGHT_FORCE_TTY: '1' }
+        );
+        const text = result.output;
+        expect(text).toContain('[1/1] a.test.ts:3:15 › passes › outer › inner');
+        expect(result.exitCode).toBe(0);
+      }
+    );
 
     test('should render failed test steps', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+      const result = await runInlineTest(
+        {
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('passes', async ({}) => {
             await test.step('outer 1.0', async () => {
@@ -164,15 +185,18 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             });
           });
         `,
-      }, { reporter: 'line' });
+        },
+        { reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('1) a.test.ts:3:15 › passes › outer 1.0 › inner 1.1 ──');
       expect(result.exitCode).toBe(1);
     });
 
     test('should not render more than one failed test steps in header', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+      const result = await runInlineTest(
+        {
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('passes', async ({}) => {
             await test.step('outer 1.0', async () => {
@@ -185,15 +209,18 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             });
           });
         `,
-      }, { reporter: 'line' });
+        },
+        { reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('1) a.test.ts:3:15 › passes › outer 1.0 ──');
       expect(result.exitCode).toBe(1);
     });
 
     test('should not render more than one failed test steps in header (2)', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+      const result = await runInlineTest(
+        {
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('passes', async ({}) => {
             await test.step('outer 1.0', async () => {
@@ -204,41 +231,50 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             expect.soft(1).toBe(2);
           });
         `,
-      }, { reporter: 'line' });
+        },
+        { reporter: 'line' }
+      );
       const text = result.output;
       expect(text).toContain('1) a.test.ts:3:15 › passes ──');
       expect(result.exitCode).toBe(1);
     });
 
     test('should show error context with relative path', async ({ runInlineTest, useIntermediateMergeReport }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           const { test, expect } = require('@playwright/test');
           test('one', async ({ page }) => {
             await page.setContent('<div>hello</div>');
             expect(1).toBe(0);
           });
         `,
-      }, { reporter: 'line' });
+        },
+        { reporter: 'line' }
+      );
       const text = result.output;
-      if (useIntermediateMergeReport)
+      if (useIntermediateMergeReport) {
         expect(text).toContain(`Error Context: ${path.join('blob-report', 'resources')}`);
-      else
+      } else {
         expect(text).toContain(`Error Context: ${path.join('test-results', 'a-one', 'error-context.md')}`);
+      }
       expect(result.exitCode).toBe(1);
     });
 
     test('should not include global tag in the title', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           export default { tag: '@global' };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('passes', async ({}) => {
           });
         `,
-      }, { reporter: 'line' });
+        },
+        { reporter: 'line' }
+      );
       expect(result.output).toContain('[1/1] a.test.ts:3:15 › passes\n');
       expect(result.output).not.toContain('@global');
       expect(result.exitCode).toBe(0);
@@ -250,8 +286,9 @@ test.describe('onTestPaused', () => {
   test.skip(process.platform === 'win32', 'No SIGINT on windows');
 
   test('pause at end', async ({ interactWithTestRunner }) => {
-    const runner = await interactWithTestRunner({
-      'a.test.ts': `
+    const runner = await interactWithTestRunner(
+      {
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('foo', async ({}) => {
         });
@@ -260,7 +297,10 @@ test.describe('onTestPaused', () => {
           console.log('Running teardown');
         });
       `,
-    }, { reporter: 'line' }, { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' });
+      },
+      { reporter: 'line' },
+      { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' }
+    );
 
     await runner.waitForOutput('Paused at test end. Press Ctrl+C to end.');
     const { exitCode } = await runner.kill('SIGINT');
@@ -289,8 +329,9 @@ Running teardown
   });
 
   test('pause at end - error in teardown', async ({ interactWithTestRunner }) => {
-    const runner = await interactWithTestRunner({
-      'a.test.ts': `
+    const runner = await interactWithTestRunner(
+      {
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('foo', async ({}) => {
         });
@@ -299,7 +340,10 @@ Running teardown
           throw new Error('teardown error');
         });
       `,
-    }, { reporter: 'line' }, { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' });
+      },
+      { reporter: 'line' },
+      { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' }
+    );
 
     await runner.waitForOutput('Paused at test end. Press Ctrl+C to end.');
     const { exitCode } = await runner.kill('SIGINT');
@@ -337,15 +381,19 @@ Running 1 test using 1 worker
   });
 
   test('pause on error', async ({ interactWithTestRunner }) => {
-    const runner = await interactWithTestRunner({
-      'a.test.ts': `
+    const runner = await interactWithTestRunner(
+      {
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('fails', async ({}) => {
           expect.soft(2).toBe(3);
           expect(3).toBe(4);
         });
       `,
-    }, { reporter: 'line' }, { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' });
+      },
+      { reporter: 'line' },
+      { PW_TEST_DEBUG_REPORTERS: '1', PWPAUSE: '1' }
+    );
 
     await runner.waitForOutput('Paused on error. Press Ctrl+C to end.');
     const { exitCode } = await runner.kill('SIGINT');

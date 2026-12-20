@@ -22,24 +22,24 @@ import type * as channels from './channels';
 import type { ProxySettings } from '@utils/network';
 
 export type SelectorTarget = {
-  selector: string,
-  strict?: boolean,
-  scope?: ElementHandle,
-  // Flashwright: a selector that Playwright made itself, which the context's locatorPolicy allows.
-  internal?: boolean,
+  selector: string;
+  strict?: boolean;
+  scope?: ElementHandle;
+  /** Flashwright: a selector that Playwright made itself, which the context's locatorPolicy allows. */
+  internal?: boolean;
 };
 
-export type WaitForElementOptions = { state?: 'attached' | 'detached' | 'visible' | 'hidden', omitReturnValue?: boolean };
+export type WaitForElementOptions = { state?: 'attached' | 'detached' | 'visible' | 'hidden'; omitReturnValue?: boolean };
 
 export type LifecycleEvent = 'load' | 'domcontentloaded' | 'networkidle' | 'commit';
 export const kLifecycleEvents: Set<LifecycleEvent> = new Set(['load', 'domcontentloaded', 'networkidle', 'commit']);
 
 export type NavigateOptions = {
-  waitUntil?: LifecycleEvent,
+  waitUntil?: LifecycleEvent;
 };
 
 export type CommonActionOptions = {
-  force?: boolean,
+  force?: boolean;
 };
 
 export type PointerActionWaitOptions = CommonActionOptions & {
@@ -48,10 +48,10 @@ export type PointerActionWaitOptions = CommonActionOptions & {
 };
 
 export type ScreencastFrame = {
-  buffer: Buffer,
-  frameSwapWallTime: number,
-  viewportWidth: number,
-  viewportHeight: number,
+  buffer: Buffer;
+  frameSwapWallTime: number;
+  viewportWidth: number;
+  viewportHeight: number;
 };
 
 export type Geolocation = {
@@ -68,10 +68,10 @@ export type SelectOption = {
 };
 
 export type FilePayload = {
-  name: string,
-  mimeType: string,
-  buffer: string,
-  lastModifiedMs?: number,
+  name: string;
+  mimeType: string;
+  buffer: string;
+  lastModifiedMs?: number;
 };
 
 export type MediaType = 'screen' | 'print' | 'no-override';
@@ -87,7 +87,7 @@ export type Contrast = 'no-preference' | 'more' | 'no-override';
 export type { ProxySettings } from '@utils/network';
 
 export type KeyboardModifier = 'Alt' | 'Control' | 'Meta' | 'Shift';
-export type SmartKeyboardModifier = KeyboardModifier |  'ControlOrMeta';
+export type SmartKeyboardModifier = KeyboardModifier | 'ControlOrMeta';
 export type MouseButton = 'left' | 'right' | 'middle';
 
 export type PointerActionOptions = {
@@ -101,7 +101,6 @@ export type DragActionOptions = {
   steps?: number;
 };
 
-
 export type MouseClickOptions = PointerActionOptions & {
   delay?: number;
   button?: MouseButton;
@@ -112,27 +111,27 @@ export type MouseClickOptions = PointerActionOptions & {
 export type World = 'main' | 'utility';
 
 export type GotoOptions = NavigateOptions & {
-  referer?: string,
+  referer?: string;
 };
 
 export type NormalizedFulfillResponse = {
-  status: number,
-  headers: HeadersArray,
-  body: string,
-  isBase64: boolean,
+  status: number;
+  headers: HeadersArray;
+  body: string;
+  isBase64: boolean;
 };
 
 export type NormalizedContinueOverrides = {
-  url?: string,
-  method?: string,
-  headers?: HeadersArray,
-  postData?: Buffer,
-  isFallback: boolean,
+  url?: string;
+  method?: string;
+  headers?: HeadersArray;
+  postData?: Buffer;
+  isFallback: boolean;
 };
 
 export type LaunchOptions = Omit<channels.BrowserTypeLaunchParams, 'timeout'> & {
-  proxyOverride?: ProxySettings,
-  socksProxyPort?: number,
+  proxyOverride?: ProxySettings;
+  socksProxyPort?: number;
 };
 
 export type BrowserContextOptions = channels.BrowserNewContextOptions & {
@@ -143,7 +142,7 @@ export type BrowserContextOptions = channels.BrowserNewContextOptions & {
 export type ProtocolLogger = (direction: 'send' | 'receive', message: object) => void;
 
 export type ConsoleMessageLocation = {
-  url: string,
-  lineNumber: number,
-  columnNumber: number,
+  url: string;
+  lineNumber: number;
+  columnNumber: number;
 };

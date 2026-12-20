@@ -49,7 +49,7 @@ const goBack = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     await tab.goBack();
     response.setIncludeSnapshot();
     response.addCode(`await page.goBack();`);
@@ -67,7 +67,7 @@ const goForward = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     await tab.goForward();
     response.setIncludeSnapshot();
     response.addCode(`await page.goForward();`);
@@ -85,16 +85,11 @@ const reload = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     await tab.reload();
     response.setIncludeSnapshot();
     response.addCode(`await page.reload();`);
   },
 });
 
-export default [
-  navigate,
-  goBack,
-  goForward,
-  reload,
-];
+export default [navigate, goBack, goForward, reload];

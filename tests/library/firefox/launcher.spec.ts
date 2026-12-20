@@ -19,13 +19,13 @@ import { playwrightTest as it, expect } from '../../config/browserTest';
 import { TestServer } from '../../config/testserver';
 import { inheritAndCleanEnv } from '../../config/utils';
 
-it('should pass firefox user preferences', async ({ browserType, mode }) => {
+it('should pass firefox user preferences', async ({ browserType, mode: _mode }) => {
   const browser = await browserType.launch({
     firefoxUserPrefs: {
       'network.proxy.type': 1,
       'network.proxy.ssl': '127.0.0.1',
       'network.proxy.ssl_port': 3333,
-    }
+    },
   });
   const page = await browser.newPage();
   const error = await page.goto('https://example.com').catch(e => e);
@@ -33,23 +33,23 @@ it('should pass firefox user preferences', async ({ browserType, mode }) => {
   await browser.close();
 });
 
-it('should pass firefox user preferences in persistent', async ({ mode, launchPersistent }) => {
+it('should pass firefox user preferences in persistent', async ({ mode: _mode, launchPersistent }) => {
   const { page } = await launchPersistent({
     firefoxUserPrefs: {
       'network.proxy.type': 1,
       'network.proxy.ssl': '127.0.0.1',
       'network.proxy.ssl_port': 3333,
-    }
+    },
   });
   const error = await page.goto('https://example.com').catch(e => e);
   expect(error.message).toContain('NS_ERROR_PROXY_CONNECTION_REFUSED');
 });
 
-it('should support custom firefox policies', async ({ browserType, mode, asset, loopback }, testInfo) => {
+it('should support custom firefox policies', async ({ browserType, mode: _mode, asset, loopback }, testInfo) => {
   const policies = {
-    'policies': {
-      'Certificates': {
-        'Install': [asset('client-certificates/server/server_cert.pem')],
+    policies: {
+      Certificates: {
+        Install: [asset('client-certificates/server/server_cert.pem')],
       },
     },
   };
@@ -64,7 +64,7 @@ it('should support custom firefox policies', async ({ browserType, mode, asset, 
   await server.waitUntilReady();
 
   const browser = await browserType.launch({
-    env: inheritAndCleanEnv({ 'PLAYWRIGHT_FIREFOX_POLICIES_JSON': policiesPath }),
+    env: inheritAndCleanEnv({ PLAYWRIGHT_FIREFOX_POLICIES_JSON: policiesPath }),
   });
 
   const page = await browser.newPage();

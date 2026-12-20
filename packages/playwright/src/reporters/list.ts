@@ -24,7 +24,7 @@ import type { ListReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult, TestStep } from '../../types/testReporter';
 import type { CommonReporterOptions, TerminalReporterOptions } from './base';
 
-// Allow it in the Visual Studio Code Terminal and the new Windows Terminal
+/** Allow it in the Visual Studio Code Terminal and the new Windows Terminal */
 const DOES_NOT_SUPPORT_UTF8_IN_TERMINAL = process.platform === 'win32' && process.env.TERM_PROGRAM !== 'vscode' && !process.env.WT_SESSION;
 const POSITIVE_STATUS_MARK = DOES_NOT_SUPPORT_UTF8_IN_TERMINAL ? 'ok' : '✓';
 const NEGATIVE_STATUS_MARK = DOES_NOT_SUPPORT_UTF8_IN_TERMINAL ? 'x' : '✘';
@@ -62,8 +62,9 @@ class ListReporter extends TerminalReporter {
     const index = String(this._resultIndex.size + 1);
     this._resultIndex.set(result, index);
 
-    if (!this.screen.isTTY)
+    if (!this.screen.isTTY) {
       return;
+    }
     this._maybeWriteNewLine();
     this._testRows.set(test, this._lastRow);
     const prefix = this._testPrefix(index, '');
@@ -82,8 +83,9 @@ class ListReporter extends TerminalReporter {
   }
 
   private getStepIndex(testIndex: string, result: TestResult, step: TestStep): string {
-    if (this._stepIndex.has(step))
+    if (this._stepIndex.has(step)) {
       return this._stepIndex.get(step)!;
+    }
 
     const ordinal = ((result as any)[lastStepOrdinalSymbol] || 0) + 1;
     (result as any)[lastStepOrdinalSymbol] = ordinal;
@@ -93,12 +95,14 @@ class ListReporter extends TerminalReporter {
   }
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep) {
-    if (step.category !== 'test.step')
+    if (step.category !== 'test.step') {
       return;
+    }
     const testIndex = this._resultIndex.get(result) || '';
 
-    if (!this.screen.isTTY)
+    if (!this.screen.isTTY) {
       return;
+    }
 
     if (this._printSteps) {
       this._maybeWriteNewLine();
@@ -107,18 +111,30 @@ class ListReporter extends TerminalReporter {
       const line = test.title + this.screen.colors.dim(stepSuffix(step));
       this._appendLine(line, prefix);
     } else {
-      this._updateOrAppendLine(this._testRows, test, this.screen.colors.dim(this.formatTestTitle(test, step)) + this._retrySuffix(result), this._testPrefix(testIndex, ''));
+      this._updateOrAppendLine(
+        this._testRows,
+        test,
+        this.screen.colors.dim(this.formatTestTitle(test, step)) + this._retrySuffix(result),
+        this._testPrefix(testIndex, '')
+      );
     }
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-    if (step.category !== 'test.step')
+    if (step.category !== 'test.step') {
       return;
+    }
 
     const testIndex = this._resultIndex.get(result) || '';
     if (!this._printSteps) {
-      if (this.screen.isTTY)
-        this._updateOrAppendLine(this._testRows, test, this.screen.colors.dim(this.formatTestTitle(test, step.parent)) + this._retrySuffix(result), this._testPrefix(testIndex, ''));
+      if (this.screen.isTTY) {
+        this._updateOrAppendLine(
+          this._testRows,
+          test,
+          this.screen.colors.dim(this.formatTestTitle(test, step.parent)) + this._retrySuffix(result),
+          this._testPrefix(testIndex, '')
+        );
+      }
       return;
     }
 
@@ -126,10 +142,11 @@ class ListReporter extends TerminalReporter {
     const title = this.screen.isTTY ? test.title + this.screen.colors.dim(stepSuffix(step)) : this.formatTestTitle(test, step);
     const prefix = this._testPrefix(index, '');
     let text = '';
-    if (step.error)
+    if (step.error) {
       text = this.screen.colors.red(title);
-    else
+    } else {
       text = title;
+    }
     text += this.screen.colors.dim(` (${msToString(step.duration)})`);
 
     this._updateOrAppendLine(this._stepRows, step, text, prefix);
@@ -146,8 +163,9 @@ class ListReporter extends TerminalReporter {
 
   private _updateLineCountAndNewLineFlagForOutput(text: string) {
     this._needNewLine = text[text.length - 1] !== '\n';
-    if (!this.screen.ttyWidth)
+    if (!this.screen.ttyWidth) {
       return;
+    }
     for (const ch of text) {
       if (ch === '\n') {
         this._lastColumn = 0;
@@ -162,18 +180,20 @@ class ListReporter extends TerminalReporter {
     }
   }
 
-  private _dumpToStdio(test: TestCase | undefined, chunk: string | Buffer, stream: NodeJS.WriteStream, stdio: 'out' | 'err') {
-    if (this.config.quiet)
+  private _dumpToStdio(_test: TestCase | undefined, chunk: string | Buffer, stream: NodeJS.WriteStream, _stdio: 'out' | 'err') {
+    if (this.config.quiet) {
       return;
+    }
     const text = chunk.toString('utf-8');
     this._updateLineCountAndNewLineFlagForOutput(text);
     stream.write(chunk);
   }
 
   async onTestPaused(test: TestCase, result: TestResult) {
-    // Without TTY, user cannot interrupt the pause. Let's skip it.
-    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS)
+    /** Without TTY, user cannot interrupt the pause. Let's skip it. */
+    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS) {
       return;
+    }
 
     this._paused.add(result);
 
@@ -185,7 +205,10 @@ class ListReporter extends TerminalReporter {
       this._updateLineCountAndNewLineFlagForOutput(errors);
       markErrorsAsReported(result);
     }
-    this._appendLine(this.screen.colors.yellow(`Paused ${test.outcome() === 'unexpected' ? 'on error' : 'at test end'}. Press Ctrl+C to end.`), this._testPrefix('', ''));
+    this._appendLine(
+      this.screen.colors.yellow(`Paused ${test.outcome() === 'unexpected' ? 'on error' : 'at test end'}. Press Ctrl+C to end.`),
+      this._testPrefix('', '')
+    );
 
     await new Promise<void>(() => {});
   }
@@ -193,16 +216,18 @@ class ListReporter extends TerminalReporter {
   override onTestEnd(test: TestCase, result: TestResult) {
     super.onTestEnd(test, result);
     const wasPaused = this._paused.delete(result);
-    if (!wasPaused)
+    if (!wasPaused) {
       this._updateTestLine(test, result);
+    }
     const isFailure = result.status !== 'skipped' && result.status !== test.expectedStatus;
-    if (!wasPaused && this._printFailuresInline && isFailure)
+    if (!wasPaused && this._printFailuresInline && isFailure) {
       this._printFailure(test);
+    }
   }
 
   private _printFailure(test: TestCase) {
     this._maybeWriteNewLine();
-    // Retries of the same test share one failure index.
+    /** Retries of the same test share one failure index. */
     let index = this._failureIndex.get(test);
     if (index === undefined) {
       index = this._failureIndex.size + 1;
@@ -218,8 +243,10 @@ class ListReporter extends TerminalReporter {
     let prefix = '';
     let text = '';
 
-    // In TTY mode test index is incremented in onTestStart
-    // and in non-TTY mode it is incremented onTestEnd.
+    /**
+     * In TTY mode test index is incremented in onTestStart
+     * and in non-TTY mode it is incremented onTestEnd.
+     */
     let index = this._resultIndex.get(result);
     if (!index) {
       index = String(this._resultIndex.size + 1);
@@ -228,7 +255,7 @@ class ListReporter extends TerminalReporter {
 
     if (result.status === 'skipped') {
       prefix = this._testPrefix(index, this.screen.colors.green('-'));
-      // Do not show duration for skipped.
+      /** Do not show duration for skipped. */
       text = this.screen.colors.cyan(title) + this._retrySuffix(result);
     } else {
       const statusMark = result.status === 'passed' ? POSITIVE_STATUS_MARK : NEGATIVE_STATUS_MARK;
@@ -247,7 +274,7 @@ class ListReporter extends TerminalReporter {
 
   private _updateOrAppendLine<T>(entityRowNumbers: Map<T, number>, entity: T, text: string, prefix: string) {
     const row = entityRowNumbers.get(entity);
-    // Only update the line if we assume that the line is still on the screen
+    /** Only update the line if we assume that the line is still on the screen */
     if (row !== undefined && this.screen.isTTY && this._lastRow - row < this.screen.ttyHeight) {
       this._updateLine(row, text, prefix);
     } else {
@@ -271,22 +298,25 @@ class ListReporter extends TerminalReporter {
 
   private _updateLine(row: number, text: string, prefix: string) {
     const line = prefix + this.fitToScreen(text, prefix);
-    if (process.env.PW_TEST_DEBUG_REPORTERS)
+    if (process.env.PW_TEST_DEBUG_REPORTERS) {
       this.screen.stdout.write('#' + row + ' : ' + line + '\n');
-    else
+    } else {
       this._updateLineForTTY(row, line);
+    }
   }
 
   private _updateLineForTTY(row: number, line: string) {
-    // Go up if needed
-    if (row !== this._lastRow)
+    /** Go up if needed */
+    if (row !== this._lastRow) {
       this.screen.stdout.write(`\u001B[${this._lastRow - row}A`);
-    // Erase line, go to the start
+    }
+    /** Erase line, go to the start */
     this.screen.stdout.write('\u001B[2K\u001B[0G');
     this.screen.stdout.write(line);
-    // Go down if needed.
-    if (row !== this._lastRow)
+    /** Go down if needed. */
+    if (row !== this._lastRow) {
       this.screen.stdout.write(`\u001B[${this._lastRow - row}E`);
+    }
   }
 
   private _testPrefix(index: string, statusMark: string) {
@@ -296,7 +326,7 @@ class ListReporter extends TerminalReporter {
   }
 
   private _retrySuffix(result: TestResult) {
-    return (result.retry ? this.screen.colors.yellow(` (retry #${result.retry})`) : '');
+    return result.retry ? this.screen.colors.yellow(` (retry #${result.retry})`) : '';
   }
 
   override onError(error: TestError): void {

@@ -22,8 +22,10 @@ import { debugTest, formatLocation } from '../util';
 
 import type { Location } from '../../types/testReporter';
 
-// Flashwright: a test that installs fake timers on Node.js's globals still times out, and so does a
-// test running beside it in the same process (see config.workersPerProcess).
+/**
+ * Flashwright: a test that installs fake timers on Node.js's globals still times out, and so does a
+ * test running beside it in the same process (see config.workersPerProcess).
+ */
 const { setTimeout: realSetTimeout, clearTimeout: realClearTimeout } = globalThis;
 
 export type TimeSlot = {
@@ -36,7 +38,8 @@ type RunnableType = 'test' | 'beforeAll' | 'afterAll' | 'beforeEach' | 'afterEac
 export type RunnableDescription = {
   type: RunnableType;
   location?: Location;
-  slot?: TimeSlot;  // Falls back to test slot.
+  /** Falls back to test slot. */
+  slot?: TimeSlot;
   fixture?: FixtureDescription;
 };
 
@@ -44,7 +47,8 @@ export type FixtureDescription = {
   title: string;
   phase: 'setup' | 'teardown';
   location?: Location;
-  slot?: TimeSlot;  // Falls back to the runnable slot.
+  /** Falls back to the runnable slot. */
+  slot?: TimeSlot;
 };
 
 type Running = {
@@ -55,7 +59,8 @@ type Running = {
   timer: NodeJS.Timeout | undefined;
   timeoutPromise: ManualPromise<any>;
 };
-export const kMaxDeadline = 2147483647; // 2^31-1
+/** 2^31-1 */
+export const kMaxDeadline = 2147483647;
 
 export class TimeoutManager {
   private _defaultSlot: TimeSlot;
@@ -68,40 +73,44 @@ export class TimeoutManager {
   }
 
   setIgnoreTimeouts(ignoreTimeouts: boolean) {
-    if (this._ignoreTimeouts === ignoreTimeouts)
+    if (this._ignoreTimeouts === ignoreTimeouts) {
       return;
+    }
     this._ignoreTimeouts = ignoreTimeouts;
     if (this._running) {
-      if (ignoreTimeouts)
+      if (ignoreTimeouts) {
         this._running.slot.elapsed += monotonicTime() - this._running.start;
-      else
+      } else {
         this._running.start = monotonicTime();
+      }
       this._updateTimeout(this._running);
     }
   }
 
   interrupt() {
-    if (this._running)
+    if (this._running) {
       this._running.timeoutPromise.reject(this._createTimeoutError(this._running));
+    }
   }
 
   isTimeExhaustedFor(runnable: RunnableDescription) {
     const slot = runnable.fixture?.slot || runnable.slot || this._defaultSlot;
-    // Note: the "-1" here matches the +1 in _updateTimeout.
-    return slot.timeout > 0 && (slot.elapsed >= slot.timeout - 1);
+    /** Note: the "-1" here matches the +1 in _updateTimeout. */
+    return slot.timeout > 0 && slot.elapsed >= slot.timeout - 1;
   }
 
   async withRunnable<T>(runnable: RunnableDescription, cb: () => Promise<T>): Promise<T> {
-    if (this._running)
+    if (this._running) {
       throw new Error(`Internal error: duplicate runnable`);
-    const running = this._running = {
+    }
+    const running = (this._running = {
       runnable,
       slot: runnable.fixture?.slot || runnable.slot || this._defaultSlot,
       start: monotonicTime(),
       deadline: kMaxDeadline,
       timer: undefined,
       timeoutPromise: new ManualPromise(),
-    };
+    });
     let debugTitle = '';
     try {
       if (debugTest.enabled) {
@@ -110,38 +119,41 @@ export class TimeoutManager {
         debugTest(`started ${debugTitle}${location}`);
       }
       this._updateTimeout(running);
-      return await Promise.race([
-        cb(),
-        running.timeoutPromise,
-      ]);
+      return await Promise.race([cb(), running.timeoutPromise]);
     } finally {
-      if (running.timer)
+      if (running.timer) {
         realClearTimeout(running.timer);
+      }
       running.timer = undefined;
       running.slot.elapsed += monotonicTime() - running.start;
       this._running = undefined;
-      if (debugTest.enabled)
+      if (debugTest.enabled) {
         debugTest(`finished ${debugTitle}`);
+      }
     }
   }
 
   private _updateTimeout(running: Running) {
-    if (running.timer)
+    if (running.timer) {
       realClearTimeout(running.timer);
+    }
     running.timer = undefined;
     if (this._ignoreTimeouts || !running.slot.timeout) {
       running.deadline = kMaxDeadline;
       return;
     }
     running.deadline = running.start + (running.slot.timeout - running.slot.elapsed);
-    // Compensate for Node.js troubles with timeouts that can fire too early.
-    // We add an extra millisecond which seems to be enough.
-    // See https://github.com/nodejs/node/issues/26578.
+    /**
+     * Compensate for Node.js troubles with timeouts that can fire too early.
+     * We add an extra millisecond which seems to be enough.
+     * See https://github.com/nodejs/node/issues/26578.
+     */
     const timeout = running.deadline - monotonicTime() + 1;
-    if (timeout <= 0)
+    if (timeout <= 0) {
       running.timeoutPromise.reject(this._createTimeoutError(running));
-    else
+    } else {
       running.timer = realSetTimeout(() => running.timeoutPromise.reject(this._createTimeoutError(running)), timeout);
+    }
   }
 
   defaultSlot() {
@@ -149,20 +161,23 @@ export class TimeoutManager {
   }
 
   slow() {
-    if (this._slow)
+    if (this._slow) {
       return;
+    }
     this._slow = true;
     const slot = this._running ? this._running.slot : this._defaultSlot;
     slot.timeout = slot.timeout * 3;
-    if (this._running)
+    if (this._running) {
       this._updateTimeout(this._running);
+    }
   }
 
   setTimeout(timeout: number) {
     const slot = this._running ? this._running.slot : this._defaultSlot;
     slot.timeout = timeout;
-    if (this._running)
+    if (this._running) {
       this._updateTimeout(this._running);
+    }
   }
 
   currentSlotDeadline() {
@@ -180,10 +195,11 @@ export class TimeoutManager {
     switch (runnable.type) {
       case 'test': {
         if (runnable.fixture) {
-          if (runnable.fixture.phase === 'setup')
+          if (runnable.fixture.phase === 'setup') {
             message = `Test timeout of ${timeout}ms exceeded while setting up "${runnable.fixture.title}".`;
-          else
+          } else {
             message = `Tearing down "${runnable.fixture.title}" exceeded the test timeout of ${timeout}ms.`;
+          }
         } else {
           message = `Test timeout of ${timeout}ms exceeded.`;
         }
@@ -198,10 +214,11 @@ export class TimeoutManager {
         message = `"${runnable.type}" hook timeout of ${timeout}ms exceeded.`;
         break;
       case 'teardown': {
-        if (runnable.fixture)
+        if (runnable.fixture) {
           message = `Worker teardown timeout of ${timeout}ms exceeded while ${runnable.fixture.phase === 'setup' ? 'setting up' : 'tearing down'} "${runnable.fixture.title}".`;
-        else
+        } else {
           message = `Worker teardown timeout of ${timeout}ms exceeded.`;
+        }
         break;
       }
       case 'skip':
@@ -212,13 +229,14 @@ export class TimeoutManager {
         break;
     }
     const fixtureWithSlot = runnable.fixture?.slot ? runnable.fixture : undefined;
-    if (fixtureWithSlot)
+    if (fixtureWithSlot) {
       message = `Fixture "${fixtureWithSlot.title}" timeout of ${timeout}ms exceeded during ${fixtureWithSlot.phase}.`;
+    }
     message = colors.red(message);
     const location = (fixtureWithSlot || runnable).location;
     const error = new TimeoutManagerError(message);
     error.name = '';
-    // Include location for hooks, modifiers and fixtures to distinguish between them.
+    /** Include location for hooks, modifiers and fixtures to distinguish between them. */
     error.stack = message + (location ? `\n    at ${location.file}:${location.line}:${location.column}` : '');
     return error;
   }

@@ -1,7 +1,9 @@
-// Draws the cross-framework chart from two run.mjs results (1 and 4 workers):
-//   node bench/competitors/chart.mjs <w1.json> <w4.json>
-// Writes docs/media/competitors.svg and competitors-dark.svg, and the bars between the
-// `competitors:start` / `competitors:end` markers in site/index.html.
+/**
+ * Draws the cross-framework chart from two run.mjs results (1 and 4 workers):
+ *   node bench/competitors/chart.mjs <w1.json> <w4.json>
+ * Writes docs/media/competitors.svg and competitors-dark.svg, and the bars between the
+ * `competitors:start` / `competitors:end` markers in site/index.html.
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -67,7 +69,7 @@ ${body}<text x="32" y="${height - 24}" font-size="13" fill="${t.muted}">Every fr
 writeFileSync(resolve(root, 'docs/media/competitors.svg'), svg('light'));
 writeFileSync(resolve(root, 'docs/media/competitors-dark.svg'), svg('dark'));
 
-// The landing page's bars, in its own markup.
+/** The landing page's bars, in its own markup. */
 const sitePath = resolve(root, 'site/index.html');
 const site = readFileSync(sitePath, 'utf8');
 const start = '<!-- competitors:start -->', end = '<!-- competitors:end -->';

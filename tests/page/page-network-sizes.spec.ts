@@ -33,21 +33,20 @@ it('should set bodySize and headersSize', async ({ page, server }) => {
   expect(sizes.requestHeadersSize).toBeGreaterThanOrEqual(250);
 });
 
-it('should set bodySize to 0 if there was no body', async ({ page, server, browserName, platform }) => {
+it('should set bodySize to 0 if there was no body', async ({ page, server, browserName: _browserName, platform: _platform }) => {
   await page.goto(server.EMPTY_PAGE);
-  const [request] = await Promise.all([
-    page.waitForEvent('request'),
-    page.evaluate(() => fetch('./get').then(r => r.text())),
-  ]);
+  const [request] = await Promise.all([page.waitForEvent('request'), page.evaluate(() => fetch('./get').then(r => r.text()))]);
   const sizes = await request.sizes();
   expect(sizes.requestBodySize).toBe(0);
   expect(sizes.requestHeadersSize).toBeGreaterThanOrEqual(190);
 });
 
 it('should set bodySize, headersSize, and transferSize', async ({ page, server }) => {
-  server.setRoute('/get', (req, res) => {
-    // In Firefox, |fetch| will be hanging until it receives |Content-Type| header
-    // from server.
+  server.setRoute('/get', (_req, res) => {
+    /**
+     * In Firefox, |fetch| will be hanging until it receives |Content-Type| header
+     * from server.
+     */
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end('abc134');
   });
@@ -69,7 +68,7 @@ it('should set bodySize to 0 when there was no response body', async ({ page, se
   expect(sizes.responseHeadersSize).toBeGreaterThanOrEqual(150);
 });
 
-it('should have the correct responseBodySize', async ({ page, server, asset, browserName }) => {
+it('should have the correct responseBodySize', async ({ page, server, asset, browserName: _browserName }) => {
   const response = await page.goto(server.PREFIX + '/simplezip.json');
   const sizes = await response.request().sizes();
   expect(sizes.responseBodySize).toBe(fs.statSync(asset('simplezip.json')).size);
@@ -81,34 +80,35 @@ it('should have the correct responseBodySize for chunked request', async ({ page
   const content = fs.readFileSync(asset('simplezip.json'));
   const AMOUNT_OF_CHUNKS = 10;
   const CHUNK_SIZE = Math.ceil(content.length / AMOUNT_OF_CHUNKS);
-  server.setRoute('/chunked-simplezip.json', async (req, resp) => {
+  server.setRoute('/chunked-simplezip.json', async (_req, resp) => {
     resp.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Transfer-Encoding': 'chunked' });
     for (let start = 0; start < content.length; start += CHUNK_SIZE) {
       const end = Math.min(start + CHUNK_SIZE, content.length);
       resp.write(content.slice(start, end));
-      // Node 26 sends writes from the same tick as one chunk.
+      /** Node 26 sends writes from the same tick as one chunk. */
       await new Promise(resolve => setImmediate(resolve));
     }
     resp.end();
   });
   const response = await page.goto(server.PREFIX + '/chunked-simplezip.json');
   const sizes = await response.request().sizes();
-  // The actual file size is 5100 bytes. The extra 75 bytes are coming from the chunked encoding headers and end bytes.
+  /** The actual file size is 5100 bytes. The extra 75 bytes are coming from the chunked encoding headers and end bytes. */
   if (browserName === 'webkit')
-    // WebKit on macOS reports 5173 with the legacy CFNetwork loader (builds <= 2346) and the
-    // correct 5175 with NWLoader. TODO: expect 5175 once the NWLoader-based build ships.
+  /**
+   * WebKit on macOS reports 5173 with the legacy CFNetwork loader (builds <= 2346) and the
+   * correct 5175 with NWLoader. TODO: expect 5175 once the NWLoader-based build ships.
+   */
+  {
     expect([5173, 5175]).toContain(sizes.responseBodySize);
-  else
+  } else {
     expect(sizes.responseBodySize).toBe(5175);
+  }
 });
 
-it('should have the correct responseBodySize with gzip compression', async ({ page, server, asset }, testInfo) => {
+it('should have the correct responseBodySize with gzip compression', async ({ page, server, asset }, _testInfo) => {
   server.enableGzip('/simplezip.json');
   await page.goto(server.EMPTY_PAGE);
-  const [response] = await Promise.all([
-    page.waitForEvent('response'),
-    page.evaluate(() => fetch('./simplezip.json').then(r => r.text()))
-  ]);
+  const [response] = await Promise.all([page.waitForEvent('response'), page.evaluate(() => fetch('./simplezip.json').then(r => r.text()))]);
   const sizes = await response.request().sizes();
 
   const chunks: Buffer[] = [];
@@ -122,14 +122,16 @@ it('should have the correct responseBodySize with gzip compression', async ({ pa
 
 it('should handle redirects', async ({ page, server }) => {
   server.setRedirect('/foo', '/bar');
-  server.setRoute('/bar', (req, resp) => resp.end('bar'));
+  server.setRoute('/bar', (_req, resp) => resp.end('bar'));
   await page.goto(server.EMPTY_PAGE);
   const [response] = await Promise.all([
     page.waitForEvent('response'),
-    page.evaluate(async () => fetch('/foo', {
-      method: 'POST',
-      body: '12345',
-    }).then(r => r.text())),
+    page.evaluate(async () =>
+      fetch('/foo', {
+        method: 'POST',
+        body: '12345',
+      }).then(r => r.text())
+    ),
   ]);
   expect((await response.request().sizes()).requestBodySize).toBe(5);
   const newRequest = response.request().redirectedTo();
@@ -137,21 +139,18 @@ it('should handle redirects', async ({ page, server }) => {
 });
 
 it('should throw for failed requests', async ({ page, server }) => {
-  server.setRoute('/one-style.css', (req, res) => {
+  server.setRoute('/one-style.css', (_req, res) => {
     res.setHeader('Content-Type', 'text/css');
     res.connection.destroy();
   });
   await page.goto(server.EMPTY_PAGE);
-  const [request] = await Promise.all([
-    page.waitForEvent('requestfailed'),
-    page.goto(server.PREFIX + '/one-style.html')
-  ]);
+  const [request] = await Promise.all([page.waitForEvent('requestfailed'), page.goto(server.PREFIX + '/one-style.html')]);
   await expect(request.sizes()).rejects.toThrow('Unable to fetch sizes for failed request');
 });
 
 for (const statusCode of [200, 401, 404, 500]) {
   it(`should work with ${statusCode} status code`, async ({ page, server }) => {
-    server.setRoute('/foo', (req, resp) => {
+    server.setRoute('/foo', (_req, resp) => {
       resp.writeHead(statusCode, {
         'Content-Type': 'text/plain; charset=utf-8',
         'Content-Length': '3',
@@ -161,10 +160,12 @@ for (const statusCode of [200, 401, 404, 500]) {
     await page.goto(server.EMPTY_PAGE);
     const [response] = await Promise.all([
       page.waitForEvent('response'),
-      page.evaluate(async () => fetch('/foo', {
-        method: 'POST',
-        body: '12345',
-      }).then(r => r.text())),
+      page.evaluate(async () =>
+        fetch('/foo', {
+          method: 'POST',
+          body: '12345',
+        }).then(r => r.text())
+      ),
     ]);
     expect(response.status()).toBe(statusCode);
     const sizes = await response.request().sizes();
@@ -176,11 +177,11 @@ for (const statusCode of [200, 401, 404, 500]) {
 it('should have correct responseBodySize for 404 with content', async ({ page, server, browserName }) => {
   it.fixme(browserName === 'chromium');
 
-  server.setRoute('/broken-image.png', (req, resp) => {
+  server.setRoute('/broken-image.png', (_req, resp) => {
     resp.writeHead(404);
     resp.end(`<p>this should have a non-negative size</p>`);
   });
-  server.setRoute('/page-with-404-image.html', (req, resp) => {
+  server.setRoute('/page-with-404-image.html', (_req, resp) => {
     resp.end(`
     <!DOCTYPE html>
     <html>
@@ -192,20 +193,16 @@ it('should have correct responseBodySize for 404 with content', async ({ page, s
     `);
   });
 
-  const [req] = await Promise.all([
-    page.waitForRequest(/broken-image\.png$/),
-    page.goto(server.PREFIX + '/page-with-404-image.html'),
-  ]);
+  const [req] = await Promise.all([page.waitForRequest(/broken-image\.png$/), page.goto(server.PREFIX + '/page-with-404-image.html')]);
 
   const { responseBodySize } = await req.sizes();
   expect(responseBodySize).toBeGreaterThanOrEqual(0);
 });
 
-
 it('should return sizes without hanging', async ({ page, server, browserName }) => {
   it.fixme(browserName === 'chromium');
 
-  server.setRoute('/has-abandoned-fetch', (req, resp) => {
+  server.setRoute('/has-abandoned-fetch', (_req, resp) => {
     resp.end(`
     <!DOCTYPE html>
     <html>
@@ -219,10 +216,7 @@ it('should return sizes without hanging', async ({ page, server, browserName }) 
     `);
   });
 
-  const [req] = await Promise.all([
-    page.waitForRequest(/404$/),
-    page.goto(server.PREFIX + '/has-abandoned-fetch')
-  ]);
+  const [req] = await Promise.all([page.waitForRequest(/404$/), page.goto(server.PREFIX + '/has-abandoned-fetch')]);
 
   await req.sizes();
 });

@@ -55,7 +55,7 @@ const route = defineTool({
     const removeHeaders = params.removeHeaders ? params.removeHeaders.split(',').map(h => h.trim()) : undefined;
 
     const handler = async (route: playwright.Route) => {
-      // If we have a body or status, fulfill with mock response
+      /** If we have a body or status, fulfill with mock response */
       if (params.body !== undefined || params.status !== undefined) {
         await route.fulfill({
           status: params.status ?? 200,
@@ -66,16 +66,18 @@ const route = defineTool({
         return;
       }
 
-      // Otherwise, modify headers and fall back to the remaining routes
+      /** Otherwise, modify headers and fall back to the remaining routes */
       const headers = { ...route.request().headers() };
       if (addHeaders) {
-        // Header names are case-insensitive, and request headers use lowercase names.
-        for (const [key, value] of Object.entries(addHeaders))
+        /** Header names are case-insensitive, and request headers use lowercase names. */
+        for (const [key, value] of Object.entries(addHeaders)) {
           headers[key.toLowerCase()] = value as string;
+        }
       }
       if (removeHeaders) {
-        for (const header of removeHeaders)
+        for (const header of removeHeaders) {
           delete headers[header.toLowerCase()];
+        }
       }
       await route.fallback({ headers });
     };
@@ -107,7 +109,7 @@ const routeList = defineTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const routes = context.routes();
     if (routes.length === 0) {
       response.addTextResult('No active routes');
@@ -118,16 +120,21 @@ const routeList = defineTool({
     for (let i = 0; i < routes.length; i++) {
       const route = routes[i];
       const details: string[] = [];
-      if (route.status !== undefined)
+      if (route.status !== undefined) {
         details.push(`status=${route.status}`);
-      if (route.body !== undefined)
+      }
+      if (route.body !== undefined) {
         details.push(`body=${route.body.length > 50 ? route.body.substring(0, 50) + '...' : route.body}`);
-      if (route.contentType)
+      }
+      if (route.contentType) {
         details.push(`contentType=${route.contentType}`);
-      if (route.addHeaders)
+      }
+      if (route.addHeaders) {
         details.push(`addHeaders=${JSON.stringify(route.addHeaders)}`);
-      if (route.removeHeaders)
+      }
+      if (route.removeHeaders) {
         details.push(`removeHeaders=${route.removeHeaders.join(',')}`);
+      }
 
       const detailsStr = details.length ? ` (${details.join(', ')})` : '';
       lines.push(`${i + 1}. ${route.pattern}${detailsStr}`);
@@ -151,15 +158,12 @@ const unroute = defineTool({
 
   handle: async (context, params, response) => {
     const removed = await context.removeRoute(params.pattern);
-    if (params.pattern)
+    if (params.pattern) {
       response.addTextResult(`Removed ${removed} route(s) for pattern: ${params.pattern}`);
-    else
+    } else {
       response.addTextResult(`Removed all ${removed} route(s)`);
+    }
   },
 });
 
-export default [
-  route,
-  routeList,
-  unroute,
-];
+export default [route, routeList, unroute];

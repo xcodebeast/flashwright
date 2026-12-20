@@ -17,11 +17,11 @@
 import { kTargetClosedErrorMessage } from '../config/errors';
 import { browserTest as test, expect } from '../config/browserTest';
 
-test('should return browserType', function({ browser, browserType }) {
+test('should return browserType', function ({ browser, browserType }) {
   expect(browser.browserType()).toBe(browserType);
 });
 
-test('should create new page @smoke', async function({ browser }) {
+test('should create new page @smoke', async function ({ browser }) {
   const page1 = await browser.newPage();
   expect(browser.contexts().length).toBe(1);
 
@@ -35,27 +35,31 @@ test('should create new page @smoke', async function({ browser }) {
   expect(browser.contexts().length).toBe(0);
 });
 
-test('should throw upon second create new page', async function({ browser }) {
+test('should throw upon second create new page', async function ({ browser }) {
   const page = await browser.newPage();
   let error: Error;
-  await page.context().newPage().catch(e => error = e);
+  await page
+    .context()
+    .newPage()
+    .catch(e => (error = e));
   await page.close();
   expect(error!.message).toContain('Please use browser.newContext()');
 });
 
-test('version should work', async function({ browser, browserName }) {
+test('version should work', async function ({ browser, browserName }) {
   const version = browser.version();
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(version.match(/^\d+\.\d+\.\d+\.\d+$/)).toBeTruthy();
-  else
+  } else {
     expect(version.match(/^\d+\.\d+/)).toBeTruthy();
+  }
 });
 
 test('should dispatch page.on(close) upon browser.close and reject evaluate', async ({ browserType }) => {
   const browser = await browserType.launch();
   const page = await browser.newPage();
   let closed = false;
-  page.on('close', () => closed = true);
+  page.on('close', () => (closed = true));
   const promise = page.evaluate(() => new Promise<void>(() => {})).catch(e => e);
   await browser.close();
   expect(closed).toBe(true);
@@ -72,11 +76,13 @@ test('should fire context event on newContext', async ({ browser }) => {
 });
 
 test('newContext should not leave a context upon failure', async ({ browser, toImpl }) => {
-  // Flashwright: the worker's browser keeps the recycled context of the tests that ran before.
+  /** Flashwright: the worker's browser keeps the recycled context of the tests that ran before. */
   const contexts = toImpl(browser).contexts().length;
-  const error = await browser.newContext({
-    __testHookBeforeSetStorageState: () => Promise.reject(new Error('Oh my')),
-  } as any).catch(e => e);
+  const error = await browser
+    .newContext({
+      __testHookBeforeSetStorageState: () => Promise.reject(new Error('Oh my')),
+    } as any)
+    .catch(e => e);
   expect(error.message).toContain('Oh my');
   await expect.poll(() => toImpl(browser).contexts().length).toBe(contexts);
 });

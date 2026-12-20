@@ -31,7 +31,7 @@ import type { BrowserContextOptions, LaunchOptions, Logger } from './types';
 import type * as api from '../../types/types';
 import type * as channels from './channels';
 
-// Flashwright: marks a newContext()/close() call made by the test runner for a recycled context.
+/** Flashwright: marks a newContext()/close() call made by the test runner for a recycled context. */
 const kRecycleContext = Symbol.for('flashwright.recycleContext');
 
 export class Browser extends ChannelOwner<channels.BrowserChannel> implements api.Browser {
@@ -45,10 +45,12 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
   readonly _browserName: 'chromium' | 'webkit' | 'firefox';
   private _path: string | undefined;
   _closeReason: string | undefined;
-  // Flashwright: the protocol parameters of the last recycled context created in this browser.
+  /** Flashwright: the protocol parameters of the last recycled context created in this browser. */
   _lastRecycleParams: channels.BrowserNewContextForRecycleParams | undefined;
-  // Flashwright: the test runner's workers that share a browser each see the contexts they created:
-  // returns who calls, and contexts() lists what that caller created (and contexts nobody owns).
+  /**
+   * Flashwright: the test runner's workers that share a browser each see the contexts they created:
+   * returns who calls, and contexts() lists what that caller created (and contexts nobody owns).
+   */
   _contextOwner: (() => unknown) | undefined;
 
   static from(browser: channels.BrowserChannel): Browser {
@@ -69,10 +71,12 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
   }
 
   async newContext(options: BrowserContextOptions = {}): Promise<BrowserContext> {
-    // Flashwright: the test runner asks for a recycled context through the public method, so the
-    // call is logged, traced and reported exactly like creating a new context.
-    // The value is the slot of the worker it is for, when the workers of a process share their
-    // browser (see the server's Browser.newContextForReuse).
+    /**
+     * Flashwright: the test runner asks for a recycled context through the public method, so the
+     * call is logged, traced and reported exactly like creating a new context.
+     * The value is the slot of the worker it is for, when the workers of a process share their
+     * browser (see the server's Browser.newContextForReuse).
+     */
     const recycle = (options as any)[kRecycleContext];
     if (recycle) {
       const rest = { ...options };
@@ -82,13 +86,15 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return await this._innerNewContext(options, false);
   }
 
-  // Flashwright: `tabReuse` is the test runner's tab reuse (see the server's BrowserContext.preventReuse).
+  /** Flashwright: `tabReuse` is the test runner's tab reuse (see the server's BrowserContext.preventReuse). */
   async _newContextForReuse(options: BrowserContextOptions = {}, tabReuse?: boolean): Promise<BrowserContext> {
     return await this._innerNewContext(options, true, undefined, tabReuse);
   }
 
-  // Flashwright: the test runner's preloadPages option (see the server's pagePreload.ts).
-  // Flashwright: see BrowserContext._failureScreenshots.
+  /**
+   * Flashwright: the test runner's preloadPages option (see the server's pagePreload.ts).
+   * Flashwright: see BrowserContext._failureScreenshots.
+   */
   async _settleRecycledScreenshots(slot: string | undefined, failed: boolean) {
     await this._channel.settleRecycledScreenshots({ slot, failed }, kNoTimeout);
   }
@@ -99,54 +105,75 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
 
   async _disconnectFromReusedContext(reason: string) {
     const context = [...this._contexts].find(context => context._forReuse);
-    if (!context)
+    if (!context) {
       return;
+    }
     await this._instrumentation.runBeforeCloseBrowserContext(context);
-    for (const page of context.pages())
+    for (const page of context.pages()) {
       page._onClose();
+    }
     context._onClose();
     await this._channel.disconnectFromReusedContext({ reason }, kNoTimeout);
   }
 
-  async _innerNewContext(userOptions: BrowserContextOptions = {}, forReuse: boolean, recycleSlot?: string, tabReuse?: boolean): Promise<BrowserContext> {
+  async _innerNewContext(
+    userOptions: BrowserContextOptions = {},
+    forReuse: boolean,
+    recycleSlot?: string,
+    tabReuse?: boolean
+  ): Promise<BrowserContext> {
     const options = this._browserType._playwright.selectors._withSelectorOptions(userOptions);
     await this._instrumentation.runBeforeCreateBrowserContext(options);
     const contextOptions = await prepareBrowserContextParams(options);
     const recycle = recycleSlot !== undefined;
-    if (recycle)
+    if (recycle) {
       this._lastRecycleParams = contextOptions;
-    const response = recycle ? await this._channel.newContextForRecycle({ ...contextOptions, slot: recycleSlot || undefined }, kNoTimeout) : forReuse ? await this._channel.newContextForReuse(tabReuse ? { ...contextOptions, tabReuse } : contextOptions, kNoTimeout) : await this._channel.newContext(contextOptions, kNoTimeout);
+    }
+    const response = recycle
+      ? await this._channel.newContextForRecycle({ ...contextOptions, slot: recycleSlot || undefined }, kNoTimeout)
+      : forReuse
+        ? await this._channel.newContextForReuse(tabReuse ? { ...contextOptions, tabReuse } : contextOptions, kNoTimeout)
+        : await this._channel.newContext(contextOptions, kNoTimeout);
     const context = BrowserContext.from(response.context);
-    if (forReuse)
+    if (forReuse) {
       context._forReuse = true;
-    if (recycle)
+    }
+    if (recycle) {
       context._recycleSlot = recycleSlot || undefined;
+    }
     context._owner = this._contextOwner?.();
-    if (options.logger)
+    if (options.logger) {
       context._logger = options.logger;
+    }
     await context._initializeHarFromOptions(options.recordHar);
     await this._instrumentation.runAfterCreateBrowserContext(context);
     return context;
   }
 
   _connectToBrowserType(browserType: BrowserType, browserOptions: LaunchOptions, logger: Logger | undefined) {
-    // Note: when using connect(), `browserType` is different from `this._parent`.
-    // This is why browser type is not wired up in the constructor,
-    // and instead this separate method is called later on.
+    /**
+     * Note: when using connect(), `browserType` is different from `this._parent`.
+     * This is why browser type is not wired up in the constructor,
+     * and instead this separate method is called later on.
+     */
     this._browserType = browserType;
     this._options = browserOptions;
     this._logger = logger;
-    for (const context of this._contexts)
+    for (const context of this._contexts) {
       this._setupBrowserContext(context);
+    }
   }
 
   private _didCreateContext(context: BrowserContext) {
     context._browser = this;
     this._contexts.add(context);
-    // Note: when connecting to a browser, initial contexts arrive before `browserType` is set,
-    // and will be configured later in `_connectToBrowserType`.
-    if (this._browserType)
+    /**
+     * Note: when connecting to a browser, initial contexts arrive before `browserType` is set,
+     * and will be configured later in `_connectToBrowserType`.
+     */
+    if (this._browserType) {
       this._setupBrowserContext(context);
+    }
     this.emit(Events.Browser.Context, context);
   }
 
@@ -162,8 +189,9 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
 
   contexts(): BrowserContext[] {
     const contexts = [...this._contexts];
-    if (!this._contextOwner)
+    if (!this._contextOwner) {
       return contexts;
+    }
     const owner = this._contextOwner();
     return contexts.filter(context => context._owner === undefined || context._owner === owner);
   }
@@ -172,7 +200,10 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return this._initializer.version;
   }
 
-  async bind(title: string, options: { workspaceDir?: string, metadata?: Record<string, any>, host?: string, port?: number } = {}): Promise<{ endpoint: string }> {
+  async bind(
+    title: string,
+    options: { workspaceDir?: string; metadata?: Record<string, any>; host?: string; port?: number } = {}
+  ): Promise<{ endpoint: string }> {
     const { endpoint } = await this._channel.startServer({ title, ...options }, kNoTimeout);
     return { endpoint };
   }
@@ -182,13 +213,16 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
   }
 
   async newPage(options: BrowserContextOptions = {}): Promise<Page> {
-    return await this._wrapApiCall(async () => {
-      const context = await this.newContext(options);
-      const page = await context.newPage();
-      page._ownedContext = context;
-      context._ownerPage = page;
-      return page;
-    }, { title: 'Create page' });
+    return await this._wrapApiCall(
+      async () => {
+        const context = await this.newContext(options);
+        const page = await context.newPage();
+        page._ownedContext = context;
+        context._ownerPage = page;
+        return page;
+      },
+      { title: 'Create page' }
+    );
   }
 
   isConnected(): boolean {
@@ -199,7 +233,7 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return CDPSession.from((await this._channel.newBrowserCDPSession({}, kNoTimeout)).session);
   }
 
-  async startTracing(page?: Page, options: { path?: string; screenshots?: boolean; categories?: string[]; } = {}) {
+  async startTracing(page?: Page, options: { path?: string; screenshots?: boolean; categories?: string[] } = {}) {
     this._path = options.path;
     await this._channel.startTracing({ ...options, page: page ? page._channel : undefined }, kNoTimeout);
   }
@@ -220,12 +254,15 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     await this.close();
   }
 
-  // Flashwright: the test runner ends the browser it launched for a worker this way once no context
-  // is left open. Contexts write their traces, videos and HARs when they close, so nothing in the
-  // browser needs its graceful shutdown, which would only delay the worker's exit.
+  /**
+   * Flashwright: the test runner ends the browser it launched for a worker this way once no context
+   * is left open. Contexts write their traces, videos and HARs when they close, so nothing in the
+   * browser needs its graceful shutdown, which would only delay the worker's exit.
+   */
   async _killForExit(reason: string): Promise<void> {
-    if (this._shouldCloseConnectionOnClose)
+    if (this._shouldCloseConnectionOnClose) {
       return await this.close({ reason });
+    }
     this._closeReason = reason;
     await this._wrapApiCall(() => this._channel.killForExit({}, kNoTimeout), { internal: true });
   }
@@ -233,14 +270,16 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
   async close(options: { reason?: string } = {}): Promise<void> {
     this._closeReason = options.reason;
     try {
-      if (this._shouldCloseConnectionOnClose)
+      if (this._shouldCloseConnectionOnClose) {
         this._connection.close();
-      else
+      } else {
         await this._channel.close(options, kNoTimeout);
+      }
       await this._closedPromise;
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }

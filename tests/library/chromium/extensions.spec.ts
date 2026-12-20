@@ -26,69 +26,84 @@ const it = base.extend<{
     await use(async (extensionPath, options = {}) => {
       const extensionOptions = {
         ...options,
-        args: [
-          `--disable-extensions-except=${extensionPath}`,
-          `--load-extension=${extensionPath}`,
-        ],
+        args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
       };
       return await browserType.launchPersistentContext('', extensionOptions);
     });
     await Promise.all(browsers.map(browser => browser.close()));
-  }
+  },
 });
 
 it.skip(({ isHeadlessShell }) => isHeadlessShell, 'Headless Shell has no support for extensions');
 
 it.describe('MV3', () => {
-  it.skip(({ channel }) => channel?.startsWith('chrome'), '--load-extension is not supported in Chrome anymore. https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY/m/S0ET5wPjCAAJ');
+  it.skip(
+    ({ channel }) => channel?.startsWith('chrome'),
+    '--load-extension is not supported in Chrome anymore. https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY/m/S0ET5wPjCAAJ'
+  );
 
-  it('should support service worker stop and restart lifecycle', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39475' }
-  }, async ({ launchPersistentContext, asset }) => {
-    const extensionPath = asset('extension-mv3-sw-lifecycle');
-    const context = await launchPersistentContext(extensionPath);
+  it(
+    'should support service worker stop and restart lifecycle',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39475' },
+    },
+    async ({ launchPersistentContext, asset }) => {
+      const extensionPath = asset('extension-mv3-sw-lifecycle');
+      const context = await launchPersistentContext(extensionPath);
 
-    const serviceWorkers = context.serviceWorkers();
-    const sw1 = serviceWorkers.length ? serviceWorkers[0] : await context.waitForEvent('serviceworker');
-    const startTime1 = await sw1.evaluate(() => (globalThis as any).startTime);
+      const serviceWorkers = context.serviceWorkers();
+      const sw1 = serviceWorkers.length ? serviceWorkers[0] : await context.waitForEvent('serviceworker');
+      const startTime1 = await sw1.evaluate(() => (globalThis as any).startTime);
 
-    // stopWorker keeps the same CDP target alive, matching Chrome's natural idle suspension behavior.
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
+      /** stopWorker keeps the same CDP target alive, matching Chrome's natural idle suspension behavior. */
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
 
-    const waitForCdpEvent = <T>(event: string, predicate: (params: any) => T | undefined): Promise<T> => {
-      return new Promise<T>(resolve => {
-        const handler = (params: any) => {
-          const result = predicate(params);
-          if (result !== undefined) {
-            cdp.off(event as any, handler);
-            resolve(result);
-          }
-        };
-        cdp.on(event as any, handler);
-      });
-    };
+      const waitForCdpEvent = <T>(event: string, predicate: (params: any) => T | undefined): Promise<T> => {
+        return new Promise<T>(resolve => {
+          const handler = (params: any) => {
+            const result = predicate(params);
+            if (result !== undefined) {
+              cdp.off(event as any, handler);
+              resolve(result);
+            }
+          };
+          cdp.on(event as any, handler);
+        });
+      };
 
-    const versionPromise = waitForCdpEvent('ServiceWorker.workerVersionUpdated', ({ versions }: any) => versions[0]?.versionId as string | undefined);
-    const scopePromise = waitForCdpEvent('ServiceWorker.workerRegistrationUpdated', ({ registrations }: any) => registrations[0]?.scopeURL as string | undefined);
-    await cdp.send('ServiceWorker.enable');
-    const versionId = await versionPromise;
-    const scopeURL = await scopePromise;
+      const versionPromise = waitForCdpEvent(
+        'ServiceWorker.workerVersionUpdated',
+        ({ versions }: any) => versions[0]?.versionId as string | undefined
+      );
+      const scopePromise = waitForCdpEvent(
+        'ServiceWorker.workerRegistrationUpdated',
+        ({ registrations }: any) => registrations[0]?.scopeURL as string | undefined
+      );
+      await cdp.send('ServiceWorker.enable');
+      const versionId = await versionPromise;
+      const scopeURL = await scopePromise;
 
-    const stoppedPromise = waitForCdpEvent('ServiceWorker.workerVersionUpdated', ({ versions }: any) => versions[0]?.runningStatus === 'stopped' ? true : undefined);
-    await cdp.send('ServiceWorker.stopWorker', { versionId });
-    await stoppedPromise;
+      const stoppedPromise = waitForCdpEvent('ServiceWorker.workerVersionUpdated', ({ versions }: any) =>
+        versions[0]?.runningStatus === 'stopped' ? true : undefined
+      );
+      await cdp.send('ServiceWorker.stopWorker', { versionId });
+      await stoppedPromise;
 
-    const runningPromise = waitForCdpEvent('ServiceWorker.workerVersionUpdated', ({ versions }: any) => versions[0]?.runningStatus === 'running' ? true : undefined);
-    await cdp.send('ServiceWorker.startWorker', { scopeURL });
-    await runningPromise;
+      const runningPromise = waitForCdpEvent('ServiceWorker.workerVersionUpdated', ({ versions }: any) =>
+        versions[0]?.runningStatus === 'running' ? true : undefined
+      );
+      await cdp.send('ServiceWorker.startWorker', { scopeURL });
+      await runningPromise;
 
-    const startTime2 = await sw1.evaluate(() => (globalThis as any).startTime);
-    expect(startTime2).toBeGreaterThan(startTime1);
-    expect(context.serviceWorkers()).toStrictEqual([sw1]); // same object, no new event
+      const startTime2 = await sw1.evaluate(() => (globalThis as any).startTime);
+      expect(startTime2).toBeGreaterThan(startTime1);
+      /** same object, no new event */
+      expect(context.serviceWorkers()).toStrictEqual([sw1]);
 
-    await context.close();
-  });
+      await context.close();
+    }
+  );
 
   it('should give access to the service worker', async ({ launchPersistentContext, asset }) => {
     const extensionPath = asset('extension-mv3-simple');
@@ -107,7 +122,7 @@ it.describe('MV3', () => {
     const context = await launchPersistentContext(extensionPath, {
       recordVideo: {
         dir: testInfo.outputPath(''),
-      }
+      },
     });
     const serviceWorkers = context.serviceWorkers();
     const serviceWorker = serviceWorkers.length ? serviceWorkers[0] : await context.waitForEvent('serviceworker');
@@ -120,7 +135,7 @@ it.describe('MV3', () => {
   it('should support request/response events in the service worker', async ({ launchPersistentContext, asset, server, browserMajorVersion }) => {
     it.skip(browserMajorVersion < 143, 'needs workerScriptLoaded event');
 
-    server.setRoute('/empty.html', (req, res) => {
+    server.setRoute('/empty.html', (_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html', 'x-response-foobar': 'BarFoo' });
       res.end(`<span>hello world!</span>`);
     });
@@ -132,11 +147,15 @@ it.describe('MV3', () => {
     const [request, response] = await Promise.all([
       context.waitForEvent('request'),
       context.waitForEvent('response'),
-      serviceWorker.evaluate(url => fetch(url, {
-        method: 'POST',
-        body: 'foobar',
-        headers: { 'X-FOOBAR': 'KEKBAR' }
-      }), server.EMPTY_PAGE),
+      serviceWorker.evaluate(
+        url =>
+          fetch(url, {
+            method: 'POST',
+            body: 'foobar',
+            headers: { 'X-FOOBAR': 'KEKBAR' },
+          }),
+        server.EMPTY_PAGE
+      ),
     ]);
     expect(request.url()).toBe(server.EMPTY_PAGE);
     expect(request.method()).toBe('POST');
@@ -152,18 +171,22 @@ it.describe('MV3', () => {
     await context.close();
   });
 
-  it('should report console messages from content script', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32762' }
-  }, async ({ launchPersistentContext, asset, server }) => {
-    const extensionPath = asset('extension-mv3-with-logging');
-    const context = await launchPersistentContext(extensionPath);
-    const page = await context.newPage();
-    const consolePromise = page.waitForEvent('console', e => e.text().includes('Test console log from a third-party execution context'));
-    await page.goto(server.EMPTY_PAGE);
-    const message = await consolePromise;
-    expect(message.text()).toContain('Test console log from a third-party execution context');
-    await context.close();
-  });
+  it(
+    'should report console messages from content script',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32762' },
+    },
+    async ({ launchPersistentContext, asset, server }) => {
+      const extensionPath = asset('extension-mv3-with-logging');
+      const context = await launchPersistentContext(extensionPath);
+      const page = await context.newPage();
+      const consolePromise = page.waitForEvent('console', e => e.text().includes('Test console log from a third-party execution context'));
+      await page.goto(server.EMPTY_PAGE);
+      const message = await consolePromise;
+      expect(message.text()).toContain('Test console log from a third-party execution context');
+      await context.close();
+    }
+  );
 
   it('should use custom userAgent in service worker fetch requests', async ({ launchPersistentContext, asset, server }) => {
     server.setRoute('/ua-echo', (req, res) => {

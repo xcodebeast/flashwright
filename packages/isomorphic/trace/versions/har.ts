@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// see http://www.softwareishard.com/blog/har-12-spec/
+/** see http://www.softwareishard.com/blog/har-12-spec/ */
 export type HARFile = {
   log: Log;
 };
@@ -109,7 +109,7 @@ export type Response = {
   bodySize: number;
   comment?: string;
   _transferSize?: number;
-  _failureText?: string
+  _failureText?: string;
 };
 
 export type Cookie = {

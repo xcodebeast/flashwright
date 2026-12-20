@@ -17,10 +17,10 @@
 import type { Language } from '../locatorGenerators';
 import type * as trace from './trace';
 
-// *Entry structures are used to pass the trace between the sw and the page.
+/** *Entry structures are used to pass the trace between the sw and the page. */
 
 export type ContextEntry = {
-  origin: 'testRunner'|'library';
+  origin: 'testRunner' | 'library';
   startTime: number;
   endTime: number;
   browserName: string;
@@ -38,7 +38,7 @@ export type ContextEntry = {
   actions: ActionEntry[];
   screenshots: trace.ScreenshotTraceEvent[];
   ariaSnapshots: trace.AriaSnapshotTraceEvent[];
-  domSnapshots: { callId: string, phase: trace.ActionPhase }[];
+  domSnapshots: { callId: string; phase: trace.ActionPhase }[];
   videos: trace.VideoTraceEvent[];
   events: (trace.EventTraceEvent | trace.ConsoleMessageTraceEvent)[];
   stdio: trace.StdioTraceEvent[];
@@ -49,16 +49,16 @@ export type ContextEntry = {
 };
 
 export type PageEntry = {
-  pageId: string,
+  pageId: string;
   screencastFrames: {
-    file: string,
-    timestamp: number,
-    frameSwapWallTime?: number,
-    width: number,
-    height: number,
+    file: string;
+    timestamp: number;
+    frameSwapWallTime?: number;
+    width: number;
+    height: number;
   }[];
 };
 
 export type ActionEntry = trace.ActionTraceEvent & {
-  log: { time: number, message: string }[];
+  log: { time: number; message: string }[];
 };

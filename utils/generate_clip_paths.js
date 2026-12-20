@@ -73,7 +73,7 @@ const iconNames = [
     const iconStr = fs.readFileSync(path.join(iconsDir, `${iconName}.svg`), { encoding: 'utf-8' });
     const options = { attrkey: 'attrs', explicitChildren: true, childkey: 'children', preserveChildrenOrder: true };
 
-    // just discard xmlns attr, and root #name will be replaced, so don't destructure it
+    /** just discard xmlns attr, and root #name will be replaced, so don't destructure it */
     const { svg: { attrs: { xmlns, ...attrs }, children } } = await xml2js.parseStringPromise(iconStr, options);
 
     function extract({ attrs, children, '#name': tagName }) {
@@ -81,7 +81,7 @@ const iconNames = [
         children = children.map(extract);
       return { tagName, attrs, children };
     }
-    // each icon will generate a <clipPath> element with an id
+    /** each icon will generate a <clipPath> element with an id */
     return extract({ attrs: { ...attrs, id: `icon-${iconName}` }, children, '#name': 'clipPath' });
   }))
   const svgJson = {

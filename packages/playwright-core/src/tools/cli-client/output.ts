@@ -61,7 +61,7 @@ export interface Output {
 
   list(data: ListData): void;
   closeAll(sessions: string[]): void;
-  deleteData(session: string, result: { existed: boolean, deletedUserDataDir: boolean }): void;
+  deleteData(session: string, result: { existed: boolean; deletedUserDataDir: boolean }): void;
   killAll(pids: number[]): void;
   open(session: string, pid: number | undefined, toolResult: string): void;
   attach(session: string, pid: number | undefined, endpoint: string | undefined, toolResult: string): void;
@@ -115,7 +115,9 @@ export class TextOutput implements Output {
   }
 
   errorDetachNotAttached(session: string): never {
-    console.error(`Error: session '${session}' was not attached; use \`playwright-cli${session !== 'default' ? ` -s=${session}` : ''} close\` to stop it.`);
+    console.error(
+      `Error: session '${session}' was not attached; use \`playwright-cli${session !== 'default' ? ` -s=${session}` : ''} close\` to stop it.`
+    );
     // eslint-disable-next-line no-restricted-syntax
     return processExit(1);
   }
@@ -129,7 +131,9 @@ export class TextOutput implements Output {
   }
 
   errorAttachNoTarget(): never {
-    console.error(`Error: no target specified for attach command; use one of [name], --cdp, --endpoint, or --extension to specify the target to attach to.`);
+    console.error(
+      `Error: no target specified for attach command; use one of [name], --cdp, --endpoint, or --extension to specify the target to attach to.`
+    );
     // eslint-disable-next-line no-restricted-syntax
     return processExit(1);
   }
@@ -153,24 +157,29 @@ export class TextOutput implements Output {
 
     let count = 0;
     for (const [workspaceKey, list] of byWorkspace) {
-      if (count === 0)
+      if (count === 0) {
         console.log('### Browsers');
-      if (all)
+      }
+      if (all) {
         console.log(`${path.relative(process.cwd(), workspaceKey) || '/'}:`);
-      for (const browser of list)
+      }
+      for (const browser of list) {
         console.log(renderBrowser(browser));
+      }
       count += list.length;
     }
 
     if (!all) {
-      if (!count)
+      if (!count) {
         console.log('  (no browsers)');
+      }
       return;
     }
 
     if (servers?.length) {
-      if (count)
+      if (count) {
         console.log('');
+      }
       console.log('### Browser servers available for attach');
       const serversByWorkspace = new Map<string, BrowserDescriptor[]>();
       for (const server of servers) {
@@ -182,51 +191,59 @@ export class TextOutput implements Output {
         list.push(server);
       }
       for (const [workspaceKey, list] of serversByWorkspace) {
-        if (workspaceKey)
+        if (workspaceKey) {
           console.log(`${path.relative(process.cwd(), workspaceKey) || '/'}:`);
-        for (const server of list)
+        }
+        for (const server of list) {
           console.log(renderServer(server));
+        }
       }
       count += servers.length;
     }
 
-    if (!count)
+    if (!count) {
       console.log('  (no browsers)');
+    }
 
     if (channelSessions?.length) {
       console.log('');
       console.log('### Browsers available to attach via CDP');
-      for (const session of channelSessions)
+      for (const session of channelSessions) {
         console.log(renderChannelSession(session));
+      }
     }
   }
 
   closeAll(_sessions: string[]): void {
-    // Text mode is intentionally silent, matching historical behavior.
+    /** Text mode is intentionally silent, matching historical behavior. */
   }
 
-  deleteData(session: string, result: { existed: boolean, deletedUserDataDir: boolean }): void {
+  deleteData(session: string, result: { existed: boolean; deletedUserDataDir: boolean }): void {
     if (!result.existed) {
       console.log(`No user data found for browser '${session}'.`);
       return;
     }
-    if (result.deletedUserDataDir)
+    if (result.deletedUserDataDir) {
       console.log(`Deleted user data for browser '${session}'.`);
+    }
   }
 
   killAll(pids: number[]): void {
-    for (const pid of pids)
+    for (const pid of pids) {
       console.log(`Killed daemon process ${pid}`);
-    if (pids.length === 0)
+    }
+    if (pids.length === 0) {
       console.log('No daemon processes found.');
-    else
+    } else {
       console.log(`Killed ${pids.length} daemon process${pids.length === 1 ? '' : 'es'}.`);
+    }
   }
 
   open(session: string, pid: number | undefined, toolResult: string): void {
     console.log(`### Browser \`${session}\` opened with pid ${pid}.`);
-    if (toolResult)
+    if (toolResult) {
       console.log(toolResult);
+    }
   }
 
   attach(session: string, pid: number | undefined, endpoint: string | undefined, toolResult: string): void {
@@ -237,8 +254,9 @@ export class TextOutput implements Output {
     } else {
       console.log(`### Browser \`${session}\` opened with pid ${pid}.`);
     }
-    if (toolResult)
+    if (toolResult) {
       console.log(toolResult);
+    }
   }
 
   close(session: string, wasOpen: boolean): void {
@@ -258,12 +276,13 @@ export class TextOutput implements Output {
   }
 
   installed(): void {
-    // The spawned install subprocess handles its own output.
+    /** The spawned install subprocess handles its own output. */
   }
 
   show(_session: string, pid: number | undefined): void {
-    if (process.env.PWTEST_PRINT_DASHBOARD_PID_FOR_TEST)
+    if (process.env.PWTEST_PRINT_DASHBOARD_PID_FOR_TEST) {
       console.log(`### Dashboard opened with pid ${pid}.`);
+    }
   }
 
   toolResult(text: string): void {
@@ -323,7 +342,10 @@ export class JsonOutput implements Output {
   }
 
   errorAttachNoTarget(): never {
-    this._emit({ isError: true, error: `no target specified for attach command; use one of [name], --cdp, --endpoint, or --extension to specify the target to attach to.` });
+    this._emit({
+      isError: true,
+      error: `no target specified for attach command; use one of [name], --cdp, --endpoint, or --extension to specify the target to attach to.`,
+    });
     // eslint-disable-next-line no-restricted-syntax
     return processExit(1);
   }
@@ -347,7 +369,7 @@ export class JsonOutput implements Output {
     this._emit({ closed: sessions });
   }
 
-  deleteData(session: string, result: { existed: boolean, deletedUserDataDir: boolean }): void {
+  deleteData(session: string, result: { existed: boolean; deletedUserDataDir: boolean }): void {
     this._emit({ session, deleted: result.existed });
   }
 
@@ -385,7 +407,7 @@ export class JsonOutput implements Output {
   }
 
   toolResult(text: string): void {
-    // Daemon already returns pretty-printed JSON, write through verbatim.
+    /** Daemon already returns pretty-printed JSON, write through verbatim. */
     console.log(text);
   }
 
@@ -409,17 +431,21 @@ function parseJsonText(text: string): unknown {
 function renderBrowser(browser: ListedBrowser): string {
   const lines = [`- ${browser.name}:`];
   lines.push(`  - status: ${browser.status}`);
-  if (browser.status === 'open' && !browser.compatible)
+  if (browser.status === 'open' && !browser.compatible) {
     lines.push(`  - version: v${browser.version} [incompatible please re-open]`);
-  if (browser.browserType)
+  }
+  if (browser.browserType) {
     lines.push(`  - browser-type: ${browser.browserType}${browser.attached ? ' (attached)' : ''}`);
+  }
   if (!browser.attached) {
-    if (browser.userDataDir === null)
+    if (browser.userDataDir === null) {
       lines.push(`  - user-data-dir: <in-memory>`);
-    else
+    } else {
       lines.push(`  - user-data-dir: ${browser.userDataDir}`);
-    if (browser.headed !== undefined)
+    }
+    if (browser.headed !== undefined) {
       lines.push(`  - headed: ${browser.headed}`);
+    }
   }
   return lines.join('\n');
 }
@@ -428,10 +454,11 @@ function renderServer(server: BrowserDescriptor): string {
   const lines = [`- browser "${server.title}":`];
   lines.push(`  - browser: ${server.browser.browserName}`);
   lines.push(`  - version: v${server.playwrightVersion}`);
-  if (server.browser.userDataDir)
+  if (server.browser.userDataDir) {
     lines.push(`  - data-dir: ${server.browser.userDataDir}`);
-  else
+  } else {
     lines.push(`  - data-dir: <in-memory>`);
+  }
   lines.push(`  - run \`playwright-cli attach "${server.title}"\` to attach`);
   return lines.join('\n');
 }
@@ -439,10 +466,11 @@ function renderServer(server: BrowserDescriptor): string {
 function renderChannelSession(session: ChannelSession): string {
   const lines = [`- ${session.channel}:`];
   lines.push(`  - data-dir: ${session.userDataDir}`);
-  if (session.extensionInstalled)
+  if (session.extensionInstalled) {
     lines.push(`  - attach (extension): \`playwright-cli attach --extension=${session.channel}\``);
-  else
+  } else {
     lines.push(`  - attach (extension): install at ${playwrightExtensionInstallUrl}`);
+  }
   if (session.endpoint) {
     lines.push(`  - attach (remote debugging): \`playwright-cli attach --cdp=${session.channel}\``);
   } else {

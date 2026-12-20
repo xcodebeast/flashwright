@@ -1,5 +1,7 @@
-// Playwright Test port of the scenarios, shared by the `playwright` and `flashwright` frameworks:
-// the same files run on stock @playwright/test and on flashwright-test.
+/**
+ * Playwright Test port of the scenarios, shared by the `playwright` and `flashwright` frameworks:
+ * the same files run on stock @playwright/test and on flashwright-test.
+ */
 import { parseTarget, selectors } from './scenarios.mjs';
 
 const exact = text => `/^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$/`;
@@ -46,7 +48,7 @@ function emitTest(scenario) {
   return `test(${JSON.stringify(scenario.title)}, async ({ page }) => {\n${lines.map(line => `  ${line}\n`).join('')}});`;
 }
 
-// One file per `file`: its tests in order, each under its describe block.
+/** One file per `file`: its tests in order, each under its describe block. */
 function emitFile(scenarios) {
   const blocks = [];
   for (const scenario of scenarios) {

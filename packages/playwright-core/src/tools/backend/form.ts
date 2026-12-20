@@ -27,11 +27,19 @@ const fillForm = defineTabTool({
     title: 'Fill form',
     description: 'Fill multiple form fields',
     inputSchema: z.object({
-      fields: z.array(elementSchema.extend({
-        name: z.string().describe('Human-readable field name'),
-        type: z.enum(['textbox', 'checkbox', 'radio', 'combobox', 'slider']).describe('Type of the field'),
-        value: z.string().describe('Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'),
-      })).describe('Fields to fill in'),
+      fields: z
+        .array(
+          elementSchema.extend({
+            name: z.string().describe('Human-readable field name'),
+            type: z.enum(['textbox', 'checkbox', 'radio', 'combobox', 'slider']).describe('Type of the field'),
+            value: z
+              .string()
+              .describe(
+                'Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'
+              ),
+          })
+        )
+        .describe('Fields to fill in'),
     }),
     type: 'input',
   },
@@ -54,6 +62,4 @@ const fillForm = defineTabTool({
   },
 });
 
-export default [
-  fillForm,
-];
+export default [fillForm];

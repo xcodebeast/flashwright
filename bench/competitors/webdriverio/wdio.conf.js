@@ -9,7 +9,7 @@ export const config = {
       args: ['--headless=new', '--window-size=1280,720'],
     },
     'wdio:chromedriverOptions': { binary: process.env.CHROMEDRIVER_PATH },
-    // WebdriverIO opens a WebDriver BiDi connection by default; WDIO_CLASSIC=1 measures without.
+    /** WebdriverIO opens a WebDriver BiDi connection by default; WDIO_CLASSIC=1 measures without. */
     ...(process.env.WDIO_CLASSIC === '1' && { 'wdio:enforceWebDriverClassic': true }),
   }],
   logLevel: 'error',

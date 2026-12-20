@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// Flashwright: --adaptive-settle responds once the page is quiet after an action, instead of
-// always waiting the full settle time, and still reports the action's result.
+/**
+ * Flashwright: --adaptive-settle responds once the page is quiet after an action, instead of
+ * always waiting the full settle time, and still reports the action's result.
+ */
 
 import { test, expect } from './fixtures';
 
@@ -33,7 +35,7 @@ const page = `
 
 test('reports the result of an action that fetches', async ({ startClient, server }) => {
   server.setContent('/', page, 'text/html');
-  server.setRoute('/api', async (req, res) => {
+  server.setRoute('/api', async (_req, res) => {
     await new Promise(f => setTimeout(f, 50));
     res.end('Saved');
   });
@@ -42,7 +44,7 @@ test('reports the result of an action that fetches', async ({ startClient, serve
 
   const startTime = Date.now();
   const response = await client.callTool({ name: 'browser_click', arguments: { element: 'Save button', target: 'e2' } });
-  // With a 3s settle, a fixed wait would take at least 6s (before and after the request).
+  /** With a 3s settle, a fixed wait would take at least 6s (before and after the request). */
   expect(Date.now() - startTime).toBeLessThan(2500);
   expect(response).toHaveResponse({
     snapshot: expect.stringContaining(`status [ref=e3]: Saved`),
@@ -50,14 +52,18 @@ test('reports the result of an action that fetches', async ({ startClient, serve
 });
 
 test('waits at most the settle time for a page that keeps changing', async ({ startClient, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button>Start</button>
     <div id="counter">0</div>
     <script>
       document.querySelector('button').onclick = () => setInterval(() => document.querySelector('#counter').textContent++, 10);
     </script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   const { client } = await startClient({ args: ['--adaptive-settle', '--timeout-settle=400'] });
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
 

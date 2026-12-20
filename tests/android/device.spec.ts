@@ -18,12 +18,12 @@ import fs from 'fs';
 import { PNG } from 'playwright-core/lib/utilsBundle';
 import { androidTest as test, expect } from './androidTest';
 
-test('androidDevice.shell', async function({ androidDevice }) {
+test('androidDevice.shell', async function ({ androidDevice }) {
   const output = await androidDevice.shell('echo 123');
   expect(output.toString()).toBe('123\n');
 });
 
-test('androidDevice.open', async function({ androidDevice }) {
+test('androidDevice.open', async function ({ androidDevice }) {
   const socket = await androidDevice.open('shell:/bin/cat');
   await socket.write(Buffer.from('321\n'));
   const output = await new Promise(resolve => socket.on('data', resolve));
@@ -33,7 +33,7 @@ test('androidDevice.open', async function({ androidDevice }) {
   await closedPromise;
 });
 
-test('androidDevice.screenshot', async function({ androidDevice }, testInfo) {
+test('androidDevice.screenshot', async function ({ androidDevice }, testInfo) {
   const path = testInfo.outputPath('screenshot.png');
   const result = await androidDevice.screenshot({ path });
   const buffer = fs.readFileSync(path);
@@ -43,7 +43,7 @@ test('androidDevice.screenshot', async function({ androidDevice }, testInfo) {
   expect(height).toBe(1920);
 });
 
-test('androidDevice.push', async function({ androidDevice }) {
+test('androidDevice.push', async function ({ androidDevice }) {
   try {
     await androidDevice.push(Buffer.from('hello world'), '/data/local/tmp/hello-world');
     const data = await androidDevice.shell('cat /data/local/tmp/hello-world');
@@ -53,22 +53,26 @@ test('androidDevice.push', async function({ androidDevice }) {
   }
 });
 
-test('androidDevice.fill', async function({ androidDevice }) {
+test('androidDevice.fill', async function ({ androidDevice }) {
   await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
   await androidDevice.fill({ res: 'org.chromium.webview_shell:id/url_field' }, 'Hello', { timeout: test.info().timeout });
   expect((await androidDevice.info({ res: 'org.chromium.webview_shell:id/url_field' })).text).toBe('Hello');
 });
 
-test('androidDevice.wait should wait for the default timeout', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43218' },
-}, async function({ androidDevice }) {
-  androidDevice.setDefaultTimeout(10000);
-  try {
-    const start = Date.now();
-    const error = await androidDevice.wait({ res: 'org.chromium.webview_shell:id/does_not_exist' }).catch(e => e);
-    expect(error.message).toContain('androidDevice.wait');
-    expect(Date.now() - start).toBeGreaterThan(9000);
-  } finally {
-    androidDevice.setDefaultTimeout(90000);
+test(
+  'androidDevice.wait should wait for the default timeout',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43218' },
+  },
+  async function ({ androidDevice }) {
+    androidDevice.setDefaultTimeout(10000);
+    try {
+      const start = Date.now();
+      const error = await androidDevice.wait({ res: 'org.chromium.webview_shell:id/does_not_exist' }).catch(e => e);
+      expect(error.message).toContain('androidDevice.wait');
+      expect(Date.now() - start).toBeGreaterThan(9000);
+    } finally {
+      androidDevice.setDefaultTimeout(90000);
+    }
   }
-});
+);

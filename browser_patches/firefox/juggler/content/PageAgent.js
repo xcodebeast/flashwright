@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -63,7 +63,7 @@ export class PageAgent {
     const docShell = frameTree.mainFrame().docShell();
     this._docShell = docShell;
 
-    // Dispatch frameAttached events for all initial frames
+    /** Dispatch frameAttached events for all initial frames */
     for (const frame of this._frameTree.frames()) {
       this._onFrameAttached(frame);
       if (frame.url())
@@ -72,11 +72,11 @@ export class PageAgent {
         this._onNavigationStarted(frame);
     }
 
-    // Report created workers.
+    /** Report created workers. */
     for (const worker of this._frameTree.workers())
       this._onWorkerCreated(worker);
 
-    // Report execution contexts.
+    /** Report execution contexts. */
     this._browserPage.emit('runtimeExecutionContextsCleared', {});
     for (const context of this._runtime.executionContexts())
       this._onExecutionContextCreated(context);
@@ -87,9 +87,11 @@ export class PageAgent {
       const domWindow = mainFrame.domWindow();
       const document = domWindow ? domWindow.document : null;
       const readyState = document ? document.readyState : null;
-      // Sometimes we initialize later than the first about:blank page is opened.
-      // In this case, the page might've been loaded already, and we need to issue
-      // the `DOMContentLoaded` and `load` events.
+      /**
+       * Sometimes we initialize later than the first about:blank page is opened.
+       * In this case, the page might've been loaded already, and we need to issue
+       * the `DOMContentLoaded` and `load` events.
+       */
       if (mainFrame.url() === 'about:blank' && readyState === 'complete')
         this._emitAllEvents(this._frameTree.mainFrame());
     }
@@ -117,8 +119,10 @@ export class PageAgent {
       helper.on(this._frameTree, 'inputevent', inputEvent => {
         this._browserPage.emit('pageInputEvent', inputEvent);
         if (inputEvent.type === 'dragstart') {
-          // After the dragStart event is dispatched and handled by Web,
-          // it might or might not create a new drag session, depending on its preventing default.
+          /**
+           * After the dragStart event is dispatched and handled by Web,
+           * it might or might not create a new drag session, depending on its preventing default.
+           */
           setTimeout(() => {
             const session = this._getCurrentDragSession();
             this._browserPage.emit('pageInputEvent', { type: 'juggler-drag-finalized', dragSessionStarted: !!session });
@@ -224,7 +228,7 @@ export class PageAgent {
   }
 
   _onWindowOpenInNewContext(docShell) {
-    // TODO: unify this with _onWindowOpen if possible.
+    /** TODO: unify this with _onWindowOpen if possible. */
     const frame = this._frameTree.frameForDocShell(docShell);
     if (!frame)
       return;
@@ -480,9 +484,11 @@ export class PageAgent {
         tip.commitCompositionWith(text, keyEvent);
       } else {
         const flags = 0;
-        // On macOS, Firefox treats Option+<printable key> as text input. Empty text
-        // means no text should be inserted, so we consume keydown after the page
-        // has seen it, which prevents the keypress, same as in Chromium and WebKit.
+        /**
+         * On macOS, Firefox treats Option+<printable key> as text input. Empty text
+         * means no text should be inserted, so we consume keydown after the page
+         * has seen it, which prevents the keypress, same as in Chromium and WebKit.
+         */
         const suppressTextInput = !text && [...key].length === 1 && Services.appinfo.OS === 'Darwin';
         if (!suppressTextInput) {
           tip.keydown(keyEvent, flags);
@@ -530,13 +536,17 @@ export class PageAgent {
   }
 
   async _dispatchTapEvent({x, y, modifiers}) {
-    // Force a layout at the point in question, because touch events
-    // do not seem to trigger one like mouse events.
+    /**
+     * Force a layout at the point in question, because touch events
+     * do not seem to trigger one like mouse events.
+     */
     this._frameTree.mainFrame().domWindow().windowUtils.elementFromPoint(
       x,
       y,
-      false /* aIgnoreRootScrollFrame */,
-      true /* aFlushLayout */);
+      /** aIgnoreRootScrollFrame = false */
+      false,
+      /** aFlushLayout = true */
+      true);
 
     await this._dispatchTouchEvent({
       type: 'touchstart',
@@ -596,10 +606,12 @@ export class PageAgent {
 
   async _crash() {
     dump(`Crashing intentionally\n`);
-    // This is to intentionally crash the frame.
-    // We crash by using js-ctypes and dereferencing
-    // a bad pointer. The crash should happen immediately
-    // upon loading this frame script.
+    /**
+     * This is to intentionally crash the frame.
+     * We crash by using js-ctypes and dereferencing
+     * a bad pointer. The crash should happen immediately
+     * upon loading this frame script.
+     */
     const { ctypes } = ChromeUtils.importESModule('resource://gre/modules/ctypes.sys.mjs');
     ChromeUtils.privateNoteIntentionalCrash();
     const zero = new ctypes.intptr_t(8);

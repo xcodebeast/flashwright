@@ -32,17 +32,26 @@ import { browserDirectoryToMarkerFilePath } from '.';
 
 import type { DownloadParams } from './oopDownloadBrowserMain';
 
-export async function downloadBrowserWithProgressBar(title: string, browserDirectory: string, executablePath: string | undefined, downloadURLs: string[], downloadFileName: string, downloadSocketTimeout: number, force: boolean) {
+export async function downloadBrowserWithProgressBar(
+  title: string,
+  browserDirectory: string,
+  executablePath: string | undefined,
+  downloadURLs: string[],
+  downloadFileName: string,
+  downloadSocketTimeout: number,
+  force: boolean
+) {
   if (await existsAsync(browserDirectoryToMarkerFilePath(browserDirectory))) {
-    // Already downloaded.
+    /** Already downloaded. */
     debugLogger.log('install', `${title} is already downloaded.`);
-    if (force)
+    if (force) {
       debugLogger.log('install', `force-downloading ${title}.`);
-    else
+    } else {
       return;
+    }
   }
 
-  // Create a unique temporary directory for this download to prevent concurrent downloads from clobbering each other
+  /** Create a unique temporary directory for this download to prevent concurrent downloads from clobbering each other */
   const uniqueTempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-download-'));
   const zipPath = path.join(uniqueTempDir, downloadFileName);
 
@@ -52,26 +61,36 @@ export async function downloadBrowserWithProgressBar(title: string, browserDirec
       debugLogger.log('install', `downloading ${title} - attempt #${attempt}`);
       const url = downloadURLs[(attempt - 1) % downloadURLs.length];
       logPolitely(`Downloading ${title}` + colors.dim(` from ${url}`));
-      const { error } = await downloadBrowserWithProgressBarOutOfProcess(title, browserDirectory, url, zipPath, executablePath, downloadSocketTimeout);
+      const { error } = await downloadBrowserWithProgressBarOutOfProcess(
+        title,
+        browserDirectory,
+        url,
+        zipPath,
+        executablePath,
+        downloadSocketTimeout
+      );
       if (!error) {
         debugLogger.log('install', `SUCCESS installing ${title}`);
         break;
       }
-      if (await existsAsync(zipPath))
+      if (await existsAsync(zipPath)) {
         await fs.promises.unlink(zipPath);
-      if (await existsAsync(browserDirectory))
+      }
+      if (await existsAsync(browserDirectory)) {
         await removeFolders([browserDirectory]);
+      }
       const errorMessage = error?.message || '';
       debugLogger.log('install', `attempt #${attempt} - ERROR: ${errorMessage}`);
-      if (attempt >= retryCount)
+      if (attempt >= retryCount) {
         throw error;
+      }
     }
   } catch (e) {
     debugLogger.log('install', `FAILED installation ${title} with error: ${e}`);
     process.exitCode = 1;
     throw e;
   } finally {
-    // Clean up the temporary directory and its contents
+    /** Clean up the temporary directory and its contents */
     await removeFolders([uniqueTempDir]);
   }
   logPolitely(`${title} downloaded to ${browserDirectory}`);
@@ -82,25 +101,35 @@ export async function downloadBrowserWithProgressBar(title: string, browserDirec
  * Thats why we execute it in a separate process and check manually if the destination file exists.
  * https://github.com/microsoft/playwright/issues/17394
  */
-function downloadBrowserWithProgressBarOutOfProcess(title: string, browserDirectory: string, url: string, zipPath: string, executablePath: string | undefined, socketTimeout: number): Promise<{ error: Error | null }> {
+function downloadBrowserWithProgressBarOutOfProcess(
+  title: string,
+  browserDirectory: string,
+  url: string,
+  zipPath: string,
+  executablePath: string | undefined,
+  socketTimeout: number
+): Promise<{ error: Error | null }> {
   const cp = childProcess.fork(libPath('entry', 'oopBrowserDownload.js'));
   const promise = new ManualPromise<{ error: Error | null }>();
   const progress = getDownloadProgress();
   cp.on('message', (message: any) => {
-    if (message?.method === 'log')
+    if (message?.method === 'log') {
       debugLogger.log('install', message.params.message);
-    if (message?.method === 'progress')
+    }
+    if (message?.method === 'progress') {
       progress(message.params.done, message.params.total);
+    }
   });
   cp.on('exit', code => {
     if (code !== 0) {
       promise.resolve({ error: new Error(`Download failure, code=${code}`) });
       return;
     }
-    if (!fs.existsSync(browserDirectoryToMarkerFilePath(browserDirectory)))
+    if (!fs.existsSync(browserDirectoryToMarkerFilePath(browserDirectory))) {
       promise.resolve({ error: new Error(`Download failure, ${browserDirectoryToMarkerFilePath(browserDirectory)} does not exist`) });
-    else
+    } else {
       promise.resolve({ error: null });
+    }
   });
   cp.on('error', error => {
     promise.resolve({ error });
@@ -126,16 +155,19 @@ export function logPolitely(toBeLogged: string) {
   const logLevel = process.env.npm_config_loglevel;
   const logLevelDisplay = ['silent', 'error', 'warn'].indexOf(logLevel || '') > -1;
 
-  if (!logLevelDisplay)
-    console.log(toBeLogged);  // eslint-disable-line no-console
+  if (!logLevelDisplay) {
+    // eslint-disable-next-line no-console
+    console.log(toBeLogged);
+  }
 }
 
 type OnProgressCallback = (downloadedBytes: number, totalBytes: number) => void;
 
 function getDownloadProgress(): OnProgressCallback {
   // eslint-disable-next-line no-restricted-properties
-  if (process.stdout.isTTY)
+  if (process.stdout.isTTY) {
     return getAnimatedDownloadProgress();
+  }
   return getBasicDownloadProgress();
 }
 
@@ -145,17 +177,12 @@ function getAnimatedDownloadProgress(): OnProgressCallback {
 
   return (downloadedBytes: number, totalBytes: number) => {
     if (!progressBar) {
-      progressBar = new ProgressBar(
-          `${toMegabytes(
-              totalBytes
-          )} [:bar] :percent :etas`,
-          {
-            complete: '=',
-            incomplete: ' ',
-            width: 20,
-            total: totalBytes,
-          }
-      );
+      progressBar = new ProgressBar(`${toMegabytes(totalBytes)} [:bar] :percent :etas`, {
+        complete: '=',
+        incomplete: ' ',
+        width: 20,
+        total: totalBytes,
+      });
     }
     const delta = downloadedBytes - lastDownloadedBytes;
     lastDownloadedBytes = downloadedBytes;
@@ -172,7 +199,7 @@ function getBasicDownloadProgress(): OnProgressCallback {
     const row = Math.floor(totalRows * percentage);
     if (row > lastRow) {
       lastRow = row;
-      const percentageString = String(percentage * 100 | 0).padStart(3);
+      const percentageString = String((percentage * 100) | 0).padStart(3);
       // eslint-disable-next-line no-console
       console.log(`|${'■'.repeat(row * stepWidth)}${' '.repeat((totalRows - row) * stepWidth)}| ${percentageString}% of ${toMegabytes(totalBytes)}`);
     }

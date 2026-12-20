@@ -19,7 +19,7 @@ import path from 'path';
 test('npm: @playwright/test should work', async ({ exec, tmpWorkspace }) => {
   await exec('npm i @playwright/test');
   await exec('npx playwright install');
-  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: {  PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
+  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
   await exec('node read-json-report.js', path.join(tmpWorkspace, 'report.json'));
   await exec('node sanity.js @playwright/test chromium firefox webkit');
   await exec('node', 'esm-playwright-test.mjs');
@@ -29,7 +29,7 @@ test('npm: playwright + @playwright/test should work', async ({ exec, tmpWorkspa
   await exec('npm i playwright');
   await exec('npm i @playwright/test');
   await exec('npx playwright install');
-  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: {  PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
+  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
   await exec('node read-json-report.js', path.join(tmpWorkspace, 'report.json'));
   await exec('node sanity.js @playwright/test chromium firefox webkit');
   await exec('node', 'esm-playwright-test.mjs');
@@ -39,13 +39,13 @@ test('npm: @playwright/test + playwright-core should work', async ({ exec, tmpWo
   await exec('npm i @playwright/test');
   await exec('npm i playwright-core');
   await exec('npx playwright install');
-  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: {  PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
+  await exec('npx playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
   await exec('node read-json-report.js', path.join(tmpWorkspace, 'report.json'));
   await exec('node sanity.js @playwright/test chromium firefox webkit');
   await exec('node', 'esm-playwright-test.mjs');
 });
 
-test('npm: @playwright/test should install playwright-core bin', async ({ exec, tmpWorkspace }) => {
+test('npm: @playwright/test should install playwright-core bin', async ({ exec, tmpWorkspace: _tmpWorkspace }) => {
   await exec('npm i @playwright/test');
   const result = await exec('npx playwright-core --version');
   expect(result).toContain('Version 1.');
@@ -54,7 +54,7 @@ test('npm: @playwright/test should install playwright-core bin', async ({ exec, 
 test('yarn: @playwright/test should work', async ({ exec, tmpWorkspace }) => {
   await exec('yarn add @playwright/test');
   await exec('yarn playwright install');
-  await exec('yarn playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: {  PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
+  await exec('yarn playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
   await exec('node read-json-report.js', path.join(tmpWorkspace, 'report.json'));
   await exec('node sanity.js @playwright/test chromium firefox webkit');
   await exec('node', 'esm-playwright-test.mjs');
@@ -63,7 +63,9 @@ test('yarn: @playwright/test should work', async ({ exec, tmpWorkspace }) => {
 test('pnpm: @playwright/test should work', async ({ exec, tmpWorkspace }) => {
   await exec('pnpm add @playwright/test');
   await exec('pnpm exec playwright install');
-  await exec('pnpm exec playwright test -c . --browser=all --reporter=list,json sample.spec.js', { env: {  PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' } });
+  await exec('pnpm exec playwright test -c . --browser=all --reporter=list,json sample.spec.js', {
+    env: { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' },
+  });
   await exec('node read-json-report.js', path.join(tmpWorkspace, 'report.json'));
   await exec('node sanity.js @playwright/test chromium firefox webkit');
   await exec('node', 'esm-playwright-test.mjs');

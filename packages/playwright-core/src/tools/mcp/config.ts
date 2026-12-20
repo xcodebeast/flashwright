@@ -28,7 +28,11 @@ import type * as playwrightTypes from '../../..';
 import type { Config, ToolCapability } from './config.d';
 
 async function fileExistsAsync(resolved: string) {
-  try { return (await fs.promises.stat(resolved)).isFile(); } catch { return false; }
+  try {
+    return (await fs.promises.stat(resolved)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 type ViewportSize = { width: number; height: number };
@@ -112,13 +116,13 @@ export type MergedConfig = Config & {
   browser: BrowserUserConfig & {
     launchOptions: NonNullable<BrowserUserConfig['launchOptions']>;
     contextOptions: NonNullable<BrowserUserConfig['contextOptions']>;
-  }
+  };
 };
 
 export type FullConfig = MergedConfig & {
   browser: MergedConfig['browser'] & {
     browserName: 'chromium' | 'firefox' | 'webkit';
-  },
+  };
   skillMode?: boolean;
   configFile?: string;
 };
@@ -142,8 +146,9 @@ export async function resolveCLIConfigForMCP(cliOptions: CLIOptions, env?: NodeJ
   result = mergeConfig(result, resolveConfigPaths(cliOverrides, process.cwd()));
 
   const browser = await validateBrowserConfig(result.browser);
-  if (browser.launchOptions.headless === undefined)
+  if (browser.launchOptions.headless === undefined) {
     browser.launchOptions.headless = os.platform() === 'linux' && !process.env.DISPLAY;
+  }
 
   validateOutputDir(result.outputDir);
 
@@ -151,20 +156,27 @@ export async function resolveCLIConfigForMCP(cliOptions: CLIOptions, env?: NodeJ
 }
 
 function validateOutputDir(outputDir: string | undefined) {
-  if (!outputDir)
+  if (!outputDir) {
     return;
-  if (isSystemDirectory(outputDir))
+  }
+  if (isSystemDirectory(outputDir)) {
     throw new Error(`--output-dir cannot point to a system directory: ${path.resolve(outputDir)}.`);
+  }
 }
 
-export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionName: string, options: any, env?: NodeJS.ProcessEnv): Promise<FullConfig> {
+export async function resolveCLIConfigForCLI(
+  daemonProfilesDir: string,
+  sessionName: string,
+  options: any,
+  env?: NodeJS.ProcessEnv
+): Promise<FullConfig> {
   const config = options.config ? path.resolve(options.config) : undefined;
   try {
     const defaultConfigFile = path.resolve('.playwright', 'cli.config.json');
-    if (!config && fs.existsSync(defaultConfigFile))
+    if (!config && fs.existsSync(defaultConfigFile)) {
       options.config = defaultConfigFile;
-  } catch {
-  }
+    }
+  } catch {}
 
   const daemonOverrides = configFromCLIOptions({
     endpoint: options.endpoint,
@@ -195,18 +207,26 @@ export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionN
   result = mergeConfig(result, resolveConfigPaths(envOverrides, process.cwd()));
   result = mergeConfig(result, resolveConfigPaths(daemonOverrides, process.cwd()));
 
-  if (result.browser.isolated === undefined)
-    result.browser.isolated = !options.profile && !options.persistent && !result.browser.userDataDir && !result.browser.remoteEndpoint && !result.browser.cdpEndpoint && !result.extension;
+  if (result.browser.isolated === undefined) {
+    result.browser.isolated =
+      !options.profile &&
+      !options.persistent &&
+      !result.browser.userDataDir &&
+      !result.browser.remoteEndpoint &&
+      !result.browser.cdpEndpoint &&
+      !result.extension;
+  }
 
-  if (result.browser.launchOptions.headless === undefined)
+  if (result.browser.launchOptions.headless === undefined) {
     result.browser.launchOptions.headless = true;
+  }
 
   const browser = await validateBrowserConfig(result.browser);
 
   validateOutputDir(result.outputDir);
 
   if (!result.extension && !browser.isolated && !browser.userDataDir && !browser.remoteEndpoint && !browser.cdpEndpoint) {
-    // No custom value provided, use the daemon data dir.
+    /** No custom value provided, use the daemon data dir. */
     const browserToken = browser.launchOptions?.channel ?? browser?.browserName;
     const userDataDir = path.resolve(daemonProfilesDir, `ud-${sessionName}-${browserToken}`);
     browser.userDataDir = userDataDir;
@@ -215,7 +235,7 @@ export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionN
   return { ...result, browser, configFile, skillMode: true };
 }
 
-export function resolveExtensionOptions(cliOptions: CLIOptions): { channel: string, executablePath?: string, profileDirName?: string } {
+export function resolveExtensionOptions(cliOptions: CLIOptions): { channel: string; executablePath?: string; profileDirName?: string } {
   const browser = cliOptions.browser ?? envToString(process.env.PLAYWRIGHT_MCP_BROWSER);
   const { channel } = resolveBrowserParam(browser);
   const executablePath = cliOptions.executablePath ?? envToString(process.env.PLAYWRIGHT_MCP_EXECUTABLE_PATH);
@@ -227,14 +247,15 @@ async function validateBrowserConfig(browser: MergedConfig['browser']): Promise<
   let browserName = browser.browserName;
   if (!browserName) {
     browserName = 'chromium';
-    // Assign channel only if the browserName is not provided, otherwise assume full control to the user.
-    if (browser.launchOptions.channel === undefined)
+    /** Assign channel only if the browserName is not provided, otherwise assume full control to the user. */
+    if (browser.launchOptions.channel === undefined) {
       browser.launchOptions.channel = 'chrome';
+    }
   }
 
   if (browserName === 'chromium' && browser.launchOptions.chromiumSandbox === undefined) {
     if (process.platform === 'linux') {
-      // Downloaded chromium builds (undefined channel, 'chromium', 'chrome-for-testing') lack the setuid sandbox helper on linux.
+      /** Downloaded chromium builds (undefined channel, 'chromium', 'chrome-for-testing') lack the setuid sandbox helper on linux. */
       const { channel } = browser.launchOptions;
       browser.launchOptions.chromiumSandbox = channel !== undefined && channel !== 'chromium' && channel !== 'chrome-for-testing';
     } else {
@@ -242,38 +263,43 @@ async function validateBrowserConfig(browser: MergedConfig['browser']): Promise<
     }
   }
 
-  if (browser.isolated && browser.userDataDir)
+  if (browser.isolated && browser.userDataDir) {
     throw new Error('Browser userDataDir is not supported in isolated mode.');
+  }
 
   if (browser.initScript) {
     for (const script of browser.initScript) {
-      if (!await fileExistsAsync(script))
+      if (!(await fileExistsAsync(script))) {
         throw new Error(`Init script file does not exist: ${script}`);
+      }
     }
   }
   if (browser.initPage) {
     for (const page of browser.initPage) {
-      if (!await fileExistsAsync(page))
+      if (!(await fileExistsAsync(page))) {
         throw new Error(`Init page file does not exist: ${page}`);
+      }
     }
   }
   if (browser.contextOptions.viewport === undefined) {
-    if (browser.launchOptions.headless)
+    if (browser.launchOptions.headless) {
       browser.contextOptions.viewport = { width: 1280, height: 720 };
-    else
+    } else {
       browser.contextOptions.viewport = null;
+    }
   }
 
   if (browserName === 'chromium') {
     browser.launchOptions.args = browser.launchOptions.args ?? [];
-    if (!browser.launchOptions.args.some(a => a.includes('--disable-blink-features')))
+    if (!browser.launchOptions.args.some(a => a.includes('--disable-blink-features'))) {
       browser.launchOptions.args.push(`--disable-blink-features=AutomationControlled`);
+    }
   }
 
   return { ...browser, browserName };
 }
 
-function resolveBrowserParam(browserOption: string | undefined): { browserName?: 'chromium' | 'firefox' | 'webkit', channel?: string } {
+function resolveBrowserParam(browserOption: string | undefined): { browserName?: 'chromium' | 'firefox' | 'webkit'; channel?: string } {
   switch (browserOption) {
     case 'chrome':
     case 'chrome-beta':
@@ -302,60 +328,75 @@ function resolveBrowserParam(browserOption: string | undefined): { browserName?:
 function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: string } {
   const { browserName, channel } = resolveBrowserParam(cliOptions.browser);
 
-  // Launch options
+  /** Launch options */
   const launchOptions: playwrightTypes.LaunchOptions = {
     channel,
     executablePath: cliOptions.executablePath,
     headless: cliOptions.headless,
   };
 
-  // --sandbox was passed, enable the sandbox
-  // --no-sandbox was passed, disable the sandbox
-  if (cliOptions.sandbox !== undefined)
+  /**
+   * --sandbox was passed, enable the sandbox
+   * --no-sandbox was passed, disable the sandbox
+   */
+  if (cliOptions.sandbox !== undefined) {
     launchOptions.chromiumSandbox = cliOptions.sandbox;
+  }
 
   let device = cliOptions.device;
   if (cliOptions.mobile) {
-    if (device)
+    if (device) {
       throw new Error('Cannot use --mobile together with --device, pick one.');
-    if (browserName === 'firefox')
+    }
+    if (browserName === 'firefox') {
       throw new Error('--mobile is not supported with the Firefox browser.');
+    }
     device = browserName === 'webkit' ? 'iPhone 17' : 'Pixel 10';
   }
 
-  if (device && cliOptions.cdpEndpoint)
+  if (device && cliOptions.cdpEndpoint) {
     throw new Error('Device emulation is not supported with cdpEndpoint.');
+  }
 
-  // Context options
+  /** Context options */
   const contextOptions: playwrightTypes.BrowserContextOptions = device ? playwright.devices[device] : {};
 
   if (cliOptions.proxyServer) {
     const proxy: playwrightTypes.LaunchOptions['proxy'] = proxySettingsFromString(cliOptions.proxyServer);
-    if (cliOptions.proxyBypass)
+    if (cliOptions.proxyBypass) {
       proxy.bypass = cliOptions.proxyBypass;
-    // Set on both to ensure CLI takes precedence over any proxy set in the config file
-    // (launchOptions.proxy applies at browser launch, contextOptions.proxy at context creation).
+    }
+    /**
+     * Set on both to ensure CLI takes precedence over any proxy set in the config file
+     * (launchOptions.proxy applies at browser launch, contextOptions.proxy at context creation).
+     */
     launchOptions.proxy = proxy;
     contextOptions.proxy = proxy;
   }
 
-  if (cliOptions.storageState)
+  if (cliOptions.storageState) {
     contextOptions.storageState = cliOptions.storageState;
+  }
 
-  if (cliOptions.userAgent)
+  if (cliOptions.userAgent) {
     contextOptions.userAgent = cliOptions.userAgent;
+  }
 
-  if (cliOptions.viewportSize)
+  if (cliOptions.viewportSize) {
     contextOptions.viewport = cliOptions.viewportSize;
+  }
 
-  if (cliOptions.ignoreHttpsErrors)
+  if (cliOptions.ignoreHttpsErrors) {
     contextOptions.ignoreHTTPSErrors = true;
+  }
 
-  if (cliOptions.blockServiceWorkers)
+  if (cliOptions.blockServiceWorkers) {
     contextOptions.serviceWorkers = 'block';
+  }
 
-  if (cliOptions.grantPermissions)
+  if (cliOptions.grantPermissions) {
     contextOptions.permissions = cliOptions.grantPermissions;
+  }
 
   const config: Config = {
     browser: {
@@ -390,7 +431,10 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     saveSession: cliOptions.saveSession,
     secrets: cliOptions.secrets,
     sharedBrowserContext: cliOptions.sharedBrowserContext,
-    snapshot: cliOptions.snapshotMode || cliOptions.snapshotBoxes !== undefined ? { mode: cliOptions.snapshotMode, boxes: cliOptions.snapshotBoxes } : undefined,
+    snapshot:
+      cliOptions.snapshotMode || cliOptions.snapshotBoxes !== undefined
+        ? { mode: cliOptions.snapshotMode, boxes: cliOptions.snapshotBoxes }
+        : undefined,
     outputDir: cliOptions.outputDir,
     outputMaxSize: cliOptions.outputMaxSize,
     imageResponses: cliOptions.imageResponses,
@@ -405,14 +449,16 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     },
   };
 
-  // Note that cli args parser defaults to "true" when no option is passed, so only honor an explict "false".
-  if (cliOptions.webmcp === false)
+  /** Note that cli args parser defaults to "true" when no option is passed, so only honor an explict "false". */
+  if (cliOptions.webmcp === false) {
     config.webmcp = false;
+  }
 
-  // `remoteHeaders` is for back-compat, assign it here so it survives config merging.
-  if (cliOptions.remoteHeader)
+  /** `remoteHeaders` is for back-compat, assign it here so it survives config merging. */
+  if (cliOptions.remoteHeader) {
     // eslint-disable-next-line no-restricted-syntax
     (config.browser as any).remoteHeaders = cliOptions.remoteHeader;
+  }
 
   return { ...config, configFile: cliOptions.config };
 }
@@ -430,29 +476,43 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.cdpEndpoint = envToString(e.PLAYWRIGHT_MCP_CDP_ENDPOINT);
   options.cdpHeader = headerParser(envToString(e.PLAYWRIGHT_MCP_CDP_HEADERS));
   options.cdpTimeout = numberParser(e.PLAYWRIGHT_MCP_CDP_TIMEOUT);
-  if (e.PLAYWRIGHT_MCP_CODEGEN)
-    options.codegen = enumParser<'typescript' | 'python' | 'java' | 'csharp' | 'none'>('--codegen', ['none', 'typescript', 'python', 'java', 'csharp'], e.PLAYWRIGHT_MCP_CODEGEN);
+  if (e.PLAYWRIGHT_MCP_CODEGEN) {
+    options.codegen = enumParser<'typescript' | 'python' | 'java' | 'csharp' | 'none'>(
+      '--codegen',
+      ['none', 'typescript', 'python', 'java', 'csharp'],
+      e.PLAYWRIGHT_MCP_CODEGEN
+    );
+  }
   options.config = envToString(e.PLAYWRIGHT_MCP_CONFIG);
-  if (e.PLAYWRIGHT_MCP_CONSOLE_LEVEL)
-    options.consoleLevel = enumParser<'error' | 'warning' | 'info' | 'debug'>('--console-level', ['error', 'warning', 'info', 'debug'], e.PLAYWRIGHT_MCP_CONSOLE_LEVEL);
+  if (e.PLAYWRIGHT_MCP_CONSOLE_LEVEL) {
+    options.consoleLevel = enumParser<'error' | 'warning' | 'info' | 'debug'>(
+      '--console-level',
+      ['error', 'warning', 'info', 'debug'],
+      e.PLAYWRIGHT_MCP_CONSOLE_LEVEL
+    );
+  }
   options.device = envToString(e.PLAYWRIGHT_MCP_DEVICE);
   options.executablePath = envToString(e.PLAYWRIGHT_MCP_EXECUTABLE_PATH);
   options.extension = envToBoolean(e.PLAYWRIGHT_MCP_EXTENSION);
-  if (e.PLAYWRIGHT_MCP_FILE_PATHS)
+  if (e.PLAYWRIGHT_MCP_FILE_PATHS) {
     options.filePaths = enumParser<'relative' | 'absolute'>('--file-paths', ['relative', 'absolute'], e.PLAYWRIGHT_MCP_FILE_PATHS);
+  }
   options.grantPermissions = commaSeparatedList(e.PLAYWRIGHT_MCP_GRANT_PERMISSIONS);
   options.headless = envToBoolean(e.PLAYWRIGHT_MCP_HEADLESS);
   options.host = envToString(e.PLAYWRIGHT_MCP_HOST);
   options.ignoreHttpsErrors = envToBoolean(e.PLAYWRIGHT_MCP_IGNORE_HTTPS_ERRORS);
   const initPage = envToString(e.PLAYWRIGHT_MCP_INIT_PAGE);
-  if (initPage)
+  if (initPage) {
     options.initPage = [initPage];
+  }
   const initScript = envToString(e.PLAYWRIGHT_MCP_INIT_SCRIPT);
-  if (initScript)
+  if (initScript) {
     options.initScript = [initScript];
+  }
   options.isolated = envToBoolean(e.PLAYWRIGHT_MCP_ISOLATED);
-  if (e.PLAYWRIGHT_MCP_IMAGE_RESPONSES)
+  if (e.PLAYWRIGHT_MCP_IMAGE_RESPONSES) {
     options.imageResponses = enumParser<'allow' | 'omit' | 'only'>('--image-responses', ['allow', 'omit', 'only'], e.PLAYWRIGHT_MCP_IMAGE_RESPONSES);
+  }
   options.mobile = envToBoolean(e.PLAYWRIGHT_MCP_MOBILE);
   options.sandbox = envToBoolean(e.PLAYWRIGHT_MCP_SANDBOX);
   options.outputDir = envToString(e.PLAYWRIGHT_MCP_OUTPUT_DIR);
@@ -477,42 +537,49 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
 }
 
 export async function loadConfig(configFile: string | undefined): Promise<Config> {
-  if (!configFile)
+  if (!configFile) {
     return {};
+  }
 
-  if (configFile.endsWith('.ini'))
+  if (configFile.endsWith('.ini')) {
     return configFromIniFile(configFile);
+  }
 
   const raw = await fs.promises.readFile(configFile, 'utf8');
-  const data = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+  const data = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
   try {
     return JSON.parse(data);
   } catch (jsonError) {
-    // A JSON config is always an object, so JSON-looking input must surface its
-    // parse error rather than silently falling back to INI (and the default
-    // config). A leading `[` stays with INI — it is a `[section]` header there.
-    if (/^\s*\{/.test(data))
+    /**
+     * A JSON config is always an object, so JSON-looking input must surface its
+     * parse error rather than silently falling back to INI (and the default
+     * config). A leading `[` stays with INI — it is a `[section]` header there.
+     */
+    if (/^\s*\{/.test(data)) {
       throw jsonError;
+    }
     return configFromIniFile(configFile);
   }
 }
 
-// initPage/initScript paths are resolved against a per-source base dir
-// (config-file dir for entries loaded from a --config file, cwd for entries
-// supplied via CLI flags or PLAYWRIGHT_MCP_INIT_* env vars) so they keep
-// working when the CLI is invoked from a different cwd.
+/**
+ * initPage/initScript paths are resolved against a per-source base dir
+ * (config-file dir for entries loaded from a --config file, cwd for entries
+ * supplied via CLI flags or PLAYWRIGHT_MCP_INIT_* env vars) so they keep
+ * working when the CLI is invoked from a different cwd.
+ */
 function resolveConfigPaths(config: Config, baseDir: string): Config {
-  if (config.browser?.initPage)
+  if (config.browser?.initPage) {
     config.browser.initPage = config.browser.initPage.map(p => path.resolve(baseDir, p));
-  if (config.browser?.initScript)
+  }
+  if (config.browser?.initScript) {
     config.browser.initScript = config.browser.initScript.map(p => path.resolve(baseDir, p));
+  }
   return config;
 }
 
 function pickDefined<T extends object>(obj: T | undefined): Partial<T> {
-  return Object.fromEntries(
-      Object.entries(obj ?? {}).filter(([_, v]) => v !== undefined)
-  ) as Partial<T>;
+  return Object.fromEntries(Object.entries(obj ?? {}).filter(([_, v]) => v !== undefined)) as Partial<T>;
 }
 
 function mergeConfig(base: MergedConfig, overrides: Config): MergedConfig {
@@ -531,10 +598,13 @@ function mergeConfig(base: MergedConfig, overrides: Config): MergedConfig {
     },
   };
 
-  // Firefox supports the `moz-firefox*` channels via WebDriver BiDi, so keep
-  // those; otherwise channels are a Chromium-only concept and should be dropped.
-  if (browser.browserName !== 'chromium' && browser.launchOptions && !browser.launchOptions.channel?.startsWith('moz-'))
+  /**
+   * Firefox supports the `moz-firefox*` channels via WebDriver BiDi, so keep
+   * those; otherwise channels are a Chromium-only concept and should be dropped.
+   */
+  if (browser.browserName !== 'chromium' && browser.launchOptions && !browser.launchOptions.channel?.startsWith('moz-')) {
     delete browser.launchOptions.channel;
+  }
 
   return {
     ...pickDefined(base),
@@ -564,44 +634,51 @@ function mergeConfig(base: MergedConfig, overrides: Config): MergedConfig {
 }
 
 export function semicolonSeparatedList(value: string | undefined): string[] | undefined {
-  if (!value)
+  if (!value) {
     return undefined;
+  }
   return value.split(';').map(v => v.trim());
 }
 
 export function commaSeparatedList(value: string | undefined): string[] | undefined {
-  if (!value)
+  if (!value) {
     return undefined;
+  }
   return value.split(',').map(v => v.trim());
 }
 
 export function dotenvFileLoader(value: string | undefined): Record<string, string> | undefined {
-  if (!value)
+  if (!value) {
     return undefined;
+  }
   return dotenv.parse(fs.readFileSync(value, 'utf8'));
 }
 
 export function numberParser(value: string | undefined): number | undefined {
-  if (!value)
+  if (!value) {
     return undefined;
+  }
   return +value;
 }
 
 export function resolutionParser(name: string, value: string | undefined): ViewportSize | undefined {
-  if (!value)
+  if (!value) {
     return undefined;
+  }
   if (value.includes('x')) {
     const [width, height] = value.split('x').map(v => +v);
-    if (isNaN(width) || isNaN(height) || width <= 0 || height <= 0)
+    if (isNaN(width) || isNaN(height) || width <= 0 || height <= 0) {
       throw new Error(`Invalid resolution format: use ${name}="800x600"`);
+    }
     return { width, height };
   }
 
-  // Legacy format
+  /** Legacy format */
   if (value.includes(',')) {
     const [width, height] = value.split(',').map(v => +v);
-    if (isNaN(width) || isNaN(height) || width <= 0 || height <= 0)
+    if (isNaN(width) || isNaN(height) || width <= 0 || height <= 0) {
       throw new Error(`Invalid resolution format: use ${name}="800x600"`);
+    }
     return { width, height };
   }
 
@@ -609,8 +686,9 @@ export function resolutionParser(name: string, value: string | undefined): Viewp
 }
 
 export function headerParser(arg: string | undefined, previous?: Record<string, string>): Record<string, string> | undefined {
-  if (!arg)
+  if (!arg) {
     return previous;
+  }
   const result: Record<string, string> = { ...(previous ?? {}) };
   const colonIndex = arg.indexOf(':');
 
@@ -621,16 +699,19 @@ export function headerParser(arg: string | undefined, previous?: Record<string, 
 }
 
 export function enumParser<T extends string>(name: string, options: T[], value: string): T {
-  if (!options.includes(value as T))
+  if (!options.includes(value as T)) {
     throw new Error(`Invalid ${name}: ${value}. Valid values are: ${options.join(', ')}`);
+  }
   return value as T;
 }
 
 function envToBoolean(value: string | undefined): boolean | undefined {
-  if (value === 'true' || value === '1')
+  if (value === 'true' || value === '1') {
     return true;
-  if (value === 'false' || value === '0')
+  }
+  if (value === 'false' || value === '0') {
     return false;
+  }
   return undefined;
 }
 

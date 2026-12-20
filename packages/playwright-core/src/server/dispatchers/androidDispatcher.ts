@@ -34,16 +34,20 @@ export class AndroidDispatcher extends Dispatcher<Android, channels.AndroidChann
   }
 
   async devices(params: channels.AndroidDevicesParams, progress: Progress): Promise<channels.AndroidDevicesResult> {
-    if (this._denyLaunch)
+    if (this._denyLaunch) {
       throw new Error(`Connecting to Android devices is not allowed.`);
+    }
     const devices = await this._object.devices(progress, params);
     return {
-      devices: devices.map(d => AndroidDeviceDispatcher.from(this, d))
+      devices: devices.map(d => AndroidDeviceDispatcher.from(this, d)),
     };
   }
 }
 
-export class AndroidDeviceDispatcher extends Dispatcher<AndroidDevice, channels.AndroidDeviceChannel, AndroidDispatcher> implements channels.AndroidDeviceChannel {
+export class AndroidDeviceDispatcher
+  extends Dispatcher<AndroidDevice, channels.AndroidDeviceChannel, AndroidDispatcher>
+  implements channels.AndroidDeviceChannel
+{
   _type_AndroidDevice = true;
 
   static from(scope: AndroidDispatcher, device: AndroidDevice): AndroidDeviceDispatcher {
@@ -56,8 +60,9 @@ export class AndroidDeviceDispatcher extends Dispatcher<AndroidDevice, channels.
       model: device.model,
       serial: device.serial,
     });
-    for (const webView of device.webViews())
+    for (const webView of device.webViews()) {
       this._dispatchEvent('webViewAdded', { webView });
+    }
     this.addObjectListener(AndroidDevice.Events.WebViewAdded, webView => this._dispatchEvent('webViewAdded', { webView }));
     this.addObjectListener(AndroidDevice.Events.WebViewRemoved, socketName => this._dispatchEvent('webViewRemoved', { socketName }));
     this.addObjectListener(AndroidDevice.Events.Close, () => this._dispatchEvent('close'));
@@ -115,16 +120,18 @@ export class AndroidDeviceDispatcher extends Dispatcher<AndroidDevice, channels.
     const keyCodes: number[] = [];
     for (let i = 0; i < text.length; ++i) {
       const code = keyMap.get(text[i].toUpperCase());
-      if (code === undefined)
+      if (code === undefined) {
         throw new Error('No mapping for ' + text[i] + ' found');
+      }
       keyCodes.push(code);
     }
     await progress.race(Promise.all(keyCodes.map(keyCode => this._object.send(progress, 'inputPress', { keyCode }))));
   }
 
   async inputPress(params: channels.AndroidDeviceInputPressParams, progress: Progress) {
-    if (!keyMap.has(params.key))
+    if (!keyMap.has(params.key)) {
       throw new Error('Unknown key: ' + params.key);
+    }
     await this._object.send(progress, 'inputPress', { keyCode: keyMap.get(params.key) });
   }
 
@@ -140,7 +147,7 @@ export class AndroidDeviceDispatcher extends Dispatcher<AndroidDevice, channels.
     await this._object.send(progress, 'inputDrag', params);
   }
 
-  async screenshot(params: channels.AndroidDeviceScreenshotParams, progress: Progress): Promise<channels.AndroidDeviceScreenshotResult> {
+  async screenshot(_params: channels.AndroidDeviceScreenshotParams, progress: Progress): Promise<channels.AndroidDeviceScreenshotResult> {
     return { binary: await this._object.screenshot(progress) };
   }
 
@@ -166,11 +173,14 @@ export class AndroidDeviceDispatcher extends Dispatcher<AndroidDevice, channels.
     return { context: BrowserContextDispatcher.from(this, context) };
   }
 
-  async close(params: channels.AndroidDeviceCloseParams, progress: Progress) {
+  async close(_params: channels.AndroidDeviceCloseParams, progress: Progress) {
     await this._object.close(progress);
   }
 
-  async connectToWebView(params: channels.AndroidDeviceConnectToWebViewParams, progress: Progress): Promise<channels.AndroidDeviceConnectToWebViewResult> {
+  async connectToWebView(
+    params: channels.AndroidDeviceConnectToWebViewParams,
+    progress: Progress
+  ): Promise<channels.AndroidDeviceConnectToWebViewResult> {
     return { context: BrowserContextDispatcher.from(this, await this._object.connectToWebView(progress, params.socketName)) };
   }
 }
@@ -200,7 +210,10 @@ class SocketSdkObject extends SdkObject implements SocketBackend {
   }
 }
 
-export class AndroidSocketDispatcher extends Dispatcher<SocketSdkObject, channels.AndroidSocketChannel, AndroidDeviceDispatcher> implements channels.AndroidSocketChannel {
+export class AndroidSocketDispatcher
+  extends Dispatcher<SocketSdkObject, channels.AndroidSocketChannel, AndroidDeviceDispatcher>
+  implements channels.AndroidSocketChannel
+{
   _type_AndroidSocket = true;
 
   constructor(scope: AndroidDeviceDispatcher, socket: SocketSdkObject) {
@@ -216,7 +229,7 @@ export class AndroidSocketDispatcher extends Dispatcher<SocketSdkObject, channel
     await progress.race(this._object.write(params.data));
   }
 
-  async close(params: channels.AndroidSocketCloseParams, progress: Progress): Promise<void> {
+  async close(_params: channels.AndroidSocketCloseParams, _progress: Progress): Promise<void> {
     this._object.close();
   }
 }
@@ -349,12 +362,13 @@ const keyMap = new Map<string, number>([
 ]);
 
 function fixupAndroidElementInfo(info: channels.AndroidElementInfo) {
-  // Some of the properties are nullable, see https://developer.android.com/reference/androidx/test/uiautomator/UiObject2.
+  /** Some of the properties are nullable, see https://developer.android.com/reference/androidx/test/uiautomator/UiObject2. */
   info.clazz = info.clazz || '';
   info.pkg = info.pkg || '';
   info.res = info.res || '';
   info.desc = info.desc || '';
   info.text = info.text || '';
-  for (const child of info.children || [])
+  for (const child of info.children || []) {
     fixupAndroidElementInfo(child);
+  }
 }

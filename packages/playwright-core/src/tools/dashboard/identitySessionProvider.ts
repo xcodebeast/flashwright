@@ -34,8 +34,9 @@ export class IdentitySessionProvider extends EventEmitter<SessionProviderEventMa
   constructor(context: api.BrowserContext) {
     super();
     const browser = context.browser();
-    if (!browser)
+    if (!browser) {
       throw new Error('SingleContextDashboardProvider requires a context with an attached browser');
+    }
     this._context = context;
     this._browser = browser;
     this._descriptor = synthesiseDescriptor(browser);
@@ -44,24 +45,26 @@ export class IdentitySessionProvider extends EventEmitter<SessionProviderEventMa
   start(): void {
     const emitTabsChanged = () => this.emit(SessionProviderEvent.TabsChanged);
     this._listeners.push(
-        eventsHelper.addEventListener(this._context, 'page', emitTabsChanged),
-        eventsHelper.addEventListener(this._context, 'pageload', emitTabsChanged),
-        eventsHelper.addEventListener(this._context, 'pageclose', emitTabsChanged),
-        eventsHelper.addEventListener(this._context, 'framenavigated', (frame: api.Frame) => {
-          if (frame === frame.page().mainFrame())
-            this.emit(SessionProviderEvent.TabsChanged);
-        }),
-        eventsHelper.addEventListener(this._context, 'close', () => {
-          this._closed = true;
-          this.emit(SessionProviderEvent.ContextClosed, this._context);
+      eventsHelper.addEventListener(this._context, 'page', emitTabsChanged),
+      eventsHelper.addEventListener(this._context, 'pageload', emitTabsChanged),
+      eventsHelper.addEventListener(this._context, 'pageclose', emitTabsChanged),
+      eventsHelper.addEventListener(this._context, 'framenavigated', (frame: api.Frame) => {
+        if (frame === frame.page().mainFrame()) {
           this.emit(SessionProviderEvent.TabsChanged);
-        }),
+        }
+      }),
+      eventsHelper.addEventListener(this._context, 'close', () => {
+        this._closed = true;
+        this.emit(SessionProviderEvent.ContextClosed, this._context);
+        this.emit(SessionProviderEvent.TabsChanged);
+      })
     );
     this.emit(SessionProviderEvent.SessionsChanged);
     this.emit(SessionProviderEvent.TabsChanged);
     const firstPage = this._context.pages()[0];
-    if (firstPage)
+    if (firstPage) {
       this.emit(SessionProviderEvent.AttachRequested, firstPage);
+    }
   }
 
   dispose(): void {
@@ -75,18 +78,22 @@ export class IdentitySessionProvider extends EventEmitter<SessionProviderEventMa
   }
 
   contextEntries(): ContextEntry[] {
-    if (this._closed)
+    if (this._closed) {
       return [];
+    }
     return [{ browser: this._browser, context: this._context, descriptor: this._descriptor }];
   }
 
   findContext(params: { browser: string; context: string }): api.BrowserContext | undefined {
-    if (this._closed)
+    if (this._closed) {
       return undefined;
-    if (params.browser !== this._descriptor.browser.guid)
+    }
+    if (params.browser !== this._descriptor.browser.guid) {
       return undefined;
-    if (contextId(this._context) !== params.context)
+    }
+    if (contextId(this._context) !== params.context) {
       return undefined;
+    }
     return this._context;
   }
 
@@ -96,7 +103,7 @@ export class IdentitySessionProvider extends EventEmitter<SessionProviderEventMa
   }
 
   async closeSession(): Promise<void> {
-    // No-op: lifecycle of the user-provided context is managed by the caller.
+    /** No-op: lifecycle of the user-provided context is managed by the caller. */
   }
 }
 

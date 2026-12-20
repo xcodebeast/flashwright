@@ -30,11 +30,7 @@ test('should record trace', async ({ launchElectronApp, newWindow, server, showT
   expect(await page.evaluate('result')).toBe('Clicked');
   await app.context().tracing.stop({ path: traceFile });
   const traceViewer = await showTraceViewer(traceFile);
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate/,
-    /Click/,
-    /Evaluate/,
-  ]);
+  await expect(traceViewer.actionTitles).toHaveText([/Navigate/, /Click/, /Evaluate/]);
 });
 
 test('should support custom protocol', async ({ launchElectronApp, newWindow, showTraceViewer }, testInfo) => {

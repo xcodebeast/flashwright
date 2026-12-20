@@ -26,59 +26,59 @@ it('should navigate to empty page with networkidle', async ({ page, server }) =>
 
 async function networkIdleTest(frame: Frame, server: TestServer, action: () => Promise<any>, isSetContent?: boolean) {
   const waitForRequest = (suffix: string) => {
-    return Promise.all([
-      server.waitForRequest(suffix),
-      frame.page().waitForRequest(server.PREFIX + suffix),
-    ]);
+    return Promise.all([server.waitForRequest(suffix), frame.page().waitForRequest(server.PREFIX + suffix)]);
   };
 
   let responseA;
   let responseB;
-  // Hold on to a bunch of requests without answering.
-  server.setRoute('/fetch-request-a.js', (req, res) => responseA = res);
+  /** Hold on to a bunch of requests without answering. */
+  server.setRoute('/fetch-request-a.js', (_req, res) => (responseA = res));
   const firstFetchResourceRequested = waitForRequest('/fetch-request-a.js');
-  server.setRoute('/fetch-request-b.js', (req, res) => responseB = res);
+  server.setRoute('/fetch-request-b.js', (_req, res) => (responseB = res));
   const secondFetchResourceRequested = waitForRequest('/fetch-request-b.js');
 
   const waitForLoadPromise = isSetContent ? Promise.resolve() : frame.waitForNavigation({ waitUntil: 'load' });
 
-  // Navigate to a page which loads immediately and then does a bunch of
-  // requests via javascript's fetch method.
+  /**
+   * Navigate to a page which loads immediately and then does a bunch of
+   * requests via javascript's fetch method.
+   */
   const actionPromise = action();
 
-  // Track when the action gets completed.
+  /** Track when the action gets completed. */
   let actionFinished = false;
-  void actionPromise.then(() => actionFinished = true);
+  void actionPromise.then(() => (actionFinished = true));
 
-  // Wait for the frame's 'load' event.
+  /** Wait for the frame's 'load' event. */
   await waitForLoadPromise;
   expect(actionFinished).toBe(false);
 
-  // Wait for the initial resource to be requested.
+  /** Wait for the initial resource to be requested. */
   await firstFetchResourceRequested;
   expect(actionFinished).toBe(false);
 
-  // Trigger the second request.
+  /** Trigger the second request. */
   await frame.page().evaluate(() => window['fetchSecond']());
-  // Finish the first request.
+  /** Finish the first request. */
   responseA.statusCode = 404;
   responseA.end(`File not found`);
 
-  // Wait for the second round to be requested.
+  /** Wait for the second round to be requested. */
   await secondFetchResourceRequested;
   expect(actionFinished).toBe(false);
 
-  // Finishing the second response should trigger networkidle.
+  /** Finishing the second response should trigger networkidle. */
   let timerTriggered = false;
-  const timer = setTimeout(() => timerTriggered = true, 500);
+  const timer = setTimeout(() => (timerTriggered = true), 500);
   responseB.statusCode = 404;
   responseB.end(`File not found`);
 
   const response = await actionPromise;
   clearTimeout(timer);
   expect(timerTriggered).toBe(true);
-  if (!isSetContent)
+  if (!isSetContent) {
     expect(response.ok()).toBe(true);
+  }
 }
 
 it('should wait for networkidle to succeed navigation', async ({ page, server }) => {
@@ -106,18 +106,28 @@ it('should wait for networkidle in waitForNavigation', async ({ page, server }) 
 
 it('should wait for networkidle in setContent', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await networkIdleTest(page.mainFrame(), server, () => {
-    return page.setContent(`<script src='networkidle.js'></script>`, { waitUntil: 'networkidle' });
-  }, true);
+  await networkIdleTest(
+    page.mainFrame(),
+    server,
+    () => {
+      return page.setContent(`<script src='networkidle.js'></script>`, { waitUntil: 'networkidle' });
+    },
+    true
+  );
 });
 
 it('should wait for networkidle in setContent with request from previous navigation', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   server.setRoute('/foo.js', () => {});
   await page.setContent(`<script>fetch('foo.js');</script>`);
-  await networkIdleTest(page.mainFrame(), server, () => {
-    return page.setContent(`<script src='networkidle.js'></script>`, { waitUntil: 'networkidle' });
-  }, true);
+  await networkIdleTest(
+    page.mainFrame(),
+    server,
+    () => {
+      return page.setContent(`<script src='networkidle.js'></script>`, { waitUntil: 'networkidle' });
+    },
+    true
+  );
 });
 
 it('should wait for networkidle when navigating iframe', async ({ page, server }) => {
@@ -128,9 +138,14 @@ it('should wait for networkidle when navigating iframe', async ({ page, server }
 
 it('should wait for networkidle in setContent from the child frame', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await networkIdleTest(page.mainFrame(), server, () => {
-    return page.setContent(`<iframe src='networkidle.html'></iframe>`, { waitUntil: 'networkidle' });
-  }, true);
+  await networkIdleTest(
+    page.mainFrame(),
+    server,
+    () => {
+      return page.setContent(`<iframe src='networkidle.html'></iframe>`, { waitUntil: 'networkidle' });
+    },
+    true
+  );
 });
 
 it('should wait for networkidle from the child frame', async ({ page, server }) => {
@@ -149,10 +164,7 @@ it('should wait for networkidle from the popup', async ({ page, server }) => {
     <button id=box5 onclick="window.open('./popup/popup.html')">Button5</button>
   `);
   for (let i = 1; i < 6; ++i) {
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.click('#box' + i)
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#box' + i)]);
     await popup.waitForLoadState('networkidle');
   }
 });
@@ -160,7 +172,9 @@ it('should wait for networkidle from the popup', async ({ page, server }) => {
 it('should wait for networkidle when iframe attaches and detaches', async ({ page, server }) => {
   server.setRoute('/empty.html', () => {});
   let done = false;
-  const promise = page.setContent(`
+  const promise = page
+    .setContent(
+      `
     <body>
       <script>
         const iframe = document.createElement('iframe');
@@ -168,7 +182,10 @@ it('should wait for networkidle when iframe attaches and detaches', async ({ pag
         document.body.appendChild(iframe);
       </script>
     </body>
-  `, { waitUntil: 'networkidle' }).then(() => done = true);
+  `,
+      { waitUntil: 'networkidle' }
+    )
+    .then(() => (done = true));
   await page.waitForTimeout(600);
   expect(done).toBe(false);
   await page.evaluate(() => {
@@ -188,7 +205,7 @@ it('should work after repeated navigations in the same page', async ({ page, ser
       body: `
         <script>
           fetch('http://localhost:8000/sample').then(res => console.log(res.json()))
-        </script>`
+        </script>`,
     });
   });
 
@@ -197,8 +214,8 @@ it('should work after repeated navigations in the same page', async ({ page, ser
     void route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
-        content: 'sample'
-      })
+        content: 'sample',
+      }),
     });
   });
 
@@ -211,7 +228,7 @@ it('should work after repeated navigations in the same page', async ({ page, ser
 it('should not wait for an open EventSource connection', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37226' });
 
-  server.setRoute('/sse', (req, res) => {
+  server.setRoute('/sse', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Connection': 'keep-alive',
@@ -219,7 +236,7 @@ it('should not wait for an open EventSource connection', async ({ page, server }
     });
     res.write('data: hello\n\n');
   });
-  server.setRoute('/sse-page.html', (req, res) => {
+  server.setRoute('/sse-page.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<script>new EventSource('/sse');</script>`);
   });
@@ -231,7 +248,7 @@ it('should not wait for an open EventSource connection', async ({ page, server }
 it('should not wait for an open EventSource connection in setContent', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37226' });
 
-  server.setRoute('/sse', (req, res) => {
+  server.setRoute('/sse', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Connection': 'keep-alive',
@@ -241,11 +258,14 @@ it('should not wait for an open EventSource connection in setContent', async ({ 
   });
 
   await page.goto(server.EMPTY_PAGE);
-  await page.setContent(`<script>
+  await page.setContent(
+    `<script>
     window.__sseOpened = new Promise(resolve => {
       const es = new EventSource('/sse');
       es.onmessage = () => resolve();
     });
-  </script>`, { waitUntil: 'networkidle' });
+  </script>`,
+    { waitUntil: 'networkidle' }
+  );
   await page.evaluate(() => window['__sseOpened']);
 });

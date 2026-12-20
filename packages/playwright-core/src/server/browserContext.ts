@@ -58,8 +58,10 @@ const BrowserContextEvent = {
   Console: 'console',
   Close: 'close',
   Page: 'page',
-  // Can't use just 'error' due to node.js special treatment of error events.
-  // @see https://nodejs.org/api/events.html#events_error_events
+  /**
+   * Can't use just 'error' due to node.js special treatment of error events.
+   * @see https://nodejs.org/api/events.html#events_error_events
+   */
   PageError: 'pageerror',
   Request: 'request',
   Response: 'response',
@@ -83,7 +85,7 @@ export type BrowserContextEventMap = {
   [BrowserContextEvent.Request]: [request: network.Request];
   [BrowserContextEvent.Response]: [response: network.Response];
   [BrowserContextEvent.RequestFailed]: [request: network.Request];
-  [BrowserContextEvent.RequestFinished]: [requestAndResponse: { request: network.Request, response: network.Response | null }];
+  [BrowserContextEvent.RequestFinished]: [requestAndResponse: { request: network.Request; response: network.Response | null }];
   [BrowserContextEvent.RequestAborted]: [request: network.Request];
   [BrowserContextEvent.RequestFulfilled]: [request: network.Request];
   [BrowserContextEvent.RequestContinued]: [request: network.Request];
@@ -129,12 +131,12 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   private _playwrightBindingExposed?: Promise<void>;
   readonly dialogManager: DialogManager;
   private _consoleApiExposed = false;
-  // Options that context methods can change after creation, restored when the context is recycled.
+  /** Options that context methods can change after creation, restored when the context is recycled. */
   private _recycleBaseline: Pick<types.BrowserContextOptions, 'geolocation' | 'extraHTTPHeaders' | 'offline' | 'httpCredentials'>;
   private _recyclingPrevented = false;
   private _reusePrevented = false;
   private _preparingRecycledPage = false;
-  // The next test's tab, opened during recycling and handed out by the first newPage() call.
+  /** The next test's tab, opened during recycling and handed out by the first newPage() call. */
   private _heldPage: Page | undefined;
   private _heldPageInitScripts: InitScript[] = [];
   private _heldPageEmulation = '';
@@ -143,20 +145,24 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   private _recycleMode = false;
   private _pendingRecycle: Promise<boolean> | undefined;
   private _recycling = false;
-  // Flashwright: preloadPages (see pagePreload.ts). What the next test is expected to open first,
-  // while this context waits for it as the browser's second recycled context.
+  /**
+   * Flashwright: preloadPages (see pagePreload.ts). What the next test is expected to open first,
+   * while this context waits for it as the browser's second recycled context.
+   */
   private _preloadHint: PreloadHint | undefined;
   private _preloadTimer: NodeJS.Timeout | undefined;
-  // How the test using this context first navigated, and whether that was its first call.
-  private _firstNavigation: { url: string, first: boolean } | undefined;
+  /** How the test using this context first navigated, and whether that was its first call. */
+  private _firstNavigation: { url: string; first: boolean } | undefined;
   private _calledBeforeFirstNavigation = false;
-  // Flashwright: the options a recycled or reused context was created with (see Browser.newContextForReuse).
+  /** Flashwright: the options a recycled or reused context was created with (see Browser.newContextForReuse). */
   reuseParams: channels.BrowserNewContextForRecycleParams | undefined;
-  // Flashwright: the slot whose recycled context this is (see Browser.newContextForReuse).
+  /** Flashwright: the slot whose recycled context this is (see Browser.newContextForReuse). */
   reuseSlot = '';
-  // Flashwright: the async context that created the context, or took it for reuse, where clients
-  // get its events (see DispatcherConnection.sendEvent): the test runner's worker can run several
-  // workers at once, each in an async context of its own, with one browser.
+  /**
+   * Flashwright: the async context that created the context, or took it for reuse, where clients
+   * get its events (see DispatcherConnection.sendEvent): the test runner's worker can run several
+   * workers at once, each in an async context of its own, with one browser.
+   */
   asyncResource = new AsyncResource('BrowserContext');
 
   constructor(browser: Browser, options: types.BrowserContextOptions, browserContextId: string | undefined) {
@@ -172,7 +178,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     });
     this._browserContextId = browserContextId;
     this._isPersistentContext = !browserContextId;
-    this._closePromise = new Promise(fulfill => this._closePromiseFulfill = fulfill);
+    this._closePromise = new Promise(fulfill => (this._closePromiseFulfill = fulfill));
     this._selectors = new Selectors(options.selectorEngines || [], options.testIdAttributeName);
 
     this.fetchRequest = new BrowserContextAPIRequestContext(this);
@@ -191,40 +197,48 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   async initialize() {
-    if (this.attribution.playwright.options.isInternalPlaywright)
+    if (this.attribution.playwright.options.isInternalPlaywright) {
       return;
-    // Debugger will pause execution upon page.pause in headed mode.
+    }
+    /** Debugger will pause execution upon page.pause in headed mode. */
     this._debugger = new Debugger(this);
 
-    // When paused, show inspector.
+    /** When paused, show inspector. */
     const shouldEnableDebugger = !this.attribution.playwright.options.isServer && (isUnderTest() || !!this._browser.options.headful);
-    // Flashwright: a context that was paused for debugging is closed at the end of its test.
+    /** Flashwright: a context that was paused for debugging is closed at the end of its test. */
     this._debugger.on(Debugger.Events.PausedStateChanged, () => this.preventReuse());
 
     if (shouldEnableDebugger) {
       this._debugger.setPauseAt();
       this._debugger.on(Debugger.Events.PausedStateChanged, () => {
-        if (this._debugger.isPaused())
+        if (this._debugger.isPaused()) {
           RecorderApp.show(this, {}).catch(() => {});
+        }
       });
     }
 
-    // When PWDEBUG=1, show inspector for each context.
+    /** When PWDEBUG=1, show inspector for each context. */
     if (debugMode() === 'inspector') {
       this._debugger.setPauseAt({ next: true });
       await RecorderApp.show(this, { pauseOnNextStatement: true });
     }
 
-    if (debugMode() === 'console')
+    if (debugMode() === 'console') {
       await this._exposeConsoleApi();
+    }
 
-    if (this._options.serviceWorkers === 'block')
-      await this.addInitScript(nullProgress, `\nif (self.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = async () => { console.warn('Service Worker registration blocked by Playwright'); };\n`);
+    if (this._options.serviceWorkers === 'block') {
+      await this.addInitScript(
+        nullProgress,
+        `\nif (self.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = async () => { console.warn('Service Worker registration blocked by Playwright'); };\n`
+      );
+    }
 
     await this._installIdleTrackerIfNeeded();
 
-    if (this._options.permissions)
+    if (this._options.permissions) {
       await this.grantPermissions(this._options.permissions);
+    }
   }
 
   debugger(): Debugger {
@@ -236,8 +250,9 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   private async _exposeConsoleApi() {
-    if (this._consoleApiExposed)
+    if (this._consoleApiExposed) {
       return;
+    }
     this._consoleApiExposed = true;
     await this.extendInjectedScript(`
       function installConsoleApi(injectedScript) { injectedScript.consoleApi.install(); }
@@ -246,28 +261,34 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   canResetForReuse(tabReuse = false): boolean {
-    if (this._closedStatus !== 'open')
+    if (this._closedStatus !== 'open') {
       return false;
-    if (tabReuse && this._reusePrevented)
+    }
+    if (tabReuse && this._reusePrevented) {
       return false;
+    }
     return !this._recycleMode || !this._recyclingPrevented;
   }
 
-  // Called when a test leaves state that a recycle cannot reliably clear, e.g. file: origins.
+  /** Called when a test leaves state that a recycle cannot reliably clear, e.g. file: origins. */
   preventRecycling() {
     this._recyclingPrevented = true;
   }
 
-  // Flashwright: called when a test leaves state that a reset does not clear either, like a debugger
-  // streaming api calls or an installed recorder. The test runner's tab reuse then gives the next
-  // test a new context; an explicit reuse (VS Code, reuseContext) keeps it, as in Playwright.
+  /**
+   * Flashwright: called when a test leaves state that a reset does not clear either, like a debugger
+   * streaming api calls or an installed recorder. The test runner's tab reuse then gives the next
+   * test a new context; an explicit reuse (VS Code, reuseContext) keeps it, as in Playwright.
+   */
   preventReuse() {
     this._reusePrevented = true;
     this.preventRecycling();
   }
 
-  // Flashwright: recycled contexts (the test runner's) hand out a new tab per test; contexts
-  // reused through Playwright's own reuse API (VS Code, debug controller) keep their page.
+  /**
+   * Flashwright: recycled contexts (the test runner's) hand out a new tab per test; contexts
+   * reused through Playwright's own reuse API (VS Code, debug controller) keep their page.
+   */
   setRecycleMode(recycle: boolean) {
     this._recycleMode = recycle;
   }
@@ -276,116 +297,153 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return this._recycleMode;
   }
 
-  // Called when the test using a recycled context ends: its pages close and the context is reset
-  // right away, while the runner moves on to the next test, which then only waits for the rest.
-  // Service workers the test started are stopped before it ends, like closing a context would:
-  // then the returned promise settles once the reset is done.
+  /**
+   * Called when the test using a recycled context ends: its pages close and the context is reset
+   * right away, while the runner moves on to the next test, which then only waits for the rest.
+   * Service workers the test started are stopped before it ends, like closing a context would:
+   * then the returned promise settles once the reset is done.
+   */
   startRecycle(): Promise<unknown> | undefined {
     const hadServiceWorkers = this.hasServiceWorkers();
     this._clearPreloadTimer();
     unwatchFirstNavigation(this);
     this._recycling = true;
-    // The pages waiting for the test's outcome (see prepareFailureScreenshots) stay as they are until then.
+    /** The pages waiting for the test's outcome (see prepareFailureScreenshots) stay as they are until then. */
     const outcome = this._failureScreenshots?.settled;
     this._pendingRecycle = outcome ? outcome.then(() => this._recycle(nullProgress)) : this._recycle(nullProgress);
-    this._pendingRecycle.then(recycled => {
-      this._recycling = false;
-      if (recycled)
-        this.schedulePreload();
-    }, () => {});
+    this._pendingRecycle.then(
+      recycled => {
+        this._recycling = false;
+        if (recycled) {
+          this.schedulePreload();
+        }
+      },
+      () => {}
+    );
     return hadServiceWorkers ? this._pendingRecycle.catch(() => {}) : undefined;
   }
 
-  // Flashwright: a context created to wait for a later test (see Browser.preloadNextPage) is as
-  // good as one that was just recycled.
+  /**
+   * Flashwright: a context created to wait for a later test (see Browser.preloadNextPage) is as
+   * good as one that was just recycled.
+   */
   markRecycled() {
     this._pendingRecycle = Promise.resolve(true);
   }
 
-  // Flashwright: preloadPages. Called on the browser's second recycled context while the other one
-  // runs a test: what the test after it will probably open first.
+  /**
+   * Flashwright: preloadPages. Called on the browser's second recycled context while the other one
+   * runs a test: what the test after it will probably open first.
+   */
   setPreloadHint(hint: PreloadHint) {
     this._preloadHint = hint;
     this.schedulePreload();
   }
 
-  // Starts loading the next test's page once this context is reset and the URL is known, timed to
-  // finish shortly before the running test is expected to end.
+  /**
+   * Starts loading the next test's page once this context is reset and the URL is known, timed to
+   * finish shortly before the running test is expected to end.
+   */
   schedulePreload() {
     const hint = this._preloadHint;
     const page = this._heldPage;
-    // Only the context waiting for the next test preloads, not one a test has taken.
-    if (!hint || this._recycling || !page || page.preload || this._closedStatus !== 'open' || this._browser.isContextForReuse(this))
+    /** Only the context waiting for the next test preloads, not one a test has taken. */
+    if (!hint || this._recycling || !page || page.preload || this._closedStatus !== 'open' || this._browser.isContextForReuse(this)) {
       return;
+    }
     const url = this._browser.preloadUrl(this, hint.path);
-    if (!url)
+    if (!url) {
       return;
+    }
     this._preloadHint = undefined;
-    const delay = hint.expectedEnd === undefined ? 0 : Math.max(0, hint.expectedEnd - kPreloadHeadStart - (this._browser.expectedLoadDuration(url) ?? 0) - monotonicTime());
+    const delay =
+      hint.expectedEnd === undefined
+        ? 0
+        : Math.max(0, hint.expectedEnd - kPreloadHeadStart - (this._browser.expectedLoadDuration(url) ?? 0) - monotonicTime());
     this._clearPreloadTimer();
     this._preloadTimer = setTimeout(() => {
       this._preloadTimer = undefined;
-      if (page === this._heldPage && !page.isClosedOrClosingOrCrashed() && !this._recycling && !this._browser.isContextForReuse(this))
+      if (page === this._heldPage && !page.isClosedOrClosingOrCrashed() && !this._recycling && !this._browser.isContextForReuse(this)) {
         this._startPreload(page, url);
+      }
     }, delay);
   }
 
   private _clearPreloadTimer() {
     this._preloadHint = undefined;
-    if (this._preloadTimer)
+    if (this._preloadTimer) {
       clearTimeout(this._preloadTimer);
+    }
     this._preloadTimer = undefined;
   }
 
   private _startPreload(page: Page, url: string) {
     const preload = new PagePreload(page, url);
     page.preload = preload;
-    preload.loaded().then(() => {
-      if (page.preload !== preload)
-        return;
-      const duration = preload.loadDuration();
-      if (duration !== undefined)
-        this._browser.recordLoadDuration(url, duration);
-      // What a goto could not report afterwards rules the document out.
-      const others = this.possiblyUninitializedPages().filter(p => p !== page && !p.isStorageStatePage);
-      if (others.length || this._downloads.size || this.hasServiceWorkers())
-        preload.markUnusable();
-      if (!this._browser.isContextForReuse(this))
-        preload.discardIfUnusable();
-    }, () => {});
+    preload.loaded().then(
+      () => {
+        if (page.preload !== preload) {
+          return;
+        }
+        const duration = preload.loadDuration();
+        if (duration !== undefined) {
+          this._browser.recordLoadDuration(url, duration);
+        }
+        /** What a goto could not report afterwards rules the document out. */
+        const others = this.possiblyUninitializedPages().filter(p => p !== page && !p.isStorageStatePage);
+        if (others.length || this._downloads.size || this.hasServiceWorkers()) {
+          preload.markUnusable();
+        }
+        if (!this._browser.isContextForReuse(this)) {
+          preload.discardIfUnusable();
+        }
+      },
+      () => {}
+    );
   }
 
-  // A preloaded document did something its goto could not report. A context that no test has
-  // taken yet is reset right away; otherwise the goto or the next call does it.
+  /**
+   * A preloaded document did something its goto could not report. A context that no test has
+   * taken yet is reset right away; otherwise the goto or the next call does it.
+   */
   preloadBecameUnusable(preload: PagePreload) {
-    if (!this._browser.isContextForReuse(this))
+    if (!this._browser.isContextForReuse(this)) {
       preload.discard().catch(() => {});
+    }
   }
 
-  // Called when one of this context's documents starts a service worker.
+  /** Called when one of this context's documents starts a service worker. */
   markPreloadsUnusable() {
-    for (const page of this.possiblyUninitializedPages())
+    for (const page of this.possiblyUninitializedPages()) {
       page.preload?.markUnusable();
+    }
   }
 
-  // Flashwright: called when a client call is made before the test's first navigation, other than
-  // the calls pagePreload.ts allows. A preloaded document has not seen it: put the page back.
+  /**
+   * Flashwright: called when a client call is made before the test's first navigation, other than
+   * the calls pagePreload.ts allows. A preloaded document has not seen it: put the page back.
+   */
   async callBeforeFirstNavigation() {
     this._calledBeforeFirstNavigation = true;
-    // Made along with the first goto: not a test to preload either.
-    if (this._firstNavigation)
+    /** Made along with the first goto: not a test to preload either. */
+    if (this._firstNavigation) {
       this._firstNavigation.first = false;
+    }
     await Promise.all(this.possiblyUninitializedPages().map(page => page.preload?.discard()));
   }
 
-  // Called by the first goto of a page in a context waiting for it (see pagePreload.ts). Only that
-  // frame's page may still show a preloaded document, if the frame is its main frame: the others
-  // are put back before the navigation starts. Calls keep being checked until the goto is done
-  // with the preload (see firstNavigationDone).
+  /**
+   * Called by the first goto of a page in a context waiting for it (see pagePreload.ts). Only that
+   * frame's page may still show a preloaded document, if the frame is its main frame: the others
+   * are put back before the navigation starts. Calls keep being checked until the goto is done
+   * with the preload (see firstNavigationDone).
+   */
   async recordFirstNavigation(url: string, frame: frames.Frame) {
     this._firstNavigation = { url, first: !this._calledBeforeFirstNavigation };
     this._browser.onFirstNavigation(this, url);
-    await Promise.all(this.possiblyUninitializedPages().map(page => page.preload && frame !== page.mainFrame() ? page.preload.discard() : undefined));
+    await Promise.all(
+      this.possiblyUninitializedPages().map(page => (page.preload && frame !== page.mainFrame() ? page.preload.discard() : undefined))
+    );
   }
 
   hasFirstNavigation(): boolean {
@@ -396,18 +454,20 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     unwatchFirstNavigation(this);
   }
 
-  // How the test that used this context navigated first; asked when it closes.
-  takeFirstNavigation(): { url: string, first: boolean } | undefined {
+  /** How the test that used this context navigated first; asked when it closes. */
+  takeFirstNavigation(): { url: string; first: boolean } | undefined {
     const firstNavigation = this._firstNavigation;
     this._firstNavigation = undefined;
     this._calledBeforeFirstNavigation = false;
     return firstNavigation;
   }
 
-  // Flashwright: undoes a preload (see PagePreload.discard): the page becomes a blank tab with no
-  // history, and what its document stored in this context is cleared like on recycling.
+  /**
+   * Flashwright: undoes a preload (see PagePreload.discard): the page becomes a blank tab with no
+   * history, and what its document stored in this context is cleared like on recycling.
+   */
   async resetPreloadedPage(page: Page) {
-    // A popup knows its opener once it is initialized.
+    /** A popup knows its opener once it is initialized. */
     const others = this.possiblyUninitializedPages().filter(p => p !== page);
     await Promise.all(others.map(p => p.waitForInitializedOrError()));
     const popups = others.filter(p => openedBy(p, page));
@@ -424,134 +484,177 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       this.doClearSiteData(page, origins),
       this.doClearCacheThrough(page),
     ]);
-    if (this._options.storageState)
+    if (this._options.storageState) {
       await this.setStorageState(nullProgress, this._options.storageState, 'initial');
+    }
   }
 
-  // Flashwright: the context of a browser handed over by another process (see browserHandoff.ts)
-  // clears the storage of the origins the previous process's tests used on its next reset.
+  /**
+   * Flashwright: the context of a browser handed over by another process (see browserHandoff.ts)
+   * clears the storage of the origins the previous process's tests used on its next reset.
+   */
   addVisitedOrigins(origins: string[]) {
-    for (const origin of origins)
+    for (const origin of origins) {
       this._origins.add(origin);
+    }
   }
 
   bindToCurrentAsyncContext() {
     this.asyncResource = new AsyncResource('BrowserContext');
   }
 
-  // Flashwright: called before the browser is handed over to another process. Waits for the reset
-  // that started when the last test ended and describes the context for the process that adopts it,
-  // or returns undefined when it cannot move: it holds state that lives in this process (a client
-  // certificate proxy, a HAR recording, a video) or that a reset cannot clear.
+  /**
+   * Flashwright: called before the browser is handed over to another process. Waits for the reset
+   * that started when the last test ended and describes the context for the process that adopts it,
+   * or returns undefined when it cannot move: it holds state that lives in this process (a client
+   * certificate proxy, a HAR recording, a video) or that a reset cannot clear.
+   */
   async prepareForHandoff(): Promise<Omit<BrowserHandoffMetadata['contexts'][number], 'slot'> | undefined> {
     const params = this.reuseParams;
-    if (!this._recycleMode || !this.supportsRecycling() || !params || !this._browserContextId || this._closedStatus !== 'open' || this._recyclingPrevented)
+    if (
+      !this._recycleMode ||
+      !this.supportsRecycling() ||
+      !params ||
+      !this._browserContextId ||
+      this._closedStatus !== 'open' ||
+      this._recyclingPrevented
+    ) {
       return;
-    if (this._clientCertificatesProxy || this.tracing.harRecorders.size || params.recordVideo)
+    }
+    if (this._clientCertificatesProxy || this.tracing.harRecorders.size || params.recordVideo) {
       return;
+    }
     await this.settleFailureScreenshots(false);
     const pending = this._pendingRecycle;
     this._pendingRecycle = undefined;
-    if (!await (pending ?? this._recycle(nullProgress)))
+    if (!(await (pending ?? this._recycle(nullProgress)))) {
       return;
-    // Flashwright: worker indices start over in the next run. Hand over a cold HTTP cache,
-    // even when the next worker happens to have the same index and options.
+    }
+    /**
+     * Flashwright: worker indices start over in the next run. Hand over a cold HTTP cache,
+     * even when the next worker happens to have the same index and options.
+     */
     if (params.httpCacheOwner !== undefined) {
-      if (!this._heldPage)
+      if (!this._heldPage) {
         return;
+      }
       await this.doClearCacheThrough(this._heldPage);
     }
     const rest = { ...params };
     delete rest.storageState;
-    if (!isPlainJSON(rest))
+    if (!isPlainJSON(rest)) {
       return;
+    }
     return { id: this._browserContextId, params: rest, origins: [...this._origins] };
   }
 
   static reusableContextHash(params: channels.BrowserNewContextForReuseParams): string {
     const paramsCopy = { ...params };
 
-    if (paramsCopy.selectorEngines?.length === 0)
+    if (paramsCopy.selectorEngines?.length === 0) {
       delete paramsCopy.selectorEngines;
+    }
 
     for (const k of Object.keys(paramsCopy)) {
       const key = k as keyof channels.BrowserNewContextForReuseParams;
-      if (paramsCopy[key] === defaultNewContextParamValues[key])
+      if (paramsCopy[key] === defaultNewContextParamValues[key]) {
         delete paramsCopy[key];
+      }
     }
 
-    for (const key of paramsThatAllowContextReuse)
+    for (const key of paramsThatAllowContextReuse) {
       delete paramsCopy[key];
+    }
     return JSON.stringify(paramsCopy);
   }
 
-  // Returns false when the context could not be recycled and should be replaced by a new one.
-  // Flashwright: lets assertions tell when nothing can change the page any more (see IdleDetector).
-  // A reused context may turn the option on later; once installed, the tracker stays.
+  /**
+   * Returns false when the context could not be recycled and should be replaced by a new one.
+   * Flashwright: lets assertions tell when nothing can change the page any more (see IdleDetector).
+   * A reused context may turn the option on later; once installed, the tracker stays.
+   */
   private async _installIdleTrackerIfNeeded() {
-    if (!this._options.failFastWhenIdle || this._idleTrackerInstalled)
+    if (!this._options.failFastWhenIdle || this._idleTrackerInstalled) {
       return;
+    }
     this._idleTrackerInstalled = true;
     await this.addInitScript(nullProgress, idleTrackerSource);
   }
 
   async resetForReuse(progress: Progress, params: channels.BrowserNewContextForReuseParams | null): Promise<boolean> {
-    // A runner that never told the previous test's outcome no longer needs its pages.
+    /** A runner that never told the previous test's outcome no longer needs its pages. */
     await progress.race(this.settleFailureScreenshots(false));
-    // A recycle started when the previous test ended must finish before this test's options apply.
+    /** A recycle started when the previous test ended must finish before this test's options apply. */
     const recycling = this._recycleMode && this.supportsRecycling();
     const pendingRecycle = recycling ? this._pendingRecycle : undefined;
     this._pendingRecycle = undefined;
     this._clearPreloadTimer();
     this._firstNavigation = undefined;
     this._calledBeforeFirstNavigation = false;
-    if (pendingRecycle && !await progress.race(pendingRecycle))
+    if (pendingRecycle && !(await progress.race(pendingRecycle))) {
       return false;
-    // A preload being undone may still have a popup or service worker to remove.
+    }
+    /** A preload being undone may still have a popup or service worker to remove. */
     const discarding = this._heldPage?.preload?.pendingDiscard();
-    if (discarding)
+    if (discarding) {
       await progress.race(discarding);
+    }
 
     await this.tracing.resetForReuse(progress);
     await this.fetchRequest.tracing().resetForReuse(progress);
 
     if (params) {
-      for (const key of paramsThatAllowContextReuse)
+      for (const key of paramsThatAllowContextReuse) {
         (this._options as any)[key] = params[key];
-      if (params.testIdAttributeName)
+      }
+      if (params.testIdAttributeName) {
         this.selectors().setTestIdAttributeName(params.testIdAttributeName);
+      }
       await progress.race(this._installIdleTrackerIfNeeded());
     }
 
-    if (recycling)
+    if (recycling) {
       return pendingRecycle ? true : await this._recycle(progress);
+    }
 
-    // Close extra pages early.
+    /** Close extra pages early. */
     let page: Page | undefined = this.pages()[0];
     const otherPages = this.possiblyUninitializedPages().filter(p => p !== page);
-    for (const p of otherPages)
+    for (const p of otherPages) {
       await p.close(progress);
+    }
     if (page && page.isClosedOrClosingOrCrashed()) {
       await page.close(progress);
       page = undefined;
     }
 
-    // Navigate to about:blank first to ensure no page scripts are running after this point.
-    // Flashwright: a page left in an endless script cannot navigate; the context is replaced instead.
-    // Scripts are off during that navigation: an unload handler or a timer of the page it leaves
-    // could otherwise still start writing storage, which would land after the clearing below.
+    /**
+     * Navigate to about:blank first to ensure no page scripts are running after this point.
+     * Flashwright: a page left in an endless script cannot navigate; the context is replaced instead.
+     * Scripts are off during that navigation: an unload handler or a timer of the page it leaves
+     * could otherwise still start writing storage, which would land after the clearing below.
+     */
     if (page) {
       await progress.race(this.doSetScriptsDisabledForReset(true));
-      const navigated = page.mainFrame().gotoImpl(progress, 'about:blank', {}).then(() => true, () => false);
-      if (!await progress.race(raceWithTimeout(navigated, kReusedPageNavigationTimeout, false)))
+      const navigated = page
+        .mainFrame()
+        .gotoImpl(progress, 'about:blank', {})
+        .then(
+          () => true,
+          () => false
+        );
+      if (!(await progress.race(raceWithTimeout(navigated, kReusedPageNavigationTimeout, false)))) {
         return false;
+      }
       await progress.race(this.doSetScriptsDisabledForReset(false));
     }
 
-    // Note: we only need to reset properties from the "paramsThatAllowContextReuse" list.
-    // All other properties force a new context.
+    /**
+     * Note: we only need to reset properties from the "paramsThatAllowContextReuse" list.
+     * All other properties force a new context.
+     */
     await this.clock.uninstall(progress);
-    // Flashwright: and what the previous test changed with context methods (see _recycleBaseline).
+    /** Flashwright: and what the previous test changed with context methods (see _recycleBaseline). */
     await this._restoreRecycleBaseline(progress);
     await progress.race(this.setUserAgent(this._options.userAgent));
     await progress.race(this.doUpdateDefaultEmulatedMedia());
@@ -562,31 +665,38 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return true;
   }
 
-  // Flashwright: hand a used context to the next test as if it were new. The next test gets a
-  // brand-new tab, opened before the previous pages close so the renderer process (and the
-  // application code it already compiled) stays warm. Everything the previous test could have
-  // changed is put back: options, permissions, cookies, per-origin storage and caches.
+  /**
+   * Flashwright: hand a used context to the next test as if it were new. The next test gets a
+   * brand-new tab, opened before the previous pages close so the renderer process (and the
+   * application code it already compiled) stays warm. Everything the previous test could have
+   * changed is put back: options, permissions, cookies, per-origin storage and caches.
+   */
   private async _recycle(progress: Progress): Promise<boolean> {
-    // In a healthy browser this takes a few milliseconds. If the previous test left something that
-    // keeps it from finishing (a hung renderer, a stuck dialog or request), replace the context
-    // instead of waiting on it.
+    /**
+     * In a healthy browser this takes a few milliseconds. If the previous test left something that
+     * keeps it from finishing (a hung renderer, a stuck dialog or request), replace the context
+     * instead of waiting on it.
+     */
     let storageStatePage: Promise<Page | undefined> | undefined;
-    const reset = this._resetForRecycle(progress, page => storageStatePage = page.catch(() => undefined));
+    const reset = this._resetForRecycle(progress, page => (storageStatePage = page.catch(() => undefined)));
     reset.catch(() => {});
-    if (!await progress.race(raceWithTimeout(reset, kRecycleTimeout, false)))
+    if (!(await progress.race(raceWithTimeout(reset, kRecycleTimeout, false)))) {
       return false;
+    }
 
     const state = this._options.storageState;
-    if (state?.credentials?.length)
+    if (state?.credentials?.length) {
       this.credentials.clear();
-    else
+    } else {
       await this.credentials.dispose(progress);
-    if (state)
+    }
+    if (state) {
       await this.setStorageState(progress, state, 'initial', await storageStatePage);
+    }
     return true;
   }
 
-  // A reused context keeps its page, which needs the options that context methods changed put back.
+  /** A reused context keeps its page, which needs the options that context methods changed put back. */
   private async _restoreRecycleBaseline(progress: Progress) {
     const baseline = structuredClone(this._recycleBaseline);
     const changed = (key: keyof typeof baseline) => JSON.stringify(this._options[key]) !== JSON.stringify(baseline[key]);
@@ -598,15 +708,18 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       this._options.offline = baseline.offline;
       await progress.race(this.doUpdateOffline());
     }
-    if (changed('geolocation'))
+    if (changed('geolocation')) {
       await progress.race(this.setGeolocation(baseline.geolocation));
-    if (changed('httpCredentials'))
+    }
+    if (changed('httpCredentials')) {
       await this.setHTTPCredentials(progress, baseline.httpCredentials);
+    }
     if (this._permissions.size) {
       this._permissions.clear();
       await progress.race(this.doClearPermissions());
-      if (this._options.permissions)
+      if (this._options.permissions) {
         await progress.race(this.grantPermissions(this._options.permissions));
+      }
     }
   }
 
@@ -615,23 +728,34 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     await this.clock.uninstall(progress);
     await progress.race(this.dialogManager.dismissAllDialogs());
 
-    // The new tab shares its renderer with the previous test's pages. If that renderer was left
-    // busy (an endless script, a stuck dialog), the tab cannot come up; replace the whole context
-    // instead, which kills the renderer just like closing the context would.
+    /**
+     * The new tab shares its renderer with the previous test's pages. If that renderer was left
+     * busy (an endless script, a stuck dialog), the tab cannot come up; replace the whole context
+     * instead, which kills the renderer just like closing the context would.
+     */
     const previousPages = this.possiblyUninitializedPages();
     this.endVideos().catch(() => {});
-    // Closing a page is acknowledged by the browser before the renderer tears it down, so its
-    // scripts could still write storage after the clearing below; stop them first.
+    /**
+     * Closing a page is acknowledged by the browser before the renderer tears it down, so its
+     * scripts could still write storage after the clearing below; stop them first.
+     */
     let scriptsStopped!: () => void;
-    const scriptsStoppedPromise = new Promise<void>(f => scriptsStopped = f);
-    const stopped = this.doStopPages(previousPages.filter(p => !p.isClosedOrClosingOrCrashed()), scriptsStopped);
+    const scriptsStoppedPromise = new Promise<void>(f => (scriptsStopped = f));
+    const stopped = this.doStopPages(
+      previousPages.filter(p => !p.isClosedOrClosingOrCrashed()),
+      scriptsStopped
+    );
     stopped.catch(() => {});
-    // Opening a tab keeps the browser busy for a while, also from relaying the answers that tell
-    // the previous pages run no scripts anymore: it waits for them.
+    /**
+     * Opening a tab keeps the browser busy for a while, also from relaying the answers that tell
+     * the previous pages run no scripts anymore: it waits for them.
+     */
     const newPage = scriptsStoppedPromise.then(() => this._openHeldPage(progress));
     newPage.catch(() => {});
-    // Stopped pages run no scripts: they close while everything they could have changed is put
-    // back. What needs no page starts right away, the rest once the new tab is up.
+    /**
+     * Stopped pages run no scripts: they close while everything they could have changed is put
+     * back. What needs no page starts right away, the rest once the new tab is up.
+     */
     const reset = stopped.then(() => {
       const downloads = [...this._downloads];
       this._downloads.clear();
@@ -641,7 +765,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       const closed = Promise.all(previousPages.map(p => p.close(progress, { reason: 'Context recycled' }).catch(() => {})));
       const done = Promise.all([
         closed.then(() => Promise.all(downloads.map(download => download.artifact.deleteOnContextClose()))),
-        this.doClearPermissions().then(() => this._options.permissions ? this.grantPermissions(this._options.permissions) : undefined),
+        this.doClearPermissions().then(() => (this._options.permissions ? this.grantPermissions(this._options.permissions) : undefined)),
         this.doClearCookies(),
       ]);
       done.catch(() => {});
@@ -649,45 +773,58 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     });
     reset.catch(() => {});
     const page = await progress.race(raceWithTimeout(newPage, kRecycledPageTimeout, undefined));
-    if (!page)
+    if (!page) {
       return false;
-    // The page that restores storageState's per-origin storage opens while the previous pages stop
-    // and storage is cleared. Pages are created one at a time: creation marks which kind it is.
-    if (this._options.storageState?.origins?.length)
-      onStorageStatePage(this.newPage(progress, true /* forStorageState */));
+    }
+    /**
+     * The page that restores storageState's per-origin storage opens while the previous pages stop
+     * and storage is cleared. Pages are created one at a time: creation marks which kind it is.
+     */
+    if (this._options.storageState?.origins?.length) {
+      /** forStorageState = true */
+      onStorageStatePage(this.newPage(progress, true));
+    }
     const { origins, closed, done } = await progress.race(reset);
-    await progress.race(Promise.all([
-      done,
-      // A service worker survives the clearing of its origin's data while a page it controls is open.
-      closed.then(() => this.doClearSiteData(page, origins)),
-      // Flashwright: only ordinary recycling can keep the HTTP cache. Discarded preloads still clear it.
-      this.doClearCacheThrough(page, this.reuseParams?.httpCacheOwner !== undefined),
-    ]));
+    await progress.race(
+      Promise.all([
+        done,
+        /** A service worker survives the clearing of its origin's data while a page it controls is open. */
+        closed.then(() => this.doClearSiteData(page, origins)),
+        /** Flashwright: only ordinary recycling can keep the HTTP cache. Discarded preloads still clear it. */
+        this.doClearCacheThrough(page, this.reuseParams?.httpCacheOwner !== undefined),
+      ])
+    );
     this._browser.didClosePreviousPages();
     return true;
   }
 
-  // Flashwright: the test of a recycled context is over. Its videos end where the test did, as they
-  // do when a context starts closing: before anything that resets the context can show in them.
-  // They are written out while the next test runs; the returned promise rejects, like closing a
-  // context does, when a video could not be recorded.
+  /**
+   * Flashwright: the test of a recycled context is over. Its videos end where the test did, as they
+   * do when a context starts closing: before anything that resets the context can show in them.
+   * They are written out while the next test runs; the returned promise rejects, like closing a
+   * context does, when a video could not be recorded.
+   */
   endVideos(): Promise<unknown> {
     const pages = this.possiblyUninitializedPages();
     const launched = Promise.all(pages.map(page => page.screencast.clientsLaunched()));
     launched.catch(() => {});
-    for (const page of pages)
+    for (const page of pages) {
       page.screencast.handlePageOrContextClose().catch(() => {});
+    }
     return launched;
   }
 
-  // Called when a recycled context is created: the first test's tab opens before storageState is
-  // restored, so the page restoring it and the test's page share one renderer process.
+  /**
+   * Called when a recycled context is created: the first test's tab opens before storageState is
+   * restored, so the page restoring it and the test's page share one renderer process.
+   */
   async openFirstHeldPage(progress: Progress) {
-    if (this._recycleMode && this.supportsRecycling())
+    if (this._recycleMode && this.supportsRecycling()) {
       await this._openHeldPage(progress);
+    }
   }
 
-  // Opens the tab the next test gets. Nothing announces it until that test asks for a page.
+  /** Opens the tab the next test gets. Nothing announces it until that test asks for a page. */
   private async _openHeldPage(progress: Progress): Promise<Page> {
     this._heldPage = undefined;
     this._preparingRecycledPage = true;
@@ -703,21 +840,23 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return page;
   }
 
-  // Flashwright: a browser launched before the test runner knew its output folders gets them when
-  // the runner adopts it (see Browser.setOutputDirs); a context it prepared for the first test
-  // then writes its traces and downloads there too.
+  /**
+   * Flashwright: a browser launched before the test runner knew its output folders gets them when
+   * the runner adopts it (see Browser.setOutputDirs); a context it prepared for the first test
+   * then writes its traces and downloads there too.
+   */
   async outputDirsChanged() {
     this.tracing.setTracesDir(this._browser.options.tracesDir);
     this.fetchRequest.tracing().setTracesDir(this._browser.options.tracesDir);
   }
 
-  // Recycling needs a backend that can clear all per-origin storage without navigating.
+  /** Recycling needs a backend that can clear all per-origin storage without navigating. */
   supportsRecycling(): boolean {
     return false;
   }
 
-  // Turns a page back into a blank tab without history, scripts enabled as configured.
-  protected async doResetPreloadedPage(page: Page): Promise<void> {
+  /** Turns a page back into a blank tab without history, scripts enabled as configured. */
+  protected async doResetPreloadedPage(_page: Page): Promise<void> {
     throw new Error('Not supported');
   }
 
@@ -725,60 +864,73 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return false;
   }
 
-  protected async doClearSiteData(page: Page, origins: string[]): Promise<void> {
-  }
+  protected async doClearSiteData(_page: Page, _origins: string[]): Promise<void> {}
 
-  // Turns scripts off for the context while its reused page leaves the previous test's document;
-  // `false` puts the context's own setting back.
-  protected async doSetScriptsDisabledForReset(disabled: boolean): Promise<void> {
-  }
+  /**
+   * Turns scripts off for the context while its reused page leaves the previous test's document;
+   * `false` puts the context's own setting back.
+   */
+  protected async doSetScriptsDisabledForReset(_disabled: boolean): Promise<void> {}
 
-  // Stops the pages' scripts and replaces their documents, calling onScriptsStopped in between.
-  protected async doStopPages(pages: Page[], onScriptsStopped: () => void): Promise<void> {
+  /** Stops the pages' scripts and replaces their documents, calling onScriptsStopped in between. */
+  protected async doStopPages(_pages: Page[], onScriptsStopped: () => void): Promise<void> {
     onScriptsStopped();
   }
 
-  // Stops (or, with frozen false, resumes) the pages' scripts and CSS animations; returns whether
-  // it could.
-  protected async doFreezePages(pages: Page[], frozen: boolean): Promise<boolean> {
+  /**
+   * Stops (or, with frozen false, resumes) the pages' scripts and CSS animations; returns whether
+   * it could.
+   */
+  protected async doFreezePages(_pages: Page[], _frozen: boolean): Promise<boolean> {
     return false;
   }
 
-  // Flashwright: screenshot: 'only-on-failure' screenshots a test's pages when its context closes,
-  // in case the test still fails afterwards, in the teardown of a fixture that outlives the
-  // context. A recycled context's pages instead stand still at that point and wait for the test's
-  // outcome (settleFailureScreenshots), which starts the recycle: they are captured only when the
-  // test has failed, or once they waited kFailureScreenshotHoldTimeout. Pages that could still
-  // change, through a call or a request in flight, an open WebSocket, a worker, a dialog or the
-  // content of kChangesOnItsOwnExpression, are captured right away as before.
+  /**
+   * Flashwright: screenshot: 'only-on-failure' screenshots a test's pages when its context closes,
+   * in case the test still fails afterwards, in the teardown of a fixture that outlives the
+   * context. A recycled context's pages instead stand still at that point and wait for the test's
+   * outcome (settleFailureScreenshots), which starts the recycle: they are captured only when the
+   * test has failed, or once they waited kFailureScreenshotHoldTimeout. Pages that could still
+   * change, through a call or a request in flight, an open WebSocket, a worker, a dialog or the
+   * content of kChangesOnItsOwnExpression, are captured right away as before.
+   */
   async prepareFailureScreenshots(pages: Page[], paths: string[], options: FailureScreenshotOptions, hold: boolean) {
     try {
-      // Every page of the context waits, not only those to capture. Whether they can is checked
-      // before they stop, so that a page that cannot wait is captured as it is, and again after,
-      // for what a script started meanwhile.
+      /**
+       * Every page of the context waits, not only those to capture. Whether they can is checked
+       * before they stop, so that a page that cannot wait is captured as it is, and again after,
+       * for what a script started meanwhile.
+       */
       const allPages = this.possiblyUninitializedPages().filter(page => !page.isClosedOrClosingOrCrashed());
-      if (!hold || !await this._canWaitForOutcome(allPages)) {
+      if (!hold || !(await this._canWaitForOutcome(allPages))) {
         await this._takeFailureScreenshots(pages, paths, options);
         return;
       }
-      if (!await raceWithTimeout(this.doFreezePages(allPages, true), kFailureScreenshotStopTimeout, false) || !await this._canWaitForOutcome(allPages)) {
-        // As they were, but for the moment they stood still.
+      if (
+        !(await raceWithTimeout(this.doFreezePages(allPages, true), kFailureScreenshotStopTimeout, false)) ||
+        !(await this._canWaitForOutcome(allPages))
+      ) {
+        /** As they were, but for the moment they stood still. */
         await raceWithTimeout(this.doFreezePages(allPages, false), kFailureScreenshotStopTimeout, false);
         await this._takeFailureScreenshots(pages, paths, options);
         return;
       }
       const request: HeldFailureScreenshots = { pages, paths, options, settled: new ManualPromise() };
-      // What could still move while they wait, unseen (a closed shadow root, a scroll in progress),
-      // moves no further than in the time a screenshot takes to start.
-      request.timer = setTimeout(() => request.capture = this._takeFailureScreenshots(pages, paths, options), kFailureScreenshotHoldTimeout);
+      /**
+       * What could still move while they wait, unseen (a closed shadow root, a scroll in progress),
+       * moves no further than in the time a screenshot takes to start.
+       */
+      request.timer = setTimeout(() => (request.capture = this._takeFailureScreenshots(pages, paths, options)), kFailureScreenshotHoldTimeout);
       this._failureScreenshots = request;
     } finally {
       this.didPrepareFailureScreenshots();
     }
   }
 
-  // The browser closing while the context decides whether its pages wait (closeRecycledContext)
-  // captures them after that.
+  /**
+   * The browser closing while the context decides whether its pages wait (closeRecycledContext)
+   * captures them after that.
+   */
   willPrepareFailureScreenshots() {
     this._failureScreenshotsPrepared = new ManualPromise();
   }
@@ -789,12 +941,13 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     prepared?.resolve();
   }
 
-  // Every caller waits until the pages are captured, also one that comes while another settles.
+  /** Every caller waits until the pages are captured, also one that comes while another settles. */
   async settleFailureScreenshots(failed: boolean) {
     await this._failureScreenshotsPrepared;
     const request = this._failureScreenshots;
-    if (!request)
+    if (!request) {
       return;
+    }
     if (request.settling) {
       await request.settled;
       return;
@@ -802,10 +955,11 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     request.settling = true;
     clearTimeout(request.timer);
     try {
-      if (request.capture)
+      if (request.capture) {
         await request.capture;
-      else if (failed)
+      } else if (failed) {
         await this._takeFailureScreenshots(request.pages, request.paths, request.options);
+      }
     } finally {
       this._failureScreenshots = undefined;
       request.settled.resolve();
@@ -813,23 +967,45 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   private async _canWaitForOutcome(pages: Page[]): Promise<boolean> {
-    if (this._hadSharedWorker || this.hasServiceWorkers())
+    if (this._hadSharedWorker || this.hasServiceWorkers()) {
       return false;
-    // A dialog left open goes with the context's dispatcher, and the script that opened it carries on.
-    if (pages.some(page => this.dialogManager.hasOpenDialogsForPage(page) || page.hasWorkers() || page.frameManager.hasOpenWebSockets() || page.frames().some(frame => frame.hasPendingNetworkOrNavigation())))
+    }
+    /** A dialog left open goes with the context's dispatcher, and the script that opened it carries on. */
+    if (
+      pages.some(
+        page =>
+          this.dialogManager.hasOpenDialogsForPage(page) ||
+          page.hasWorkers() ||
+          page.frameManager.hasOpenWebSockets() ||
+          page.frames().some(frame => frame.hasPendingNetworkOrNavigation())
+      )
+    ) {
       return false;
-    const changing = Promise.all(pages.flatMap(page => page.frames().map(async frame => {
-      const result: true | string[] = await frame.evaluateExpression(nullProgress, kChangesOnItsOwnExpression, { world: 'utility' }).catch(() => true);
-      if (result === true || !result.length)
-        return result === true;
-      const texts = await this.doReadStyleSheets(frame, result);
-      return !texts || await frame.evaluateExpression(nullProgress, kStyleSheetTextsChangeExpression, { isFunction: true, world: 'utility' }, texts).catch(() => true);
-    })));
+    }
+    const changing = Promise.all(
+      pages.flatMap(page =>
+        page.frames().map(async frame => {
+          const result: true | string[] = await frame
+            .evaluateExpression(nullProgress, kChangesOnItsOwnExpression, { world: 'utility' })
+            .catch(() => true);
+          if (result === true || !result.length) {
+            return result === true;
+          }
+          const texts = await this.doReadStyleSheets(frame, result);
+          return (
+            !texts ||
+            (await frame
+              .evaluateExpression(nullProgress, kStyleSheetTextsChangeExpression, { isFunction: true, world: 'utility' }, texts)
+              .catch(() => true))
+          );
+        })
+      )
+    );
     return !(await raceWithTimeout(changing, kFailureScreenshotStopTimeout, [true])).some(Boolean);
   }
 
-  // The text of style sheets the frame loaded, as it got them.
-  protected async doReadStyleSheets(frame: frames.Frame, urls: string[]): Promise<string[] | undefined> {
+  /** The text of style sheets the frame loaded, as it got them. */
+  protected async doReadStyleSheets(_frame: frames.Frame, _urls: string[]): Promise<string[] | undefined> {
     return undefined;
   }
 
@@ -837,33 +1013,40 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     this._hadSharedWorker = true;
   }
 
-  // Like the test runner's own screenshots: each failure is ignored.
+  /** Like the test runner's own screenshots: each failure is ignored. */
   private async _takeFailureScreenshots(pages: Page[], paths: string[], options: FailureScreenshotOptions) {
-    await Promise.all(pages.map(async (page, index) => {
-      try {
-        const buffer = await new ProgressController().run(progress => page.screenshot(progress, { ...options, type: 'png', caret: 'initial' }), kFailureScreenshotTimeout);
-        await fs.promises.mkdir(path.dirname(paths[index]), { recursive: true });
-        await fs.promises.writeFile(paths[index], buffer);
-      } catch {
-      }
-    }));
+    await Promise.all(
+      pages.map(async (page, index) => {
+        try {
+          const buffer = await new ProgressController().run(
+            progress => page.screenshot(progress, { ...options, type: 'png', caret: 'initial' }),
+            kFailureScreenshotTimeout
+          );
+          await fs.promises.mkdir(path.dirname(paths[index]), { recursive: true });
+          await fs.promises.writeFile(paths[index], buffer);
+        } catch {}
+      })
+    );
   }
 
-  // Clears the caches as clearCache() does, through one page while the others may be closing.
-  protected async doClearCacheThrough(page: Page, reuseHttpCache = false): Promise<void> {
+  /** Clears the caches as clearCache() does, through one page while the others may be closing. */
+  protected async doClearCacheThrough(_page: Page, _reuseHttpCache = false): Promise<void> {
     await this.clearCache();
   }
 
   browserClosed() {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       page._didClose();
+    }
     this._didCloseInternal();
   }
 
   private _didCloseInternal() {
     if (this._closedStatus === 'closed') {
-      // We can come here twice if we close browser context and browser
-      // at the same time.
+      /**
+       * We can come here twice if we close browser context and browser
+       * at the same time.
+       */
       return;
     }
     this._closedStatus = 'closed';
@@ -880,14 +1063,16 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return this.possiblyUninitializedPages().filter(page => page.initializedOrUndefined());
   }
 
-  // Flashwright: pages the context has announced. The tab a recycled context prepares for the next
-  // test receives context state like any page, but observers that also listen for new pages only
-  // see it once that test asks for a page.
+  /**
+   * Flashwright: pages the context has announced. The tab a recycled context prepares for the next
+   * test receives context state like any page, but observers that also listen for new pages only
+   * see it once that test asks for a page.
+   */
   announcedPages(): Page[] {
     return this.pages().filter(page => !page.isHeldForRecycle());
   }
 
-  // BrowserContext methods.
+  /** BrowserContext methods. */
   abstract possiblyUninitializedPages(): Page[];
   abstract doCreateNewPage(): Promise<Page>;
   abstract addCookies(cookies: channels.SetNetworkCookie[]): Promise<void>;
@@ -915,8 +1100,9 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   private async _cookies(urls: string | string[] | undefined = []): Promise<channels.NetworkCookie[]> {
-    if (urls && !Array.isArray(urls))
+    if (urls && !Array.isArray(urls)) {
       urls = [urls];
+    }
     return await this.doGetCookies(urls as string[]);
   }
 
@@ -929,14 +1115,17 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     const currentCookies = await this._cookies();
     const cookiesToExpire = currentCookies.filter(cookie => network.cookieMatchesClearFilter(cookie, options));
 
-    if (!cookiesToExpire.length)
+    if (!cookiesToExpire.length) {
       return;
+    }
 
-    // Keep the original value: browsers reject or ignore cookies with both empty name and value.
-    await this.addCookies(cookiesToExpire.map(cookie => ({
-      ...cookie,
-      expires: 0,
-    })));
+    /** Keep the original value: browsers reject or ignore cookies with both empty name and value. */
+    await this.addCookies(
+      cookiesToExpire.map(cookie => ({
+        ...cookie,
+        expires: 0,
+      }))
+    );
   }
 
   setHTTPCredentials(progress: Progress, httpCredentials?: HttpCredentials[]): Promise<void> {
@@ -967,12 +1156,20 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return this._playwrightBindingExposed !== undefined;
   }
 
-  async exposeBinding(progress: Progress, name: string, playwrightBinding: frames.FunctionWithSource, forClient?: unknown, noGlobal?: boolean): Promise<PageBinding> {
-    if (this._pageBindings.has(name))
+  async exposeBinding(
+    progress: Progress,
+    name: string,
+    playwrightBinding: frames.FunctionWithSource,
+    forClient?: unknown,
+    noGlobal?: boolean
+  ): Promise<PageBinding> {
+    if (this._pageBindings.has(name)) {
       throw new Error(`Function "${name}" has been already registered`);
+    }
     for (const page of this.pages()) {
-      if (page.getBinding(name))
+      if (page.getBinding(name)) {
         throw new Error(`Function "${name}" has been already registered in one of the pages`);
+      }
     }
     await progress.race(this.exposePlaywrightBindingIfNeeded());
     const binding = new PageBinding(this, name, playwrightBinding, noGlobal);
@@ -989,8 +1186,9 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   async removeExposedBinding(binding: PageBinding) {
-    if (this._pageBindings.get(binding.name) !== binding)
+    if (this._pageBindings.get(binding.name) !== binding) {
       return;
+    }
     this._pageBindings.delete(binding.name);
     await this.doRemoveInitScripts([binding.initScript]);
     const cleanup = `{ ${binding.cleanupScript} };`;
@@ -1022,7 +1220,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       await progress.race(this.doUpdateExtraHTTPHeaders());
     } catch (error) {
       this._options.extraHTTPHeaders = oldHeaders;
-      // Note: no await, headers will be reset in the background as soon as possible.
+      /** Note: no await, headers will be reset in the background as soon as possible. */
       this.doUpdateExtraHTTPHeaders().catch(() => {});
       throw error;
     }
@@ -1035,7 +1233,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       await progress.race(this.doUpdateOffline());
     } catch (error) {
       this._options.offline = oldOffline;
-      // Note: no await, offline will be reset in the background as soon as possible.
+      /** Note: no await, offline will be reset in the background as soon as possible. */
       this.doUpdateOffline().catch(() => {});
       throw error;
     }
@@ -1044,28 +1242,33 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   async loadDefaultContextAsIs(progress: Progress): Promise<Page | undefined> {
     if (!this.possiblyUninitializedPages().length) {
       const waitForEvent = helper.waitForEvent(progress, this, BrowserContext.Events.Page);
-      // Race against BrowserContext.close
+      /** Race against BrowserContext.close */
       await progress.race(Promise.race([waitForEvent.promise, this._closePromise]));
     }
     const page = this.possiblyUninitializedPages()[0];
-    if (!page)
+    if (!page) {
       return;
+    }
     const pageOrError = await progress.race(page.waitForInitializedOrError());
-    if (pageOrError instanceof Error)
+    if (pageOrError instanceof Error) {
       throw pageOrError;
+    }
     await page.mainFrame().waitForLoadState(progress, 'load');
     return page;
   }
 
   async loadDefaultContext(progress: Progress) {
     const defaultPage = await this.loadDefaultContextAsIs(progress);
-    if (!defaultPage)
+    if (!defaultPage) {
       return;
+    }
     const browserName = this._browser.options.name;
     if ((this._options.isMobile && browserName === 'chromium') || (this._options.locale && browserName === 'webkit')) {
-      // Workaround for:
-      // - chromium fails to change isMobile for existing page;
-      // - webkit fails to change locale for existing page.
+      /**
+       * Workaround for:
+       * - chromium fails to change isMobile for existing page;
+       * - webkit fails to change locale for existing page.
+       */
       await this.newPage(progress);
       await defaultPage.close(progress);
     }
@@ -1085,8 +1288,9 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
 
   proxyCredentials(): HttpCredentials | undefined {
     const proxy = this._options.proxy || this._browser.options.proxy;
-    if (!proxy?.username)
+    if (!proxy?.username) {
       return;
+    }
     return { username: proxy.username, password: proxy.password || '' };
   }
 
@@ -1101,7 +1305,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       await this.doAddInitScript(initScript);
       return initScript;
     } catch (error) {
-      // Note: no await, init script will be removed in the background as soon as possible.
+      /** Note: no await, init script will be removed in the background as soon as possible. */
       initScript.dispose().catch(() => {});
       throw error;
     }
@@ -1113,15 +1317,16 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   async addRequestInterceptor(progress: Progress, handler: network.RouteHandler): Promise<void> {
-    // Note: progress is intentionally ignored, because this operation is not cancellable and should not block in the browser anyway.
+    /** Note: progress is intentionally ignored, because this operation is not cancellable and should not block in the browser anyway. */
     this.requestInterceptors.push(handler);
     await progress.race(this.doUpdateRequestInterception());
   }
 
   async removeRequestInterceptor(handler: network.RouteHandler): Promise<void> {
     const index = this.requestInterceptors.indexOf(handler);
-    if (index === -1)
+    if (index === -1) {
       return;
+    }
     this.requestInterceptors.splice(index, 1);
     await this.notifyRoutesInFlightAboutRemovedHandler(handler);
     await this.doUpdateRequestInterception();
@@ -1136,7 +1341,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   private async _deleteAllTempDirs(): Promise<void> {
-    await Promise.all(this._tempDirs.map(async dir => await fs.promises.rm(dir, { recursive: true, force: true }).catch(e => {})));
+    await Promise.all(this._tempDirs.map(async dir => await fs.promises.rm(dir, { recursive: true, force: true }).catch(_e => {})));
   }
 
   setCustomCloseHandler(handler: (() => Promise<any>) | undefined) {
@@ -1145,67 +1350,85 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
 
   async close(progress: Progress, options: { reason?: string }) {
     let flushError: Error | undefined;
-    // Pages waiting for their test's outcome are captured before they close, as the test runner
-    // would have before closing the context.
+    /**
+     * Pages waiting for their test's outcome are captured before they close, as the test runner
+     * would have before closing the context.
+     */
     await progress.race(this.settleFailureScreenshots(true));
     if (this._closedStatus === 'open') {
-      if (options.reason)
+      if (options.reason) {
         this._closeReason = options.reason;
+      }
       this.emit(BrowserContext.Events.BeforeClose);
       this._closedStatus = 'closing';
 
-      await progress.race(Promise.all([
-        this.tracing.flush().catch(e => flushError = flushError ?? e),
-        this.fetchRequest.tracing().flush().catch(e => flushError = flushError ?? e),
-      ]));
+      await progress.race(
+        Promise.all([
+          this.tracing.flush().catch(e => (flushError = flushError ?? e)),
+          this.fetchRequest
+            .tracing()
+            .flush()
+            .catch(e => (flushError = flushError ?? e)),
+        ])
+      );
       await progress.race(Promise.all(this.pages().map(page => page.screencast.handlePageOrContextClose())));
 
       if (this._customCloseHandler) {
         await progress.race(this._customCloseHandler());
       } else {
-        // Close the context.
+        /** Close the context. */
         const disposition = await progress.race(this.doClose(options.reason));
-        if (disposition === 'close-browser')
+        if (disposition === 'close-browser') {
           await this._browser.close(progress, { reason: options.reason });
+        }
       }
 
-      // We delete downloads after context closure
-      // so that browser does not write to the download file anymore.
+      /**
+       * We delete downloads after context closure
+       * so that browser does not write to the download file anymore.
+       */
       const promises: Promise<void>[] = [];
       promises.push(this._deleteAllDownloads());
       promises.push(this._deleteAllTempDirs());
       await progress.race(Promise.all(promises));
 
-      // Custom handler should trigger didCloseInternal itself.
-      if (!this._customCloseHandler)
+      /** Custom handler should trigger didCloseInternal itself. */
+      if (!this._customCloseHandler) {
         this._didCloseInternal();
+      }
     }
     await this._closePromise;
-    if (flushError)
+    if (flushError) {
       throw flushError;
+    }
   }
 
   async newPage(progress: Progress, forStorageState?: boolean): Promise<Page> {
-    // Pages created to restore storage state must leave the recycled page for the test.
+    /** Pages created to restore storage state must leave the recycled page for the test. */
     const heldPage = forStorageState ? undefined : this._heldPage;
     let staleHeldPage: Page | undefined;
     if (heldPage) {
       this._heldPage = undefined;
-      const sameInitScripts = this._heldPageInitScripts.length === this.initScripts.length && this._heldPageInitScripts.every((script, i) => script === this.initScripts[i]);
+      const sameInitScripts =
+        this._heldPageInitScripts.length === this.initScripts.length &&
+        this._heldPageInitScripts.every((script, i) => script === this.initScripts[i]);
       if (!heldPage.isClosedOrClosingOrCrashed() && sameInitScripts && this._heldPageEmulation === this._pageEmulationKey()) {
         heldPage.revealHeldPage();
         return heldPage;
       }
-      // Init scripts added since the page was prepared did not run in its first document, and
-      // options the next test may change (viewport, media, user agent) were applied as they were.
-      // Replace it, opening the new tab first to keep the renderer warm.
+      /**
+       * Init scripts added since the page was prepared did not run in its first document, and
+       * options the next test may change (viewport, media, user agent) were applied as they were.
+       * Replace it, opening the new tab first to keep the renderer warm.
+       */
       staleHeldPage = heldPage;
     }
     try {
       return await this._createNewPage(progress, forStorageState);
     } finally {
-      if (staleHeldPage)
+      if (staleHeldPage) {
         await staleHeldPage.close(progress, { reason: 'Replaced by a new page' }).catch(() => {});
+      }
     }
   }
 
@@ -1221,8 +1444,9 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       page = await progress.race(this.doCreateNewPage());
       const pageOrError = await progress.race(page.waitForInitializedOrError());
       if (pageOrError instanceof Page) {
-        if (pageOrError.isClosed())
+        if (pageOrError.isClosed()) {
           throw new Error('Page has been closed.');
+        }
         return pageOrError;
       }
       throw pageOrError;
@@ -1242,13 +1466,17 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return this._origins;
   }
 
-  async storageState(progress: Progress, { indexedDB = false, opfs = false, credentials = false }: { indexedDB?: boolean, opfs?: boolean, credentials?: boolean } = {}): Promise<channels.BrowserContextStorageStateResult> {
+  async storageState(
+    progress: Progress,
+    { indexedDB = false, opfs = false, credentials = false }: { indexedDB?: boolean; opfs?: boolean; credentials?: boolean } = {}
+  ): Promise<channels.BrowserContextStorageStateResult> {
     const result: channels.BrowserContextStorageStateResult = {
       cookies: await this.cookies(progress),
-      origins: []
+      origins: [],
     };
-    if (credentials)
+    if (credentials) {
       result.credentials = await progress.race(this.credentials.get());
+    }
     const originsToSave = new Set(this._origins);
     const hasStorage = (storage: SerializedStorage) => !!(storage.localStorage.length || storage.indexedDB?.length || storage.opfs?.length);
 
@@ -1259,38 +1487,46 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       return script.collect({ indexedDB: ${indexedDB}, opfs: ${opfs} });
     })()`;
 
-    // First try collecting storage stage from existing pages.
+    /** First try collecting storage stage from existing pages. */
     for (const page of this.pages()) {
       const origin = page.mainFrame().origin();
-      if (!origin || !originsToSave.has(origin))
+      if (!origin || !originsToSave.has(origin)) {
         continue;
+      }
       try {
         const storage: SerializedStorage = await progress.race(page.mainFrame().nonStallingEvaluateInExistingContext(collectScript, 'utility'));
-        if (hasStorage(storage))
+        if (hasStorage(storage)) {
           result.origins.push({ origin, ...storage });
+        }
         originsToSave.delete(origin);
       } catch {
-        // When failed on the live page, we'll retry on the blank page below.
+        /** When failed on the live page, we'll retry on the blank page below. */
       }
     }
 
-    // If there are still origins to save, create a blank page to iterate over origins.
-    if (originsToSave.size)  {
+    /** If there are still origins to save, create a blank page to iterate over origins. */
+    if (originsToSave.size) {
       await this.visitOrigins(progress, originsToSave, async (frame, origin) => {
         const storage: SerializedStorage = await frame.evaluateExpression(progress, collectScript, { world: 'utility' });
-        if (hasStorage(storage))
+        if (hasStorage(storage)) {
           result.origins.push({ origin, ...storage });
+        }
       });
     }
     return result;
   }
 
   async visitOrigins(progress: Progress, origins: Set<string>, callback: (frame: frames.Frame, origin: string) => Promise<void>) {
-    const page = await this.newPage(progress, true /* forStorageState */);
+    /** forStorageState = true */
+    const page = await this.newPage(progress, true);
     try {
-      await page.addRequestInterceptor(progress, route => {
-        route.fulfill({ body: '<html></html>' }).catch(() => {});
-      }, 'prepend');
+      await page.addRequestInterceptor(
+        progress,
+        route => {
+          route.fulfill({ body: '<html></html>' }).catch(() => {});
+        },
+        'prepend'
+      );
       for (const origin of origins) {
         const frame = page.mainFrame();
         await frame.gotoImpl(progress, origin, { forStorageState: true });
@@ -1309,15 +1545,18 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     return this._preparingRecycledPage;
   }
 
-  // Flashwright: whether pointer actions wait for animations that move their target. Electron
-  // windows, whose context takes no test options, keep Playwright's behavior.
+  /**
+   * Flashwright: whether pointer actions wait for animations that move their target. Electron
+   * windows, whose context takes no test options, keep Playwright's behavior.
+   */
   waitsForAnimations(): boolean {
     return this._options.waitForAnimations ?? this._browser.options.name === 'electron';
   }
 
-  // Flashwright: see Browser.prepareRecycledContext.
+  /** Flashwright: see Browser.prepareRecycledContext. */
   prepareStorageStatePage() {
-    this._preparedStorageStatePage = (this._pendingRecycle ?? Promise.resolve()).then(() => this.newPage(nullProgress, true /* forStorageState */));
+    /** forStorageState = true */
+    this._preparedStorageStatePage = (this._pendingRecycle ?? Promise.resolve()).then(() => this.newPage(nullProgress, true));
     this._preparedStorageStatePage.catch(() => {});
   }
 
@@ -1334,35 +1573,46 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     await page?.close(nullProgress).catch(() => {});
   }
 
-  async setStorageState(progress: Progress, state: channels.BrowserNewContextParams['storageState'], mode: 'initial' | 'resetForReuse' | 'api', preparedPage?: Page) {
+  async setStorageState(
+    progress: Progress,
+    state: channels.BrowserNewContextParams['storageState'],
+    mode: 'initial' | 'resetForReuse' | 'api',
+    preparedPage?: Page
+  ) {
     let page: Page | undefined = preparedPage;
     let interceptor: network.RouteHandler | undefined;
     try {
       if (mode !== 'initial') {
         await progress.race(this.clearCache());
         await progress.race(this.doClearCookies());
-        if (state?.credentials?.length)
+        if (state?.credentials?.length) {
           this.credentials.clear();
-        else
+        } else {
           await this.credentials.dispose(progress);
+        }
       }
 
-      if (state?.cookies)
+      if (state?.cookies) {
         await progress.race(this.addCookies(state.cookies));
+      }
 
       if (state?.credentials?.length) {
-        for (const credential of state.credentials)
+        for (const credential of state.credentials) {
           await progress.race(this.credentials.create(credential));
+        }
         await this.credentials.install(progress);
       }
 
       const newOrigins = new Map(state?.origins?.map(p => [p.origin, p]) || []);
       const allOrigins = new Set([...this._origins, ...newOrigins.keys()]);
       if (allOrigins.size) {
-        if (mode === 'resetForReuse')
+        if (mode === 'resetForReuse') {
           page ??= this.pages()[0];
-        if (!page)
-          page = await this.newPage(progress, mode !== 'resetForReuse' /* forStorageState */);
+        }
+        if (!page) {
+          /** forStorageState */
+          page = await this.newPage(progress, mode !== 'resetForReuse');
+        }
 
         interceptor = (route: network.Route) => {
           route.fulfill({ body: '<html></html>' }).catch(() => {});
@@ -1379,9 +1629,12 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
             return script.restore(${JSON.stringify(newOrigins.get(origin))});
           })()`;
           await frame.evaluateExpression(progress, restoreScript, { world: 'utility' });
-          // Flashwright: a reused context also starts without the origin's Cache Storage, as a new one would.
-          if (mode === 'resetForReuse')
-            await frame.evaluateExpression(progress, `self.caches && caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key))))`, { world: 'utility' });
+          /** Flashwright: a reused context also starts without the origin's Cache Storage, as a new one would. */
+          if (mode === 'resetForReuse') {
+            await frame.evaluateExpression(progress, `self.caches && caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key))))`, {
+              world: 'utility',
+            });
+          }
         }
       }
       this._origins = new Set([...newOrigins.keys()]);
@@ -1389,10 +1642,11 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       rewriteErrorMessage(error, `Error setting storage state:\n` + error.message);
       throw error;
     } finally {
-      if (mode !== 'resetForReuse')
+      if (mode !== 'resetForReuse') {
         await page?.close(progress);
-      else if (interceptor)
+      } else if (interceptor) {
         await page?.removeRequestInterceptor(interceptor);
+      }
     }
   }
 
@@ -1424,23 +1678,32 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
 }
 
 export function validateBrowserContextOptions(options: types.BrowserContextOptions, browserOptions: BrowserOptions) {
-  if (options.noDefaultViewport && options.deviceScaleFactor !== undefined)
+  if (options.noDefaultViewport && options.deviceScaleFactor !== undefined) {
     throw new Error(`"deviceScaleFactor" option is not supported with null "viewport"`);
-  if (options.noDefaultViewport && !!options.isMobile)
+  }
+  if (options.noDefaultViewport && !!options.isMobile) {
     throw new Error(`"isMobile" option is not supported with null "viewport"`);
-  if (options.acceptDownloads === undefined && browserOptions.name !== 'electron')
+  }
+  if (options.acceptDownloads === undefined && browserOptions.name !== 'electron') {
     options.acceptDownloads = 'accept';
-  // Electron requires explicit acceptDownloads: true since we wait for
-  // https://github.com/electron/electron/pull/41718 to be widely shipped.
-  // In 6-12 months, we can remove this check.
-  else if (options.acceptDownloads === undefined && browserOptions.name === 'electron')
+  }
+  /**
+   * Electron requires explicit acceptDownloads: true since we wait for
+   * https://github.com/electron/electron/pull/41718 to be widely shipped.
+   * In 6-12 months, we can remove this check.
+   */
+  else if (options.acceptDownloads === undefined && browserOptions.name === 'electron') {
     options.acceptDownloads = 'internal-browser-default';
-  if (!options.viewport && !options.noDefaultViewport)
+  }
+  if (!options.viewport && !options.noDefaultViewport) {
     options.viewport = { width: 1280, height: 720 };
-  if (options.proxy)
+  }
+  if (options.proxy) {
     options.proxy = normalizeProxySettings(options.proxy);
-  if (options.recordVideo?.fps !== undefined && options.recordVideo.fps <= 0)
+  }
+  if (options.recordVideo?.fps !== undefined && options.recordVideo.fps <= 0) {
     throw new Error(`"recordVideo.fps" must be a positive number, got ${options.recordVideo.fps}`);
+  }
   verifyGeolocation(options.geolocation);
 }
 
@@ -1450,32 +1713,42 @@ export function findMatchingHttpCredentials(credentials: HttpCredentials[] | und
 }
 
 export function verifyGeolocation(geolocation?: types.Geolocation): asserts geolocation is types.Geolocation {
-  if (!geolocation)
+  if (!geolocation) {
     return;
+  }
   geolocation.accuracy = geolocation.accuracy || 0;
   const { longitude, latitude, accuracy } = geolocation;
-  if (longitude < -180 || longitude > 180)
+  if (longitude < -180 || longitude > 180) {
     throw new Error(`geolocation.longitude: precondition -180 <= LONGITUDE <= 180 failed.`);
-  if (latitude < -90 || latitude > 90)
+  }
+  if (latitude < -90 || latitude > 90) {
     throw new Error(`geolocation.latitude: precondition -90 <= LATITUDE <= 90 failed.`);
-  if (accuracy < 0)
+  }
+  if (accuracy < 0) {
     throw new Error(`geolocation.accuracy: precondition 0 <= ACCURACY failed.`);
+  }
 }
 
 export function verifyClientCertificates(clientCertificates?: types.BrowserContextOptions['clientCertificates']) {
-  if (!clientCertificates)
+  if (!clientCertificates) {
     return;
+  }
   for (const cert of clientCertificates) {
-    if (!cert.origin)
+    if (!cert.origin) {
       throw new Error(`clientCertificates.origin is required`);
-    if (!cert.cert && !cert.key && !cert.passphrase && !cert.pfx)
+    }
+    if (!cert.cert && !cert.key && !cert.passphrase && !cert.pfx) {
       throw new Error('None of cert, key, passphrase or pfx is specified');
-    if (cert.cert && !cert.key)
+    }
+    if (cert.cert && !cert.key) {
       throw new Error('cert is specified without key');
-    if (!cert.cert && cert.key)
+    }
+    if (!cert.cert && cert.key) {
       throw new Error('key is specified without cert');
-    if (cert.pfx && (cert.cert || cert.key))
+    }
+    if (cert.pfx && (cert.cert || cert.key)) {
       throw new Error('pfx is specified together with cert, key or passphrase');
+    }
   }
 }
 
@@ -1483,52 +1756,67 @@ export function normalizeProxySettings(proxy: types.ProxySettings): types.ProxyS
   let { server, bypass } = proxy;
   let url;
   try {
-    // new URL('127.0.0.1:8080') throws
-    // new URL('localhost:8080') fails to parse host or protocol
-    // In both of these cases, we need to try re-parse URL with `http://` prefix.
+    /**
+     * new URL('127.0.0.1:8080') throws
+     * new URL('localhost:8080') fails to parse host or protocol
+     * In both of these cases, we need to try re-parse URL with `http://` prefix.
+     */
     url = new URL(server);
-    if (!url.host || !url.protocol)
+    if (!url.host || !url.protocol) {
       url = new URL('http://' + server);
-  } catch (e) {
+    }
+  } catch {
     url = new URL('http://' + server);
   }
-  if (url.protocol === 'socks4:' && (proxy.username || proxy.password))
+  if (url.protocol === 'socks4:' && (proxy.username || proxy.password)) {
     throw new Error(`Socks4 proxy protocol does not support authentication`);
-  if (url.protocol === 'socks5:' && (proxy.username || proxy.password))
+  }
+  if (url.protocol === 'socks5:' && (proxy.username || proxy.password)) {
     throw new Error(`Browser does not support socks5 proxy authentication`);
+  }
   server = url.protocol + '//' + url.host;
-  if (bypass)
-    bypass = bypass.split(',').map(t => t.trim()).join(',');
+  if (bypass) {
+    bypass = bypass
+      .split(',')
+      .map(t => t.trim())
+      .join(',');
+  }
   return { ...proxy, server, bypass };
 }
 
-// A new tab in a healthy renderer is ready within a few milliseconds, and the whole reset within
-// tens of milliseconds.
+/**
+ * A new tab in a healthy renderer is ready within a few milliseconds, and the whole reset within
+ * tens of milliseconds.
+ */
 const kRecycledPageTimeout = 500;
-// Flashwright: how long a reused context's page may take to navigate away from the previous test.
+/** Flashwright: how long a reused context's page may take to navigate away from the previous test. */
 const kReusedPageNavigationTimeout = 2000;
 const kRecycleTimeout = 1500;
-// Flashwright: see prepareFailureScreenshots. The runner gives each of its screenshots 5 seconds.
-// A test's outcome comes well within a millisecond of its context closing, unless a fixture that
-// outlives the context takes time to tear down.
+/**
+ * Flashwright: see prepareFailureScreenshots. The runner gives each of its screenshots 5 seconds.
+ * A test's outcome comes well within a millisecond of its context closing, unless a fixture that
+ * outlives the context takes time to tear down.
+ */
 const kFailureScreenshotStopTimeout = 500;
 const kFailureScreenshotTimeout = 5000;
 const kFailureScreenshotHoldTimeout = 20;
 const kMaxElementsToLookThrough = 50000;
 
-type FailureScreenshotOptions = { fullPage?: boolean, omitBackground?: boolean };
+type FailureScreenshotOptions = { fullPage?: boolean; omitBackground?: boolean };
 type HeldFailureScreenshots = {
-  pages: Page[],
-  paths: string[],
-  options: FailureScreenshotOptions,
-  settled: ManualPromise<void>,
-  timer?: NodeJS.Timeout,
-  capture?: Promise<void>,
-  settling?: boolean,
+  pages: Page[];
+  paths: string[];
+  options: FailureScreenshotOptions;
+  settled: ManualPromise<void>;
+  timer?: NodeJS.Timeout;
+  capture?: Promise<void>;
+  settling?: boolean;
 };
 
-// A function of the list it adds the style sheets it cannot read to, which tells whether a style
-// sheet has styles for the scripting media feature.
+/**
+ * A function of the list it adds the style sheets it cannot read to, which tells whether a style
+ * sheet has styles for the scripting media feature.
+ */
 const kScriptingStylesSource = `unreadable => {
   const forScripting = media => !!media && /scripting/i.test(media.mediaText);
   const rulesChange = rules => [...rules].some(rule => forScripting(rule.media) ||
@@ -1550,15 +1838,17 @@ const kScriptingStylesSource = `unreadable => {
   return sheetChanges;
 }`;
 
-// Whether a document can still change once its scripts and CSS animations have stopped, other than
-// the way content that moves by itself does (a blinking caret, an animated image, a smooth scroll):
-// an image or font still loading, a scheduled refresh, or styles for the scripting media feature,
-// which stopping the scripts flips. Also playing media and SMIL animations, which are rare enough
-// to capture right away. Closed shadow roots are out of reach, as they are for locators, including
-// styles of theirs for the scripting media feature, a pairing too rare to look for at the cost of a
-// snapshot of the whole document. A document too large to look through counts as changing. Gives
-// the style sheets it could not read, those of other origins, for the server to read
-// (doReadStyleSheets).
+/**
+ * Whether a document can still change once its scripts and CSS animations have stopped, other than
+ * the way content that moves by itself does (a blinking caret, an animated image, a smooth scroll):
+ * an image or font still loading, a scheduled refresh, or styles for the scripting media feature,
+ * which stopping the scripts flips. Also playing media and SMIL animations, which are rare enough
+ * to capture right away. Closed shadow roots are out of reach, as they are for locators, including
+ * styles of theirs for the scripting media feature, a pairing too rare to look for at the cost of a
+ * snapshot of the whole document. A document too large to look through counts as changing. Gives
+ * the style sheets it could not read, those of other origins, for the server to read
+ * (doReadStyleSheets).
+ */
 const kChangesOnItsOwnExpression = `(() => {
   const unreadable = [];
   const sheetChanges = (${kScriptingStylesSource})(unreadable);
@@ -1608,8 +1898,10 @@ const kChangesOnItsOwnExpression = `(() => {
   return document.fonts.status !== 'loaded' || unreadable;
 })()`;
 
-// The style sheets of other origins, read as they are, are parsed in a document of their own, which
-// loads none of the style sheets they import.
+/**
+ * The style sheets of other origins, read as they are, are parsed in a document of their own, which
+ * loads none of the style sheets they import.
+ */
 const kStyleSheetTextsChangeExpression = `texts => {
   const sheetChanges = (${kScriptingStylesSource})([]);
   const document = window.document.implementation.createHTMLDocument('');
@@ -1623,26 +1915,33 @@ const kStyleSheetTextsChangeExpression = `texts => {
 
 function openedBy(page: Page, opener: Page): boolean {
   for (let p = page.opener(); p; p = p.opener()) {
-    if (p === opener)
+    if (p === opener) {
       return true;
+    }
   }
   return false;
 }
 
-// Flashwright: see BrowserContext.setPreloadHint. The path (with query and hash) is taken relative to
-// the test's last first navigation, which also has the current server's origin and port; without
-// a path, the URL the running test navigates to first.
-export type PreloadHint = { path?: string, expectedEnd?: number };
+/**
+ * Flashwright: see BrowserContext.setPreloadHint. The path (with query and hash) is taken relative to
+ * the test's last first navigation, which also has the current server's origin and port; without
+ * a path, the URL the running test navigates to first.
+ */
+export type PreloadHint = { path?: string; expectedEnd?: number };
 
-// A preload is timed to finish this long before the running test is expected to end, leaving time
-// for what the document fetches after it loads.
+/**
+ * A preload is timed to finish this long before the running test is expected to end, leaving time
+ * for what the document fetches after it loads.
+ */
 const kPreloadHeadStart = 100;
 
-// Resolves with `timeoutValue` if `promise` takes longer than `timeout`. The timer is cleared as
-// soon as the promise settles, so it does not keep the recycled context's old pages reachable.
+/**
+ * Resolves with `timeoutValue` if `promise` takes longer than `timeout`. The timer is cleared as
+ * soon as the promise settles, so it does not keep the recycled context's old pages reachable.
+ */
 export function raceWithTimeout<T, V>(promise: Promise<T>, timeout: number, timeoutValue: V): Promise<T | V> {
   let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<V>(f => timer = setTimeout(() => f(timeoutValue), timeout));
+  const timedOut = new Promise<V>(f => (timer = setTimeout(() => f(timeoutValue), timeout)));
   return Promise.race([promise, timedOut]).finally(() => clearTimeout(timer));
 }
 
@@ -1656,10 +1955,10 @@ const paramsThatAllowContextReuse: (keyof channels.BrowserNewContextForReusePara
   'viewport',
   'testIdAttributeName',
   'waitForAnimations',
-  // Flashwright: read on every navigation and API request, so it can change between tests.
+  /** Flashwright: read on every navigation and API request, so it can change between tests. */
   'baseURL',
   'failFastWhenIdle',
-  // Flashwright: read whenever a selector is resolved.
+  /** Flashwright: read whenever a selector is resolved. */
   'locatorPolicy',
 ];
 
@@ -1681,9 +1980,11 @@ const defaultNewContextParamValues: channels.BrowserNewContextForReuseParams = {
 };
 
 function isPlainJSON(value: unknown): boolean {
-  if (value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))
+  if (value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value)) {
     return true;
-  if (Array.isArray(value))
+  }
+  if (Array.isArray(value)) {
     return value.every(isPlainJSON);
+  }
   return typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype && Object.values(value as object).every(isPlainJSON);
 }

@@ -27,27 +27,30 @@ async function resolveStory(id: string): Promise<React.ComponentType<any> | unde
   const sep = id.lastIndexOf('/');
   const [path, name] = [id.slice(0, sep), id.slice(sep + 1)];
   const file = Object.keys(stories).find(f => storyId(f) === path || storyId(f).endsWith('/' + path));
-  const mod = (file && await stories[file]()) as Record<string, any> | undefined;
+  const mod = (file && (await stories[file]())) as Record<string, any> | undefined;
   return mod?.[name] ?? mod?.default;
 }
 
 const wrapperElement = document.getElementById('wrapper')!;
 let root: Root | undefined;
 
-(window as any).mount = async ({ story, props }: { story: string, props?: Record<string, any> }) => {
+(window as any).mount = async ({ story, props }: { story: string; props?: Record<string, any> }) => {
   const Story = await resolveStory(story);
-  if (!Story)
+  if (!Story) {
     throw new Error(`Unknown story: ${story}`);
-  // Reuse the root so that update() reconciles and preserves state.
+  }
+  /** Reuse the root so that update() reconciles and preserves state. */
   root ??= createRoot(wrapperElement);
-  // flushSync so that a render error rejects the promise instead of being swallowed.
-  flushSync(() => root!.render(
-    <SearchParamsProvider>
-      <div id="root">
-        <Story {...props} />
-      </div>
-    </SearchParamsProvider>
-  ));
+  /** flushSync so that a render error rejects the promise instead of being swallowed. */
+  flushSync(() =>
+    root!.render(
+      <SearchParamsProvider>
+        <div id='root'>
+          <Story {...props} />
+        </div>
+      </SearchParamsProvider>
+    )
+  );
 };
 
 (window as any).unmount = async () => {
@@ -56,27 +59,36 @@ let root: Root | undefined;
 };
 
 async function listStories(): Promise<string[]> {
-  const lists = await Promise.all(Object.entries(stories).map(async ([file, loadModule]) => {
-    const mod = await loadModule() as Record<string, any>;
-    return Object.keys(mod).filter(name => typeof mod[name] === 'function').map(name => `${storyId(file)}/${name}`);
-  }));
+  const lists = await Promise.all(
+    Object.entries(stories).map(async ([file, loadModule]) => {
+      const mod = (await loadModule()) as Record<string, any>;
+      return Object.keys(mod)
+        .filter(name => typeof mod[name] === 'function')
+        .map(name => `${storyId(file)}/${name}`);
+    })
+  );
   return lists.flat().sort();
 }
 
 const pickerElement = document.getElementById('picker') as HTMLSelectElement;
 let pickerPopulated = false;
 async function populatePicker() {
-  if (pickerPopulated)
+  if (pickerPopulated) {
     return;
+  }
   pickerPopulated = true;
-  for (const id of await listStories())
+  for (const id of await listStories()) {
     pickerElement.add(new Option(id, id));
+  }
 }
-// Populate on mouseenter/focus rather than on click, because an already-open
-// select popup does not refresh when options are added.
+/**
+ * Populate on mouseenter/focus rather than on click, because an already-open
+ * select popup does not refresh when options are added.
+ */
 pickerElement.addEventListener('mouseenter', () => void populatePicker());
 pickerElement.addEventListener('focus', () => void populatePicker());
 pickerElement.addEventListener('change', () => {
-  if (pickerElement.value)
+  if (pickerElement.value) {
     void (window as any).mount({ story: pickerElement.value });
+  }
 });

@@ -54,20 +54,23 @@ const workspace = {
       console.log('test');
       console.error('test');
     });
-  `
+  `,
 };
 
-test('setup should run global setup and teardown', async ({ startClient }, { workerIndex }) => {
+test('setup should run global setup and teardown', async ({ startClient }, { workerIndex: _workerIndex }) => {
   await writeFiles(workspace);
   const { client } = await startClient();
 
-  // Call planner_setup_page without specifying a project - should use first top-level project
-  expect(await client.callTool({
-    name: 'planner_setup_page',
-    arguments: {
-      seedFile: 'a.test.ts',
-    },
-  })).toHaveTextResponse(expect.stringContaining(`[WebServer] web server started
+  /** Call planner_setup_page without specifying a project - should use first top-level project */
+  expect(
+    await client.callTool({
+      name: 'planner_setup_page',
+      arguments: {
+        seedFile: 'a.test.ts',
+      },
+    })
+  ).toHaveTextResponse(
+    expect.stringContaining(`[WebServer] web server started
 [err] [WebServer] web server started
 global setup
 [err] global setup
@@ -75,20 +78,23 @@ global setup
 Running 1 test using 1 worker
 test
 [err] test
-### Paused at end of test. ready for interaction`));
+### Paused at end of test. ready for interaction`)
+  );
 });
 
 test('test_run should run global setup and teardown', async ({ startClient }) => {
   await writeFiles(workspace);
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'test_run',
-    arguments: {
-      locations: ['a.test.ts'],
-      projects: ['chromium'],
-    },
-  })).toHaveTextResponse(`[WebServer] web server started
+  expect(
+    await client.callTool({
+      name: 'test_run',
+      arguments: {
+        locations: ['a.test.ts'],
+        projects: ['chromium'],
+      },
+    })
+  ).toHaveTextResponse(`[WebServer] web server started
 [err] [WebServer] web server started
 global setup
 [err] global setup
@@ -111,12 +117,14 @@ test('test_debug should run global setup and teardown', async ({ startClient }) 
   });
   const [, id] = listResult.content[0].text.match(/\[id=([^\]]+)\]/);
 
-  expect(await client.callTool({
-    name: 'test_debug',
-    arguments: {
-      test: { id, title: 'pass' },
-    },
-  })).toHaveTextResponse(`[WebServer] web server started
+  expect(
+    await client.callTool({
+      name: 'test_debug',
+      arguments: {
+        test: { id, title: 'pass' },
+      },
+    })
+  ).toHaveTextResponse(`[WebServer] web server started
 [err] [WebServer] web server started
 global setup
 [err] global setup

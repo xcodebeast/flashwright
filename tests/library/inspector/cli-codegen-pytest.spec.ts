@@ -27,7 +27,7 @@ def test_example(page: Page) -> None:`;
   await cli.waitFor(expectedResult);
 });
 
-test('should print the correct context options when using a device and lang', async ({ browserName, runCLI, server }, testInfo) => {
+test('should print the correct context options when using a device and lang', async ({ browserName, runCLI, server }, _testInfo) => {
   test.skip(browserName !== 'webkit');
 
   const cli = runCLI(['--target=python-pytest', '--device=iPhone 11', '--lang=en-US', server.EMPTY_PAGE]);
@@ -46,7 +46,7 @@ def test_example(page: Page) -> None:
 `);
 });
 
-test('should save the codegen output to a file if specified', async ({ runCLI, server }, testInfo) => {
+test('should save the codegen output to a file if specified', async ({ runCLI, server }, _testInfo) => {
   const cli = runCLI(['--target=python-pytest', server.EMPTY_PAGE]);
   await cli.waitFor(`import re
 from playwright.sync_api import Page, expect

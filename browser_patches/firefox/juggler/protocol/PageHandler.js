@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -85,11 +85,13 @@ export class PageHandler {
     this._reportedFrameIds = new Set();
     this._networkEventsForUnreportedFrameIds = new Map();
 
-    // `Page.ready` protocol event is emitted whenever page has completed initialization, e.g.
-    // finished all the transient navigations to the `about:blank`.
-    //
-    // We'd like to avoid reporting meaningful events before the `Page.ready` since they are likely
-    // to be ignored by the protocol clients.
+    /**
+     * `Page.ready` protocol event is emitted whenever page has completed initialization, e.g.
+     * finished all the transient navigations to the `about:blank`.
+     *
+     * We'd like to avoid reporting meaningful events before the `Page.ready` since they are likely
+     * to be ignored by the protocol clients.
+     */
     this._isPageReady = false;
 
     this._pageEventSink = {};
@@ -221,7 +223,7 @@ export class PageHandler {
   }
 
   async ['Page.close']({runBeforeUnload}) {
-    // Postpone target close to deliver response in session.
+    /** Postpone target close to deliver response in session. */
     Services.tm.dispatchToMainThread(() => {
       this._pageTarget.close(runBeforeUnload);
     });
@@ -317,9 +319,11 @@ export class PageHandler {
     const rect = new DOMRect(clip.x, clip.y, clip.width, clip.height);
 
     const browsingContext = this._pageTarget.linkedBrowser().browsingContext;
-    // `win.devicePixelRatio` returns a non-overriden value to priveleged code.
-    // See https://bugzilla.mozilla.org/show_bug.cgi?id=1761032
-    // See https://phabricator.services.mozilla.com/D141323
+    /**
+     * `win.devicePixelRatio` returns a non-overriden value to priveleged code.
+     * See https://bugzilla.mozilla.org/show_bug.cgi?id=1761032
+     * See https://phabricator.services.mozilla.com/D141323
+     */
     const devicePixelRatio = browsingContext.overrideDPPX || this._pageTarget._window.devicePixelRatio;
     const scale = omitDeviceScaleFactor ? 1 : devicePixelRatio;
     const canvasWidth = rect.width * scale;
@@ -335,16 +339,18 @@ export class PageHandler {
     let snapshot;
     while (!snapshot) {
       try {
-        //TODO(fission): browsingContext will change in case of cross-group navigation.
+        /** TODO(fission): browsingContext will change in case of cross-group navigation. */
         snapshot = await browsingContext.currentWindowGlobal.drawSnapshot(
           rect,
           scale,
           "rgb(255,255,255)"
         );
       } catch (e) {
-        // The currentWindowGlobal.drawSnapshot might throw
-        // NS_ERROR_LOSS_OF_SIGNIFICANT_DATA if called during navigation.
-        // wait a little and re-try.
+        /**
+         * The currentWindowGlobal.drawSnapshot might throw
+         * NS_ERROR_LOSS_OF_SIGNIFICANT_DATA if called during navigation.
+         * wait a little and re-try.
+         */
         await new Promise(x => setTimeout(x, 50));
       }
     }
@@ -378,8 +384,10 @@ export class PageHandler {
     let sameDocumentNavigation = false;
     try {
       const uri = NetUtil.newURI(url);
-      // This is the same check that verifes browser-side if this is the same-document navigation.
-      // See CanonicalBrowsingContext::SupportsLoadingInParent.
+      /**
+       * This is the same check that verifes browser-side if this is the same-document navigation.
+       * See CanonicalBrowsingContext::SupportsLoadingInParent.
+       */
       sameDocumentNavigation = browsingContext.currentURI && uri.hasRef && uri.equalsExceptRef(browsingContext.currentURI);
     } catch (e) {
       throw new Error(`Invalid url: "${url}"`);
@@ -408,9 +416,11 @@ export class PageHandler {
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
       loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_IS_LINK,
       referrerInfo,
-      // postData: null,
-      // headers: null,
-      // Fake user activation.
+      /**
+       * postData: null,
+       * headers: null,
+       * Fake user activation.
+       */
       hasValidUserGestureActivation: true,
     });
     unsubscribe();
@@ -456,7 +466,7 @@ export class PageHandler {
   }
 
   async ['Page.dispatchKeyEvent']({type, keyCode, code, key, repeat, location, text}) {
-    // key events don't fire if we are dragging.
+    /** key events don't fire if we are dragging. */
     if (this._isDragging) {
       if (type === 'keydown' && key === 'Escape') {
         await this._contentPage.send('dispatchDragEvent', {
@@ -484,11 +494,11 @@ export class PageHandler {
   async ['Page.dispatchMouseEvent']({type, x, y, button, clickCount, modifiers, buttons}) {
     const win = this._pageTarget._window;
     const sendEvents = async (types) => {
-      // 1. Scroll element to the desired location first; the coordinates are relative to the element.
+      /** 1. Scroll element to the desired location first; the coordinates are relative to the element. */
       this._pageTarget._linkedBrowser.scrollRectIntoViewIfNeeded(x, y, 0, 0);
-      // 2. Get element's bounding box in the browser after the scroll is completed.
+      /** 2. Get element's bounding box in the browser after the scroll is completed. */
       const boundingBox = this._pageTarget._linkedBrowser.getBoundingClientRect();
-      // 3. Make sure compositor is flushed after scrolling.
+      /** 3. Make sure compositor is flushed after scrolling. */
       if (win.windowUtils.flushApzRepaints())
         await helper.awaitTopic('apz-repaints-flushed');
 
@@ -518,25 +528,31 @@ export class PageHandler {
       await Promise.all(promises);
     };
 
-    // We must switch to proper tab in the tabbed browser so that
-    // 1. Event is dispatched to a proper renderer.
-    // 2. We receive an ack from the renderer for the dispatched event.
+    /**
+     * We must switch to proper tab in the tabbed browser so that
+     * 1. Event is dispatched to a proper renderer.
+     * 2. We receive an ack from the renderer for the dispatched event.
+     */
     await this._pageTarget.activateAndRun(async () => {
       this._pageTarget.ensureContextMenuClosed();
-      // If someone asks us to dispatch mouse event outside of viewport, then we normally would drop it.
+      /** If someone asks us to dispatch mouse event outside of viewport, then we normally would drop it. */
       const boundingBox = this._pageTarget._linkedBrowser.getBoundingClientRect();
       if (x < 0 || y < 0 || x > boundingBox.width || y > boundingBox.height) {
         if (type !== 'mousemove')
           return;
 
-        // A special hack: if someone tries to do `mousemove` outside of
-        // viewport coordinates, then move the mouse off from the Web Content.
-        // This way we can eliminate all the hover effects.
-        // NOTE: since this won't go inside the renderer, there's no need to wait for ACK.
+        /**
+         * A special hack: if someone tries to do `mousemove` outside of
+         * viewport coordinates, then move the mouse off from the Web Content.
+         * This way we can eliminate all the hover effects.
+         * NOTE: since this won't go inside the renderer, there's no need to wait for ACK.
+         */
         win.synthesizeMouseEvent(
           'mousemove',
-          0 /* x */,
-          0 /* y */,
+          /** x = 0 */
+          0,
+          /** y = 0 */
+          0,
           {
             identifier: win.windowUtils.DEFAULT_MOUSE_POINTER_ID,
             button,
@@ -575,10 +591,12 @@ export class PageHandler {
         const watcher = new EventWatcher(this._pageEventSink, ['dragstart', 'juggler-drag-finalized'], this._pendingEventWatchers);
         await sendEvents(['mousemove']);
 
-        // The order of events after 'mousemove' is sent:
-        // 1. [dragstart] - might or might NOT be emitted
-        // 2. [mousemove] - always emitted. This was awaited as part of `sendEvents` call.
-        // 3. [juggler-drag-finalized] - only emitted if dragstart was emitted.
+        /**
+         * The order of events after 'mousemove' is sent:
+         * 1. [dragstart] - might or might NOT be emitted
+         * 2. [mousemove] - always emitted. This was awaited as part of `sendEvents` call.
+         * 3. [juggler-drag-finalized] - only emitted if dragstart was emitted.
+         */
 
         if (watcher.hasEvent('dragstart')) {
           const eventObject = await watcher.ensureEvent('juggler-drag-finalized');
@@ -594,10 +612,12 @@ export class PageHandler {
           await this._contentPage.send('dispatchDragEvent', {type: 'dragover', x, y, modifiers});
           await this._contentPage.send('dispatchDragEvent', {type: 'drop', x, y, modifiers});
           await this._contentPage.send('dispatchDragEvent', {type: 'dragend', x, y, modifiers});
-          // NOTE:
-          // - 'drop' event might not be dispatched at all, depending on dropAction.
-          // - 'dragend' event might not be dispatched at all, if the source element was removed
-          //   during drag. However, it'll be dispatched synchronously in the renderer.
+          /**
+           * NOTE:
+           * - 'drop' event might not be dispatched at all, depending on dropAction.
+           * - 'dragend' event might not be dispatched at all, if the source element was removed
+           *   during drag. However, it'll be dispatched synchronously in the renderer.
+           */
           await watcher.ensureEventsAndDispose(['dragover']);
           this._isDragging = false;
         } else {
@@ -609,20 +629,21 @@ export class PageHandler {
   }
 
   async ['Page.dispatchWheelEvent']({x, y, button, deltaX, deltaY, deltaZ, modifiers }) {
-    const deltaMode = 0; // WheelEvent.DOM_DELTA_PIXEL
+    /** WheelEvent.DOM_DELTA_PIXEL */
+    const deltaMode = 0;
     const lineOrPageDeltaX = deltaX > 0 ? Math.floor(deltaX) : Math.ceil(deltaX);
     const lineOrPageDeltaY = deltaY > 0 ? Math.floor(deltaY) : Math.ceil(deltaY);
 
     await this._pageTarget.activateAndRun(async () => {
       this._pageTarget.ensureContextMenuClosed();
 
-      // 1. Scroll element to the desired location first; the coordinates are relative to the element.
+      /** 1. Scroll element to the desired location first; the coordinates are relative to the element. */
       this._pageTarget._linkedBrowser.scrollRectIntoViewIfNeeded(x, y, 0, 0);
-      // 2. Get element's bounding box in the browser after the scroll is completed.
+      /** 2. Get element's bounding box in the browser after the scroll is completed. */
       const boundingBox = this._pageTarget._linkedBrowser.getBoundingClientRect();
 
       const win = this._pageTarget._window;
-      // 3. Make sure compositor is flushed after scrolling.
+      /** 3. Make sure compositor is flushed after scrolling. */
       if (win.windowUtils.flushApzRepaints())
         await helper.awaitTopic('apz-repaints-flushed');
 
@@ -636,7 +657,8 @@ export class PageHandler {
         modifiers,
         lineOrPageDeltaX,
         lineOrPageDeltaY,
-        0 /* options */);
+        /** options = 0 */
+        0);
     }, { muteNotificationsPopup: true });
   }
 
@@ -671,8 +693,10 @@ export class PageHandler {
   }
 
   async ['Page.stopScreencast'](options) {
-    // If screencast is enabled at the context level, then browser
-    // context will handle the stopping.
+    /**
+     * If screencast is enabled at the context level, then browser
+     * context will handle the stopping.
+     */
     if (this._pageTarget.browserContext().screencastOptions)
       return;
     await this._pageTarget.stopScreencast(options);

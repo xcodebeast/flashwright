@@ -33,10 +33,12 @@ it('localStorage.setItem persists and surfaces in items()/getItem()', async ({ p
   await page.localStorage.setItem('alpha', '1');
   await page.localStorage.setItem('beta', '2');
 
-  expect(new Set(await page.localStorage.items())).toEqual(new Set([
-    { name: 'alpha', value: '1' },
-    { name: 'beta', value: '2' },
-  ]));
+  expect(new Set(await page.localStorage.items())).toEqual(
+    new Set([
+      { name: 'alpha', value: '1' },
+      { name: 'beta', value: '2' },
+    ])
+  );
   expect(await page.localStorage.getItem('alpha')).toBe('1');
   expect(await page.evaluate(() => localStorage.getItem('alpha'))).toBe('1');
 });
@@ -72,10 +74,12 @@ it('sessionStorage round-trip', async ({ page, server }) => {
 
   await page.sessionStorage.setItem('s1', 'v1');
   await page.sessionStorage.setItem('s2', 'v2');
-  expect(new Set(await page.sessionStorage.items())).toEqual(new Set([
-    { name: 's1', value: 'v1' },
-    { name: 's2', value: 'v2' },
-  ]));
+  expect(new Set(await page.sessionStorage.items())).toEqual(
+    new Set([
+      { name: 's1', value: 'v1' },
+      { name: 's2', value: 'v2' },
+    ])
+  );
   expect(await page.sessionStorage.getItem('s1')).toBe('v1');
 
   await page.sessionStorage.removeItem('s1');

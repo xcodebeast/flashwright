@@ -38,19 +38,24 @@ import type * as playwrightTypes from '../../..';
 import type { BrowserInfo } from '../../serverRegistry';
 
 export type BrowserWithInfo = {
-  browser: playwrightTypes.Browser,
-  browserInfo: BrowserInfo,
-  endpoint: string,
-  ownership: 'attached' | 'own',
-  idleTimer?: IdleTimer,
+  browser: playwrightTypes.Browser;
+  browserInfo: BrowserInfo;
+  endpoint: string;
+  ownership: 'attached' | 'own';
+  idleTimer?: IdleTimer;
 };
 
 export type BindOptions = {
-  title: string,
-  workspaceDir?: string,
+  title: string;
+  workspaceDir?: string;
 };
 
-export async function createBrowserWithInfo(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions: BindOptions): Promise<BrowserWithInfo> {
+export async function createBrowserWithInfo(
+  config: FullConfig,
+  clientInfo: ClientInfo,
+  cliOptions: CLIOptions,
+  bindOptions: BindOptions
+): Promise<BrowserWithInfo> {
   const info = await createBrowser(config, clientInfo, cliOptions, bindOptions);
   info.idleTimer = createIdleTimer(config, info.ownership, () => info.browser.close().catch(() => {}));
   info.browser.once('disconnected', () => info.idleTimer?.dispose());
@@ -63,8 +68,9 @@ export function createIdleTimer(config: FullConfig, ownership: BrowserWithInfo['
 }
 
 async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions: BindOptions): Promise<BrowserWithInfo> {
-  if (config.browser.remoteEndpoint)
+  if (config.browser.remoteEndpoint) {
     return await createRemoteBrowser(config);
+  }
 
   let browser: playwrightTypes.Browser;
   let ownership: 'attached' | 'own' = 'own';
@@ -92,7 +98,11 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
   }
 }
 
-export async function connectToBrowserEndpoint(config: FullConfig, browser: playwrightTypes.Browser, endpoint: string): Promise<playwrightTypes.Browser> {
+export async function connectToBrowserEndpoint(
+  config: FullConfig,
+  browser: playwrightTypes.Browser,
+  endpoint: string
+): Promise<playwrightTypes.Browser> {
   const options = config.browser.remoteEndpoint ? remoteConnectOptions(config).options : {};
   return await browser.browserType().connect(endpoint, options);
 }
@@ -108,7 +118,7 @@ function browserInfo(browser: playwrightTypes.Browser, config: FullConfig): Brow
     guid: (browser as any)._guid,
     browserName: config.browser.browserName,
     launchOptions: config.browser.launchOptions,
-    userDataDir: config.browser.userDataDir
+    userDataDir: config.browser.userDataDir,
   };
 }
 
@@ -116,15 +126,17 @@ async function createIsolatedBrowser(config: FullConfig, clientInfo: ClientInfo)
   testDebug('create browser (isolated)');
   const browserType = playwright[config.browser.browserName];
   const tracesDir = await computeTracesDir(config, clientInfo);
-  const browser = await browserType.launch({
-    tracesDir,
-    ...config.browser.launchOptions,
-    handleSIGINT: false,
-    handleSIGTERM: false,
-  }).catch(error => {
-    throwIfExecutableMissing(error, config);
-    throw error;
-  });
+  const browser = await browserType
+    .launch({
+      tracesDir,
+      ...config.browser.launchOptions,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+    })
+    .catch(error => {
+      throwIfExecutableMissing(error, config);
+      throw error;
+    });
   return browser;
 }
 
@@ -140,16 +152,19 @@ async function createCDPBrowser(config: FullConfig, clientInfo: ClientInfo): Pro
   return browser;
 }
 
-// `remoteEndpoint` may be a plain URL string or a ConnectOptions object that
-// carries additional fields such as `exposeNetwork`, `headers`, `slowMo`, and
-// `timeout`. Normalize once so every connect deals with a single shape.
-function remoteConnectOptions(config: FullConfig): { endpoint: string, options: playwrightTypes.ConnectOptions } {
+/**
+ * `remoteEndpoint` may be a plain URL string or a ConnectOptions object that
+ * carries additional fields such as `exposeNetwork`, `headers`, `slowMo`, and
+ * `timeout`. Normalize once so every connect deals with a single shape.
+ */
+function remoteConnectOptions(config: FullConfig): { endpoint: string; options: playwrightTypes.ConnectOptions } {
   const remote = config.browser.remoteEndpoint!;
-  // `remoteHeaders` is for back-compat, `remoteEndpoint.headers` takes precedence.
+  /** `remoteHeaders` is for back-compat, `remoteEndpoint.headers` takes precedence. */
   // eslint-disable-next-line no-restricted-syntax
   const remoteHeaders = (config.browser as any).remoteHeaders as Record<string, string> | undefined;
-  if (typeof remote === 'string')
+  if (typeof remote === 'string') {
     return { endpoint: remote, options: { headers: remoteHeaders } };
+  }
   const { endpoint, ...options } = remote;
   return { endpoint, options: { ...options, headers: { ...remoteHeaders, ...remote.headers } } };
 }
@@ -167,31 +182,35 @@ async function createRemoteBrowser(config: FullConfig): Promise<BrowserWithInfo>
         guid: descriptor.browser.guid,
         browserName: descriptor.browser.browserName,
         launchOptions: descriptor.browser.launchOptions,
-        userDataDir: descriptor.browser.userDataDir
+        userDataDir: descriptor.browser.userDataDir,
       },
       endpoint: descriptorEndpoint(descriptor),
-      ownership: 'attached'
+      ownership: 'attached',
     };
   }
 
   const playwrightObject = playwright as Playwright;
-  // Use connectToBrowser instead of playwright[browserName].connect because we don't have browserName.
+  /** Use connectToBrowser instead of playwright[browserName].connect because we don't have browserName. */
   const browser = await connectToBrowser(playwrightObject, { endpoint, ...options });
   browser._connectToBrowserType(playwrightObject[browser._browserName], {}, undefined);
-  // A browser started via `launchServer` exposes no contexts until one is
-  // created, so create one when attaching to such a server.
-  if (!browser.contexts().length)
+  /**
+   * A browser started via `launchServer` exposes no contexts until one is
+   * created, so create one when attaching to such a server.
+   */
+  if (!browser.contexts().length) {
     await browser.newContext(config.browser.contextOptions);
+  }
   return { browser, browserInfo: { ...browserInfo(browser, config), browserName: browser._browserName }, endpoint, ownership: 'attached' };
 }
 
 async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInfo): Promise<playwrightTypes.Browser> {
   testDebug('create browser (persistent)');
-  const userDataDir = config.browser.userDataDir ?? await createUserDataDir(config, clientInfo);
+  const userDataDir = config.browser.userDataDir ?? (await createUserDataDir(config, clientInfo));
   const tracesDir = await computeTracesDir(config, clientInfo);
 
-  if (await isProfileLocked5Times(userDataDir))
+  if (await isProfileLocked5Times(userDataDir)) {
     throw new Error(`Browser is already in use for ${userDataDir}, use --isolated to run multiple instances of the same browser`);
+  }
 
   const browserType = playwright[config.browser.browserName];
   const configIgnoreDefaultArgs = config.browser.launchOptions?.ignoreDefaultArgs;
@@ -201,12 +220,8 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
     ...config.browser.contextOptions,
     handleSIGINT: false,
     handleSIGTERM: false,
-    ignoreDefaultArgs: configIgnoreDefaultArgs === true
-      ? true
-      : [
-        '--disable-extensions',
-        ...Array.isArray(configIgnoreDefaultArgs) ? configIgnoreDefaultArgs : [],
-      ],
+    ignoreDefaultArgs:
+      configIgnoreDefaultArgs === true ? true : ['--disable-extensions', ...(Array.isArray(configIgnoreDefaultArgs) ? configIgnoreDefaultArgs : [])],
   };
   try {
     const browserContext = await browserType.launchPersistentContext(userDataDir, launchOptions);
@@ -216,10 +231,13 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
     throwIfExecutableMissing(error, config);
     if (error.message.includes('cannot open shared object file: No such file or directory')) {
       const browserName = launchOptions.channel ?? config.browser.browserName;
-      throw new Error(`Missing system dependencies required to run browser ${browserName}. Install them with: sudo npx playwright install-deps ${browserName}`);
+      throw new Error(
+        `Missing system dependencies required to run browser ${browserName}. Install them with: sudo npx playwright install-deps ${browserName}`
+      );
     }
-    if (error.message.includes('ProcessSingleton') || error.message.includes('exitCode=21'))
+    if (error.message.includes('ProcessSingleton') || error.message.includes('exitCode=21')) {
       throw new Error(`Browser is already in use for ${userDataDir}, use --isolated to run multiple instances of the same browser`);
+    }
     throw error;
   }
 }
@@ -227,7 +245,7 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
 async function createUserDataDir(config: FullConfig, clientInfo: ClientInfo) {
   const dir = process.env.PWMCP_PROFILES_DIR_FOR_TEST ?? path.join(defaultCacheDirectory(), 'ms-playwright-mcp');
   const browserToken = config.browser.launchOptions?.channel ?? config.browser?.browserName;
-  // Hesitant putting hundreds of files into the user's workspace, so using it for hashing instead.
+  /** Hesitant putting hundreds of files into the user's workspace, so using it for hashing instead. */
   const rootPathToken = createHash(clientInfo.cwd);
   const result = path.join(dir, `mcp-${browserToken}-${rootPathToken}`);
   await fs.promises.mkdir(result, { recursive: true });
@@ -244,8 +262,9 @@ async function computeTracesDir(config: FullConfig, clientInfo: ClientInfo): Pro
 
 async function isProfileLocked5Times(userDataDir: string): Promise<boolean> {
   for (let i = 0; i < 5; i++) {
-    if (!isProfileLocked(userDataDir))
+    if (!isProfileLocked(userDataDir)) {
       return false;
+    }
     await new Promise(f => setTimeout(f, 1000));
   }
   return true;
@@ -268,8 +287,9 @@ export function isProfileLocked(userDataDir: string): boolean {
   try {
     const target = fs.readlinkSync(lockPath);
     const pid = parseInt(target.split('-').pop() || '', 10);
-    if (isNaN(pid))
+    if (isNaN(pid)) {
       return false;
+    }
     process.kill(pid, 0);
     return true;
   } catch {
@@ -278,13 +298,16 @@ export function isProfileLocked(userDataDir: string): boolean {
 }
 
 function throwIfExecutableMissing(error: Error, config: FullConfig): void {
-  // The "Executable doesn't exist" prefix is shared by all managed binaries
-  // (browser, ffmpeg, winldd). Disambiguate by the path so the user is told
-  // which dependency to install, and surface the executable path itself so a
-  // version mismatch (an installed build vs. the expected build) is
-  // diagnosable rather than looking like a missing install.
-  if (!error.message.includes(`Executable doesn't exist`))
+  /**
+   * The "Executable doesn't exist" prefix is shared by all managed binaries
+   * (browser, ffmpeg, winldd). Disambiguate by the path so the user is told
+   * which dependency to install, and surface the executable path itself so a
+   * version mismatch (an installed build vs. the expected build) is
+   * diagnosable rather than looking like a missing install.
+   */
+  if (!error.message.includes(`Executable doesn't exist`)) {
     return;
+  }
   const target = error.message.includes('ffmpeg') ? 'ffmpeg' : (config.browser.launchOptions?.channel ?? config.browser.browserName);
   const label = target === 'ffmpeg' ? 'FFmpeg' : `Browser "${target}"`;
   const command = config.skillMode ? `playwright-cli install-browser ${target}` : `npx @playwright/mcp install-browser ${target}`;

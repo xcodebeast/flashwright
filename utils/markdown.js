@@ -145,7 +145,7 @@ function buildTree(lines) {
   for (let i = 0; i < lines.length; ++i) {
     let line = lines[i];
 
-    // Headers form hierarchy.
+    /** Headers form hierarchy. */
     const header = line.match(/^(#+)/);
     if (header) {
       const h = header[1].length;
@@ -163,7 +163,7 @@ function buildTree(lines) {
       continue;
     }
 
-    // Remaining items respect indent-based nesting.
+    /** Remaining items respect indent-based nesting. */
     const [, indent, content] = /** @type {string[]} */ (line.match('^([ ]*)(.*)'));
     if (content.startsWith('```')) {
       const [codeLang, title, highlight] = parseCodeBlockMetadata(content);
@@ -395,7 +395,7 @@ function innerRenderMdNode(indent, node, lastNode, result, options) {
  */
 function tokenizeNoBreakLinks(text) {
   const links = [];
-  // Don't wrap simple links with spaces.
+  /** Don't wrap simple links with spaces. */
   text = text.replace(/\[[^\]]+\]/g, match => {
     links.push(match);
     return `[${links.length - 1}]`;

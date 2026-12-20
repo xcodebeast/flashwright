@@ -17,5 +17,4 @@
 import { report, testFile } from './sampleReport';
 import { TestFileView } from './testFileView';
 
-export const Default = () =>
-  <TestFileView file={testFile} projectNames={report.projectNames} />;
+export const Default = () => <TestFileView file={testFile} projectNames={report.projectNames} />;

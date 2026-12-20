@@ -27,7 +27,7 @@ export async function toHaveURLWithPredicate(
   this: ExpectMatcherStateInternal,
   page: Page,
   expected: (url: URL) => boolean,
-  options?: { ignoreCase?: boolean; timeout?: number, signal?: AbortSignal },
+  options?: { ignoreCase?: boolean; timeout?: number; signal?: AbortSignal }
 ): Promise<MatcherResult<string | RegExp, string>> {
   const matcherName = 'toHaveURL';
   const timeout = options?.timeout ?? this.timeout;
@@ -35,25 +35,16 @@ export async function toHaveURLWithPredicate(
   let lastCheckedURLString: string | undefined = undefined;
   try {
     await page.mainFrame().waitForURL(
-        url => {
-          lastCheckedURLString = url.toString();
+      url => {
+        lastCheckedURLString = url.toString();
 
-          if (options?.ignoreCase) {
-            return (
-              !this.isNot ===
-              urlMatches(
-                  baseURL?.toLocaleLowerCase(),
-                  lastCheckedURLString.toLocaleLowerCase(),
-                  expected,
-              )
-            );
-          }
+        if (options?.ignoreCase) {
+          return !this.isNot === urlMatches(baseURL?.toLocaleLowerCase(), lastCheckedURLString.toLocaleLowerCase(), expected);
+        }
 
-          return (
-            !this.isNot === urlMatches(baseURL, lastCheckedURLString, expected)
-          );
-        },
-        { timeout, signal: options?.signal },
+        return !this.isNot === urlMatches(baseURL, lastCheckedURLString, expected);
+      },
+      { timeout, signal: options?.signal }
     );
 
     return { name: matcherName, pass: !this.isNot, message: () => '' };
@@ -62,15 +53,16 @@ export async function toHaveURLWithPredicate(
       return {
         name: matcherName,
         pass: this.isNot,
-        message: () => formatMatcherMessage(this.utils, {
-          isNot: this.isNot,
-          promise: this.promise,
-          matcherName,
-          expectation: 'expected',
-          timeout,
-          printedExpected: `Expected: predicate to ${!this.isNot ? 'succeed' : 'fail'}`,
-          errorMessage: 'Error: ' + assertionAbortedMessage(e.cause),
-        }),
+        message: () =>
+          formatMatcherMessage(this.utils, {
+            isNot: this.isNot,
+            promise: this.promise,
+            matcherName,
+            expectation: 'expected',
+            timeout,
+            printedExpected: `Expected: predicate to ${!this.isNot ? 'succeed' : 'fail'}`,
+            errorMessage: 'Error: ' + assertionAbortedMessage(e.cause),
+          }),
         actual: lastCheckedURLString,
         timeout,
       };
@@ -79,16 +71,7 @@ export async function toHaveURLWithPredicate(
     return {
       name: matcherName,
       pass: this.isNot,
-      message: () =>
-        toHaveURLMessage(
-            this,
-            matcherName,
-            expected,
-            lastCheckedURLString,
-            this.isNot,
-            true,
-            timeout,
-        ),
+      message: () => toHaveURLMessage(this, matcherName, expected, lastCheckedURLString, this.isNot, true, timeout),
       actual: lastCheckedURLString,
       timeout,
     };
@@ -102,7 +85,7 @@ function toHaveURLMessage(
   received: string | undefined,
   pass: boolean,
   timedOut: boolean,
-  timeout: number,
+  timeout: number
 ): string {
   const receivedString = received || '';
 

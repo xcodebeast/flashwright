@@ -18,7 +18,7 @@
 import { test as it, expect } from './pageTest';
 import path from 'path';
 
-it('should throw an error if no options are provided', async ({ page, server }) => {
+it('should throw an error if no options are provided', async ({ page, server: _server }) => {
   let error = null;
   try {
     // @ts-ignore
@@ -91,10 +91,10 @@ it('should work with content', async ({ page, server }) => {
 });
 
 it('should throw when added with content to the CSP page', async ({ page, server }) => {
-  // Firefox fires onload for blocked script before it issues the CSP console error.
+  /** Firefox fires onload for blocked script before it issues the CSP console error. */
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
-  await page.addScriptTag({ content: 'window["__injected"] = 35;' }).catch(e => error = e);
+  await page.addScriptTag({ content: 'window["__injected"] = 35;' }).catch(e => (error = e));
   expect(error).toBeTruthy();
 });
 
@@ -103,7 +103,7 @@ it('should throw when added with URL to the CSP page', async ({ page, server, is
 
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
-  await page.addScriptTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedfile.js' }).catch(e => error = e);
+  await page.addScriptTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedfile.js' }).catch(e => (error = e));
   expect(error).toBeTruthy();
 });
 

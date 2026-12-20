@@ -19,5 +19,4 @@ import deviceDescriptorsSource from './deviceDescriptorsSource.json';
 
 import type { Devices } from './types';
 
-
 export const deviceDescriptors = deviceDescriptorsSource as Devices;

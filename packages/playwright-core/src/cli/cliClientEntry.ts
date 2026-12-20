@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-// Flashwright: `playwright cli <command>` forwards a command to a browser session. Agents run it
-// for every step, so the CLI entry points call this directly instead of loading every command
-// (and the in-process server) first. Behaves like the `cli` command of the full program.
+/**
+ * Flashwright: `playwright cli <command>` forwards a command to a browser session. Agents run it
+ * for every step, so the CLI entry points call this directly instead of loading every command
+ * (and the in-process server) first. Behaves like the `cli` command of the full program.
+ */
 
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 
@@ -26,10 +28,11 @@ export function runCliClient() {
   process.argv.splice(process.argv.indexOf('cli'), 1);
   program().catch((e: Error) => {
     /* eslint-disable no-console */
-    if (process.env.PWDEBUGIMPL)
+    if (process.env.PWDEBUGIMPL) {
       console.error(e);
-    else
+    } else {
       console.error(e.name + ': ' + e.message);
+    }
     /* eslint-enable no-console */
     gracefullyProcessExitDoNotHang(1);
   });

@@ -33,8 +33,7 @@ export class TraceLoader {
   private _backend!: TraceLoaderBackend;
   private _resourceToContentType = new Map<string, string>();
 
-  constructor() {
-  }
+  constructor() {}
 
   async load(backend: TraceLoaderBackend, traceFile?: string, unzipProgress?: (done: number, total: number) => void) {
     this._backend = backend;
@@ -44,17 +43,20 @@ export class TraceLoader {
     let hasSource = false;
     for (const entryName of await this._backend.entryNames()) {
       const match = entryName.match(/(.+)\.trace$/);
-      if (match && (!prefix || prefix  === match[1]))
+      if (match && (!prefix || prefix === match[1])) {
         prefixes.push(match[1] || '');
-      if (entryName.startsWith('src/') || entryName.includes('src@'))
+      }
+      if (entryName.startsWith('src/') || entryName.includes('src@')) {
         hasSource = true;
+      }
     }
-    if (!prefixes.length)
+    if (!prefixes.length) {
       throw new Error('Cannot find .trace file');
+    }
 
     this._snapshotStorage = new SnapshotStorage();
 
-    // 3 * ordinals progress increments below.
+    /** 3 * ordinals progress increments below. */
     const total = prefixes.length * 3;
     let done = 0;
     for (const prefix of prefixes) {
@@ -62,40 +64,46 @@ export class TraceLoader {
       contextEntry.hasSource = hasSource;
       const modernizer = new TraceModernizer(contextEntry, this._snapshotStorage);
 
-      const trace = await this._backend.readText(prefix + '.trace') || '';
+      const trace = (await this._backend.readText(prefix + '.trace')) || '';
       modernizer.appendTrace(trace);
       unzipProgress?.(++done, total);
 
-      const network = await this._backend.readText(prefix + '.network') || '';
+      const network = (await this._backend.readText(prefix + '.network')) || '';
       modernizer.appendTrace(network);
       unzipProgress?.(++done, total);
 
       const stacks = await this._backend.readText(prefix + '.stacks');
-      if (stacks)
+      if (stacks) {
         modernizer.appendStacks(stacks);
+      }
       unzipProgress?.(++done, total);
 
       contextEntry.actions = modernizer.actions().sort((a1, a2) => a1.startTime - a2.startTime);
 
       if (!backend.isLive()) {
-        // Terminate actions w/o after event gracefully.
-        // This would close after hooks event that has not been closed because
-        // the trace is usually saved before after hooks complete.
+        /**
+         * Terminate actions w/o after event gracefully.
+         * This would close after hooks event that has not been closed because
+         * the trace is usually saved before after hooks complete.
+         */
         for (const action of contextEntry.actions.slice().reverse()) {
           if (!action.endTime && !action.error) {
             for (const a of contextEntry.actions) {
-              if (a.parentId === action.callId && action.endTime < a.endTime)
+              if (a.parentId === action.callId && action.endTime < a.endTime) {
                 action.endTime = a.endTime;
+              }
             }
           }
         }
       }
 
       for (const resource of contextEntry.resources) {
-        if (resource.request.postData?._file)
+        if (resource.request.postData?._file) {
           this._resourceToContentType.set(resource.request.postData._file, stripEncodingFromContentType(resource.request.postData.mimeType));
-        if (resource.response.content?._file)
+        }
+        if (resource.response.content?._file) {
           this._resourceToContentType.set(resource.response.content._file, stripEncodingFromContentType(resource.response.content.mimeType));
+        }
       }
 
       this.contextEntries.push(contextEntry);
@@ -111,9 +119,10 @@ export class TraceLoader {
   async resourceEntry(file: string): Promise<Blob | undefined> {
     const blob = await this._backend.readBlob(file);
     const contentType = this._resourceToContentType.get(file);
-    // "x-unknown" in the har means "no content type".
-    if (!blob || contentType === undefined || contentType === 'x-unknown')
+    /** "x-unknown" in the har means "no content type". */
+    if (!blob || contentType === undefined || contentType === 'x-unknown') {
       return blob;
+    }
     return new Blob([blob], { type: contentType });
   }
 
@@ -124,8 +133,9 @@ export class TraceLoader {
 
 function stripEncodingFromContentType(contentType: string) {
   const charset = contentType.match(/^(.*);\s*charset=.*$/);
-  if (charset)
+  if (charset) {
     return charset[1];
+  }
   return contentType;
 }
 

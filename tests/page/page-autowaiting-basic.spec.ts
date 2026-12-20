@@ -21,7 +21,7 @@ import { test as it, expect } from './pageTest';
 
 function initServer(server: TestServer): string[] {
   const messages = [];
-  server.setRoute('/empty.html', async (req, res) => {
+  server.setRoute('/empty.html', async (_req, res) => {
     messages.push('route');
     res.setHeader('Content-Type', 'text/html');
     res.end(`<link rel='stylesheet' href='./one-style.css'>`);
@@ -32,14 +32,11 @@ function initServer(server: TestServer): string[] {
 it('should await navigation when clicking anchor', async ({ page, server }) => {
   const messages = initServer(server);
   await page.setContent(`<a id="anchor" href="${server.EMPTY_PAGE}">empty.html</a>`);
-  await Promise.all([
-    page.click('a').then(() => messages.push('click')),
-    page.waitForEvent('framenavigated').then(() => messages.push('navigated')),
-  ]);
+  await Promise.all([page.click('a').then(() => messages.push('click')), page.waitForEvent('framenavigated').then(() => messages.push('navigated'))]);
   expect(messages.join('|')).toBe('route|navigated|click');
 });
 
-it('should not stall on JS navigation link', async ({ page, browserName }) => {
+it('should not stall on JS navigation link', async ({ page, browserName: _browserName }) => {
   await page.setContent(`<a href="javascript:console.log(1)">console.log</a>`);
   await page.click('a');
 });
@@ -48,16 +45,13 @@ it('should await cross-process navigation when clicking anchor', async ({ page, 
   const messages = initServer(server);
   await page.setContent(`<a href="${server.CROSS_PROCESS_PREFIX + '/empty.html'}">empty.html</a>`);
 
-  await Promise.all([
-    page.click('a').then(() => messages.push('click')),
-    page.waitForEvent('framenavigated').then(() => messages.push('navigated')),
-  ]);
+  await Promise.all([page.click('a').then(() => messages.push('click')), page.waitForEvent('framenavigated').then(() => messages.push('navigated'))]);
   expect(messages.join('|')).toBe('route|navigated|click');
 });
 
 it('should await form-get on click', async ({ page, server }) => {
   const messages = [];
-  server.setRoute('/empty.html?foo=bar', async (req, res) => {
+  server.setRoute('/empty.html?foo=bar', async (_req, res) => {
     messages.push('route');
     res.setHeader('Content-Type', 'text/html');
     res.end(`<link rel='stylesheet' href='./one-style.css'>`);
@@ -107,14 +101,17 @@ it('should work with waitForLoadState(load)', async ({ page, server }) => {
   const messages = initServer(server);
   await page.setContent(`<a id="anchor" href="${server.EMPTY_PAGE}">empty.html</a>`);
   await Promise.all([
-    page.click('a').then(() => page.waitForLoadState('load')).then(() => messages.push('clickload')),
+    page
+      .click('a')
+      .then(() => page.waitForLoadState('load'))
+      .then(() => messages.push('clickload')),
     page.waitForEvent('load').then(() => messages.push('load')),
   ]);
   expect(messages.join('|')).toBe('route|load|clickload');
 });
 
 it('should work with goto following click', async ({ page, server }) => {
-  server.setRoute('/login.html', async (req, res) => {
+  server.setRoute('/login.html', async (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`You are logged in`);
   });
@@ -141,9 +138,12 @@ it('should report navigation in the log when clicking anchor', async ({ page, se
   expect(error.message).toContain(`navigated to "${server.PREFIX + '/frames/one-frame.html'}"`);
 });
 
-it('should report and collapse log in action', async ({ page, server, mode }) => {
+it('should report and collapse log in action', async ({ page, server: _server, mode: _mode }) => {
   await page.setContent(`<input id='checkbox' type='checkbox' style="visibility: hidden"></input>`);
-  const error = await page.locator('input').click({ timeout: 5000 }).catch(e => e);
+  const error = await page
+    .locator('input')
+    .click({ timeout: 5000 })
+    .catch(e => e);
   const message = stripAnsi(error.message);
   expect(message).toContain(`Call log:`);
   expect(message).toMatch(/\d+ × waiting for/);
@@ -151,9 +151,11 @@ it('should report and collapse log in action', async ({ page, server, mode }) =>
   expect(logLines.length).toBeLessThan(30);
 });
 
-it('should report and collapse log in expect', async ({ page, server, mode }) => {
+it('should report and collapse log in expect', async ({ page, server: _server, mode: _mode }) => {
   await page.setContent(`<input id='checkbox' type='checkbox' style="visibility: hidden"></input>`);
-  const error = await expect(page.locator('input')).toBeVisible({ timeout: 5000 }).catch(e => e);
+  const error = await expect(page.locator('input'))
+    .toBeVisible({ timeout: 5000 })
+    .catch(e => e);
   const message = stripAnsi(error.message);
   expect(message).toContain(`Call log:`);
   expect(message).toMatch(/\d+ × locator resolved to/);

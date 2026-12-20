@@ -22,30 +22,34 @@ import fs from 'fs';
 import { inheritAndCleanEnv, stripAnsi } from './utils';
 
 type TestChildParams = {
-  command: string[],
-  cwd?: string,
-  env?: NodeJS.ProcessEnv,
-  shell?: boolean,
+  command: string[];
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  shell?: boolean;
   onOutput?: () => void;
 };
 
 import childProcess from 'child_process';
 
 type ProcessData = {
-  pid: number, // process ID
-  pgrp: number, // process group ID
-  children: Set<ProcessData>, // direct children of the process
+  /** process ID */
+  pid: number;
+  /** process group ID */
+  pgrp: number;
+  /** direct children of the process */
+  children: Set<ProcessData>;
 };
 
-function readAllProcessesLinux(): { pid: number, ppid: number, pgrp: number }[] {
-  const result: {pid: number, ppid: number, pgrp: number}[] = [];
+function readAllProcessesLinux(): { pid: number; ppid: number; pgrp: number }[] {
+  const result: { pid: number; ppid: number; pgrp: number }[] = [];
   for (const dir of fs.readdirSync('/proc')) {
     const pid = +dir;
-    if (isNaN(pid))
+    if (isNaN(pid)) {
       continue;
+    }
     try {
       const statFile = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
-      // Format of /proc/*/stat is described https://man7.org/linux/man-pages/man5/proc.5.html
+      /** Format of /proc/*\/stat is described https://man7.org/linux/man-pages/man5/proc.5.html */
       const match = statFile.match(/^(?<pid>\d+)\s+\((?<comm>.*)\)\s+(?<state>R|S|D|Z|T|t|W|X|x|K|W|P)\s+(?<ppid>\d+)\s+(?<pgrp>\d+)/);
       if (match && match.groups) {
         result.push({
@@ -54,40 +58,48 @@ function readAllProcessesLinux(): { pid: number, ppid: number, pgrp: number }[] 
           pgrp: +match.groups.pgrp,
         });
       }
-    } catch (e) {
-      // We don't have access to some /proc/<pid>/stat file.
+    } catch {
+      /** We don't have access to some /proc/<pid>/stat file. */
     }
   }
   return result;
 }
 
-function readAllProcessesMacOS(): { pid: number, ppid: number, pgrp: number }[] {
-  const result: {pid: number, ppid: number, pgrp: number}[] = [];
+function readAllProcessesMacOS(): { pid: number; ppid: number; pgrp: number }[] {
+  const result: { pid: number; ppid: number; pgrp: number }[] = [];
   const processTree = childProcess.spawnSync('ps', ['-eo', 'pid,pgid,ppid']);
   const lines = processTree.stdout.toString().trim().split('\n');
   for (const line of lines) {
-    const [pid, pgrp, ppid] = line.trim().split(/\s+/).map(token => +token);
-    // On linux, the very first line of `ps` is the header with "PID PGID PPID".
-    if (isNaN(pid) || isNaN(pgrp) || isNaN(ppid))
+    const [pid, pgrp, ppid] = line
+      .trim()
+      .split(/\s+/)
+      .map(token => +token);
+    /** On linux, the very first line of `ps` is the header with "PID PGID PPID". */
+    if (isNaN(pid) || isNaN(pgrp) || isNaN(ppid)) {
       continue;
+    }
     result.push({ pid, ppid, pgrp });
   }
   return result;
 }
 
 function buildProcessTreePosix(pid: number): ProcessData | undefined {
-  // Certain Linux distributions might not have `ps` installed.
+  /** Certain Linux distributions might not have `ps` installed. */
   const allProcesses = process.platform === 'darwin' ? readAllProcessesMacOS() : readAllProcessesLinux();
   const pidToProcess = new Map<number, ProcessData>();
-  for (const { pid, pgrp } of allProcesses)
+  for (const { pid, pgrp } of allProcesses) {
     pidToProcess.set(pid, { pid, pgrp, children: new Set() });
+  }
   for (const { pid, ppid } of allProcesses) {
     const parent = pidToProcess.get(ppid);
     const child = pidToProcess.get(pid);
-    // On POSIX, certain processes might not have parent (e.g. PID=1 and occasionally PID=2)
-    // or we might not have access to it proc info.
-    if (parent && child)
+    /**
+     * On POSIX, certain processes might not have parent (e.g. PID=1 and occasionally PID=2)
+     * or we might not have access to it proc info.
+     */
+    if (parent && child) {
       parent.children.add(child);
+    }
   }
   return pidToProcess.get(pid);
 }
@@ -100,42 +112,48 @@ export class TestChildProcess {
   stderr = '';
   fullOutput = '';
   onOutput?: (chunk: string | Buffer) => void;
-  exited: Promise<{ exitCode: number | null, signal: string | null }>;
+  exited: Promise<{ exitCode: number | null; signal: string | null }>;
   exitCode: Promise<number | null>;
 
   private _outputCallbacks = new Set<() => void>();
 
   constructor(params: TestChildParams) {
     this.params = params;
-    // See https://nodejs.org/api/deprecations.html#DEP0190
+    /** See https://nodejs.org/api/deprecations.html#DEP0190 */
     const command = params.shell ? params.command.join(' ') : params.command[0];
     const args = params.shell ? [] : params.command.slice(1);
     this.process = spawn(command, args, {
       env: inheritAndCleanEnv(params.env),
       cwd: params.cwd,
       shell: params.shell,
-      // On non-windows platforms, `detached: true` makes child process a leader of a new
-      // process group, making it possible to kill child process tree with `.kill(-pid)` command.
-      // @see https://nodejs.org/api/child_process.html#child_process_options_detached
+      /**
+       * On non-windows platforms, `detached: true` makes child process a leader of a new
+       * process group, making it possible to kill child process tree with `.kill(-pid)` command.
+       * @see https://nodejs.org/api/child_process.html#child_process_options_detached
+       */
       detached: process.platform !== 'win32',
     });
-    if (process.env.PWTEST_DEBUG)
+    if (process.env.PWTEST_DEBUG) {
       process.stdout.write(`\n\nLaunching ${params.command.join(' ')}\n`);
+    }
     this.onOutput = params.onOutput;
 
     const appendChunk = (type: 'stdout' | 'stderr', chunk: string | Buffer) => {
       this.output += String(chunk);
-      if (type === 'stderr')
+      if (type === 'stderr') {
         this.stderr += String(chunk);
-      else
+      } else {
         this.stdout += String(chunk);
-      if (process.env.PWTEST_DEBUG)
+      }
+      if (process.env.PWTEST_DEBUG) {
         process.stdout.write(String(chunk));
-      else
+      } else {
         this.fullOutput += String(chunk);
+      }
       this.onOutput?.(chunk);
-      for (const cb of this._outputCallbacks)
+      for (const cb of this._outputCallbacks) {
         cb();
+      }
       this._outputCallbacks.clear();
     };
 
@@ -153,7 +171,10 @@ export class TestChildProcess {
 
   outputLines(): string[] {
     const strippedOutput = stripAnsi(this.output);
-    return strippedOutput.split('\n').filter(line => line.startsWith('%%')).map(line => line.substring(2).trim());
+    return strippedOutput
+      .split('\n')
+      .filter(line => line.startsWith('%%'))
+      .map(line => line.substring(2).trim());
   }
 
   async kill(signal: 'SIGINT' | 'SIGKILL' = 'SIGKILL') {
@@ -162,22 +183,26 @@ export class TestChildProcess {
   }
 
   private _killProcessTree(signal: 'SIGINT' | 'SIGKILL') {
-    if (!this.process.pid || !this.process.kill(0))
+    if (!this.process.pid || !this.process.kill(0)) {
       return;
+    }
     killProcessGroup(this.process.pid, signal);
   }
 
   async cleanExit() {
     const r = await this.exited;
-    if (r.exitCode)
+    if (r.exitCode) {
       throw new Error(`Process failed with exit code ${r.exitCode}. Output:\n${this.output}`);
-    if (r.signal)
+    }
+    if (r.signal) {
       throw new Error(`Process received signal: ${r.signal}. Output:\n${this.output}`);
+    }
   }
 
   async waitForOutput(substring: string, count = 1) {
-    while (countTimes(stripAnsi(this.output), substring) < count)
+    while (countTimes(stripAnsi(this.output), substring) < count) {
       await new Promise<void>(f => this._outputCallbacks.add(f));
+    }
   }
 
   clearOutput() {
@@ -190,33 +215,34 @@ export class TestChildProcess {
 }
 
 export function killProcessGroup(pid: number, signal: 'SIGINT' | 'SIGKILL' = 'SIGKILL') {
-  // On Windows, we always call `taskkill` no matter signal.
+  /** On Windows, we always call `taskkill` no matter signal. */
   if (process.platform === 'win32') {
     try {
       execSync(`taskkill /pid ${pid} /T /F /FI "MEMUSAGE gt 0"`, { stdio: 'ignore' });
-    } catch (e) {
-      // the process might have already stopped
+    } catch {
+      /** the process might have already stopped */
     }
     return;
   }
 
-  // In case of POSIX and `SIGINT` signal, send it to the main process group only.
+  /** In case of POSIX and `SIGINT` signal, send it to the main process group only. */
   if (signal === 'SIGINT') {
     try {
       process.kill(-pid, 'SIGINT');
-    } catch (e) {
-      // the process might have already stopped
+    } catch {
+      /** the process might have already stopped */
     }
     return;
   }
 
-  // In case of POSIX and `SIGKILL` signal, we should send it to all descendant process groups.
+  /** In case of POSIX and `SIGKILL` signal, we should send it to all descendant process groups. */
   const rootProcess = buildProcessTreePosix(pid);
-  if (!rootProcess)
+  if (!rootProcess) {
     return;
+  }
 
   const descendantProcessGroups = (function flatten(processData: ProcessData, result: Set<number> = new Set()) {
-    // Process can nullify its own process group with `setpgid`. Use its PID instead.
+    /** Process can nullify its own process group with `setpgid`. Use its PID instead. */
     result.add(processData.pgrp || processData.pid);
     processData.children.forEach(child => flatten(child, result));
     return result;
@@ -224,8 +250,8 @@ export function killProcessGroup(pid: number, signal: 'SIGINT' | 'SIGKILL' = 'SI
   for (const pgrp of descendantProcessGroups) {
     try {
       process.kill(-pgrp, 'SIGKILL');
-    } catch (e) {
-      // the process might have already stopped
+    } catch {
+      /** the process might have already stopped */
     }
   }
 }
@@ -258,30 +284,35 @@ export const commonFixtures: Fixtures<CommonFixtures, CommonWorkerFixtures> = {
     }
   },
 
-  daemonProcess: [async ({}, use) => {
-    const processes: TestChildProcess[] = [];
-    await use(params => {
-      const process = new TestChildProcess(params);
-      processes.push(process);
-      return process;
-    });
-    await Promise.all(processes.map(child => child.kill('SIGINT')));
-  }, { scope: 'worker' }],
+  daemonProcess: [
+    async ({}, use) => {
+      const processes: TestChildProcess[] = [];
+      await use(params => {
+        const process = new TestChildProcess(params);
+        processes.push(process);
+        return process;
+      });
+      await Promise.all(processes.map(child => child.kill('SIGINT')));
+    },
+    { scope: 'worker' },
+  ],
 
   waitForPort: async ({}, use) => {
     const token = { canceled: false };
     await use(async port => {
       while (!token.canceled) {
         const promise = new Promise<boolean>(resolve => {
-          const conn = net.connect(port, '127.0.0.1')
-              .on('error', () => resolve(false))
-              .on('connect', () => {
-                conn.end();
-                resolve(true);
-              });
+          const conn = net
+            .connect(port, '127.0.0.1')
+            .on('error', () => resolve(false))
+            .on('connect', () => {
+              conn.end();
+              resolve(true);
+            });
         });
-        if (await promise)
+        if (await promise) {
           return;
+        }
         await new Promise(x => setTimeout(x, 100));
       }
     });
@@ -297,7 +328,6 @@ export const commonFixtures: Fixtures<CommonFixtures, CommonWorkerFixtures> = {
           server.close(() => resolve(port));
         });
         server.on('error', reject);
-
       });
     });
   },

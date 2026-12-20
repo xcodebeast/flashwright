@@ -43,7 +43,7 @@ it('should block all events when hit target is wrong', async ({ page, server }) 
   const error = await page.click('button', { timeout: 3000 }).catch(e => e);
   expect(error.message).toContain('page.click: Timeout 3000ms exceeded.');
 
-  // Give it some time, just in case.
+  /** Give it some time, just in case. */
   await page.waitForTimeout(1000);
   const allEvents = await page.evaluate(() => (window as any).allEvents);
   expect(allEvents).toEqual([]);
@@ -58,18 +58,24 @@ it('should block click when mousedown fails', async ({ page, server }) => {
 
     const allEvents = [];
     (window as any).allEvents = allEvents;
-    for (const name of ['mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup'])
+    for (const name of ['mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup']) {
       button.addEventListener(name, e => allEvents.push(e.type));
+    }
   });
 
   await page.click('button');
   expect(await page.evaluate('result')).toBe('Clicked');
   const allEvents = await page.evaluate(() => (window as any).allEvents);
   expect(allEvents).toEqual([
-    // First attempt failed.
+    /** First attempt failed. */
     'mousemove',
-    // Second attempt succeeded.
-    'mousemove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click',
+    /** Second attempt succeeded. */
+    'mousemove',
+    'pointerdown',
+    'mousedown',
+    'pointerup',
+    'mouseup',
+    'click',
   ]);
 });
 
@@ -110,7 +116,7 @@ it('should block all events when hit target is wrong and element detaches', asyn
   const error = await page.click('button', { timeout: 3000 }).catch(e => e);
   expect(error.message).toContain('page.click: Timeout 3000ms exceeded.');
 
-  // Give it some time, just in case.
+  /** Give it some time, just in case. */
   await page.waitForTimeout(1000);
   const allEvents = await page.evaluate(() => (window as any).allEvents);
   expect(allEvents).toEqual([]);
@@ -127,18 +133,17 @@ it('should not block programmatic events', async ({ page, server }) => {
     const allEvents = [];
     (window as any).allEvents = allEvents;
     button.addEventListener('click', e => {
-      if (!e.isTrusted)
+      if (!e.isTrusted) {
         allEvents.push(e.type);
+      }
     });
   });
 
   await page.click('button');
   expect(await page.evaluate('result')).toBe('Clicked');
   const allEvents = await page.evaluate(() => (window as any).allEvents);
-  // We should get one programmatic click on each attempt.
-  expect(allEvents).toEqual([
-    'click', 'click',
-  ]);
+  /** We should get one programmatic click on each attempt. */
+  expect(allEvents).toEqual(['click', 'click']);
 });
 
 it('should click the button again after document.write', async ({ page, server }) => {
@@ -158,19 +163,25 @@ it('should click the button again after document.write', async ({ page, server }
 it('should work with mui select', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/mui.html');
   await page.evaluate(() => {
-    renderComponent(e(MaterialUI.FormControl, { fullWidth: true }, [
-      e(MaterialUI.InputLabel, { id: 'demo-simple-select-label' }, ['Age']),
-      e(MaterialUI.Select, {
-        labelId: 'demo-simple-select-label',
-        id: 'demo-simple-select',
-        value: 10,
-        label: 'Age',
-      }, [
-        e(MaterialUI.MenuItem, { value: 10 }, ['Ten']),
-        e(MaterialUI.MenuItem, { value: 20 }, ['Twenty']),
-        e(MaterialUI.MenuItem, { value: 30 }, ['Thirty']),
-      ]),
-    ]));
+    renderComponent(
+      e(MaterialUI.FormControl, { fullWidth: true }, [
+        e(MaterialUI.InputLabel, { id: 'demo-simple-select-label' }, ['Age']),
+        e(
+          MaterialUI.Select,
+          {
+            labelId: 'demo-simple-select-label',
+            id: 'demo-simple-select',
+            value: 10,
+            label: 'Age',
+          },
+          [
+            e(MaterialUI.MenuItem, { value: 10 }, ['Ten']),
+            e(MaterialUI.MenuItem, { value: 20 }, ['Twenty']),
+            e(MaterialUI.MenuItem, { value: 30 }, ['Thirty']),
+          ]
+        ),
+      ])
+    );
   });
   await page.click('div.MuiFormControl-root:has-text("Age")');
   await expect(page.locator('text=Thirty')).toBeVisible();
@@ -253,7 +264,9 @@ it('should not click iframe overlaying the target', async ({ page, server }) => 
   `);
   const error = await page.click('text=click-me', { timeout: 3000 }).catch(e => e);
   expect(await page.evaluate('window._clicked')).toBe(undefined);
-  expect(error.message).toContain(`<iframe srcdoc=\"<body onclick='window.top._clicked=2' style='background-color:red;height:40px;'></body>\"></iframe> from <div>…</div> subtree intercepts pointer events`);
+  expect(error.message).toContain(
+    `<iframe srcdoc=\"<body onclick='window.top._clicked=2' style='background-color:red;height:40px;'></body>\"></iframe> from <div>…</div> subtree intercepts pointer events`
+  );
 });
 
 it('should not click an element overlaying iframe with the target', async ({ page, server }) => {
@@ -269,7 +282,7 @@ it('should not click an element overlaying iframe with the target', async ({ pag
   expect(await page.evaluate('window._clicked')).toBe(undefined);
   expect(error.message).toContain(`<div onclick="window.top._clicked=5">PINK OVERLAY</div> intercepts pointer events`);
 
-  await page.locator('text=overlay').evaluate(e => e.style.display = 'none');
+  await page.locator('text=overlay').evaluate(e => (e.style.display = 'none'));
 
   await target.click();
   expect(await page.evaluate('window._clicked')).toBe(3);
@@ -359,7 +372,10 @@ it('should detect overlay from another shadow root', async ({ page, server }) =>
     </script>
   `);
 
-  const error = await page.locator('#container1 >> text=click me').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .locator('#container1 >> text=click me')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain(`<div id="container2"></div> intercepts pointer events`);
 });
 
@@ -465,10 +481,13 @@ it('should click in custom element', async ({ page }) => {
   expect(await page.evaluate('window.__clicked')).toBe(true);
 });
 
-it('should click in nested custom elements', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43118' },
-}, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should click in nested custom elements',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43118' },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <outer-host></outer-host>
     <script>
       customElements.define('inner-host', class extends HTMLElement {
@@ -489,14 +508,18 @@ it('should click in nested custom elements', {
       });
     </script>
   `);
-  await page.locator('input').click();
-  expect(await page.evaluate('window.__clicked')).toBe(true);
-});
+    await page.locator('input').click();
+    expect(await page.evaluate('window.__clicked')).toBe(true);
+  }
+);
 
-it('should click an element inside nested closed shadow roots', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43118' },
-}, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should click an element inside nested closed shadow roots',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43118' },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <div id=container></div>
     <script>
       const input = document.createElement('input');
@@ -508,7 +531,8 @@ it('should click an element inside nested closed shadow roots', {
       window.__target = input;
     </script>
   `);
-  const handle = await page.evaluateHandle('window.__target');
-  await (handle as any as ElementHandle).click();
-  expect(await page.evaluate('window.__clicked')).toBe(true);
-});
+    const handle = await page.evaluateHandle('window.__target');
+    await (handle as any as ElementHandle).click();
+    expect(await page.evaluate('window.__clicked')).toBe(true);
+  }
+);

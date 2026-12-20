@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('globalSetup and globalTeardown should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'dir/playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'dir/playwright.config.ts': `
       import * as path from 'path';
       module.exports = {
         testDir: '..',
@@ -27,30 +28,28 @@ test('globalSetup and globalTeardown should work', async ({ runInlineTest }) => 
         projects: [{ name: 'p1' }]
       };
     `,
-    'dir/globalSetup.ts': `
+      'dir/globalSetup.ts': `
       module.exports = async () => {
         console.log('\\n%%from-global-setup');
       };
     `,
-    'dir/globalTeardown.ts': `
+      'dir/globalTeardown.ts': `
       module.exports = async () => {
         console.log('\\n%%from-global-teardown');
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('should work', async ({}, testInfo) => {
         console.log('\\n%%from-test');
       });
     `,
-  }, { 'config': 'dir' });
+    },
+    { config: 'dir' }
+  );
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(0);
-  expect(result.outputLines).toEqual([
-    'from-global-setup',
-    'from-test',
-    'from-global-teardown',
-  ]);
+  expect(result.outputLines).toEqual(['from-global-setup', 'from-test', 'from-global-teardown']);
 });
 
 test('standalone globalTeardown should work', async ({ runInlineTest }) => {
@@ -163,19 +162,20 @@ test('globalSetup should work with sync function', async ({ runInlineTest }) => 
 });
 
 test('globalSetup error should prevent tests from executing', async ({ runInlineTest }) => {
-  const { passed, output } = await runInlineTest({
-    'playwright.config.ts': `
+  const { passed, output } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import * as path from 'path';
       module.exports = {
         globalSetup: './globalSetup.ts',
       };
     `,
-    'globalSetup.ts': `
+      'globalSetup.ts': `
       module.exports = () => {
         throw new Error('failure in global setup!');
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('a', async ({}) => {
         console.log('this test ran');
@@ -185,7 +185,9 @@ test('globalSetup error should prevent tests from executing', async ({ runInline
         console.log('this test ran');
       });
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
 
   expect(output).not.toContain('this test ran');
   expect(passed).toBe(0);
@@ -340,14 +342,7 @@ test('teardown order', async ({ runInlineTest }) => {
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'setup 1',
-    'setup 2',
-    'setup 3',
-    'teardown 3',
-    'teardown 2',
-    'teardown 1',
-  ]);
+  expect(result.outputLines).toEqual(['setup 1', 'setup 2', 'setup 3', 'teardown 3', 'teardown 2', 'teardown 1']);
 });
 
 test('teardown after error', async ({ runInlineTest }) => {
@@ -376,42 +371,40 @@ test('teardown after error', async ({ runInlineTest }) => {
   expect(output).toContain('Error: failed teardown 1');
   expect(output).toContain('Error: failed teardown 2');
   expect(output).toContain('Error: failed teardown 3');
-  expect(output).toContain('throw new Error(\'failed teardown');
-  expect(result.outputLines).toEqual([
-    'setup 1',
-    'setup 2',
-    'setup 3',
-    'teardown 3',
-    'teardown 2',
-    'teardown 1',
-  ]);
+  expect(output).toContain("throw new Error('failed teardown");
+  expect(result.outputLines).toEqual(['setup 1', 'setup 2', 'setup 3', 'teardown 3', 'teardown 2', 'teardown 1']);
 });
 
 test('globalSetup should support multiple', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         globalSetup: ['./globalSetup1.ts','./globalSetup2.ts','./globalSetup3.ts','./globalSetup4.ts'],
         globalTeardown: ['./globalTeardown1.ts', './globalTeardown2.ts'],
       };
     `,
-    'globalSetup1.ts': `module.exports = () => { console.log('%%globalSetup1'); return () => { console.log('%%callback1'); throw new Error('kaboom'); } };`,
-    'globalSetup2.ts': `module.exports = () => console.log('%%globalSetup2');`,
-    'globalSetup3.ts': `module.exports = () => { console.log('%%globalSetup3'); return () => console.log('%%callback3'); }`,
-    'globalSetup4.ts': `module.exports = () => console.log('%%globalSetup4');`,
-    'globalTeardown1.ts': `module.exports = () => console.log('%%globalTeardown1')`,
-    'globalTeardown2.ts': `module.exports = () => { console.log('%%globalTeardown2'); throw new Error('kaboom'); }`,
+      'globalSetup1.ts': `module.exports = () => { console.log('%%globalSetup1'); return () => { console.log('%%callback1'); throw new Error('kaboom'); } };`,
+      'globalSetup2.ts': `module.exports = () => console.log('%%globalSetup2');`,
+      'globalSetup3.ts': `module.exports = () => { console.log('%%globalSetup3'); return () => console.log('%%callback3'); }`,
+      'globalSetup4.ts': `module.exports = () => console.log('%%globalSetup4');`,
+      'globalTeardown1.ts': `module.exports = () => console.log('%%globalTeardown1')`,
+      'globalTeardown2.ts': `module.exports = () => { console.log('%%globalTeardown2'); throw new Error('kaboom'); }`,
 
-    'a.test.js': `
+      'a.test.js': `
       import { test } from '@playwright/test';
       test('a', () => console.log('%%test a'));
       test('b', () => console.log('%%test b'));
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   expect(result.passed).toBe(2);
 
-  // first setups, then setup callbacks in reverse order.
-  // then teardowns in declared order.
+  /**
+   * first setups, then setup callbacks in reverse order.
+   * then teardowns in declared order.
+   */
   expect(result.outputLines).toEqual([
     'globalSetup1',
     'globalSetup2',
@@ -428,30 +421,31 @@ test('globalSetup should support multiple', async ({ runInlineTest }) => {
 });
 
 test('globalTeardown runs even if callback failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         globalSetup: './globalSetup.ts',
         globalTeardown: './globalTeardown.ts',
       };
     `,
-    'globalSetup.ts': `module.exports = () => { console.log('%%globalSetup'); return () => { throw new Error('kaboom'); } };`,
-    'globalTeardown.ts': `module.exports = () => console.log('%%globalTeardown')`,
+      'globalSetup.ts': `module.exports = () => { console.log('%%globalSetup'); return () => { throw new Error('kaboom'); } };`,
+      'globalTeardown.ts': `module.exports = () => console.log('%%globalTeardown')`,
 
-    'a.test.js': `
+      'a.test.js': `
       import { test } from '@playwright/test';
       test('a', () => console.log('%%test'));
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   expect(result.passed).toBe(1);
 
-  // first setups, then setup callbacks in reverse order.
-  // then teardowns in declared order.
-  expect(result.outputLines).toEqual([
-    'globalSetup',
-    'test',
-    'globalTeardown',
-  ]);
+  /**
+   * first setups, then setup callbacks in reverse order.
+   * then teardowns in declared order.
+   */
+  expect(result.outputLines).toEqual(['globalSetup', 'test', 'globalTeardown']);
   expect(result.output).toContain('Error: kaboom');
 });
 
@@ -483,11 +477,7 @@ test('globalSetup and globalTeardown should have PLAYWRIGHT_TEST=1', async ({ ru
   });
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(0);
-  expect(result.outputLines).toEqual([
-    'setup env=1',
-    'test env=1',
-    'teardown env=1',
-  ]);
+  expect(result.outputLines).toEqual(['setup env=1', 'test env=1', 'teardown env=1']);
 });
 
 test('globalSetup should see filtered projects', async ({ runInlineTest }) => {
@@ -512,15 +502,9 @@ test('globalSetup should see filtered projects', async ({ runInlineTest }) => {
 
   const result = await runInlineTest(files, { project: ['p1', 'p3'] });
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'projects=p1,p2,p3',
-    'filteredProjects=p1,p3',
-  ]);
+  expect(result.outputLines).toEqual(['projects=p1,p2,p3', 'filteredProjects=p1,p3']);
 
   const result2 = await runInlineTest(files);
   expect(result2.exitCode).toBe(0);
-  expect(result2.outputLines).toEqual([
-    'projects=p1,p2,p3',
-    'filteredProjects=p1,p2,p3',
-  ]);
+  expect(result2.outputLines).toEqual(['projects=p1,p2,p3', 'filteredProjects=p1,p2,p3']);
 });

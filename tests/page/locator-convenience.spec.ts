@@ -23,7 +23,8 @@ it('should have a nice preview', async ({ page, server }) => {
   const inner = outer.locator('#inner');
   const check = page.locator('#check');
   const text = await inner.evaluateHandle(e => e.firstChild);
-  await page.evaluate(() => 1);  // Give them a chance to calculate the preview.
+  /** Give them a chance to calculate the preview. */
+  await page.evaluate(() => 1);
   expect.soft(String(outer)).toBe(`locator('#outer')`);
   expect.soft(String(inner)).toBe(`locator('#outer').locator('#inner')`);
   expect.soft(String(text)).toBe(`JSHandle@#text=Text,↵more text`);
@@ -72,7 +73,7 @@ it('innerText should work', async ({ page, server }) => {
   expect(await page.innerText('#inner')).toBe('Text, more text');
 });
 
-it('innerText should throw', async ({ page, server }) => {
+it('innerText should throw', async ({ page, server: _server }) => {
   await page.setContent(`<svg>text</svg>`);
   const error1 = await page.innerText('svg').catch(e => e);
   expect(error1.message).toContain('Node is not an HTMLElement');
@@ -81,11 +82,11 @@ it('innerText should throw', async ({ page, server }) => {
   expect(error2.message).toContain('Node is not an HTMLElement');
 });
 
-it('innerText should produce log', async ({ page, server }) => {
+it('innerText should produce log', async ({ page, server: _server }) => {
   await page.setContent(`<div>Hello</div>`);
   const locator = page.locator('span');
   const error = await locator.innerText({ timeout: 1000 }).catch(e => e);
-  expect(error.message).toContain('waiting for locator(\'span\')');
+  expect(error.message).toContain("waiting for locator('span')");
 });
 
 it('textContent should work', async ({ page, server }) => {
@@ -128,7 +129,7 @@ it('isEditable should work', async ({ page }) => {
     <span id=span2 role=textbox></span>
     <button>button</button>
   `);
-  await page.$eval('textarea', t => t.readOnly = true);
+  await page.$eval('textarea', t => (t.readOnly = true));
   const input1 = page.locator('#input1');
   expect(await input1.isEditable()).toBe(false);
   expect(await page.isEditable('#input1')).toBe(false);
@@ -141,8 +142,13 @@ it('isEditable should work', async ({ page }) => {
   expect(await page.locator('div').isEditable()).toBe(true);
   expect(await page.locator('#span1').isEditable()).toBe(false);
   expect(await page.locator('#span2').isEditable()).toBe(true);
-  const error = await page.locator('button').isEditable().catch(e => e);
-  expect(error.message).toContain('Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]');
+  const error = await page
+    .locator('button')
+    .isEditable()
+    .catch(e => e);
+  expect(error.message).toContain(
+    'Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]'
+  );
 });
 
 it('isChecked should work', async ({ page }) => {
@@ -150,7 +156,7 @@ it('isChecked should work', async ({ page }) => {
   const element = page.locator('input');
   expect(await element.isChecked()).toBe(true);
   expect(await page.isChecked('input')).toBe(true);
-  await element.evaluate(input => (input as HTMLInputElement).checked = false);
+  await element.evaluate(input => ((input as HTMLInputElement).checked = false));
   expect(await element.isChecked()).toBe(false);
   expect(await page.isChecked('input')).toBe(false);
   const error = await page.isChecked('div').catch(e => e);
@@ -161,7 +167,7 @@ it('isChecked should work for indeterminate input', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20190' });
 
   await page.setContent(`<input type="checkbox" checked>`);
-  await page.locator('input').evaluate((e: HTMLInputElement) => e.indeterminate = true);
+  await page.locator('input').evaluate((e: HTMLInputElement) => (e.indeterminate = true));
 
   expect(await page.locator('input').isChecked()).toBe(true);
   await expect(page.locator('input')).toBeChecked();

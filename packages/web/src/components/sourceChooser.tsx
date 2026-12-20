@@ -18,19 +18,31 @@ import * as React from 'react';
 import type { Source } from '@recorder/recorderTypes';
 
 export const SourceChooser: React.FC<{
-  sources: Source[],
-  fileId: string | undefined,
-  setFileId: (fileId: string) => void,
+  sources: Source[];
+  fileId: string | undefined;
+  setFileId: (fileId: string) => void;
 }> = ({ sources, fileId, setFileId }) => {
-  return <select className='source-chooser' hidden={!sources.length} title='Source chooser' value={fileId} onChange={event => {
-    setFileId(event.target.selectedOptions[0].value);
-  }}>{renderSourceOptions(sources)}</select>;
+  return (
+    <select
+      className='source-chooser'
+      hidden={!sources.length}
+      title='Source chooser'
+      value={fileId}
+      onChange={event => {
+        setFileId(event.target.selectedOptions[0].value);
+      }}
+    >
+      {renderSourceOptions(sources)}
+    </select>
+  );
 };
 
 function renderSourceOptions(sources: Source[]): React.ReactNode {
   const transformTitle = (title: string): string => title.replace(/.*[/\\]([^/\\]+)/, '$1');
   const renderOption = (source: Source): React.ReactNode => (
-    <option key={source.id} value={source.id}>{transformTitle(source.label)}</option>
+    <option key={source.id} value={source.id}>
+      {transformTitle(source.label)}
+    </option>
   );
 
   const sourcesByGroups = new Map<string, Source[]>();
@@ -57,6 +69,6 @@ export function emptySource(): Source {
     text: '',
     language: 'javascript',
     label: '',
-    highlight: []
+    highlight: [],
   };
 }

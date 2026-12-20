@@ -28,21 +28,28 @@ export class Selectors implements api.Selectors {
   private _testIdAttributeName: string | undefined;
   readonly _contextsForSelectors = new Set<BrowserContext>();
 
-  async register(name: string, script: string | (() => SelectorEngine) | { path?: string, content?: string }, options: { contentScript?: boolean } = {}): Promise<void> {
-    if (this._selectorEngines.some(engine => engine.name === name))
+  async register(
+    name: string,
+    script: string | (() => SelectorEngine) | { path?: string; content?: string },
+    options: { contentScript?: boolean } = {}
+  ): Promise<void> {
+    if (this._selectorEngines.some(engine => engine.name === name)) {
       throw new Error(`selectors.register: "${name}" selector engine has been already registered`);
+    }
 
     const source = await evaluationScript(script, undefined, false);
     const selectorEngine: channels.SelectorEngine = { ...options, name, source };
-    for (const context of this._contextsForSelectors)
+    for (const context of this._contextsForSelectors) {
       await context._channel.registerSelectorEngine({ selectorEngine }, kNoTimeout);
+    }
     this._selectorEngines.push(selectorEngine);
   }
 
   setTestIdAttribute(attributeName: string) {
-    // Flashwright: the test runner sets it for every test; contexts already have it.
-    if (attributeName === this._testIdAttributeName)
+    /** Flashwright: the test runner sets it for every test; contexts already have it. */
+    if (attributeName === this._testIdAttributeName) {
       return;
+    }
     this._testIdAttributeName = attributeName;
     setTestIdAttribute(attributeName);
     for (const context of this._contextsForSelectors) {

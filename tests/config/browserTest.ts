@@ -48,77 +48,116 @@ interface StartRemoteServer {
 
 type BrowserTestTestFixtures = PageTestFixtures & {
   createUserDataDir: () => Promise<string>;
-  launchPersistent: (options?: Parameters<BrowserType['launchPersistentContext']>[1]) => Promise<{ context: BrowserContext, page: Page }>;
+  launchPersistent: (options?: Parameters<BrowserType['launchPersistentContext']>[1]) => Promise<{ context: BrowserContext; page: Page }>;
   startRemoteServer: StartRemoteServer;
   contextFactory: (options?: BrowserContextOptions) => Promise<BrowserContext>;
-  pageWithHar(options?: { outputPath?: string, content?: 'embed' | 'attach' | 'omit', omitContent?: boolean }): Promise<{ context: BrowserContext, page: Page, getLog: () => Promise<Log>, getZip: () => Promise<Map<string, Buffer>> }>
+  pageWithHar(options?: {
+    outputPath?: string;
+    content?: 'embed' | 'attach' | 'omit';
+    omitContent?: boolean;
+  }): Promise<{ context: BrowserContext; page: Page; getLog: () => Promise<Log>; getZip: () => Promise<Map<string, Buffer>> }>;
 };
 
-type ContextFactory = (options?: BrowserContextOptions) => Promise<{ context: BrowserContext, close: () => Promise<void> }>;
+type ContextFactory = (options?: BrowserContextOptions) => Promise<{ context: BrowserContext; close: () => Promise<void> }>;
 
 const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: ContextFactory }, BrowserTestWorkerFixtures>({
-  browserVersion: [async ({ browser }, run) => {
-    await run(browser.version());
-  }, { scope: 'worker' }],
+  browserVersion: [
+    async ({ browser }, run) => {
+      await run(browser.version());
+    },
+    { scope: 'worker' },
+  ],
 
-  browserType: [async ({ playwright, browserName, mode }, run) => {
-    await run(playwright[browserName]);
-  }, { scope: 'worker' }],
+  browserType: [
+    async ({ playwright, browserName, mode: _mode }, run) => {
+      await run(playwright[browserName]);
+    },
+    { scope: 'worker' },
+  ],
 
-  allowsThirdParty: [async ({ browserName, channel }, run) => {
-    if (browserName === 'firefox')
-      await run(true);
-    else
-      await run(false);
-  }, { scope: 'worker' }],
+  allowsThirdParty: [
+    async ({ browserName, channel: _channel }, run) => {
+      if (browserName === 'firefox') {
+        await run(true);
+      } else {
+        await run(false);
+      }
+    },
+    { scope: 'worker' },
+  ],
 
-  defaultSameSiteCookieValue: [async ({ browserName, platform, channel, isBidi }, run) => {
-    if (browserName === 'chromium' || isBidi)
-      await run('Lax');
-    else if (browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl'))
-      await run('Lax');
-    else if (browserName === 'webkit')
-      await run('None'); // Windows + older macOS
-    else if (browserName === 'firefox')
-      await run('None');
-    else
-      throw new Error('unknown browser - ' + browserName);
-  }, { scope: 'worker' }],
+  defaultSameSiteCookieValue: [
+    async ({ browserName, platform, channel, isBidi }, run) => {
+      if (browserName === 'chromium' || isBidi) {
+        await run('Lax');
+      } else if (browserName === 'webkit' && (platform === 'linux' || channel === 'webkit-wsl')) {
+        await run('Lax');
+      } else if (browserName === 'webkit') {
+        await run('None');
+        /** Windows + older macOS */
+      } else if (browserName === 'firefox') {
+        await run('None');
+      } else {
+        throw new Error('unknown browser - ' + browserName);
+      }
+    },
+    { scope: 'worker' },
+  ],
 
-  browserMajorVersion: [async ({ browserVersion }, run) => {
-    await run(Number(browserVersion.split('.')[0]));
-  }, { scope: 'worker' }],
+  browserMajorVersion: [
+    async ({ browserVersion }, run) => {
+      await run(Number(browserVersion.split('.')[0]));
+    },
+    { scope: 'worker' },
+  ],
 
-  isBidi: [async ({ channel }, use) => {
-    await use(isBidiChannel(channel));
-  }, { scope: 'worker' }],
+  isBidi: [
+    async ({ channel }, use) => {
+      await use(isBidiChannel(channel));
+    },
+    { scope: 'worker' },
+  ],
 
   isAndroid: [false, { scope: 'worker' }],
   isElectron: [false, { scope: 'worker' }],
   electronMajorVersion: [0, { scope: 'worker' }],
 
-  isHeadlessShell: [async ({ browserName, channel, headless }, use) => {
-    const isShell = channel === 'chromium-headless-shell' || (!channel && headless);
-    await use(browserName === 'chromium' && isShell);
-  }, { scope: 'worker' }],
+  isHeadlessShell: [
+    async ({ browserName, channel, headless }, use) => {
+      const isShell = channel === 'chromium-headless-shell' || (!channel && headless);
+      await use(browserName === 'chromium' && isShell);
+    },
+    { scope: 'worker' },
+  ],
 
-  isFrozenWebkit: [async ({ browserName, isMac, macVersion }, use) => {
-    await use(browserName === 'webkit' && (hostPlatform.startsWith('debian11') || hostPlatform.startsWith('ubuntu20.04') || (isMac && macVersion < 15)));
-  }, { scope: 'worker' }],
+  isFrozenWebkit: [
+    async ({ browserName, isMac, macVersion }, use) => {
+      await use(
+        browserName === 'webkit' && (hostPlatform.startsWith('debian11') || hostPlatform.startsWith('ubuntu20.04') || (isMac && macVersion < 15))
+      );
+    },
+    { scope: 'worker' },
+  ],
 
   _contextFactory: async ({ _contextFactory }, use) => {
     await use(async options => {
       const result = await _contextFactory(options);
       const { context } = result;
       if (process.env.PW_CLOCK === 'frozen') {
-        await (context as any)._wrapApiCall(async () => {
-          await context.clock.install({ time: 0 });
-          await context.clock.pauseAt(1000);
-        }, { internal: true });
+        await (context as any)._wrapApiCall(
+          async () => {
+            await context.clock.install({ time: 0 });
+            await context.clock.pauseAt(1000);
+          },
+          { internal: true }
+        );
       } else if (process.env.PW_CLOCK === 'realtime') {
-        await (context as any)._wrapApiCall(async () => {
-          await context.clock.install({ time: 0 });
-        }, { internal: true });
+        await (context as any)._wrapApiCall(
+          async () => {
+            await context.clock.install({ time: 0 });
+          },
+          { internal: true }
+        );
       }
       return result;
     });
@@ -131,14 +170,16 @@ const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: Contex
     });
   },
 
-  createUserDataDir: async ({ mode }, run) => {
+  createUserDataDir: async ({ mode: _mode }, run) => {
     const dirs: string[] = [];
-    // We do not put user data dir in testOutputPath,
-    // because we do not want to upload them as test result artifacts.
-    //
-    // Additionally, it is impossible to upload user data dir after test run:
-    // - Firefox removes lock file later, presumably from another watchdog process?
-    // - WebKit has circular symlinks that makes CI go crazy.
+    /**
+     * We do not put user data dir in testOutputPath,
+     * because we do not want to upload them as test result artifacts.
+     *
+     * Additionally, it is impossible to upload user data dir after test run:
+     * - Firefox removes lock file later, presumably from another watchdog process?
+     * - WebKit has circular symlinks that makes CI go crazy.
+     */
     await run(async () => {
       const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-'));
       dirs.push(dir);
@@ -152,15 +193,17 @@ const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: Contex
 
     let persistentContext: BrowserContext | undefined;
     await run(async options => {
-      if (persistentContext)
+      if (persistentContext) {
         throw new Error('can only launch one persistent context');
+      }
       const userDataDir = await createUserDataDir();
       persistentContext = await browserType.launchPersistentContext(userDataDir, { ...options });
       const page = persistentContext.pages()[0];
       return { context: persistentContext, page };
     });
-    if (persistentContext)
+    if (persistentContext) {
       await persistentContext.close();
+    }
   },
 
   startRemoteServer: async ({ childProcess, browserType, channel, mode }, run) => {
@@ -168,8 +211,9 @@ const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: Contex
 
     let server: PlaywrightServer | undefined;
     const fn = async (kind: 'launchServer' | 'run-server', options?: RemoteServerOptions) => {
-      if (server)
+      if (server) {
         throw new Error('can only start one remote server');
+      }
       if (kind === 'launchServer') {
         const remoteServer = new RemoteServer();
         await remoteServer._start(childProcess, browserType, channel, options);
@@ -184,15 +228,20 @@ const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: Contex
     await run(fn as any);
     if (server) {
       await server.close();
-      // Give any connected browsers a chance to disconnect to avoid
-      // poisoning next test with quasy-alive browsers.
+      /**
+       * Give any connected browsers a chance to disconnect to avoid
+       * poisoning next test with quasy-alive browsers.
+       */
       await new Promise(f => setTimeout(f, 1000));
     }
   },
   pageWithHar: async ({ contextFactory }, use, testInfo) => {
-    const pageWithHar = async (options: { outputPath?: string, content?: 'embed' | 'attach' | 'omit', omitContent?: boolean } = {}) => {
+    const pageWithHar = async (options: { outputPath?: string; content?: 'embed' | 'attach' | 'omit'; omitContent?: boolean } = {}) => {
       const harPath = testInfo.outputPath(options.outputPath || 'test.har');
-      const context = await contextFactory({ recordHar: { path: harPath, content: options.content, omitContent: options.omitContent }, ignoreHTTPSErrors: true });
+      const context = await contextFactory({
+        recordHar: { path: harPath, content: options.content, omitContent: options.omitContent },
+        ignoreHTTPSErrors: true,
+      });
       const page = await context.newPage();
       return {
         page,

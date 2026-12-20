@@ -21,25 +21,29 @@ import { contextTest as it, playwrightTest, expect } from '../config/browserTest
 
 it('should work @smoke', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await context.addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'password',
-    value: '123456',
-  }]);
+  await context.addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'password',
+      value: '123456',
+    },
+  ]);
   expect(await page.evaluate(() => document.cookie)).toEqual('password=123456');
 });
 
 it('should work with expires=-1', async ({ context, page }) => {
-  await context.addCookies([{
-    name: 'username',
-    value: 'John Doe',
-    domain: 'www.example.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      name: 'username',
+      value: 'John Doe',
+      domain: 'www.example.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    },
+  ]);
   await page.route('**/*', route => {
     route.fulfill({ body: '<html></html>' }).catch(() => {});
   });
@@ -47,17 +51,19 @@ it('should work with expires=-1', async ({ context, page }) => {
   expect(await page.evaluate(() => document.cookie)).toEqual('username=John Doe');
 });
 
-it('should add cookies with empty value', async ({ context, page, server }) => {
-  await context.addCookies([{
-    name: 'marker',
-    value: '',
-    domain: 'www.example.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  }]);
+it('should add cookies with empty value', async ({ context, page, server: _server }) => {
+  await context.addCookies([
+    {
+      name: 'marker',
+      value: '',
+      domain: 'www.example.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    },
+  ]);
   await page.route('**/*', route => {
     route.fulfill({ body: '<html></html>' }).catch(() => {});
   });
@@ -65,76 +71,100 @@ it('should add cookies with empty value', async ({ context, page, server }) => {
   expect(await page.evaluate(() => document.cookie)).toEqual('marker=');
 });
 
-it('should set cookies with SameSite attribute and no secure attribute', async ({ context, browserName, isWindows, isLinux, defaultSameSiteCookieValue, channel, isBidi }) => {
-  // Use domain instead of URL to ensure that the `secure` attribute is not set.
-  await context.addCookies([{
-    domain: 'foo.com',
-    path: '/',
-    name: 'same-site-unset',
-    value: '1',
-  }, {
-    domain: 'foo.com',
-    path: '/',
-    name: 'same-site-none',
-    value: '1',
-    sameSite: 'None',
-  }, {
-    domain: 'foo.com',
-    path: '/',
-    name: 'same-site-lax',
-    value: '1',
-    sameSite: 'Lax',
-  }, {
-    domain: 'foo.com',
-    path: '/',
-    name: 'same-site-strict',
-    value: '1',
-    sameSite: 'Strict',
-  }]);
+it('should set cookies with SameSite attribute and no secure attribute', async ({
+  context,
+  browserName,
+  isWindows,
+  isLinux,
+  defaultSameSiteCookieValue,
+  channel,
+  isBidi,
+}) => {
+  /** Use domain instead of URL to ensure that the `secure` attribute is not set. */
+  await context.addCookies([
+    {
+      domain: 'foo.com',
+      path: '/',
+      name: 'same-site-unset',
+      value: '1',
+    },
+    {
+      domain: 'foo.com',
+      path: '/',
+      name: 'same-site-none',
+      value: '1',
+      sameSite: 'None',
+    },
+    {
+      domain: 'foo.com',
+      path: '/',
+      name: 'same-site-lax',
+      value: '1',
+      sameSite: 'Lax',
+    },
+    {
+      domain: 'foo.com',
+      path: '/',
+      name: 'same-site-strict',
+      value: '1',
+      sameSite: 'Strict',
+    },
+  ]);
   const cookies = new Set(await context.cookies(['https://foo.com']));
-  expect(cookies).toEqual(new Set([{
-    name: 'same-site-unset',
-    value: '1',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: defaultSameSiteCookieValue,
-  }, ...(browserName === 'chromium' || (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl')) || isBidi ? [] : [{
-    name: 'same-site-none',
-    value: '1',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'None',
-  }]), {
-    name: 'same-site-lax',
-    value: '1',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }, {
-    name: 'same-site-strict',
-    value: '1',
-    domain: 'foo.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Strict',
-  }]));
+  expect(cookies).toEqual(
+    new Set([
+      {
+        name: 'same-site-unset',
+        value: '1',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: defaultSameSiteCookieValue,
+      },
+      ...(browserName === 'chromium' || (browserName === 'webkit' && (isLinux || channel === 'webkit-wsl')) || isBidi
+        ? []
+        : [
+            {
+              name: 'same-site-none',
+              value: '1',
+              domain: 'foo.com',
+              path: '/',
+              expires: -1,
+              httpOnly: false,
+              secure: false,
+              sameSite: 'None',
+            },
+          ]),
+      {
+        name: 'same-site-lax',
+        value: '1',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+      },
+      {
+        name: 'same-site-strict',
+        value: '1',
+        domain: 'foo.com',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Strict',
+      },
+    ])
+  );
 });
 
 it('should roundtrip cookie', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // @see https://en.wikipedia.org/wiki/Year_2038_problem
-  const date = +(new Date('1/1/2038'));
+  /** @see https://en.wikipedia.org/wiki/Year_2038_problem */
+  const date = +new Date('1/1/2038');
   const documentCookie = await page.evaluate(timestamp => {
     const date = new Date(timestamp);
     document.cookie = `username=John Doe;expires=${date.toUTCString()}`;
@@ -145,7 +175,7 @@ it('should roundtrip cookie', async ({ context, page, server }) => {
   await context.clearCookies();
   expect(await context.cookies()).toEqual([]);
   await context.addCookies(cookies);
-  // Slightly different rounding on chromium win.
+  /** Slightly different rounding on chromium win. */
   const normalizedExpires = (cookies: Cookie[]) => cookies.map(c => ({ ...c, expires: Math.floor(c.expires) }));
   expect(normalizedExpires(await context.cookies())).toEqual(normalizedExpires(cookies));
 });
@@ -179,7 +209,7 @@ it('should isolate cookies in browser contexts', async ({ context, server, brows
 });
 
 it('should isolate session cookies', async ({ context, server, browser }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'session=value');
     res.end();
   });
@@ -205,7 +235,7 @@ it('should isolate session cookies', async ({ context, server, browser }) => {
 });
 
 it('should isolate persistent cookies', async ({ context, server, browser }) => {
-  server.setRoute('/setcookie.html', (req, res) => {
+  server.setRoute('/setcookie.html', (_req, res) => {
     res.setHeader('Set-Cookie', 'persistent=persistent-value; max-age=3600');
     res.end();
   });
@@ -262,72 +292,84 @@ playwrightTest('should isolate cookies between launches', async ({ browserType, 
 
 it('should set multiple cookies', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await context.addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'multiple-1',
-    value: '123456'
-  }, {
-    url: server.EMPTY_PAGE,
-    name: 'multiple-2',
-    value: 'bar'
-  }]);
-  expect(await page.evaluate(() => {
-    const cookies = document.cookie.split(';');
-    return cookies.map(cookie => cookie.trim()).sort();
-  })).toEqual([
-    'multiple-1=123456',
-    'multiple-2=bar',
+  await context.addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'multiple-1',
+      value: '123456',
+    },
+    {
+      url: server.EMPTY_PAGE,
+      name: 'multiple-2',
+      value: 'bar',
+    },
   ]);
+  expect(
+    await page.evaluate(() => {
+      const cookies = document.cookie.split(';');
+      return cookies.map(cookie => cookie.trim()).sort();
+    })
+  ).toEqual(['multiple-1=123456', 'multiple-2=bar']);
 });
 
 it('should have |expires| set to |-1| for session cookies', async ({ context, server }) => {
-  await context.addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'expires',
-    value: '123456'
-  }]);
+  await context.addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'expires',
+      value: '123456',
+    },
+  ]);
   const cookies = await context.cookies();
   expect(cookies[0].expires).toBe(-1);
 });
 
 it('should set cookie with reasonable defaults', async ({ context, server, defaultSameSiteCookieValue }) => {
-  await context.addCookies([{
-    url: server.EMPTY_PAGE,
-    name: 'defaults',
-    value: '123456',
-  }]);
+  await context.addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: 'defaults',
+      value: '123456',
+    },
+  ]);
   const cookies = await context.cookies();
-  expect(cookies.sort((a, b) => a.name.localeCompare(b.name))).toEqual([{
-    name: 'defaults',
-    value: '123456',
-    domain: server.HOSTNAME,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: defaultSameSiteCookieValue,
-  }]);
+  expect(cookies.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    {
+      name: 'defaults',
+      value: '123456',
+      domain: server.HOSTNAME,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: defaultSameSiteCookieValue,
+    },
+  ]);
 });
 
 it('should set a cookie with a path', async ({ context, page, server, browserName, isWindows, channel }) => {
   await page.goto(server.PREFIX + '/grid.html');
-  await context.addCookies([{
-    domain: server.HOSTNAME,
-    path: '/grid.html',
-    name: 'gridcookie',
-    value: 'GRID',
-    sameSite: 'Lax',
-  }]);
-  expect(await context.cookies()).toEqual([{
-    name: 'gridcookie',
-    value: 'GRID',
-    domain: server.HOSTNAME,
-    path: '/grid.html',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      domain: server.HOSTNAME,
+      path: '/grid.html',
+      name: 'gridcookie',
+      value: 'GRID',
+      sameSite: 'Lax',
+    },
+  ]);
+  expect(await context.cookies()).toEqual([
+    {
+      name: 'gridcookie',
+      value: 'GRID',
+      domain: server.HOSTNAME,
+      path: '/grid.html',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
   expect(await page.evaluate('document.cookie')).toBe('gridcookie=GRID');
   await page.goto(server.EMPTY_PAGE);
   expect(await page.evaluate('document.cookie')).toBe('');
@@ -335,22 +377,20 @@ it('should set a cookie with a path', async ({ context, page, server, browserNam
   expect(await page.evaluate('document.cookie')).toBe('gridcookie=GRID');
 });
 
-it('should not set a cookie with blank page URL', async function({ context, server }) {
+it('should not set a cookie with blank page URL', async function ({ context, server }) {
   let error = null;
   try {
     await context.addCookies([
       { url: server.EMPTY_PAGE, name: 'example-cookie', value: 'best' },
-      { url: 'about:blank', name: 'example-cookie-blank', value: 'best' }
+      { url: 'about:blank', name: 'example-cookie-blank', value: 'best' },
     ]);
   } catch (e) {
     error = e;
   }
-  expect(error.message).toContain(
-      `Blank page can not have cookie "example-cookie-blank"`
-  );
+  expect(error.message).toContain(`Blank page can not have cookie "example-cookie-blank"`);
 });
 
-it('should not set a cookie on a data URL page', async function({ context }) {
+it('should not set a cookie on a data URL page', async function ({ context }) {
   let error = null;
   try {
     await context.addCookies([{ url: 'data:,Hello%2C%20World!', name: 'example-cookie', value: 'best' }]);
@@ -363,11 +403,13 @@ it('should not set a cookie on a data URL page', async function({ context }) {
 it('should default to setting secure cookie for HTTPS websites', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const SECURE_URL = 'https://example.com';
-  await context.addCookies([{
-    url: SECURE_URL,
-    name: 'foo',
-    value: 'bar',
-  }]);
+  await context.addCookies([
+    {
+      url: SECURE_URL,
+      name: 'foo',
+      value: 'bar',
+    },
+  ]);
   const [cookie] = await context.cookies(SECURE_URL);
   expect(cookie.secure).toBe(true);
 });
@@ -375,44 +417,48 @@ it('should default to setting secure cookie for HTTPS websites', async ({ contex
 it('should be able to set unsecure cookie for HTTP website', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const HTTP_URL = 'http://example.com';
-  await context.addCookies([{
-    url: HTTP_URL,
-    name: 'foo',
-    value: 'bar',
-  }]);
+  await context.addCookies([
+    {
+      url: HTTP_URL,
+      name: 'foo',
+      value: 'bar',
+    },
+  ]);
   const [cookie] = await context.cookies(HTTP_URL);
   expect(cookie.secure).toBe(false);
 });
 
 it('should set a cookie on a different domain', async ({ context, page, server, browserName, isWindows, channel }) => {
   await page.goto(server.EMPTY_PAGE);
-  await context.addCookies([{
-    url: 'https://www.example.com',
-    name: 'example-cookie',
-    value: 'best',
-    sameSite: 'Lax',
-  }]);
+  await context.addCookies([
+    {
+      url: 'https://www.example.com',
+      name: 'example-cookie',
+      value: 'best',
+      sameSite: 'Lax',
+    },
+  ]);
   expect(await page.evaluate('document.cookie')).toBe('');
-  expect(await context.cookies('https://www.example.com')).toEqual([{
-    name: 'example-cookie',
-    value: 'best',
-    domain: 'www.example.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: true,
-    sameSite: (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') ? 'None' : 'Lax',
-  }]);
+  expect(await context.cookies('https://www.example.com')).toEqual([
+    {
+      name: 'example-cookie',
+      value: 'best',
+      domain: 'www.example.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: true,
+      sameSite: browserName === 'webkit' && isWindows && channel !== 'webkit-wsl' ? 'None' : 'Lax',
+    },
+  ]);
 });
 
 it('should set cookies for a frame', async ({ context, page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await context.addCookies([
-    { url: server.PREFIX, name: 'frame-cookie', value: 'value' }
-  ]);
+  await context.addCookies([{ url: server.PREFIX, name: 'frame-cookie', value: 'value' }]);
   await page.evaluate(src => {
     let fulfill!: (value: unknown) => void;
-    const promise = new Promise(x => fulfill = x);
+    const promise = new Promise(x => (fulfill = x));
     const iframe = document.createElement('iframe');
     document.body.appendChild(iframe);
     iframe.onload = fulfill;
@@ -428,12 +474,14 @@ it('should allow unnamed cookies', async ({ page, context, server, browserName, 
     res.write(req.headers.cookie ?? 'undefined-on-server');
     res.end();
   });
-  await context.addCookies([{
-    url: server.EMPTY_PAGE,
-    name: '',
-    value: 'unnamed-via-add-cookies',
-  }]);
-  // Round-trip behavior
+  await context.addCookies([
+    {
+      url: server.EMPTY_PAGE,
+      name: '',
+      value: 'unnamed-via-add-cookies',
+    },
+  ]);
+  /** Round-trip behavior */
   const resp = await page.goto(server.PREFIX + '/cookies');
   if ((browserName === 'webkit' && platform === 'darwin') || (browserName === 'firefox' && isBidi)) {
     expect.soft(await resp!.text()).toBe('undefined-on-server');
@@ -442,20 +490,21 @@ it('should allow unnamed cookies', async ({ page, context, server, browserName, 
     expect.soft(await resp!.text()).toBe('unnamed-via-add-cookies');
     expect.soft(await page.evaluate('document.cookie')).toBe('unnamed-via-add-cookies');
   }
-  // Within PW behavior
+  /** Within PW behavior */
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => document.cookie = '=unnamed-via-js;');
+  await page.evaluate(() => (document.cookie = '=unnamed-via-js;'));
   await context.addCookies(await context.cookies());
-  if ((browserName === 'webkit' && platform === 'darwin') || (browserName === 'firefox' && isBidi))
+  if ((browserName === 'webkit' && platform === 'darwin') || (browserName === 'firefox' && isBidi)) {
     expect.soft(await page.evaluate('document.cookie')).toBe('');
-  else
+  } else {
     expect.soft(await page.evaluate('document.cookie')).toBe('unnamed-via-js');
+  }
 });
 
 it('should set secure cookies on secure WebSocket', async ({ contextFactory, httpsServer }) => {
-  let resolveReceivedWebSocketHeaders = (headers: IncomingHttpHeaders) => { };
-  const receivedWebSocketHeaders = new Promise<IncomingHttpHeaders>(resolve => resolveReceivedWebSocketHeaders = resolve);
-  httpsServer.onceWebSocketConnection((ws, req) => resolveReceivedWebSocketHeaders(req.headers));
+  let resolveReceivedWebSocketHeaders = (_headers: IncomingHttpHeaders) => {};
+  const receivedWebSocketHeaders = new Promise<IncomingHttpHeaders>(resolve => (resolveReceivedWebSocketHeaders = resolve));
+  httpsServer.onceWebSocketConnection((_ws, req) => resolveReceivedWebSocketHeaders(req.headers));
   const context = await contextFactory({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(httpsServer.EMPTY_PAGE);

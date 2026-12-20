@@ -28,7 +28,7 @@ test('cli should work', async ({ exec, tmpWorkspace }) => {
       env: {
         PWTEST_CLI_IS_UNDER_TEST: '1',
         PWTEST_CLI_EXIT_AFTER_TIMEOUT: '10000',
-      }
+      },
     });
     const contents = fs.readFileSync(outputFile, 'utf-8');
     expect(contents).toContain(`@playwright/test`);
@@ -44,7 +44,7 @@ test('cli should work', async ({ exec, tmpWorkspace }) => {
         env: {
           PWTEST_CLI_IS_UNDER_TEST: '1',
           PWTEST_CLI_EXIT_AFTER_TIMEOUT: '10000',
-        }
+        },
       });
       expect(fs.readdirSync(userDataDir).length).toBeGreaterThan(0);
       const contents = fs.readFileSync(outputFile, 'utf-8');
@@ -61,7 +61,7 @@ test('cli should work', async ({ exec, tmpWorkspace }) => {
       env: {
         PWTEST_CLI_IS_UNDER_TEST: '1',
         PWTEST_CLI_EXIT_AFTER_TIMEOUT: '10000',
-      }
+      },
     });
     const contents = fs.readFileSync(outputFile, 'utf-8');
     expect(contents).toContain(`context.close`);

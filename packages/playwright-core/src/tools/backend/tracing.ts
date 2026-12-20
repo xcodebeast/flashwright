@@ -20,7 +20,6 @@ import { defineTool } from './tool';
 import type { Context, TraceInfo } from './context';
 import type { Response } from './response';
 
-
 const tracingStart = defineTool({
   capability: 'devtools',
 
@@ -32,7 +31,7 @@ const tracingStart = defineTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const traces = await context.startTracing();
     response.addTextResult(`Trace recording started`);
     await addTraceLinks(context, response, traces, 'Action log');
@@ -50,10 +49,11 @@ const tracingStop = defineTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const traces = await context.stopTracing();
-    if (!traces)
+    if (!traces) {
       throw new Error('Tracing is not started');
+    }
     response.addTextResult(`Trace recording stopped.`);
     await addTraceLinks(context, response, traces, 'Trace');
   },
@@ -69,7 +69,4 @@ async function addTraceLinks(context: Context, response: Response, traces: Trace
   response.addFileLink('Resources', `${tracesDir}/resources`);
 }
 
-export default [
-  tracingStart,
-  tracingStop,
-];
+export default [tracingStart, tracingStop];

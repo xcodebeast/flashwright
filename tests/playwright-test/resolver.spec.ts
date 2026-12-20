@@ -481,7 +481,7 @@ test('should not respect path resolver for JS files w/o allowJS', async ({ runIn
     `,
   });
 
-  expect(result.output).toContain('Cannot find module \'util/b\'');
+  expect(result.output).toContain("Cannot find module 'util/b'");
   expect(result.exitCode).toBe(1);
 });
 
@@ -591,10 +591,12 @@ test('should resolve paths relative to the originating config when extending and
 });
 
 test('should resolve extends from an explicit node_modules subpath', async ({ runInlineTest }) => {
-  // The @tsconfig/* base packages are commonly referenced by an explicit subpath,
-  // e.g. "extends": "@tsconfig/node18/tsconfig.json". Playwright resolves such a
-  // value through the config's node_modules when it is not found relative to the
-  // config directory. Removing that fallback would break these configs.
+  /**
+   * The @tsconfig/* base packages are commonly referenced by an explicit subpath,
+   * e.g. "extends": "@tsconfig/node18/tsconfig.json". Playwright resolves such a
+   * value through the config's node_modules when it is not found relative to the
+   * config directory. Removing that fallback would break these configs.
+   */
   const result = await runInlineTest({
     'node_modules/@my/tsconfig-base/tsconfig.json': `{
       "compilerOptions": {
@@ -628,8 +630,10 @@ test('should resolve extends from an explicit node_modules subpath', async ({ ru
 test('should resolve extends from a bare package name', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43234' });
 
-  // The @tsconfig/* base packages are documented as "extends": "@tsconfig/node20".
-  // tsc resolves a bare package name to the tsconfig.json at the package root.
+  /**
+   * The @tsconfig/* base packages are documented as "extends": "@tsconfig/node20".
+   * tsc resolves a bare package name to the tsconfig.json at the package root.
+   */
   const result = await runInlineTest({
     'package.json': JSON.stringify({ name: 'test-project' }),
     'node_modules/@tsconfig/base/package.json': JSON.stringify({ name: '@tsconfig/base', version: '1.0.0' }),
@@ -701,15 +705,19 @@ test('should ignore extends bare specifier resolvable only via node_modules walk
 
   const baseDir = testInfo.outputPath();
   const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
-  // npm symlinks "file:" dependencies into node_modules. The realpath escapes node_modules,
-  // so the dependency goes through per-file tsconfig discovery.
+  /**
+   * npm symlinks "file:" dependencies into node_modules. The realpath escapes node_modules,
+   * so the dependency goes through per-file tsconfig discovery.
+   */
   await fs.promises.mkdir(path.join(baseDir, 'node_modules'), { recursive: true });
   await fs.promises.symlink(path.join(baseDir, 'dep-src'), path.join(baseDir, 'node_modules', 'dep'), symlinkType);
 
   const result = await runInlineTest({
-    'package.json': JSON.stringify({ name: 'repro', private: true, dependencies: { 'dep': 'file:./dep-src', 'foo': '1.0.0' } }),
-    // "foo" is hoisted to the root node_modules and is absent from dep's own node_modules.
-    // tsc resolves the "extends" below by walking up node_modules from dep-src.
+    'package.json': JSON.stringify({ name: 'repro', private: true, dependencies: { dep: 'file:./dep-src', foo: '1.0.0' } }),
+    /**
+     * "foo" is hoisted to the root node_modules and is absent from dep's own node_modules.
+     * tsc resolves the "extends" below by walking up node_modules from dep-src.
+     */
     'node_modules/foo/package.json': JSON.stringify({ name: 'foo', version: '1.0.0', main: 'index.js' }),
     'node_modules/foo/index.js': `module.exports = 'foo';`,
     'node_modules/foo/tsconfig.json': `{ "compilerOptions": {} }`,
@@ -737,8 +745,12 @@ test('should ignore extends subpath resolvable only via package.json exports', a
 
   const result = await runInlineTest({
     'package.json': JSON.stringify({ name: 'test-project' }),
-    // The "./next" subpath only exists in the exports map, there is no "next.json" file.
-    'node_modules/@repo/tsconfig/package.json': JSON.stringify({ name: '@repo/tsconfig', version: '1.0.0', exports: { './next': './tsconfig.next.json' } }),
+    /** The "./next" subpath only exists in the exports map, there is no "next.json" file. */
+    'node_modules/@repo/tsconfig/package.json': JSON.stringify({
+      name: '@repo/tsconfig',
+      version: '1.0.0',
+      exports: { './next': './tsconfig.next.json' },
+    }),
     'node_modules/@repo/tsconfig/tsconfig.next.json': `{ "compilerOptions": {} }`,
     'tsconfig.json': `{ "extends": "@repo/tsconfig/next" }`,
     'a.test.ts': `
@@ -756,7 +768,11 @@ test('should ignore extends bare package name resolvable only via package.json e
 
   const result = await runInlineTest({
     'package.json': JSON.stringify({ name: 'test-project' }),
-    'node_modules/typescript-config-silverwind/package.json': JSON.stringify({ name: 'typescript-config-silverwind', version: '1.0.0', exports: './tsconfig.json' }),
+    'node_modules/typescript-config-silverwind/package.json': JSON.stringify({
+      name: 'typescript-config-silverwind',
+      version: '1.0.0',
+      exports: './tsconfig.json',
+    }),
     'node_modules/typescript-config-silverwind/tsconfig.json': `{ "compilerOptions": {} }`,
     'tsconfig.json': `{ "extends": "typescript-config-silverwind" }`,
     'a.test.ts': `
@@ -773,8 +789,10 @@ test('should ignore tsconfig references pointing to a directory', async ({ runIn
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41998' });
 
   const result = await runInlineTest({
-    // tsc resolves a directory-form reference to "./sub/tsconfig.json",
-    // as written by "tsc --build" and "nx sync".
+    /**
+     * tsc resolves a directory-form reference to "./sub/tsconfig.json",
+     * as written by "tsc --build" and "nx sync".
+     */
     'tsconfig.json': `{
       "compilerOptions": { "composite": true },
       "references": [{ "path": "./sub" }],
@@ -829,14 +847,15 @@ test('should respect tsconfig project references', async ({ runInlineTest }) => 
 });
 
 test('should respect --tsconfig option', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import { foo } from '~/foo';
       export default {
         testDir: './tests' + foo,
       };
     `,
-    'tsconfig.json': `{
+      'tsconfig.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -844,7 +863,7 @@ test('should respect --tsconfig option', async ({ runInlineTest }) => {
         },
       },
     }`,
-    'tsconfig.special.json': `{
+      'tsconfig.special.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -852,10 +871,10 @@ test('should respect --tsconfig option', async ({ runInlineTest }) => {
         },
       },
     }`,
-    'mapped-from-root/foo.ts': `
+      'mapped-from-root/foo.ts': `
       export const foo = 42;
     `,
-    'tests42/tsconfig.json': `{
+      'tests42/tsconfig.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -863,17 +882,19 @@ test('should respect --tsconfig option', async ({ runInlineTest }) => {
         },
       },
     }`,
-    'tests42/a.test.ts': `
+      'tests42/a.test.ts': `
       import { foo } from '~/foo';
       import { test, expect } from '@playwright/test';
       test('test', ({}) => {
         expect(foo).toBe(42);
       });
     `,
-    'should-be-ignored/foo.ts': `
+      'should-be-ignored/foo.ts': `
       export const foo = 43;
     `,
-  }, { tsconfig: 'tsconfig.special.json' });
+    },
+    { tsconfig: 'tsconfig.special.json' }
+  );
 
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(0);

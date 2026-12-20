@@ -48,7 +48,7 @@ test('should watch files', async ({ runUITest, writeFiles }) => {
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
       test('fails', () => { expect(1).toBe(1); });
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -84,7 +84,7 @@ test('should watch e2e deps', async ({ runUITest, writeFiles }) => {
   await writeFiles({
     'src/helper.ts': `
       export const answer = 42;
-    `
+    `,
   });
 
   await expect.poll(dumpTestTree(page)).toBe(`
@@ -194,7 +194,7 @@ test('should watch new file', async ({ runUITest, writeFiles }) => {
         ◯ test
   `);
 
-  // First time add file.
+  /** First time add file. */
   await writeFiles({
     'b.test.ts': ` import { test } from '@playwright/test'; test('test', () => {});`,
   });
@@ -206,7 +206,7 @@ test('should watch new file', async ({ runUITest, writeFiles }) => {
         ◯ test
   `);
 
-  // Second time run file.
+  /** Second time run file. */
   await writeFiles({
     'b.test.ts': ` import { test } from '@playwright/test'; test('test', () => {});`,
   });
@@ -285,11 +285,11 @@ test('should queue watches', async ({ runUITest, writeFiles, createLatch }) => {
     'c.test.ts': `import { test } from '@playwright/test'; test('test', () => {});`,
   });
 
-  // Now watches should not kick in.
+  /** Now watches should not kick in. */
   await new Promise(f => setTimeout(f, 1000));
   await expect(page.getByTestId('status-line')).toHaveText('Running 1/4 (25%) — 1 passed');
 
-  // Allow test to finish and new watch to  kick in.
+  /** Allow test to finish and new watch to  kick in. */
   latch.open();
 
   await expect(page.getByTestId('status-line')).toHaveText('3/3 (100%) — 3 passed');
@@ -311,7 +311,7 @@ test('should not watch output', async ({ runUITest }) => {
   `);
 
   const commands: string[] = [];
-  await page.exposeBinding('__logForTest', (source, arg) => {
+  await page.exposeBinding('__logForTest', (_source, arg) => {
     commands.push(arg.method);
   });
 
@@ -322,7 +322,6 @@ test('should not watch output', async ({ runUITest }) => {
   expect(commands).not.toContain('listTests');
 });
 
-
 test('should have watch icon highlighted when a test is focused and watch on the test is enabled', async ({ runUITest }) => {
   const { page } = await runUITest({
     'a.test.ts': `
@@ -332,19 +331,22 @@ test('should have watch icon highlighted when a test is focused and watch on the
   });
 
   await page.getByTestId('test-tree').getByText('a.test.ts').click();
-  // watch icon should not be highlight till the watch icon is clicked
+  /** watch icon should not be highlight till the watch icon is clicked */
   await page.getByRole('treeitem', { name: 'passes' }).hover();
-  // Browsers serialize the 'outline' shorthand in different orders, check the longhands.
+  /** Browsers serialize the 'outline' shorthand in different orders, check the longhands. */
   const watchButton = page.getByRole('treeitem', { name: 'passes' }).getByRole('button', { name: 'Watch' });
   await expect(watchButton).toHaveCSS('outline-style', 'none');
 
   await page.getByRole('treeitem', { name: 'passes' }).getByRole('button', { name: 'Watch' }).click();
-  await expect(page.getByRole('treeitem', { name: 'passes' }).getByRole('button', { name: 'Watch' }).locator('.codicon-eye')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('treeitem', { name: 'passes' }).getByRole('button', { name: 'Watch' }).locator('.codicon-eye')).toHaveCSS(
+    'color',
+    'rgb(255, 255, 255)'
+  );
   await expect(watchButton).toHaveCSS('outline-style', 'solid');
   await expect(watchButton).toHaveCSS('outline-width', '1px');
   await expect(watchButton).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
 
-  // deselection of the tree-row should still show the watch icon when watch on tree row is active
+  /** deselection of the tree-row should still show the watch icon when watch on tree row is active */
   await page.getByTestId('test-tree').getByText('a.test.ts').click();
   await expect(page.getByRole('treeitem', { name: 'passes' }).getByRole('button', { name: 'Watch' })).toBeVisible();
   await expect(watchButton).toHaveCSS('outline-style', 'none');

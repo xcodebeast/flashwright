@@ -126,8 +126,10 @@ function pathMatcher(patterns) {
  * @returns {string}
  */
 function resolveNodeBin(pkg, binName) {
-  // Resolve via package.json (always allowed) rather than a subpath that may
-  // be excluded by the package's `exports` field.
+  /**
+   * Resolve via package.json (always allowed) rather than a subpath that may
+   * be excluded by the package's `exports` field.
+   */
   const pkgJson = require.resolve(`${pkg}/package.json`, { paths: [ROOT] });
   return path.join(path.dirname(pkgJson), require(pkgJson).bin[binName]);
 }
@@ -217,7 +219,7 @@ async function runWatch() {
       }
       runOnChangeStep(onChange).catch(e => console.error(e));
     }
-    // chokidar will report all files as added in a sync loop, throttle those.
+    /** chokidar will report all files as added in a sync loop, throttle those. */
     const reschedule = () => {
       if (timeout)
         clearTimeout(timeout);
@@ -296,10 +298,11 @@ class GroupStep extends Step {
 /** @type {Step[]} */
 const updateSteps = [];
 
-// Update test runner.
+/** Update test runner. */
 updateSteps.push(new ProgramStep({
-  command: 'npm',
-  args: ['ci', '--save=false', '--fund=false', '--audit=false'],
+  /** Flashwright: the stable runner has its own frozen Bun lockfile. */
+  command: 'bun',
+  args: ['ci'],
   shell: true,
   cwd: path.join(__dirname, '..', '..', 'tests', 'playwright-test', 'stable-test-runner'),
   concurrent: true,
@@ -308,21 +311,21 @@ updateSteps.push(new ProgramStep({
 
 steps.push(new GroupStep(updateSteps));
 
-// Build injected icons.
+/** Build injected icons. */
 steps.push(new ProgramStep({
   command: 'node',
   args: ['utils/generate_clip_paths.js'],
   shell: true,
 }));
 
-// Build injected scripts.
+/** Build injected scripts. */
 steps.push(new ProgramStep({
   command: 'node',
   args: ['utils/generate_injected.js'],
   shell: true,
 }));
 
-// Flashwright: per-module map of the utils barrel for coreBundle's lazy `utils` namespace.
+/** Flashwright: per-module map of the utils barrel for coreBundle's lazy `utils` namespace. */
 steps.push(new ProgramStep({
   command: 'node',
   args: ['utils/generate_utils_facade.js'],
@@ -332,7 +335,7 @@ steps.push(new ProgramStep({
 class EsbuildStep extends Step {
   /** @type {import('esbuild').BuildOptions} */
   constructor(options, watchPaths = []) {
-    // Starting esbuild steps in parallel showed longer overall time.
+    /** Starting esbuild steps in parallel showed longer overall time. */
     super({ concurrent: false });
     options = {
       sourcemap: withSourceMaps ? 'linked' : false,
@@ -342,24 +345,30 @@ class EsbuildStep extends Step {
       ...options,
     };
     this._watchPaths = watchPaths;
-    // Flashwright: bundles take the hard forks in vendor/ instead of the npm packages.
+    /** Flashwright: bundles take the hard forks in vendor/ instead of the npm packages. */
     if (options.bundle && options.platform === 'node') {
       options.alias = { ...vendorAliases(), ...options.alias };
       this._watchPaths = [...watchPaths, filePath('vendor')];
     }
-    // Flashwright: published bundles drop whitespace and simplify syntax. Names stay: functions sent to
-    // the browser as source must keep working there, and error messages keep their class names.
+    /**
+     * Flashwright: published bundles drop whitespace and simplify syntax. Names stay: functions sent to
+     * the browser as source must keep working there, and error messages keep their class names.
+     */
     if (options.bundle && !watchMode && options.minify === undefined) {
       options.minifyWhitespace = true;
       options.minifySyntax = true;
     }
     if (options.bundle) {
-      // For bundled outputs we always want a metafile so we can emit a
-      // sidecar report next to each output.
+      /**
+       * For bundled outputs we always want a metafile so we can emit a
+       * sidecar report next to each output.
+       */
       if (!options.metafile)
         options.metafile = true;
-      // Suppress direct-eval warnings — Playwright intentionally uses eval
-      // in evaluate() callbacks that get stringified and sent to the browser.
+      /**
+       * Suppress direct-eval warnings — Playwright intentionally uses eval
+       * in evaluate() callbacks that get stringified and sent to the browser.
+       */
       if (!options.logOverride)
         options.logOverride = {};
       if (!options.logOverride['direct-eval'])
@@ -416,17 +425,21 @@ class EsbuildStep extends Step {
           await this._writeBundleReport(result);
         this._escapeNonAsciiComments();
       } catch (e) {
-        // Ignore. Esbuild inherits stderr and already logs nicely formatted errors
-        // before throwing.
+        /**
+         * Ignore. Esbuild inherits stderr and already logs nicely formatted errors
+         * before throwing.
+         */
       }
 
       this._rebuilding = false;
     } while (this._sourcesChanged);
   }
 
-  // Flashwright: esbuild escapes non-ASCII characters everywhere but in comments. A few of them in
-  // a comment make V8 hold the whole bundle as a two-byte string, which takes several times longer
-  // to read in every process that loads it and twice the memory, so escape them there too.
+  /**
+   * Flashwright: esbuild escapes non-ASCII characters everywhere but in comments. A few of them in
+   * a comment make V8 hold the whole bundle as a two-byte string, which takes several times longer
+   * to read in every process that loads it and twice the memory, so escape them there too.
+   */
   _escapeNonAsciiComments() {
     const outfile = this._options.outfile;
     if (!this._options.bundle || !outfile || !fs.existsSync(outfile))
@@ -464,27 +477,29 @@ class CustomCallbackStep extends Step {
   }
 }
 
-// Single onLoad plugin that does two source-level rewrites:
-//
-// 1. `await import('./rel')` → `require('./rel')`. esbuild preserves dynamic
-//    import() even in CJS format; we want local imports to use require()
-//    uniformly.
-//
-// 2. `import { X } from '@isomorphic/foo'` / `'@utils/bar'` →
-//    `const { X } = require('playwright-core/lib/coreBundle').iso`
-//    (same for serverUtils). Per-file esbuild (bundle:false) can't follow
-//    path aliases to files outside the emitted tree, so we translate these
-//    at source-load time into coreBundle namespace access. Bundled outputs
-//    (transform/) use esbuild's `alias` option instead.
-//
-// Both rewrites must live in the SAME plugin because esbuild only runs one
-// onLoad handler per file; the first plugin that returns contents wins.
-//
-// 3. `import …  from '<vendored-pkg>'` (debug, mime, ws, …) →
-//    `const … = require('playwright-core/lib/utilsBundle').<key>` so that
-//    consumers can write idiomatic npm imports while the runtime still goes
-//    through the vendored utilsBundle. The mapping lives in
-//    utils/build/utilsBundleMapping.js.
+/**
+ * Single onLoad plugin that does two source-level rewrites:
+ *
+ * 1. `await import('./rel')` → `require('./rel')`. esbuild preserves dynamic
+ *    import() even in CJS format; we want local imports to use require()
+ *    uniformly.
+ *
+ * 2. `import { X } from '@isomorphic/foo'` / `'@utils/bar'` →
+ *    `const { X } = require('playwright-core/lib/coreBundle').iso`
+ *    (same for serverUtils). Per-file esbuild (bundle:false) can't follow
+ *    path aliases to files outside the emitted tree, so we translate these
+ *    at source-load time into coreBundle namespace access. Bundled outputs
+ *    (transform/) use esbuild's `alias` option instead.
+ *
+ * Both rewrites must live in the SAME plugin because esbuild only runs one
+ * onLoad handler per file; the first plugin that returns contents wins.
+ *
+ * 3. `import …  from '<vendored-pkg>'` (debug, mime, ws, …) →
+ *    `const … = require('playwright-core/lib/utilsBundle').<key>` so that
+ *    consumers can write idiomatic npm imports while the runtime still goes
+ *    through the vendored utilsBundle. The mapping lives in
+ *    utils/build/utilsBundleMapping.js.
+ */
 const { MAPPING: VENDORED_MAPPING, VENDORED_PACKAGES } = require('./utilsBundleMapping');
 
 const VENDORED_INVERSE_NAMED = {};
@@ -521,7 +536,7 @@ function _utilsBundleSpecifier(filePath) {
 }
 
 function _parseClause(clause) {
-  // Returns { default?: name, namespace?: name, named?: [{src, alias}] }
+  /** Returns { default?: name, namespace?: name, named?: [{src, alias}] } */
   const out = {};
   if (clause.startsWith('{')) {
     out.named = _parseNamedList(clause);
@@ -531,7 +546,7 @@ function _parseClause(clause) {
     out.namespace = clause.match(/\*\s+as\s+(\w+)/)[1];
     return out;
   }
-  // default or "default, { named }"
+  /** default or "default, { named }" */
   const m = clause.match(/^(\w+)(?:\s*,\s*(\{[^}]*\}))?$/);
   if (!m)
     return null;
@@ -549,9 +564,11 @@ function _parseNamedList(braced) {
       .split(',')
       .map(s => s.trim())
       .filter(Boolean)
-      // Strip `type` modifier on individual specifiers — type-only imports
-      // don't need runtime rewriting, but they're often mixed with value
-      // imports inside a single `{ ... }` clause.
+      /**
+       * Strip `type` modifier on individual specifiers — type-only imports
+       * don't need runtime rewriting, but they're often mixed with value
+       * imports inside a single `{ ... }` clause.
+       */
       .map(s => s.replace(/^type\s+/, ''))
       .map(spec => {
         const m = spec.match(/^(\w+)(?:\s+as\s+(\w+))?$/);
@@ -602,9 +619,11 @@ const dynamicImportToRequirePlugin = {
       }
       if (!hasAlias && !hasVendored)
         return undefined;
-      // Run vendored rewrites FIRST so that mappings for specific
-      // `@utils/third_party/*` paths win over the generic `@utils/*`
-      // alias rewrite below.
+      /**
+       * Run vendored rewrites FIRST so that mappings for specific
+       * `@utils/third_party/*` paths win over the generic `@utils/*`
+       * alias rewrite below.
+       */
       if (hasVendored)
         contents = _rewriteVendoredImports(args.path, contents);
       if (hasAlias) {
@@ -622,11 +641,11 @@ const dynamicImportToRequirePlugin = {
   }
 };
 
-// Run esbuild.
+/** Run esbuild. */
 for (const pkg of workspace.packages()) {
   if (!fs.existsSync(path.join(pkg.path, 'src')))
     continue;
-  // playwright-client is built as a bundle.
+  /** playwright-client is built as a bundle. */
   if (['@playwright/client'].includes(pkg.name))
     continue;
   if (pkg.name === 'playwright-core' || pkg.name === 'playwright')
@@ -639,10 +658,12 @@ for (const pkg of workspace.packages()) {
   }));
 }
 
-// @playwright/client — browser-targeted ESM bundle. The client tree is written
-// isomorphically; the few genuine node builtins it still imports are swapped for
-// browser stubs here (see packages/playwright-client/src/nodeStubs). esbuild's
-// `platform: 'browser'` additionally fails the build if any other builtin leaks.
+/**
+ * @playwright/client — browser-targeted ESM bundle. The client tree is written
+ * isomorphically; the few genuine node builtins it still imports are swapped for
+ * browser stubs here (see packages/playwright-client/src/nodeStubs). esbuild's
+ * `platform: 'browser'` additionally fails the build if any other builtin leaks.
+ */
 {
   const clientNodeStub = name => filePath(`packages/playwright-client/src/nodeStubs/${name}.ts`);
   steps.push(new EsbuildStep({
@@ -661,11 +682,13 @@ for (const pkg of workspace.packages()) {
       'async_hooks': clientNodeStub('async_hooks'),
       'events': clientNodeStub('events'),
       'crypto': clientNodeStub('crypto'),
-      // Vendored npm dep used for terminal colors; no-op in the browser.
+      /** Vendored npm dep used for terminal colors; no-op in the browser. */
       'colors/safe': clientNodeStub('colors'),
     },
-    // Provide a `process` global so isomorphic/@utils code that reads
-    // `process.env` works in the browser.
+    /**
+     * Provide a `process` global so isomorphic/@utils code that reads
+     * `process.env` works in the browser.
+     */
     inject: [clientNodeStub('processShim')],
   }, [
     filePath('packages/playwright-client/src'),
@@ -676,19 +699,19 @@ for (const pkg of workspace.packages()) {
   ]));
 }
 
-// Build playwright-core exported entry points.
+/** Build playwright-core exported entry points. */
 steps.push(new EsbuildStep({
   entryPoints: [
-    // Performance analysis tool.
+    /** Performance analysis tool. */
     filePath('packages/playwright-core/src/bootstrap.ts'),
 
-    // Entry points for oop execution.
+    /** Entry points for oop execution. */
     filePath('packages/playwright-core/src/entry/cliDaemon.ts'),
     filePath('packages/playwright-core/src/entry/dashboardApp.ts'),
     filePath('packages/playwright-core/src/entry/mcp.ts'),
     filePath('packages/playwright-core/src/entry/oopBrowserDownload.ts'),
 
-    // CLI client tools, should be a separate bundle.
+    /** CLI client tools, should be a separate bundle. */
     filePath('packages/playwright-core/src/tools/cli-client/*.ts'),
     filePath('packages/playwright-core/src/package.ts'),
     filePath('packages/playwright-core/src/tools/utils/socketConnection.ts'),
@@ -698,7 +721,7 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }));
 
-// playwright-core/lib/serverRegistry.js
+/** playwright-core/lib/serverRegistry.js */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright-core/src/serverRegistry.js')],
@@ -708,21 +731,23 @@ steps.push(new EsbuildStep({
 const playwrightCoreSrc = filePath('packages/playwright-core/src');
 const commonUtilsSrc = [filePath('packages/protocol/src'), filePath('packages/utils'), filePath('packages/isomorphic')];
 
-// Flashwright: coreBundle and utilsBundle define their exports as lazy getters, which Node cannot
-// see when an ES module imports them. Annotate the names the way esbuild does for CommonJS output
-// (`0 && (module.exports = { a, b })`), taken from the lazy('name', ...) declarations.
+/**
+ * Flashwright: coreBundle and utilsBundle define their exports as lazy getters, which Node cannot
+ * see when an ES module imports them. Annotate the names the way esbuild does for CommonJS output
+ * (`0 && (module.exports = { a, b })`), taken from the lazy('name', ...) declarations.
+ */
 function lazyExportsFooter(sourceFile) {
   const names = [...fs.readFileSync(sourceFile, 'utf8').matchAll(/^lazy\('(\w+)'/gm)].map(match => match[1]);
   return { js: `// Annotate the CommonJS export names for ESM import in node:\n0 && (module.exports = { ${names.join(', ')} });` };
 }
 
-// Flashwright: imports of the hard forks in vendor/ (see vendor/README.md) resolve to them.
+/** Flashwright: imports of the hard forks in vendor/ (see vendor/README.md) resolve to them. */
 function vendorAliases() {
   const aliases = JSON.parse(fs.readFileSync(filePath('vendor/aliases.json'), 'utf8'));
   return Object.fromEntries(Object.entries(aliases).map(([specifier, target]) => [specifier, filePath(path.join('vendor', target))]));
 }
 
-// playwright-core/lib/utilsBundle.js — bundled npm utilities barrel.
+/** playwright-core/lib/utilsBundle.js — bundled npm utilities barrel. */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright-core/src/utilsBundle.ts')],
@@ -734,27 +759,29 @@ steps.push(new EsbuildStep({
   },
 }, [filePath('packages/playwright-core/src/utilsBundle.ts'), filePath('utils/build/raw-body.ts')]));
 
-// Build playwright-core as a single bundle.
+/** Build playwright-core as a single bundle. */
 steps.push(new EsbuildStep({
   bundle: true,
-  // coreBundle.ts carries the types; coreBundleRuntime.ts exposes the same names lazily.
+  /** coreBundle.ts carries the types; coreBundleRuntime.ts exposes the same names lazily. */
   entryPoints: [filePath('packages/playwright-core/src/coreBundleRuntime.ts')],
   outfile: filePath('packages/playwright-core/lib/coreBundle.js'),
   footer: lazyExportsFooter(filePath('packages/playwright-core/src/coreBundleRuntime.ts')),
   external: [
     '../../api.json',
     './help.json',
-    // TODO: await import plugin is incompatible with esbuild, remove it
+    /** TODO: await import plugin is incompatible with esbuild, remove it */
     'electron',
     'electron/*',
     'chromium-bidi',
     'chromium-bidi/*',
     'mitt',
   ],
-  // HMR: baked-in flag that enables the embedded Vite dev server for the
-  // dashboard and trace viewer (incl. UI mode) in watch builds. In release
-  // builds it's `false` and esbuild dead-code-eliminates the whole dev-server
-  // branch (including the `import('vite')` call).
+  /**
+   * HMR: baked-in flag that enables the embedded Vite dev server for the
+   * dashboard and trace viewer (incl. UI mode) in watch builds. In release
+   * builds it's `false` and esbuild dead-code-eliminates the whole dev-server
+   * branch (including the `import('vite')` call).
+   */
   define: {
     __PW_HMR__: String(!!watchMode),
   },
@@ -792,12 +819,14 @@ function assertCoreBundleHasNoNodeModules() {
 
 steps.push(new CustomCallbackStep(assertCoreBundleHasNoNodeModules));
 
-// playwright/lib/transform/esmLoader.js — bundled ESM loader registered by
-// transform.ts via node:module register. Output sits next to babelBundle.js
-// so source-relative `./babelBundle` matches the runtime sibling external.
-// '../transform/esmLoader.js' is also external: transform.ts has a
-// require.resolve() for it (dead code in this bundle, but esbuild still
-// parses it).
+/**
+ * playwright/lib/transform/esmLoader.js — bundled ESM loader registered by
+ * transform.ts via node:module register. Output sits next to babelBundle.js
+ * so source-relative `./babelBundle` matches the runtime sibling external.
+ * '../transform/esmLoader.js' is also external: transform.ts has a
+ * require.resolve() for it (dead code in this bundle, but esbuild still
+ * parses it).
+ */
 {
   const playwrightSrc = filePath('packages/playwright/src');
   steps.push(new EsbuildStep({
@@ -815,8 +844,10 @@ steps.push(new CustomCallbackStep(assertCoreBundleHasNoNodeModules));
   }, [playwrightSrc, ...commonUtilsSrc]));
 }
 
-// Build playwright entry points (per-file), excluding matchers/* and
-// common/* + transform/* — all of those are produced by bundle steps below.
+/**
+ * Build playwright entry points (per-file), excluding matchers/* and
+ * common/* + transform/* — all of those are produced by bundle steps below.
+ */
 steps.push(new EsbuildStep({
   entryPoints: [
     filePath('packages/playwright/src/*.ts'),
@@ -828,9 +859,11 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }));
 
-// playwright/lib/transform/babelBundle.js — bundled babel facade.
-// Shared by esmLoaderBundle and commonBundle as an external sibling to
-// avoid inlining the full babel package graph into each consumer bundle.
+/**
+ * playwright/lib/transform/babelBundle.js — bundled babel facade.
+ * Shared by esmLoaderBundle and commonBundle as an external sibling to
+ * avoid inlining the full babel package graph into each consumer bundle.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/transform/babelBundle.ts')],
@@ -838,14 +871,14 @@ steps.push(new EsbuildStep({
   external: [
     '../package',
   ],
-  // Babel 8 is ES modules and calls createRequire(import.meta.url) when it loads.
+  /** Babel 8 is ES modules and calls createRequire(import.meta.url) when it loads. */
   define: { 'import.meta.url': '__babelBundleUrl' },
   alias: { 'browserslist': filePath('vendor/stubs/browserslist.js') },
   banner: { js: `const __babelBundleUrl = require('url').pathToFileURL(__filename).href;` },
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// playwright/lib/matchers/expect.js — bundled jest expect facade.
+/** playwright/lib/matchers/expect.js — bundled jest expect facade. */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/matchers/expect.ts')],
@@ -860,7 +893,7 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// playwright/lib/common/index.js — bundled common barrel.
+/** playwright/lib/common/index.js — bundled common barrel. */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/common/index.ts')],
@@ -878,7 +911,7 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// playwright/lib/runner/index.js — bundled runner barrel.
+/** playwright/lib/runner/index.js — bundled runner barrel. */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/runner/index.ts')],
@@ -898,16 +931,20 @@ steps.push(new EsbuildStep({
     './workerStandby',
     './session',
   ],
-  // HMR: same flag as coreBundle; enables the html-reporter Vite dev server
-  // in watch builds (reporters/html.ts lives in this bundle).
+  /**
+   * HMR: same flag as coreBundle; enables the html-reporter Vite dev server
+   * in watch builds (reporters/html.ts lives in this bundle).
+   */
   define: {
     __PW_HMR__: String(!!watchMode),
   },
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// playwright/lib/runner/workerStandby.js — Flashwright worker pre-spawn, loaded by the CLI before
-// anything else and shared with the runner bundle, so it must stay a separate, dependency-free file.
+/**
+ * playwright/lib/runner/workerStandby.js — Flashwright worker pre-spawn, loaded by the CLI before
+ * anything else and shared with the runner bundle, so it must stay a separate, dependency-free file.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/runner/workerStandby.ts')],
@@ -915,24 +952,28 @@ steps.push(new EsbuildStep({
   external: ['./session'],
 }, [filePath('packages/playwright/src/runner/workerStandby.ts')]));
 
-// playwright/lib/runner/session.js — Flashwright CLI entry and opt-in warm session, loaded by the
-// CLI before anything else and shared with the runner bundle, so it must stay a separate,
-// dependency-free file.
+/**
+ * playwright/lib/runner/session.js — Flashwright CLI entry and opt-in warm session, loaded by the
+ * CLI before anything else and shared with the runner bundle, so it must stay a separate,
+ * dependency-free file.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/runner/session.ts')],
   outfile: filePath('packages/playwright/lib/runner/session.js'),
 }, [filePath('packages/playwright/src/runner/session.ts')]));
 
-// playwright/lib/codeCache.js — Flashwright code cache for the bundles below, loaded first by the
-// test CLI and the worker entry, so it must stay a separate, dependency-free file.
+/**
+ * playwright/lib/codeCache.js — Flashwright code cache for the bundles below, loaded first by the
+ * test CLI and the worker entry, so it must stay a separate, dependency-free file.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/codeCache.ts')],
   outfile: filePath('packages/playwright/lib/codeCache.js'),
 }, [filePath('packages/playwright/src/codeCache.ts')]));
 
-// playwright/lib/isomorphic/index.js — bundled isomorphic barrel.
+/** playwright/lib/isomorphic/index.js — bundled isomorphic barrel. */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/isomorphic/index.ts')],
@@ -942,9 +983,11 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src')]));
 
-// playwright/lib/loader/loaderProcessEntry.js — bundled loader process
-// entry. Output sits at the same depth as the source so '../X' externals
-// resolve to lib/X.js naturally.
+/**
+ * playwright/lib/loader/loaderProcessEntry.js — bundled loader process
+ * entry. Output sits at the same depth as the source so '../X' externals
+ * resolve to lib/X.js naturally.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/loader/loaderProcessEntry.ts')],
@@ -961,9 +1004,11 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// playwright/lib/worker/workerProcessEntry.js — bundled worker process
-// entry. Output sits at the same depth as the source so '../X' externals
-// resolve to lib/X.js naturally.
+/**
+ * playwright/lib/worker/workerProcessEntry.js — bundled worker process
+ * entry. Output sits at the same depth as the source so '../X' externals
+ * resolve to lib/X.js naturally.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/worker/workerProcessEntry.ts')],
@@ -982,9 +1027,11 @@ steps.push(new EsbuildStep({
   plugins: [dynamicImportToRequirePlugin],
 }, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
 
-// Build the Electron preload loader as a standalone CJS file. It runs inside
-// the Electron process (via `electron -r loader.js`) and must not depend on
-// coreBundle. `electron` is resolved at runtime by the Electron process.
+/**
+ * Build the Electron preload loader as a standalone CJS file. It runs inside
+ * the Electron process (via `electron -r loader.js`) and must not depend on
+ * coreBundle. `electron` is resolved at runtime by the Electron process.
+ */
 steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright-core/src/server/electron/loader.ts')],
@@ -997,12 +1044,12 @@ function copyXdgOpen() {
   if (!fs.existsSync(outdir))
     fs.mkdirSync(outdir, { recursive: true });
 
-  // 'open' package requires 'xdg-open' binary to be present, which does not get bundled by esbuild.
+  /** 'open' package requires 'xdg-open' binary to be present, which does not get bundled by esbuild. */
   fs.copyFileSync(filePath('vendor/open/xdg-open'), path.join(outdir, 'xdg-open'));
   console.log('==== Copied xdg-open to', path.join(outdir, 'xdg-open'));
 }
 
-// Copy xdg-open after bundles 'npm ci' has finished.
+/** Copy xdg-open after bundles 'bun ci' has finished. */
 steps.push(new CustomCallbackStep(copyXdgOpen));
 
 function pkgNameFromPath(p) {
@@ -1038,12 +1085,14 @@ const pkgSizePlugin = {
   },
 };
 
-// Build/watch web packages. The html-reporter, trace-viewer, and dashboard
-// also have embedded Vite dev servers used when viewing reports/traces/the
-// dashboard live, but their bundled output is consumed as a static artifact
-// in other code paths (e.g. HtmlBuilder.build() reads lib/vite/htmlReport/
-// and lib/vite/traceViewer/), so we always keep the static build alongside
-// HMR. Recorder is not yet HMR'd.
+/**
+ * Build/watch web packages. The html-reporter, trace-viewer, and dashboard
+ * also have embedded Vite dev servers used when viewing reports/traces/the
+ * dashboard live, but their bundled output is consumed as a static artifact
+ * in other code paths (e.g. HtmlBuilder.build() reads lib/vite/htmlReport/
+ * and lib/vite/traceViewer/), so we always keep the static build alongside
+ * HMR. Recorder is not yet HMR'd.
+ */
 const webPackages = ['html-reporter', 'recorder', 'trace-viewer', 'dashboard'];
 for (const webPackage of webPackages) {
   steps.push(new ProgramStep({
@@ -1061,7 +1110,7 @@ for (const webPackage of webPackages) {
   }));
 }
 
-// Build/watch extension
+/** Build/watch extension */
 steps.push(new ProgramStep({
   command: process.execPath,
   args: [
@@ -1076,7 +1125,7 @@ steps.push(new ProgramStep({
   concurrent: true,
 }));
 
-// Generate CLI help.
+/** Generate CLI help. */
 onChanges.push({
   inputs: [
     'packages/playwright-core/src/tools/cli-daemon/command.ts',
@@ -1087,7 +1136,7 @@ onChanges.push({
   script: 'utils/generate_cli_help.js',
 });
 
-// Generate injected.
+/** Generate injected. */
 onChanges.push({
   inputs: [
     'packages/injected/src/**',
@@ -1099,7 +1148,7 @@ onChanges.push({
   script: 'utils/generate_injected.js',
 });
 
-// Generate the utils facade.
+/** Generate the utils facade. */
 onChanges.push({
   inputs: [
     'packages/utils/**',
@@ -1108,7 +1157,7 @@ onChanges.push({
   script: 'utils/generate_utils_facade.js',
 });
 
-// Generate channels.
+/** Generate channels. */
 onChanges.push({
   inputs: [
     'packages/protocol/spec/'
@@ -1116,7 +1165,7 @@ onChanges.push({
   script: 'utils/generate_channels.js',
 });
 
-// Generate types.
+/** Generate types. */
 onChanges.push({
   inputs: [
     'docs/src/api/',
@@ -1137,32 +1186,36 @@ onChanges.push({
 });
 
 if (watchMode && !disableInstall) {
-  // Keep browser installs up to date.
+  /** Keep browser installs up to date. */
   onChanges.push({
     inputs: ['packages/playwright-core/browsers.json'],
-    command: 'npx',
-    args: ['playwright', 'install'],
+    command: 'bun',
+    args: ['run', 'playwright', 'install'],
   });
 }
 
-// The recorder and trace viewer have an app_icon.png that needs to be copied.
+/** The recorder and trace viewer have an app_icon.png that needs to be copied. */
 copyFiles.push({
   files: 'packages/playwright-core/src/server/chromium/*.png',
   from: 'packages/playwright-core/src',
   to: 'packages/playwright-core/lib',
 });
 
-// esbuild doesn't touch JS files, so copy them manually.
-// For example: diff_match_patch.js
+/**
+ * esbuild doesn't touch JS files, so copy them manually.
+ * For example: diff_match_patch.js
+ */
 copyFiles.push({
   files: 'packages/playwright-core/src/**/*.js',
   from: 'packages/playwright-core/src',
   to: 'packages/playwright-core/lib',
-  ignored: ['**/.eslintrc.js', '**/injected/**/*']
+  ignored: ['**/injected/**/*']
 });
 
-// Sometimes we require JSON files that esbuild ignores.
-// For example, deviceDescriptorsSource.json
+/**
+ * Sometimes we require JSON files that esbuild ignores.
+ * For example, deviceDescriptorsSource.json
+ */
 copyFiles.push({
   files: 'packages/playwright-core/src/**/*.json',
   ignored: ['**/injected/**/*'],
@@ -1170,10 +1223,12 @@ copyFiles.push({
   to: 'packages/playwright-core/lib',
 });
 
-// WebP codec: ship the WASM binary and its third-party license into lib/ next
-// to coreBundle.js, where @utils/webp/webp reads them at runtime. The .js glue
-// is inlined into coreBundle; the .wasm and .LICENSE ship as assets. The
-// license is generated from the pinned libwebp source by utils/libwebp-wasm/build.sh.
+/**
+ * WebP codec: ship the WASM binary and its third-party license into lib/ next
+ * to coreBundle.js, where @utils/webp/webp reads them at runtime. The .js glue
+ * is inlined into coreBundle; the .wasm and .LICENSE ship as assets. The
+ * license is generated from the pinned libwebp source by utils/libwebp-wasm/build.sh.
+ */
 copyFiles.push({
   files: 'packages/utils/webp/webp_codec.wasm',
   from: 'packages/utils/webp',
@@ -1198,7 +1253,7 @@ copyFiles.push({
   to: 'packages/playwright/lib',
 });
 
-// Agent skills ship as-is: SKILL.md, referenced docs and templates.
+/** Agent skills ship as-is: SKILL.md, referenced docs and templates. */
 copyFiles.push({
   files: 'packages/playwright-core/src/tools/skills/**/*',
   from: 'packages/playwright-core/src',
@@ -1212,7 +1267,7 @@ copyFiles.push({
 });
 
 if (watchMode) {
-  // Run TypeScript for type checking.
+  /** Run TypeScript for type checking. */
   steps.push(new ProgramStep({
     command: process.execPath,
     args: [TSC_BIN, '-w', '--preserveWatchOutput', '-p', filePath('.')],

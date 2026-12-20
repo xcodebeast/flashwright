@@ -25,7 +25,9 @@ it('should keep custom screenshot masks when the page changes array methods', as
   const page = await context.newPage();
   await page.setContent('<div>Secret</div><p>Private</p>');
   const expected = await page.screenshot({ mask: [page.locator('div, p')] });
-  await page.evaluate(() => { Array.prototype.flatMap = () => []; });
+  await page.evaluate(() => {
+    Array.prototype.flatMap = () => [];
+  });
   const mask = [page.locator('mask-tag=div'), page.locator('p')];
   expect((await page.screenshot({ mask })).equals(expected)).toBe(true);
   await context.close();

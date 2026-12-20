@@ -26,20 +26,21 @@ export class Overlay {
   constructor(page: Page) {
     this._page = page;
     this._page.on(Page.Events.InternalFrameNavigatedToNewDocument, frame => {
-      if (frame.parentFrame())
+      if (frame.parentFrame()) {
         return;
-      for (const [id, html] of this._overlays)
+      }
+      for (const [id, html] of this._overlays) {
         this._doAdd(id, html).catch(e => debugLogger.log('error', e));
+      }
     });
   }
 
-  dispose() {
-  }
+  dispose() {}
 
   async show(html: string, duration?: number): Promise<string> {
     const id = createGuid();
     this._overlays.set(id, html);
-    // We must return id even if this call fails.
+    /** We must return id even if this call fails. */
     await this._doAdd(id, html).catch(e => debugLogger.log('error', e));
     if (duration) {
       await new Promise(f => setTimeout(f, duration));
@@ -50,20 +51,28 @@ export class Overlay {
 
   private async _doAdd(id: string, html: string) {
     const utility = await this._page.mainFrame().utilityContext();
-    await utility.evaluate(({ injected, html, id }) => {
-      return injected.addUserOverlay(id, html);
-    }, { injected: await utility.injectedScript(), html, id });
+    await utility.evaluate(
+      ({ injected, html, id }) => {
+        return injected.addUserOverlay(id, html);
+      },
+      { injected: await utility.injectedScript(), html, id }
+    );
   }
 
   async remove(id: string): Promise<void> {
     this._overlays.delete(id);
     const utility = await this._page.mainFrame().utilityContext();
-    await utility.evaluate(({ injected, id }) => {
-      injected.removeUserOverlay(id);
-    }, { injected: await utility.injectedScript(), id }).catch(e => debugLogger.log('error', e));
+    await utility
+      .evaluate(
+        ({ injected, id }) => {
+          injected.removeUserOverlay(id);
+        },
+        { injected: await utility.injectedScript(), id }
+      )
+      .catch(e => debugLogger.log('error', e));
   }
 
-  async chapter(options: { title: string, description?: string, duration?: number }): Promise<void> {
+  async chapter(options: { title: string; description?: string; duration?: number }): Promise<void> {
     const fadeDuration = 300;
     const descriptionHtml = options.description ? `<div id="description">${escapeHTML(options.description)}</div>` : '';
     const styleSheet = `
@@ -117,24 +126,36 @@ export class Overlay {
     const html = `<style>${styleSheet}</style><div id="background"><div id="content"><div id="title">${escapeHTML(options.title)}</div>${descriptionHtml}</div></div>`;
     const id = await this.show(html);
     await new Promise(f => setTimeout(f, duration));
-    // Trigger fade-out, then remove after animation completes.
+    /** Trigger fade-out, then remove after animation completes. */
     const utility = await this._page.mainFrame().utilityContext();
-    await utility.evaluate(({ injected, id, fadeDuration }) => {
-      const overlay = injected.getUserOverlay(id);
-      const bg = overlay?.querySelector('#background');
-      if (bg)
-        bg.classList.add('fade-out');
-      return new Promise(f => injected.utils.builtins.setTimeout(f, fadeDuration));
-    }, { injected: await utility.injectedScript(), id, fadeDuration }).catch(e => debugLogger.log('error', e));
+    await utility
+      .evaluate(
+        ({ injected, id, fadeDuration }) => {
+          const overlay = injected.getUserOverlay(id);
+          const bg = overlay?.querySelector('#background');
+          if (bg) {
+            bg.classList.add('fade-out');
+          }
+          return new Promise(f => injected.utils.builtins.setTimeout(f, fadeDuration));
+        },
+        { injected: await utility.injectedScript(), id, fadeDuration }
+      )
+      .catch(e => debugLogger.log('error', e));
     await this.remove(id);
   }
 
   async setVisible(visible: boolean): Promise<void> {
-    if (!this._overlays.size)
+    if (!this._overlays.size) {
       return;
+    }
     const utility = await this._page.mainFrame().utilityContext();
-    await utility.evaluate(({ injected, visible }) => {
-      injected.setUserOverlaysVisible(visible);
-    }, { injected: await utility.injectedScript(), visible }).catch(e => debugLogger.log('error', e));
+    await utility
+      .evaluate(
+        ({ injected, visible }) => {
+          injected.setUserOverlaysVisible(visible);
+        },
+        { injected: await utility.injectedScript(), visible }
+      )
+      .catch(e => debugLogger.log('error', e));
   }
 }

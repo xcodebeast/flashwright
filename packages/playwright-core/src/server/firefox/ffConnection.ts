@@ -27,13 +27,14 @@ import type { Protocol } from './protocol';
 import type { RecentLogsCollector } from '@utils/debugLogger';
 import type { ProtocolLogger } from '../types';
 
-
 export const ConnectionEvents = {
   Disconnected: Symbol('Disconnected'),
 };
 
-// FFPlaywright uses this special id to issue Browser.close command which we
-// should ignore.
+/**
+ * FFPlaywright uses this special id to issue Browser.close command which we
+ * should ignore.
+ */
 export const kBrowserCloseMessageId = -9999;
 
 export class FFConnection extends EventEmitter {
@@ -59,7 +60,7 @@ export class FFConnection extends EventEmitter {
     this._sessions.set('', this.rootSession);
 
     this._transport.onmessage = this._onMessage.bind(this);
-    // onclose should be set last, since it can be immediately called.
+    /** onclose should be set last, since it can be immediately called. */
     this._transport.onclose = this._onClose.bind(this);
   }
 
@@ -74,11 +75,13 @@ export class FFConnection extends EventEmitter {
 
   async _onMessage(message: ProtocolResponse) {
     this._protocolLogger('receive', message);
-    if (message.id === kBrowserCloseMessageId)
+    if (message.id === kBrowserCloseMessageId) {
       return;
+    }
     const session = this._sessions.get(message.sessionId || '');
-    if (session)
+    if (session) {
       session.dispatchMessage(message);
+    }
   }
 
   _onClose(reason?: string) {
@@ -91,8 +94,9 @@ export class FFConnection extends EventEmitter {
   }
 
   close() {
-    if (!this._closed)
+    if (!this._closed) {
       this._transport.close();
+    }
   }
 
   createSession(sessionId: string): FFSession {
@@ -105,7 +109,7 @@ export class FFConnection extends EventEmitter {
 export class FFSession extends EventEmitter<Protocol.EventMap> {
   _connection: FFConnection;
   _disposed = false;
-  private _callbacks: Map<number, { resolve: Function, reject: Function, error: ProtocolError }>;
+  private _callbacks: Map<number, { resolve: Function; reject: Function; error: ProtocolError }>;
   private _sessionId: string;
   private _rawSend: (message: any) => void;
   private _crashed: boolean = false;
@@ -128,8 +132,9 @@ export class FFSession extends EventEmitter<Protocol.EventMap> {
     method: T,
     params?: Protocol.CommandParameters[T]
   ): Promise<Protocol.CommandReturnValues[T]> {
-    if (this._crashed)
+    if (this._crashed) {
       throw new ProtocolError('crashed', undefined, this._connection._browserDisconnectedLogs);
+    }
     return this.sendEvenAfterCrash(method, params);
   }
 
@@ -137,8 +142,9 @@ export class FFSession extends EventEmitter<Protocol.EventMap> {
     method: T,
     params?: Protocol.CommandParameters[T]
   ): Promise<Protocol.CommandReturnValues[T]> {
-    if (this._disposed || this._connection._closed || this._connection._browserDisconnectedLogs)
+    if (this._disposed || this._connection._closed || this._connection._browserDisconnectedLogs) {
       throw new ProtocolError('closed', undefined, this._connection._browserDisconnectedLogs);
+    }
     const id = this._connection.nextMessageId();
     this._rawSend({ method, params, id });
     return new Promise((resolve, reject) => {
@@ -146,14 +152,17 @@ export class FFSession extends EventEmitter<Protocol.EventMap> {
     });
   }
 
-  sendMayFail<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<Protocol.CommandReturnValues[T] | void> {
+  sendMayFail<T extends keyof Protocol.CommandParameters>(
+    method: T,
+    params?: Protocol.CommandParameters[T]
+  ): Promise<Protocol.CommandReturnValues[T] | void> {
     return this.send(method, params).catch(error => debugLogger.log('error', error));
   }
 
   dispatchMessage(object: ProtocolResponse) {
     if (object.id) {
       const callback = this._callbacks.get(object.id);
-      // Callbacks could be all rejected if someone has called `.dispose()`.
+      /** Callbacks could be all rejected if someone has called `.dispose()`. */
       if (callback) {
         this._callbacks.delete(object.id);
         if (object.error) {

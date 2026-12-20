@@ -62,5 +62,4 @@ export const noColors: Colors = {
   grey: t => t,
 };
 
-
 const applyStyle = (open: number, close: number, text: string) => `\u001b[${open}m${text}\u001b[${close}m`;

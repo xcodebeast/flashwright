@@ -21,7 +21,7 @@ import { kNoTimeout } from './timeoutSettings';
 import type * as api from '../../types/types';
 import type * as channels from './channels';
 
-type PausedDetails = { location: { file: string, line?: number, column?: number }, title: string, stack?: string };
+type PausedDetails = { location: { file: string; line?: number; column?: number }; title: string; stack?: string };
 
 export class Debugger extends ChannelOwner<channels.DebuggerChannel> implements api.Debugger {
   private _pausedDetails: PausedDetails | null = null;
@@ -57,7 +57,7 @@ export class Debugger extends ChannelOwner<channels.DebuggerChannel> implements 
     await this._channel.next({}, kNoTimeout);
   }
 
-  async runTo(location: { file: string, line?: number, column?: number }): Promise<void> {
+  async runTo(location: { file: string; line?: number; column?: number }): Promise<void> {
     await this._channel.runTo({ location }, kNoTimeout);
   }
 

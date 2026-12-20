@@ -35,7 +35,7 @@ it.describe('page screenshot', () => {
     expect(screenshot).toMatchSnapshot('screenshot-sanity.png');
   });
 
-  it('should not capture blinking caret by default', async ({ page, server, browserName }) => {
+  it('should not capture blinking caret by default', async ({ page, server, browserName: _browserName }) => {
     await page.setContent(`
       <!-- Refer to stylesheet from other origin. Accessing this
            stylesheet rules will throw.
@@ -53,9 +53,11 @@ it.describe('page screenshot', () => {
     await div.type('foo bar');
     const screenshot = await div.screenshot();
     for (let i = 0; i < 10; ++i) {
-      // Caret blinking time is set to 500ms.
-      // Try to capture variety of screenshots to make
-      // sure we don't capture blinking caret.
+      /**
+       * Caret blinking time is set to 500ms.
+       * Try to capture variety of screenshots to make
+       * sure we don't capture blinking caret.
+       */
       await new Promise(x => setTimeout(x, 150));
       const newScreenshot = await div.screenshot();
       expect(newScreenshot.equals(screenshot)).toBe(true);
@@ -83,9 +85,11 @@ it.describe('page screenshot', () => {
     const screenshot = await div.screenshot();
     let hasDifferentScreenshots = false;
     for (let i = 0; !hasDifferentScreenshots && i < 10; ++i) {
-      // Caret blinking time is set to 500ms.
-      // Try to capture variety of screenshots to make
-      // sure we capture blinking caret.
+      /**
+       * Caret blinking time is set to 500ms.
+       * Try to capture variety of screenshots to make
+       * sure we capture blinking caret.
+       */
       await new Promise(x => setTimeout(x, 150));
       const newScreenshot = await div.screenshot({ caret: 'initial' });
       hasDifferentScreenshots = !newScreenshot.equals(screenshot);
@@ -93,7 +97,7 @@ it.describe('page screenshot', () => {
     expect(hasDifferentScreenshots).toBe(true);
   });
 
-  it('should capture blinking caret in shadow dom', async ({ page, browserName }) => {
+  it('should capture blinking caret in shadow dom', async ({ page, browserName: _browserName }) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16732' });
     await page.addScriptTag({
       content: `
@@ -121,15 +125,17 @@ it.describe('page screenshot', () => {
     });
 
     const input = await page.locator('input');
-    // TODO: click fails in webkit
+    /** TODO: click fails in webkit */
     await input.focus();
 
     const screenshot = await input.screenshot();
     let hasDifferentScreenshots = false;
     for (let i = 0; !hasDifferentScreenshots && i < 10; ++i) {
-      // Caret blinking time is set to 500ms.
-      // Try to capture variety of screenshots to make
-      // sure we capture blinking caret.
+      /**
+       * Caret blinking time is set to 500ms.
+       * Try to capture variety of screenshots to make
+       * sure we capture blinking caret.
+       */
       await new Promise(x => setTimeout(x, 150));
       const newScreenshot = await input.screenshot({ caret: 'hide' });
       hasDifferentScreenshots = !newScreenshot.equals(screenshot);
@@ -145,8 +151,8 @@ it.describe('page screenshot', () => {
         x: 50,
         y: 100,
         width: 150,
-        height: 100
-      }
+        height: 100,
+      },
     });
     expect(screenshot).toMatchSnapshot('screenshot-clip-rect.png');
   });
@@ -175,8 +181,8 @@ it.describe('page screenshot', () => {
         x: 50,
         y: 450,
         width: 1000,
-        height: 100
-      }
+        height: 100,
+      },
     });
     expect(screenshot).toMatchSnapshot('screenshot-offscreen-clip.png');
   });
@@ -184,28 +190,32 @@ it.describe('page screenshot', () => {
   it('should throw on clip outside the viewport', async ({ page, server }) => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/grid.html');
-    const screenshotError = await page.screenshot({
-      clip: {
-        x: 50,
-        y: 650,
-        width: 100,
-        height: 100
-      }
-    }).catch(error => error);
+    const screenshotError = await page
+      .screenshot({
+        clip: {
+          x: 50,
+          y: 650,
+          width: 100,
+          height: 100,
+        },
+      })
+      .catch(error => error);
     expect(screenshotError.message).toContain('Clipped area is either empty or outside the resulting image');
   });
 
   it('should throw on a negative clip size', async ({ page, server }) => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/grid.html');
-    const screenshotError = await page.screenshot({
-      clip: {
-        x: 50,
-        y: 50,
-        width: -100,
-        height: 100
-      }
-    }).catch(error => error);
+    const screenshotError = await page
+      .screenshot({
+        clip: {
+          x: 50,
+          y: 50,
+          width: -100,
+          height: 100,
+        },
+      })
+      .catch(error => error);
     expect(screenshotError.message).toContain('Expected options.clip.width to be greater than 0');
   });
 
@@ -214,14 +224,16 @@ it.describe('page screenshot', () => {
     await page.goto(server.PREFIX + '/grid.html');
     const promises = [];
     for (let i = 0; i < 3; ++i) {
-      promises.push(page.screenshot({
-        clip: {
-          x: 50 * i,
-          y: 0,
-          width: 50,
-          height: 50
-        }
-      }));
+      promises.push(
+        page.screenshot({
+          clip: {
+            x: 50 * i,
+            y: 0,
+            width: 50,
+            height: 50,
+          },
+        })
+      );
     }
     const screenshots = await Promise.all(promises);
     expect(screenshots[1]).toMatchSnapshot('grid-cell-1.png');
@@ -231,7 +243,7 @@ it.describe('page screenshot', () => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/grid.html');
     const screenshot = await page.screenshot({
-      fullPage: true
+      fullPage: true,
     });
     expect(screenshot).toMatchSnapshot('screenshot-grid-fullpage.png');
   });
@@ -272,7 +284,7 @@ it.describe('page screenshot', () => {
     expect(screenshot).toMatchSnapshot('transparent.png');
   });
 
-  it('should render white background on jpeg file', async ({ page, server, isElectron }) => {
+  it('should render white background on jpeg file', async ({ page, server, isElectron: _isElectron }) => {
     await page.setViewportSize({ width: 300, height: 300 });
     await page.goto(server.EMPTY_PAGE);
     const screenshot = await page.screenshot({ omitBackground: true, type: 'jpeg' });
@@ -348,7 +360,7 @@ it.describe('page screenshot', () => {
         y: 0,
         width: 11,
         height: 11,
-      }
+      },
     });
     expect(screenshot).toMatchSnapshot('screenshot-clip-odd-size.png');
   });
@@ -357,7 +369,7 @@ it.describe('page screenshot', () => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/screenshots/canvas.html');
     const screenshot = await page.screenshot();
-    // Allow 4 corners to be rendered differently on various platforms/browsers.
+    /** Allow 4 corners to be rendered differently on various platforms/browsers. */
     expect(screenshot).toMatchSnapshot('screenshot-canvas.png', { maxDiffPixels: 4 });
   });
 
@@ -384,7 +396,7 @@ it.describe('page screenshot', () => {
 
     for (let i = 0; i < 3; i++) {
       await addLine(i);
-      // With the slight delay WebKit stops reflecting changes in the screenshots on macOS.
+      /** With the slight delay WebKit stops reflecting changes in the screenshots on macOS. */
       await new Promise(f => setTimeout(f, 100));
       const screenshot = await page.screenshot();
       expect(screenshot).toMatchSnapshot(`canvas-changes-${i}.png`);
@@ -392,7 +404,10 @@ it.describe('page screenshot', () => {
   });
 
   it('should work for webgl', async ({ page, server, browserName, platform, isElectron }) => {
-    it.skip(browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64', 'WebGL is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277');
+    it.skip(
+      browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64',
+      'WebGL is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277'
+    );
     it.skip(isElectron, 'different rendering in electron');
 
     await page.setViewportSize({ width: 640, height: 480 });
@@ -413,8 +428,9 @@ it.describe('page screenshot', () => {
     await page.goto(server.PREFIX + '/redirectloop1.html');
     for (let i = 0; i < 10; i++) {
       const screenshot = await page.screenshot({ fullPage: true }).catch(e => {
-        if (e.message.includes('Cannot take a screenshot while page is navigating'))
+        if (e.message.includes('Cannot take a screenshot while page is navigating')) {
           return Buffer.from('');
+        }
         throw e;
       });
       expect(screenshot).toBeInstanceOf(Buffer);
@@ -443,19 +459,23 @@ it.describe('page screenshot', () => {
     expect(await fs.promises.readFile(outputPath)).toMatchSnapshot('screenshot-sanity.png');
   });
 
-  it('path option should detect jpeg', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43323' },
-  }, async ({ page, server, isElectron }, testInfo) => {
-    await page.setViewportSize({ width: 300, height: 300 });
-    await page.goto(server.EMPTY_PAGE);
-    const outputPath = testInfo.outputPath('screenshot.jpg');
-    const screenshot = await page.screenshot({ omitBackground: true, path: outputPath });
-    expect(await fs.promises.readFile(outputPath)).toMatchSnapshot('white.jpg');
-    expect(screenshot).toMatchSnapshot('white.jpg');
-    const upperCasePath = testInfo.outputPath('screenshot.JPG');
-    await page.screenshot({ omitBackground: true, path: upperCasePath });
-    expect(await fs.promises.readFile(upperCasePath)).toMatchSnapshot('white.jpg');
-  });
+  it(
+    'path option should detect jpeg',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43323' },
+    },
+    async ({ page, server, isElectron: _isElectron }, testInfo) => {
+      await page.setViewportSize({ width: 300, height: 300 });
+      await page.goto(server.EMPTY_PAGE);
+      const outputPath = testInfo.outputPath('screenshot.jpg');
+      const screenshot = await page.screenshot({ omitBackground: true, path: outputPath });
+      expect(await fs.promises.readFile(outputPath)).toMatchSnapshot('white.jpg');
+      expect(screenshot).toMatchSnapshot('white.jpg');
+      const upperCasePath = testInfo.outputPath('screenshot.JPG');
+      await page.screenshot({ omitBackground: true, path: upperCasePath });
+      expect(await fs.promises.readFile(upperCasePath)).toMatchSnapshot('white.jpg');
+    }
+  );
 
   it('path option should throw for unsupported mime type', async ({ page }) => {
     const error = await page.screenshot({ path: 'file.txt' }).catch(e => e);
@@ -482,7 +502,7 @@ it.describe('page screenshot', () => {
   it('should prefer type over extension', async ({ page }, testInfo) => {
     const outputPath = testInfo.outputPath('file.png');
     const buffer = await page.screenshot({ path: outputPath, type: 'jpeg' });
-    expect([buffer[0], buffer[1], buffer[2]]).toEqual([0xFF, 0xD8, 0xFF]);
+    expect([buffer[0], buffer[1], buffer[2]]).toEqual([0xff, 0xd8, 0xff]);
   });
 
   it('should not issue resize event', async ({ page, server }) => {
@@ -512,55 +532,59 @@ it.describe('page screenshot', () => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/grid.html');
     const reloadSeveralTimes = async () => {
-      for (let i = 0; i < 5; ++i)
+      for (let i = 0; i < 5; ++i) {
         await page.reload();
+      }
     };
     const screenshotSeveralTimes = async () => {
-      for (let i = 0; i < 5; ++i)
+      for (let i = 0; i < 5; ++i) {
         await page.screenshot({ fullPage: true });
+      }
     };
-    await Promise.all([
-      reloadSeveralTimes(),
-      screenshotSeveralTimes()
-    ]);
+    await Promise.all([reloadSeveralTimes(), screenshotSeveralTimes()]);
   });
 
   it.describe('mask option', () => {
     it('should work', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
-      expect(await page.screenshot({
-        mask: [page.locator('div').nth(5)],
-      })).toMatchSnapshot('mask-should-work.png');
+      expect(
+        await page.screenshot({
+          mask: [page.locator('div').nth(5)],
+        })
+      ).toMatchSnapshot('mask-should-work.png');
     });
 
     it('should work with locator', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
       const bodyLocator = page.locator('body');
-      expect(await bodyLocator.screenshot({
-        mask: [page.locator('div').nth(5)],
-      })).toMatchSnapshot('mask-should-work-with-locator.png');
+      expect(
+        await bodyLocator.screenshot({
+          mask: [page.locator('div').nth(5)],
+        })
+      ).toMatchSnapshot('mask-should-work-with-locator.png');
     });
 
     it('should work with elementhandle', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
       const bodyHandle = await page.$('body');
-      expect(await bodyHandle.screenshot({
-        mask: [page.locator('div').nth(5)],
-      })).toMatchSnapshot('mask-should-work-with-elementhandle.png');
+      expect(
+        await bodyHandle.screenshot({
+          mask: [page.locator('div').nth(5)],
+        })
+      ).toMatchSnapshot('mask-should-work-with-elementhandle.png');
     });
 
     it('should mask multiple elements', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
-      expect(await page.screenshot({
-        mask: [
-          page.locator('div').nth(5),
-          page.locator('div').nth(12),
-        ],
-      })).toMatchSnapshot('should-mask-multiple-elements.png');
+      expect(
+        await page.screenshot({
+          mask: [page.locator('div').nth(5), page.locator('div').nth(12)],
+        })
+      ).toMatchSnapshot('should-mask-multiple-elements.png');
     });
 
     it('should mask inside iframe', async ({ page, server }) => {
@@ -568,12 +592,11 @@ it.describe('page screenshot', () => {
       await page.goto(server.PREFIX + '/grid.html');
       await attachFrame(page, 'frame1', server.PREFIX + '/grid.html');
       await page.addStyleTag({ content: 'iframe { border: none; }' });
-      expect(await page.screenshot({
-        mask: [
-          page.locator('div').nth(5),
-          page.frameLocator('#frame1').locator('div').nth(12),
-        ],
-      })).toMatchSnapshot('should-mask-inside-iframe.png');
+      expect(
+        await page.screenshot({
+          mask: [page.locator('div').nth(5), page.frameLocator('#frame1').locator('div').nth(12)],
+        })
+      ).toMatchSnapshot('should-mask-inside-iframe.png');
     });
 
     it('should mask in parallel', async ({ page, server }) => {
@@ -606,8 +629,9 @@ it.describe('page screenshot', () => {
 
     it('should work when subframe has stalled navigation', async ({ page, server }) => {
       let cb;
-      const routeReady = new Promise<Route>(f => cb = f);
-      await page.route('**/subframe.html', cb); // Stalling subframe.
+      const routeReady = new Promise<Route>(f => (cb = f));
+      /** Stalling subframe. */
+      await page.route('**/subframe.html', cb);
 
       await page.goto(server.EMPTY_PAGE);
       const done = page.setContent(`<iframe src='/subframe.html'></iframe>`);
@@ -634,39 +658,57 @@ it.describe('page screenshot', () => {
     it('should work when mask color is not pink #F0F', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
-      expect(await page.screenshot({
-        mask: [page.locator('div').nth(5)],
-        maskColor: '#00FF00',
-      })).toMatchSnapshot('mask-color-should-work.png');
+      expect(
+        await page.screenshot({
+          mask: [page.locator('div').nth(5)],
+          maskColor: '#00FF00',
+        })
+      ).toMatchSnapshot('mask-color-should-work.png');
     });
 
     it('should hide elements based on attr', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
-      await page.locator('div').nth(5).evaluate(element => {
-        element.setAttribute('data-test-screenshot', 'hide');
-      });
-      expect(await page.screenshot({
-        style: `[data-test-screenshot="hide"] {
+      await page
+        .locator('div')
+        .nth(5)
+        .evaluate(element => {
+          element.setAttribute('data-test-screenshot', 'hide');
+        });
+      expect(
+        await page.screenshot({
+          style: `[data-test-screenshot="hide"] {
           visibility: hidden;
-        }`
-      })).toMatchSnapshot('hide-should-work.png');
-      const visibility = await page.locator('div').nth(5).evaluate(element => element.style.visibility);
+        }`,
+        })
+      ).toMatchSnapshot('hide-should-work.png');
+      const visibility = await page
+        .locator('div')
+        .nth(5)
+        .evaluate(element => element.style.visibility);
       expect(visibility).toBe('');
     });
 
     it('should remove elements based on attr', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
-      await page.locator('div').nth(5).evaluate(element => {
-        element.setAttribute('data-test-screenshot', 'remove');
-      });
-      expect(await page.screenshot({
-        style: `[data-test-screenshot="remove"] {
+      await page
+        .locator('div')
+        .nth(5)
+        .evaluate(element => {
+          element.setAttribute('data-test-screenshot', 'remove');
+        });
+      expect(
+        await page.screenshot({
+          style: `[data-test-screenshot="remove"] {
           display: none;
-        }`
-      })).toMatchSnapshot('remove-should-work.png');
-      const display = await page.locator('div').nth(5).evaluate(element => element.style.display);
+        }`,
+        })
+      ).toMatchSnapshot('remove-should-work.png');
+      const display = await page
+        .locator('div')
+        .nth(5)
+        .evaluate(element => element.style.display);
       expect(display).toBe('');
     });
   });
@@ -729,11 +771,11 @@ it.describe('page screenshot animations', () => {
     it.skip(mode !== 'default');
     it.skip(isAndroid, 'Different viewport');
     await page.goto(server.PREFIX + '/rotate-z.html');
-    // Stop rotating bar.
+    /** Stop rotating bar. */
     await page.$eval('div', el => el.style.setProperty('animation', 'none'));
     const buffer1 = await page.screenshot({
       animations: 'disabled',
-      // Start rotating bar right before screenshot.
+      /** Start rotating bar right before screenshot. */
       __testHookBeforeScreenshot: async () => {
         await page.$eval('div', el => el.style.removeProperty('animation'));
       },
@@ -769,18 +811,18 @@ it.describe('page screenshot animations', () => {
       });
       expect(newScreenshot.equals(screenshot)).toBe(true);
     }
-    // Should resume infinite web animation.
+    /** Should resume infinite web animation. */
     const buffer1 = await page.screenshot();
     await rafraf(page);
     const buffer2 = await page.screenshot();
     expect(comparePNGs(buffer1, buffer2, { maxDiffPixels: 50 })).not.toBe(null);
   });
 
-  it('should fire transitionend for finite transitions', async ({ page, server, browserName, platform }) => {
+  it('should fire transitionend for finite transitions', async ({ page, server, browserName: _browserName, platform: _platform }) => {
     await page.goto(server.PREFIX + '/css-transition.html');
     const div = page.locator('div');
     await div.evaluate(el => {
-      el.addEventListener('transitionend', () => window['__TRANSITION_END'] = true, false);
+      el.addEventListener('transitionend', () => (window['__TRANSITION_END'] = true), false);
     });
 
     await it.step('make sure transition is actually running', async () => {
@@ -790,30 +832,39 @@ it.describe('page screenshot animations', () => {
       expect(screenshot1.equals(screenshot2)).toBe(false);
     });
 
-    // Make a screenshot that finishes all finite animations.
+    /** Make a screenshot that finishes all finite animations. */
     const screenshot1 = await div.screenshot({
       animations: 'disabled',
     });
     await rafraf(page);
-    // Make sure finite transition is not restarted.
+    /** Make sure finite transition is not restarted. */
     const screenshot2 = await div.screenshot({ animations: 'allow' });
     expect(screenshot1.equals(screenshot2)).toBe(true);
 
     expect(await page.evaluate(() => window['__TRANSITION_END'])).toBe(true);
   });
 
-  it('should capture screenshots after layoutchanges in transitionend event', async ({ page, server, browserName, platform }) => {
+  it('should capture screenshots after layoutchanges in transitionend event', async ({
+    page,
+    server,
+    browserName: _browserName,
+    platform: _platform,
+  }) => {
     await page.goto(server.PREFIX + '/css-transition.html');
     const div = page.locator('div');
     await div.evaluate(el => {
-      el.addEventListener('transitionend', () => {
-        const time = window.builtins.Date.now();
-        // Block main thread for 200ms, emulating heavy layout.
-        while (window.builtins.Date.now() - time < 200) {}
-        const h1 = document.createElement('h1');
-        h1.textContent = 'woof-woof';
-        document.body.append(h1);
-      }, false);
+      el.addEventListener(
+        'transitionend',
+        () => {
+          const time = window.builtins.Date.now();
+          /** Block main thread for 200ms, emulating heavy layout. */
+          while (window.builtins.Date.now() - time < 200) {}
+          const h1 = document.createElement('h1');
+          h1.textContent = 'woof-woof';
+          document.body.append(h1);
+        },
+        false
+      );
     });
 
     await it.step('make sure transition is actually running', async () => {
@@ -823,20 +874,24 @@ it.describe('page screenshot animations', () => {
       expect(screenshot1.equals(screenshot2)).toBe(false);
     });
 
-    // 1. Make a screenshot that finishes all finite animations
-    //    and triggers layout.
+    /**
+     * 1. Make a screenshot that finishes all finite animations
+     *    and triggers layout.
+     */
     const screenshot1 = await page.screenshot({
       animations: 'disabled',
     });
 
-    // 2. Make a second screenshot after h1 is on screen.
+    /** 2. Make a second screenshot after h1 is on screen. */
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('h1')).toHaveText('woof-woof');
     const screenshot2 = await page.screenshot();
 
-    // 3. Make sure both screenshots are equal, meaning that
-    //    first screenshot actually was taken after transitionend
-    //    changed layout.
+    /**
+     * 3. Make sure both screenshots are equal, meaning that
+     *    first screenshot actually was taken after transitionend
+     *    changed layout.
+     */
     expect(screenshot1.equals(screenshot2)).toBe(true);
   });
 
@@ -858,10 +913,12 @@ it.describe('page screenshot animations', () => {
       animations: 'disabled',
     });
     expect(screenshot1.equals(screenshot2)).toBe(true);
-    expect(await page.evaluate(() => ({
-      playbackRate: window.animation.playbackRate,
-      currentTime: window.animation.currentTime,
-    }))).toEqual({
+    expect(
+      await page.evaluate(() => ({
+        playbackRate: window.animation.playbackRate,
+        currentTime: window.animation.currentTime,
+      }))
+    ).toEqual({
       playbackRate: 0,
       currentTime: 500,
     });
@@ -872,23 +929,22 @@ it.describe('page screenshot animations', () => {
     const div = page.locator('div');
     await div.evaluate(async el => {
       window._EVENTS = [];
-      el.addEventListener('transitionend', () => {
-        window._EVENTS.push('transitionend');
-        console.log('transitionend');
-      }, false);
+      el.addEventListener(
+        'transitionend',
+        () => {
+          window._EVENTS.push('transitionend');
+          console.log('transitionend');
+        },
+        false
+      );
       const animation = el.getAnimations()[0];
       animation.oncancel = () => window._EVENTS.push('oncancel');
       animation.onfinish = () => window._EVENTS.push('onfinish');
       animation.onremove = () => window._EVENTS.push('onremove');
       await animation.ready;
     });
-    await Promise.all([
-      page.screenshot({ animations: 'disabled' }),
-      page.waitForEvent('console', msg => msg.text() === 'transitionend'),
-    ]);
-    expect(await page.evaluate(() => window._EVENTS)).toEqual([
-      'onfinish', 'transitionend'
-    ]);
+    await Promise.all([page.screenshot({ animations: 'disabled' }), page.waitForEvent('console', msg => msg.text() === 'transitionend')]);
+    expect(await page.evaluate(() => window._EVENTS)).toEqual(['onfinish', 'transitionend']);
   });
 
   it('should trigger particular events for INfinite css animation', async ({ page, server }) => {
@@ -896,23 +952,22 @@ it.describe('page screenshot animations', () => {
     const div = page.locator('div');
     await div.evaluate(async el => {
       window._EVENTS = [];
-      el.addEventListener('animationcancel', () => {
-        window._EVENTS.push('animationcancel');
-        console.log('animationcancel');
-      }, false);
+      el.addEventListener(
+        'animationcancel',
+        () => {
+          window._EVENTS.push('animationcancel');
+          console.log('animationcancel');
+        },
+        false
+      );
       const animation = el.getAnimations()[0];
       animation.oncancel = () => window._EVENTS.push('oncancel');
       animation.onfinish = () => window._EVENTS.push('onfinish');
       animation.onremove = () => window._EVENTS.push('onremove');
       await animation.ready;
     });
-    await Promise.all([
-      page.screenshot({ animations: 'disabled' }),
-      page.waitForEvent('console', msg => msg.text() === 'animationcancel'),
-    ]);
-    expect(await page.evaluate(() => window._EVENTS)).toEqual([
-      'oncancel', 'animationcancel'
-    ]);
+    await Promise.all([page.screenshot({ animations: 'disabled' }), page.waitForEvent('console', msg => msg.text() === 'animationcancel')]);
+    expect(await page.evaluate(() => window._EVENTS)).toEqual(['oncancel', 'animationcancel']);
   });
 
   it('should trigger particular events for finite css animation', async ({ page, server }) => {
@@ -920,27 +975,26 @@ it.describe('page screenshot animations', () => {
     const div = page.locator('div');
     await div.evaluate(async el => {
       window._EVENTS = [];
-      // Make CSS animation to be finite.
+      /** Make CSS animation to be finite. */
       el.style.setProperty('animation-iteration-count', '1000');
-      el.addEventListener('animationend', () => {
-        window._EVENTS.push('animationend');
-        console.log('animationend');
-      }, false);
+      el.addEventListener(
+        'animationend',
+        () => {
+          window._EVENTS.push('animationend');
+          console.log('animationend');
+        },
+        false
+      );
       const animation = el.getAnimations()[0];
       animation.oncancel = () => window._EVENTS.push('oncancel');
       animation.onfinish = () => window._EVENTS.push('onfinish');
       animation.onremove = () => window._EVENTS.push('onremove');
       await animation.ready;
     });
-    // Ensure CSS animation is finite.
+    /** Ensure CSS animation is finite. */
     expect(await div.evaluate(async el => Number.isFinite(el.getAnimations()[0].effect.getComputedTiming().endTime))).toBe(true);
-    await Promise.all([
-      page.waitForEvent('console', msg => msg.text() === 'animationend'),
-      page.screenshot({ animations: 'disabled' }),
-    ]);
-    expect(await page.evaluate(() => window._EVENTS)).toEqual([
-      'onfinish', 'animationend'
-    ]);
+    await Promise.all([page.waitForEvent('console', msg => msg.text() === 'animationend'), page.screenshot({ animations: 'disabled' })]);
+    expect(await page.evaluate(() => window._EVENTS)).toEqual(['onfinish', 'animationend']);
   });
 
   it('should wait for fonts to load', async ({ page, server, isWindows, isAndroid }) => {
@@ -948,17 +1002,18 @@ it.describe('page screenshot animations', () => {
     it.skip(isAndroid, 'Different viewport');
     await page.setViewportSize({ width: 500, height: 500 });
     const fontRequestPromise = new Promise<any>(resolve => {
-      // Stall font loading.
+      /** Stall font loading. */
       server.setRoute('/webfont/iconfont.woff2', (request, response) => {
         resolve({ request, response });
       });
     });
     await page.goto(server.PREFIX + '/webfont/webfont.html', {
-      waitUntil: 'domcontentloaded', // 'load' will not happen if webfont is pending
+      /** 'load' will not happen if webfont is pending */
+      waitUntil: 'domcontentloaded',
     });
 
-    // Make sure screenshot times out while webfont is stalled.
-    const error = await page.screenshot({ timeout: 200, }).catch(e => e);
+    /** Make sure screenshot times out while webfont is stalled. */
+    const error = await page.screenshot({ timeout: 200 }).catch(e => e);
     expect(error.message).toContain('waiting for fonts to load...');
     expect(error.message).toContain('Timeout 200ms exceeded');
 
@@ -982,14 +1037,15 @@ it('should throw if screenshot size is too large', async ({ page, browserName, i
   {
     await page.setContent(`<style>body {margin: 0; padding: 0;}</style><div style='min-height: ${maxSize + 1}px; background: red;'></div>`);
     const exception = await page.screenshot({ fullPage: true }).catch(e => e);
-    if ((browserName === 'firefox' && !isBidi) || (browserName === 'webkit' && !isMac))
+    if ((browserName === 'firefox' && !isBidi) || (browserName === 'webkit' && !isMac)) {
       expect(exception.message).toContain('Cannot take screenshot larger than 32767');
-    else if (browserName === 'firefox' && isBidi)
+    } else if (browserName === 'firefox' && isBidi) {
       expect(exception.message).toContain('65536 exceeds the maximum allowed screenshot height of 65535 pixels');
+    }
   }
 });
 
-it('page screenshot should capture css transform', async function({ page, browserName, isElectron, isAndroid }) {
+it('page screenshot should capture css transform', async function ({ page, browserName, isElectron, isAndroid }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26447' });
   it.fixme(browserName === 'webkit');
   it.skip(isElectron || isAndroid, 'Returns screenshot of a different size.');

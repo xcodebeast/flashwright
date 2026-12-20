@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('max-failures should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       for (let i = 0; i < 10; ++i) {
         test('fail_' + i, () => {
@@ -26,23 +27,26 @@ test('max-failures should work', async ({ runInlineTest }) => {
         });
       }
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       import { test, expect } from '@playwright/test';
       for (let i = 0; i < 10; ++i) {
         test('fail_' + i, () => {
           expect(true).toBe(false);
         });
       }
-    `
-  }, { 'max-failures': 8 });
+    `,
+    },
+    { 'max-failures': 8 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(8);
   expect(result.output.split('\n').filter(l => l.includes('expect(')).length).toBe(16);
 });
 
 test('-x should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       for (let i = 0; i < 10; ++i) {
         test('fail_' + i, () => {
@@ -50,23 +54,26 @@ test('-x should work', async ({ runInlineTest }) => {
         });
       }
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       import { test, expect } from '@playwright/test';
       for (let i = 0; i < 10; ++i) {
         test('fail_' + i, () => {
           expect(true).toBe(false);
         });
       }
-    `
-  }, { '-x': true });
+    `,
+    },
+    { '-x': true }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output.split('\n').filter(l => l.includes('expect(')).length).toBe(2);
 });
 
 test('max-failures should work with retries', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       for (let i = 0; i < 10; ++i) {
         test('fail_' + i, () => {
@@ -74,15 +81,19 @@ test('max-failures should work with retries', async ({ runInlineTest }) => {
         });
       }
     `,
-  }, { 'max-failures': 2, 'retries': 4 });
+    },
+    { 'max-failures': 2, 'retries': 4 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(2);
-  expect(result.output.split('\n').filter(l => l.includes('Received:')).length).toBe(2 * (4 + 1)); // 2 tests * (4 retries + 1 original)
+  /** 2 tests * (4 retries + 1 original) */
+  expect(result.output.split('\n').filter(l => l.includes('Received:')).length).toBe(2 * (4 + 1));
 });
 
 test('max-failures should stop workers', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('passed', async () => {
         await new Promise(f => setTimeout(f, 2000));
@@ -91,7 +102,7 @@ test('max-failures should stop workers', async ({ runInlineTest }) => {
         test.expect(1).toBe(2);
       });
     `,
-    'b.spec.js': `
+      'b.spec.js': `
       import { test, expect } from '@playwright/test';
       test('passed short', async () => {
         await new Promise(f => setTimeout(f, 1));
@@ -104,7 +115,9 @@ test('max-failures should stop workers', async ({ runInlineTest }) => {
         console.log('\\n%%skipped');
       });
     `,
-  }, { 'max-failures': 1, 'workers': 2 });
+    },
+    { 'max-failures': 1, 'workers': 2 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
@@ -115,15 +128,16 @@ test('max-failures should stop workers', async ({ runInlineTest }) => {
 });
 
 test('max-failures should properly shutdown', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       const config = {
         testDir: './',
         maxFailures: 1,
       };
       export default config;
     `,
-    'test1.spec.ts': `
+      'test1.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.describe('spec 1', () => {
         test('test 1', async () => {
@@ -131,7 +145,7 @@ test('max-failures should properly shutdown', async ({ runInlineTest }) => {
         })
       });
     `,
-    'test2.spec.ts': `
+      'test2.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.describe('spec 2', () => {
         test('test 2', () => {
@@ -139,7 +153,9 @@ test('max-failures should properly shutdown', async ({ runInlineTest }) => {
         })
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('expect(false).toBeTruthy()');
@@ -148,8 +164,9 @@ test('max-failures should properly shutdown', async ({ runInlineTest }) => {
 test('max-failures should work across phases', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26344' });
 
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       const config = {
         testDir: './',
         maxFailures: 1,
@@ -162,7 +179,7 @@ test('max-failures should work across phases', async ({ runInlineTest }) => {
       };
       export default config;
     `,
-    'example.spec.ts': `
+      'example.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', () => {
         const project = test.info().project.name;
@@ -171,7 +188,9 @@ test('max-failures should work across phases', async ({ runInlineTest }) => {
           throw new Error('failed!');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(2);
@@ -185,8 +204,9 @@ test('max-failures should work across phases', async ({ runInlineTest }) => {
 test('max-failures should still run teardown project', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41713' });
 
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         maxFailures: 1,
         projects: [
@@ -199,48 +219,51 @@ test('max-failures should still run teardown project', async ({ runInlineTest })
           { name: 'z', dependencies: ['y'], testMatch: '**/z.spec.ts' },
         ],
       };`,
-    'setup.ts': `
+      'setup.ts': `
       import { test } from '@playwright/test';
       test('setup', async ({}) => { console.log('\\n%%setup'); });
     `,
-    'teardown.ts': `
+      'teardown.ts': `
       import { test } from '@playwright/test';
       test('teardown', async ({}) => { console.log('\\n%%teardown'); });
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('failing', async ({}) => { expect(1).toBe(2); });
     `,
-    'x.spec.ts': `
+      'x.spec.ts': `
       import { test } from '@playwright/test';
       test('x', async ({}) => {});
     `,
-    'y.spec.ts': `
+      'y.spec.ts': `
       import { test } from '@playwright/test';
       test('y', async ({}) => {});
     `,
-    'z.spec.ts': `
+      'z.spec.ts': `
       import { test } from '@playwright/test';
       test('z', async ({}) => { console.log('\\n%%z'); });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('%%setup');
   expect(result.output).toContain('%%teardown');
-  // Regular project 'z' must not run after maxFailures.
+  /** Regular project 'z' must not run after maxFailures. */
   expect(result.output).not.toContain('%%z');
 });
 
 test('max-failures should not consider retries as failures', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default {
         maxFailures: 5,
         retries: 5,
       };
     `,
-    'example.spec.ts': `
+      'example.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test('I fail 9 times 1', () => {
@@ -253,7 +276,9 @@ test('max-failures should not consider retries as failures', async ({ runInlineT
           throw new Error('failing intentionally');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.failed).toBe(0);
   expect(result.flaky).toBe(2);

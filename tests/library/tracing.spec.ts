@@ -37,7 +37,8 @@ test('should collect trace with resources, but no js', async ({ context, page, s
   await page.keyboard.insertText('abc');
   await page.goto(server.PREFIX + '/input/fileupload.html');
   await page.locator('input[type="file"]').setInputFiles(asset('file-to-upload.txt'));
-  await page.waitForTimeout(2000);  // Give it some time to produce screenshots.
+  /** Give it some time to produce screenshots. */
+  await page.waitForTimeout(2000);
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
 
@@ -68,15 +69,15 @@ test('should collect trace with resources, but no js', async ({ context, page, s
 
 test('should use the correct title for event driven callbacks', async ({ context, page, server }, testInfo) => {
   await context.tracing.start();
-  // route.* calls should not be included in the trace
+  /** route.* calls should not be included in the trace */
   await page.route('**/empty.html', route => route.continue());
   await page.goto(server.PREFIX + '/empty.html');
   await page.goto(server.PREFIX + '/grid.html');
 
-  // The default internal dialog handler should not provide an action.
+  /** The default internal dialog handler should not provide an action. */
   await page.evaluate(() => alert('yo'));
   await page.reload();
-  // now we do it again with a dialog event listener attached which should produce an action.
+  /** now we do it again with a dialog event listener attached which should produce an action. */
   page.on('dialog', dialog => {
     void dialog.accept('answer!');
   });
@@ -106,7 +107,12 @@ browserTest('should not store secrets in context options', async ({ browser, ser
     userAgent: 'custom-ua',
     httpCredentials: { username: 'user', password: 'secret-password' },
     extraHTTPHeaders: { 'x-secret': 'secret-header' },
-    storageState: { cookies: [{ name: 'session', value: 'secret-cookie', domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }], origins: [] },
+    storageState: {
+      cookies: [
+        { name: 'session', value: 'secret-cookie', domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' },
+      ],
+      origins: [],
+    },
   });
   await context.tracing.start();
   const page = await context.newPage();
@@ -180,7 +186,8 @@ test('should collect aria snapshots', async ({ context, page, server }, testInfo
   const clickCallId = events.find(e => e.type === 'before' && e.method === 'click').callId;
   const ariaSnapshots = events.filter(e => e.type === 'aria-snapshot' && e.callId === clickCallId);
   expect(ariaSnapshots.map(e => e.phase)).toEqual(['before', 'action', 'after']);
-  const hasButton = nodes => nodes.some(node => typeof node === 'object' && (node.role === 'button' && node.name === 'Click target' || hasButton(node.children ?? [])));
+  const hasButton = nodes =>
+    nodes.some(node => typeof node === 'object' && ((node.role === 'button' && node.name === 'Click target') || hasButton(node.children ?? [])));
   for (const ariaSnapshot of ariaSnapshots) {
     expect(ariaSnapshot.file).toBe(`aria/${clickCallId}-${ariaSnapshot.phase}.json`);
     const snapshot = JSON.parse(resources.get(ariaSnapshot.file).toString());
@@ -221,7 +228,7 @@ test('should not include buffers in the trace', async ({ context, page, server }
   expect(phases).toContain('before');
   expect(phases).toContain('after');
   expect(screenshotEvent.result).toEqual({
-    'binary': '<Buffer>',
+    binary: '<Buffer>',
   });
 });
 
@@ -239,21 +246,23 @@ test('should record the snapshots that calls do not wait for', async ({ context,
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
 
   const { events, actionObjects } = await parseTraceRaw(testInfo.outputPath('trace.zip'));
-  // Snapshots refer to the nodes of the ones before them in the same frame, in the order they were taken.
+  /** Snapshots refer to the nodes of the ones before them in the same frame, in the order they were taken. */
   const frameSnapshots = events.filter(e => e.type === 'frame-snapshot').map(e => e.snapshot);
   const snapshots = (method: string) => {
     const action = actionObjects.find(a => a.method === method)!;
     const result: Record<string, string> = {};
-    frameSnapshots.forEach((snapshot, index) => {
-      if (snapshot.callId !== action.callId)
+    frameSnapshots.forEach((snapshot, _index) => {
+      if (snapshot.callId !== action.callId) {
         return;
+      }
       const sameFrame = frameSnapshots.filter(s => s.frameId === snapshot.frameId);
       result[snapshot.phase] = new SnapshotRenderer(new LRUCache(1_000_000), [], sameFrame, [], sameFrame.indexOf(snapshot)).render().html;
     });
     return result;
   };
-  for (const method of ['goto', 'setContent', 'click', 'fill', 'expect', 'evaluateExpression', 'textContent'])
+  for (const method of ['goto', 'setContent', 'click', 'fill', 'expect', 'evaluateExpression', 'textContent']) {
     expect(Object.keys(snapshots(method)), method).toContain('after');
+  }
   expect(snapshots('click').before).toContain('Click');
   expect(snapshots('click').before).not.toContain('Clicked');
   expect(snapshots('click').after).toContain('Clicked');
@@ -264,28 +273,33 @@ test('should record the snapshots that calls do not wait for', async ({ context,
 test('should record whole snapshots after one fails while the next is on its way', async ({ context, page }, testInfo) => {
   await page.setContent('<p>Keep this text</p><input>');
   await context.tracing.start({ snapshots: true });
-  // The page throws while the first snapshot after this call reads the input.
+  /** The page throws while the first snapshot after this call reads the input. */
   await page.evaluate(() => {
     let thrown = false;
-    Object.defineProperty(document.querySelector('input'), 'value', { get() {
-      if (thrown)
-        return 'value';
-      thrown = true;
-      throw new Error('Once');
-    } });
+    Object.defineProperty(document.querySelector('input'), 'value', {
+      get() {
+        if (thrown) {
+          return 'value';
+        }
+        thrown = true;
+        throw new Error('Once');
+      },
+    });
   });
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 5; i++) {
     await page.evaluate(() => 1);
+  }
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
 
   const { events } = await parseTraceRaw(testInfo.outputPath('trace.zip'));
   const frameSnapshots = events.filter(e => e.type === 'frame-snapshot').map(e => e.snapshot);
   expect(frameSnapshots.length).toBeGreaterThan(5);
-  for (let i = 0; i < frameSnapshots.length; i++)
+  for (let i = 0; i < frameSnapshots.length; i++) {
     expect(new SnapshotRenderer(new LRUCache(1_000_000), [], frameSnapshots, [], i).render().html).toContain('Keep this text');
+  }
 });
 
-test('should exclude internal pages', async ({ browserName, context, page, server }, testInfo) => {
+test('should exclude internal pages', async ({ browserName: _browserName, context, page, server }, testInfo) => {
   await page.goto(server.EMPTY_PAGE);
 
   await context.tracing.start();
@@ -297,8 +311,9 @@ test('should exclude internal pages', async ({ browserName, context, page, serve
   const pageIds = new Set();
   trace.events.forEach(e => {
     const pageId = e.pageId ?? e.params?.pageId;
-    if (pageId)
+    if (pageId) {
       pageIds.add(pageId);
+    }
   });
   expect(pageIds.size).toBe(1);
 });
@@ -328,7 +343,9 @@ test('should record context API request trace independently', async ({ context, 
   const apiAction = apiTrace.actionObjects.find(action => action.class === 'APIRequestContext' && action.method === 'fetch')!;
   expect(relativeStack(apiAction, apiTrace.stacks)).toEqual(['tracing.spec.ts']);
   expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot.request.url)).toEqual([apiURL]);
-  expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot._apiRequestRef)).toEqual([expect.stringMatching(/^request-context@/)]);
+  expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot._apiRequestRef)).toEqual([
+    expect.stringMatching(/^request-context@/),
+  ]);
 });
 
 test('should collect two traces', async ({ context, page, server }, testInfo) => {
@@ -346,24 +363,17 @@ test('should collect two traces', async ({ context, page, server }, testInfo) =>
   {
     const { events, actions } = await parseTraceRaw(testInfo.outputPath('trace1.zip'));
     expect(events[0].type).toBe('context-options');
-    expect(actions).toEqual([
-      `Navigate ${server.HOST}/empty.html`,
-      'Set content',
-      `Click locator('text="Click"')`,
-    ]);
+    expect(actions).toEqual([`Navigate ${server.HOST}/empty.html`, 'Set content', `Click locator('text="Click"')`]);
   }
 
   {
     const { events, actions } = await parseTraceRaw(testInfo.outputPath('trace2.zip'));
     expect(events[0].type).toBe('context-options');
-    expect(actions).toEqual([
-      `Double click locator('text="Click"')`,
-      'Close page',
-    ]);
+    expect(actions).toEqual([`Double click locator('text="Click"')`, 'Close page']);
   }
 });
 
-test('should respect tracesDir and name', async ({ browserType, server, mode }, testInfo) => {
+test('should respect tracesDir and name', async ({ browserType, server, mode: _mode }, testInfo) => {
   const tracesDir = testInfo.outputPath('traces');
   const browser = await browserType.launch({ tracesDir });
   const context = await browser.newContext();
@@ -384,21 +394,17 @@ test('should respect tracesDir and name', async ({ browserType, server, mode }, 
   await browser.close();
 
   function resourceNames(resources: Map<string, Buffer>) {
-    return [...resources.keys()].map(file => {
-      return file.replace(/^resources\/.*\.(html|css)$/, 'resources/XXX.$1');
-    }).sort();
+    return [...resources.keys()]
+      .map(file => {
+        return file.replace(/^resources\/.*\.(html|css)$/, 'resources/XXX.$1');
+      })
+      .sort();
   }
 
   {
     const { resources, actions } = await parseTraceRaw(testInfo.outputPath('trace1.zip'));
     expect(actions).toEqual([`Navigate ${server.HOST}/one-style.html`]);
-    expect(resourceNames(resources)).toEqual([
-      'resources/XXX.css',
-      'resources/XXX.html',
-      'trace.network',
-      'trace.stacks',
-      'trace.trace',
-    ]);
+    expect(resourceNames(resources)).toEqual(['resources/XXX.css', 'resources/XXX.html', 'trace.network', 'trace.stacks', 'trace.trace']);
   }
 
   {
@@ -415,7 +421,13 @@ test('should respect tracesDir and name', async ({ browserType, server, mode }, 
   }
 });
 
-test('should not include trace resources from the previous chunks', async ({ context, page, server, browserName, mode }, testInfo) => {
+test('should not include trace resources from the previous chunks', async ({
+  context,
+  page,
+  server,
+  browserName: _browserName,
+  mode: _mode,
+}, testInfo) => {
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
 
   await context.tracing.startChunk();
@@ -434,7 +446,7 @@ test('should not include trace resources from the previous chunks', async ({ con
     <button>Click</button>
   `);
   await page.click('"Click"', { force: true });
-  // Give it enough time for both screenshots to get into the trace.
+  /** Give it enough time for both screenshots to get into the trace. */
   await new Promise(f => setTimeout(f, 3000));
   await context.tracing.stopChunk({ path: testInfo.outputPath('trace1.zip') });
 
@@ -447,18 +459,18 @@ test('should not include trace resources from the previous chunks', async ({ con
     const names = Array.from(resources.keys());
     expect(names.filter(n => n.endsWith('.html')).length).toBe(1);
     jpegs = names.filter(n => n.endsWith('.jpeg'));
-    // 1 source file for the test.
+    /** 1 source file for the test. */
     expect(names.filter(n => n.startsWith('src/')).length).toBe(1);
   }
 
   {
     const { resources } = await parseTraceRaw(testInfo.outputPath('trace2.zip'));
     const names = Array.from(resources.keys());
-    // 1 network resource should be preserved.
+    /** 1 network resource should be preserved. */
     expect(names.filter(n => n.endsWith('.html')).length).toBe(1);
-    // screenshots from the previous chunk should not be preserved.
+    /** screenshots from the previous chunk should not be preserved. */
     expect(names.filter(n => jpegs.includes(n)).length).toBe(0);
-    // 0 source files for the second test.
+    /** 0 source files for the second test. */
     expect(names.filter(n => n.startsWith('src/')).length).toBe(0);
   }
 });
@@ -505,7 +517,7 @@ test('should collect sources', async ({ context, page, server }, testInfo) => {
 test('should record network failures', async ({ context, page, server }, testInfo) => {
   await context.tracing.start({ snapshots: true });
   await page.route('**/*', route => route.abort('connectionaborted'));
-  await page.goto(server.EMPTY_PAGE).catch(e => {});
+  await page.goto(server.EMPTY_PAGE).catch(_e => {});
   await context.tracing.stop({ path: testInfo.outputPath('trace1.zip') });
 
   const { events } = await parseTraceRaw(testInfo.outputPath('trace1.zip'));
@@ -518,12 +530,12 @@ test('should record network failures', async ({ context, page, server }, testInf
 test('should recover tracing after a failed stop', async ({ context, page, server }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42423' });
   await context.tracing.start();
-  // Saving fails: a parent of the destination is a file, not a directory.
+  /** Saving fails: a parent of the destination is a file, not a directory. */
   const blocker = testInfo.outputPath('blocker');
   await fs.promises.writeFile(blocker, '');
   await expect(context.tracing.stop({ path: path.join(blocker, 'trace1.zip') })).rejects.toThrow(/ENOTDIR|ENOENT|EEXIST/);
 
-  // The failed stop must not wedge tracing for the rest of the context lifetime.
+  /** The failed stop must not wedge tracing for the rest of the context lifetime. */
   await context.tracing.start();
   await page.goto(server.PREFIX + '/input/button.html');
   await page.click('button');
@@ -536,7 +548,7 @@ test('should recover tracing after a failed stop', async ({ context, page, serve
 
 test('should release the stack session when saving the trace fails', async ({ browserType }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42423' });
-  // Override the test runner's tracesDir, so that the stack session owns a temporary directory.
+  /** Override the test runner's tracesDir, so that the stack session owns a temporary directory. */
   const browser = await browserType.launch({ tracesDir: undefined });
   try {
     const context = await browser.newContext();
@@ -553,16 +565,17 @@ test('should release the stack session when saving the trace fails', async ({ br
   }
 });
 
-test('should not crash when browser closes mid-trace', async ({ browserType, server }, testInfo) => {
+test('should not crash when browser closes mid-trace', async ({ browserType, server }, _testInfo) => {
   const browser = await browserType.launch();
   const page = await browser.newPage();
   await page.context().tracing.start({ snapshots: true, screenshots: true });
   await page.goto(server.EMPTY_PAGE);
   await browser.close();
-  await new Promise(f => setTimeout(f, 1000));  // Give it some time to throw errors
+  /** Give it some time to throw errors */
+  await new Promise(f => setTimeout(f, 1000));
 });
 
-test('should survive browser.close with auto-created traces dir', async ({ browserType }, testInfo) => {
+test('should survive browser.close with auto-created traces dir', async ({ browserType }, _testInfo) => {
   const oldTracesDir = (browserType as any)._playwright._defaultTracesDir;
   (browserType as any)._playwright._defaultTracesDir = undefined;
   const browser = await browserType.launch();
@@ -572,9 +585,10 @@ test('should survive browser.close with auto-created traces dir', async ({ brows
   const done = { value: false };
   async function go() {
     while (!done.value) {
-      // Produce a lot of operations to make sure tracing operations are enqueued.
-      for (let i = 0; i < 100; i++)
+      /** Produce a lot of operations to make sure tracing operations are enqueued. */
+      for (let i = 0; i < 100; i++) {
         page.evaluate('1 + 1').catch(() => {});
+      }
       await new Promise(f => setTimeout(f, 250));
     }
   }
@@ -582,11 +596,8 @@ test('should survive browser.close with auto-created traces dir', async ({ brows
   void go();
   await new Promise(f => setTimeout(f, 1000));
 
-  // Close the browser and give it some time to fail.
-  await Promise.all([
-    browser.close(),
-    new Promise(f => setTimeout(f, 500)),
-  ]);
+  /** Close the browser and give it some time to fail. */
+  await Promise.all([browser.close(), new Promise(f => setTimeout(f, 500))]);
 
   done.value = true;
   (browserType as any)._playwright._defaultTracesDir = oldTracesDir;
@@ -606,7 +617,6 @@ test('should not stall on dialogs', async ({ page, context, server }) => {
   await context.tracing.stop();
 });
 
-
 for (const params of [
   {
     id: 'fit',
@@ -615,69 +625,82 @@ for (const params of [
   },
   {
     id: 'crop',
-    width: 400, // Less than 450 to test firefox
+    /** Less than 450 to test firefox */
+    width: 400,
     height: 800,
   },
   {
     id: 'scale',
     width: 1024,
     height: 768,
-  }
+  },
 ]) {
-  browserTest(`should produce screencast frames ${params.id}`, async ({ video, contextFactory, browserName, platform, headless, isHeadlessShell }, testInfo) => {
-    browserTest.skip(video === 'on', 'Same screencast resolution conflicts');
-    browserTest.fixme(browserName === 'chromium' && !isHeadlessShell, 'Chromium (but not headless-shell) screencast has a min width issue');
-    browserTest.fixme(params.id === 'fit' && browserName === 'chromium' && platform === 'darwin', 'High DPI maxes image at 600x600');
-    browserTest.fixme(params.id === 'fit' && browserName === 'webkit' && platform === 'linux', 'Image size is flaky');
-    browserTest.fixme(browserName === 'firefox' && !headless, 'Image size is different');
+  browserTest(
+    `should produce screencast frames ${params.id}`,
+    async ({ video, contextFactory, browserName, platform, headless, isHeadlessShell }, testInfo) => {
+      browserTest.skip(video === 'on', 'Same screencast resolution conflicts');
+      browserTest.fixme(browserName === 'chromium' && !isHeadlessShell, 'Chromium (but not headless-shell) screencast has a min width issue');
+      browserTest.fixme(params.id === 'fit' && browserName === 'chromium' && platform === 'darwin', 'High DPI maxes image at 600x600');
+      browserTest.fixme(params.id === 'fit' && browserName === 'webkit' && platform === 'linux', 'Image size is flaky');
+      browserTest.fixme(browserName === 'firefox' && !headless, 'Image size is different');
 
-    const scale = Math.min(800 / params.width, 800 / params.height, 1);
-    const previewWidth = params.width * scale;
-    const previewHeight = params.height * scale;
+      const scale = Math.min(800 / params.width, 800 / params.height, 1);
+      const previewWidth = params.width * scale;
+      const previewHeight = params.height * scale;
 
-    const context = await contextFactory({ viewport: { width: params.width, height: params.height } });
-    await context.tracing.start({ screenshots: true, snapshots: true });
-    const page = await context.newPage();
-    // Make sure we have a chance to paint.
-    for (let i = 0; i < 100; ++i) {
-      const percentage = (i + 1) + '%';
-      await page.setContent(`<body style="box-sizing: border-box; width: 100%; height: 100%; margin:0; background: linear-gradient(to bottom, red ${percentage}, transparent ${percentage}); border: 50px solid blue"></body>`);
-      await rafraf(page);
-    }
-    for (let i = 0; i < 10; ++i)
-      await rafraf(page);
-    await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
+      const context = await contextFactory({ viewport: { width: params.width, height: params.height } });
+      await context.tracing.start({ screenshots: true, snapshots: true });
+      const page = await context.newPage();
+      /** Make sure we have a chance to paint. */
+      for (let i = 0; i < 100; ++i) {
+        const percentage = i + 1 + '%';
+        await page.setContent(
+          `<body style="box-sizing: border-box; width: 100%; height: 100%; margin:0; background: linear-gradient(to bottom, red ${percentage}, transparent ${percentage}); border: 50px solid blue"></body>`
+        );
+        await rafraf(page);
+      }
+      for (let i = 0; i < 10; ++i) {
+        await rafraf(page);
+      }
+      await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
 
-    const { events, resources } = await parseTraceRaw(testInfo.outputPath('trace.zip'));
-    const frames = events.filter(e => e.type === 'screencast-frame');
+      const { events, resources } = await parseTraceRaw(testInfo.outputPath('trace.zip'));
+      const frames = events.filter(e => e.type === 'screencast-frame');
 
-    // Check all frame sizes.
-    for (const frame of frames) {
-      expect.soft(frame.width).toBe(params.width);
-      expect.soft(frame.height).toBe(params.height);
+      /** Check all frame sizes. */
+      for (const frame of frames) {
+        expect.soft(frame.width).toBe(params.width);
+        expect.soft(frame.height).toBe(params.height);
+        const buffer = resources.get(frame.file);
+        const image = jpegjs.decode(buffer);
+        expect.soft(image.width).toBe(previewWidth);
+        expect.soft(image.height).toBe(previewHeight);
+      }
+
+      /** pick last frame. */
+      const frame = frames[frames.length - 1];
       const buffer = resources.get(frame.file);
       const image = jpegjs.decode(buffer);
-      expect.soft(image.width).toBe(previewWidth);
-      expect.soft(image.height).toBe(previewHeight);
+      expect(image.data.byteLength).toBe(previewWidth * previewHeight * 4);
+      /** center is red */
+      expectRed(image.data, (previewWidth * previewHeight * 4) / 2 + (previewWidth * 4) / 2);
+      /** top */
+      expectBlue(image.data, previewWidth * 5 * 4 + (previewWidth * 4) / 2);
+      /** bottom */
+      expectBlue(image.data, previewWidth * (previewHeight - 5) * 4 + (previewWidth * 4) / 2);
+      /** left */
+      expectBlue(image.data, (previewWidth * previewHeight * 4) / 2 + 5 * 4);
+      /** right */
+      expectBlue(image.data, (previewWidth * previewHeight * 4) / 2 + (previewWidth - 5) * 4);
     }
-
-    const frame = frames[frames.length - 1]; // pick last frame.
-    const buffer = resources.get(frame.file);
-    const image = jpegjs.decode(buffer);
-    expect(image.data.byteLength).toBe(previewWidth * previewHeight * 4);
-    expectRed(image.data, previewWidth * previewHeight * 4 / 2 + previewWidth * 4 / 2); // center is red
-    expectBlue(image.data, previewWidth * 5 * 4 + previewWidth * 4 / 2); // top
-    expectBlue(image.data, previewWidth * (previewHeight - 5) * 4 + previewWidth * 4 / 2); // bottom
-    expectBlue(image.data, previewWidth * previewHeight * 4 / 2 + 5 * 4); // left
-    expectBlue(image.data, previewWidth * previewHeight * 4 / 2 + (previewWidth - 5) * 4); // right
-  });
+  );
 }
 
 test('should include interrupted actions', async ({ context, page, server }, testInfo) => {
   await context.tracing.start({ screenshots: true, snapshots: true });
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<button>Click</button>');
-  page.click('"ClickNoButton"').catch(() =>  {});
+  page.click('"ClickNoButton"').catch(() => {});
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
   await context.close();
 
@@ -696,7 +719,7 @@ test('should throw when stopping without start', async ({ context }, testInfo) =
   expect(error.message).toContain('Must start tracing before stopping');
 });
 
-test('should not throw when stopping without start but not exporting', async ({ context }, testInfo) => {
+test('should not throw when stopping without start but not exporting', async ({ context }, _testInfo) => {
   await context.tracing.stop();
 });
 
@@ -724,7 +747,7 @@ test('should work with multiple chunks', async ({ context, page, server }, testI
   await context.tracing.startChunk();
   await page.setContent('<button>Click</button>');
   await page.click('"Click"');
-  page.click('"ClickNoButton"', { timeout: 0 }).catch(() =>  {});
+  page.click('"ClickNoButton"', { timeout: 0 }).catch(() => {});
   await page.evaluate(() => {});
   await context.tracing.stopChunk({ path: testInfo.outputPath('trace.zip') });
 
@@ -734,24 +757,18 @@ test('should work with multiple chunks', async ({ context, page, server }, testI
 
   await context.tracing.startChunk();
   await page.click('"Click"');
-  await context.tracing.stopChunk();  // Should stop without a path.
+  /** Should stop without a path. */
+  await context.tracing.stopChunk();
 
   const trace1 = await parseTraceRaw(testInfo.outputPath('trace.zip'));
   expect(trace1.events[0].type).toBe('context-options');
-  expect(trace1.actions).toEqual([
-    'Set content',
-    `Click locator('text="Click"')`,
-    `Click locator('text="ClickNoButton"')`,
-    'Evaluate',
-  ]);
+  expect(trace1.actions).toEqual(['Set content', `Click locator('text="Click"')`, `Click locator('text="ClickNoButton"')`, 'Evaluate']);
   expect(trace1.events.some(e => e.type === 'frame-snapshot')).toBeTruthy();
   expect(trace1.events.some(e => e.type === 'resource-snapshot' && e.snapshot.request.url.endsWith('style.css'))).toBeTruthy();
 
   const trace2 = await parseTraceRaw(testInfo.outputPath('trace2.zip'));
   expect(trace2.events[0].type).toBe('context-options');
-  expect(trace2.actions).toEqual([
-    `Hover locator('text="Click"')`,
-  ]);
+  expect(trace2.actions).toEqual([`Hover locator('text="Click"')`]);
   expect(trace2.events.some(e => e.type === 'frame-snapshot')).toBeTruthy();
   expect(trace2.events.some(e => e.type === 'resource-snapshot' && e.snapshot.request.url.endsWith('style.css'))).toBeTruthy();
 });
@@ -761,14 +778,13 @@ test('should export trace concurrently to second navigation', async ({ context, 
     await context.tracing.start({ screenshots: true, snapshots: true });
     await page.goto(server.PREFIX + '/grid.html');
 
-    // Navigate to the same page to produce the same trace resources
-    // that might be concurrently exported.
+    /**
+     * Navigate to the same page to produce the same trace resources
+     * that might be concurrently exported.
+     */
     const promise = page.goto(server.PREFIX + '/grid.html');
     await page.waitForTimeout(timeout);
-    await Promise.all([
-      promise,
-      context.tracing.stop({ path: testInfo.outputPath('trace.zip') }),
-    ]);
+    await Promise.all([promise, context.tracing.stop({ path: testInfo.outputPath('trace.zip') })]);
   }
 });
 
@@ -786,7 +802,7 @@ test('should ignore iframes in head', async ({ context, page, server }, testInfo
   await page.goto(server.PREFIX + '/input/button.html');
   await page.evaluate(() => {
     document.head.appendChild(document.createElement('iframe'));
-    // Add iframe in a shadow tree.
+    /** Add iframe in a shadow tree. */
     const div = document.createElement('div');
     document.head.appendChild(div);
     const shadow = div.attachShadow({ mode: 'open' });
@@ -819,8 +835,9 @@ test('should hide internal stack frames', async ({ context, page }, testInfo) =>
   const trace = await parseTraceRaw(tracePath);
   const actions = trace.actionObjects.filter(a => a.class !== 'Tracing');
   expect(actions).toHaveLength(4);
-  for (const action of actions)
+  for (const action of actions) {
     expect(relativeStack(action, trace.stacks)).toEqual(['tracing.spec.ts']);
+  }
 });
 
 test('should hide internal stack frames in expect', async ({ context, page }, testInfo) => {
@@ -840,11 +857,12 @@ test('should hide internal stack frames in expect', async ({ context, page }, te
   const trace = await parseTraceRaw(tracePath);
   const actions = trace.actionObjects.filter(a => a.class !== 'Tracing');
   expect(actions).toHaveLength(5);
-  for (const action of actions)
+  for (const action of actions) {
     expect(relativeStack(action, trace.stacks)).toEqual(['tracing.spec.ts']);
+  }
 });
 
-test('should record global request trace', async ({ request, context, server }, testInfo) => {
+test('should record global request trace', async ({ request, context: _context, server }, testInfo) => {
   await request.tracing.start({ snapshots: true });
   const url = server.PREFIX + '/simple.json';
   await request.get(url);
@@ -854,56 +872,55 @@ test('should record global request trace', async ({ request, context, server }, 
   const trace = await parseTraceRaw(tracePath);
   const actions = trace.events.filter(e => e.type === 'resource-snapshot');
   expect(actions).toHaveLength(1);
-  expect(actions[0].snapshot.request).toEqual(expect.objectContaining({
-    method: 'GET',
-    url
-  }));
-  expect(actions[0].snapshot.response).toEqual(expect.objectContaining({
-    status: 200,
-    statusText: 'OK',
-    headers: expect.arrayContaining([
-      expect.objectContaining({
-        'name': 'Content-Length',
-        'value': '15'
-      })
-    ])
-  }));
+  expect(actions[0].snapshot.request).toEqual(
+    expect.objectContaining({
+      method: 'GET',
+      url,
+    })
+  );
+  expect(actions[0].snapshot.response).toEqual(
+    expect.objectContaining({
+      status: 200,
+      statusText: 'OK',
+      headers: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Content-Length',
+          value: '15',
+        }),
+      ]),
+    })
+  );
 });
 
-test('should store global request traces separately', async ({ request, server, playwright, browserName, mode }, testInfo) => {
+test('should store global request traces separately', async ({ request, server, playwright, browserName: _browserName, mode: _mode }, testInfo) => {
   const request2 = await playwright.request.newContext();
-  await Promise.all([
-    request.tracing.start({ snapshots: true }),
-    request2.tracing.start({ snapshots: true })
-  ]);
+  await Promise.all([request.tracing.start({ snapshots: true }), request2.tracing.start({ snapshots: true })]);
   const url = server.PREFIX + '/simple.json';
-  await Promise.all([
-    request.get(url),
-    request2.post(url)
-  ]);
+  await Promise.all([request.get(url), request2.post(url)]);
   const tracePath = testInfo.outputPath('trace.zip');
   const trace2Path = testInfo.outputPath('trace2.zip');
-  await Promise.all([
-    request.tracing.stop({ path: tracePath }),
-    request2.tracing.stop({ path: trace2Path })
-  ]);
+  await Promise.all([request.tracing.stop({ path: tracePath }), request2.tracing.stop({ path: trace2Path })]);
   {
     const trace = await parseTraceRaw(tracePath);
     const actions = trace.events.filter(e => e.type === 'resource-snapshot');
     expect(actions).toHaveLength(1);
-    expect(actions[0].snapshot.request).toEqual(expect.objectContaining({
-      method: 'GET',
-      url
-    }));
+    expect(actions[0].snapshot.request).toEqual(
+      expect.objectContaining({
+        method: 'GET',
+        url,
+      })
+    );
   }
   {
     const trace = await parseTraceRaw(trace2Path);
     const actions = trace.events.filter(e => e.type === 'resource-snapshot');
     expect(actions).toHaveLength(1);
-    expect(actions[0].snapshot.request).toEqual(expect.objectContaining({
-      method: 'POST',
-      url
-    }));
+    expect(actions[0].snapshot.request).toEqual(
+      expect.objectContaining({
+        method: 'POST',
+        url,
+      })
+    );
   }
 });
 
@@ -912,7 +929,7 @@ test('should store postData for global request', async ({ request, server }, tes
   await request.tracing.start({ snapshots: true });
   const url = server.PREFIX + '/simple.json';
   await request.post(url, {
-    data: 'test'
+    data: 'test',
   });
   const tracePath = testInfo.outputPath('trace.zip');
   await request.tracing.stop({ path: tracePath });
@@ -922,27 +939,31 @@ test('should store postData for global request', async ({ request, server }, tes
   expect(actions).toHaveLength(1);
   const req = actions[0].snapshot.request;
   expect(req.postData?._file).toBeTruthy();
-  expect(req).toEqual(expect.objectContaining({
-    method: 'POST',
-    url
-  }));
+  expect(req).toEqual(
+    expect.objectContaining({
+      method: 'POST',
+      url,
+    })
+  );
 });
 
-test('should not flush console events', async ({ context, page, mode }, testInfo) => {
+test('should not flush console events', async ({ context, page, mode: _mode }, testInfo) => {
   const testId = test.info().testId;
   await context.tracing.start({ name: testId });
   const promise = new Promise<void>(f => {
     let counter = 0;
     page.on('console', () => {
-      if (++counter === 100)
+      if (++counter === 100) {
         f();
+      }
     });
   });
 
   await page.evaluate(() => {
     window.builtins.setTimeout(() => {
-      for (let i = 0; i < 100; ++i)
+      for (let i = 0; i < 100; ++i) {
         console.log('hello ' + i);
+      }
     }, 10);
     return 31415926;
   });
@@ -974,14 +995,16 @@ test('should flush console events on tracing stop', async ({ context, page }, te
   const promise = new Promise<void>(f => {
     let counter = 0;
     page.on('console', () => {
-      if (++counter === 100)
+      if (++counter === 100) {
         f();
+      }
     });
   });
   await page.evaluate(() => {
     window.builtins.setTimeout(() => {
-      for (let i = 0; i < 100; ++i)
+      for (let i = 0; i < 100; ++i) {
         console.log('hello ' + i);
+      }
     });
   });
   await promise;
@@ -992,17 +1015,19 @@ test('should flush console events on tracing stop', async ({ context, page }, te
   expect(events).toHaveLength(100);
 });
 
-test('should not emit after w/o before', async ({ browserType, mode }, testInfo) => {
+test('should not emit after w/o before', async ({ browserType, mode: _mode }, testInfo) => {
   const tracesDir = testInfo.outputPath('traces');
   const browser = await browserType.launch({ tracesDir });
   const context = await browser.newContext();
   const page = await context.newPage();
 
   await context.tracing.start({ name: 'name1', snapshots: true });
-  const evaluatePromise = page.evaluate(() => {
-    console.log('started');
-    return new Promise(f => (window as any).callback = f);
-  }).catch(() => {});
+  const evaluatePromise = page
+    .evaluate(() => {
+      console.log('started');
+      return new Promise(f => ((window as any).callback = f));
+    })
+    .catch(() => {});
   await page.waitForEvent('console');
   await context.tracing.stopChunk({ path: testInfo.outputPath('trace1.zip') });
   expect(fs.existsSync(path.join(tracesDir, 'name1.trace'))).toBe(true);
@@ -1062,7 +1087,7 @@ test('should not emit after w/o before', async ({ browserType, mode }, testInfo)
       {
         type: 'after',
         callId: expect.any(Number),
-      }
+      },
     ]);
     call2before = sanitized[0].callId;
     call2after = sanitized[1].callId;
@@ -1071,60 +1096,71 @@ test('should not emit after w/o before', async ({ browserType, mode }, testInfo)
   expect(call2after).toBe(call2before);
 });
 
-test('should save trace while a WebSocket keeps streaming frames', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41351' }
-}, async ({ context, page, server }, testInfo) => {
-  let streaming = true;
-  server.onceWebSocketConnection(ws => {
-    const timer = setInterval(() => {
-      if (streaming && ws.readyState === ws.OPEN)
-        ws.send('x'.repeat(16 * 1024), () => {});
-    }, 1);
-    const stop = () => clearInterval(timer);
-    ws.on('close', stop);
-    ws.on('error', stop);
-  });
+test(
+  'should save trace while a WebSocket keeps streaming frames',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41351' },
+  },
+  async ({ context, page, server }, testInfo) => {
+    let streaming = true;
+    server.onceWebSocketConnection(ws => {
+      const timer = setInterval(() => {
+        if (streaming && ws.readyState === ws.OPEN) {
+          ws.send('x'.repeat(16 * 1024), () => {});
+        }
+      }, 1);
+      const stop = () => clearInterval(timer);
+      ws.on('close', stop);
+      ws.on('error', stop);
+    });
 
-  await context.tracing.start({ snapshots: true });
+    await context.tracing.start({ snapshots: true });
 
-  await context.tracing.startChunk();
-  await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(url => {
-    (window as any).ws = new WebSocket(url);
-    return new Promise<void>(resolve => (window as any).ws.addEventListener('open', () => resolve()));
-  }, `ws://${server.HOST}/ws`);
-  await page.waitForTimeout(100);
-  const tracePath1 = testInfo.outputPath('trace1.zip');
-  await context.tracing.stopChunk({ path: tracePath1 });
+    await context.tracing.startChunk();
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(url => {
+      (window as any).ws = new WebSocket(url);
+      return new Promise<void>(resolve => (window as any).ws.addEventListener('open', () => resolve()));
+    }, `ws://${server.HOST}/ws`);
+    await page.waitForTimeout(100);
+    const tracePath1 = testInfo.outputPath('trace1.zip');
+    await context.tracing.stopChunk({ path: tracePath1 });
 
-  streaming = false;
-  await context.tracing.startChunk();
-  await page.waitForTimeout(100);
-  const tracePath2 = testInfo.outputPath('trace2.zip');
-  await context.tracing.stopChunk({ path: tracePath2 });
+    streaming = false;
+    await context.tracing.startChunk();
+    await page.waitForTimeout(100);
+    const tracePath2 = testInfo.outputPath('trace2.zip');
+    await context.tracing.stopChunk({ path: tracePath2 });
 
-  await page.evaluate(() => new Promise<void>(resolve => {
-    const ws = (window as any).ws as WebSocket;
-    if (ws.readyState === WebSocket.CLOSED) {
-      resolve();
-      return;
-    }
-    ws.addEventListener('close', () => resolve(), { once: true });
-    ws.close();
-  }));
+    await page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          const ws = (window as any).ws as WebSocket;
+          if (ws.readyState === WebSocket.CLOSED) {
+            resolve();
+            return;
+          }
+          ws.addEventListener('close', () => resolve(), { once: true });
+          ws.close();
+        })
+    );
 
-  const webSocketLines = await Promise.all([tracePath1, tracePath2].map(async path => {
-    const { resources } = await parseTraceRaw(path);
-    const websocketResource = Array.from(resources).find(([name, buffer]) => name.endsWith('.jsonl'))!;
-    const lines = websocketResource[1].toString().split('\n').filter(Boolean);
-    expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines)
-      expect(() => JSON.parse(line)).not.toThrow();
-    return { path, lines };
-  }));
-  expect(webSocketLines[0].path).not.toEqual(webSocketLines[1].path);
-  expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
-});
+    const webSocketLines = await Promise.all(
+      [tracePath1, tracePath2].map(async path => {
+        const { resources } = await parseTraceRaw(path);
+        const websocketResource = Array.from(resources).find(([name, _buffer]) => name.endsWith('.jsonl'))!;
+        const lines = websocketResource[1].toString().split('\n').filter(Boolean);
+        expect(lines.length).toBeGreaterThan(0);
+        for (const line of lines) {
+          expect(() => JSON.parse(line)).not.toThrow();
+        }
+        return { path, lines };
+      })
+    );
+    expect(webSocketLines[0].path).not.toEqual(webSocketLines[1].path);
+    expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
+  }
+);
 
 function expectRed(pixels: Buffer, offset: number) {
   const r = pixels.readUInt8(offset);
@@ -1148,15 +1184,15 @@ function expectBlue(pixels: Buffer, offset: number) {
   expect(a).toBe(255);
 }
 
-// Flashwright: a trace that records script bodies fetches one once per URL and validators.
+/** Flashwright: a trace that records script bodies fetches one once per URL and validators. */
 test('should record script bodies by their validators', async ({ context, page, server }, testInfo) => {
   let version = 'one';
-  server.setRoute('/app.js', (req, res) => {
+  server.setRoute('/app.js', (_req, res) => {
     res.setHeader('Content-Type', 'text/javascript');
     res.setHeader('ETag', `"${version}"`);
     res.end(`window.version = '${version}';`);
   });
-  server.setRoute('/app.html', (req, res) => {
+  server.setRoute('/app.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end('<script src="/app.js"></script>');
   });

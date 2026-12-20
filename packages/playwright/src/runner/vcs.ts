@@ -22,30 +22,26 @@ import { cc } from '../common';
 export async function detectChangedTestFiles(baseCommit: string, configDir: string): Promise<Set<string>> {
   function gitFileList(args: string[], separator = '\n') {
     try {
-      return childProcess.execFileSync(
-          'git', args,
-          { encoding: 'utf-8', stdio: 'pipe', cwd: configDir }
-      ).split(separator).filter(Boolean);
+      return childProcess.execFileSync('git', args, { encoding: 'utf-8', stdio: 'pipe', cwd: configDir }).split(separator).filter(Boolean);
     } catch (_error) {
       const error = _error as childProcess.SpawnSyncReturns<string>;
 
       const unknownRevision = error.output.some(line => line?.includes('unknown revision'));
       if (unknownRevision) {
-        const isShallowClone = childProcess.execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf-8',  stdio: 'pipe', cwd: configDir }).trim() === 'true';
+        const isShallowClone =
+          childProcess.execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf-8', stdio: 'pipe', cwd: configDir }).trim() ===
+          'true';
         if (isShallowClone) {
-          throw new Error([
-            `The repository is a shallow clone and does not have '${baseCommit}' available locally.`,
-            `Note that GitHub Actions checkout is shallow by default: https://github.com/actions/checkout`
-          ].join('\n'));
+          throw new Error(
+            [
+              `The repository is a shallow clone and does not have '${baseCommit}' available locally.`,
+              `Note that GitHub Actions checkout is shallow by default: https://github.com/actions/checkout`,
+            ].join('\n')
+          );
         }
       }
 
-      throw new Error([
-        `Cannot detect changed files for --only-changed mode:`,
-        `git ${args.join(' ')}`,
-        '',
-        ...error.output,
-      ].join('\n'));
+      throw new Error([`Cannot detect changed files for --only-changed mode:`, `git ${args.join(' ')}`, '', ...error.output].join('\n'));
     }
   }
 

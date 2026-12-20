@@ -23,12 +23,13 @@ export function compressCallLog(log: string[]): string[] {
       const leadingWhitespace = line.match(/^\s*/);
       const whitespacePrefix = '  ' + leadingWhitespace?.[0] || '';
       const countPrefix = `${block.count} × `;
-      if (block.count > 1 && i === 0)
+      if (block.count > 1 && i === 0) {
         lines.push(whitespacePrefix + countPrefix + line.trim());
-      else if (block.count > 1)
+      } else if (block.count > 1) {
         lines.push(whitespacePrefix + ' '.repeat(countPrefix.length - 2) + '- ' + line.trim());
-      else
+      } else {
         lines.push(whitespacePrefix + '- ' + line.trim());
+      }
     }
   }
   return lines;
@@ -40,11 +41,13 @@ function findRepeatedSubsequences(s: string[]): { sequence: string[]; count: num
   let i = 0;
 
   const arraysEqual = (a1: string[], a2: string[]) => {
-    if (a1.length !== a2.length)
+    if (a1.length !== a2.length) {
       return false;
+    }
     for (let j = 0; j < a1.length; j++) {
-      if (a1[j] !== a2[j])
+      if (a1[j] !== a2[j]) {
         return false;
+      }
     }
 
     return true;
@@ -52,34 +55,36 @@ function findRepeatedSubsequences(s: string[]): { sequence: string[]; count: num
 
   while (i < n) {
     let maxRepeatCount = 1;
-    let maxRepeatSubstr = [s[i]]; // Initialize with the element at index i
+    /** Initialize with the element at index i */
+    let maxRepeatSubstr = [s[i]];
     let maxRepeatLength = 1;
 
-    // Try substrings of length from 1 to the remaining length of the array
+    /** Try substrings of length from 1 to the remaining length of the array */
     for (let p = 1; p <= n - i; p++) {
-      const substr = s.slice(i, i + p); // Extract substring as array
+      /** Extract substring as array */
+      const substr = s.slice(i, i + p);
       let k = 1;
 
-      // Count how many times the substring repeats consecutively
-      while (
-        i + p * k <= n &&
-        arraysEqual(s.slice(i + p * (k - 1), i + p * k), substr)
-      )
+      /** Count how many times the substring repeats consecutively */
+      while (i + p * k <= n && arraysEqual(s.slice(i + p * (k - 1), i + p * k), substr)) {
         k += 1;
+      }
 
-      k -= 1; // Adjust k since it increments one extra time in the loop
+      /** Adjust k since it increments one extra time in the loop */
+      k -= 1;
 
-      // Update the maximal repeating substring if necessary
-      if (k > 1 && (k * p) > (maxRepeatCount * maxRepeatLength)) {
+      /** Update the maximal repeating substring if necessary */
+      if (k > 1 && k * p > maxRepeatCount * maxRepeatLength) {
         maxRepeatCount = k;
         maxRepeatSubstr = substr;
         maxRepeatLength = p;
       }
     }
 
-    // Record the substring and its count
+    /** Record the substring and its count */
     result.push({ sequence: maxRepeatSubstr, count: maxRepeatCount });
-    i += maxRepeatLength * maxRepeatCount; // Move index forward
+    /** Move index forward */
+    i += maxRepeatLength * maxRepeatCount;
   }
 
   return result;

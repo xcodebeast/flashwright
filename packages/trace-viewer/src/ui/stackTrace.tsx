@@ -22,29 +22,28 @@ import type { StackFrame } from '@isomorphic/trace/trace';
 const StackFrameListView = ListView<StackFrame>;
 
 export const StackTraceView: React.FunctionComponent<{
-  stack: StackFrame[] | undefined,
-  selectedFrame: number,
-  setSelectedFrame: (index: number) => void
+  stack: StackFrame[] | undefined;
+  selectedFrame: number;
+  setSelectedFrame: (index: number) => void;
 }> = ({ stack, setSelectedFrame, selectedFrame }) => {
   const frames = stack || [];
-  return <StackFrameListView
-    name='stack-trace'
-    ariaLabel='Stack trace'
-    items={frames}
-    selectedItem={frames[selectedFrame]}
-    render={frame => {
-      const pathSep = frame.file[1] === ':' ? '\\' : '/';
-      return <>
-        <span className='stack-trace-frame-function'>
-          {frame.function || '(anonymous)'}
-        </span>
-        <span className='stack-trace-frame-location'>
-          {frame.file.split(pathSep).pop()}
-        </span>
-        <span className='stack-trace-frame-line'>
-          {':' + frame.line}
-        </span>
-      </>;
-    }}
-    onSelected={frame => setSelectedFrame(frames.indexOf(frame))} />;
+  return (
+    <StackFrameListView
+      name='stack-trace'
+      ariaLabel='Stack trace'
+      items={frames}
+      selectedItem={frames[selectedFrame]}
+      render={frame => {
+        const pathSep = frame.file[1] === ':' ? '\\' : '/';
+        return (
+          <>
+            <span className='stack-trace-frame-function'>{frame.function || '(anonymous)'}</span>
+            <span className='stack-trace-frame-location'>{frame.file.split(pathSep).pop()}</span>
+            <span className='stack-trace-frame-line'>{':' + frame.line}</span>
+          </>
+        );
+      }}
+      onSelected={frame => setSelectedFrame(frames.indexOf(frame))}
+    />
+  );
 };

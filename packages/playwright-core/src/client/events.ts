@@ -18,21 +18,21 @@
 export const Events = {
   AndroidDevice: {
     WebView: 'webview',
-    Close: 'close'
+    Close: 'close',
   },
 
   AndroidSocket: {
     Data: 'data',
-    Close: 'close'
+    Close: 'close',
   },
 
   AndroidWebView: {
-    Close: 'close'
+    Close: 'close',
   },
 
   Browser: {
     Context: 'context',
-    Disconnected: 'disconnected'
+    Disconnected: 'disconnected',
   },
 
   Debugger: {
@@ -52,10 +52,13 @@ export const Events = {
     Page: 'page',
     PageClose: 'pageclose',
     PageLoad: 'pageload',
-    // Can't use just 'error' due to node.js special treatment of error events.
-    // @see https://nodejs.org/api/events.html#events_error_events
+    /**
+     * Can't use just 'error' due to node.js special treatment of error events.
+     * @see https://nodejs.org/api/events.html#events_error_events
+     */
     WebError: 'weberror',
-    BackgroundPage: 'backgroundpage',  // Deprecated in v1.56, never emitted anymore.
+    /** Deprecated in v1.56, never emitted anymore. */
+    BackgroundPage: 'backgroundpage',
     ServiceWorker: 'serviceworker',
     Request: 'request',
     Response: 'response',
@@ -76,8 +79,10 @@ export const Events = {
     Download: 'download',
     FileChooser: 'filechooser',
     DOMContentLoaded: 'domcontentloaded',
-    // Can't use just 'error' due to node.js special treatment of error events.
-    // @see https://nodejs.org/api/events.html#events_error_events
+    /**
+     * Can't use just 'error' due to node.js special treatment of error events.
+     * @see https://nodejs.org/api/events.html#events_error_events
+     */
     PageError: 'pageerror',
     Request: 'request',
     Response: 'response',

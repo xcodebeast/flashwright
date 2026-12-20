@@ -1,4 +1,3 @@
-
 /**
  * Copyright (c) Microsoft Corporation.
  *
@@ -26,8 +25,9 @@ for (const browser of ['chromium', 'firefox', 'webkit']) {
     const result = await exec('npm i --foreground-scripts', pkg);
     const browserName = pkg.split('-')[1];
     const expectedSoftware = [browserName, ...extraInstalledSoftware];
-    if (browserName === 'chromium')
+    if (browserName === 'chromium') {
       expectedSoftware.push('chromium-headless-shell', 'ffmpeg');
+    }
     expect(result).toHaveLoggedSoftwareDownload(expectedSoftware as any);
     await checkInstalledSoftwareOnDisk(expectedSoftware);
     expect(result).not.toContain(`To avoid unexpected behavior, please install your dependencies first`);
@@ -40,8 +40,9 @@ for (const browser of ['chromium', 'firefox', 'webkit']) {
   test(`@playwright/browser-${browser} should work`, async ({ exec, checkInstalledSoftwareOnDisk }) => {
     const pkg = `@playwright/browser-${browser}`;
     const expectedSoftware = [browser, ...extraInstalledSoftware];
-    if (browser === 'chromium')
+    if (browser === 'chromium') {
       expectedSoftware.push('chromium-headless-shell', 'ffmpeg');
+    }
 
     const result1 = await exec('npm i --foreground-scripts', pkg);
     expect(result1).toHaveLoggedSoftwareDownload(expectedSoftware as any);
@@ -101,7 +102,10 @@ test('@playwright/test should work', async ({ exec, checkInstalledSoftwareOnDisk
   expect(result1).toHaveLoggedSoftwareDownload([]);
   await checkInstalledSoftwareOnDisk([]);
 
-  await exec('npx playwright test -c . sample.spec.js', { expectToExitWithError: true, message: 'should not be able to run tests without installing browsers' });
+  await exec('npx playwright test -c . sample.spec.js', {
+    expectToExitWithError: true,
+    message: 'should not be able to run tests without installing browsers',
+  });
 
   const result2 = await exec('npx playwright install');
   expect(result2).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', 'firefox', 'webkit', ...extraInstalledSoftware]);

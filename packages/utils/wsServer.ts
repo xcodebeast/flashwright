@@ -23,7 +23,6 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import type http from 'http';
 import type stream from 'stream';
 
-
 let lastConnectionId = 0;
 const kConnectionSymbol = Symbol('kConnection');
 
@@ -33,7 +32,7 @@ export const perMessageDeflate = {
     level: 3,
   },
   zlibInflateOptions: {
-    chunkSize: 10 * 1024
+    chunkSize: 10 * 1024,
   },
   threshold: 10 * 1024,
 };
@@ -54,7 +53,7 @@ export class WSServer {
   private _wsServer: WebSocketServer | undefined;
   server: http.Server | undefined;
   private _delegate: WSServerDelegate;
-  // Allowed Host headers for HTTP requests. null disables the check (server bound to a public address).
+  /** Allowed Host headers for HTTP requests. null disables the check (server bound to a public address). */
   private _allowedHosts: Set<string> | null = null;
 
   constructor(delegate: WSServerDelegate) {
@@ -64,8 +63,10 @@ export class WSServer {
   async listen(port: number = 0, hostname: string | undefined, defaultPath: string): Promise<string> {
     debugLogger.log('server', `Server started at ${new Date()}`);
 
-    // Default to loopback so the WebSocket RPC is not exposed to the network unless
-    // the caller explicitly opts in by passing a host (e.g. '0.0.0.0').
+    /**
+     * Default to loopback so the WebSocket RPC is not exposed to the network unless
+     * the caller explicitly opts in by passing a host (e.g. '0.0.0.0').
+     */
     hostname ??= 'localhost';
 
     const server = createHttpServer((request, response) => this._onRequest(request, response));
@@ -73,22 +74,26 @@ export class WSServer {
     this.server = server;
 
     const wsEndpoint = await new Promise<string>((resolve, reject) => {
-      server.listen(port, hostname, () => {
-        const address = server.address();
-        if (!address) {
-          reject(new Error('Could not bind server socket'));
-          return;
-        }
-        if (typeof address === 'string') {
-          resolve(`${address}${defaultPath}`);
-          return;
-        }
-        // Advertise the bound IP literal in the wsEndpoint so the client connects to
-        // the same address family the server bound to. Otherwise the client and
-        // server resolvers can disagree on what 'localhost' means (see #40605).
-        this._allowedHosts = computeAllowedHosts(hostname, address.address);
-        resolve(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
-      }).on('error', reject);
+      server
+        .listen(port, hostname, () => {
+          const address = server.address();
+          if (!address) {
+            reject(new Error('Could not bind server socket'));
+            return;
+          }
+          if (typeof address === 'string') {
+            resolve(`${address}${defaultPath}`);
+            return;
+          }
+          /**
+           * Advertise the bound IP literal in the wsEndpoint so the client connects to
+           * the same address family the server bound to. Otherwise the client and
+           * server resolvers can disagree on what 'localhost' means (see #40605).
+           */
+          this._allowedHosts = computeAllowedHosts(hostname, address.address);
+          resolve(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
+        })
+        .on('error', reject);
     });
 
     debugLogger.log('server', 'Listening at ' + wsEndpoint);
@@ -143,14 +148,18 @@ export class WSServer {
   }
 
   private _isAllowedOrigin(origin: string | undefined): boolean {
-    if (!this._allowedHosts || !origin)
+    if (!this._allowedHosts || !origin) {
       return true;
+    }
     try {
       const url = new URL(origin);
-      // Only web page origins are subject to the check; e.g. browser
-      // extensions are allowed.
-      if (url.protocol !== 'http:' && url.protocol !== 'https:')
+      /**
+       * Only web page origins are subject to the check; e.g. browser
+       * extensions are allowed.
+       */
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
         return true;
+      }
       const hostname = url.hostname.toLowerCase();
       const bracketed = hostname.includes(':') ? `[${hostname}]` : hostname;
       return this._allowedHosts.has(hostname) || this._allowedHosts.has(bracketed);
@@ -161,24 +170,28 @@ export class WSServer {
 
   async close() {
     const server = this._wsServer;
-    if (!server)
+    if (!server) {
       return;
+    }
     debugLogger.log('server', 'closing websocket server');
     const waitForClose = new Promise(f => server.close(f));
-    // First disconnect all remaining clients.
-    await Promise.all(Array.from(server.clients).map(async ws => {
-      const connection = (ws as any)[kConnectionSymbol] as WSConnection | undefined;
-      if (connection)
-        await connection.close();
-      try {
-        ws.terminate();
-      } catch (e) {
-      }
-    }));
+    /** First disconnect all remaining clients. */
+    await Promise.all(
+      Array.from(server.clients).map(async ws => {
+        const connection = (ws as any)[kConnectionSymbol] as WSConnection | undefined;
+        if (connection) {
+          await connection.close();
+        }
+        try {
+          ws.terminate();
+        } catch {}
+      })
+    );
     await waitForClose;
     debugLogger.log('server', 'closing http server');
-    if (this.server)
+    if (this.server) {
       await new Promise(f => this.server!.close(f));
+    }
     this._wsServer = undefined;
     this.server = undefined;
     debugLogger.log('server', 'closed server');

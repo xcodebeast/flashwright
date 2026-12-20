@@ -38,16 +38,26 @@ export const kThemeOptions: { label: string; value: Theme }[] = [
 const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 
 export function applyTheme() {
-  if (document.playwrightThemeInitialized)
+  if (document.playwrightThemeInitialized) {
     return;
+  }
   document.playwrightThemeInitialized = true;
-  document!.defaultView!.addEventListener('focus', (event: any) => {
-    if (event.target.document.nodeType === Node.DOCUMENT_NODE)
-      document.body.classList.remove('inactive');
-  }, false);
-  document!.defaultView!.addEventListener('blur', event => {
-    document.body.classList.add('inactive');
-  }, false);
+  document!.defaultView!.addEventListener(
+    'focus',
+    (event: any) => {
+      if (event.target.document.nodeType === Node.DOCUMENT_NODE) {
+        document.body.classList.remove('inactive');
+      }
+    },
+    false
+  );
+  document!.defaultView!.addEventListener(
+    'blur',
+    _event => {
+      document.body.classList.add('inactive');
+    },
+    false
+  );
 
   updateDocumentTheme(currentTheme());
 
@@ -59,18 +69,19 @@ export function applyTheme() {
 const listeners = new Set<(theme: DocumentTheme) => void>();
 function updateDocumentTheme(newTheme: Theme) {
   const oldDocumentTheme = currentDocumentTheme();
-  const newDocumentTheme = newTheme === 'system'
-    ? (prefersDarkScheme.matches ? 'dark-mode' : 'light-mode')
-    : newTheme;
+  const newDocumentTheme = newTheme === 'system' ? (prefersDarkScheme.matches ? 'dark-mode' : 'light-mode') : newTheme;
 
-  if (oldDocumentTheme === newDocumentTheme)
+  if (oldDocumentTheme === newDocumentTheme) {
     return;
+  }
 
-  if (oldDocumentTheme)
+  if (oldDocumentTheme) {
     document.documentElement.classList.remove(oldDocumentTheme);
+  }
   document.documentElement.classList.add(newDocumentTheme);
-  for (const listener of listeners)
+  for (const listener of listeners) {
     listener(newDocumentTheme);
+  }
 }
 
 export function addThemeListener(listener: (theme: DocumentTheme) => void) {
@@ -86,10 +97,12 @@ function currentTheme(): Theme {
 }
 
 export function currentDocumentTheme(): DocumentTheme | null {
-  if (document.documentElement.classList.contains('dark-mode'))
+  if (document.documentElement.classList.contains('dark-mode')) {
     return 'dark-mode';
-  if (document.documentElement.classList.contains('light-mode'))
+  }
+  if (document.documentElement.classList.contains('light-mode')) {
     return 'light-mode';
+  }
   return null;
 }
 

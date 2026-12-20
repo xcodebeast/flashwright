@@ -19,28 +19,38 @@ import { kWebLinkRe } from './uiUtils';
 export function linkifyText(description: string) {
   const result = [];
   let currentIndex = 0;
-  let match;
 
-  while ((match = kWebLinkRe.exec(description)) !== null) {
+  while (true) {
+    const match = kWebLinkRe.exec(description);
+    if (!match) {
+      break;
+    }
     const stringBeforeMatch = description.substring(currentIndex, match.index);
-    if (stringBeforeMatch)
+    if (stringBeforeMatch) {
       result.push(stringBeforeMatch);
+    }
 
     const value = match[0];
     result.push(renderLink(value));
     currentIndex = match.index + value.length;
   }
   const stringAfterMatches = description.substring(currentIndex);
-  if (stringAfterMatches)
+  if (stringAfterMatches) {
     result.push(stringAfterMatches);
+  }
 
   return result;
 }
 
 function renderLink(text: string) {
   let link = text;
-  if (link.startsWith('www.'))
+  if (link.startsWith('www.')) {
     link = 'https://' + link;
+  }
 
-  return <a href={link} target='_blank' rel='noopener noreferrer'>{text}</a>;
+  return (
+    <a href={link} target='_blank' rel='noopener noreferrer'>
+      {text}
+    </a>
+  );
 }

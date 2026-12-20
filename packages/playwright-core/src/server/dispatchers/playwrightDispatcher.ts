@@ -15,7 +15,7 @@
  */
 
 import { SocksProxy } from '@utils/socksProxy';
-import { eventsHelper  } from '@utils/eventsHelper';
+import { eventsHelper } from '@utils/eventsHelper';
 import { GlobalAPIRequestContext } from '../fetch';
 import { AndroidDispatcher } from './androidDispatcher';
 import { AndroidDeviceDispatcher } from './androidDispatcher';
@@ -75,8 +75,9 @@ export class PlaywrightDispatcher extends Dispatcher<Playwright, channels.Playwr
       initializer.preLaunchedBrowser = browserDispatcher;
     }
 
-    if (options.preLaunchedAndroidDevice)
+    if (options.preLaunchedAndroidDevice) {
       initializer.preConnectedAndroidDevice = new AndroidDeviceDispatcher(android, options.preLaunchedAndroidDevice);
+    }
 
     super(scope, playwright, 'Playwright', initializer);
     this._type_Playwright = true;
@@ -84,15 +85,16 @@ export class PlaywrightDispatcher extends Dispatcher<Playwright, channels.Playwr
     this._denyLaunch = denyLaunch;
   }
 
-  async newRequest(params: channels.PlaywrightNewRequestParams, progress: Progress): Promise<channels.PlaywrightNewRequestResult> {
-    if (this._denyLaunch)
+  async newRequest(params: channels.PlaywrightNewRequestParams, _progress: Progress): Promise<channels.PlaywrightNewRequestResult> {
+    if (this._denyLaunch) {
       throw new Error(`Creating new API request contexts is not allowed.`);
+    }
     const request = new GlobalAPIRequestContext(this._object, params);
     return { request: APIRequestContextDispatcher.from(this.parentScope(), request) };
   }
 
   async cleanup() {
-    // Cleanup contexts upon disconnect.
+    /** Cleanup contexts upon disconnect. */
     await this._browserDispatcher?.cleanupContexts();
   }
 }
@@ -107,29 +109,35 @@ class SocksSupportDispatcher extends Dispatcher<SdkObject, channels.SocksSupport
     this._type_SocksSupport = true;
     this._socksProxy = socksProxy;
     this._socksListeners = [
-      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksRequested, (payload: SocksSocketRequestedPayload) => this._dispatchEvent('socksRequested', payload)),
-      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksData, (payload: SocksSocketDataPayload) => this._dispatchEvent('socksData', payload)),
-      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksClosed, (payload: SocksSocketClosedPayload) => this._dispatchEvent('socksClosed', payload)),
+      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksRequested, (payload: SocksSocketRequestedPayload) =>
+        this._dispatchEvent('socksRequested', payload)
+      ),
+      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksData, (payload: SocksSocketDataPayload) =>
+        this._dispatchEvent('socksData', payload)
+      ),
+      eventsHelper.addEventListener(socksProxy, SocksProxy.Events.SocksClosed, (payload: SocksSocketClosedPayload) =>
+        this._dispatchEvent('socksClosed', payload)
+      ),
     ];
   }
 
-  async socksConnected(params: channels.SocksSupportSocksConnectedParams, progress: Progress): Promise<void> {
+  async socksConnected(params: channels.SocksSupportSocksConnectedParams, _progress: Progress): Promise<void> {
     this._socksProxy?.socketConnected(params);
   }
 
-  async socksFailed(params: channels.SocksSupportSocksFailedParams, progress: Progress): Promise<void> {
+  async socksFailed(params: channels.SocksSupportSocksFailedParams, _progress: Progress): Promise<void> {
     this._socksProxy?.socketFailed(params);
   }
 
-  async socksData(params: channels.SocksSupportSocksDataParams, progress: Progress): Promise<void> {
+  async socksData(params: channels.SocksSupportSocksDataParams, _progress: Progress): Promise<void> {
     this._socksProxy?.sendSocketData(params);
   }
 
-  async socksError(params: channels.SocksSupportSocksErrorParams, progress: Progress): Promise<void> {
+  async socksError(params: channels.SocksSupportSocksErrorParams, _progress: Progress): Promise<void> {
     this._socksProxy?.sendSocketError(params);
   }
 
-  async socksEnd(params: channels.SocksSupportSocksEndParams, progress: Progress): Promise<void> {
+  async socksEnd(params: channels.SocksSupportSocksEndParams, _progress: Progress): Promise<void> {
     this._socksProxy?.sendSocketEnd(params);
   }
 

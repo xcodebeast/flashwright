@@ -73,16 +73,16 @@ it('should unroute', async ({ page, server }) => {
 });
 
 it('should not support ? in glob pattern', async ({ page, server }) => {
-  server.setRoute('/index', (req, res) => res.end('index-no-hello'));
-  server.setRoute('/index123hello', (req, res) => res.end('index123hello'));
-  server.setRoute('/index?hello', (req, res) => res.end('index?hello'));
-  server.setRoute('/index1hello', (req, res) => res.end('index1hello'));
+  server.setRoute('/index', (_req, res) => res.end('index-no-hello'));
+  server.setRoute('/index123hello', (_req, res) => res.end('index123hello'));
+  server.setRoute('/index?hello', (_req, res) => res.end('index?hello'));
+  server.setRoute('/index1hello', (_req, res) => res.end('index1hello'));
 
-  await page.route('**/index?hello', async (route, request) => {
+  await page.route('**/index?hello', async (route, _request) => {
     await route.fulfill({ body: 'intercepted any character' });
   });
 
-  await page.route('**/index\\?hello', async (route, request) => {
+  await page.route('**/index\\?hello', async (route, _request) => {
     await route.fulfill({ body: 'intercepted question mark' });
   });
 
@@ -108,25 +108,22 @@ it('should work when POST is redirected with 302', async ({ page, server }) => {
       <input type="hidden" id="foo" name="foo" value="FOOBAR">
     </form>
   `);
-  await Promise.all([
-    page.$eval('form', form => form.submit()),
-    page.waitForNavigation()
-  ]);
+  await Promise.all([page.$eval('form', form => form.submit()), page.waitForNavigation()]);
 });
 
-// @see https://github.com/GoogleChrome/puppeteer/issues/3973
+/** @see https://github.com/GoogleChrome/puppeteer/issues/3973 */
 it('should work when header manipulation headers with redirect', async ({ page, server }) => {
   server.setRedirect('/rrredirect', '/empty.html');
   await page.route('**/*', route => {
     const headers = Object.assign({}, route.request().headers(), {
-      foo: 'bar'
+      foo: 'bar',
     });
     void route.continue({ headers });
   });
   await page.goto(server.PREFIX + '/rrredirect');
 });
 
-// @see https://github.com/GoogleChrome/puppeteer/issues/4743
+/** @see https://github.com/GoogleChrome/puppeteer/issues/4743 */
 it('should be able to remove headers', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.route('**/*', async route => {
@@ -137,7 +134,7 @@ it('should be able to remove headers', async ({ page, server }) => {
 
   const [serverRequest] = await Promise.all([
     server.waitForRequest('/title.html'),
-    page.evaluate(url => fetch(url, { headers: { foo: 'bar' } }), server.PREFIX + '/title.html')
+    page.evaluate(url => fetch(url, { headers: { foo: 'bar' } }), server.PREFIX + '/title.html'),
   ]);
   expect(serverRequest.headers.foo).toBe(undefined);
 });
@@ -157,11 +154,11 @@ it('should properly return navigation response when URL has cookies', async ({ p
   it.skip(isAndroid, 'No isolated context');
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
 
-  // Setup cookie.
+  /** Setup cookie. */
   await page.goto(server.EMPTY_PAGE);
   await page.context().addCookies([{ url: server.EMPTY_PAGE, name: 'foo', value: 'bar' }]);
 
-  // Setup request interception.
+  /** Setup request interception. */
   await page.route('**/*', route => route.continue());
   const response = await page.reload();
   expect(response.status()).toBe(200);
@@ -171,7 +168,7 @@ it('should not override cookie header', async ({ page, server, browserName }) =>
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16773' });
 
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => document.cookie = 'original=value');
+  await page.evaluate(() => (document.cookie = 'original=value'));
   let cookieValueInRoute;
   await page.route('**', async route => {
     const headers = await route.request().allHeaders();
@@ -179,19 +176,17 @@ it('should not override cookie header', async ({ page, server, browserName }) =>
     headers['cookie'] = 'overridden=value';
     void route.continue({ headers });
   });
-  const [serverReq] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [serverReq] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
 
-  if (browserName !== 'webkit')
+  if (browserName !== 'webkit') {
     expect.soft(cookieValueInRoute).toBe('original=value');
+  }
   expect.soft(serverReq.headers['cookie']).toBe('original=value');
 });
 
 it('should show custom HTTP headers', async ({ page, server }) => {
   await page.setExtraHTTPHeaders({
-    foo: 'bar'
+    foo: 'bar',
   });
   await page.route('**/*', route => {
     expect(route.request().headers()['foo']).toBe('bar');
@@ -201,7 +196,7 @@ it('should show custom HTTP headers', async ({ page, server }) => {
   expect(response.ok()).toBe(true);
 });
 
-// @see https://github.com/GoogleChrome/puppeteer/issues/4337
+/** @see https://github.com/GoogleChrome/puppeteer/issues/4337 */
 it('should work with redirect inside sync XHR', async ({ page, server, browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28461' });
   it.fixme(browserName === 'webkit', 'No Network.requestIntercepted for the request');
@@ -213,7 +208,8 @@ it('should work with redirect inside sync XHR', async ({ page, server, browserNa
   });
   const status = await page.evaluate(async () => {
     const request = new XMLHttpRequest();
-    request.open('GET', '/logo.png', false);  // `false` makes the request synchronous
+    /** `false` makes the request synchronous */
+    request.open('GET', '/logo.png', false);
     request.send(null);
     return request.status;
   });
@@ -228,61 +224,61 @@ it('should pause intercepted XHR until continue', async ({ page, server, browser
 
   await page.goto(server.EMPTY_PAGE);
   let resolveRoute;
-  const routePromise = new Promise(r => resolveRoute = r);
+  const routePromise = new Promise(r => (resolveRoute = r));
   await page.route('**/global-var.html', async route => resolveRoute(route));
   let xhrFinished = false;
-  const statusPromise = page.evaluate(async () => {
-    const request = new XMLHttpRequest();
-    request.open('GET', '/global-var.html', false);  // `false` makes the request synchronous
-    request.send(null);
-    return request.status;
-  }).then(r => {
-    xhrFinished = true;
-    return r;
-  });
+  const statusPromise = page
+    .evaluate(async () => {
+      const request = new XMLHttpRequest();
+      /** `false` makes the request synchronous */
+      request.open('GET', '/global-var.html', false);
+      request.send(null);
+      return request.status;
+    })
+    .then(r => {
+      xhrFinished = true;
+      return r;
+    });
   const route = await routePromise;
-  // Check that intercepted request is actually paused.
+  /** Check that intercepted request is actually paused. */
   await new Promise(r => setTimeout(r, 500));
   expect(xhrFinished).toBe(false);
-  const [status] = await Promise.all([
-    statusPromise,
-    (route as any).continue()
-  ]);
+  const [status] = await Promise.all([statusPromise, (route as any).continue()]);
   expect(status).toBe(200);
 });
 
 it('should pause intercepted fetch request until continue', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let resolveRoute;
-  const routePromise = new Promise(r => resolveRoute = r);
+  const routePromise = new Promise(r => (resolveRoute = r));
   await page.route('**/global-var.html', async route => resolveRoute(route));
   let fetchFinished = false;
-  const statusPromise = page.evaluate(async () => {
-    const response = await fetch('/global-var.html');
-    return response.status;
-  }).then(r => {
-    fetchFinished = true;
-    return r;
-  });
+  const statusPromise = page
+    .evaluate(async () => {
+      const response = await fetch('/global-var.html');
+      return response.status;
+    })
+    .then(r => {
+      fetchFinished = true;
+      return r;
+    });
   const route = await routePromise;
-  // Check that intercepted request is actually paused.
+  /** Check that intercepted request is actually paused. */
   await new Promise(r => setTimeout(r, 500));
   expect(fetchFinished).toBe(false);
-  const [status] = await Promise.all([
-    statusPromise,
-    (route as any).continue()
-  ]);
+  const [status] = await Promise.all([statusPromise, (route as any).continue()]);
   expect(status).toBe(200);
 });
 
 it('should work with custom referer headers', async ({ page, server, browserName, browserMajorVersion }) => {
-  await page.setExtraHTTPHeaders({ 'referer': server.EMPTY_PAGE });
+  await page.setExtraHTTPHeaders({ referer: server.EMPTY_PAGE });
   await page.route('**/*', route => {
-    // See https://github.com/microsoft/playwright/issues/8999
-    if (browserName === 'chromium' && browserMajorVersion < 154)
+    /** See https://github.com/microsoft/playwright/issues/8999 */
+    if (browserName === 'chromium' && browserMajorVersion < 154) {
       expect(route.request().headers()['referer']).toBe(server.EMPTY_PAGE + ', ' + server.EMPTY_PAGE);
-    else
+    } else {
       expect(route.request().headers()['referer']).toBe(server.EMPTY_PAGE);
+    }
     void route.continue();
   });
   const response = await page.goto(server.EMPTY_PAGE);
@@ -293,8 +289,9 @@ it('should be abortable', async ({ page, server }) => {
   await page.route(/\.css$/, route => route.abort());
   let failed = false;
   page.on('requestfailed', request => {
-    if (request.url().includes('.css'))
+    if (request.url().includes('.css')) {
       failed = true;
+    }
   });
   const response = await page.goto(server.PREFIX + '/one-style.html');
   expect(response.ok()).toBe(true);
@@ -305,60 +302,62 @@ it('should be abortable', async ({ page, server }) => {
 it('should be abortable with custom error codes', async ({ page, server, browserName, isMac, macVersion }) => {
   await page.route('**/*', route => route.abort('internetdisconnected'));
   let failedRequest = null;
-  page.on('requestfailed', request => failedRequest = request);
-  await page.goto(server.EMPTY_PAGE).catch(e => {});
+  page.on('requestfailed', request => (failedRequest = request));
+  await page.goto(server.EMPTY_PAGE).catch(_e => {});
   expect(failedRequest).toBeTruthy();
-  if (browserName === 'webkit')
+  if (browserName === 'webkit') {
     expect(failedRequest.failure().errorText).toBe(isMac && macVersion < 11 ? 'Request intercepted' : 'Blocked by Web Inspector');
-  else if (browserName === 'firefox')
+  } else if (browserName === 'firefox') {
     expect(failedRequest.failure().errorText).toBe('NS_ERROR_OFFLINE');
-  else
+  } else {
     expect(failedRequest.failure().errorText).toBe('net::ERR_INTERNET_DISCONNECTED');
+  }
 });
 
 it('should not throw if request was cancelled by the page', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28490' });
   let interceptCallback;
-  const interceptPromise = new Promise<Route>(f => interceptCallback = f);
+  const interceptPromise = new Promise<Route>(f => (interceptCallback = f));
   await page.route('**/data.json', route => interceptCallback(route));
   await page.goto(server.EMPTY_PAGE);
-  page.evaluate(url => {
-    globalThis.controller = new AbortController();
-    return fetch(url, { signal: globalThis.controller.signal });
-  }, server.PREFIX + '/data.json').catch(() => {});
+  page
+    .evaluate(url => {
+      globalThis.controller = new AbortController();
+      return fetch(url, { signal: globalThis.controller.signal });
+    }, server.PREFIX + '/data.json')
+    .catch(() => {});
   const route = await interceptPromise;
   const failurePromise = page.waitForEvent('requestfailed');
   await page.evaluate(() => globalThis.controller.abort());
   const cancelledRequest = await failurePromise;
   expect(cancelledRequest.failure().errorText).toMatch(/cancelled|aborted/i);
-  await route.abort(); // Should not throw.
+  /** Should not throw. */
+  await route.abort();
 });
 
 it('should send referer', async ({ page, server }) => {
   await page.setExtraHTTPHeaders({
-    referer: 'http://google.com/'
+    referer: 'http://google.com/',
   });
   await page.route('**/*', route => route.continue());
-  const [request] = await Promise.all([
-    server.waitForRequest('/grid.html'),
-    page.goto(server.PREFIX + '/grid.html'),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/grid.html'), page.goto(server.PREFIX + '/grid.html')]);
   expect(request.headers['referer']).toBe('http://google.com/');
 });
 
 it('should fail navigation when aborting main resource', async ({ page, server, browserName, isMac, macVersion, isBidi }) => {
   await page.route('**/*', route => route.abort());
   let error = null;
-  await page.goto(server.EMPTY_PAGE).catch(e => error = e);
+  await page.goto(server.EMPTY_PAGE).catch(e => (error = e));
   expect(error).toBeTruthy();
-  if (browserName === 'webkit')
+  if (browserName === 'webkit') {
     expect(error.message).toContain(isMac && macVersion < 11 ? 'Request intercepted' : 'Blocked by Web Inspector');
-  else if (browserName === 'firefox' && isBidi)
+  } else if (browserName === 'firefox' && isBidi) {
     expect(error.message).toContain('NS_ERROR_ABORT');
-  else if (browserName === 'firefox')
+  } else if (browserName === 'firefox') {
     expect(error.message).toContain('NS_ERROR_FAILURE');
-  else
+  } else {
     expect(error.message).toContain('net::ERR_FAILED');
+  }
 });
 
 it('should not work with redirects', async ({ page, server }) => {
@@ -392,8 +391,9 @@ it('should not work with redirects', async ({ page, server }) => {
   expect(chain[2].url()).toContain('/non-existing-page-3.html');
   expect(chain[3].url()).toContain('/non-existing-page-2.html');
   expect(chain[4].url()).toContain('/non-existing-page.html');
-  for (let i = 0; i < chain.length; i++)
+  for (let i = 0; i < chain.length; i++) {
     expect(chain[i].redirectedTo()).toBe(i ? chain[i - 1] : null);
+  }
 });
 
 it('should chain fallback w/ dynamic URL', async ({ page, server }) => {
@@ -425,7 +425,7 @@ it('should work with redirects for subresources', async ({ page, server }) => {
   server.setRedirect('/one-style.css', '/two-style.css');
   server.setRedirect('/two-style.css', '/three-style.css');
   server.setRedirect('/three-style.css', '/four-style.css');
-  server.setRoute('/four-style.css', (req, res) => res.end('body {box-sizing: border-box; }'));
+  server.setRoute('/four-style.css', (_req, res) => res.end('body {box-sizing: border-box; }'));
 
   const response = await page.goto(server.PREFIX + '/one-style.html');
   expect(response.status()).toBe(200);
@@ -447,21 +447,28 @@ it('should work with redirects for subresources', async ({ page, server }) => {
 it('should work with equal requests', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let responseCount = 1;
-  server.setRoute('/zzz', (req, res) => res.end((responseCount++) * 11 + ''));
+  server.setRoute('/zzz', (_req, res) => res.end(responseCount++ * 11 + ''));
 
   let spinner = false;
-  // Cancel 2nd request.
+  /** Cancel 2nd request. */
   await page.route('**/*', route => {
     void (spinner ? route.abort() : route.continue());
     spinner = !spinner;
   });
   const results = [];
-  for (let i = 0; i < 3; i++)
-    results.push(await page.evaluate(() => fetch('/zzz').then(response => response.text()).catch(e => 'FAILED')));
+  for (let i = 0; i < 3; i++) {
+    results.push(
+      await page.evaluate(() =>
+        fetch('/zzz')
+          .then(response => response.text())
+          .catch(_e => 'FAILED')
+      )
+    );
+  }
   expect(results).toEqual(['11', 'FAILED', '22']);
 });
 
-it('should navigate to dataURL and not fire dataURL requests', async ({ page, server }) => {
+it('should navigate to dataURL and not fire dataURL requests', async ({ page, server: _server }) => {
   const requests = [];
   await page.route('**/*', route => {
     requests.push(route.request());
@@ -500,23 +507,27 @@ it('should navigate to URL with hash and and fire requests without hash', async 
 });
 
 it('should work with encoded server', async ({ page, server }) => {
-  // The requestWillBeSent will report encoded URL, whereas interception will
-  // report URL as-is. @see crbug.com/759388
+  /**
+   * The requestWillBeSent will report encoded URL, whereas interception will
+   * report URL as-is. @see crbug.com/759388
+   */
   await page.route('**/*', route => route.continue());
   const response = await page.goto(server.PREFIX + '/some nonexisting page');
   expect(response.status()).toBe(404);
 });
 
 it('should work with badly encoded server', async ({ page, server }) => {
-  server.setRoute('/malformed?rnd=%911', (req, res) => res.end());
+  server.setRoute('/malformed?rnd=%911', (_req, res) => res.end());
   await page.route('**/*', route => route.continue());
   const response = await page.goto(server.PREFIX + '/malformed?rnd=%911');
   expect(response.status()).toBe(200);
 });
 
-it('should work with encoded server - 2', async ({ page, server, browserName }) => {
-  // The requestWillBeSent will report URL as-is, whereas interception will
-  // report encoded URL for stylesheet. @see crbug.com/759388
+it('should work with encoded server - 2', async ({ page, server, browserName: _browserName }) => {
+  /**
+   * The requestWillBeSent will report URL as-is, whereas interception will
+   * report encoded URL for stylesheet. @see crbug.com/759388
+   */
   await page.goto(server.EMPTY_PAGE);
   const requests = [];
   await page.route('**/*', route => {
@@ -531,14 +542,14 @@ it('should work with encoded server - 2', async ({ page, server, browserName }) 
 it('should not throw "Invalid Interception Id" if the request was cancelled', async ({ page, server }) => {
   await page.setContent('<iframe></iframe>');
   let route = null;
-  await page.route('**/*', async r => route = r);
-  void page.$eval('iframe', (frame, url) => frame.src = url, server.EMPTY_PAGE);
-  // Wait for request interception.
+  await page.route('**/*', async r => (route = r));
+  void page.$eval('iframe', (frame, url) => (frame.src = url), server.EMPTY_PAGE);
+  /** Wait for request interception. */
   await page.waitForEvent('request');
-  // Delete frame to cause request to be canceled.
+  /** Delete frame to cause request to be canceled. */
   await page.$eval('iframe', frame => frame.remove());
   let error = null;
-  await route.continue().catch(e => error = e);
+  await route.continue().catch(e => (error = e));
   expect(error).toBe(null);
 });
 
@@ -558,15 +569,16 @@ it('should fulfill with redirect status', async ({ page, server, browserName }) 
   it.fixme(browserName === 'webkit', 'in WebKit the redirects are handled by the network stack and we intercept before');
 
   await page.goto(server.PREFIX + '/title.html');
-  server.setRoute('/final', (req, res) => res.end('foo'));
+  server.setRoute('/final', (_req, res) => res.end('foo'));
   await page.route('**/*', async (route, request) => {
-    if (request.url() !== server.PREFIX + '/redirect_this')
+    if (request.url() !== server.PREFIX + '/redirect_this') {
       return route.continue();
+    }
     await route.fulfill({
       status: 301,
       headers: {
-        'location': '/final',
-      }
+        location: '/final',
+      },
     });
   });
 
@@ -586,16 +598,17 @@ it('should not fulfill with redirect status', async ({ page, server, browserName
   let fulfill;
   let reject;
   await page.route('**/*', async (route, request) => {
-    if (request.url() !== server.PREFIX + '/redirect_this')
+    if (request.url() !== server.PREFIX + '/redirect_this') {
       return route.continue();
+    }
     try {
       await route.fulfill({
         status,
         headers: {
-          'location': '/empty.html',
-        }
+          location: '/empty.html',
+        },
       });
-      reject('fulfill didn\'t throw');
+      reject("fulfill didn't throw");
     } catch (e) {
       fulfill(e);
     }
@@ -603,15 +616,18 @@ it('should not fulfill with redirect status', async ({ page, server, browserName
 
   for (status = 300; status < 310; status++) {
     const [, exception] = await Promise.all([
-      page.evaluate(url => location.href = url, server.PREFIX + '/redirect_this'),
-      new Promise<Error>((f, r) => {fulfill = f; reject = r;})
+      page.evaluate(url => (location.href = url), server.PREFIX + '/redirect_this'),
+      new Promise<Error>((f, r) => {
+        fulfill = f;
+        reject = r;
+      }),
     ]);
     expect(exception).toBeTruthy();
     expect(exception.message.includes('Cannot fulfill with redirect status')).toBe(true);
   }
 });
 
-it('should support cors with GET', async ({ page, server, browserName, channel }) => {
+it('should support cors with GET', async ({ page, server, browserName, channel: _channel }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.route('**/cars*', async (route, request) => {
     const headers = { 'access-control-allow-origin': request.url().endsWith('allow') ? '*' : 'none' };
@@ -623,7 +639,7 @@ it('should support cors with GET', async ({ page, server, browserName, channel }
     });
   });
   {
-    // Should succeed
+    /** Should succeed */
     const resp = await page.evaluate(async () => {
       const response = await fetch('https://example.com/cars?allow', { mode: 'cors' });
       return response.json();
@@ -631,17 +647,22 @@ it('should support cors with GET', async ({ page, server, browserName, channel }
     expect(resp).toEqual(['electric', 'gas']);
   }
   {
-    // Should be rejected
-    const error = await page.evaluate(async () => {
-      const response = await fetch('https://example.com/cars?reject', { mode: 'cors' });
-      return response.json();
-    }).catch(e => e);
-    if (browserName === 'chromium')
+    /** Should be rejected */
+    const error = await page
+      .evaluate(async () => {
+        const response = await fetch('https://example.com/cars?reject', { mode: 'cors' });
+        return response.json();
+      })
+      .catch(e => e);
+    if (browserName === 'chromium') {
       expect(error.message).toContain('Failed');
-    if (browserName === 'webkit')
+    }
+    if (browserName === 'webkit') {
       expect(error.message).toContain('TypeError');
-    if (browserName === 'firefox')
+    }
+    if (browserName === 'firefox') {
       expect(error.message).toContain('NetworkError');
+    }
   }
 });
 
@@ -661,17 +682,17 @@ it('should add Access-Control-Allow-Origin by default when fulfill', async ({ pa
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         mode: 'cors',
-        body: JSON.stringify({ 'number': 1 })
+        body: JSON.stringify({ number: 1 }),
       });
       return response.json();
     }),
-    page.waitForResponse('https://example.com/cars')
+    page.waitForResponse('https://example.com/cars'),
   ]);
   expect(result).toEqual(['electric', 'gas']);
   expect(await response.headerValue('Access-Control-Allow-Origin')).toBe(server.PREFIX);
 });
 
-it('should allow null origin for about:blank', async ({ page, server, browserName }) => {
+it('should allow null origin for about:blank', async ({ page, server, browserName: _browserName }) => {
   await page.route('**/something', async route => {
     await route.fulfill({
       contentType: 'text/plain',
@@ -685,10 +706,10 @@ it('should allow null origin for about:blank', async ({ page, server, browserNam
     page.evaluate(async url => {
       const data = await fetch(url, {
         method: 'GET',
-        headers: { 'X-PINGOTHER': 'pingpong' }
+        headers: { 'X-PINGOTHER': 'pingpong' },
       });
       return data.text();
-    }, server.CROSS_PROCESS_PREFIX + '/something')
+    }, server.CROSS_PROCESS_PREFIX + '/something'),
   ]);
   expect(text).toBe('done');
   expect(await response.headerValue('Access-Control-Allow-Origin')).toBe('null');
@@ -703,7 +724,7 @@ it('should respect cors overrides', async ({ page, server, browserName, isAndroi
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
         'Access-Control-Allow-Headers': '*',
-        'Cache-Control': 'no-cache'
+        'Cache-Control': 'no-cache',
       });
       response.end();
       return;
@@ -711,7 +732,7 @@ it('should respect cors overrides', async ({ page, server, browserName, isAndroi
     response.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
     response.end('NOT FOUND');
   });
-  // Fetch request should fail when CORS header doesn't include the origin.
+  /** Fetch request should fail when CORS header doesn't include the origin. */
   {
     await page.route('**/something', async route => {
       await route.fulfill({
@@ -722,23 +743,26 @@ it('should respect cors overrides', async ({ page, server, browserName, isAndroi
       });
     });
 
-    const error = await page.evaluate(async url => {
-      const data = await fetch(url, {
-        method: 'GET',
-        headers: { 'X-PINGOTHER': 'pingpong' }
-      });
-      return data.text();
-    }, server.CROSS_PROCESS_PREFIX + '/something').catch(e => e);
-    if (browserName === 'chromium')
+    const error = await page
+      .evaluate(async url => {
+        const data = await fetch(url, {
+          method: 'GET',
+          headers: { 'X-PINGOTHER': 'pingpong' },
+        });
+        return data.text();
+      }, server.CROSS_PROCESS_PREFIX + '/something')
+      .catch(e => e);
+    if (browserName === 'chromium') {
       expect(error.message).toContain('Failed to fetch');
-    else if (browserName === 'webkit')
+    } else if (browserName === 'webkit') {
       expect(error.message).toContain('Load failed');
-    else if (browserName === 'firefox')
+    } else if (browserName === 'firefox') {
       expect(error.message).toContain('NetworkError when attempting to fetch resource.');
+    }
   }
 });
 
-it('should not auto-intercept non-preflight OPTIONS without network interception', async ({ page, server, isAndroid, browserName }) => {
+it('should not auto-intercept non-preflight OPTIONS without network interception', async ({ page, server, isAndroid, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20469' });
   it.fixme(isAndroid);
 
@@ -752,7 +776,7 @@ it('should not auto-intercept non-preflight OPTIONS without network interception
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
         'Access-Control-Allow-Headers': '*',
-        'Cache-Control': 'no-cache'
+        'Cache-Control': 'no-cache',
       });
       response.end(`Hello`);
       return;
@@ -761,7 +785,7 @@ it('should not auto-intercept non-preflight OPTIONS without network interception
     response.end('World');
   });
 
-  // Without interception.
+  /** Without interception. */
   {
     requests = [];
     const [text1, text2] = await page.evaluate(async url => {
@@ -773,12 +797,12 @@ it('should not auto-intercept non-preflight OPTIONS without network interception
     }, server.CROSS_PROCESS_PREFIX + '/something');
     expect.soft(text1).toBe('Hello');
     expect.soft(text2).toBe('World');
-    // Preflight for OPTIONS, then OPTIONS, then GET without preflight.
+    /** Preflight for OPTIONS, then OPTIONS, then GET without preflight. */
     expect.soft(requests).toEqual(['OPTIONS:/something', 'OPTIONS:/something', 'GET:/something']);
   }
 });
 
-// Make sure this runs in a new context as preflight results could be cached.
+/** Make sure this runs in a new context as preflight results could be cached. */
 it('should not auto-intercept non-preflight OPTIONS with network interception', async ({ page, server, isAndroid, browserName, isBidi }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/20469' });
   it.fixme(isAndroid);
@@ -793,7 +817,7 @@ it('should not auto-intercept non-preflight OPTIONS with network interception', 
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
         'Access-Control-Allow-Headers': '*',
-        'Cache-Control': 'no-cache'
+        'Cache-Control': 'no-cache',
       });
       response.end(`Hello`);
       return;
@@ -802,7 +826,7 @@ it('should not auto-intercept non-preflight OPTIONS with network interception', 
     response.end('World');
   });
 
-  // With interception.
+  /** With interception. */
   {
     await page.route('**/something', route => route.continue());
 
@@ -816,11 +840,12 @@ it('should not auto-intercept non-preflight OPTIONS with network interception', 
     }, server.CROSS_PROCESS_PREFIX + '/something');
     expect.soft(text1).toBe('Hello');
     expect.soft(text2).toBe('World');
-    // Preflight for OPTIONS is auto-fulfilled, then OPTIONS, then GET without preflight.
-    if (browserName === 'chromium' || isBidi)
+    /** Preflight for OPTIONS is auto-fulfilled, then OPTIONS, then GET without preflight. */
+    if (browserName === 'chromium' || isBidi) {
       expect.soft(requests).toEqual(['OPTIONS:/something', 'GET:/something']);
-    else
+    } else {
       expect.soft(requests).toEqual(['OPTIONS:/something', 'OPTIONS:/something', 'GET:/something']);
+    }
   }
 });
 
@@ -839,7 +864,7 @@ it('should support cors with POST', async ({ page, server }) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       mode: 'cors',
-      body: JSON.stringify({ 'number': 1 })
+      body: JSON.stringify({ number: 1 }),
     });
     return response.json();
   });
@@ -853,7 +878,7 @@ it('should support cors with credentials', async ({ page, server }) => {
       contentType: 'application/json',
       headers: {
         'Access-Control-Allow-Origin': server.PREFIX,
-        'Access-Control-Allow-Credentials': 'true'
+        'Access-Control-Allow-Credentials': 'true',
       },
       status: 200,
       body: JSON.stringify(['electric', 'gas']),
@@ -864,49 +889,56 @@ it('should support cors with credentials', async ({ page, server }) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       mode: 'cors',
-      body: JSON.stringify({ 'number': 1 }),
-      credentials: 'include'
+      body: JSON.stringify({ number: 1 }),
+      credentials: 'include',
     });
     return response.json();
   });
   expect(resp).toEqual(['electric', 'gas']);
 });
 
-it('should not abort preflighted cross-origin redirect when a route is registered', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43242' },
-}, async ({ page, server, isAndroid }) => {
-  it.skip(isAndroid, 'No cross-process on Android');
+it(
+  'should not abort preflighted cross-origin redirect when a route is registered',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43242' },
+  },
+  async ({ page, server, isAndroid }) => {
+    it.skip(isAndroid, 'No cross-process on Android');
 
-  const allowCors = (request: http.IncomingMessage, response: http.ServerResponse) => {
-    response.setHeader('Access-Control-Allow-Origin', request.headers.origin || '*');
-    response.setHeader('Access-Control-Allow-Credentials', 'true');
-    response.setHeader('Access-Control-Allow-Headers', 'x-app-version');
-    if (request.method !== 'OPTIONS')
-      return false;
-    response.writeHead(204);
-    response.end();
-    return true;
-  };
-  server.setRoute('/download', (request, response) => {
-    if (allowCors(request, response))
-      return;
-    response.writeHead(302, { location: `${server.PREFIX}/file` });
-    response.end();
-  });
-  server.setRoute('/file', (request, response) => {
-    if (allowCors(request, response))
-      return;
-    response.end('file contents');
-  });
+    const allowCors = (request: http.IncomingMessage, response: http.ServerResponse) => {
+      response.setHeader('Access-Control-Allow-Origin', request.headers.origin || '*');
+      response.setHeader('Access-Control-Allow-Credentials', 'true');
+      response.setHeader('Access-Control-Allow-Headers', 'x-app-version');
+      if (request.method !== 'OPTIONS') {
+        return false;
+      }
+      response.writeHead(204);
+      response.end();
+      return true;
+    };
+    server.setRoute('/download', (request, response) => {
+      if (allowCors(request, response)) {
+        return;
+      }
+      response.writeHead(302, { location: `${server.PREFIX}/file` });
+      response.end();
+    });
+    server.setRoute('/file', (request, response) => {
+      if (allowCors(request, response)) {
+        return;
+      }
+      response.end('file contents');
+    });
 
-  await page.goto(server.EMPTY_PAGE);
-  await page.route('**/never-matches', route => route.continue());
-  const result = await page.evaluate(async url => {
-    const response = await fetch(url, { credentials: 'include', headers: { 'X-App-Version': '1.2.3' } });
-    return `${response.status} ${await response.text()}`;
-  }, server.CROSS_PROCESS_PREFIX + '/download');
-  expect(result).toBe('200 file contents');
-});
+    await page.goto(server.EMPTY_PAGE);
+    await page.route('**/never-matches', route => route.continue());
+    const result = await page.evaluate(async url => {
+      const response = await fetch(url, { credentials: 'include', headers: { 'X-App-Version': '1.2.3' } });
+      return `${response.status} ${await response.text()}`;
+    }, server.CROSS_PROCESS_PREFIX + '/download');
+    expect(result).toBe('200 file contents');
+  }
+);
 
 it('should reject cors with disallowed credentials', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
@@ -915,8 +947,10 @@ it('should reject cors with disallowed credentials', async ({ page, server }) =>
       contentType: 'application/json',
       headers: {
         'Access-Control-Allow-Origin': server.PREFIX,
-        // Should fail without this line below!
-        // 'Access-Control-Allow-Credentials': 'true'
+        /**
+         * Should fail without this line below!
+         * 'Access-Control-Allow-Credentials': 'true'
+         */
       },
       status: 200,
       body: JSON.stringify(['electric', 'gas']),
@@ -929,8 +963,8 @@ it('should reject cors with disallowed credentials', async ({ page, server }) =>
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         mode: 'cors',
-        body: JSON.stringify({ 'number': 1 }),
-        credentials: 'include'
+        body: JSON.stringify({ number: 1 }),
+        credentials: 'include',
       });
       return response.json();
     });
@@ -950,27 +984,27 @@ it('should support cors for different methods', async ({ page, server }) => {
       body: JSON.stringify([request.method(), 'electric', 'gas']),
     });
   });
-  // First POST
+  /** First POST */
   {
     const resp = await page.evaluate(async () => {
       const response = await fetch('https://example.com/cars', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         mode: 'cors',
-        body: JSON.stringify({ 'number': 1 })
+        body: JSON.stringify({ number: 1 }),
       });
       return response.json();
     });
     expect(resp).toEqual(['POST', 'electric', 'gas']);
   }
-  // Then DELETE
+  /** Then DELETE */
   {
     const resp = await page.evaluate(async () => {
       const response = await fetch('https://example.com/cars', {
         method: 'DELETE',
         headers: {},
         mode: 'cors',
-        body: ''
+        body: '',
       });
       return response.json();
     });
@@ -978,26 +1012,34 @@ it('should support cors for different methods', async ({ page, server }) => {
   }
 });
 
-it('should support the times parameter with route matching', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43507' },
-}, async ({ page, server }) => {
-  await page.goto(server.EMPTY_PAGE);
-  function fetchBody() {
-    return page.evaluate(() => fetch('/empty.html').then(response => response.text()));
-  }
+it(
+  'should support the times parameter with route matching',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43507' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    function fetchBody() {
+      return page.evaluate(() => fetch('/empty.html').then(response => response.text()));
+    }
 
-  const intercepted = [];
-  await page.route('**/empty.html', route => {
-    intercepted.push(1);
-    void route.fulfill({ body: 'first' });
-  }, { times: 1 });
-  expect(await fetchBody()).toBe('first');
-  await page.route('**/empty.html', route => route.fulfill({ body: 'second' }), { times: 1 });
-  expect(await fetchBody()).toBe('second');
-  await fetchBody();
-  await fetchBody();
-  expect(intercepted).toHaveLength(1);
-});
+    const intercepted = [];
+    await page.route(
+      '**/empty.html',
+      route => {
+        intercepted.push(1);
+        void route.fulfill({ body: 'first' });
+      },
+      { times: 1 }
+    );
+    expect(await fetchBody()).toBe('first');
+    await page.route('**/empty.html', route => route.fulfill({ body: 'second' }), { times: 1 });
+    expect(await fetchBody()).toBe('second');
+    await fetchBody();
+    await fetchBody();
+    expect(intercepted).toHaveLength(1);
+  }
+);
 
 it('should work if handler with times parameter was removed from another handler', async ({ page, server }) => {
   const intercepted = [];
@@ -1019,13 +1061,17 @@ it('should work if handler with times parameter was removed from another handler
 });
 
 it('should support async handler w/ times', async ({ page, server }) => {
-  await page.route('**/empty.html', async route => {
-    await new Promise(f => setTimeout(f, 100));
-    await route.fulfill({
-      body: '<html>intercepted</html>',
-      contentType: 'text/html'
-    });
-  }, { times: 1 });
+  await page.route(
+    '**/empty.html',
+    async route => {
+      await new Promise(f => setTimeout(f, 100));
+      await route.fulfill({
+        body: '<html>intercepted</html>',
+        contentType: 'text/html',
+      });
+    },
+    { times: 1 }
+  );
   await page.goto(server.EMPTY_PAGE);
   await expect(page.locator('body')).toHaveText('intercepted');
   await page.goto(server.EMPTY_PAGE);
@@ -1034,9 +1080,12 @@ it('should support async handler w/ times', async ({ page, server }) => {
 
 it('route abort with times: 1 should not affect second sequential fetch', async ({ page, server, browserName, browserMajorVersion }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41802' });
-  it.skip(browserName === 'chromium' && browserMajorVersion < 155, 'Chromium drops a request that is intercepted while Fetch.disable is being processed; fix is not rolled yet');
+  it.skip(
+    browserName === 'chromium' && browserMajorVersion < 155,
+    'Chromium drops a request that is intercepted while Fetch.disable is being processed; fix is not rolled yet'
+  );
 
-  server.setRoute('/data', (req, res) => {
+  server.setRoute('/data', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
   });
@@ -1047,7 +1096,9 @@ it('route abort with times: 1 should not affect second sequential fetch', async 
   const results = await page.evaluate(async () => {
     async function fetchOrHung(url: string) {
       const timeout = new Promise<string>(resolve => setTimeout(() => resolve('hung'), 3000));
-      const request = fetch(url).then(r => String(r.status)).catch(() => 'aborted');
+      const request = fetch(url)
+        .then(r => String(r.status))
+        .catch(() => 'aborted');
       return Promise.race([request, timeout]);
     }
     const first = await fetchOrHung('/data');
@@ -1072,13 +1123,13 @@ it('should contain sec-fetch headers in route', async ({ page, server, browserNa
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42620' });
   it.fail(browserName === 'chromium', 'Fetch.requestPaused fires before Chromium attaches Fetch Metadata headers');
 
-  const secFetch = (headers: Record<string, string | string[] | undefined>) => Object.fromEntries(
-      Object.entries(headers).filter(([name]) => name.toLowerCase().startsWith('sec-fetch-')));
+  const secFetch = (headers: Record<string, string | string[] | undefined>) =>
+    Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase().startsWith('sec-fetch-')));
   const modes = ['cors', 'no-cors', 'same-origin'];
 
   await page.goto(server.EMPTY_PAGE);
 
-  const routed = new Map<string, { headers: any, allHeaders: any }>();
+  const routed = new Map<string, { headers: any; allHeaders: any }>();
   await page.route('**/probe-*', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -1089,21 +1140,22 @@ it('should contain sec-fetch headers in route', async ({ page, server, browserNa
   const [serverRequests] = await Promise.all([
     Promise.all(modes.map(mode => server.waitForRequest(`/probe-${mode}`))),
     page.evaluate(async modes => {
-      for (const mode of modes)
+      for (const mode of modes) {
         await (await fetch(`/probe-${mode}`, { mode: mode as RequestMode })).text();
+      }
     }, modes),
   ]);
 
   for (let i = 0; i < modes.length; i++) {
     const path = `/probe-${modes[i]}`;
     const onServer = secFetch(serverRequests[i].headers);
-    // The server does receive the browser-computed Fetch Metadata.
+    /** The server does receive the browser-computed Fetch Metadata. */
     expect.soft(onServer, `${path} on server`).toEqual({
       'sec-fetch-site': 'same-origin',
       'sec-fetch-mode': modes[i],
       'sec-fetch-dest': 'empty',
     });
-    // The route handler should see the same headers.
+    /** The route handler should see the same headers. */
     expect.soft(routed.get(path)!.headers, `${path} route.request().headers()`).toEqual(onServer);
     expect.soft(routed.get(path)!.allHeaders, `${path} route.request().allHeaders()`).toEqual(onServer);
   }
@@ -1140,7 +1192,7 @@ it('should contain raw response header after fulfill', async ({ page, server }) 
 for (const method of ['fulfill', 'continue', 'fallback', 'abort'] as const) {
   it(`route.${method} should throw if called twice`, async ({ page, server }) => {
     let resolve;
-    const resolvePromise = new Promise<Route>(f => resolve = f);
+    const resolvePromise = new Promise<Route>(f => (resolve = f));
     await page.route('**/*', resolve);
     page.goto(server.PREFIX + '/empty.html').catch(() => {});
     const route = await resolvePromise;
@@ -1156,20 +1208,30 @@ it('should intercept when postData is more than 1MB', async ({ page, server, isA
 
   await page.goto(server.EMPTY_PAGE);
   let interceptionCallback;
-  const interceptionPromise = new Promise(x => interceptionCallback = x);
-  const POST_BODY = '0'.repeat(2 * 1024 * 1024); // 2MB
+  const interceptionPromise = new Promise(x => (interceptionCallback = x));
+  /** 2MB */
+  const POST_BODY = '0'.repeat(2 * 1024 * 1024);
   await page.route('**/404.html', async route => {
     await route.abort();
     interceptionCallback(route.request().postData());
   });
-  await page.evaluate(POST_BODY => fetch('/404.html', {
-    method: 'POST',
-    body: POST_BODY,
-  }).catch(e => {}), POST_BODY);
+  await page.evaluate(
+    POST_BODY =>
+      fetch('/404.html', {
+        method: 'POST',
+        body: POST_BODY,
+      }).catch(_e => {}),
+    POST_BODY
+  );
   expect(await interceptionPromise).toBe(POST_BODY);
 });
 
-it('should be able to intercept every navigation to a page controlled by service worker', async ({ page, server, isElectron, browserName }) => {
+it('should be able to intercept every navigation to a page controlled by service worker', async ({
+  page,
+  server,
+  isElectron,
+  browserName: _browserName,
+}) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33561' });
   it.skip(isElectron);
 
@@ -1206,22 +1268,28 @@ it('should respect URLPattern ignoreCase', async ({ page, server }) => {
   expect(intercepted).toEqual(['ignoreCase']);
 });
 
-it('should continue a request reported while interception was disabled', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43619' },
-}, async ({ page, server, isElectron }) => {
-  it.skip(isElectron);
+it(
+  'should continue a request reported while interception was disabled',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43619' },
+  },
+  async ({ page, server, isElectron }) => {
+    it.skip(isElectron);
 
-  await page.goto(server.PREFIX + '/serviceworkers/slow-fallback/sw.html');
-  await page.evaluate(() => window['activationPromise']);
+    await page.goto(server.PREFIX + '/serviceworkers/slow-fallback/sw.html');
+    await page.evaluate(() => window['activationPromise']);
 
-  const handler = route => route.fulfill({ body: 'mocked' });
-  await page.route('**/never-requested', handler);
-  await page.unroute('**/never-requested');
-  // The service worker holds the request, so it reaches the network
-  // after interception is enabled again.
-  const requestPromise = page.waitForRequest('**/simple.json');
-  const bodyPromise = page.evaluate(() => fetch('/simple.json').then(response => response.text()));
-  await requestPromise;
-  await page.route('**/never-requested', handler);
-  expect(await bodyPromise).toBe('{"foo": "bar"}\n');
-});
+    const handler = route => route.fulfill({ body: 'mocked' });
+    await page.route('**/never-requested', handler);
+    await page.unroute('**/never-requested');
+    /**
+     * The service worker holds the request, so it reaches the network
+     * after interception is enabled again.
+     */
+    const requestPromise = page.waitForRequest('**/simple.json');
+    const bodyPromise = page.evaluate(() => fetch('/simple.json').then(response => response.text()));
+    await requestPromise;
+    await page.route('**/never-requested', handler);
+    expect(await bodyPromise).toBe('{"foo": "bar"}\n');
+  }
+);

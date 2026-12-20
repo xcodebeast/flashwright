@@ -52,8 +52,9 @@ type ProxyTab = {
 
 function deriveProxyBase(endpointURL: string): string {
   const u = new URL(endpointURL);
-  if (u.protocol === 'http:' || u.protocol === 'https:')
+  if (u.protocol === 'http:' || u.protocol === 'https:') {
     return `${u.protocol}//${u.host}`;
+  }
   const httpProto = u.protocol === 'wss:' ? 'https:' : 'http:';
   return `${httpProto}//${u.host}`;
 }
@@ -65,15 +66,18 @@ function pageIdFromWsUrl(wsUrl: string): string {
 
 async function listTabs(proxyBase: string, headers: { [key: string]: string }): Promise<ProxyTab[]> {
   const res = await fetch(`${proxyBase}/json`, { headers });
-  if (!res.ok)
+  if (!res.ok) {
     throw new Error(`ios_webkit_debug_proxy ${proxyBase}/json returned ${res.status}`);
-  const data = await res.json() as ProxyTab[];
+  }
+  const data = (await res.json()) as ProxyTab[];
   return data.filter(t => !!t.webSocketDebuggerUrl);
 }
 
-// Local WebSocket-backed transport: defers opening the socket until `open()`
-// is called, so listeners on `onmessage` are wired before the remote side
-// starts emitting events.
+/**
+ * Local WebSocket-backed transport: defers opening the socket until `open()`
+ * is called, so listeners on `onmessage` are wired before the remote side
+ * starts emitting events.
+ */
 class DeferredWebSocketTransport implements ConnectOverCDPTransport {
   private readonly _url: string;
   private readonly _headers: { [key: string]: string };
@@ -89,8 +93,9 @@ class DeferredWebSocketTransport implements ConnectOverCDPTransport {
   }
 
   open(): void {
-    if (this._closed)
+    if (this._closed) {
       return;
+    }
     const url = this._url;
     this._ws = new ws(url, [], {
       maxPayload: 256 * 1024 * 1024,
@@ -127,13 +132,15 @@ class DeferredWebSocketTransport implements ConnectOverCDPTransport {
 }
 
 export async function connectOverRDP(progress: Progress, parent: SdkObject, params: channels.BrowserTypeConnectOverCDPParams): Promise<Browser> {
-  let headersMap: { [key: string]: string; } | undefined;
-  if (params.headers)
+  let headersMap: { [key: string]: string } | undefined;
+  if (params.headers) {
     headersMap = headersArrayToObject(params.headers, false);
-  if (!headersMap)
+  }
+  if (!headersMap) {
     headersMap = { 'User-Agent': getUserAgent() };
-  else if (!Object.keys(headersMap).some(key => key.toLowerCase() === 'user-agent'))
+  } else if (!Object.keys(headersMap).some(key => key.toLowerCase() === 'user-agent')) {
     headersMap['User-Agent'] = getUserAgent();
+  }
 
   const transport = params.transport as ConnectOverCDPTransport | undefined;
   const proxyBase = transport ? '' : deriveProxyBase(params.endpointURL!);
@@ -143,32 +150,35 @@ export async function connectOverRDP(progress: Progress, parent: SdkObject, para
     await removeFolders([artifactsDir]);
   };
 
-  const browser = await progress.race((async () => {
-    const syncServer = await SyncServer.start();
-    const created = new WVBrowser(parent, proxyBase, headersMap!, syncServer, transport, {
-      slowMo: params.slowMo,
-      name: 'webkit',
-      browserType: 'webkit',
-      browserProcess: { close: async () => {}, kill: async () => {} } as BrowserProcess,
-      protocolLogger: helper.debugProtocolLogger(),
-      browserLogsCollector: new RecentLogsCollector(),
-      artifactsDir,
-      downloadsPath: artifactsDir,
-      tracesDir: artifactsDir,
-      originalLaunchOptions: {},
-    });
-    const shutdown = async () => {
-      await created._closeAllTabs();
-      await syncServer.close().catch(() => {});
-      await doCleanup();
-    };
-    created.options.browserProcess = { close: shutdown, kill: shutdown };
-    await created._initialize();
-    return created;
-  })());
+  const browser = await progress.race(
+    (async () => {
+      const syncServer = await SyncServer.start();
+      const created = new WVBrowser(parent, proxyBase, headersMap!, syncServer, transport, {
+        slowMo: params.slowMo,
+        name: 'webkit',
+        browserType: 'webkit',
+        browserProcess: { close: async () => {}, kill: async () => {} } as BrowserProcess,
+        protocolLogger: helper.debugProtocolLogger(),
+        browserLogsCollector: new RecentLogsCollector(),
+        artifactsDir,
+        downloadsPath: artifactsDir,
+        tracesDir: artifactsDir,
+        originalLaunchOptions: {},
+      });
+      const shutdown = async () => {
+        await created._closeAllTabs();
+        await syncServer.close().catch(() => {});
+        await doCleanup();
+      };
+      created.options.browserProcess = { close: shutdown, kill: shutdown };
+      await created._initialize();
+      return created;
+    })()
+  );
 
-  if (!params.isLocal)
+  if (!params.isLocal) {
     browser._isBrowserCollocatedWithServer = false;
+  }
   browser.on(Browser.Events.Disconnected, doCleanup);
   return browser;
 }
@@ -188,10 +198,17 @@ export class WVBrowser extends Browser {
   readonly _directPageTransport: ConnectOverCDPTransport | undefined;
   readonly _tabs = new Map<string, TabEntry>();
   private _didCloseFired = false;
-  // Backwards compat — old code still reads `_page` for the "primary" tab.
+  /** Backwards compat — old code still reads `_page` for the "primary" tab. */
   _page!: WVPage;
 
-  constructor(parent: SdkObject, proxyBase: string, headers: { [key: string]: string }, syncServer: SyncServer, directPageTransport: ConnectOverCDPTransport | undefined, options: BrowserOptions) {
+  constructor(
+    parent: SdkObject,
+    proxyBase: string,
+    headers: { [key: string]: string },
+    syncServer: SyncServer,
+    directPageTransport: ConnectOverCDPTransport | undefined,
+    options: BrowserOptions
+  ) {
     super(parent, options);
     this._proxyBase = proxyBase;
     this._headers = headers;
@@ -206,8 +223,9 @@ export class WVBrowser extends Browser {
       await this._attachTab('rdp-transport', this._directPageTransport);
     } else {
       await this._syncTabs();
-      if (!this._tabs.size)
+      if (!this._tabs.size) {
         throw new Error(`No Mobile Safari tabs found at ${this._proxyBase}/json — open Safari first.`);
+      }
     }
     this._page = this._firstTab().page;
   }
@@ -222,18 +240,20 @@ export class WVBrowser extends Browser {
     for (const tab of tabs) {
       const pageId = pageIdFromWsUrl(tab.webSocketDebuggerUrl);
       seen.add(pageId);
-      if (this._tabs.has(pageId))
+      if (this._tabs.has(pageId)) {
         continue;
+      }
       try {
         await this._attachTab(pageId, new DeferredWebSocketTransport(tab.webSocketDebuggerUrl, this._headers));
       } catch (e) {
         debugLogger.log('error', `webview: failed to attach to tab ${pageId}: ${(e as Error).message}`);
       }
     }
-    // Tabs that disappeared from /json must be teared down too.
+    /** Tabs that disappeared from /json must be teared down too. */
     for (const pageId of Array.from(this._tabs.keys())) {
-      if (!seen.has(pageId))
+      if (!seen.has(pageId)) {
         this._detachTab(pageId);
+      }
     }
   }
 
@@ -247,27 +267,30 @@ export class WVBrowser extends Browser {
 
   private _detachTab(pageId: string): void {
     const entry = this._tabs.get(pageId);
-    if (!entry)
+    if (!entry) {
       return;
+    }
     this._tabs.delete(pageId);
     entry.connection.close();
     entry.page.didClose();
   }
 
   async _closeAllTabs(): Promise<void> {
-    for (const pageId of Array.from(this._tabs.keys()))
+    for (const pageId of Array.from(this._tabs.keys())) {
       this._detachTab(pageId);
+    }
     this._fireDidCloseOnce();
   }
 
   private _fireDidCloseOnce(): void {
-    if (this._didCloseFired)
+    if (this._didCloseFired) {
       return;
+    }
     this._didCloseFired = true;
     this.didClose();
   }
 
-  async doCreateNewContext(options: types.BrowserContextOptions): Promise<BrowserContext> {
+  async doCreateNewContext(_options: types.BrowserContextOptions): Promise<BrowserContext> {
     throw new Error('Not supported');
   }
 
@@ -304,37 +327,44 @@ export class WVBrowserContext extends BrowserContext {
     throw new Error('Not supported');
   }
 
-  // The Page cookie commands only see cookies for the current page's domain, so
-  // cookie access is scoped to that page rather than the whole context.
+  /**
+   * The Page cookie commands only see cookies for the current page's domain, so
+   * cookie access is scoped to that page rather than the whole context.
+   */
   private _cookiePage(): WVPage | undefined {
     const page = this.pages()[0];
-    return page ? page.delegate as WVPage : undefined;
+    return page ? (page.delegate as WVPage) : undefined;
   }
 
   async doGetCookies(urls: string[]): Promise<channels.NetworkCookie[]> {
     const page = this._cookiePage();
-    if (!page)
+    if (!page) {
       return [];
+    }
     const cookies = await page.getCookies();
-    return network.filterCookies(cookies.map(c => {
-      const copy: channels.NetworkCookie = {
-        name: c.name,
-        value: c.value,
-        domain: c.domain,
-        path: c.path,
-        expires: c.session ? -1 : c.expires / 1000,
-        httpOnly: c.httpOnly,
-        secure: c.secure,
-        sameSite: c.sameSite,
-      };
-      return copy;
-    }), urls);
+    return network.filterCookies(
+      cookies.map(c => {
+        const copy: channels.NetworkCookie = {
+          name: c.name,
+          value: c.value,
+          domain: c.domain,
+          path: c.path,
+          expires: c.session ? -1 : c.expires / 1000,
+          httpOnly: c.httpOnly,
+          secure: c.secure,
+          sameSite: c.sameSite,
+        };
+        return copy;
+      }),
+      urls
+    );
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]) {
     const page = this._cookiePage();
-    if (!page)
+    if (!page) {
       throw new Error('Cannot set cookies without an open page');
+    }
     const protocolCookies = network.rewriteCookies(cookies).map(c => {
       const session = c.expires === undefined || c.expires === -1;
       const cookie: Protocol.Page.Cookie = {
@@ -355,16 +385,19 @@ export class WVBrowserContext extends BrowserContext {
 
   async doClearCookies() {
     const page = this._cookiePage();
-    if (!page)
+    if (!page) {
       return;
+    }
     const cookies = await page.getCookies();
-    await page.deleteCookies(cookies.map(c => ({
-      cookieName: c.name,
-      url: `${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path}`,
-    })));
+    await page.deleteCookies(
+      cookies.map(c => ({
+        cookieName: c.name,
+        url: `${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path}`,
+      }))
+    );
   }
 
-  async doGrantPermissions(origin: string, permissions: string[]) {
+  async doGrantPermissions(_origin: string, _permissions: string[]) {
     throw new Error('Method not implemented.');
   }
 
@@ -372,46 +405,62 @@ export class WVBrowserContext extends BrowserContext {
     throw new Error('Method not implemented.');
   }
 
-  async setGeolocation(geolocation?: types.Geolocation): Promise<void> {
+  async setGeolocation(_geolocation?: types.Geolocation): Promise<void> {
     throw new Error('Method not implemented.');
   }
 
   async doUpdateExtraHTTPHeaders(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WVPage).updateExtraHTTPHeaders();
+    }
   }
 
   async setUserAgent(userAgent: string | undefined): Promise<void> {
     this._options.userAgent = userAgent;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WVPage).updateUserAgent();
+    }
   }
 
-  async doAddInitScript(initScript: InitScript) {
-    for (const page of this.pages())
+  async doAddInitScript(_initScript: InitScript) {
+    for (const page of this.pages()) {
       await (page.delegate as WVPage)._updateBootstrapScript();
+    }
   }
 
-  async doRemoveInitScripts(initScripts: InitScript[]) {
-    for (const page of this.pages())
+  async doRemoveInitScripts(_initScripts: InitScript[]) {
+    for (const page of this.pages()) {
       await (page.delegate as WVPage)._updateBootstrapScript();
+    }
   }
 
   async doUpdateRequestInterception(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WVPage).updateRequestInterception();
+    }
   }
 
   override async doExposePlaywrightBinding() {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as WVPage).exposePlaywrightBinding();
+    }
   }
 
   override async doUpdateDefaultViewport() {}
   override async doUpdateDefaultEmulatedMedia() {}
-  override async clearCache(): Promise<void> { throw new Error('Method not implemented.'); }
-  override async doClose(reason: string | undefined): Promise<void | 'close-browser'> { throw new Error('Method not implemented.'); }
-  override async cancelDownload(uuid: string) { throw new Error('Method not implemented.'); }
-  protected override async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> { throw new Error('Method not implemented.'); }
-  protected override async doUpdateOffline(): Promise<void> { throw new Error('Method not implemented.'); }
+  override async clearCache(): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  override async doClose(_reason: string | undefined): Promise<void | 'close-browser'> {
+    throw new Error('Method not implemented.');
+  }
+  override async cancelDownload(_uuid: string) {
+    throw new Error('Method not implemented.');
+  }
+  protected override async doSetHTTPCredentials(_httpCredentials?: HttpCredentials[]): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  protected override async doUpdateOffline(): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
 }

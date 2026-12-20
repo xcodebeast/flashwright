@@ -135,7 +135,10 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
     return await this._elementChannel.tap({ ...options }, this._frame._timeout(options));
   }
 
-  async selectOption(values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null, options: SelectOptionOptions = {}): Promise<string[]> {
+  async selectOption(
+    values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null,
+    options: SelectOptionOptions = {}
+  ): Promise<string[]> {
     const result = await this._elementChannel.selectOption({ ...convertSelectOptionValues(values), ...options }, this._frame._timeout(options));
     return result.values;
   }
@@ -148,10 +151,14 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
     await this._elementChannel.selectText({ ...options }, this._frame._timeout(options));
   }
 
-  async setInputFiles(files: string | FilePayload | string[] | FilePayload[], options: channels.ElementHandleSetInputFilesOptions & TimeoutOptions = {}) {
+  async setInputFiles(
+    files: string | FilePayload | string[] | FilePayload[],
+    options: channels.ElementHandleSetInputFilesOptions & TimeoutOptions = {}
+  ) {
     const frame = await this.ownerFrame();
-    if (!frame)
+    if (!frame) {
       throw new Error('Cannot set input files to detached element');
+    }
     const converted = await convertInputFiles(files, frame.page().context());
     await this._elementChannel.setInputFiles({ ...converted, ...options }, this._frame._timeout(options));
   }
@@ -177,10 +184,11 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
   }
 
   async setChecked(checked: boolean, options?: channels.ElementHandleCheckOptions) {
-    if (checked)
+    if (checked) {
       await this.check(options);
-    else
+    } else {
       await this.uncheck(options);
+    }
   }
 
   async boundingBox(): Promise<Rect | null> {
@@ -188,11 +196,14 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
     return value === undefined ? null : value;
   }
 
-  async screenshot(options: Omit<channels.ElementHandleScreenshotOptions, 'mask'> & TimeoutOptions & { path?: string, mask?: api.Locator[] } = {}): Promise<Buffer> {
+  async screenshot(
+    options: Omit<channels.ElementHandleScreenshotOptions, 'mask'> & TimeoutOptions & { path?: string; mask?: api.Locator[] } = {}
+  ): Promise<Buffer> {
     const mask = options.mask as Locator[] | undefined;
     const copy: channels.ElementHandleScreenshotParams = { ...options, mask: undefined };
-    if (!copy.type)
+    if (!copy.type) {
       copy.type = determineScreenshotType(options);
+    }
     if (mask) {
       copy.mask = mask.map(locator => ({
         frame: locator._frame._channel,
@@ -208,7 +219,9 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
   }
 
   async $(selector: string): Promise<ElementHandle<SVGElement | HTMLElement> | null> {
-    return ElementHandle.fromNullable((await this._elementChannel.querySelector({ selector }, kNoTimeout)).element) as ElementHandle<SVGElement | HTMLElement> | null;
+    return ElementHandle.fromNullable((await this._elementChannel.querySelector({ selector }, kNoTimeout)).element) as ElementHandle<
+      SVGElement | HTMLElement
+    > | null;
   }
 
   async $$(selector: string): Promise<ElementHandle<SVGElement | HTMLElement>[]> {
@@ -217,12 +230,18 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
   }
 
   async $eval<R, Arg>(selector: string, pageFunction: structs.PageFunctionOn<Element, Arg, R>, arg?: Arg): Promise<R> {
-    const result = await this._elementChannel.evalOnSelector({ selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._elementChannel.evalOnSelector(
+      { selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
   async $$eval<R, Arg>(selector: string, pageFunction: structs.PageFunctionOn<Element[], Arg, R>, arg?: Arg): Promise<R> {
-    const result = await this._elementChannel.evalOnSelectorAll({ selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._elementChannel.evalOnSelectorAll(
+      { selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
@@ -230,31 +249,51 @@ export class ElementHandle<T extends Node = Node> extends JSHandle<T> implements
     return await this._elementChannel.waitForElementState({ state, ...options }, this._frame._timeout(options));
   }
 
-  waitForSelector(selector: string, options: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }): Promise<ElementHandle<SVGElement | HTMLElement>>;
-  waitForSelector(selector: string, options?: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions): Promise<ElementHandle<SVGElement | HTMLElement> | null>;
-  async waitForSelector(selector: string, options: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions = {}): Promise<ElementHandle<SVGElement | HTMLElement> | null> {
+  waitForSelector(
+    selector: string,
+    options: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }
+  ): Promise<ElementHandle<SVGElement | HTMLElement>>;
+  waitForSelector(
+    selector: string,
+    options?: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions
+  ): Promise<ElementHandle<SVGElement | HTMLElement> | null>;
+  async waitForSelector(
+    selector: string,
+    options: channels.ElementHandleWaitForSelectorOptions & TimeoutOptions = {}
+  ): Promise<ElementHandle<SVGElement | HTMLElement> | null> {
     const result = await this._elementChannel.waitForSelector({ selector, ...options }, this._frame._timeout(options));
     return ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
   }
 }
 
-export function convertSelectOptionValues(values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null): { elements?: channels.ElementHandleChannel[], options?: SelectOption[] } {
-  if (values === null)
+export function convertSelectOptionValues(
+  values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null
+): { elements?: channels.ElementHandleChannel[]; options?: SelectOption[] } {
+  if (values === null) {
     return {};
-  if (!Array.isArray(values))
+  }
+  if (!Array.isArray(values)) {
     values = [values as any];
-  if (!values.length)
+  }
+  if (!values.length) {
     return {};
-  for (let i = 0; i < values.length; i++)
+  }
+  for (let i = 0; i < values.length; i++) {
     assert(values[i] !== null, `options[${i}]: expected object, got null`);
-  if (values[0] instanceof ElementHandle)
+  }
+  if (values[0] instanceof ElementHandle) {
     return { elements: (values as ElementHandle[]).map((v: ElementHandle) => v._elementChannel) };
-  if (isString(values[0]))
+  }
+  if (isString(values[0])) {
     return { options: (values as string[]).map(valueOrLabel => ({ valueOrLabel })) };
+  }
   return { options: values as SelectOption[] };
 }
 
-type SetInputFilesFiles = Pick<channels.ElementHandleSetInputFilesParams, 'payloads' | 'localPaths' | 'localDirectory' | 'streams' | 'directoryStream'>;
+type SetInputFilesFiles = Pick<
+  channels.ElementHandleSetInputFilesParams,
+  'payloads' | 'localPaths' | 'localDirectory' | 'streams' | 'directoryStream'
+>;
 
 function filePayloadExceedsSizeLimit(payloads: FilePayload[]) {
   return payloads.reduce((size, item) => size + (item.buffer ? item.buffer.byteLength : 0), 0) >= fileUploadSizeLimit;
@@ -266,40 +305,59 @@ async function resolvePathsAndDirectoryForInputFiles(items: string[]): Promise<[
   for (const item of items) {
     const stat = await fs.promises.stat(item as string);
     if (stat.isDirectory()) {
-      if (localDirectory)
+      if (localDirectory) {
         throw new Error('Multiple directories are not supported');
+      }
       localDirectory = path.resolve(item as string);
     } else {
       localPaths ??= [];
       localPaths.push(path.resolve(item as string));
     }
   }
-  if (localPaths?.length && localDirectory)
+  if (localPaths?.length && localDirectory) {
     throw new Error('File paths must be all files or a single directory');
+  }
   return [localPaths, localDirectory];
 }
 
-export async function convertInputFiles(files: string | FilePayload | string[] | FilePayload[], context: BrowserContext): Promise<SetInputFilesFiles> {
+export async function convertInputFiles(
+  files: string | FilePayload | string[] | FilePayload[],
+  context: BrowserContext
+): Promise<SetInputFilesFiles> {
   const items: (string | FilePayload)[] = Array.isArray(files) ? files.slice() : [files];
 
   if (items.some(item => typeof item === 'string')) {
-    if (!items.every(item => typeof item === 'string'))
+    if (!items.every(item => typeof item === 'string')) {
       throw new Error('File paths cannot be mixed with buffers');
+    }
 
     const [localPaths, localDirectory] = await resolvePathsAndDirectoryForInputFiles(items);
 
     if (context._connection.isRemote()) {
-      const files = localDirectory ? (await fs.promises.readdir(localDirectory, { withFileTypes: true, recursive: true })).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name)) : localPaths!;
-      const { writableStreams, rootDir } = await context._wrapApiCall(async () => context._channel.createTempFiles({
-        rootDirName: localDirectory ? path.basename(localDirectory) : undefined,
-        items: await Promise.all(files.map(async file => {
-          const lastModifiedMs = (await fs.promises.stat(file)).mtimeMs;
-          return {
-            name: localDirectory ? path.relative(localDirectory, file) : path.basename(file),
-            lastModifiedMs
-          };
-        })),
-      }, kNoTimeout), { internal: true });
+      const files = localDirectory
+        ? (await fs.promises.readdir(localDirectory, { withFileTypes: true, recursive: true }))
+            .filter(f => f.isFile())
+            .map(f => path.join(f.parentPath, f.name))
+        : localPaths!;
+      const { writableStreams, rootDir } = await context._wrapApiCall(
+        async () =>
+          context._channel.createTempFiles(
+            {
+              rootDirName: localDirectory ? path.basename(localDirectory) : undefined,
+              items: await Promise.all(
+                files.map(async file => {
+                  const lastModifiedMs = (await fs.promises.stat(file)).mtimeMs;
+                  return {
+                    name: localDirectory ? path.relative(localDirectory, file) : path.basename(file),
+                    lastModifiedMs,
+                  };
+                })
+              ),
+            },
+            kNoTimeout
+          ),
+        { internal: true }
+      );
       for (let i = 0; i < files.length; i++) {
         const writable = WritableStream.from(writableStreams[i]);
         await stream.promises.pipeline(fs.createReadStream(files[i]), writable.stream());
@@ -316,20 +374,22 @@ export async function convertInputFiles(files: string | FilePayload | string[] |
   }
 
   const payloads = items as FilePayload[];
-  if (filePayloadExceedsSizeLimit(payloads))
+  if (filePayloadExceedsSizeLimit(payloads)) {
     throw new Error('Cannot set buffer larger than 50Mb, please write it to a file and pass its path instead.');
+  }
   return { payloads };
 }
 
-export function determineScreenshotType(options: { path?: string, type?: 'png' | 'jpeg' | 'webp' }): 'png' | 'jpeg' | 'webp' | undefined {
+export function determineScreenshotType(options: { path?: string; type?: 'png' | 'jpeg' | 'webp' }): 'png' | 'jpeg' | 'webp' | undefined {
   if (options.path) {
     const mimeType = getMimeTypeForPath(options.path);
-    if (mimeType === 'image/png')
+    if (mimeType === 'image/png') {
       return 'png';
-    else if (mimeType === 'image/jpeg')
+    } else if (mimeType === 'image/jpeg') {
       return 'jpeg';
-    else if (mimeType === 'image/webp')
+    } else if (mimeType === 'image/webp') {
       return 'webp';
+    }
     throw new Error(`path: unsupported mime type "${mimeType}"`);
   }
   return options.type;

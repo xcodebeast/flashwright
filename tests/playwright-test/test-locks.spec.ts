@@ -16,8 +16,10 @@
 
 import { test, expect } from './playwright-test-fixtures';
 
-// Given '%%begin:<name>' and '%%end:<name>' lines, returns pairs from the
-// `conflicts` list that were running at the same time.
+/**
+ * Given '%%begin:<name>' and '%%end:<name>' lines, returns pairs from the
+ * `conflicts` list that were running at the same time.
+ */
 function conflictingOverlaps(lines: string[], conflicts: [string, string][]): [string, string][] {
   const running = new Set<string>();
   const overlaps: [string, string][] = [];
@@ -25,8 +27,9 @@ function conflictingOverlaps(lines: string[], conflicts: [string, string][]): [s
     const [kind, name] = line.split(':');
     if (kind === 'begin') {
       for (const [x, y] of conflicts) {
-        if ((name === x && running.has(y)) || (name === y && running.has(x)))
+        if ((name === x && running.has(y)) || (name === y && running.has(x))) {
           overlaps.push([x, y]);
+        }
       }
       running.add(name);
     } else if (kind === 'end') {
@@ -45,30 +48,34 @@ const lockedTest = (name: string, delay: number, lock?: string | string[]) => `
 `;
 
 test('should not run tests with the same lock at the same time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test1', 1000, 'shared')}
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test2', 1000, 'shared')}
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(conflictingOverlaps(result.outputLines, [['test1', 'test2']])).toEqual([]);
 });
 
 test('should run tests with different locks at the same time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'helper.ts': `
+      'helper.ts': `
       import fs from 'fs';
       import path from 'path';
       export async function signalAndWait(signal: string, waitFor: string) {
@@ -78,7 +85,7 @@ test('should run tests with different locks at the same time', async ({ runInlin
           await new Promise(f => setTimeout(f, 100));
       }
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       import { signalAndWait } from './helper';
       test('test1', { lock: 'lock-a' }, async () => {
@@ -86,21 +93,25 @@ test('should run tests with different locks at the same time', async ({ runInlin
         await signalAndWait('a.txt', 'b.txt');
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       import { signalAndWait } from './helper';
       test('test2', { lock: 'lock-b' }, async () => {
         await signalAndWait('b.txt', 'a.txt');
       });
     `,
-  }, { workers: 2 }, { SIGNAL_DIR: test.info().outputDir });
+    },
+    { workers: 2 },
+    { SIGNAL_DIR: test.info().outputDir }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should not run tests with the same lock from different projects at the same time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'project1' },
@@ -108,7 +119,7 @@ test('should not run tests with the same lock from different projects at the sam
         ],
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('test1', { lock: 'shared' }, async ({}, testInfo) => {
         console.log('\\n%%begin:' + testInfo.project.name);
@@ -116,18 +127,21 @@ test('should not run tests with the same lock from different projects at the sam
         console.log('\\n%%end:' + testInfo.project.name);
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(conflictingOverlaps(result.outputLines, [['project1', 'project2']])).toEqual([]);
 });
 
 test('should support locks declared and configured on describe groups', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test.describe('locked suite', { lock: 'shared' }, () => {
         ${lockedTest('test1', 1000)}
@@ -138,59 +152,78 @@ test('should support locks declared and configured on describe groups', async ({
         ${lockedTest('test2', 1000)}
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(conflictingOverlaps(result.outputLines, [['test1', 'test2']])).toEqual([]);
 });
 
 test('should support multiple locks on a single test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test1', 1000, ['lock-a', 'lock-b'])}
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test2', 1000, 'lock-a')}
     `,
-    'c.test.ts': `
+      'c.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test3', 1000, 'lock-b')}
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
-  expect(conflictingOverlaps(result.outputLines, [['test1', 'test2'], ['test1', 'test3']])).toEqual([]);
+  expect(
+    conflictingOverlaps(result.outputLines, [
+      ['test1', 'test2'],
+      ['test1', 'test3'],
+    ])
+  ).toEqual([]);
 });
 
 test('should hold the lock for the whole file group in default mode', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('a1', 500, 'shared')}
       ${lockedTest('a2', 500)}
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('b1', 1000, 'shared')}
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
-  // The lock declared on a1 covers the whole file, including a2.
-  expect(conflictingOverlaps(result.outputLines, [['a1', 'b1'], ['a2', 'b1']])).toEqual([]);
+  /** The lock declared on a1 covers the whole file, including a2. */
+  expect(
+    conflictingOverlaps(result.outputLines, [
+      ['a1', 'b1'],
+      ['a2', 'b1'],
+    ])
+  ).toEqual([]);
 });
 
 test('should respect locks on tests from a parallel suite with beforeAll hooks', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test.beforeAll(() => {
         console.log('\\n%%beforeAll');
@@ -199,11 +232,13 @@ test('should respect locks on tests from a parallel suite with beforeAll hooks',
       test('plain2', async () => {});
       ${lockedTest('test1', 1000, 'shared')}
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test2', 1000, 'shared')}
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(result.output).toContain('%%beforeAll');
@@ -211,20 +246,23 @@ test('should respect locks on tests from a parallel suite with beforeAll hooks',
 });
 
 test('should not count waiting for a lock towards the test timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { timeout: 3000 };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test1', 2000, 'shared')}
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test } from '@playwright/test';
       ${lockedTest('test2', 2000, 'shared')}
     `,
-  }, { workers: 2 });
-  // Together the tests exceed the 3000ms timeout; waiting for the lock is not test time.
+    },
+    { workers: 2 }
+  );
+  /** Together the tests exceed the 3000ms timeout; waiting for the lock is not test time. */
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(conflictingOverlaps(result.outputLines, [['test1', 'test2']])).toEqual([]);

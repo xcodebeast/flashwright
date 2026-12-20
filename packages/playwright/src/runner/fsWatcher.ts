@@ -17,7 +17,7 @@
 import chokidar from 'chokidar';
 import type { FSWatcher as ChokidarWatcher } from 'chokidar';
 
-export type FSEvent = { event: 'add' | 'addDir' | 'change' | 'unlink' | 'unlinkDir', file: string };
+export type FSEvent = { event: 'add' | 'addDir' | 'change' | 'unlink' | 'unlinkDir'; file: string };
 
 export class FSWatcher {
   private _onChange: (events: FSEvent[]) => void;
@@ -32,11 +32,13 @@ export class FSWatcher {
   }
 
   async update(watchedPaths: string[], ignoredFolders: string[], reportPending: boolean) {
-    if (JSON.stringify([this._watchedPaths, this._ignoredFolders]) === JSON.stringify([watchedPaths, ignoredFolders]))
+    if (JSON.stringify([this._watchedPaths, this._ignoredFolders]) === JSON.stringify([watchedPaths, ignoredFolders])) {
       return;
+    }
 
-    if (reportPending)
+    if (reportPending) {
       this._reportEventsIfAny();
+    }
 
     this._watchedPaths = watchedPaths;
     this._ignoredFolders = ignoredFolders;
@@ -46,23 +48,27 @@ export class FSWatcher {
     clearTimeout(this._throttleTimer);
     this._throttleTimer = undefined;
 
-    if (!this._watchedPaths.length)
+    if (!this._watchedPaths.length) {
       return;
+    }
 
-    // Chokidar calls the matcher with paths normalized to forward slashes.
+    /** Chokidar calls the matcher with paths normalized to forward slashes. */
     const ignoredPrefixes = this._ignoredFolders.map(folder => folder.replace(/\\/g, '/') + '/');
     const ignored = (file: string) => {
-      if (file.split('/').includes('node_modules'))
+      if (file.split('/').includes('node_modules')) {
         return true;
+      }
       return ignoredPrefixes.some(prefix => (file + '/').startsWith(prefix));
     };
     this._fsWatcher = chokidar.watch(watchedPaths, { ignoreInitial: true, ignored }).on('all', async (event, file) => {
-      if (event !== 'add' && event !== 'addDir' && event !== 'change' && event !== 'unlink' && event !== 'unlinkDir')
+      if (event !== 'add' && event !== 'addDir' && event !== 'change' && event !== 'unlink' && event !== 'unlinkDir') {
         return;
-      if (this._throttleTimer)
+      }
+      if (this._throttleTimer) {
         clearTimeout(this._throttleTimer);
+      }
       this._collector.push({ event, file });
-      // Flashwright: 100 ms still gathers an editor's save, which writes within milliseconds.
+      /** Flashwright: 100 ms still gathers an editor's save, which writes within milliseconds. */
       this._throttleTimer = setTimeout(() => this._reportEventsIfAny(), 100);
     });
 
@@ -74,8 +80,9 @@ export class FSWatcher {
   }
 
   private _reportEventsIfAny() {
-    if (this._collector.length)
+    if (this._collector.length) {
       this._onChange(this._collector.slice());
+    }
     this._collector.length = 0;
   }
 }

@@ -126,9 +126,10 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     test.use({ useIntermediateMergeReport });
 
     test('should work with custom reporter', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: [
               [ './reporter.ts', { onBegin: 'begin-data', onEnd: 'end-data' } ]
@@ -139,14 +140,16 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             ],
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('not run', async ({}) => {
           });
           test.only('is run', async ({}) => {
           });
-        `
-      }, { reporter: '', workers: 1 });
+        `,
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toBe(`
@@ -165,19 +168,22 @@ onExit
     });
 
     test('should work without a file extension', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('pass', async ({}) => {
           });
-        `
-      }, { reporter: '', workers: 1 });
+        `,
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toBe(`
@@ -191,25 +197,28 @@ onExit
 
     test('should report onEnd after global teardown', async ({ runInlineTest }) => {
       test.skip(useIntermediateMergeReport);
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'globalSetup.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'globalSetup.ts': `
           module.exports = () => {
             return () => console.log('\\n%%global teardown');
           };
         `,
-        'playwright.config.ts': `
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
             globalSetup: './globalSetup',
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('pass', async ({}) => {
           });
-        `
-      }, { reporter: '', workers: 1 });
+        `,
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toBe(`
@@ -224,19 +233,22 @@ onExit
     });
 
     test('should load reporter from node_modules', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'node_modules/my-reporter/index.js': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'node_modules/my-reporter/index.js': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: 'my-reporter',
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('pass', async ({}) => {
           });
-        `
-      }, { reporter: '', workers: 1 });
+        `,
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toBe(`
@@ -249,8 +261,9 @@ onExit
     });
 
     test('should not have internal error when steps are finished after timeout', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+      const result = await runInlineTest(
+        {
+          'a.test.ts': `
           import { test as base, expect } from '@playwright/test';
           const test = base.extend({
             page: async ({ page }, use) => {
@@ -263,8 +276,10 @@ onExit
             // Timeout in the test.
             await page.click('foo');
           });
-        `
-      }, { workers: 1, timeout: 1000, reporter: 'dot', retries: 1 });
+        `,
+        },
+        { workers: 1, timeout: 1000, reporter: 'dot', retries: 1 }
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -272,18 +287,21 @@ onExit
     });
 
     test('should report forbid-only error to reporter', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test.only('pass', () => {});
-        `
-      }, { 'reporter': '', 'forbid-only': true });
+        `,
+        },
+        { 'reporter': '', 'forbid-only': true }
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.output).toBe(`
@@ -295,14 +313,17 @@ onExit
     });
 
     test('should report no-tests error to reporter', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
-        `
-      }, { 'reporter': '' });
+        `,
+        },
+        { reporter: '' }
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.output).toBe(`
@@ -314,17 +335,20 @@ onExit
     });
 
     test('should report require error to reporter', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
         `,
-        'a.spec.js': `
+          'a.spec.js': `
           throw new Error('Oh my!');
         `,
-      }, { 'reporter': '' });
+        },
+        { reporter: '' }
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.output).toBe(`
@@ -337,24 +361,27 @@ onExit
     });
 
     test('should report global setup error to reporter', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
             globalSetup: './globalSetup',
           };
         `,
-        'globalSetup.ts': `
+          'globalSetup.ts': `
           module.exports = () => {
             throw new Error('Oh my!');
           };
         `,
-        'a.spec.js': `
+          'a.spec.js': `
           const { test, expect } = require('@playwright/test');
           test('test', () => {});
         `,
-      }, { 'reporter': '' });
+        },
+        { reporter: '' }
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.output).toBe(`
@@ -366,8 +393,9 @@ onExit
     });
 
     test('should report correct tests/suites when using grep', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.js': `
+      const result = await runInlineTest(
+        {
+          'a.spec.js': `
           import { test, expect } from '@playwright/test';
 
           test.describe('@foo', () => {
@@ -383,7 +411,9 @@ onExit
             console.log('%%test3');
           });
         `,
-      }, { 'grep': '@foo' });
+        },
+        { grep: '@foo' }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toContain('%%test1');
@@ -397,8 +427,9 @@ onExit
 
     test('should use sourceMap-based file suite names', async ({ runInlineTest }) => {
       test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/11028' });
-      const result = await runInlineTest({
-        'reporter.js': `
+      const result = await runInlineTest(
+        {
+          'reporter.js': `
           class Reporter {
             onBegin(config, suite) {
               console.log(suite.suites[0].suites[0].location.file);
@@ -406,13 +437,12 @@ onExit
           }
           module.exports = Reporter;
         `,
-        'playwright.config.ts': `
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
         `,
-        'a.spec.js':
-`var __create = Object.create;
+          'a.spec.js': `var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -434,40 +464,46 @@ var import_test = __toModule(require("@playwright/test"));
 (0, import_test.test)("pass", async () => {
 });
 //# sourceMappingURL=data:application/json;base64,ewogICJ2ZXJzaW9uIjogMywKICAic291cmNlcyI6IFsiLi4vc3JjL2Euc3BlYy50cyJdLAogICJzb3VyY2VzQ29udGVudCI6IFsiaW1wb3J0IHsgdGVzdCB9IGZyb20gXCJAcGxheXdyaWdodC90ZXN0XCI7XG5cbnRlc3QoJ3Bhc3MnLCBhc3luYyAoKSA9PiB7fSk7Il0sCiAgIm1hcHBpbmdzIjogIjs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBQUEsa0JBQXFCO0FBRXJCLHNCQUFLLFFBQVEsWUFBWTtBQUFBOyIsCiAgIm5hbWVzIjogW10KfQo=`,
-      }, { 'reporter': '' });
+        },
+        { reporter: '' }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.output).toContain('a.spec.ts');
     });
 
     test('parallelIndex is presented in onTestEnd', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': `
         class Reporter {
           onTestEnd(test, result) {
             console.log('parallelIndex: ' + result.parallelIndex)
           }
         }
         module.exports = Reporter;`,
-        'playwright.config.ts': `
+          'playwright.config.ts': `
           module.exports = {
             reporter: './reporter',
           };
         `,
-        'a.spec.js': `
+          'a.spec.js': `
           const { test, expect } = require('@playwright/test');
           test('test', () => {});
         `,
-      }, { 'reporter': '', 'workers': 1 });
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.output).toContain('parallelIndex: 0');
     });
 
     test('test and step error should have code snippet', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printSteps: true, printErrorSnippet: true }]] };`,
-        'a.spec.js': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printSteps: true, printErrorSnippet: true }]] };`,
+          'a.spec.js': `
           const { test, expect } = require('@playwright/test');
           test('test', async () => {
             await test.step('step', async () => {
@@ -475,7 +511,9 @@ var import_test = __toModule(require("@playwright/test"));
             });
           });
         `,
-      }, { 'reporter': '', 'workers': 1 });
+        },
+        { reporter: '', workers: 1 }
+      );
       expect(result.output).toBe(`
 onBegin: 1 tests total
 onTestBegin:  > a.spec.js > test; retry #0
@@ -521,14 +559,17 @@ onExit
     });
 
     test('onError should have code snippet', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': smallReporterJS,
-        'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printSteps: true, printErrorSnippet: true }]] };`,
-        'a.spec.js': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': smallReporterJS,
+          'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printSteps: true, printErrorSnippet: true }]] };`,
+          'a.spec.js': `
           const { test, expect } = require('@playwright/test');
           throw new Error('test');
         `,
-      }, { 'reporter': '', 'workers': 1 });
+        },
+        { reporter: '', workers: 1 }
+      );
 
       expect(result.output).toBe(`
 onBegin: 0 tests total
@@ -549,8 +590,9 @@ onExit
     });
 
     test('onError receives workerInfo for fixture teardown errors (#39063)', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'reporter.ts': `
+      const result = await runInlineTest(
+        {
+          'reporter.ts': `
           class Reporter {
             printsToStdio() { return true; }
             onError(error, workerInfo) {
@@ -561,8 +603,8 @@ onExit
           }
           module.exports = Reporter;
         `,
-        'playwright.config.ts': `module.exports = { projects: [{ name: 'foo' }], reporter: './reporter.ts' };`,
-        'a.spec.ts': `
+          'playwright.config.ts': `module.exports = { projects: [{ name: 'foo' }], reporter: './reporter.ts' };`,
+          'a.spec.ts': `
           import { test as base } from '@playwright/test';
           const test = base.extend<{}, { brokenWorker: void }>({
             brokenWorker: [async ({}, use) => {
@@ -572,7 +614,9 @@ onExit
           });
           test('uses worker fixture', async ({ brokenWorker }) => {});
         `,
-      }, { reporter: '', workers: 1 });
+        },
+        { reporter: '', workers: 1 }
+      );
       expect(result.exitCode).toBe(1);
       expect(result.output).toContain('teardownError: message=Error: teardown failed workerInfo=number/number/foo');
     });
@@ -580,8 +624,9 @@ onExit
 }
 
 test('should report a stable test.id', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         onTestBegin(test) {
           console.log('\\n%%testbegin-' + test.id);
@@ -589,20 +634,20 @@ test('should report a stable test.id', async ({ runInlineTest }) => {
       }
       export default Reporter;
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: [[ './reporter.ts' ]] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('example test', async ({}) => {
       });
-    `
-  }, { reporter: '', workers: 1 });
+    `,
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'testbegin-20289bcdad95a5e18c38-8b63c3695b9c8bd62d98',
-  ]);
+  expect(result.outputLines).toEqual(['testbegin-20289bcdad95a5e18c38-8b63c3695b9c8bd62d98']);
 });
 
 test('should report annotations from test declaration', async ({ runInlineTest }) => {
@@ -686,7 +731,7 @@ test('should report annotations from test declaration', async ({ runInlineTest }
         test('fixme-bar-suite', () => {
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -732,10 +777,11 @@ test('attachments.push should not be enumerable to allow toEqual comparisons', a
 test('tests skipped in serial mode receive onTestBegin/onTestEnd', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28321' });
 
-  const result = await runInlineTest({
-    'reporter.ts': smallReporterJS,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printTestStatus: true }]] };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': smallReporterJS,
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter', { printTestStatus: true }]] };`,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test.describe.configure({ mode: 'serial', retries: 1 });
@@ -747,7 +793,9 @@ test('tests skipped in serial mode receive onTestBegin/onTestEnd', async ({ runI
       test('test2', () => {
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.output).toBe(`
 onBegin: 2 tests total
@@ -767,17 +815,21 @@ onExit
 
 test('step attachments are referentially equal to result attachments', async ({ runInlineTest }) => {
   class TestReporter implements Reporter {
-    onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-      console.log('%%%', JSON.stringify({
-        title: step.title,
-        attachments: step.attachments.map(a => result.attachments.indexOf(a)),
-      }));
+    onStepEnd(_test: TestCase, result: TestResult, step: TestStep) {
+      console.log(
+        '%%%',
+        JSON.stringify({
+          title: step.title,
+          attachments: step.attachments.map(a => result.attachments.indexOf(a)),
+        })
+      );
     }
   }
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         await test.step('step', async () => {
@@ -785,7 +837,9 @@ test('step attachments are referentially equal to result attachments', async ({ 
         });
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   const steps = result.outputLines.map(line => JSON.parse(line));
   expect(steps).toEqual([
@@ -797,15 +851,17 @@ test('step attachments are referentially equal to result attachments', async ({ 
 
 test('step annotations are reported in onStepEnd', async ({ runInlineTest }) => {
   class TestReporter implements Reporter {
-    onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-      if (step.category === 'test.step')
+    onStepEnd(_test: TestCase, _result: TestResult, step: TestStep) {
+      if (step.category === 'test.step') {
         console.log('%%%', JSON.stringify(step.annotations));
+      }
     }
   }
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('test', async () => {
         await test.step('step', async stepInfo => {
@@ -813,26 +869,30 @@ test('step annotations are reported in onStepEnd', async ({ runInlineTest }) => 
         });
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
-  expect(result.outputLines).toEqual([
-    JSON.stringify([{ type: 'expected-result', description: 'step passes' }]),
-  ]);
+  expect(result.outputLines).toEqual([JSON.stringify([{ type: 'expected-result', description: 'step passes' }])]);
 });
 
 test('step.attach attachments are reported on right steps', async ({ runInlineTest }) => {
   class TestReporter implements Reporter {
-    onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-      console.log('%%%', JSON.stringify({
-        title: step.title,
-        attachments: step.attachments.map(a => ({ ...a, body: a.body.toString('utf8') })),
-      }));
+    onStepEnd(_test: TestCase, _result: TestResult, step: TestStep) {
+      console.log(
+        '%%%',
+        JSON.stringify({
+          title: step.title,
+          attachments: step.attachments.map(a => ({ ...a, body: a.body.toString('utf8') })),
+        })
+      );
     }
   }
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         await test.step('step in beforeAll', async (step) => {
@@ -845,7 +905,9 @@ test('step.attach attachments are reported on right steps', async ({ runInlineTe
         });
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   const steps = result.outputLines.map(line => JSON.parse(line));
   expect(steps).toEqual([
@@ -857,16 +919,20 @@ test('step.attach attachments are reported on right steps', async ({ runInlineTe
   ]);
 });
 
-test('attachments are reported in onStepEnd', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/14364' } }, async ({ runInlineTest }) => {
-  class TestReporter implements Reporter {
-    onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-      console.log(`%%[${step.category}] ${step.title}: ${result.attachments.length} attachments in result`);
+test(
+  'attachments are reported in onStepEnd',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/14364' } },
+  async ({ runInlineTest }) => {
+    class TestReporter implements Reporter {
+      onStepEnd(_test: TestCase, result: TestResult, step: TestStep) {
+        console.log(`%%[${step.category}] ${step.title}: ${result.attachments.length} attachments in result`);
+      }
     }
-  }
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+        'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+        'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         await test.step('step', async () => {
@@ -876,45 +942,49 @@ test('attachments are reported in onStepEnd', { annotation: { type: 'issue', des
         await testInfo.attach('4', {body:'444'})
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+      },
+      { reporter: '', workers: 1 }
+    );
 
-  expect(result.outputLines).toEqual([
-    '[hook] Before Hooks: 0 attachments in result',
-    '[test.step] step: 1 attachments in result',
-    '[test.attach] Attach "4": 2 attachments in result',
-    '[hook] After Hooks: 2 attachments in result',
-  ]);
-});
+    expect(result.outputLines).toEqual([
+      '[hook] Before Hooks: 0 attachments in result',
+      '[test.step] step: 1 attachments in result',
+      '[test.attach] Attach "4": 2 attachments in result',
+      '[hook] After Hooks: 2 attachments in result',
+    ]);
+  }
+);
 
 test('should have static annotations on result when all tests are skipped', async ({ runInlineTest }) => {
   class TestReporter implements Reporter {
-    onTestEnd(test: TestCase, result: TestResult): void {
-      for (const annotation of result.annotations)
+    onTestEnd(_test: TestCase, result: TestResult): void {
+      for (const annotation of result.annotations) {
         console.log(`%%annotation: ${annotation.type} ${annotation.description || ''}`);
+      }
     }
   }
 
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test.skip('test', {
         annotation: [{ type: 'foo', description: 'desc' }, { type: 'bar' }],
       }, async () => {});
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
-  expect(result.outputLines).toEqual([
-    'annotation: foo desc',
-    'annotation: bar',
-    'annotation: skip',
-  ]);
+  expect(result.outputLines).toEqual(['annotation: foo desc', 'annotation: bar', 'annotation: skip']);
 
-  const resultMany = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const resultMany = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test.skip('test', {
         annotation: [{ type: 'foo', description: 'desc' }, { type: 'bar' }],
@@ -928,7 +998,9 @@ test('should have static annotations on result when all tests are skipped', asyn
         annotation: [{ type: 'warning', description: 'one more' }],
       }, async () => {});
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(resultMany.outputLines).toEqual([
     'annotation: foo desc',
@@ -944,11 +1016,14 @@ test('should have static annotations on result when all tests are skipped', asyn
 test('AggregateError sub-errors are spread into testInfo.errors', async ({ runInlineTest }) => {
   class TestReporter implements Reporter {
     onTestEnd(test: TestCase, result: TestResult): void {
-      for (const error of result.errors)
+      for (const error of result.errors) {
         console.log(`%%${error.message ?? error.value}`);
-      // For the boxed-step case, also surface a frame from the test file so
-      // we can assert that the boxed-stack rewrite only applies to the
-      // top-level error and not to its sub-errors.
+      }
+      /**
+       * For the boxed-step case, also surface a frame from the test file so
+       * we can assert that the boxed-stack rewrite only applies to the
+       * top-level error and not to its sub-errors.
+       */
       if (test.title === 'boxed step') {
         for (const error of result.errors) {
           const frame = (error.stack ?? '').split('\n').find(l => l.includes('a.spec.ts:'));
@@ -958,10 +1033,11 @@ test('AggregateError sub-errors are spread into testInfo.errors', async ({ runIn
     }
   }
 
-  const result = await runInlineTest({
-    'reporter.ts': `module.exports = ${TestReporter.toString()}`,
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `module.exports = ${TestReporter.toString()}`,
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('basic', () => {
         throw new AggregateError([new Error('a'), new Error('b')], 'parent');
@@ -988,7 +1064,9 @@ test('AggregateError sub-errors are spread into testInfo.errors', async ({ runIn
         await helper();
       });
     `,
-  }, { 'reporter': '', 'workers': 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toEqual([
@@ -1014,19 +1092,24 @@ test('AggregateError sub-errors are spread into testInfo.errors', async ({ runIn
 });
 
 test('--add-reporter should append to configured reporters instead of replacing them', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'configured-reporter.js': `
+  const result = await runInlineTest(
+    {
+      'configured-reporter.js': `
       module.exports = class { onBegin() { console.log('FROM_CONFIGURED_REPORTER'); } };
     `,
-    'added-reporter.js': `
+      'added-reporter.js': `
       module.exports = class { onBegin() { console.log('FROM_ADDED_REPORTER'); } };
     `,
-    'playwright.config.ts': `module.exports = { reporter: [['./configured-reporter.js']] };`,
-    'a.spec.js': `
+      'playwright.config.ts': `module.exports = { reporter: [['./configured-reporter.js']] };`,
+      'a.spec.js': `
       const { test } = require('@playwright/test');
       test('test', () => {});
     `,
-  }, { 'workers': 1 }, undefined, { additionalArgs: ['--add-reporter=./added-reporter.js'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--add-reporter=./added-reporter.js'] }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('FROM_CONFIGURED_REPORTER');

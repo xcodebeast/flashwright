@@ -117,9 +117,9 @@ to remove the line and re-run. The marker also has prefix-match semantics for
 
 ```bash
 ./utils/run_webview_tests.sh           # ensures ios_webkit_debug_proxy is up on 9222
-npm run wvtest -- -g "<test title>"    # single test
-npm run wvtest -- tests/page/foo.spec.ts
-DEBUG=pw:protocol npm run wvtest -- -g "<title>" > /tmp/log 2>&1
+bun run wvtest -g "<test title>"    # single test
+bun run wvtest tests/page/foo.spec.ts
+DEBUG=pw:protocol bun run wvtest -g "<title>" > /tmp/log 2>&1
 ```
 
 The simulator needs to be booted with one Mobile Safari tab. The script's only

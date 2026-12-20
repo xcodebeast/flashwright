@@ -25,7 +25,7 @@ const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 test.skip(!hasFfmpeg, 'needs ffmpeg');
 test.slow();
 
-// A voice that writes down what it says and answers with a second of silence.
+/** A voice that writes down what it says and answers with a second of silence. */
 const voiceConfig = (extra = '') => `
   const fs = require('fs');
   const path = require('path');
@@ -43,7 +43,9 @@ const voiceConfig = (extra = '') => `
 `;
 
 function probe(file: string) {
-  const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_chapters', '-show_format', '-of', 'json', file], { encoding: 'utf8' }));
+  const info = JSON.parse(
+    execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_chapters', '-show_format', '-of', 'json', file], { encoding: 'utf8' })
+  );
   return {
     codecs: info.streams.map((s: any) => s.codec_name).filter((c: string) => c !== 'bin_data'),
     size: `${info.streams[0].width}x${info.streams[0].height}`,
@@ -53,18 +55,40 @@ function probe(file: string) {
 }
 
 function colorAt(file: string, seconds: number) {
-  const pixel = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(seconds), '-i', file, '-frames:v', '1', '-vf', 'crop=2:2:960:400', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  const pixel = execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-ss',
+    String(seconds),
+    '-i',
+    file,
+    '-frames:v',
+    '1',
+    '-vf',
+    'crop=2:2:960:400',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-',
+  ]);
   const [r, g, b] = pixel;
   return r > g + 60 && r > b + 60 ? 'red' : g > r + 60 && g > b + 60 ? 'green' : b > r + 60 && b > g + 60 ? 'blue' : `other(${r},${g},${b})`;
 }
 
 function cues(vtt: string) {
-  return fs.readFileSync(vtt, 'utf8').split('\n\n').slice(1).map(block => {
-    const [times, ...text] = block.trim().split('\n');
-    const seconds = (time: string) => time.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0);
-    const [start, end] = times.split(' --> ').map(seconds);
-    return { start, end, text: text.join(' ') };
-  }).filter(cue => cue.text);
+  return fs
+    .readFileSync(vtt, 'utf8')
+    .split('\n\n')
+    .slice(1)
+    .map(block => {
+      const [times, ...text] = block.trim().split('\n');
+      const seconds = (time: string) => time.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0);
+      const [start, end] = times.split(' --> ').map(seconds);
+      return { start, end, text: text.join(' ') };
+    })
+    .filter(cue => cue.text);
 }
 
 const passing = (title: string) => `
@@ -76,9 +100,10 @@ const passing = (title: string) => `
 `;
 
 test('--video makes one video of the tests in their order, and a clip of each', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       ${passing('first')}
       ${passing('second')}
@@ -89,7 +114,9 @@ test('--video makes one video of the tests in their order, and a clip of each', 
       });
       test('no page', async () => {});
     `,
-  }, { 'video': true, 'workers': 2, 'fully-parallel': true });
+    },
+    { 'video': true, 'workers': 2, 'fully-parallel': true }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(3);
   expect(result.failed).toBe(1);
@@ -100,23 +127,25 @@ test('--video makes one video of the tests in their order, and a clip of each', 
   expect(info.codecs).toEqual(['h264', 'aac', 'mov_text']);
   expect(info.size).toBe('1920x1080');
   expect(info.chapters).toEqual(['first', 'second', 'third fails']);
-  for (const clip of ['a-first', 'a-second', 'a-third-fails'])
+  for (const clip of ['a-first', 'a-second', 'a-third-fails']) {
     expect(probe(test.info().outputPath('test-results', clip, 'video.mp4')).codecs).toEqual(['h264', 'aac', 'mov_text']);
+  }
   expect(cues(video.replace('.mp4', '.vtt')).map(cue => cue.text)).toEqual(['This is first.', 'This is second.', 'This one fails.']);
 
   const spoken = fs.readFileSync(test.info().outputPath('spoken.txt'), 'utf8');
   expect(spoken).toContain('This is first.');
   expect(spoken).toContain('The test failed.');
   expect(spoken).toContain('2 tests passed, 1 failed.');
-  // What the video was made from is gone.
+  /** What the video was made from is gone. */
   expect(fs.existsSync(test.info().outputPath('test-results', '.video-recordings'))).toBe(false);
   expect(fs.existsSync(test.info().outputPath('test-results', '.video-work'))).toBe(false);
 });
 
 test('the video shows the state each sentence talks about', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('colors', async ({ page, narrate }) => {
         await page.setContent(\`
@@ -132,7 +161,9 @@ test('the video shows the state each sentence talks about', async ({ runInlineTe
         await narrate('Now it is blue.');
       });
     `,
-  }, { video: true });
+    },
+    { video: true }
+  );
   expect(result.exitCode).toBe(0);
   const video = test.info().outputPath('test-results', 'video.mp4');
   const sentences = cues(video.replace('.mp4', '.vtt'));
@@ -142,9 +173,10 @@ test('the video shows the state each sentence talks about', async ({ runInlineTe
 });
 
 test('a sentence shows the page it is given, and the camera follows actions to other pages', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       const color = (value: string) => \`<style>html, body { height: 100%; margin: 0 }</style><body style="background: \${value}"><button>go</button></body>\`;
       test('two pages', async ({ page, context, narrate }) => {
@@ -158,7 +190,9 @@ test('a sentence shows the page it is given, and the camera follows actions to o
         await narrate('After a click on the second page.');
       });
     `,
-  }, { video: true });
+    },
+    { video: true }
+  );
   expect(result.exitCode).toBe(0);
   const video = test.info().outputPath('test-results', 'video.mp4');
   const colors = cues(video.replace('.mp4', '.vtt')).map(cue => colorAt(video, (cue.start + cue.end) / 2));
@@ -166,9 +200,10 @@ test('a sentence shows the page it is given, and the camera follows actions to o
 });
 
 test('a failed assertion is recorded as failed, and soft ones too', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({ page }) => {
         await page.setContent('<div>Hello</div>');
@@ -177,7 +212,10 @@ test('a failed assertion is recorded as failed, and soft ones too', async ({ run
         await expect(page.getByText('Goodbye')).toBeVisible({ timeout: 300 });
       });
     `,
-  }, { video: true }, { FLASHWRIGHT_KEEP_VIDEO_WORK: '1' });
+    },
+    { video: true },
+    { FLASHWRIGHT_KEEP_VIDEO_WORK: '1' }
+  );
   expect(result.exitCode).toBe(1);
   const root = test.info().outputPath('test-results', '.video-recordings');
   const recording = JSON.parse(fs.readFileSync(path.join(root, fs.readdirSync(root)[0], 'recording.json'), 'utf8'));
@@ -188,14 +226,19 @@ test('a failed assertion is recorded as failed, and soft ones too', async ({ run
     [`getByText('Goodbye')`, true],
   ]);
   const { narratedVideo } = require('../../packages/playwright/lib/runner/index.js');
-  expect(narratedVideo.describeAssertion({ title: 'Expect "toBeEnabled"', subtitle: `getByRole('button', { name: 'Checkout' })`, failed: true })).toBe('Expected \u201cCheckout\u201d to be enabled');
-  expect(narratedVideo.describeAssertion({ title: 'Expect "toBeEnabled"', subtitle: `getByRole('button', { name: 'Checkout' })` })).toBe('\u201cCheckout\u201d is enabled');
+  expect(
+    narratedVideo.describeAssertion({ title: 'Expect "toBeEnabled"', subtitle: `getByRole('button', { name: 'Checkout' })`, failed: true })
+  ).toBe('Expected \u201cCheckout\u201d to be enabled');
+  expect(narratedVideo.describeAssertion({ title: 'Expect "toBeEnabled"', subtitle: `getByRole('button', { name: 'Checkout' })` })).toBe(
+    '\u201cCheckout\u201d is enabled'
+  );
 });
 
 test('closing another context does not stop the recording', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('two contexts', async ({ page, browser, narrate }) => {
         await page.setContent('<style>html, body { height: 100%; margin: 0 }</style><body style="background: rgb(220, 20, 20)"><button onclick="document.body.style.background = \\'rgb(20, 200, 20)\\'">go</button></body>');
@@ -210,7 +253,9 @@ test('closing another context does not stop the recording', async ({ runInlineTe
         await narrate('It changed after the visitor left.');
       });
     `,
-  }, { video: true });
+    },
+    { video: true }
+  );
   expect(result.exitCode).toBe(0);
   const video = test.info().outputPath('test-results', 'video.mp4');
   const colors = cues(video.replace('.mp4', '.vtt')).map(cue => colorAt(video, (cue.start + cue.end) / 2));
@@ -218,9 +263,10 @@ test('closing another context does not stop the recording', async ({ runInlineTe
 });
 
 test('--demo has no test names or results, and leaves out tests that failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       ${passing('first')}
       test('broken', async ({ page }) => {
@@ -232,7 +278,9 @@ test('--demo has no test names or results, and leaves out tests that failed', as
         await test.step('a step title', async () => {});
       });
     `,
-  }, { demo: true, workers: 1 });
+    },
+    { demo: true, workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Left out of the demo because it failed: broken');
   expect(result.output).toMatch(/Video: test-results.video\.mp4 \(\d+ s, 2 tests\)/);
@@ -240,24 +288,28 @@ test('--demo has no test names or results, and leaves out tests that failed', as
   expect(spoken).toBe('This is first.\n');
   expect(probe(test.info().outputPath('test-results', 'video.mp4')).chapters).toEqual(['a step title']);
 
-  const allFail = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const allFail = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('broken', async ({ page }) => {
         await page.setContent('<div>Hello</div>');
         expect(1).toBe(2);
       });
     `,
-  }, { demo: true });
+    },
+    { demo: true }
+  );
   expect(allFail.output).toContain('No video: every test failed.');
 });
 
 test('a test with many actions makes its video', async ({ runInlineTest }) => {
-  // Each click adds terms to the cursor's position, and ffmpeg limits how deeply an expression nests.
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  /** Each click adds terms to the cursor's position, and ffmpeg limits how deeply an expression nests. */
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('many clicks', async ({ page, narrate }) => {
         await page.setContent(\`
@@ -277,7 +329,9 @@ test('a test with many actions makes its video', async ({ runInlineTest }) => {
         await narrate('The counter shows all the clicks.');
       });
     `,
-  }, { 'demo': true, 'no-video-zoom': true });
+    },
+    { 'demo': true, 'no-video-zoom': true }
+  );
   expect(result.output).not.toContain('Could not make the video');
   expect(result.exitCode).toBe(0);
   expect(probe(test.info().outputPath('test-results', 'video.mp4')).duration).toBeGreaterThan(30);
@@ -285,18 +339,26 @@ test('a test with many actions makes its video', async ({ runInlineTest }) => {
 
 test('a video that cannot be made fails the run, and the test keeps its result', async ({ runInlineTest }) => {
   test.skip(process.platform === 'win32', 'the broken ffmpeg is a shell script');
-  // An ffmpeg that fails to encode.
+  /** An ffmpeg that fails to encode. */
   const bin = test.info().outputPath('bin');
   fs.mkdirSync(bin);
   const ffmpeg = execFileSync('sh', ['-c', 'command -v ffmpeg'], { encoding: 'utf8' }).trim();
-  fs.writeFileSync(path.join(bin, 'ffmpeg'), `#!/bin/sh\ncase " $* " in *filter_complex*) echo "the encoder broke" >&2; exit 1;; esac\nexec "${ffmpeg}" "$@"\n`, { mode: 0o755 });
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  fs.writeFileSync(
+    path.join(bin, 'ffmpeg'),
+    `#!/bin/sh\ncase " $* " in *filter_complex*) echo "the encoder broke" >&2; exit 1;; esac\nexec "${ffmpeg}" "$@"\n`,
+    { mode: 0o755 }
+  );
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       ${passing('only')}
     `,
-  }, { video: true }, { PATH: bin + path.delimiter + process.env.PATH });
+    },
+    { video: true },
+    { PATH: bin + path.delimiter + process.env.PATH }
+  );
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Could not make the video: ffmpeg failed: the encoder broke');
@@ -316,7 +378,7 @@ test('the voice, captions and camera can be turned off', async ({ runInlineTest 
   const noVoice = await runInlineTest(files, { 'video': true, 'no-video-voice': true });
   expect(noVoice.exitCode).toBe(0);
   expect(fs.existsSync(test.info().outputPath('spoken.txt'))).toBe(false);
-  // Still time to read the sentence, and silence for the audio track.
+  /** Still time to read the sentence, and silence for the audio track. */
   const sentence = cues(video.replace('.mp4', '.vtt'))[0];
   expect(sentence.end - sentence.start).toBeGreaterThan(1);
   expect(probe(video).codecs).toEqual(['h264', 'aac', 'mov_text']);
@@ -324,7 +386,7 @@ test('the voice, captions and camera can be turned off', async ({ runInlineTest 
   const noCaptions = await runInlineTest(files, { 'video': true, 'no-video-captions': true, 'no-video-zoom': true });
   expect(noCaptions.exitCode).toBe(0);
   expect(fs.readFileSync(test.info().outputPath('spoken.txt'), 'utf8')).toContain('This is only.');
-  // The subtitle track stays: players keep it off unless asked for it.
+  /** The subtitle track stays: players keep it off unless asked for it. */
   expect(probe(video).codecs).toEqual(['h264', 'aac', 'mov_text']);
 });
 
@@ -350,9 +412,10 @@ test('the config can turn it on and set its options', async ({ runInlineTest }) 
 });
 
 test('only the last attempt of a test is in the video', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('flaky', async ({ page, narrate }, testInfo) => {
         await page.setContent('<div>Hello</div>');
@@ -360,7 +423,9 @@ test('only the last attempt of a test is in the video', async ({ runInlineTest }
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { video: true, retries: 1 });
+    },
+    { video: true, retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
   expect(cues(test.info().outputPath('test-results', 'video.vtt')).map(cue => cue.text)).toEqual(['Attempt 1']);
@@ -388,16 +453,19 @@ test('narrate does nothing in other runs, and the video does not change the test
 });
 
 test('a video replaces the video option and works with a trace that has screenshots', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       const config = (() => { ${voiceConfig().replace('module.exports =', 'return')} })();
       module.exports = { ...config, use: { video: 'on', trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       ${passing('first')}
     `,
-  }, { video: true });
+    },
+    { video: true }
+  );
   expect(result.exitCode).toBe(0);
   const dir = test.info().outputPath('test-results', 'a-first');
   expect(fs.readdirSync(dir).sort()).toEqual(['trace.zip', 'video.mp4']);
@@ -406,12 +474,16 @@ test('a video replaces the video option and works with a trace that has screensh
 test('it says when ffmpeg is missing, before running the tests', async ({ runInlineTest }) => {
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-ffmpeg-'));
   fs.symlinkSync(process.execPath, path.join(emptyPath, process.platform === 'win32' ? 'node.exe' : 'node'));
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('a', async () => { console.log('the test ran'); });
     `,
-  }, { video: true }, { PATH: emptyPath });
+    },
+    { video: true },
+    { PATH: emptyPath }
+  );
   fs.rmSync(emptyPath, { recursive: true, force: true });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('--video needs ffmpeg.');
@@ -421,7 +493,9 @@ test('it says when ffmpeg is missing, before running the tests', async ({ runInl
 test('the system voice reads the narration', async ({ runInlineTest }) => {
   test.skip(process.platform !== 'linux', 'a stand-in for espeak-ng');
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-espeak-'));
-  fs.writeFileSync(path.join(bin, 'espeak-ng'), `#!/bin/sh
+  fs.writeFileSync(
+    path.join(bin, 'espeak-ng'),
+    `#!/bin/sh
 while [ $# -gt 0 ]; do
   case "$1" in
     -f) cat "$2" >> "${bin}/said.txt"; echo >> "${bin}/said.txt"; shift 2;;
@@ -430,18 +504,24 @@ while [ $# -gt 0 ]; do
   esac
 done
 ffmpeg -hide_banner -loglevel error -y -f lavfi -i anullsrc=r=22050:cl=mono -t 0.5 "$out"
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 }
+  );
   const unique = `Said by the system ${Date.now()} ${test.info().workerIndex}.`;
-  const result = await runInlineTest({
-    'playwright.config.js': `module.exports = { narratedVideo: { voice: 'system' } };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `module.exports = { narratedVideo: { voice: 'system' } };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('a', async ({ page, narrate }) => {
         await page.setContent('<div>Hello</div>');
         await narrate('${unique}');
       });
     `,
-  }, { video: true }, { PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+    },
+    { video: true },
+    { PATH: `${bin}${path.delimiter}${process.env.PATH}` }
+  );
   const said = fs.readFileSync(path.join(bin, 'said.txt'), 'utf8');
   fs.rmSync(bin, { recursive: true, force: true });
   expect(result.exitCode).toBe(0);
@@ -450,25 +530,33 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i anullsrc=r=22050:cl=mono -t 0
 });
 
 test('the voice of this system speaks', async ({ runInlineTest }) => {
-  test.skip(process.platform === 'linux' && spawnSync('espeak-ng', ['--version']).status !== 0 && spawnSync('espeak', ['--version']).status !== 0, 'no system voice here');
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  test.skip(
+    process.platform === 'linux' && spawnSync('espeak-ng', ['--version']).status !== 0 && spawnSync('espeak', ['--version']).status !== 0,
+    'no system voice here'
+  );
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       process.env.FLASHWRIGHT_VOICE_CACHE = require('path').join(__dirname, 'voice-cache');
       module.exports = { narratedVideo: { voice: 'system' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('a', async ({ page, narrate }) => {
         await page.setContent('<div>Hello</div>');
         await narrate('This sentence is read aloud by the voice of the operating system.');
       });
     `,
-  }, { video: true, reporter: 'line' });
+    },
+    { video: true, reporter: 'line' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).not.toContain('the voice failed');
   const video = test.info().outputPath('test-results', 'video.mp4');
   expect(probe(video).codecs).toEqual(['h264', 'aac', 'mov_text']);
-  const { stderr } = spawnSync('ffmpeg', ['-hide_banner', '-i', video, '-map', '0:a', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
+  const { stderr } = spawnSync('ffmpeg', ['-hide_banner', '-i', video, '-map', '0:a', '-af', 'volumedetect', '-f', 'null', '-'], {
+    encoding: 'utf8',
+  });
   const loudest = +stderr.match(/max_volume: (-?[\d.]+) dB/)![1];
   expect(loudest).toBeGreaterThan(-40);
 });
@@ -476,33 +564,44 @@ test('the voice of this system speaks', async ({ runInlineTest }) => {
 test('without a voice it says how to get one', async ({ runInlineTest }) => {
   test.skip(process.platform !== 'linux', 'macOS and Windows always have one');
   const emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'no-voice-'));
-  for (const tool of ['ffmpeg', 'ffprobe'])
+  for (const tool of ['ffmpeg', 'ffprobe']) {
     fs.symlinkSync(execFileSync('which', [tool], { encoding: 'utf8' }).trim(), path.join(emptyBin, tool));
+  }
   fs.symlinkSync(process.execPath, path.join(emptyBin, 'node'));
-  const result = await runInlineTest({
-    'playwright.config.js': `module.exports = { narratedVideo: { voice: 'system' } };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `module.exports = { narratedVideo: { voice: 'system' } };`,
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('a', async ({ page, narrate }) => {
         await page.setContent('<div>Hello</div>');
         await narrate('A sentence.');
       });
     `,
-  }, { video: true }, { PATH: emptyBin });
+    },
+    { video: true },
+    { PATH: emptyBin }
+  );
   fs.rmSync(emptyBin, { recursive: true, force: true });
   expect(result.exitCode).toBe(0);
-  expect(result.output).toContain('This system has no voice, so the video only has captions. For a free, natural voice: npx playwright install-voice');
+  expect(result.output).toContain(
+    'This system has no voice, so the video only has captions. For a free, natural voice: npx playwright install-voice'
+  );
   expect(result.output).toContain('Video: test-results');
 });
 
 test('the summary of agent mode has the video', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': voiceConfig(),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': voiceConfig(),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       ${passing('first')}
     `,
-  }, { video: true }, { FLASHWRIGHT_AGENT_MODE: '1' });
+    },
+    { video: true },
+    { FLASHWRIGHT_AGENT_MODE: '1' }
+  );
   expect(result.exitCode).toBe(0);
   const summary = JSON.parse(fs.readFileSync(test.info().outputPath('test-results', 'summary.json'), 'utf8'));
   expect(summary.video).toBe(path.join('test-results', 'video.mp4'));
@@ -510,8 +609,11 @@ test('the summary of agent mode has the video', async ({ runInlineTest }) => {
 
 test('captions say what is typed', async () => {
   const { narratedVideo } = require('../../packages/playwright/lib/runner/index.js');
-  const describe = (method: string, params: any) => narratedVideo.describeAction({ order: 0, title: '', category: 'pw:api', start: 0, method, params });
-  expect(describe('fill', { selector: 'internal:role=textbox[name="Email"i]', value: 'ann@example.com' })).toBe('Type \u201cann@example.com\u201d into \u201cEmail\u201d');
+  const describe = (method: string, params: any) =>
+    narratedVideo.describeAction({ order: 0, title: '', category: 'pw:api', start: 0, method, params });
+  expect(describe('fill', { selector: 'internal:role=textbox[name="Email"i]', value: 'ann@example.com' })).toBe(
+    'Type \u201cann@example.com\u201d into \u201cEmail\u201d'
+  );
   expect(describe('fill', { selector: 'internal:label="Password"i', value: 'hunter2' })).toBe('Type \u201chunter2\u201d into \u201cPassword\u201d');
   expect(describe('fill', { selector: 'internal:label="Email"i', value: '' })).toBe('Clear \u201cEmail\u201d');
   expect(describe('keyboardType', { text: 'hello' })).toBe('Type \u201chello\u201d');

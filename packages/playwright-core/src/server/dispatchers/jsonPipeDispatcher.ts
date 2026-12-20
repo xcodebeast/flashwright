@@ -27,11 +27,11 @@ export class JsonPipeDispatcher extends Dispatcher<SdkObject, channels.JsonPipeC
     super(scope, new SdkObject(scope._object, 'jsonPipe'), 'JsonPipe', {});
   }
 
-  async send(params: channels.JsonPipeSendParams, progress: Progress): Promise<channels.JsonPipeSendResult> {
+  async send(params: channels.JsonPipeSendParams, _progress: Progress): Promise<channels.JsonPipeSendResult> {
     this.emit('message', params.message);
   }
 
-  async close(params: channels.JsonPipeCloseParams, progress: Progress): Promise<void> {
+  async close(_params: channels.JsonPipeCloseParams, _progress: Progress): Promise<void> {
     this.emit('close');
     if (!this._disposed) {
       this._dispatchEvent('closed', {});
@@ -40,8 +40,9 @@ export class JsonPipeDispatcher extends Dispatcher<SdkObject, channels.JsonPipeC
   }
 
   dispatch(message: Object) {
-    if (!this._disposed)
+    if (!this._disposed) {
       this._dispatchEvent('message', { message });
+    }
   }
 
   wasClosed(reason?: string): void {

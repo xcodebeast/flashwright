@@ -19,15 +19,18 @@ import type * as reporterTypes from '../../../types/testReporter';
 
 export type JsonLocation = reporterTypes.Location;
 export type JsonError = string;
-export type JsonStackFrame = { file: string, line: number, column: number };
+export type JsonStackFrame = { file: string; line: number; column: number };
 
 export type JsonStdIOType = 'stdout' | 'stderr';
 
-export type JsonConfig = Pick<reporterTypes.FullConfig, 'configFile' | 'globalTimeout' | 'maxFailures' | 'metadata' | 'rootDir' | 'version' | 'workers'>;
+export type JsonConfig = Pick<
+  reporterTypes.FullConfig,
+  'configFile' | 'globalTimeout' | 'maxFailures' | 'metadata' | 'rootDir' | 'version' | 'workers'
+>;
 
 export type JsonPattern = {
   s?: string;
-  r?: { source: string, flags: string };
+  r?: { source: string; flags: string };
 };
 
 export type JsonProject = {
@@ -36,15 +39,15 @@ export type JsonProject = {
   metadata: Metadata;
   name: string;
   dependencies: string[];
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   snapshotDir: string;
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   outputDir: string;
   repeatEach: number;
   retries: number;
   suites: JsonSuite[];
   teardown?: string;
-  // This is relative to root dir.
+  /** This is relative to root dir. */
   testDir: string;
   testIgnore: JsonPattern[];
   testMatch: JsonPattern[];
@@ -71,7 +74,7 @@ export type JsonTestEnd = {
   testId: string;
   expectedStatus: reporterTypes.TestStatus;
   timeout: number;
-  annotations: { type: string, description?: string }[];
+  annotations: { type: string; description?: string }[];
 };
 
 export type JsonTestResultStart = {
@@ -96,7 +99,7 @@ export type JsonTestStepStart = {
   id: string;
   parentStepId?: string;
   title: string;
-  category: string,
+  category: string;
   startTime: number;
   location?: reporterTypes.Location;
 };
@@ -115,13 +118,13 @@ export type JsonFullResult = {
 
 export type JsonEvent = {
   method: string;
-  params: any
+  params: any;
 };
 
 export type BlobReportMetadata = {
   version: number;
   userAgent: string;
   name?: string;
-  shard?: { total: number, current: number };
+  shard?: { total: number; current: number };
   pathSeparator?: string;
 };

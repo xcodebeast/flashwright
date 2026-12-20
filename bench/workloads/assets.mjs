@@ -1,5 +1,7 @@
-// A small TypeScript playground with a real, large browser bundle. Minify and compress
-// once before any runner starts, so the server does no build work during a measurement.
+/**
+ * A small TypeScript playground with a real, large browser bundle. Minify and compress
+ * once before any runner starts, so the server does no build work during a measurement.
+ */
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -24,8 +26,10 @@ header { font: 24px Inter }
 pre { font: 16px JetBrains; padding: 16px; background: #f1f4f8 }
 `;
 
-// One downstream link for the whole benchmark client, including parallel HTTP/1.1
-// sockets and workers. Reserve one chunk at a time so small responses can interleave.
+/**
+ * One downstream link for the whole benchmark client, including parallel HTTP/1.1
+ * sockets and workers. Reserve one chunk at a time so small responses can interleave.
+ */
 function remoteLink() {
   const rtt = Number(process.env.BENCH_ASSET_RTT_MS ?? 30);
   const mbps = Number(process.env.BENCH_ASSET_MBPS ?? 50);
@@ -41,7 +45,7 @@ function remoteLink() {
     response.flushHeaders();
     if (typeof body === 'string')
       body = Buffer.from(body);
-    // Keep a single clock while busy so timer rounding doesn't accumulate per chunk.
+    /** Keep a single clock while busy so timer rounding doesn't accumulate per chunk. */
     if (!active)
       deadline = performance.now();
     ++active;

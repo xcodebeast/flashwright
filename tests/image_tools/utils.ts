@@ -19,13 +19,13 @@ import { utils } from '../../packages/playwright-core/lib/coreBundle';
 
 const { ImageChannel } = utils;
 
-// mulberry32
+/** mulberry32 */
 export function createRandom(seed) {
-  return function() {
-    let t = seed += 0x6D2B79F5;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  return function () {
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -34,20 +34,24 @@ export function randomPNG(width, height, seed) {
   const png = new PNG({ width, height });
   for (let i = 0; i < height; ++i) {
     for (let j = 0; j < width; ++j) {
-      for (let k = 0; k < 4; ++k)
+      for (let k = 0; k < 4; ++k) {
         png.data[(i * width + j) * 4 + k] = (random() * 255) | 0;
+      }
     }
   }
   return png;
 }
 
 export function assertEqual(value1, value2) {
-  if (Math.abs(value1 - value2) >= 1e-3)
+  if (Math.abs(value1 - value2) >= 1e-3) {
     throw new Error(`ERROR: ${value1} is not equal to ${value2}`);
+  }
 }
 
-// NOTE: this is exact formula from SSIM.js and it DOES NOT include alpha.
-// We use it to better compare with original SSIM implementation.
+/**
+ * NOTE: this is exact formula from SSIM.js and it DOES NOT include alpha.
+ * We use it to better compare with original SSIM implementation.
+ */
 export function grayChannel(image: any) {
   const width = image.width;
   const height = image.height;

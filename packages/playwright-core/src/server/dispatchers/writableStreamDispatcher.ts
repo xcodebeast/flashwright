@@ -34,7 +34,10 @@ class WritableStreamSdkObject extends SdkObject {
   }
 }
 
-export class WritableStreamDispatcher extends Dispatcher<WritableStreamSdkObject, channels.WritableStreamChannel, BrowserContextDispatcher> implements channels.WritableStreamChannel {
+export class WritableStreamDispatcher
+  extends Dispatcher<WritableStreamSdkObject, channels.WritableStreamChannel, BrowserContextDispatcher>
+  implements channels.WritableStreamChannel
+{
   _type_WritableStream = true;
 
   constructor(scope: BrowserContextDispatcher, streamOrDirectory: fs.WriteStream | string, lastModifiedMs?: number) {
@@ -42,36 +45,44 @@ export class WritableStreamDispatcher extends Dispatcher<WritableStreamSdkObject
   }
 
   async write(params: channels.WritableStreamWriteParams, progress: Progress): Promise<channels.WritableStreamWriteResult> {
-    if (typeof this._object.streamOrDirectory === 'string')
+    if (typeof this._object.streamOrDirectory === 'string') {
       throw new Error('Cannot write to a directory');
+    }
     const stream = this._object.streamOrDirectory;
-    await progress.race(new Promise<void>((fulfill, reject) => {
-      stream.write(params.binary, error => {
-        if (error)
-          reject(error);
-        else
-          fulfill();
-      });
-    }));
+    await progress.race(
+      new Promise<void>((fulfill, reject) => {
+        stream.write(params.binary, error => {
+          if (error) {
+            reject(error);
+          } else {
+            fulfill();
+          }
+        });
+      })
+    );
   }
 
-  async close(params: channels.WritableStreamCloseParams, progress: Progress): Promise<void> {
-    if (typeof this._object.streamOrDirectory === 'string')
+  async close(_params: channels.WritableStreamCloseParams, progress: Progress): Promise<void> {
+    if (typeof this._object.streamOrDirectory === 'string') {
       throw new Error('Cannot close a directory');
+    }
     const stream = this._object.streamOrDirectory;
     await progress.race(new Promise<void>(fulfill => stream.end(fulfill)));
-    if (this._object.lastModifiedMs)
+    if (this._object.lastModifiedMs) {
       await progress.race(fs.promises.utimes(this.path(), new Date(this._object.lastModifiedMs), new Date(this._object.lastModifiedMs)));
+    }
   }
 
   path(): string {
-    if (typeof this._object.streamOrDirectory === 'string')
+    if (typeof this._object.streamOrDirectory === 'string') {
       return this._object.streamOrDirectory;
+    }
     return this._object.streamOrDirectory.path as string;
   }
 
   override _onDispose() {
-    if (typeof this._object.streamOrDirectory !== 'string')
+    if (typeof this._object.streamOrDirectory !== 'string') {
       this._object.streamOrDirectory.destroy();
+    }
   }
 }

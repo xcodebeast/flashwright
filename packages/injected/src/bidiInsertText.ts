@@ -18,14 +18,18 @@ import type { InjectedScript } from './injectedScript';
 
 function bidiInsertText(window: Window, text: string): Element | undefined {
   let element = window.document.activeElement;
-  while (element?.shadowRoot)
+  while (element?.shadowRoot) {
     element = element.shadowRoot.activeElement;
-  if (!element)
+  }
+  if (!element) {
     return;
+  }
   const elementType = element.nodeName.toLocaleLowerCase();
   if (elementType === 'iframe' || elementType === 'frame') {
-    // The focused element lives inside a nested frame. Hand the frame element
-    // back to the caller so it can recurse into that frame.
+    /**
+     * The focused element lives inside a nested frame. Hand the frame element
+     * back to the caller so it can recurse into that frame.
+     */
     return element;
   } else if (elementType === 'input' || elementType === 'textarea') {
     const inputElement = element as HTMLInputElement | HTMLTextAreaElement;
@@ -43,8 +47,9 @@ function bidiInsertText(window: Window, text: string): Element | undefined {
   } else if (element instanceof HTMLElement && element.isContentEditable) {
     const selection = window.getSelection()!;
     let range;
-    if (selection.rangeCount)
+    if (selection.rangeCount) {
       range = selection.getRangeAt(0);
+    }
     if (!range || !element.contains(range.commonAncestorContainer)) {
       range = window.document.createRange();
       range.selectNodeContents(element);
@@ -54,8 +59,9 @@ function bidiInsertText(window: Window, text: string): Element | undefined {
     const lines = text.split('\n');
     for (let i = lines.length - 1; i >= 0; i--) {
       range.insertNode(window.document.createTextNode(lines[i]));
-      if (i > 0)
+      if (i > 0) {
         range.insertNode(window.document.createElement('br'));
+      }
     }
     range.collapse();
     selection.removeAllRanges();

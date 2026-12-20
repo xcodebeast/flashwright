@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-// Flashwright: with several workers, a run ends when its busiest worker does. Starting the longest
-// test groups first, by how long their tests took in the previous run of the same config, keeps a
-// long group from starting last and running alone at the end. testOrder: 'file' turns it off for
-// suites whose tests depend on what ran before them in the same worker.
+/**
+ * Flashwright: with several workers, a run ends when its busiest worker does. Starting the longest
+ * test groups first, by how long their tests took in the previous run of the same config, keeps a
+ * long group from starting last and running alone at the end. testOrder: 'file' turns it off for
+ * suites whose tests depend on what ran before them in the same worker.
+ */
 
 import crypto from 'crypto';
 import fs from 'fs';
@@ -32,7 +34,11 @@ const maxEntries = 20000;
 const maxFiles = 200;
 
 function durationsFile(configFile: string | undefined) {
-  const key = crypto.createHash('sha1').update(configFile ?? process.cwd()).digest('hex').slice(0, 16);
+  const key = crypto
+    .createHash('sha1')
+    .update(configFile ?? process.cwd())
+    .digest('hex')
+    .slice(0, 16);
   return path.join(durationsDir, `${key}.json`);
 }
 
@@ -49,7 +55,7 @@ export function saveTestDurations(configFile: string | undefined, previous: Map<
   for (const test of tests) {
     const result = test.results[test.results.length - 1];
     if (result && result.status !== 'skipped') {
-      // Most recent first, so the oldest entries are the ones dropped.
+      /** Most recent first, so the oldest entries are the ones dropped. */
       durations.delete(test.id);
       durations.set(test.id, result.duration);
     }
@@ -58,36 +64,47 @@ export function saveTestDurations(configFile: string | undefined, previous: Map<
   try {
     fs.mkdirSync(durationsDir, { recursive: true });
     const file = durationsFile(configFile);
-    // Write a sibling file and rename it, so concurrent runs never read a partial file.
+    /** Write a sibling file and rename it, so concurrent runs never read a partial file. */
     const temporary = `${file}.${process.pid}`;
     fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(entries)));
     fs.renameSync(temporary, file);
     pruneDurationFiles();
-  } catch {
+  } catch {}
+}
+
+/** Keeps the files of the most recently run configs. */
+function pruneDurationFiles() {
+  const names = fs.readdirSync(durationsDir);
+  if (names.length <= maxFiles) {
+    return;
+  }
+  const files = names
+    .map(name => path.join(durationsDir, name))
+    .map(file => ({ file, mtime: fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0 }));
+  files.sort((a, b) => b.mtime - a.mtime);
+  for (const { file } of files.slice(maxFiles)) {
+    fs.rmSync(file, { force: true });
   }
 }
 
-// Keeps the files of the most recently run configs.
-function pruneDurationFiles() {
-  const names = fs.readdirSync(durationsDir);
-  if (names.length <= maxFiles)
-    return;
-  const files = names.map(name => path.join(durationsDir, name)).map(file => ({ file, mtime: fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0 }));
-  files.sort((a, b) => b.mtime - a.mtime);
-  for (const { file } of files.slice(maxFiles))
-    fs.rmSync(file, { force: true });
-}
-
-// Longest groups first, by the summed durations of their tests. Tests without a duration (new or
-// renamed ones) count as the slowest known test. Groups for different kinds of workers keep their
-// original relative order, so workers are not restarted more often than before.
+/**
+ * Longest groups first, by the summed durations of their tests. Tests without a duration (new or
+ * renamed ones) count as the slowest known test. Groups for different kinds of workers keep their
+ * original relative order, so workers are not restarted more often than before.
+ */
 export function orderTestGroupsByDuration(testGroups: TestGroup[], durations: Map<string, number>) {
-  const known = testGroups.flatMap(group => group.tests).map(test => durations.get(test.id)).filter(duration => duration !== undefined);
-  if (!known.length)
+  const known = testGroups
+    .flatMap(group => group.tests)
+    .map(test => durations.get(test.id))
+    .filter(duration => duration !== undefined);
+  if (!known.length) {
     return;
+  }
   const unknown = Math.max(...known);
   const estimate = new Map(testGroups.map(group => [group, group.tests.reduce((sum, test) => sum + (durations.get(test.id) ?? unknown), 0)]));
   const workerHashes = [...new Set(testGroups.map(group => group.workerHash))];
-  const ordered = workerHashes.flatMap(hash => testGroups.filter(group => group.workerHash === hash).sort((a, b) => estimate.get(b)! - estimate.get(a)!));
+  const ordered = workerHashes.flatMap(hash =>
+    testGroups.filter(group => group.workerHash === hash).sort((a, b) => estimate.get(b)! - estimate.get(a)!)
+  );
   testGroups.splice(0, testGroups.length, ...ordered);
 }

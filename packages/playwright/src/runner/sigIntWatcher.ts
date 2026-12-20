@@ -20,7 +20,7 @@ export class SigIntWatcher {
   private _sigintHandler: () => void;
   constructor() {
     let sigintCallback: () => void;
-    this._sigintPromise = new Promise<void>(f => sigintCallback = f);
+    this._sigintPromise = new Promise<void>(f => (sigintCallback = f));
     this._sigintHandler = () => {
       FixedNodeSIGINTHandler.off(this._sigintHandler);
       this._hadSignal = true;
@@ -42,39 +42,44 @@ export class SigIntWatcher {
   }
 }
 
-// NPM/NPX will send us duplicate SIGINT signals, so we need to ignore them.
+/** NPM/NPX will send us duplicate SIGINT signals, so we need to ignore them. */
 class FixedNodeSIGINTHandler {
   private static _handlers: (() => void)[] = [];
   private static _ignoreNextSIGINTs = false;
   private static _handlerInstalled = false;
 
   static _dispatch = () => {
-    if (this._ignoreNextSIGINTs)
+    if (this._ignoreNextSIGINTs) {
       return;
+    }
 
     this._ignoreNextSIGINTs = true;
     setTimeout(() => {
       this._ignoreNextSIGINTs = false;
-      // We remove the handler so that second Ctrl+C immediately kills the process
-      // via the default sigint handler. This is handy in the case where our shutdown
-      // takes a lot of time or is buggy.
-      //
-      // When running through NPM we might get multiple SIGINT signals
-      // for a single Ctrl+C - this is an NPM bug present since NPM v6+.
-      // https://github.com/npm/cli/issues/1591
-      // https://github.com/npm/cli/issues/2124
-      // https://github.com/npm/cli/issues/5021
-      //
-      // Therefore, removing the handler too soon will just kill the process
-      // with default handler without printing the results.
-      // We work around this by giving NPM 1000ms to send us duplicate signals.
-      // The side effect is that slow shutdown or bug in our process will force
-      // the user to hit Ctrl+C again after at least a second.
-      if (!this._handlers.length)
+      /**
+       * We remove the handler so that second Ctrl+C immediately kills the process
+       * via the default sigint handler. This is handy in the case where our shutdown
+       * takes a lot of time or is buggy.
+       *
+       * When running through NPM we might get multiple SIGINT signals
+       * for a single Ctrl+C - this is an NPM bug present since NPM v6+.
+       * https://github.com/npm/cli/issues/1591
+       * https://github.com/npm/cli/issues/2124
+       * https://github.com/npm/cli/issues/5021
+       *
+       * Therefore, removing the handler too soon will just kill the process
+       * with default handler without printing the results.
+       * We work around this by giving NPM 1000ms to send us duplicate signals.
+       * The side effect is that slow shutdown or bug in our process will force
+       * the user to hit Ctrl+C again after at least a second.
+       */
+      if (!this._handlers.length) {
         this._uninstall();
+      }
     }, 1000);
-    for (const handler of this._handlers)
+    for (const handler of this._handlers) {
       handler();
+    }
   };
 
   static _install() {
@@ -93,13 +98,15 @@ class FixedNodeSIGINTHandler {
 
   static on(handler: () => void) {
     this._handlers.push(handler);
-    if (this._handlers.length === 1)
+    if (this._handlers.length === 1) {
       this._install();
+    }
   }
 
   static off(handler: () => void) {
     this._handlers = this._handlers.filter(h => h !== handler);
-    if (!this._ignoreNextSIGINTs && !this._handlers.length)
+    if (!this._ignoreNextSIGINTs && !this._handlers.length) {
       this._uninstall();
+    }
   }
 }

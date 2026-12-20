@@ -174,11 +174,7 @@ test('beforeAll should be run once', async ({ runInlineTest }) => {
       });
     `,
   });
-  expect(result.outputLines).toEqual([
-    'beforeAll1-1',
-    'beforeAll2',
-    'test',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll1-1', 'beforeAll2', 'test']);
 });
 
 test('beforeEach should be able to skip a test', async ({ runInlineTest }) => {
@@ -299,18 +295,13 @@ test('run hooks after failure', async ({ runInlineTest }) => {
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'test',
-    'afterEach-1',
-    'afterEach-2',
-    'afterAll-1',
-    'afterAll-2',
-  ]);
+  expect(result.outputLines).toEqual(['test', 'afterEach-1', 'afterEach-2', 'afterAll-1', 'afterAll-2']);
 });
 
 test('beforeAll hook should get retry index of the first test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(({}, testInfo) => {
         console.log('\\n%%beforeall-retry-' + testInfo.retry);
@@ -320,15 +311,12 @@ test('beforeAll hook should get retry index of the first test', async ({ runInli
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeall-retry-0',
-    'test-retry-0',
-    'beforeall-retry-1',
-    'test-retry-1',
-  ]);
+  expect(result.outputLines).toEqual(['beforeall-retry-0', 'test-retry-0', 'beforeall-retry-1', 'test-retry-1']);
 });
 
 test('afterAll exception should fail the test', async ({ runInlineTest }) => {
@@ -349,8 +337,9 @@ test('afterAll exception should fail the test', async ({ runInlineTest }) => {
 });
 
 test('max-failures should still run afterEach/afterAll', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test.afterAll(() => {
         console.log('\\n%%afterAll');
@@ -366,16 +355,14 @@ test('max-failures should still run afterEach/afterAll', async ({ runInlineTest 
         console.log('\\n%%skipped');
       });
     `,
-  }, { 'max-failures': 1 });
+    },
+    { 'max-failures': 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'test',
-    'afterEach',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['test', 'afterEach', 'afterAll']);
 });
 
 test('beforeAll failure should prevent the test, but not afterAll', async ({ runInlineTest }) => {
@@ -400,10 +387,7 @@ test('beforeAll failure should prevent the test, but not afterAll', async ({ run
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll']);
 });
 
 test('fixture error should not prevent afterAll', async ({ runInlineTest }) => {
@@ -427,10 +411,7 @@ test('fixture error should not prevent afterAll', async ({ runInlineTest }) => {
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('bad fixture');
-  expect(result.outputLines).toEqual([
-    'test',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['test', 'afterAll']);
 });
 
 test('afterEach failure should not prevent afterAll', async ({ runInlineTest }) => {
@@ -452,11 +433,7 @@ test('afterEach failure should not prevent afterAll', async ({ runInlineTest }) 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('bad afterEach');
-  expect(result.outputLines).toEqual([
-    'test',
-    'afterEach',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['test', 'afterEach', 'afterAll']);
 });
 
 test('afterAll error should not mask beforeAll', async ({ runInlineTest }) => {
@@ -479,8 +456,9 @@ test('afterAll error should not mask beforeAll', async ({ runInlineTest }) => {
 });
 
 test('beforeAll timeout should be reported and prevent more tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         console.log('\\n%%beforeAll');
@@ -496,22 +474,22 @@ test('beforeAll timeout should be reported and prevent more tests', async ({ run
         console.log('\\n%%test2');
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll']);
   expect(result.output).toContain('"beforeAll" hook timeout of 1000ms exceeded.');
   expect(result.output).toContain(`a.test.js:3:12`);
   expect(result.output).toContain(`> 3 |       test.beforeAll(async () => {`);
 });
 
-test('afterAll timeout should be reported, run other afterAll hooks, and continue testing', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+test('afterAll timeout should be reported, run other afterAll hooks, and continue testing', async ({ runInlineTest }, _testInfo) => {
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.describe('suite', () => {
         test.afterAll(async () => {
@@ -530,26 +508,23 @@ test('afterAll timeout should be reported, run other afterAll hooks, and continu
         console.log('\\n%%test2');
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.skipped).toBe(0);
-  expect(result.outputLines).toEqual([
-    'test1',
-    'afterAll1',
-    'afterAll2',
-    'test2',
-    'afterAll2',
-  ]);
+  expect(result.outputLines).toEqual(['test1', 'afterAll1', 'afterAll2', 'test2', 'afterAll2']);
   expect(result.output).toContain('"afterAll" hook timeout of 1000ms exceeded.');
   expect(result.output).toContain(`a.test.js:4:14`);
   expect(result.output).toContain(`> 4 |         test.afterAll(async () => {`);
 });
 
 test('beforeAll and afterAll timeouts at the same time should be reported', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         console.log('\\n%%beforeAll');
@@ -563,13 +538,12 @@ test('beforeAll and afterAll timeouts at the same time should be reported', asyn
         console.log('\\n%%test');
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll']);
   expect(result.output).toContain('"beforeAll" hook timeout of 1000ms exceeded.');
 });
 
@@ -592,10 +566,7 @@ test('afterEach should get the test status and duration right away', async ({ ru
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(2);
-  expect(result.outputLines).toEqual([
-    'failing: failed; XXms',
-    'timing out: timedOut; XXms',
-  ]);
+  expect(result.outputLines).toEqual(['failing: failed; XXms', 'timing out: timedOut; XXms']);
 });
 
 test('uncaught error in beforeEach should not be masked by another error', async ({ runInlineTest }) => {
@@ -626,8 +597,9 @@ test('uncaught error in beforeEach should not be masked by another error', async
 });
 
 test('should report error from worker fixture teardown when beforeAll times out', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, use) => {
@@ -642,7 +614,9 @@ test('should report error from worker fixture teardown when beforeAll times out'
       test('passing', () => {
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('"beforeAll" hook timeout of 1000ms exceeded.');
@@ -650,8 +624,9 @@ test('should report error from worker fixture teardown when beforeAll times out'
 });
 
 test('should not report error from test fixture teardown when beforeAll times out', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: async ({}, use) => {
@@ -666,7 +641,9 @@ test('should not report error from test fixture teardown when beforeAll times ou
       test('passing', () => {
       });
     `,
-  }, { timeout: 1000 });
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('"beforeAll" hook timeout of 1000ms exceeded.');
@@ -674,13 +651,16 @@ test('should not report error from test fixture teardown when beforeAll times ou
 });
 
 test('should not hang and report results when worker process suddenly exits during afterAll', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('failing due to afterall', () => {});
       test.afterAll(() => { process.exit(0); });
-    `
-  }, { reporter: 'line' });
+    `,
+    },
+    { reporter: 'line' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(1);
@@ -713,17 +693,15 @@ test('unhandled rejection during beforeAll should be reported and prevent more t
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll']);
   expect(result.output).toContain('Error: Oh my');
   expect(result.output).toContain(`> 6 |           throw new Error('Oh my');`);
 });
 
 test('beforeAll and afterAll should have a separate timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         console.log('\\n%%beforeAll');
@@ -746,21 +724,18 @@ test('beforeAll and afterAll should have a separate timeout', async ({ runInline
         await new Promise(f => setTimeout(f, 1600));
       });
     `,
-  }, { timeout: '3000' });
+    },
+    { timeout: '3000' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'beforeAll2',
-    'test',
-    'afterAll',
-    'afterAll2',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'beforeAll2', 'test', 'afterAll', 'afterAll2']);
 });
 
 test('test.setTimeout should work separately in beforeAll', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         console.log('\\n%%beforeAll');
@@ -771,18 +746,18 @@ test('test.setTimeout should work separately in beforeAll', async ({ runInlineTe
         await new Promise(f => setTimeout(f, 2000));
       });
     `,
-  }, { timeout: 3000 });
+    },
+    { timeout: 3000 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'test',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'test']);
 });
 
 test('test.setTimeout should work separately in afterAll', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('passed', async () => {
         console.log('\\n%%test');
@@ -793,13 +768,12 @@ test('test.setTimeout should work separately in afterAll', async ({ runInlineTes
         await new Promise(f => setTimeout(f, 2000));
       });
     `,
-  }, { timeout: '1000' });
+    },
+    { timeout: '1000' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'test',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['test', 'afterAll']);
 });
 
 test('beforeAll failure should only prevent tests that are affected', async ({ runInlineTest }) => {
@@ -827,10 +801,7 @@ test('beforeAll failure should only prevent tests that are affected', async ({ r
   expect(result.failed).toBe(1);
   expect(result.didNotRun).toBe(1);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'test3',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll', 'test3']);
 });
 
 test('afterAll should run if last test was skipped', async ({ runInlineTest }) => {
@@ -864,30 +835,36 @@ test('afterAll should run if last test was skipped 2', async ({ runInlineTest })
 });
 
 test('afterEach timeout after skipped test should be reported', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.afterEach(async () => {
         await new Promise(() => {});
       });
       test('skipped', () => { test.skip(); });
     `,
-  }, { timeout: 2000 });
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Test timeout of 2000ms exceeded while running "afterEach" hook.');
 });
 
 test('afterEach exception after skipped test should be reported', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test.afterEach(async () => {
         throw new Error('oh my!');
       });
       test('skipped', () => { test.skip(); });
     `,
-  }, { timeout: 2000 });
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('Error: oh my!');
@@ -911,12 +888,5 @@ test('afterAll should be run for test.skip', async ({ runInlineTest }) => {
       });
     `,
   });
-  expect(result.outputLines).toEqual([
-    'beforeAll1',
-    'test1',
-    'afterAll1',
-    'beforeAll2',
-    'test3',
-    'afterAll2',
-  ]);
+  expect(result.outputLines).toEqual(['beforeAll1', 'test1', 'afterAll1', 'beforeAll2', 'test3', 'afterAll2']);
 });

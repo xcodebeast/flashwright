@@ -21,7 +21,7 @@ import type net from 'net';
 
 export interface ServerTransport {
   send(message: string): void;
-  close(reason?: { code: number, reason: string }): void;
+  close(reason?: { code: number; reason: string }): void;
   on(event: 'message', handler: (message: string) => void): void;
   on(event: 'close', handler: () => void): void;
   on(event: 'error', handler: (error: Error) => void): void;
@@ -39,7 +39,7 @@ export class WebSocketServerTransport implements ServerTransport {
     this._ws.send(message);
   }
 
-  close(reason?: { code: number, reason: string }): void {
+  close(reason?: { code: number; reason: string }): void {
     this._ws.close(reason?.code, reason?.reason);
   }
 
@@ -75,15 +75,17 @@ export class SocketServerTransport extends EventEmitter implements ServerTranspo
   }
 
   send(message: string): void {
-    if (this._closed)
+    if (this._closed) {
       return;
+    }
     this._socket.write(message);
     this._socket.write('\0');
   }
 
-  close(reason?: { code: number, reason: string }): void {
-    if (this._closed)
+  close(_reason?: { code: number; reason: string }): void {
+    if (this._closed) {
       return;
+    }
     this._closed = true;
     this._socket.end();
   }

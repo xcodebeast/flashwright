@@ -16,14 +16,14 @@
 
 import { test, expect } from './cli-fixtures';
 
-test('screenshot', async ({ cli, server, mcpBrowser }) => {
+test('screenshot', async ({ cli, server, mcpBrowser: _mcpBrowser }) => {
   await cli('open', server.HELLO_WORLD);
   const { attachments } = await cli('screenshot');
   expect(attachments[0].name).toEqual('Screenshot of viewport');
   expect(attachments[0].data).toEqual(expect.any(Buffer));
 });
 
-test('screenshot <ref>', async ({ cli, server, mcpBrowser }) => {
+test('screenshot <ref>', async ({ cli, server, mcpBrowser: _mcpBrowser }) => {
   server.setContent('/', `<div id="square" style="width: 100px; height: 100px; background-color: red;"></div>`, 'text/html');
   await cli('open', server.PREFIX);
   const { attachments } = await cli('screenshot', 'e2');
@@ -31,21 +31,21 @@ test('screenshot <ref>', async ({ cli, server, mcpBrowser }) => {
   expect(attachments[0].data).toEqual(expect.any(Buffer));
 });
 
-test('screenshot --full-page', async ({ cli, server, mcpBrowser }) => {
+test('screenshot --full-page', async ({ cli, server, mcpBrowser: _mcpBrowser }) => {
   await cli('open', server.HELLO_WORLD);
   const { attachments } = await cli('screenshot', '--full-page');
   expect(attachments[0].name).toEqual('Screenshot of full page');
   expect(attachments[0].data).toEqual(expect.any(Buffer));
 });
 
-test('screenshot --hires', async ({ cli, server, mcpBrowser }) => {
+test('screenshot --hires', async ({ cli, server, mcpBrowser: _mcpBrowser }) => {
   await cli('open', server.HELLO_WORLD);
   const { attachments } = await cli('screenshot', '--hires');
   expect(attachments[0].name).toEqual('Screenshot of viewport');
   expect(attachments[0].data).toEqual(expect.any(Buffer));
 });
 
-test('screenshot --filename', async ({ cli, server, mcpBrowser }) => {
+test('screenshot --filename', async ({ cli, server, mcpBrowser: _mcpBrowser }) => {
   await cli('open', server.HELLO_WORLD);
   const { output, attachments } = await cli('screenshot', '--filename=screenshot.png');
   expect(output).toContain('[Screenshot of viewport](./screenshot.png)');

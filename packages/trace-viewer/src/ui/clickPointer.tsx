@@ -37,7 +37,7 @@ export function ClickPointer({ point }: { point: { x: number; y: number } }) {
           fontSize: '19px',
           color: 'white',
           marginTop: '-3.5px',
-          userSelect: 'none'
+          userSelect: 'none',
         }}
         title='Click positions on screenshots are inaccurate.'
       >

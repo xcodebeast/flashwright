@@ -36,9 +36,9 @@ test('trace open shows metadata', async ({ traceFile, runTraceCli }) => {
 test('trace actions shows actions with ordinals', async ({ runTraceCli }) => {
   const { stdout, exitCode } = await runTraceCli(['actions']);
   expect(exitCode).toBe(0);
-  // Should have ordinal numbers
+  /** Should have ordinal numbers */
   expect(stdout).toMatch(/^\s+\d+\.\s/m);
-  // Should have formatted action titles
+  /** Should have formatted action titles */
   expect(stdout).toContain('Navigate');
   expect(stdout).toContain('Click');
   expect(stdout).toContain('Fill');
@@ -53,7 +53,7 @@ test('trace actions --grep filters actions', async ({ runTraceCli }) => {
 });
 
 test('trace action displays action details', async ({ runTraceCli }) => {
-  // First get an action ordinal from list
+  /** First get an action ordinal from list */
   const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Navigate']);
   const match = listOutput.match(/^\s+(\d+)\.\s/m);
   expect(match).toBeTruthy();
@@ -97,9 +97,9 @@ test('trace requests shows start times and aborted request durations', async ({ 
   const { stdout, exitCode } = await runTraceCli(['requests']);
   expect(exitCode).toBe(0);
   expect(stdout).toContain('Start');
-  // Every request row carries a start timestamp in the `trace actions` Time format.
+  /** Every request row carries a start timestamp in the `trace actions` Time format. */
   expect(stdout).toMatch(/\d+\.\s+\d+:\d{2}\.\d{3}\s/);
-  // The aborted request has a recorded duration rather than '-'.
+  /** The aborted request has a recorded duration rather than '-'. */
   const abortedRow = stdout.split('\n').find(line => line.includes('aborted'))!;
   expect(abortedRow).toContain('blocked');
   expect(abortedRow).toMatch(/\s\d+(\.\d+)?m?s\s/);
@@ -172,7 +172,7 @@ test('trace console --grep filters by message text', async ({ runTraceCli }) => 
 test('trace errors', async ({ runTraceCli }) => {
   const { stdout, exitCode } = await runTraceCli(['errors']);
   expect(exitCode).toBe(0);
-  // Our test trace may or may not have errors, just verify it doesn't crash
+  /** Our test trace may or may not have errors, just verify it doesn't crash */
   expect(stdout).toBeTruthy();
 });
 
@@ -213,8 +213,14 @@ test('trace snapshot replays sub-resource stylesheets from the archive', async (
   const ordinal = match![1];
 
   const { stdout, exitCode } = await runTraceCli([
-    'snapshot', '--phase', 'before', ordinal,
-    '--', 'eval', 'el => getComputedStyle(el).color', '#styled',
+    'snapshot',
+    '--phase',
+    'before',
+    ordinal,
+    '--',
+    'eval',
+    'el => getComputedStyle(el).color',
+    '#styled',
   ]);
   expect(exitCode).toBe(0);
   expect(stdout).toContain('rgb(255, 0, 0)');
@@ -227,7 +233,7 @@ test('trace screenshot saves image file', async ({ runTraceCli }, testInfo) => {
 
   const outPath = testInfo.outputPath('test-screenshot.png');
   const { stdout, exitCode } = await runTraceCli(['screenshot', match![1], '-o', outPath]);
-  // Screenshot may or may not be available depending on timing
+  /** Screenshot may or may not be available depending on timing */
   if (exitCode === 0) {
     expect(stdout).toContain('Screenshot saved to');
     expect(fs.existsSync(outPath)).toBe(true);
@@ -238,18 +244,18 @@ test('trace close removes extracted trace', async ({ traceFile, runTraceCli }) =
   const { exitCode } = await runTraceCli(['close']);
   expect(exitCode).toBe(0);
 
-  // Subsequent commands should fail because trace is closed.
+  /** Subsequent commands should fail because trace is closed. */
   const { stderr, exitCode: exitCode2 } = await runTraceCli(['actions']);
   expect(exitCode2).toBe(1);
   expect(stderr).toContain('No trace opened');
 
-  // Re-open for remaining tests.
+  /** Re-open for remaining tests. */
   const { exitCode: exitCode3 } = await runTraceCli(['open', traceFile]);
   expect(exitCode3).toBe(0);
 });
 
 test('trace open with .trace file creates link', async ({ traceFile, traceCwd, runTraceCli }) => {
-  // Extract the zip using the CLI to get raw trace files.
+  /** Extract the zip using the CLI to get raw trace files. */
   const extractCwd = path.join(path.dirname(traceFile), 'extracted');
   fs.mkdirSync(extractCwd, { recursive: true });
   const cliPath = path.resolve(__dirname, '../../packages/playwright-core/cli.js');
@@ -276,6 +282,6 @@ test('trace open with .trace file creates link', async ({ traceFile, traceCwd, r
 test('trace attachments lists attachments', async ({ runTraceCli }) => {
   const { stdout, exitCode } = await runTraceCli(['attachments']);
   expect(exitCode).toBe(0);
-  // Our test trace has no attachments, just verify it doesn't crash
+  /** Our test trace has no attachments, just verify it doesn't crash */
   expect(stdout).toBeTruthy();
 });

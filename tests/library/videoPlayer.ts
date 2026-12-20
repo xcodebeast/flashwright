@@ -32,36 +32,40 @@ export class VideoPlayer {
   constructor(fileName: string) {
     this.fileName = fileName;
     const ffmpeg = registry.registry.findExecutable('ffmpeg')!.executablePathOrDie('javascript');
-    // Force output frame rate to 25 fps as otherwise it would produce one image per timebase unit
-    // which is 1 / (25 * 1000).
+    /**
+     * Force output frame rate to 25 fps as otherwise it would produce one image per timebase unit
+     * which is 1 / (25 * 1000).
+     */
     this.output = spawnSync(ffmpeg, ['-i', this.fileName, '-r', '25', `${this.fileName}-%04d.png`]).stderr.toString();
 
     const lines = this.output.split('\n');
     let framesLine = lines.find(l => l.startsWith('frame='))!;
-    if (!framesLine)
+    if (!framesLine) {
       throw new Error(`No frame data in the output:\n${this.output}`);
+    }
     framesLine = framesLine.substring(framesLine.lastIndexOf('frame='));
     const framesMatch = framesLine.match(/frame=\s+(\d+)/);
     const streamLine = lines.find(l => l.trim().startsWith('Stream #0:0'));
     const resolutionMatch = streamLine.match(/, (\d+)x(\d+),/);
     const fpsMatch = streamLine.match(/, ([\d.]+) fps,/);
     const durationMatch = lines.find(l => l.trim().startsWith('Duration'))!.match(/Duration: (\d+):(\d\d):(\d\d.\d\d)/);
-    this.duration = (((parseInt(durationMatch![1], 10) * 60) + parseInt(durationMatch![2], 10)) * 60 + parseFloat(durationMatch![3])) * 1000;
+    this.duration = ((parseInt(durationMatch![1], 10) * 60 + parseInt(durationMatch![2], 10)) * 60 + parseFloat(durationMatch![3])) * 1000;
     this.frames = parseInt(framesMatch![1], 10);
     this.videoWidth = parseInt(resolutionMatch![1], 10);
     this.videoHeight = parseInt(resolutionMatch![2], 10);
     this.fps = parseFloat(fpsMatch![1]);
   }
 
-  findFrame(framePredicate: (pixels: Buffer) => boolean, offset?: { x: number, y: number }): any |undefined {
+  findFrame(framePredicate: (pixels: Buffer) => boolean, offset?: { x: number; y: number }): any | undefined {
     for (let f = 1; f <= this.frames; ++f) {
       const frame = this.frame(f, offset);
-      if (framePredicate(frame.data))
+      if (framePredicate(frame.data)) {
         return frame;
+      }
     }
   }
 
-  seekLastFrame(offset?: { x: number, y: number }): any {
+  seekLastFrame(offset?: { x: number; y: number }): any {
     return this.frame(this.frames, offset);
   }
 

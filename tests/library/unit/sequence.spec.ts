@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 import { test as it, expect } from '@playwright/test';
 import { server as coreServer } from '../../../packages/playwright-core/lib/coreBundle';
 const { findRepeatedSubsequencesForTest: findRepeatedSubsequences } = coreServer;
@@ -59,9 +58,7 @@ it('should detect longer repeating substrings', () => {
 
 it('should handle multiple repeating substrings', () => {
   const input = ['a', 'a', 'b', 'b', 'a', 'a', 'b', 'b'];
-  const expectedOutput = [
-    { sequence: ['a', 'a', 'b', 'b'], count: 2 },
-  ];
+  const expectedOutput = [{ sequence: ['a', 'a', 'b', 'b'], count: 2 }];
   expect(findRepeatedSubsequences(input)).toEqual(expectedOutput);
 });
 

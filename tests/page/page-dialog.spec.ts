@@ -19,7 +19,7 @@ import { test as it, expect } from './pageTest';
 
 import type { Dialog } from 'playwright-core';
 
-it('should fire', async ({ page, server }) => {
+it('should fire', async ({ page, server: _server }) => {
   page.on('dialog', dialog => {
     expect(dialog.type()).toBe('alert');
     expect(dialog.defaultValue()).toBe('');
@@ -40,7 +40,7 @@ it('should fire dialogclosed when dialog is accepted', async ({ page }) => {
   await page.evaluate(() => alert('yo'));
   await expect.poll(() => closed.length).toBe(1);
   expect(closed[0]).toBe(opened);
-  // Perform some roundtrips to ensure the event does not fire twice.
+  /** Perform some roundtrips to ensure the event does not fire twice. */
   await page.evaluate(() => 1);
   await page.evaluate(() => 1);
   expect(closed.length).toBe(1);
@@ -109,7 +109,7 @@ it('should be able to close context with open alert', async ({ page }) => {
 
 it('should handle multiple alerts', async ({ page }) => {
   page.on('dialog', dialog => {
-    void dialog.accept().catch(e => {});
+    void dialog.accept().catch(_e => {});
   });
   await page.setContent(`
     <p>Hello World</p>
@@ -124,7 +124,7 @@ it('should handle multiple alerts', async ({ page }) => {
 
 it('should handle multiple confirms', async ({ page }) => {
   page.on('dialog', dialog => {
-    void dialog.accept().catch(e => {});
+    void dialog.accept().catch(_e => {});
   });
   await page.setContent(`
     <p>Hello World</p>

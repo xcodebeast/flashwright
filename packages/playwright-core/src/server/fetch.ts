@@ -51,7 +51,6 @@ import type * as har from '@isomorphic/trace/versions/har';
 import type { LookupAddress } from 'dns';
 import type { Readable, TransformCallback } from 'stream';
 
-
 type FetchRequestOptions = {
   userAgent: string;
   extraHTTPHeaders?: HeadersArray;
@@ -67,15 +66,15 @@ type FetchRequestOptions = {
 type HeadersObject = Readonly<{ [name: string]: string }>;
 
 export type APIRequestEvent = {
-  url: URL,
-  method: string,
-  headers: HeadersObject,
-  cookies: channels.NameValue[],
-  postData?: Buffer
+  url: URL;
+  method: string;
+  headers: HeadersObject;
+  cookies: channels.NameValue[];
+  postData?: Buffer;
 };
 
 export type APIRequestFinishedEvent = {
-  requestEvent: APIRequestEvent,
+  requestEvent: APIRequestEvent;
   httpVersion: string;
   headers: http.IncomingHttpHeaders;
   cookies: channels.NetworkCookie[];
@@ -90,15 +89,15 @@ export type APIRequestFinishedEvent = {
 };
 
 type SendRequestOptions = Omit<https.RequestOptions, 'agent'> & {
-  maxRedirects: number,
-  headers: HeadersObject,
-  __testHookLookup?: (hostname: string) => LookupAddress[]
+  maxRedirects: number;
+  headers: HeadersObject;
+  __testHookLookup?: (hostname: string) => LookupAddress[];
 };
 
 type SendRequestResult = {
-  body: Buffer,
-  log: string[],
-  response: Omit<channels.APIResponse, 'fetchUid'>,
+  body: Buffer;
+  log: string[];
+  response: Omit<channels.APIResponse, 'fetchUid'>;
 };
 
 export abstract class APIRequestContext extends SdkObject {
@@ -114,18 +113,23 @@ export abstract class APIRequestContext extends SdkObject {
   protected static allInstances: Set<APIRequestContext> = new Set();
   _closeReason: string | undefined;
   private _disposed = false;
-  // Certificate details observed during a full TLS handshake are cached by endpoint, so that
-  // future requests that use a resumed TLS session can report security details.
+  /**
+   * Certificate details observed during a full TLS handshake are cached by endpoint, so that
+   * future requests that use a resumed TLS session can report security details.
+   */
   private _certificateDetails = new Map<string, har.SecurityDetails>();
-  // Custom https agent ensures that we have our own TLS connection, and not reuse an existing
-  // one from the global Node.js agent.
+  /**
+   * Custom https agent ensures that we have our own TLS connection, and not reuse an existing
+   * one from the global Node.js agent.
+   */
   private _agentForProtocol = new Map<string, http.Agent>();
 
   static findResponseBody(guid: string): Buffer | undefined {
     for (const request of APIRequestContext.allInstances) {
       const body = request.fetchResponses.get(guid);
-      if (body)
+      if (body) {
         return body;
+      }
     }
     return undefined;
   }
@@ -136,17 +140,17 @@ export abstract class APIRequestContext extends SdkObject {
     APIRequestContext.allInstances.add(this);
   }
 
-  abstract storageState(progress: Progress, params: { indexedDB?: boolean, opfs?: boolean }): Promise<channels.APIRequestContextStorageStateResult>;
+  abstract storageState(progress: Progress, params: { indexedDB?: boolean; opfs?: boolean }): Promise<channels.APIRequestContextStorageStateResult>;
 
-  fetchResponseBody(progress: Progress, fetchUid: string): Buffer | undefined {
+  fetchResponseBody(_progress: Progress, fetchUid: string): Buffer | undefined {
     return this.fetchResponses.get(fetchUid);
   }
 
-  fetchLogForUid(progress: Progress, fetchUid: string): string[] {
+  fetchLogForUid(_progress: Progress, fetchUid: string): string[] {
     return this.fetchLog.get(fetchUid) || [];
   }
 
-  disposeResponse(progress: Progress, fetchUid: string) {
+  disposeResponse(_progress: Progress, fetchUid: string) {
     this._disposeResponse(fetchUid);
   }
 
@@ -164,8 +168,9 @@ export abstract class APIRequestContext extends SdkObject {
     APIRequestContext.allInstances.delete(this);
     this.fetchResponses.clear();
     this.fetchLog.clear();
-    for (const agent of this._agentForProtocol.values())
+    for (const agent of this._agentForProtocol.values()) {
       agent.destroy();
+    }
     this._agentForProtocol.clear();
     this._certificateDetails.clear();
     this.emit(APIRequestContext.Events.Dispose);
@@ -174,8 +179,10 @@ export abstract class APIRequestContext extends SdkObject {
   private _ensureAgent(protocol: string): http.Agent {
     let agent = this._agentForProtocol.get(protocol);
     if (!agent) {
-      // Aligned with the default Node.js global agent options. Connection options such as
-      // `lookup` stay per-request, since agent options take precedence over request ones.
+      /**
+       * Aligned with the default Node.js global agent options. Connection options such as
+       * `lookup` stay per-request, since agent options take precedence over request ones.
+       */
       agent = protocol === 'https:' ? new https.Agent({ keepAlive: true }) : new http.Agent({ keepAlive: true });
       this._agentForProtocol.set(protocol, agent);
     }
@@ -202,29 +209,33 @@ export abstract class APIRequestContext extends SdkObject {
     };
 
     if (defaults.extraHTTPHeaders) {
-      for (const { name, value } of defaults.extraHTTPHeaders)
+      for (const { name, value } of defaults.extraHTTPHeaders) {
         setHeader(headers, name, value);
+      }
     }
 
     if (params.headers) {
-      for (const { name, value } of params.headers)
+      for (const { name, value } of params.headers) {
         setHeader(headers, name, value);
+      }
     }
 
     const requestUrl = new URL(constructURLBasedOnBaseURL(defaults.baseURL, params.url));
     if (params.encodedParams) {
       requestUrl.search = params.encodedParams;
     } else if (params.params) {
-      for (const { name, value } of params.params)
+      for (const { name, value } of params.params) {
         requestUrl.searchParams.append(name, value);
+      }
     }
 
     const credentials = this._getHttpCredentials(requestUrl);
-    if (credentials?.send === 'always')
+    if (credentials?.send === 'always') {
       setBasicAuthorizationHeader(headers, credentials);
+    }
 
     const method = params.method?.toUpperCase() || 'GET';
-    let maxRedirects = params.maxRedirects ?? (defaults.maxRedirects ?? 20);
+    let maxRedirects = params.maxRedirects ?? defaults.maxRedirects ?? 20;
     maxRedirects = maxRedirects === 0 ? -1 : maxRedirects;
 
     const options: SendRequestOptions = {
@@ -233,21 +244,24 @@ export abstract class APIRequestContext extends SdkObject {
       maxRedirects,
       __testHookLookup: (params as any).__testHookLookup,
     };
-    // rejectUnauthorized = undefined is treated as true in Node.js 12.
-    if (params.ignoreHTTPSErrors || defaults.ignoreHTTPSErrors)
+    /** rejectUnauthorized = undefined is treated as true in Node.js 12. */
+    if (params.ignoreHTTPSErrors || defaults.ignoreHTTPSErrors) {
       options.rejectUnauthorized = false;
+    }
 
     const postData = serializePostData(params, headers);
-    if (postData)
+    if (postData) {
       setHeader(headers, 'content-length', String(postData.byteLength));
+    }
     const { body, log, response } = await this._sendRequestWithRetries(progress, requestUrl, options, postData, params.maxRetries);
     const failOnStatusCode = params.failOnStatusCode !== undefined ? params.failOnStatusCode : !!defaults.failOnStatusCode;
     if (failOnStatusCode && (response.status < 200 || response.status >= 400)) {
       let responseText = '';
       if (body.byteLength) {
         let text = body.toString('utf8');
-        if (text.length > 1000)
+        if (text.length > 1000) {
           text = text.substring(0, 997) + '...';
+        }
         responseText = `\nResponse text:\n${text}`;
       }
       throw new Error(`${response.status} ${response.statusText}${responseText}`);
@@ -258,39 +272,47 @@ export abstract class APIRequestContext extends SdkObject {
   }
 
   private _parseSetCookieHeader(responseUrl: string, setCookie: string[] | undefined): channels.NetworkCookie[] {
-    if (!setCookie)
+    if (!setCookie) {
       return [];
+    }
     const url = new URL(responseUrl);
-    // https://datatracker.ietf.org/doc/html/rfc6265#section-5.1.4
+    /** https://datatracker.ietf.org/doc/html/rfc6265#section-5.1.4 */
     const defaultPath = '/' + url.pathname.substr(1).split('/').slice(0, -1).join('/');
     const cookies: channels.NetworkCookie[] = [];
     for (const header of setCookie) {
-      // Decode cookie value?
+      /** Decode cookie value? */
       const cookie: channels.NetworkCookie | null = parseCookie(header);
-      if (!cookie)
+      if (!cookie) {
         continue;
-      // https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.3
-      if (!cookie.domain)
+      }
+      /** https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.3 */
+      if (!cookie.domain) {
         cookie.domain = url.hostname;
-      else
+      } else {
         assert(cookie.domain.startsWith('.') || !cookie.domain.includes('.'));
-      if (!domainMatches(url.hostname, cookie.domain!))
+      }
+      if (!domainMatches(url.hostname, cookie.domain!)) {
         continue;
-      // https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.4
-      if (!cookie.path || !cookie.path.startsWith('/'))
+      }
+      /** https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.4 */
+      if (!cookie.path || !cookie.path.startsWith('/')) {
         cookie.path = defaultPath;
+      }
       cookies.push(cookie);
     }
     return cookies;
   }
 
   private async _updateRequestCookieHeader(progress: Progress, url: URL, headers: HeadersObject) {
-    if (getHeader(headers, 'cookie') !== undefined)
+    if (getHeader(headers, 'cookie') !== undefined) {
       return;
+    }
     const contextCookies = await this.cookies(progress, [url.toString()]);
-    // Browser context returns cookies with domain matching both .example.com and
-    // example.com. Those without leading dot are only sent when domain is strictly
-    // matching example.com, but not for sub.example.com.
+    /**
+     * Browser context returns cookies with domain matching both .example.com and
+     * example.com. Those without leading dot are only sent when domain is strictly
+     * matching example.com, but not for sub.example.com.
+     */
     const cookies = contextCookies.filter(c => new Cookie(c).matches(url));
     if (cookies.length) {
       const valueArray = cookies.map(c => `${c.name}=${c.value}`);
@@ -298,7 +320,13 @@ export abstract class APIRequestContext extends SdkObject {
     }
   }
 
-  private async _sendRequestWithRetries(progress: Progress, url: URL, options: SendRequestOptions, postData?: Buffer, maxRetries?: number): Promise<SendRequestResult> {
+  private async _sendRequestWithRetries(
+    progress: Progress,
+    url: URL,
+    options: SendRequestOptions,
+    postData?: Buffer,
+    maxRetries?: number
+  ): Promise<SendRequestResult> {
     const log: string[] = [];
     maxRetries ??= 0;
     let backoff = 250;
@@ -306,16 +334,20 @@ export abstract class APIRequestContext extends SdkObject {
       try {
         return await this._sendRequest(progress, log, url, options, postData);
       } catch (e) {
-        if (isAbortError(e))
+        if (isAbortError(e)) {
           throw e;
+        }
         e = rewriteOpenSSLErrorIfNeeded(e);
-        if (maxRetries === 0)
+        if (maxRetries === 0) {
           throw e;
-        if (i === maxRetries)
+        }
+        if (i === maxRetries) {
           throw new Error(`Failed after ${i + 1} attempt(s): ${e}`);
-        // Retry on connection reset only.
-        if (e.code !== 'ECONNRESET')
+        }
+        /** Retry on connection reset only. */
+        if (e.code !== 'ECONNRESET') {
           throw e;
+        }
         const message = `  Received ECONNRESET, will retry after ${backoff}ms.`;
         log.push(message);
         progress.log(message);
@@ -326,47 +358,61 @@ export abstract class APIRequestContext extends SdkObject {
     throw new Error('Unreachable');
   }
 
-  private async _sendRequest(progress: Progress, log: string[], url: URL, options: SendRequestOptions, postData?: Buffer): Promise<SendRequestResult>{
+  private async _sendRequest(
+    progress: Progress,
+    log: string[],
+    url: URL,
+    options: SendRequestOptions,
+    postData?: Buffer
+  ): Promise<SendRequestResult> {
     const fetchLog = (message: string) => {
       log.push(message);
       progress.log(message);
     };
     await this._updateRequestCookieHeader(progress, url, options.headers);
 
-    const requestCookies = getHeader(options.headers, 'cookie')?.split(';').map(p => {
-      const indexOfEquals = p.indexOf('=');
-      const name = indexOfEquals !== -1 ? p.substring(0, indexOfEquals).trim() : p.trim();
-      const value = indexOfEquals !== -1 ? p.substring(indexOfEquals + 1).trim() : '';
-      return { name, value };
-    }) || [];
+    const requestCookies =
+      getHeader(options.headers, 'cookie')
+        ?.split(';')
+        .map(p => {
+          const indexOfEquals = p.indexOf('=');
+          const name = indexOfEquals !== -1 ? p.substring(0, indexOfEquals).trim() : p.trim();
+          const value = indexOfEquals !== -1 ? p.substring(indexOfEquals + 1).trim() : '';
+          return { name, value };
+        }) || [];
     const requestEvent: APIRequestEvent = {
       url,
       method: options.method!,
       headers: options.headers,
       cookies: requestCookies,
-      postData
+      postData,
     };
     this.emit(APIRequestContext.Events.Request, requestEvent);
 
-    if (this._disposed)
+    if (this._disposed) {
       throw new TargetClosedError(this._closeReason || 'Request context disposed.');
+    }
 
     let destroyRequest: (() => void) | undefined;
     progress.setAllowConcurrentOrNestedRaces(true);
     const resultPromise = new Promise<SendRequestResult>((fulfill, reject) => {
-      const requestConstructor: ((url: URL, options: http.RequestOptions, callback?: (res: http.IncomingMessage) => void) => http.ClientRequest)
-        = (url.protocol === 'https:' ? https : http).request;
-      // Proxy bypass rules and client certificates are resolved per hop, so that
-      // a redirect target picks its own agent and TLS options. Without a proxy agent,
-      // use this context's own agent (keep-alive, Happy Eyeballs).
+      const requestConstructor: (url: URL, options: http.RequestOptions, callback?: (res: http.IncomingMessage) => void) => http.ClientRequest = (
+        url.protocol === 'https:' ? https : http
+      ).request;
+      /**
+       * Proxy bypass rules and client certificates are resolved per hop, so that
+       * a redirect target picks its own agent and TLS options. Without a proxy agent,
+       * use this context's own agent (keep-alive, Happy Eyeballs).
+       */
       const requestOptions: https.RequestOptions = {
         ...options,
         ...happyEyeballsOptions,
         ...getMatchingTLSOptionsForOrigin(this._defaultOptions().clientCertificates, url.origin),
         agent: createProxyAgent(this._defaultOptions().proxy, url) ?? this._ensureAgent(url.protocol),
       };
-      if (options.__testHookLookup)
+      if (options.__testHookLookup) {
         requestOptions.lookup = lookupWithTestHook(options.__testHookLookup);
+      }
 
       const startAt = monotonicTime();
       const startAtWallTime = Date.now();
@@ -385,10 +431,13 @@ export abstract class APIRequestContext extends SdkObject {
       const listeners: RegisteredListener[] = [];
 
       const handleRequestError = (error: Error) => {
-        // Write errors after we received a response are swallowed, following undici behaviour:
-        // https://github.com/nodejs/undici/blob/01a912e49a50c48009ed2639d2a457a6ec26752a/lib/dispatcher/client-h1.js#L735
-        if (responseReceived && isNetworkConnectionError(error))
+        /**
+         * Write errors after we received a response are swallowed, following undici behaviour:
+         * https://github.com/nodejs/undici/blob/01a912e49a50c48009ed2639d2a457a6ec26752a/lib/dispatcher/client-h1.js#L735
+         */
+        if (responseReceived && isNetworkConnectionError(error)) {
           return;
+        }
         reject(flattenAggregateError(error));
       };
 
@@ -398,19 +447,20 @@ export abstract class APIRequestContext extends SdkObject {
 
         const notifyRequestFinished = (body?: Buffer) => {
           const endAt = monotonicTime();
-          // spec: http://www.softwareishard.com/blog/har-12-spec/#timings
+          /** spec: http://www.softwareishard.com/blog/har-12-spec/#timings */
           const connectEnd = tlsHandshakeAt ?? tcpConnectionAt;
           const timings: har.Timings = {
             send: requestFinishAt! - startAt,
             wait: responseAt - requestFinishAt!,
             receive: endAt - responseAt,
             dns: dnsLookupAt ? dnsLookupAt - startAt : -1,
-            connect: connectEnd ? connectEnd - startAt : -1, // "If [ssl] is defined then the time is also included in the connect field "
+            /** "If [ssl] is defined then the time is also included in the connect field " */
+            connect: connectEnd ? connectEnd - startAt : -1,
             ssl: tlsHandshakeAt ? tlsHandshakeAt - tcpConnectionAt! : -1,
             blocked: reusedSocketAt ? reusedSocketAt - startAt : -1,
           };
 
-          // spec: https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming
+          /** spec: https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming */
           const requestStartAt = connectEnd ?? reusedSocketAt;
           const resourceTiming: channels.ResourceTiming = {
             startTime: startAtWallTime,
@@ -441,16 +491,19 @@ export abstract class APIRequestContext extends SdkObject {
           return { resourceTiming, responseEndTiming: endAt - startAt };
         };
         fetchLog(`← ${response.statusCode} ${response.statusMessage}`);
-        for (const [name, value] of Object.entries(response.headers))
+        for (const [name, value] of Object.entries(response.headers)) {
           fetchLog(`  ${name}: ${value}`);
+        }
 
-        const cookies = this._parseSetCookieHeader(response.url || url.toString(), response.headers['set-cookie']) ;
+        const cookies = this._parseSetCookieHeader(response.url || url.toString(), response.headers['set-cookie']);
         if (cookies.length) {
           try {
             await this.addCookies(cookies);
-          } catch (e) {
-            // Cookie value is limited by 4096 characters in the browsers. If setCookies failed,
-            // we try setting each cookie individually just in case only some of them are bad.
+          } catch {
+            /**
+             * Cookie value is limited by 4096 characters in the browsers. If setCookies failed,
+             * we try setting each cookie individually just in case only some of them are bad.
+             */
             await Promise.all(cookies.map(c => this.addCookies([c]).catch(() => {})));
           }
         }
@@ -464,11 +517,10 @@ export abstract class APIRequestContext extends SdkObject {
           const headers = { ...options.headers };
           removeHeader(headers, `cookie`);
 
-          // HTTP-redirect fetch step 13 (https://fetch.spec.whatwg.org/#http-redirect-fetch)
+          /** HTTP-redirect fetch step 13 (https://fetch.spec.whatwg.org/#http-redirect-fetch) */
           const status = response.statusCode!;
           let method = options.method!;
-          if ((status === 301 || status === 302) && method === 'POST' ||
-              status === 303 && !['GET', 'HEAD'].includes(method)) {
+          if (((status === 301 || status === 302) && method === 'POST') || (status === 303 && !['GET', 'HEAD'].includes(method))) {
             method = 'GET';
             postData = undefined;
             removeHeader(headers, `content-encoding`);
@@ -478,26 +530,28 @@ export abstract class APIRequestContext extends SdkObject {
             removeHeader(headers, `content-type`);
           }
 
-
           const redirectOptions: SendRequestOptions = {
             method,
             headers,
             maxRedirects: options.maxRedirects - 1,
             __testHookLookup: options.__testHookLookup,
           };
-          // rejectUnauthorized = undefined is treated as true in node 12.
-          if (options.rejectUnauthorized === false)
+          /** rejectUnauthorized = undefined is treated as true in node 12. */
+          if (options.rejectUnauthorized === false) {
             redirectOptions.rejectUnauthorized = false;
+          }
 
-          // HTTP-redirect fetch step 4: If locationURL is null, then return response.
-          // Best-effort UTF-8 decoding, per spec it's US-ASCII only, but browsers are more lenient.
-          // Node.js parses it as Latin1 via std::v8::String, so we convert it to UTF-8.
+          /**
+           * HTTP-redirect fetch step 4: If locationURL is null, then return response.
+           * Best-effort UTF-8 decoding, per spec it's US-ASCII only, but browsers are more lenient.
+           * Node.js parses it as Latin1 via std::v8::String, so we convert it to UTF-8.
+           */
           const locationHeaderValue = Buffer.from(response.headers.location ?? '', 'latin1').toString('utf8');
           if (locationHeaderValue) {
             let locationURL;
             try {
               locationURL = new URL(locationHeaderValue, url);
-            } catch (error) {
+            } catch {
               reject(new Error(`uri requested responds with an invalid redirect URL: ${locationHeaderValue}`));
               request.destroy();
               return;
@@ -505,9 +559,10 @@ export abstract class APIRequestContext extends SdkObject {
 
             setHeader(headers, 'host', locationURL.host);
 
-            // Drop credentials scoped to the original origin on cross-origin redirects.
-            if (locationURL.origin !== url.origin)
+            /** Drop credentials scoped to the original origin on cross-origin redirects. */
+            if (locationURL.origin !== url.origin) {
               removeHeader(headers, 'authorization');
+            }
 
             notifyRequestFinished();
             fulfill(this._sendRequest(progress, log, locationURL, redirectOptions, postData));
@@ -552,32 +607,34 @@ export abstract class APIRequestContext extends SdkObject {
         if (encoding === 'gzip' || encoding === 'x-gzip') {
           transform = zlib.createGunzip({
             flush: zlib.constants.Z_SYNC_FLUSH,
-            finishFlush: zlib.constants.Z_SYNC_FLUSH
+            finishFlush: zlib.constants.Z_SYNC_FLUSH,
           });
         } else if (encoding === 'br') {
           transform = zlib.createBrotliDecompress({
             flush: zlib.constants.BROTLI_OPERATION_FLUSH,
-            finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH
+            finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH,
           });
         } else if (encoding === 'deflate') {
           transform = zlib.createInflate();
         }
         if (transform) {
-          // Brotli and deflate decompressors throw if the input stream is empty.
+          /** Brotli and deflate decompressors throw if the input stream is empty. */
           const emptyStreamTransform = new SafeEmptyStreamTransform(notifyBodyFinished);
           body = pipeline(response, emptyStreamTransform, transform, e => {
             if (e) {
-              if (isNetworkConnectionError(e))
+              if (isNetworkConnectionError(e)) {
                 reject(e);
-              else
+              } else {
                 reject(new Error(`failed to decompress '${encoding}' encoding: ${e.message}`));
+              }
             }
           });
           body.on('error', e => {
-            if (isNetworkConnectionError(e))
+            if (isNetworkConnectionError(e)) {
               reject(e);
-            else
+            } else {
               reject(new Error(`failed to decompress '${encoding}' encoding: ${e}`));
+            }
           });
         } else {
           response.on('aborted', () => reject(new Error('aborted')));
@@ -591,35 +648,39 @@ export abstract class APIRequestContext extends SdkObject {
       destroyRequest = () => request.destroy();
 
       listeners.push(
-          eventsHelper.addEventListener(this, APIRequestContext.Events.Dispose, () => {
-            reject(new TargetClosedError(this._closeReason || 'Request context disposed.'));
-            request.destroy();
-          })
+        eventsHelper.addEventListener(this, APIRequestContext.Events.Dispose, () => {
+          reject(new TargetClosedError(this._closeReason || 'Request context disposed.'));
+          request.destroy();
+        })
       );
       request.on('close', () => eventsHelper.removeEventListeners(listeners));
 
       const captureSecurityDetails = (socket: net.Socket) => {
-        if (!(socket instanceof TLSSocket))
+        if (!(socket instanceof TLSSocket)) {
           return;
+        }
         const protocol = socket.getProtocol() ?? undefined;
         const peerCertificate = socket.getPeerCertificate();
-        // getPeerCertificate() can return null for an already-destroyed socket.
-        // See https://github.com/microsoft/playwright/issues/43728.
-        if (!peerCertificate)
+        /**
+         * getPeerCertificate() can return null for an already-destroyed socket.
+         * See https://github.com/microsoft/playwright/issues/43728.
+         */
+        if (!peerCertificate) {
           return;
+        }
         if (!peerCertificate.valid_from) {
-          // A resumed TLS session returns an empty getPeerCertificate(), and we use the cached data.
+          /** A resumed TLS session returns an empty getPeerCertificate(), and we use the cached data. */
           securityDetails = { ...this._certificateDetails.get(certificateCacheKey), protocol };
           return;
         }
-        // Multi-value RDNs are reported as string arrays, take the first common name.
-        const commonName = (field: string | string[] | undefined) => Array.isArray(field) ? field[0] : field;
+        /** Multi-value RDNs are reported as string arrays, take the first common name. */
+        const commonName = (field: string | string[] | undefined) => (Array.isArray(field) ? field[0] : field);
         securityDetails = {
           protocol,
           subjectName: commonName(peerCertificate.subject?.CN),
           validFrom: new Date(peerCertificate.valid_from).getTime() / 1000,
           validTo: new Date(peerCertificate.valid_to).getTime() / 1000,
-          issuer: commonName(peerCertificate.issuer?.CN)
+          issuer: commonName(peerCertificate.issuer?.CN),
         };
         this._certificateDetails.set(certificateCacheKey, securityDetails);
       };
@@ -629,11 +690,14 @@ export abstract class APIRequestContext extends SdkObject {
         serverPort = socket.remotePort;
 
         socket.on('error', handleRequestError);
-        // Drop on keep-alive reuse so listeners do not accumulate. Keep if destroyed:
-        // a late write EPIPE may still fire after a refused-body reset.
+        /**
+         * Drop on keep-alive reuse so listeners do not accumulate. Keep if destroyed:
+         * a late write EPIPE may still fire after a refused-body reset.
+         */
         request.once('close', () => {
-          if (!socket.destroyed)
+          if (!socket.destroyed) {
             socket.off('error', handleRequestError);
+          }
         });
 
         if (request.reusedSocket) {
@@ -643,37 +707,46 @@ export abstract class APIRequestContext extends SdkObject {
         }
 
         listeners.push(
-            eventsHelper.addEventListener(socket, 'lookup', () => { dnsLookupAt = monotonicTime(); }),
-            eventsHelper.addEventListener(socket, 'connect', () => {
-              tcpConnectionAt = monotonicTime();
-              serverIPAddress = socket.remoteAddress;
-              serverPort = socket.remotePort;
-            }),
-            eventsHelper.addEventListener(socket, 'secureConnect', () => {
-              tlsHandshakeAt = monotonicTime();
-              captureSecurityDetails(socket);
-            }),
+          eventsHelper.addEventListener(socket, 'lookup', () => {
+            dnsLookupAt = monotonicTime();
+          }),
+          eventsHelper.addEventListener(socket, 'connect', () => {
+            tcpConnectionAt = monotonicTime();
+            serverIPAddress = socket.remoteAddress;
+            serverPort = socket.remotePort;
+          }),
+          eventsHelper.addEventListener(socket, 'secureConnect', () => {
+            tlsHandshakeAt = monotonicTime();
+            captureSecurityDetails(socket);
+          })
         );
       });
-      request.on('finish', () => { requestFinishAt = monotonicTime(); });
+      request.on('finish', () => {
+        requestFinishAt = monotonicTime();
+      });
 
       fetchLog(`→ ${options.method} ${url.toString()}`);
       if (options.headers) {
-        for (const [name, value] of Object.entries(options.headers))
+        for (const [name, value] of Object.entries(options.headers)) {
           fetchLog(`  ${name}: ${value}`);
+        }
       }
 
-      if (postData)
+      if (postData) {
         request.write(postData);
+      }
       request.end();
     });
 
-    return progress.race(resultPromise).catch(error => {
-      destroyRequest?.();
-      throw error;
-    }).finally(() => {
-      progress.setAllowConcurrentOrNestedRaces(false);
-    });
+    return progress
+      .race(resultPromise)
+      .catch(error => {
+        destroyRequest?.();
+        throw error;
+      })
+      .finally(() => {
+        progress.setAllowConcurrentOrNestedRaces(false);
+      });
   }
 
   private _getHttpCredentials(url: URL) {
@@ -689,15 +762,16 @@ class SafeEmptyStreamTransform extends Transform {
     super();
     this._onEmptyStreamCallback = onEmptyStreamCallback;
   }
-  override _transform(chunk: any, encoding: BufferEncoding, callback: TransformCallback): void {
+  override _transform(chunk: any, _encoding: BufferEncoding, callback: TransformCallback): void {
     this._receivedSomeData = true;
     callback(null, chunk);
   }
   override _flush(callback: TransformCallback): void {
-    if (this._receivedSomeData)
+    if (this._receivedSomeData) {
       callback(null);
-    else
+    } else {
       this._onEmptyStreamCallback();
+    }
   }
 }
 
@@ -747,11 +821,13 @@ export class BrowserContextAPIRequestContext extends APIRequestContext {
     await this._context.clearCookies(options);
   }
 
-  override async storageState(progress: Progress, params: { indexedDB?: boolean, opfs?: boolean }): Promise<channels.APIRequestContextStorageStateResult> {
+  override async storageState(
+    progress: Progress,
+    params: { indexedDB?: boolean; opfs?: boolean }
+  ): Promise<channels.APIRequestContextStorageStateResult> {
     return this._context.storageState(progress, params);
   }
 }
-
 
 export class GlobalAPIRequestContext extends APIRequestContext {
   private readonly _cookieStore: CookieStore = new CookieStore();
@@ -796,18 +872,20 @@ export class GlobalAPIRequestContext extends APIRequestContext {
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]): Promise<void> {
-    this._cookieStore.addCookies(rewriteCookies(cookies).map(c => ({
-      expires: -1,
-      httpOnly: false,
-      secure: false,
-      sameSite: 'Lax',
-      ...c,
-      domain: c.domain!,
-      path: c.path!,
-    })));
+    this._cookieStore.addCookies(
+      rewriteCookies(cookies).map(c => ({
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+        ...c,
+        domain: c.domain!,
+        path: c.path!,
+      }))
+    );
   }
 
-  async cookies(progress: Progress, urls: string[]): Promise<channels.NetworkCookie[]> {
+  async cookies(_progress: Progress, urls: string[]): Promise<channels.NetworkCookie[]> {
     return filterCookies(this._cookieStore.allCookies(), urls);
   }
 
@@ -815,7 +893,10 @@ export class GlobalAPIRequestContext extends APIRequestContext {
     this._cookieStore.removeCookies(cookie => cookieMatchesClearFilter(cookie, options));
   }
 
-  override async storageState(progress: Progress, { indexedDB = false, opfs = false }: { indexedDB?: boolean, opfs?: boolean }): Promise<channels.APIRequestContextStorageStateResult> {
+  override async storageState(
+    _progress: Progress,
+    { indexedDB = false, opfs = false }: { indexedDB?: boolean; opfs?: boolean }
+  ): Promise<channels.APIRequestContextStorageStateResult> {
     return {
       cookies: this._cookieStore.allCookies(),
       origins: (this._origins || []).map(origin => ({
@@ -829,8 +910,9 @@ export class GlobalAPIRequestContext extends APIRequestContext {
 
 function toHeadersArray(rawHeaders: string[]): types.HeadersArray {
   const result: types.HeadersArray = [];
-  for (let i = 0; i < rawHeaders.length; i += 2)
+  for (let i = 0; i < rawHeaders.length; i += 2) {
     result.push({ name: rawHeaders[i], value: rawHeaders[i + 1] });
+  }
   return result;
 }
 
@@ -838,40 +920,48 @@ const redirectStatus = [301, 302, 303, 307, 308];
 
 function parseCookie(header: string): channels.NetworkCookie | null {
   const raw = parseRawCookie(header);
-  if (!raw)
+  if (!raw) {
     return null;
+  }
   const cookie: channels.NetworkCookie = {
     domain: '',
     path: '',
     expires: -1,
     httpOnly: false,
     secure: false,
-    // From https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie/SameSite
-    // The cookie-sending behavior if SameSite is not specified is SameSite=Lax.
+    /**
+     * From https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie/SameSite
+     * The cookie-sending behavior if SameSite is not specified is SameSite=Lax.
+     */
     sameSite: 'Lax',
-    ...raw
+    ...raw,
   };
   return cookie;
 }
 
 function serializePostData(params: channels.APIRequestContextFetchParams, headers: HeadersObject): Buffer | undefined {
-  assert((params.postData ? 1 : 0) + (params.jsonData ? 1 : 0) + (params.formData ? 1 : 0) + (params.multipartData ? 1 : 0) <= 1, `Only one of 'data', 'form' or 'multipart' can be specified`);
+  assert(
+    (params.postData ? 1 : 0) + (params.jsonData ? 1 : 0) + (params.formData ? 1 : 0) + (params.multipartData ? 1 : 0) <= 1,
+    `Only one of 'data', 'form' or 'multipart' can be specified`
+  );
   if (params.jsonData !== undefined) {
     setHeader(headers, 'content-type', 'application/json', true);
     return Buffer.from(params.jsonData, 'utf8');
   } else if (params.formData) {
     const searchParams = new URLSearchParams();
-    for (const { name, value } of params.formData)
+    for (const { name, value } of params.formData) {
       searchParams.append(name, value);
+    }
     setHeader(headers, 'content-type', 'application/x-www-form-urlencoded', true);
     return Buffer.from(searchParams.toString(), 'utf8');
   } else if (params.multipartData) {
     const formData = new MultipartFormData();
     for (const field of params.multipartData) {
-      if (field.file)
+      if (field.file) {
         formData.addFileField(field.name, field.file);
-      else if (field.value !== undefined)
+      } else if (field.value !== undefined) {
         formData.addField(field.name, field.value);
+      }
     }
     setHeader(headers, 'content-type', formData.contentTypeHeader(), true);
     return formData.finish();
@@ -884,10 +974,11 @@ function serializePostData(params: channels.APIRequestContextFetchParams, header
 
 function setHeader(headers: { [name: string]: string }, name: string, value: string, keepExisting = false) {
   const existing = Object.entries(headers).find(pair => pair[0].toLowerCase() === name.toLowerCase());
-  if (!existing)
+  if (!existing) {
     headers[name] = value;
-  else if (!keepExisting)
+  } else if (!keepExisting) {
     headers[existing[0]] = value;
+  }
 }
 
 function getHeader(headers: HeadersObject, name: string) {
@@ -897,8 +988,9 @@ function getHeader(headers: HeadersObject, name: string) {
 
 function removeHeader(headers: { [name: string]: string }, name: string) {
   const existing = Object.entries(headers).find(pair => pair[0].toLowerCase() === name.toLowerCase());
-  if (existing)
+  if (existing) {
     delete headers[existing[0]];
+  }
 }
 
 function isNetworkConnectionError(e: any): boolean {
@@ -922,10 +1014,11 @@ function lookupWithTestHook(testHookLookup: (hostname: string) => LookupAddress[
         callback(error as NodeJS.ErrnoException, '');
         return;
       }
-      if (options.all)
+      if (options.all) {
         callback(null, addresses);
-      else
+      } else {
         callback(null, addresses[0].address, addresses[0].family);
+      }
     });
   };
 }

@@ -17,12 +17,12 @@
 import fs from 'fs';
 import { androidTest as test, expect } from './androidTest';
 
-test('androidDevice.model', async function({ androidDevice }) {
+test('androidDevice.model', async function ({ androidDevice }) {
   expect(androidDevice.model()).toContain('sdk_gphone');
   expect(androidDevice.model()).toContain('x86_64');
 });
 
-test('androidDevice.launchBrowser', async function({ androidDevice }) {
+test('androidDevice.launchBrowser', async function ({ androidDevice }) {
   const context = await androidDevice.launchBrowser();
   const [page] = context.pages();
   await page.goto('data:text/html,<title>Hello world!</title>');
@@ -31,10 +31,7 @@ test('androidDevice.launchBrowser', async function({ androidDevice }) {
 });
 
 test('androidDevice.launchBrowser should treat args correctly', async ({ androidDevice }) => {
-  for (const arg of [
-    "--user-agent='I am Foo'",
-    '--user-agent="I am Foo"',
-  ]) {
+  for (const arg of ["--user-agent='I am Foo'", '--user-agent="I am Foo"']) {
     await test.step(`arg: ${arg}`, async () => {
       const context = await androidDevice.launchBrowser({ args: [arg] });
       const page = await context.newPage();
@@ -46,15 +43,17 @@ test('androidDevice.launchBrowser should treat args correctly', async ({ android
 });
 
 test('androidDevice.launchBrowser should throw for bad proxy server value', async ({ androidDevice }) => {
-  const error = await androidDevice.launchBrowser({
-    // @ts-expect-error server must be a string
-    proxy: { server: 123 }
-  }).catch(e => e);
+  const error = await androidDevice
+    .launchBrowser({
+      // @ts-expect-error server must be a string
+      proxy: { server: 123 },
+    })
+    .catch(e => e);
   expect(error.message).toContain('proxy.server: expected string, got number');
 });
 
-test('androidDevice.launchBrowser should pass proxy config', async ({ androidDevice, server, mode, loopback }) => {
-  server.setRoute('/target.html', async (req, res) => {
+test('androidDevice.launchBrowser should pass proxy config', async ({ androidDevice, server, mode: _mode, loopback }) => {
+  server.setRoute('/target.html', async (_req, res) => {
     res.end('<html><title>Served by the proxy</title></html>');
   });
   const context = await androidDevice.launchBrowser({ proxy: { server: `${loopback}:${server.PORT}` } });
@@ -64,7 +63,7 @@ test('androidDevice.launchBrowser should pass proxy config', async ({ androidDev
   await context.close();
 });
 
-test('should create new page', async function({ androidDevice }) {
+test('should create new page', async function ({ androidDevice }) {
   const context = await androidDevice.launchBrowser();
   const page = await context.newPage();
   await page.goto('data:text/html,<title>Hello world!</title>');
@@ -73,7 +72,7 @@ test('should create new page', async function({ androidDevice }) {
   await context.close();
 });
 
-test('should check', async function({ androidDevice }) {
+test('should check', async function ({ androidDevice }) {
   const context = await androidDevice.launchBrowser();
   const [page] = context.pages();
   await page.setContent(`<input id='checkbox' type='checkbox'></input>`);
@@ -83,7 +82,7 @@ test('should check', async function({ androidDevice }) {
   await context.close();
 });
 
-test('should take page screenshot', async function({ androidDevice }) {
+test('should take page screenshot', async function ({ androidDevice }) {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26342' });
   test.fixme(true, 'Sometimes fails with Protocol error (Page.captureScreenshot): Unable to capture screenshot');
   test.fixme(true, 'Regular screenshot has an extra pixel border');
@@ -144,9 +143,16 @@ test('should be able to pass context options', async ({ androidDevice, httpsServ
   await page.goto('./empty.html');
   expect(page.url()).toBe(httpsServer.PREFIX + '/empty.html');
 
-  expect(await page.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
-    resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })))).toEqual({ latitude: 10, longitude: 10 });
+  expect(
+    await page.evaluate(
+      () =>
+        new Promise(resolve =>
+          navigator.geolocation.getCurrentPosition(position => {
+            resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+          })
+        )
+    )
+  ).toEqual({ latitude: 10, longitude: 10 });
 
   expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(true);
   expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(false);
@@ -158,7 +164,7 @@ test('should record har', async ({ androidDevice }) => {
   const harPath = test.info().outputPath('test.har');
 
   const context = await androidDevice.launchBrowser({
-    recordHar: { path: harPath }
+    recordHar: { path: harPath },
   });
   const [page] = context.pages();
   await page.goto('data:text/html,<title>Hello</title>');

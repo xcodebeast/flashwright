@@ -31,23 +31,23 @@ export const handleDialog = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, params, _response) => {
     const dialogState = tab.modalStates().find(state => state.type === 'dialog');
-    if (!dialogState)
+    if (!dialogState) {
       throw new Error('No dialog visible');
+    }
 
     tab.clearModalState(dialogState);
     await tab.waitForCompletion(async () => {
-      if (params.accept)
+      if (params.accept) {
         await dialogState.dialog.accept(params.promptText);
-      else
+      } else {
         await dialogState.dialog.dismiss();
+      }
     });
   },
 
   clearsModalState: 'dialog',
 });
 
-export default [
-  handleDialog,
-];
+export default [handleDialog];

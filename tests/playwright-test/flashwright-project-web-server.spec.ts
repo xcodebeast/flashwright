@@ -63,7 +63,7 @@ test('each project starts its own web server', async ({ runInlineTest }, { worke
   expect(both.exitCode).toBe(0);
   expect(both.passed).toBe(2);
 
-  // A project that does not run does not start its server.
+  /** A project that does not run does not start its server. */
   const shop = await runInlineTest(files, { project: 'shop' });
   expect(shop.exitCode).toBe(0);
   expect(shop.passed).toBe(1);
@@ -71,7 +71,7 @@ test('each project starts its own web server', async ({ runInlineTest }, { worke
   expect(admin.exitCode).toBe(0);
   expect(admin.passed).toBe(1);
 
-  // Nor does a project whose tests are all filtered out.
+  /** Nor does a project whose tests are all filtered out. */
   const filtered = await runInlineTest(files, { grep: 'nothing' }, { BOTH: '1' });
   expect(filtered.output).not.toContain('WebServer');
 });
@@ -93,7 +93,14 @@ test('servers stop at the end of the run', async ({ runInlineTest }, { workerInd
     `,
   });
   expect(result.exitCode).toBe(0);
-  await expect.poll(() => fetch(`http://localhost:${port}/hello`).then(() => 'up', () => 'down')).toBe('down');
+  await expect
+    .poll(() =>
+      fetch(`http://localhost:${port}/hello`).then(
+        () => 'up',
+        () => 'down'
+      )
+    )
+    .toBe('down');
 });
 
 test('a server that does not start fails the run', async ({ runInlineTest }) => {

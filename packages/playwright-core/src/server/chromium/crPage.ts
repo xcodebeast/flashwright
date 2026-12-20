@@ -46,23 +46,28 @@ import type { Progress } from '../progress';
 import type * as types from '../types';
 import type * as channels from '../channels';
 
+export type WindowBounds = { top?: number; left?: number; width?: number; height?: number };
 
-export type WindowBounds = { top?: number, left?: number, width?: number, height?: number };
-
-// Browsers disallow these WebUI hosts in off-the-record profiles and redirect them to the original
-// profile, which crashes when the profile was created over CDP. Edge allows most of them in InPrivate.
-// See https://github.com/microsoft/playwright/issues/41935.
+/**
+ * Browsers disallow these WebUI hosts in off-the-record profiles and redirect them to the original
+ * profile, which crashes when the profile was created over CDP. Edge allows most of them in InPrivate.
+ * See https://github.com/microsoft/playwright/issues/41935.
+ */
 const kCrashingWebUIHosts = {
   chromium: new Set(['apps', 'extensions', 'help', 'history', 'password-manager', 'settings']),
   edge: new Set(['history']),
 };
 
-// Flashwright: instantAnimations runs the document timelines this much faster, so that even
-// a ten-second animation ends within a frame.
+/**
+ * Flashwright: instantAnimations runs the document timelines this much faster, so that even
+ * a ten-second animation ends within a frame.
+ */
 export const kInstantAnimationsPlaybackRate = 1000;
 
-// Chromium canonicalizes WebUI urls as standard ones, so "VIEW-SOURCE:Chrome:Settings" ends up
-// being "chrome://settings/".
+/**
+ * Chromium canonicalizes WebUI urls as standard ones, so "VIEW-SOURCE:Chrome:Settings" ends up
+ * being "chrome://settings/".
+ */
 function webUIHost(url: string): string {
   const match = /^(?:view-source:)?(?:chrome|edge):\/*([^/?#]+)/i.exec(url);
   const authority = match ? `http://${match[1]}` : '';
@@ -84,11 +89,13 @@ export class CRPage implements PageDelegate {
   private readonly _coverage: CRCoverage;
   readonly _browserContext: CRBrowserContext;
 
-  // Holds window features for the next popup being opened via window.open,
-  // until the popup target arrives. This could be racy if two oopifs
-  // simultaneously call window.open with window features: the order
-  // of their Page.windowOpen events is not guaranteed to match the order
-  // of new popup targets.
+  /**
+   * Holds window features for the next popup being opened via window.open,
+   * until the popup target arrives. This could be racy if two oopifs
+   * simultaneously call window.open with window features: the order
+   * of their Page.windowOpen events is not guaranteed to match the order
+   * of new popup targets.
+   */
   readonly _nextWindowOpenPopupFeatures: string[][] = [];
 
   static mainFrameSession(page: Page): FrameSession {
@@ -107,12 +114,16 @@ export class CRPage implements PageDelegate {
     this._coverage = new CRCoverage(client);
     this._browserContext = browserContext;
     this._page = new Page(this, browserContext);
-    // Create a unique utility world for this Playwright instance, just in case there
-    // are multiple instances of Playwright connected to the same browser page.
+    /**
+     * Create a unique utility world for this Playwright instance, just in case there
+     * are multiple instances of Playwright connected to the same browser page.
+     */
     this.utilityWorldName = `__playwright_utility_world_${this._page.guid}`;
     this._networkManager = new CRNetworkManager(this._page, null);
-    // Sync any browser context state to the network manager. This does not talk over CDP because
-    // we have not connected any sessions to the network manager yet.
+    /**
+     * Sync any browser context state to the network manager. This does not talk over CDP because
+     * we have not connected any sessions to the network manager yet.
+     */
     this.updateOffline();
     this.updateExtraHTTPHeaders();
     this.updateHttpCredentials();
@@ -122,35 +133,42 @@ export class CRPage implements PageDelegate {
     if (opener && !browserContext._options.noDefaultViewport) {
       const features = opener._nextWindowOpenPopupFeatures.shift() || [];
       const viewportSize = helper.getViewportSizeFromWindowFeatures(features);
-      if (viewportSize)
+      if (viewportSize) {
         this._page.setEmulatedSizeFromWindowOpen({ viewport: viewportSize, screen: viewportSize });
+      }
     }
 
     this._mainFrameSession._initialize(bits.hasUIWindow).then(
-        () => this._page.reportAsNew(this._opener?._page, undefined),
-        error => this._page.reportAsNew(this._opener?._page, error));
+      () => this._page.reportAsNew(this._opener?._page, undefined),
+      error => this._page.reportAsNew(this._opener?._page, error)
+    );
   }
 
   private async _forAllFrameSessions(cb: (frame: FrameSession) => Promise<any>) {
     const frameSessions = Array.from(this._sessions.values());
-    await Promise.all(frameSessions.map(frameSession => {
-      if (frameSession._isMainFrame())
-        return cb(frameSession);
-      return cb(frameSession).catch(e => {
-        // Broadcasting a message to the closed iframe should be a noop.
-        if (isSessionClosedError(e))
-          return;
-        throw e;
-      });
-    }));
+    await Promise.all(
+      frameSessions.map(frameSession => {
+        if (frameSession._isMainFrame()) {
+          return cb(frameSession);
+        }
+        return cb(frameSession).catch(e => {
+          /** Broadcasting a message to the closed iframe should be a noop. */
+          if (isSessionClosedError(e)) {
+            return;
+          }
+          throw e;
+        });
+      })
+    );
   }
 
   _sessionForFrame(frame: frames.Frame): FrameSession {
-    // Frame id equals target id.
+    /** Frame id equals target id. */
     while (!this._sessions.has(frame._id)) {
       const parent = frame.parentFrame();
-      if (!parent)
+      if (!parent) {
         throw new Error(`Frame has been detached.`);
+      }
       frame = parent;
     }
     return this._sessions.get(frame._id)!;
@@ -166,8 +184,9 @@ export class CRPage implements PageDelegate {
   }
 
   didClose() {
-    for (const session of this._sessions.values())
+    for (const session of this._sessions.values()) {
       session.dispose();
+    }
     this._page._didClose();
   }
 
@@ -177,18 +196,19 @@ export class CRPage implements PageDelegate {
   }
 
   private _assertNavigationDoesNotCrashBrowser(url: string) {
-    if (this._browserContext.isPersistentContext())
+    if (this._browserContext.isPersistentContext()) {
       return;
+    }
     const isEdge = this._browserContext._browser.userAgent().includes('Edg/');
-    if ((isEdge ? kCrashingWebUIHosts.edge : kCrashingWebUIHosts.chromium).has(webUIHost(url)))
-      throw new Error(`Cannot navigate to "${url}": this page is not available in an isolated browser context, and opening it crashes the browser. Use browserType.launchPersistentContext() instead.`);
+    if ((isEdge ? kCrashingWebUIHosts.edge : kCrashingWebUIHosts.chromium).has(webUIHost(url))) {
+      throw new Error(
+        `Cannot navigate to "${url}": this page is not available in an isolated browser context, and opening it crashes the browser. Use browserType.launchPersistentContext() instead.`
+      );
+    }
   }
 
   async updateExtraHTTPHeaders(): Promise<void> {
-    const headers = network.mergeHeaders([
-      this._browserContext._options.extraHTTPHeaders,
-      this._page.extraHTTPHeaders()
-    ]);
+    const headers = network.mergeHeaders([this._browserContext._options.extraHTTPHeaders, this._page.extraHTTPHeaders()]);
     await this._networkManager.setExtraHTTPHeaders(headers);
   }
 
@@ -235,8 +255,9 @@ export class CRPage implements PageDelegate {
   private async _go(delta: number): Promise<boolean> {
     const history = await this._mainFrameSession._client.send('Page.getNavigationHistory');
     const entry = history.entries[history.currentIndex + delta];
-    if (!entry)
+    if (!entry) {
       return false;
+    }
     await this._mainFrameSession._client.send('Page.navigateToHistoryEntry', { entryId: entry.id });
     return true;
   }
@@ -266,17 +287,28 @@ export class CRPage implements PageDelegate {
   }
 
   async closePage(runBeforeUnload: boolean): Promise<void> {
-    if (runBeforeUnload)
+    if (runBeforeUnload) {
       await this._mainFrameSession._client.send('Page.close');
-    else
+    } else {
       await this._browserContext._browser._closePage(this);
+    }
   }
 
-  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number; }): Promise<void> {
+  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number }): Promise<void> {
     await this._mainFrameSession._client.send('Emulation.setDefaultBackgroundColorOverride', { color });
   }
 
-  async takeScreenshot(progress: Progress, format: 'png' | 'jpeg' | 'webp', documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device', optimizeForSpeed?: boolean, whileCapturing?: () => void): Promise<Buffer> {
+  async takeScreenshot(
+    progress: Progress,
+    format: 'png' | 'jpeg' | 'webp',
+    documentRect: types.Rect | undefined,
+    viewportRect: types.Rect | undefined,
+    quality: number | undefined,
+    fitsViewport: boolean,
+    scale: 'css' | 'device',
+    optimizeForSpeed?: boolean,
+    whileCapturing?: () => void
+  ): Promise<Buffer> {
     const { visualViewport, contentSize, cssContentSize } = await progress.race(this._mainFrameSession._client.send('Page.getLayoutMetrics'));
     if (!documentRect) {
       documentRect = {
@@ -285,29 +317,40 @@ export class CRPage implements PageDelegate {
         ...helper.enclosingIntSize({
           width: viewportRect!.width / visualViewport.scale,
           height: viewportRect!.height / visualViewport.scale,
-        })
+        }),
       };
     }
-    // When taking screenshots with documentRect (based on the page content, not viewport),
-    // ignore current page scale.
+    /**
+     * When taking screenshots with documentRect (based on the page content, not viewport),
+     * ignore current page scale.
+     */
     const clip = { ...documentRect, scale: viewportRect ? visualViewport.scale : 1 };
     if (scale === 'css') {
-      // deviceScaleFactor override does not affect layout metrics, so if it is set,
-      // we use its value rather than computed one.
-      const deviceScaleFactor =  this._mainFrameSession._metricsOverride?.deviceScaleFactor || contentSize.width / cssContentSize.width || 1;
+      /**
+       * deviceScaleFactor override does not affect layout metrics, so if it is set,
+       * we use its value rather than computed one.
+       */
+      const deviceScaleFactor = this._mainFrameSession._metricsOverride?.deviceScaleFactor || contentSize.width / cssContentSize.width || 1;
       clip.scale /= deviceScaleFactor;
     }
-    // Flashwright: Electron ships its own Chromium, which the speed-optimized encoding was not
-    // verified against; keep Playwright's default there.
-    if (this._browserContext._browser.options.name === 'electron')
+    /**
+     * Flashwright: Electron ships its own Chromium, which the speed-optimized encoding was not
+     * verified against; keep Playwright's default there.
+     */
+    if (this._browserContext._browser.options.name === 'electron') {
       optimizeForSpeed = undefined;
-    const captured = progress.race(this._mainFrameSession._client.send('Page.captureScreenshot', { format, quality, clip, captureBeyondViewport: !fitsViewport, optimizeForSpeed }));
-    // Flashwright: the capture takes a frame or more, during which this thread is free.
+    }
+    const captured = progress.race(
+      this._mainFrameSession._client.send('Page.captureScreenshot', { format, quality, clip, captureBeyondViewport: !fitsViewport, optimizeForSpeed })
+    );
+    /** Flashwright: the capture takes a frame or more, during which this thread is free. */
     whileCapturing?.();
     const result = await captured;
     if (!fitsViewport && this._browserContext._options.hasTouch) {
-      // Capturing beyond viewport resets touch emulation in Chromium, so we re-apply it.
-      // See https://issues.chromium.org/issues/558509412 and https://github.com/microsoft/playwright/issues/42607.
+      /**
+       * Capturing beyond viewport resets touch emulation in Chromium, so we re-apply it.
+       * See https://issues.chromium.org/issues/558509412 and https://github.com/microsoft/playwright/issues/42607.
+       */
       await progress.race(this._mainFrameSession._client.send('Emulation.setTouchEmulationEnabled', { enabled: true }));
     }
     return Buffer.from(result.data, 'base64');
@@ -330,13 +373,15 @@ export class CRPage implements PageDelegate {
   }
 
   startScreencast(options: { width: number; height: number; quality: number; fps?: number }) {
-    this._mainFrameSession._client.send('Page.startScreencast', {
-      format: 'jpeg',
-      quality: options.quality,
-      maxWidth: options.width,
-      maxHeight: options.height,
-      maxFramesInFlight: (options.fps ?? 0) > 30 ? 10 : 5,
-    }).catch(() => {});
+    this._mainFrameSession._client
+      .send('Page.startScreencast', {
+        format: 'jpeg',
+        quality: options.quality,
+        maxWidth: options.width,
+        maxHeight: options.height,
+        maxFramesInFlight: (options.fps ?? 0) > 30 ? 10 : 5,
+      })
+      .catch(() => {});
   }
 
   stopScreencast() {
@@ -361,13 +406,16 @@ export class CRPage implements PageDelegate {
 
   async setInputFilePaths(progress: Progress, handle: dom.ElementHandle<HTMLInputElement>, files: string[]): Promise<void> {
     const frame = await handle.ownerFrame(progress);
-    if (!frame)
+    if (!frame) {
       throw new Error('Cannot set input files to detached input element');
+    }
     const parentSession = this._sessionForFrame(frame);
-    await progress.race(parentSession._client.send('DOM.setFileInputFiles', {
-      objectId: handle._objectId,
-      files
-    }));
+    await progress.race(
+      parentSession._client.send('DOM.setFileInputFiles', {
+        objectId: handle._objectId,
+        files,
+      })
+    );
   }
 
   async adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
@@ -375,11 +423,11 @@ export class CRPage implements PageDelegate {
   }
 
   async inputActionEpilogue(): Promise<void> {
-    await this._mainFrameSession._client.send('Page.enable').catch(e => {});
+    await this._mainFrameSession._client.send('Page.enable').catch(_e => {});
   }
 
   async resetForReuse(progress: Progress): Promise<void> {
-    // See https://github.com/microsoft/playwright/issues/22432.
+    /** See https://github.com/microsoft/playwright/issues/22432. */
     await this.rawMouse.move(progress, -1, -1, 'none', new Set(), new Set(), true);
   }
 
@@ -393,17 +441,20 @@ export class CRPage implements PageDelegate {
 
   async getFrameElement(frame: frames.Frame): Promise<dom.ElementHandle> {
     let parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
+    }
     const parentSession = this._sessionForFrame(parent);
     const { backendNodeId } = await parentSession._client.send('DOM.getFrameOwner', { frameId: frame._id }).catch(e => {
-      if (e instanceof Error && e.message.includes('Frame with the given id was not found.'))
+      if (e instanceof Error && e.message.includes('Frame with the given id was not found.')) {
         rewriteErrorMessage(e, 'Frame has been detached.');
+      }
       throw e;
     });
     parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
+    }
     return parentSession._adoptBackendNodeId(backendNodeId, await parent.mainContext());
   }
 
@@ -427,10 +478,12 @@ class FrameSession {
   readonly _targetId: string;
   private _firstNonInitialNavigationCommittedPromise: Promise<void>;
   private _firstNonInitialNavigationCommittedFulfill = () => {};
-  private _firstNonInitialNavigationCommittedReject = (e: Error) => {};
+  private _firstNonInitialNavigationCommittedReject = (_e: Error) => {};
   private _windowId: number | undefined;
-  // Marks the oopif session that remote -> local transition has happened in the parent.
-  // See Target.detachedFromTarget handler for details.
+  /**
+   * Marks the oopif session that remote -> local transition has happened in the parent.
+   * See Target.detachedFromTarget handler for details.
+   */
   private _swappedIn = false;
   _metricsOverride: Protocol.Emulation.setDeviceMetricsOverrideParameters | undefined;
   private _workerSessions = new Map<string, CRSession>();
@@ -443,14 +496,17 @@ class FrameSession {
     this._page = crPage._page;
     this._targetId = targetId;
     this._parentSession = parentSession;
-    if (parentSession)
+    if (parentSession) {
       parentSession._childSessions.add(this);
+    }
     this._firstNonInitialNavigationCommittedPromise = new Promise((f, r) => {
       this._firstNonInitialNavigationCommittedFulfill = f;
       this._firstNonInitialNavigationCommittedReject = r;
     });
-    // The Promise is not always awaited (e.g. FrameSession._initialize can throw)
-    // so we catch errors here to prevent unhandled promise rejection.
+    /**
+     * The Promise is not always awaited (e.g. FrameSession._initialize can throw)
+     * so we catch errors here to prevent unhandled promise rejection.
+     */
     this._firstNonInitialNavigationCommittedPromise.catch(() => {});
   }
 
@@ -459,61 +515,79 @@ class FrameSession {
   }
 
   private _addRendererListeners() {
-    this._eventListeners.push(...[
-      eventsHelper.addEventListener(this._client, 'Log.entryAdded', event => this._onLogEntryAdded(event)),
-      eventsHelper.addEventListener(this._client, 'Page.fileChooserOpened', event => this._onFileChooserOpened(event)),
-      eventsHelper.addEventListener(this._client, 'Page.frameAttached', event => this._onFrameAttached(event.frameId, event.parentFrameId)),
-      eventsHelper.addEventListener(this._client, 'Page.frameDetached', event => this._onFrameDetached(event.frameId, event.reason)),
-      eventsHelper.addEventListener(this._client, 'Page.frameNavigated', event => this._onFrameNavigated(event.frame, false)),
-      eventsHelper.addEventListener(this._client, 'Page.frameRequestedNavigation', event => this._onFrameRequestedNavigation(event)),
-      eventsHelper.addEventListener(this._client, 'Page.javascriptDialogOpening', event => this._onDialog(event)),
-      eventsHelper.addEventListener(this._client, 'Page.javascriptDialogClosed', () => this._onDialogClosed()),
-      eventsHelper.addEventListener(this._client, 'Page.navigatedWithinDocument', event => this._onFrameNavigatedWithinDocument(event.frameId, event.url)),
-      eventsHelper.addEventListener(this._client, 'Runtime.bindingCalled', event => this._onBindingCalled(event)),
-      eventsHelper.addEventListener(this._client, 'Runtime.consoleAPICalled', event => this._onConsoleAPI(event)),
-      eventsHelper.addEventListener(this._client, 'Runtime.exceptionThrown', exception => this._handleException(exception.exceptionDetails)),
-      eventsHelper.addEventListener(this._client, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
-      eventsHelper.addEventListener(this._client, 'Runtime.executionContextDestroyed', event => this._onExecutionContextDestroyed(event.executionContextId)),
-      eventsHelper.addEventListener(this._client, 'Runtime.executionContextsCleared', event => this._onExecutionContextsCleared()),
-    ]);
+    this._eventListeners.push(
+      ...[
+        eventsHelper.addEventListener(this._client, 'Log.entryAdded', event => this._onLogEntryAdded(event)),
+        eventsHelper.addEventListener(this._client, 'Page.fileChooserOpened', event => this._onFileChooserOpened(event)),
+        eventsHelper.addEventListener(this._client, 'Page.frameAttached', event => this._onFrameAttached(event.frameId, event.parentFrameId)),
+        eventsHelper.addEventListener(this._client, 'Page.frameDetached', event => this._onFrameDetached(event.frameId, event.reason)),
+        eventsHelper.addEventListener(this._client, 'Page.frameNavigated', event => this._onFrameNavigated(event.frame, false)),
+        eventsHelper.addEventListener(this._client, 'Page.frameRequestedNavigation', event => this._onFrameRequestedNavigation(event)),
+        eventsHelper.addEventListener(this._client, 'Page.javascriptDialogOpening', event => this._onDialog(event)),
+        eventsHelper.addEventListener(this._client, 'Page.javascriptDialogClosed', () => this._onDialogClosed()),
+        eventsHelper.addEventListener(this._client, 'Page.navigatedWithinDocument', event =>
+          this._onFrameNavigatedWithinDocument(event.frameId, event.url)
+        ),
+        eventsHelper.addEventListener(this._client, 'Runtime.bindingCalled', event => this._onBindingCalled(event)),
+        eventsHelper.addEventListener(this._client, 'Runtime.consoleAPICalled', event => this._onConsoleAPI(event)),
+        eventsHelper.addEventListener(this._client, 'Runtime.exceptionThrown', exception => this._handleException(exception.exceptionDetails)),
+        eventsHelper.addEventListener(this._client, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
+        eventsHelper.addEventListener(this._client, 'Runtime.executionContextDestroyed', event =>
+          this._onExecutionContextDestroyed(event.executionContextId)
+        ),
+        eventsHelper.addEventListener(this._client, 'Runtime.executionContextsCleared', _event => this._onExecutionContextsCleared()),
+      ]
+    );
   }
 
   private _addBrowserListeners() {
-    this._eventListeners.push(...[
-      eventsHelper.addEventListener(this._client, 'Target.attachedToTarget', event => this._onAttachedToTarget(this._client, event)),
-      eventsHelper.addEventListener(this._client, 'Target.detachedFromTarget', event => this._onDetachedFromTarget(this._client, event)),
-      eventsHelper.addEventListener(this._client, 'Inspector.targetCrashed', event => this._onTargetCrashed()),
-      eventsHelper.addEventListener(this._client, 'Page.screencastFrame', event => this._onScreencastFrame(event)),
-      eventsHelper.addEventListener(this._client, 'Page.windowOpen', event => this._onWindowOpen(event)),
-    ]);
+    this._eventListeners.push(
+      ...[
+        eventsHelper.addEventListener(this._client, 'Target.attachedToTarget', event => this._onAttachedToTarget(this._client, event)),
+        eventsHelper.addEventListener(this._client, 'Target.detachedFromTarget', event => this._onDetachedFromTarget(this._client, event)),
+        eventsHelper.addEventListener(this._client, 'Inspector.targetCrashed', _event => this._onTargetCrashed()),
+        eventsHelper.addEventListener(this._client, 'Page.screencastFrame', event => this._onScreencastFrame(event)),
+        eventsHelper.addEventListener(this._client, 'Page.windowOpen', event => this._onWindowOpen(event)),
+      ]
+    );
   }
 
   async _initialize(hasUIWindow: boolean) {
     const browserOptions = this._crPage._browserContext._browser.options;
-    if (!this._page.isStorageStatePage && hasUIWindow &&
+    if (
+      !this._page.isStorageStatePage &&
+      hasUIWindow &&
       !this._crPage._browserContext._browser.isClank() &&
-      !this._crPage._browserContext._options.noDefaultViewport) {
+      !this._crPage._browserContext._options.noDefaultViewport
+    ) {
       try {
         const { windowId } = await this._client.send('Browser.getWindowForTarget');
         this._windowId = windowId;
       } catch {
-        // Some pages in Edge, like internal UIs, are mis-classified as "page", but do
-        // not actually have a browser window. That's fine, we won't resize them.
+        /**
+         * Some pages in Edge, like internal UIs, are mis-classified as "page", but do
+         * not actually have a browser window. That's fine, we won't resize them.
+         */
       }
     }
 
-    // Flashwright: a tab held for the next test of a recycled context starts recording when the
-    // test gets it (see Page.revealHeldPage).
-    if (this._isMainFrame() && hasUIWindow && !this._page.isStorageStatePage && !this._page.isHeldForRecycle())
+    /**
+     * Flashwright: a tab held for the next test of a recycled context starts recording when the
+     * test gets it (see Page.revealHeldPage).
+     */
+    if (this._isMainFrame() && hasUIWindow && !this._page.isStorageStatePage && !this._page.isHeldForRecycle()) {
       startAutomaticVideoRecording(this._crPage._page);
+    }
 
     let lifecycleEventsEnabled: Promise<any>;
     this._addBrowserListeners();
 
-    // Buffer attachedToTarget events until we receive the frame tree.
-    // This way we'll know where to insert oopif targets in the frame hierarchy.
-    // Note that we cannot send Target.setAutoAttach after Runtime.runIfWaitingForDebugger,
-    // so we have to buffer events instead.
+    /**
+     * Buffer attachedToTarget events until we receive the frame tree.
+     * This way we'll know where to insert oopif targets in the frame hierarchy.
+     * Note that we cannot send Target.setAutoAttach after Runtime.runIfWaitingForDebugger,
+     * so we have to buffer events instead.
+     */
     this._bufferedAttachedToTargetEvents = [];
 
     const promises: Promise<any>[] = [
@@ -523,14 +597,15 @@ class FrameSession {
         this._handleFrameTree(frameTree, localFrames);
         this._addRendererListeners();
 
-        // Now that we have the frame tree, it is possible to insert oopif targets at the right place.
+        /** Now that we have the frame tree, it is possible to insert oopif targets at the right place. */
         const attachedToTargetEvents = this._bufferedAttachedToTargetEvents || [];
         this._bufferedAttachedToTargetEvents = undefined;
-        for (const event of attachedToTargetEvents)
+        for (const event of attachedToTargetEvents) {
           this._onAttachedToTarget(this._client, event);
+        }
 
         for (const frame of localFrames) {
-          // Note: frames might be removed before we send these.
+          /** Note: frames might be removed before we send these. */
           this._client._sendMayFail('Page.createIsolatedWorld', {
             frameId: frame._id,
             grantUniveralAccess: true,
@@ -538,22 +613,26 @@ class FrameSession {
           });
         }
 
-        // In r1651606 Chromium changed the URL it reports for the initial empty document from the ":" to "".
+        /** In r1651606 Chromium changed the URL it reports for the initial empty document from the ":" to "". */
         const isInitialEmptyPage = this._isMainFrame() && (this._page.mainFrame().url() === ':' || this._page.mainFrame().url() === '');
         if (isInitialEmptyPage) {
-          // Ignore lifecycle events, worlds and bindings for the initial empty page. It is never the final page
-          // hence we are going to get more lifecycle updates after the actual navigation has
-          // started (even if the target url is about:blank).
-          lifecycleEventsEnabled.catch(e => {}).then(() => {
-            this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Page.lifecycleEvent', event => this._onLifecycleEvent(event)));
-          });
+          /**
+           * Ignore lifecycle events, worlds and bindings for the initial empty page. It is never the final page
+           * hence we are going to get more lifecycle updates after the actual navigation has
+           * started (even if the target url is about:blank).
+           */
+          lifecycleEventsEnabled
+            .catch(_e => {})
+            .then(() => {
+              this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Page.lifecycleEvent', event => this._onLifecycleEvent(event)));
+            });
         } else {
           this._firstNonInitialNavigationCommittedFulfill();
           this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Page.lifecycleEvent', event => this._onLifecycleEvent(event)));
         }
       }),
       this._client.send('Log.enable', {}),
-      lifecycleEventsEnabled = this._client.send('Page.setLifecycleEventsEnabled', { enabled: true }),
+      (lifecycleEventsEnabled = this._client.send('Page.setLifecycleEventsEnabled', { enabled: true })),
       this._client.send('Runtime.enable', {}),
       this._client.send('Page.addScriptToEvaluateOnNewDocument', {
         source: '',
@@ -565,44 +644,61 @@ class FrameSession {
     if (this._page.isStorageStatePage) {
       promises.push(this._client.send('Network.setBypassServiceWorker', { bypass: true }));
     } else {
-      const skipDefaultOverrides = browserOptions.noDefaults &&
-          this._crPage._browserContext === this._crPage._browserContext._browser._defaultContext;
-      if (this._crPage._browserContext.needsPlaywrightBinding())
+      const skipDefaultOverrides =
+        browserOptions.noDefaults && this._crPage._browserContext === this._crPage._browserContext._browser._defaultContext;
+      if (this._crPage._browserContext.needsPlaywrightBinding()) {
         promises.push(this.exposePlaywrightBinding());
-      if (this._isMainFrame() && !skipDefaultOverrides)
+      }
+      if (this._isMainFrame() && !skipDefaultOverrides) {
         promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
+      }
       const options = this._crPage._browserContext._options;
-      if (options.bypassCSP)
+      if (options.bypassCSP) {
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));
-      if (options.ignoreHTTPSErrors || options.internalIgnoreHTTPSErrors)
+      }
+      if (options.ignoreHTTPSErrors || options.internalIgnoreHTTPSErrors) {
         promises.push(this._client.send('Security.setIgnoreCertificateErrors', { ignore: true }));
-      if (this._isMainFrame())
+      }
+      if (this._isMainFrame()) {
         promises.push(this._updateViewport());
-      if (options.hasTouch)
+      }
+      if (options.hasTouch) {
         promises.push(this._client.send('Emulation.setTouchEmulationEnabled', { enabled: true }));
-      if (options.javaScriptEnabled === false)
+      }
+      if (options.javaScriptEnabled === false) {
         promises.push(this._client.send('Emulation.setScriptExecutionDisabled', { value: true }));
-      if (options.instantAnimations)
+      }
+      if (options.instantAnimations) {
         promises.push(this._client.send('Animation.setPlaybackRate', { playbackRate: kInstantAnimationsPlaybackRate }));
-      if (options.userAgent || options.locale)
+      }
+      if (options.userAgent || options.locale) {
         promises.push(this._updateUserAgent());
-      if (options.locale)
+      }
+      if (options.locale) {
         promises.push(emulateLocale(this._client, options.locale));
-      if (options.timezoneId)
+      }
+      if (options.timezoneId) {
         promises.push(emulateTimezone(this._client, options.timezoneId));
-      if (!browserOptions.headful && !skipDefaultOverrides)
+      }
+      if (!browserOptions.headful && !skipDefaultOverrides) {
         promises.push(this._setDefaultFontFamilies(this._client));
+      }
       promises.push(this._updateGeolocation(true));
-      if (!skipDefaultOverrides)
+      if (!skipDefaultOverrides) {
         promises.push(this._updateEmulateMedia());
+      }
       promises.push(this._updateFileChooserInterception(true));
-      for (const initScript of this._crPage._page.allInitScripts())
-        promises.push(this._evaluateOnNewDocument(initScript, 'main', true /* runImmediately */));
+      for (const initScript of this._crPage._page.allInitScripts()) {
+        /** runImmediately = true */
+        promises.push(this._evaluateOnNewDocument(initScript, 'main', true));
+      }
     }
     if (this._isMainFrame() && this._crPage._browserContext._browser._isConnecting && !browserOptions.noInspectorEnableOnConnect) {
-      // An existing page without a renderer, e.g. crashed or discarded, never responds to the commands above.
-      // Get notified with Inspector.targetCrashed right away, so that such a page is reported as closed,
-      // and we do not stall while connecting to the browser.
+      /**
+       * An existing page without a renderer, e.g. crashed or discarded, never responds to the commands above.
+       * Get notified with Inspector.targetCrashed right away, so that such a page is reported as closed,
+       * and we do not stall while connecting to the browser.
+       */
       promises.push(this._client._sendMayFail('Inspector.enable'));
     }
     promises.push(this._client.send('Runtime.runIfWaitingForDebugger'));
@@ -610,12 +706,15 @@ class FrameSession {
     await Promise.all(promises);
 
     if (browserOptions.isWebView) {
-      // Android WebView's devtools endpoint sometimes acknowledges Runtime.enable
-      // without replaying the pre-existing execution contexts. Cycle
-      // Runtime.disable/enable until the default context is reported.
+      /**
+       * Android WebView's devtools endpoint sometimes acknowledges Runtime.enable
+       * without replaying the pre-existing execution contexts. Cycle
+       * Runtime.disable/enable until the default context is reported.
+       */
       for (let attempt = 0; attempt < 10; ++attempt) {
-        if ([...this._contextIdToContext.values()].some(context => context.world === 'main'))
+        if ([...this._contextIdToContext.values()].some(context => context.world === 'main')) {
           break;
+        }
         await this._client._sendMayFail('Runtime.disable');
         await this._client._sendMayFail('Runtime.enable');
         await new Promise(f => setTimeout(f, 250));
@@ -625,12 +724,15 @@ class FrameSession {
 
   dispose() {
     this._firstNonInitialNavigationCommittedReject(new TargetClosedError(this._page.closeReason()));
-    for (const childSession of this._childSessions)
+    for (const childSession of this._childSessions) {
       childSession.dispose();
-    for (const sessionId of this._workerSessions.keys())
+    }
+    for (const sessionId of this._workerSessions.keys()) {
       this._removeWorkerSession(sessionId);
-    if (this._parentSession)
+    }
+    if (this._parentSession) {
       this._parentSession._childSessions.delete(this);
+    }
     eventsHelper.removeEventListeners(this._eventListeners);
     this._crPage._networkManager.removeSession(this._client);
     this._crPage._sessions.delete(this._targetId);
@@ -639,51 +741,62 @@ class FrameSession {
 
   async _navigate(frame: frames.Frame, url: string, referrer: string | undefined): Promise<frames.GotoResult> {
     const response = await this._client.send('Page.navigate', { url, referrer, frameId: frame._id, referrerPolicy: 'unsafeUrl' });
-    if (response.isDownload)
+    if (response.isDownload) {
       throw new frames.NavigationAbortedError(response.loaderId, 'Download is starting');
-    if (response.errorText)
+    }
+    if (response.errorText) {
       throw new frames.NavigationAbortedError(response.loaderId, `${response.errorText} at ${url}`);
+    }
     return { newDocumentId: response.loaderId };
   }
 
   _onLifecycleEvent(event: Protocol.Page.lifecycleEventPayload) {
-    if (this._eventBelongsToStaleFrame(event.frameId))
+    if (this._eventBelongsToStaleFrame(event.frameId)) {
       return;
-    if (event.name === 'load')
+    }
+    if (event.name === 'load') {
       this._page.frameManager.frameLifecycleEvent(event.frameId, 'load');
-    else if (event.name === 'DOMContentLoaded')
+    } else if (event.name === 'DOMContentLoaded') {
       this._page.frameManager.frameLifecycleEvent(event.frameId, 'domcontentloaded');
+    }
   }
 
   _handleFrameTree(frameTree: Protocol.Page.FrameTree, collectedLocalFrames: frames.Frame[]) {
     const isOopif = !this._isMainFrame() && frameTree.frame.id === this._targetId;
-    // Note: OOPIF frame has been already attached in the parent session, so skip it.
-    if (!isOopif)
+    /** Note: OOPIF frame has been already attached in the parent session, so skip it. */
+    if (!isOopif) {
       this._onFrameAttached(frameTree.frame.id, frameTree.frame.parentId || null);
+    }
 
     const isInitialOopifDocument = isOopif && (frameTree.frame.url === '' || frameTree.frame.url === ':');
-    // Note: do not fake an empty document commit in a newly created OOPIF.
-    if (!isInitialOopifDocument)
+    /** Note: do not fake an empty document commit in a newly created OOPIF. */
+    if (!isInitialOopifDocument) {
       this._onFrameNavigated(frameTree.frame, true);
+    }
 
     const frame = this._page.frameManager.frame(frameTree.frame.id);
-    if (!frame)
+    if (!frame) {
       return;
+    }
 
     collectedLocalFrames.push(frame);
-    for (const child of frameTree.childFrames || [])
+    for (const child of frameTree.childFrames || []) {
       this._handleFrameTree(child, collectedLocalFrames);
+    }
   }
 
-  private _eventBelongsToStaleFrame(frameId: string)  {
+  private _eventBelongsToStaleFrame(frameId: string) {
     const frame = this._page.frameManager.frame(frameId);
-    // Subtree may be already gone because some ancestor navigation destroyed the oopif.
-    if (!frame)
+    /** Subtree may be already gone because some ancestor navigation destroyed the oopif. */
+    if (!frame) {
       return true;
-    // When frame goes remote, parent process may still send some events
-    // related to the local frame before it sends frameDetached.
-    // In this case, we already have a new session for this frame, so events
-    // in the old session should be ignored.
+    }
+    /**
+     * When frame goes remote, parent process may still send some events
+     * related to the local frame before it sends frameDetached.
+     * In this case, we already have a new session for this frame, so events
+     * in the old session should be ignored.
+     */
     const session = this._crPage._sessionForFrame(frame);
     return session && session !== this && !session._swappedIn;
   }
@@ -691,94 +804,118 @@ class FrameSession {
   _onFrameAttached(frameId: string, parentFrameId: string | null) {
     const frameSession = this._crPage._sessions.get(frameId);
     if (frameSession && frameId !== this._targetId) {
-      // This is a remote -> local frame transition.
+      /** This is a remote -> local frame transition. */
       frameSession._swappedIn = true;
       const frame = this._page.frameManager.frame(frameId);
-      // Frame or even a whole subtree may be already gone, because some ancestor did navigate.
-      if (frame)
+      /** Frame or even a whole subtree may be already gone, because some ancestor did navigate. */
+      if (frame) {
         this._page.frameManager.removeChildFramesRecursively(frame);
+      }
       return;
     }
     if (parentFrameId && !this._page.frameManager.frame(parentFrameId)) {
-      // Parent frame may be gone already because some ancestor frame navigated and
-      // destroyed the whole subtree of some oopif, while oopif's process is still sending us events.
-      // Be careful to not confuse this with "main frame navigated cross-process" scenario
-      // where parentFrameId is null.
+      /**
+       * Parent frame may be gone already because some ancestor frame navigated and
+       * destroyed the whole subtree of some oopif, while oopif's process is still sending us events.
+       * Be careful to not confuse this with "main frame navigated cross-process" scenario
+       * where parentFrameId is null.
+       */
       return;
     }
     this._page.frameManager.frameAttached(frameId, parentFrameId);
   }
 
   _onFrameNavigated(framePayload: Protocol.Page.Frame, initial: boolean) {
-    if (this._eventBelongsToStaleFrame(framePayload.id))
+    if (this._eventBelongsToStaleFrame(framePayload.id)) {
       return;
+    }
     const frame = this._page.frameManager.frame(framePayload.id)!;
     frame._failInflightRequests(new Set([framePayload.loaderId, frame.pendingDocument()?.documentId]));
-    this._page.frameManager.frameCommittedNewDocumentNavigation(framePayload.id, framePayload.url + (framePayload.urlFragment || ''), framePayload.name || '', framePayload.loaderId, initial);
-    if (!initial)
+    this._page.frameManager.frameCommittedNewDocumentNavigation(
+      framePayload.id,
+      framePayload.url + (framePayload.urlFragment || ''),
+      framePayload.name || '',
+      framePayload.loaderId,
+      initial
+    );
+    if (!initial) {
       this._firstNonInitialNavigationCommittedFulfill();
+    }
   }
 
   _onFrameRequestedNavigation(payload: Protocol.Page.frameRequestedNavigationPayload) {
-    if (this._eventBelongsToStaleFrame(payload.frameId))
+    if (this._eventBelongsToStaleFrame(payload.frameId)) {
       return;
-    if (payload.disposition === 'currentTab')
+    }
+    if (payload.disposition === 'currentTab') {
       this._page.frameManager.frameRequestedNavigation(payload.frameId);
+    }
   }
 
   _onFrameNavigatedWithinDocument(frameId: string, url: string) {
-    if (this._eventBelongsToStaleFrame(frameId))
+    if (this._eventBelongsToStaleFrame(frameId)) {
       return;
+    }
     this._page.frameManager.frameCommittedSameDocumentNavigation(frameId, url);
   }
 
   _onFrameDetached(frameId: string, reason: 'remove' | 'swap') {
     if (this._crPage._sessions.has(frameId)) {
-      // This is a local -> remote frame transition, where
-      // Page.frameDetached arrives after Target.attachedToTarget.
-      // We've already handled the new target and frame reattach - nothing to do here.
+      /**
+       * This is a local -> remote frame transition, where
+       * Page.frameDetached arrives after Target.attachedToTarget.
+       * We've already handled the new target and frame reattach - nothing to do here.
+       */
       return;
     }
     if (reason === 'swap') {
-      // This is a local -> remote frame transition, where
-      // Page.frameDetached arrives before Target.attachedToTarget.
-      // We should keep the frame in the tree, and it will be used for the new target.
+      /**
+       * This is a local -> remote frame transition, where
+       * Page.frameDetached arrives before Target.attachedToTarget.
+       * We should keep the frame in the tree, and it will be used for the new target.
+       */
       const frame = this._page.frameManager.frame(frameId);
-      if (frame)
+      if (frame) {
         this._page.frameManager.removeChildFramesRecursively(frame);
+      }
       return;
     }
-    // Just a regular frame detach.
+    /** Just a regular frame detach. */
     this._page.frameManager.frameDetached(frameId);
   }
 
   _onExecutionContextCreated(contextPayload: Protocol.Runtime.ExecutionContextDescription) {
     const frame = contextPayload.auxData ? this._page.frameManager.frame(contextPayload.auxData.frameId) : null;
-    if (!frame || this._eventBelongsToStaleFrame(frame._id))
+    if (!frame || this._eventBelongsToStaleFrame(frame._id)) {
       return;
+    }
     const delegate = new CRExecutionContext(this._client, contextPayload);
-    let worldName: types.World|null = null;
-    if (contextPayload.auxData && !!contextPayload.auxData.isDefault)
+    let worldName: types.World | null = null;
+    if (contextPayload.auxData && !!contextPayload.auxData.isDefault) {
       worldName = 'main';
-    else if (contextPayload.name === this._crPage.utilityWorldName)
+    } else if (contextPayload.name === this._crPage.utilityWorldName) {
       worldName = 'utility';
+    }
     const context = new dom.FrameExecutionContext(delegate, frame, worldName);
-    if (worldName)
+    if (worldName) {
       frame.contextCreated(worldName, context);
+    }
     this._contextIdToContext.set(contextPayload.id, context);
   }
 
   _onExecutionContextDestroyed(executionContextId: number) {
     const context = this._contextIdToContext.get(executionContextId);
-    if (!context)
+    if (!context) {
       return;
+    }
     this._contextIdToContext.delete(executionContextId);
     context.frame.contextDestroyed(context);
   }
 
   _onExecutionContextsCleared() {
-    for (const contextId of Array.from(this._contextIdToContext.keys()))
+    for (const contextId of Array.from(this._contextIdToContext.keys())) {
       this._onExecutionContextDestroyed(contextId);
+    }
   }
 
   _onAttachedToTarget(parentSession: CRSession, event: Protocol.Target.attachedToTargetPayload) {
@@ -790,21 +927,26 @@ class FrameSession {
     const session = parentSession.createChildSession(event.sessionId);
 
     if (event.targetInfo.type === 'iframe') {
-      // Frame id equals target id.
+      /** Frame id equals target id. */
       const targetId = event.targetInfo.targetId;
       let frame = this._page.frameManager.frame(targetId);
       if (!frame && event.targetInfo.parentFrameId) {
-        // When connecting to an existing page with an iframe, there is an "iframe" target,
-        // but no local frame is reported in getFrameTree. We can create a remote frame here.
+        /**
+         * When connecting to an existing page with an iframe, there is an "iframe" target,
+         * but no local frame is reported in getFrameTree. We can create a remote frame here.
+         */
         const parentFrame = this._page.frameManager.frame(event.targetInfo.parentFrameId) ?? this._page.mainFrame();
         frame = this._page.frameManager.frameAttached(targetId, parentFrame._id);
       }
-      if (!frame)
-        return; // Subtree may be already gone due to renderer/browser race.
+      if (!frame) {
+        return;
+        /** Subtree may be already gone due to renderer/browser race. */
+      }
       this._page.frameManager.removeChildFramesRecursively(frame);
       for (const [contextId, context] of this._contextIdToContext) {
-        if (context.frame === frame)
+        if (context.frame === frame) {
           this._onExecutionContextDestroyed(contextId);
+        }
       }
       const frameSession = new FrameSession(this._crPage, session, targetId, this);
       this._crPage._sessions.set(targetId, frameSession);
@@ -813,8 +955,10 @@ class FrameSession {
     }
 
     if (event.targetInfo.type === 'service_worker') {
-      // Detaching releases the service worker's main script fetch throttle. Resuming first would race
-      // with the browser-level session's Network.enable and lose the main script's Network.responseReceived.
+      /**
+       * Detaching releases the service worker's main script fetch throttle. Resuming first would race
+       * with the browser-level session's Network.enable and lose the main script's Network.responseReceived.
+       */
       parentSession._sendMayFail('Target.detachFromTarget', { sessionId: event.sessionId });
       return;
     }
@@ -835,18 +979,24 @@ class FrameSession {
     session.once('Runtime.executionContextCreated', async event => {
       worker.createExecutionContext(new CRExecutionContext(session, event.context));
     });
-    if (this._crPage._browserContext._browser.majorVersion() >= 143)
+    if (this._crPage._browserContext._browser.majorVersion() >= 143) {
       session.on('Inspector.workerScriptLoaded', () => worker.workerScriptLoaded());
-    else
+    } else {
       worker.workerScriptLoaded();
-    // This might fail if the target is closed before we initialize.
+    }
+    /** This might fail if the target is closed before we initialize. */
     session._sendMayFail('Runtime.enable');
-    // Dedicated workers inherit the user agent, but not the Accept-Language and
-    // navigator.languages that the page's user agent override sets from the locale.
+    /**
+     * Dedicated workers inherit the user agent, but not the Accept-Language and
+     * navigator.languages that the page's user agent override sets from the locale.
+     */
     const options = this._crPage._browserContext._options;
-    if (options.userAgent || options.locale)
+    if (options.userAgent || options.locale) {
       this._updateUserAgent(session).catch(() => {});
-    this._crPage._networkManager.addSession(session, this._page.frameManager.frame(event.targetInfo.parentFrameId ?? this._targetId) ?? undefined).catch(() => {});
+    }
+    this._crPage._networkManager
+      .addSession(session, this._page.frameManager.frame(event.targetInfo.parentFrameId ?? this._targetId) ?? undefined)
+      .catch(() => {});
     session._sendMayFail('Runtime.runIfWaitingForDebugger');
     session._sendMayFail('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
     session.on('Target.attachedToTarget', event => this._onAttachedToTarget(session, event));
@@ -855,13 +1005,16 @@ class FrameSession {
       const args = event.args.map(o => createHandle(worker.existingExecutionContext!, o));
       this._page.addConsoleMessage(worker, event.type, args, stackTraceToLocation(event.stackTrace), undefined, event.timestamp);
     });
-    session.on('Runtime.exceptionThrown', exception => this._page.addPageError(exceptionToError(exception.exceptionDetails), stackTraceToLocation(exception.exceptionDetails.stackTrace)));
+    session.on('Runtime.exceptionThrown', exception =>
+      this._page.addPageError(exceptionToError(exception.exceptionDetails), stackTraceToLocation(exception.exceptionDetails.stackTrace))
+    );
   }
 
   private _removeWorkerSession(sessionId: string): boolean {
     const workerSession = this._workerSessions.get(sessionId);
-    if (!workerSession)
+    if (!workerSession) {
       return false;
+    }
     this._workerSessions.delete(sessionId);
     this._crPage._networkManager.removeSession(workerSession);
     workerSession.dispose();
@@ -870,35 +1023,44 @@ class FrameSession {
   }
 
   _onDetachedFromTarget(parentSession: CRSession, event: Protocol.Target.detachedFromTargetPayload) {
-    // This might be a worker...
-    if (this._removeWorkerSession(event.sessionId))
+    /** This might be a worker... */
+    if (this._removeWorkerSession(event.sessionId)) {
       return;
+    }
 
-    // ... or an oopif.
+    /** ... or an oopif. */
     const childFrameSession = this._crPage._sessions.get(event.targetId!);
     if (!childFrameSession) {
-      // Something else - perhaps a stalled service worker? Just dispose of it to reject all the callbacks.
+      /** Something else - perhaps a stalled service worker? Just dispose of it to reject all the callbacks. */
       parentSession.disposeChildSession(event.sessionId);
       return;
     }
 
-    // Usually, we get frameAttached in this session first and mark child as swappedIn.
+    /** Usually, we get frameAttached in this session first and mark child as swappedIn. */
     if (childFrameSession._swappedIn) {
       childFrameSession.dispose();
       return;
     }
 
-    // However, sometimes we get detachedFromTarget before frameAttached.
-    // In this case we don't know whether this is a remote frame detach,
-    // or just a remote -> local transition. In the latter case, frameAttached
-    // is already inflight, so let's make a safe roundtrip to ensure it arrives.
-    this._client.send('Page.enable').catch(e => null).then(() => {
-      // Child was not swapped in - that means frameAttached did not happen and
-      // this is remote detach rather than remote -> local swap.
-      if (!childFrameSession._swappedIn)
-        this._page.frameManager.frameDetached(event.targetId!);
-      childFrameSession.dispose();
-    });
+    /**
+     * However, sometimes we get detachedFromTarget before frameAttached.
+     * In this case we don't know whether this is a remote frame detach,
+     * or just a remote -> local transition. In the latter case, frameAttached
+     * is already inflight, so let's make a safe roundtrip to ensure it arrives.
+     */
+    this._client
+      .send('Page.enable')
+      .catch(_e => null)
+      .then(() => {
+        /**
+         * Child was not swapped in - that means frameAttached did not happen and
+         * this is remote detach rather than remote -> local swap.
+         */
+        if (!childFrameSession._swappedIn) {
+          this._page.frameManager.frameDetached(event.targetId!);
+        }
+        childFrameSession.dispose();
+      });
   }
 
   _onWindowOpen(event: Protocol.Page.windowOpenPayload) {
@@ -907,24 +1069,27 @@ class FrameSession {
 
   async _onConsoleAPI(event: Protocol.Runtime.consoleAPICalledPayload) {
     if (event.executionContextId === 0) {
-      // DevTools protocol stores the last 1000 console messages. These
-      // messages are always reported even for removed execution contexts. In
-      // this case, they are marked with executionContextId = 0 and are
-      // reported upon enabling Runtime agent.
-      //
-      // Ignore these messages since:
-      // - there's no execution context we can use to operate with message
-      //   arguments
-      // - these messages are reported before Playwright clients can subscribe
-      //   to the 'console'
-      //   page event.
-      //
-      // @see https://github.com/GoogleChrome/puppeteer/issues/3865
+      /**
+       * DevTools protocol stores the last 1000 console messages. These
+       * messages are always reported even for removed execution contexts. In
+       * this case, they are marked with executionContextId = 0 and are
+       * reported upon enabling Runtime agent.
+       *
+       * Ignore these messages since:
+       * - there's no execution context we can use to operate with message
+       *   arguments
+       * - these messages are reported before Playwright clients can subscribe
+       *   to the 'console'
+       *   page event.
+       *
+       * @see https://github.com/GoogleChrome/puppeteer/issues/3865
+       */
       return;
     }
     const context = this._contextIdToContext.get(event.executionContextId);
-    if (!context)
+    if (!context) {
       return;
+    }
     const values = event.args.map(arg => createHandle(context, arg));
     this._page.addConsoleMessage(null, event.type, values, stackTraceToLocation(event.stackTrace), undefined, event.timestamp);
   }
@@ -933,25 +1098,32 @@ class FrameSession {
     const pageOrError = await this._crPage._page.waitForInitializedOrError();
     if (!(pageOrError instanceof Error)) {
       const context = this._contextIdToContext.get(event.executionContextId);
-      if (context)
+      if (context) {
         await this._page.onBindingCalled(event.payload, context);
+      }
     }
   }
 
   _onDialog(event: Protocol.Page.javascriptDialogOpeningPayload) {
-    if (!this._page.frameManager.frame(this._targetId))
-      return; // Our frame/subtree may be gone already.
-    this._page.browserContext.dialogManager.dialogDidOpen(new dialog.Dialog(
+    if (!this._page.frameManager.frame(this._targetId)) {
+      return;
+      /** Our frame/subtree may be gone already. */
+    }
+    this._page.browserContext.dialogManager.dialogDidOpen(
+      new dialog.Dialog(
         this._page,
         event.type,
         event.message,
         async (accept: boolean, promptText?: string) => {
-          // TODO: this should actually be a CDP event that notifies about a cancelled navigation attempt.
-          if (this._isMainFrame() && event.type === 'beforeunload' && !accept)
+          /** TODO: this should actually be a CDP event that notifies about a cancelled navigation attempt. */
+          if (this._isMainFrame() && event.type === 'beforeunload' && !accept) {
             this._page.frameManager.frameAbortedNavigation(this._page.mainFrame()._id, 'navigation cancelled by beforeunload dialog');
+          }
           await this._client.send('Page.handleJavaScriptDialog', { accept, promptText });
         },
-        event.defaultPrompt));
+        event.defaultPrompt
+      )
+    );
   }
 
   _onDialogClosed() {
@@ -966,7 +1138,7 @@ class FrameSession {
     this._client._markAsCrashed();
     this._page._didCrash();
     if (this._crPage._browserContext._browser._isConnecting && !this._page.initializedOrUndefined()) {
-      // When connecting, any crashed/discarded/unloaded page is reported as closed right away.
+      /** When connecting, any crashed/discarded/unloaded page is reported as closed right away. */
       this._crPage._browserContext._browser._crPages.delete(this._crPage._targetId);
       this._crPage.didClose();
     }
@@ -974,8 +1146,9 @@ class FrameSession {
 
   _onLogEntryAdded(event: Protocol.Log.entryAddedPayload) {
     const { level, text, args, source, url, lineNumber } = event.entry;
-    if (args)
+    if (args) {
       args.map(arg => releaseObject(this._client, arg.objectId!));
+    }
     if (source !== 'worker') {
       const location: types.ConsoleMessageLocation = {
         url: url || '',
@@ -987,17 +1160,19 @@ class FrameSession {
   }
 
   async _onFileChooserOpened(event: Protocol.Page.fileChooserOpenedPayload) {
-    if (!event.backendNodeId)
+    if (!event.backendNodeId) {
       return;
+    }
     const frame = this._page.frameManager.frame(event.frameId);
-    if (!frame)
+    if (!frame) {
       return;
+    }
     let handle;
     try {
       const utilityContext = await frame.utilityContext();
       handle = await this._adoptBackendNodeId(event.backendNodeId, utilityContext);
-    } catch (e) {
-      // During async processing, frame/context may go away. We should not throw.
+    } catch {
+      /** During async processing, frame/context may go away. We should not throw. */
       return;
     }
     await this._page._onFileChooserOpened(handle);
@@ -1005,38 +1180,45 @@ class FrameSession {
 
   _willBeginDownload() {
     if (!this._crPage._page.initializedOrUndefined()) {
-      // Resume the page creation with an error. The page will automatically close right
-      // after the download begins.
+      /**
+       * Resume the page creation with an error. The page will automatically close right
+       * after the download begins.
+       */
       this._firstNonInitialNavigationCommittedReject(new Error('Starting new page download'));
     }
   }
 
   _onScreencastFrame(payload: Protocol.Page.screencastFramePayload) {
     const buffer = Buffer.from(payload.data, 'base64');
-    void this._page.screencast.onScreencastFrame({
-      buffer,
-      frameSwapWallTime: payload.metadata.timestamp ? payload.metadata.timestamp * 1000 : Date.now(),
-      viewportWidth: payload.metadata.deviceWidth,
-      viewportHeight: payload.metadata.deviceHeight,
-    }).then(() => {
-      this._client._sendMayFail('Page.screencastFrameAck', { sessionId: payload.sessionId });
-    });
+    void this._page.screencast
+      .onScreencastFrame({
+        buffer,
+        frameSwapWallTime: payload.metadata.timestamp ? payload.metadata.timestamp * 1000 : Date.now(),
+        viewportWidth: payload.metadata.deviceWidth,
+        viewportHeight: payload.metadata.deviceHeight,
+      })
+      .then(() => {
+        this._client._sendMayFail('Page.screencastFrameAck', { sessionId: payload.sessionId });
+      });
   }
 
   async _updateGeolocation(initial: boolean): Promise<void> {
     const geolocation = this._crPage._browserContext._options.geolocation;
-    if (!initial || geolocation)
+    if (!initial || geolocation) {
       await this._client.send('Emulation.setGeolocationOverride', geolocation || {});
+    }
   }
 
   async _updateViewport(preserveWindowBoundaries?: boolean): Promise<void> {
-    if (this._crPage._browserContext._browser.isClank())
+    if (this._crPage._browserContext._browser.isClank()) {
       return;
+    }
     assert(this._isMainFrame());
     const options = this._crPage._browserContext._options;
     const emulatedSize = this._page.emulatedSize();
-    if (!emulatedSize)
+    if (!emulatedSize) {
       return;
+    }
     const viewportSize = emulatedSize.viewport;
     const screenSize = emulatedSize.screen;
     const isLandscape = screenSize.width > screenSize.height;
@@ -1047,38 +1229,46 @@ class FrameSession {
       screenWidth: screenSize.width,
       screenHeight: screenSize.height,
       deviceScaleFactor: options.deviceScaleFactor || 1,
-      screenOrientation: !!options.isMobile ? (
-        isLandscape ? { angle: 90, type: 'landscapePrimary' } : { angle: 0, type: 'portraitPrimary' }
-      ) : { angle: 0, type: 'landscapePrimary' },
-      dontSetVisibleSize: preserveWindowBoundaries
+      screenOrientation: !!options.isMobile
+        ? isLandscape
+          ? { angle: 90, type: 'landscapePrimary' }
+          : { angle: 0, type: 'portraitPrimary' }
+        : { angle: 0, type: 'landscapePrimary' },
+      dontSetVisibleSize: preserveWindowBoundaries,
     };
-    if (JSON.stringify(this._metricsOverride) === JSON.stringify(metricsOverride))
+    if (JSON.stringify(this._metricsOverride) === JSON.stringify(metricsOverride)) {
       return;
+    }
     const promises = [];
     if (!preserveWindowBoundaries && this._windowId) {
       let insets = { width: 0, height: 0 };
       if (this._crPage._browserContext._browser.options.headful) {
-        // TODO: popup windows have their own insets.
+        /** TODO: popup windows have their own insets. */
         insets = { width: 24, height: 88 };
-        if (process.platform === 'win32')
+        if (process.platform === 'win32') {
           insets = { width: 16, height: 88 };
-        else if (process.platform === 'linux')
+        } else if (process.platform === 'linux') {
           insets = { width: 8, height: 85 };
-        else if (process.platform === 'darwin')
+        } else if (process.platform === 'darwin') {
           insets = { width: 2, height: 80 };
+        }
         if (this._crPage._browserContext.isPersistentContext()) {
-          // FIXME: Chrome bug: OOPIF router is confused when hit target is
-          // outside browser window.
-          // Account for the infobar here to work around the bug.
+          /**
+           * FIXME: Chrome bug: OOPIF router is confused when hit target is
+           * outside browser window.
+           * Account for the infobar here to work around the bug.
+           */
           insets.height += 46;
         }
       }
-      promises.push(this.setWindowBounds({
-        width: viewportSize.width + insets.width,
-        height: viewportSize.height + insets.height
-      }));
+      promises.push(
+        this.setWindowBounds({
+          width: viewportSize.width + insets.width,
+          height: viewportSize.height + insets.height,
+        })
+      );
     }
-    // Make sure that the viewport emulationis set after the embedder window resize.
+    /** Make sure that the viewport emulationis set after the embedder window resize. */
     promises.push(this._client.send('Emulation.setDeviceMetricsOverride', metricsOverride));
     await Promise.all(promises);
     this._metricsOverride = metricsOverride;
@@ -1086,7 +1276,7 @@ class FrameSession {
 
   async windowBounds(): Promise<WindowBounds> {
     const { bounds } = await this._client.send('Browser.getWindowBounds', {
-      windowId: this._windowId!
+      windowId: this._windowId!,
     });
     return bounds;
   }
@@ -1094,13 +1284,13 @@ class FrameSession {
   async setWindowBounds(bounds: WindowBounds) {
     return await this._client.send('Browser.setWindowBounds', {
       windowId: this._windowId!,
-      bounds
+      bounds,
     });
   }
 
   async _updateEmulateMedia(): Promise<void> {
     const emulatedMedia = this._page.emulatedMedia();
-    // Empty string disables the override.
+    /** Empty string disables the override. */
     const media = emulatedMedia.media === 'no-override' ? '' : emulatedMedia.media;
     const colorScheme = emulatedMedia.colorScheme === 'no-override' ? '' : emulatedMedia.colorScheme;
     const reducedMotion = emulatedMedia.reducedMotion === 'no-override' ? '' : emulatedMedia.reducedMotion;
@@ -1131,9 +1321,11 @@ class FrameSession {
 
   async _updateFileChooserInterception(initial: boolean) {
     const enabled = this._page.fileChooserIntercepted();
-    if (initial && !enabled)
+    if (initial && !enabled) {
       return;
-    await this._client.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {}); // target can be closed.
+    }
+    /** target can be closed. */
+    await this._client.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {});
   }
 
   async _evaluateOnNewDocument(initScript: InitScript, world: types.World, runImmediately?: boolean): Promise<void> {
@@ -1146,11 +1338,15 @@ class FrameSession {
     const ids: string[] = [];
     for (const script of initScripts) {
       const id = this._initScriptIds.get(script);
-      if (id)
+      if (id) {
         ids.push(id);
+      }
       this._initScriptIds.delete(script);
     }
-    await Promise.all(ids.map(identifier => this._client.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }).catch(() => {}))); // target can be closed
+    await Promise.all(
+      ids.map(identifier => this._client.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }).catch(() => {}))
+      /** target can be closed */
+    );
   }
 
   async exposePlaywrightBinding() {
@@ -1159,89 +1355,103 @@ class FrameSession {
 
   async _getContentFrame(handle: dom.ElementHandle): Promise<frames.Frame | null> {
     const nodeInfo = await this._client.send('DOM.describeNode', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
-    if (!nodeInfo || typeof nodeInfo.node.frameId !== 'string')
+    if (!nodeInfo || typeof nodeInfo.node.frameId !== 'string') {
       return null;
+    }
     return this._page.frameManager.frame(nodeInfo.node.frameId);
   }
 
   async _getOwnerFrame(handle: dom.ElementHandle): Promise<string | null> {
-    // document.documentElement has frameId of the owner frame.
+    /** document.documentElement has frameId of the owner frame. */
     const documentElement = await handle.evaluateHandle(node => {
       const doc = node as Document;
-      if (doc.documentElement && doc.documentElement.ownerDocument === doc)
+      if (doc.documentElement && doc.documentElement.ownerDocument === doc) {
         return doc.documentElement;
+      }
       return node.ownerDocument ? node.ownerDocument.documentElement : null;
     });
-    if (!documentElement)
+    if (!documentElement) {
       return null;
-    if (!documentElement._objectId)
+    }
+    if (!documentElement._objectId) {
       return null;
+    }
     const nodeInfo = await this._client.send('DOM.describeNode', {
-      objectId: documentElement._objectId
+      objectId: documentElement._objectId,
     });
-    const frameId = nodeInfo && typeof nodeInfo.node.frameId === 'string' ?
-      nodeInfo.node.frameId : null;
+    const frameId = nodeInfo && typeof nodeInfo.node.frameId === 'string' ? nodeInfo.node.frameId : null;
     documentElement.dispose();
     return frameId;
   }
 
   async _getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
     const result = await this._client._sendMayFail('DOM.getBoxModel', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
-    if (!result)
+    if (!result) {
       return null;
+    }
     const quad = result.model.border;
     const x = Math.min(quad[0], quad[2], quad[4], quad[6]);
     const y = Math.min(quad[1], quad[3], quad[5], quad[7]);
     const width = Math.max(quad[0], quad[2], quad[4], quad[6]) - x;
     const height = Math.max(quad[1], quad[3], quad[5], quad[7]) - y;
     const position = await this._framePosition();
-    if (!position)
+    if (!position) {
       return null;
+    }
     return { x: x + position.x, y: y + position.y, width, height };
   }
 
   private async _framePosition(): Promise<types.Point | null> {
     const frame = this._page.frameManager.frame(this._targetId);
-    if (!frame)
+    if (!frame) {
       return null;
-    if (frame === this._page.mainFrame())
+    }
+    if (frame === this._page.mainFrame()) {
       return { x: 0, y: 0 };
+    }
     using element = await frame.frameElement(nullProgress);
     const box = await element.boundingBox(nullProgress);
     return box;
   }
 
   async _scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
-    return await this._client.send('DOM.scrollIntoViewIfNeeded', {
-      objectId: handle._objectId,
-      rect,
-    }).then(() => 'done' as const).catch(e => {
-      if (e instanceof Error && e.message.includes('Node does not have a layout object'))
-        return 'error:notvisible';
-      if (e instanceof Error && e.message.includes('Node is detached from document'))
-        return 'error:notconnected';
-      throw e;
-    });
+    return await this._client
+      .send('DOM.scrollIntoViewIfNeeded', {
+        objectId: handle._objectId,
+        rect,
+      })
+      .then(() => 'done' as const)
+      .catch(e => {
+        if (e instanceof Error && e.message.includes('Node does not have a layout object')) {
+          return 'error:notvisible';
+        }
+        if (e instanceof Error && e.message.includes('Node is detached from document')) {
+          return 'error:notconnected';
+        }
+        throw e;
+      });
   }
 
   async _getContentQuads(handle: dom.ElementHandle): Promise<types.Quad[] | null> {
     const result = await this._client._sendMayFail('DOM.getContentQuads', {
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
-    if (!result)
+    if (!result) {
       return null;
+    }
     const position = await this._framePosition();
-    if (!position)
+    if (!position) {
       return null;
+    }
     return result.quads.map(quad => [
       { x: quad[0] + position.x, y: quad[1] + position.y },
       { x: quad[2] + position.x, y: quad[3] + position.y },
       { x: quad[4] + position.x, y: quad[5] + position.y },
-      { x: quad[6] + position.x, y: quad[7] + position.y }
+      { x: quad[6] + position.x, y: quad[7] + position.y },
     ]);
   }
 
@@ -1257,8 +1467,9 @@ class FrameSession {
       backendNodeId,
       executionContextId: (to.delegate as CRExecutionContext)._contextId,
     });
-    if (!result || result.object.subtype === 'null')
+    if (!result || result.object.subtype === 'null') {
       throw new Error(dom.kUnableToAdoptErrorMessage);
+    }
     return createHandle(to, result.object).asElement()!;
   }
 }
@@ -1267,11 +1478,14 @@ async function emulateLocale(session: CRSession, locale: string) {
   try {
     await session.send('Emulation.setLocaleOverride', { locale });
   } catch (exception) {
-    // All pages in the same renderer share locale. All such pages belong to the same
-    // context and if locale is overridden for one of them its value is the same as
-    // we are trying to set so it's not a problem.
-    if (exception.message.includes('Another locale override is already in effect'))
+    /**
+     * All pages in the same renderer share locale. All such pages belong to the same
+     * context and if locale is overridden for one of them its value is the same as
+     * we are trying to set so it's not a problem.
+     */
+    if (exception.message.includes('Another locale override is already in effect')) {
       return;
+    }
     throw exception;
   }
 }
@@ -1280,19 +1494,22 @@ async function emulateTimezone(session: CRSession, timezoneId: string) {
   try {
     await session.send('Emulation.setTimezoneOverride', { timezoneId: timezoneId });
   } catch (exception) {
-    if (exception.message.includes('Timezone override is already in effect'))
+    if (exception.message.includes('Timezone override is already in effect')) {
       return;
-    if (exception.message.includes('Invalid timezone'))
+    }
+    if (exception.message.includes('Invalid timezone')) {
       throw new Error(`Invalid timezone ID: ${timezoneId}`);
+    }
     throw exception;
   }
 }
 
-// Chromium reference: https://source.chromium.org/chromium/chromium/src/+/main:components/embedder_support/user_agent_utils.cc;l=434;drc=70a6711e08e9f9e0d8e4c48e9ba5cab62eb010c2
+/** Chromium reference: https://source.chromium.org/chromium/chromium/src/+/main:components/embedder_support/user_agent_utils.cc;l=434;drc=70a6711e08e9f9e0d8e4c48e9ba5cab62eb010c2 */
 export function calculateUserAgentMetadata(options: types.BrowserContextOptions) {
   const ua = options.userAgent;
-  if (!ua)
+  if (!ua) {
     return undefined;
+  }
   const metadata: Protocol.Emulation.UserAgentMetadata = {
     mobile: !!options.isMobile,
     model: '',
@@ -1320,15 +1537,17 @@ export function calculateUserAgentMetadata(options: types.BrowserContextOptions)
   } else if (macOSMatch) {
     metadata.platform = 'macOS';
     metadata.platformVersion = macOSMatch[1];
-    if (!ua.includes('Intel'))
+    if (!ua.includes('Intel')) {
       metadata.architecture = 'arm';
+    }
   } else if (windowsMatch) {
     metadata.platform = 'Windows';
     metadata.platformVersion = windowsMatch[1];
   } else if (ua.toLowerCase().includes('linux')) {
     metadata.platform = 'Linux';
   }
-  if (ua.includes('ARM'))
+  if (ua.includes('ARM')) {
     metadata.architecture = 'arm';
+  }
   return metadata;
 }

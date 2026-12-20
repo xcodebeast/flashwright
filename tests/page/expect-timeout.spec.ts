@@ -19,7 +19,9 @@ import { test, expect } from './pageTest';
 
 test('should print element not found', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
-  const error = await expect(page.locator('no-such-thing')).toHaveText('hey', { timeout: 1000 }).catch(e => e);
+  const error = await expect(page.locator('no-such-thing'))
+    .toHaveText('hey', { timeout: 1000 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator: locator('no-such-thing')
@@ -33,7 +35,9 @@ Call log:
 
 test('should print timed out error message when value does not match', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
-  const error = await expect(page.locator('div')).toHaveText('hey', { timeout: 1000 }).catch(e => e);
+  const error = await expect(page.locator('div'))
+    .toHaveText('hey', { timeout: 1000 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator:  locator('div')
@@ -47,7 +51,9 @@ Call log:
 
 test('should print timed out error message with impossible timeout', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
-  const error = await expect(page.locator('no-such-thing')).toHaveText('hey', { timeout: 1 }).catch(e => e);
+  const error = await expect(page.locator('no-such-thing'))
+    .toHaveText('hey', { timeout: 1 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator: locator('no-such-thing')
@@ -60,7 +66,9 @@ Call log:`);
 
 test('should print timed out error message when value does not match with impossible timeout', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
-  const error = await expect(page.locator('div')).toHaveText('hey', { timeout: 1 }).catch(e => e);
+  const error = await expect(page.locator('div'))
+    .toHaveText('hey', { timeout: 1 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator:  locator('div')
@@ -86,7 +94,7 @@ test('should not throw when navigating during one-shot check', async ({ page, se
 });
 
 test('should not throw when navigating during first locator handler check', async ({ page, server }) => {
-  await page.addLocatorHandler(page.locator('span'), async locator => {});
+  await page.addLocatorHandler(page.locator('span'), async _locator => {});
   await page.setContent(`<div>hello</div>`);
   const promise = expect(page.locator('div')).toHaveText('bye');
   await page.goto(server.EMPTY_PAGE);
@@ -94,10 +102,12 @@ test('should not throw when navigating during first locator handler check', asyn
   await promise;
 });
 
-test('should timeout during first locator handler check', async ({ page, server }) => {
-  await page.addLocatorHandler(page.locator('div'), async locator => {});
+test('should timeout during first locator handler check', async ({ page, server: _server }) => {
+  await page.addLocatorHandler(page.locator('div'), async _locator => {});
   await page.setContent(`<div>hello</div><span>bye</span>`);
-  const error = await expect(page.locator('span')).toHaveText('bye', { timeout: 3000 }).catch(e => e);
+  const error = await expect(page.locator('span'))
+    .toHaveText('bye', { timeout: 3000 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator:  locator('span')
@@ -124,7 +134,9 @@ test('should not miss element that appears between retries before the deadline',
 test('should fail like a timeout when the signal is aborted mid-assertion', async ({ page }) => {
   await page.setContent('<div>content</div>');
   const controller = new AbortController();
-  const promise = expect(page.locator('span')).toBeVisible({ timeout: 5000, signal: controller.signal }).catch(e => e);
+  const promise = expect(page.locator('span'))
+    .toBeVisible({ timeout: 5000, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(500);
   controller.abort(new Error('stop it'));
   const error = await promise;
@@ -144,7 +156,9 @@ Call log:
 test('should fail like a timeout when toHaveText is aborted mid-assertion', async ({ page }) => {
   await page.setContent('<div>content</div>');
   const controller = new AbortController();
-  const promise = expect(page.locator('span')).toHaveText('missing', { timeout: 5000, signal: controller.signal }).catch(e => e);
+  const promise = expect(page.locator('span'))
+    .toHaveText('missing', { timeout: 5000, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(300);
   controller.abort(new Error('stop it'));
   const error = await promise;
@@ -155,7 +169,9 @@ test('should fail like a timeout when toHaveText is aborted mid-assertion', asyn
 test('should fail like a timeout when toHaveCount is aborted mid-assertion', async ({ page }) => {
   await page.setContent('<div>content</div>');
   const controller = new AbortController();
-  const promise = expect(page.locator('span')).toHaveCount(3, { timeout: 5000, signal: controller.signal }).catch(e => e);
+  const promise = expect(page.locator('span'))
+    .toHaveCount(3, { timeout: 5000, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(300);
   controller.abort(new Error('stop it'));
   const error = await promise;
@@ -166,7 +182,9 @@ test('should fail like a timeout when toHaveCount is aborted mid-assertion', asy
 test('should fail like a timeout when toMatchAriaSnapshot is aborted mid-assertion', async ({ page }) => {
   await page.setContent('<div>content</div>');
   const controller = new AbortController();
-  const promise = expect(page.locator('body')).toMatchAriaSnapshot(`- list`, { timeout: 5000, signal: controller.signal }).catch(e => e);
+  const promise = expect(page.locator('body'))
+    .toMatchAriaSnapshot(`- list`, { timeout: 5000, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(300);
   controller.abort(new Error('stop it'));
   const error = await promise;
@@ -177,7 +195,9 @@ test('should fail like a timeout when toMatchAriaSnapshot is aborted mid-asserti
 test('should fail like a timeout when toHaveURL is aborted mid-assertion', async ({ page }) => {
   await page.setContent('<div>content</div>');
   const controller = new AbortController();
-  const promise = expect(page).toHaveURL('https://example.com/', { timeout: 5000, signal: controller.signal }).catch(e => e);
+  const promise = expect(page)
+    .toHaveURL('https://example.com/', { timeout: 5000, signal: controller.signal })
+    .catch(e => e);
   await page.waitForTimeout(500);
   controller.abort(new Error('stop it'));
   const error = await promise;
@@ -190,7 +210,9 @@ test('should fail the assertion when the signal is already aborted', async ({ pa
   {
     const controller = new AbortController();
     controller.abort(new Error('already aborted'));
-    const error = await expect(page.locator('div')).toBeVisible({ timeout: 5000, signal: controller.signal }).catch(e => e);
+    const error = await expect(page.locator('div'))
+      .toBeVisible({ timeout: 5000, signal: controller.signal })
+      .catch(e => e);
     expect(error.name).not.toBe('AbortError');
     expect(stripAnsi(error.message)).toBe(`expect(locator).toBeVisible() failed
 
@@ -202,7 +224,9 @@ Error: The assertion was aborted: already aborted
   {
     const controller = new AbortController();
     controller.abort('stop it');
-    const error = await expect(page).toHaveURL(server.EMPTY_PAGE, { timeout: 5000, signal: controller.signal }).catch(e => e);
+    const error = await expect(page)
+      .toHaveURL(server.EMPTY_PAGE, { timeout: 5000, signal: controller.signal })
+      .catch(e => e);
     expect(error.name).not.toBe('AbortError');
     expect(stripAnsi(error.message)).toBe(`expect(page).toHaveURL(expected) failed
 

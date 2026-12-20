@@ -39,12 +39,14 @@ packages.set('utils', packagesDir + '/utils/');
 packages.set('testIsomorphic', packagesDir + '/playwright/src/isomorphic/');
 
 async function main() {
-  // Find every DEPS.list under packages/.
+  /** Find every DEPS.list under packages/. */
   const depsListDirs = [];
   findDepsListDirs(packagesDir, depsListDirs);
 
-  // Group DEPS.list dirs by the top-level source root they belong to, so we
-  // only create one TS program per root.
+  /**
+   * Group DEPS.list dirs by the top-level source root they belong to, so we
+   * only create one TS program per root.
+   */
   /** @type {Map<string, string[]>} sourceRoot -> depsListDirs */
   const rootToDirs = new Map();
   for (const dir of depsListDirs) {
@@ -65,13 +67,16 @@ async function main() {
  * the package root itself (for packages like utils/ or isomorphic/).
  */
 function findSourceRoot(dir) {
-  // Walk up until we hit a package root (directory directly under packagesDir)
-  // or a `src/` boundary.
+  /**
+   * Walk up until we hit a package root (directory directly under packagesDir)
+   * or a `src/` boundary.
+   */
   let current = dir;
   while (current !== packagesDir) {
     const parent = path.dirname(current);
     if (parent === packagesDir)
-      return current; // package root (e.g., packages/utils)
+      /** package root (e.g., packages/utils) */
+      return current;
     if (path.basename(current) === 'src')
       return current;
     current = parent;
@@ -98,7 +103,7 @@ function buildDepsTrue(sourceRoot, depsListDirs, allDepsListDirSet) {
          !x.fileName.includes(path.sep + 'bundles' + path.sep)
   );
 
-  // Collect imports per source file.
+  /** Collect imports per source file. */
   /** @type {Map<string, Set<string>>} */
   const fileImports = new Map();
   for (const sf of sourceFiles) {
@@ -113,7 +118,7 @@ function buildDepsTrue(sourceRoot, depsListDirs, allDepsListDirSet) {
 
 function collectImports(node, fileName, text, imports) {
   if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-    // Skip type-only imports.
+    /** Skip type-only imports. */
     if (node.importClause) {
       if (node.importClause.isTypeOnly)
         return;
@@ -123,7 +128,7 @@ function collectImports(node, fileName, text, imports) {
       }
     }
 
-    // Skip @no-check-deps.
+    /** Skip @no-check-deps. */
     const fullStart = node.getFullStart();
     const commentRanges = ts.getLeadingCommentRanges(text, fullStart);
     for (const range of commentRanges || []) {
@@ -144,7 +149,7 @@ function collectImports(node, fileName, text, imports) {
     }
 
     if (importPath) {
-      // Resolve to actual file.
+      /** Resolve to actual file. */
       if (!fs.existsSync(importPath)) {
         if (fs.existsSync(importPath + '.ts'))
           importPath = importPath + '.ts';
@@ -155,7 +160,7 @@ function collectImports(node, fileName, text, imports) {
       }
       imports.add(importPath);
     } else if (!builtins.has(importName)) {
-      // External (node_modules) import.
+      /** External (node_modules) import. */
       imports.add('node_modules/' + importName);
     }
   }
@@ -163,8 +168,10 @@ function collectImports(node, fileName, text, imports) {
 }
 
 function writeDepsTrue(depsDir, fileImports, allDepsListDirs) {
-  // Find source files governed by this DEPS.list: files in this directory
-  // plus files in subdirectories that don't have their own DEPS.list.
+  /**
+   * Find source files governed by this DEPS.list: files in this directory
+   * plus files in subdirectories that don't have their own DEPS.list.
+   */
   const governedFiles = [];
   collectGovernedFiles(depsDir, governedFiles, allDepsListDirs);
   governedFiles.sort();
@@ -175,7 +182,7 @@ function writeDepsTrue(depsDir, fileImports, allDepsListDirs) {
     if (!imports || imports.size === 0)
       continue;
 
-    // Include all deps: cross-directory and same-directory (strict mode needs both).
+    /** Include all deps: cross-directory and same-directory (strict mode needs both). */
     const deps = [];
     for (const imp of imports)
       deps.push(imp);
@@ -183,7 +190,7 @@ function writeDepsTrue(depsDir, fileImports, allDepsListDirs) {
     if (deps.length === 0)
       continue;
 
-    // Format deps relative to the DEPS.list directory.
+    /** Format deps relative to the DEPS.list directory. */
     const formatted = deps
       .map(dep => {
         if (dep.startsWith('node_modules/'))
@@ -201,7 +208,7 @@ function writeDepsTrue(depsDir, fileImports, allDepsListDirs) {
 
   const outPath = path.join(depsDir, 'DEPS.true');
   if (lines.length === 0) {
-    // Remove stale DEPS.true if no cross-dir deps exist.
+    /** Remove stale DEPS.true if no cross-dir deps exist. */
     if (fs.existsSync(outPath))
       fs.unlinkSync(outPath);
     return;
@@ -221,7 +228,7 @@ function collectGovernedFiles(dir, result, allDepsListDirs) {
     if (entry.isDirectory()) {
       if (entry.name === 'node_modules' || entry.name === 'bundles')
         continue;
-      // Stop recursion at subdirectories that have their own DEPS.list.
+      /** Stop recursion at subdirectories that have their own DEPS.list. */
       if (allDepsListDirs.has(full))
         continue;
       collectGovernedFiles(full, result, allDepsListDirs);

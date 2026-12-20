@@ -24,8 +24,9 @@ const withReuseContext = (files: Record<string, string>) => ({
 });
 
 test('should reuse context', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
       test('one', async ({ context }) => {
@@ -57,20 +58,23 @@ test('should reuse context', async ({ runInlineTest }) => {
         });
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
 });
 
 test('should not reuse context with video if mode=when-possible', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest(withReuseContext({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'playwright.config.ts': `
       export default {
         use: { video: 'on', reuseContext: true },
       };
     `,
-    'src/reuse.test.ts': `
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -82,7 +86,9 @@ test('should not reuse context with video if mode=when-possible', async ({ runIn
         expect(context._guid).not.toBe(lastContextGuid);
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -91,13 +97,14 @@ test('should not reuse context with video if mode=when-possible', async ({ runIn
 });
 
 test('should reuse context with trace if mode=when-possible', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest(withReuseContext({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'playwright.config.ts': `
       export default {
         use: { trace: 'on', reuseContext: true },
       };
     `,
-    'reuse.spec.ts': `
+      'reuse.spec.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -122,7 +129,9 @@ test('should reuse context with trace if mode=when-possible', async ({ runInline
         await page.locator('input').click();
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -165,8 +174,9 @@ test('should reuse context with trace if mode=when-possible', async ({ runInline
 });
 
 test('should work with manually closed pages', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/button.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/button.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('closes page', async ({ page }) => {
@@ -187,15 +197,18 @@ test('should work with manually closed pages', async ({ runInlineTest }) => {
         await page.locator('button').click();
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
 });
 
 test('should clean storage', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -231,14 +244,17 @@ test('should clean storage', async ({ runInlineTest }) => {
         expect(session).toBeFalsy();
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should restore localStorage', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -305,15 +321,18 @@ test('should restore localStorage', async ({ runInlineTest }) => {
         expect(local).toBe('anotherValue');
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
 });
 
 test('should clean db', async ({ runInlineTest }) => {
   test.slow();
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -345,14 +364,17 @@ test('should clean db', async ({ runInlineTest }) => {
         expect(dbnames).toEqual([]);
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should restore cookies', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
 
@@ -403,14 +425,17 @@ test('should restore cookies', async ({ runInlineTest }) => {
         expect(cookie).toBe('');
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
 });
 
 test('should reuse context with beforeunload', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       let lastContextGuid;
       test('one', async ({ page, context }) => {
@@ -427,15 +452,18 @@ test('should reuse context with beforeunload', async ({ runInlineTest }) => {
         expect(context._guid).toBe(lastContextGuid);
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should cancel pending operations upon reuse', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({ page }) => {
         await Promise.race([
@@ -451,7 +479,9 @@ test('should cancel pending operations upon reuse', async ({ runInlineTest }) =>
         expect(await page.evaluate('window._clicked')).toBe(undefined);
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -460,8 +490,9 @@ test('should cancel pending operations upon reuse', async ({ runInlineTest }) =>
 test('should reset tracing', async ({ runInlineTest }, testInfo) => {
   const traceFile1 = testInfo.outputPath('trace1.zip');
   const traceFile2 = testInfo.outputPath('trace2.zip');
-  const result = await runInlineTest(withReuseContext({
-    'reuse.spec.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'reuse.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({ page }) => {
         await page.context().tracing.start({ snapshots: true });
@@ -477,30 +508,26 @@ test('should reset tracing', async ({ runInlineTest }, testInfo) => {
         await page.context().tracing.stopChunk({ path: ${JSON.stringify(traceFile2)} });
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 
   const trace1 = await parseTrace(traceFile1);
-  expect(trace1.model.renderActionTree()).toEqual([
-    'Set content',
-    `Click locator('button')`,
-  ]);
+  expect(trace1.model.renderActionTree()).toEqual(['Set content', `Click locator('button')`]);
   expect(trace1.snapshots.snapshotsForTest().length).toBeGreaterThan(0);
 
   const trace2 = await parseTrace(traceFile2);
-  expect(trace2.model.renderActionTree()).toEqual([
-    'Set content',
-    `Fill "value" locator('input')`,
-    `Click locator('input')`,
-  ]);
+  expect(trace2.model.renderActionTree()).toEqual(['Set content', `Fill "value" locator('input')`, `Click locator('input')`]);
   expect(trace1.snapshots.snapshotsForTest().length).toBeGreaterThan(0);
 });
 
 test('should not delete others contexts', async ({ runInlineTest }) => {
-  const result = await runInlineTest(withReuseContext({
-    'src/reuse.test.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'src/reuse.test.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend<{ loggedInPage: Page }>({
         loggedInPage: async ({ browser }, use) => {
@@ -513,19 +540,22 @@ test('should not delete others contexts', async ({ runInlineTest }) => {
         await loggedInPage.goto('data:text/plain,Hello world');
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should survive serial mode with tracing and reuse', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest(withReuseContext({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    withReuseContext({
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({ use: { trace: 'on', reuseContext: true } });
     `,
-    'reuse.spec.ts': `
+      'reuse.spec.ts': `
       import { test, expect } from '@playwright/test';
       let page;
 
@@ -545,7 +575,9 @@ test('should survive serial mode with tracing and reuse', async ({ runInlineTest
         await page.fill('input', 'value');
       });
     `,
-  }), { workers: 1 });
+    }),
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);

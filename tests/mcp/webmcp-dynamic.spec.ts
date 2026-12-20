@@ -54,7 +54,7 @@ const kAdd = `
 `;
 
 test('page tools are listed as MCP tools with disclaimers', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${registerScript(kAdd)}`);
   });
@@ -78,19 +78,21 @@ test('page tools are listed as MCP tools with disclaimers', async ({ startClient
 });
 
 test('a consequential tool is called out in the description', async ({ startClient, server, mcpBrowser }) => {
-  // consequentialHint landed in Chromium 154, Chrome stable and Firefox drop it silently.
+  /** consequentialHint landed in Chromium 154, Chrome stable and Firefox drop it silently. */
   test.skip(mcpBrowser !== 'chromium', 'Only bundled Chromium reports the consequential annotation');
 
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`<title>WebMCP</title>${registerScript(`
+    res.end(
+      `<title>WebMCP</title>${registerScript(`
       modelContext.registerTool({
         name: 'checkout',
         description: 'Places the order',
         annotations: { consequentialHint: true },
         async execute() { return { content: [{ type: 'text', text: 'ordered' }] }; },
       });
-    `)}`);
+    `)}`
+    );
   });
 
   const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
@@ -103,7 +105,7 @@ test('a consequential tool is called out in the description', async ({ startClie
 });
 
 test('a page tool can be called directly', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${registerScript(kAdd)}`);
   });
@@ -117,15 +119,17 @@ test('a page tool can be called directly', async ({ startClient, server, mcpBrow
 });
 
 test('a page tool that answers with isError fails the call', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`<title>WebMCP</title>${registerScript(`
+    res.end(
+      `<title>WebMCP</title>${registerScript(`
       modelContext.registerTool({
         name: 'broken',
         description: 'Always fails',
         async execute() { return { content: [{ type: 'text', text: 'nope' }], isError: true }; },
       });
-    `)}`);
+    `)}`
+    );
   });
 
   const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
@@ -140,7 +144,7 @@ test('a page tool that answers with isError fails the call', async ({ startClien
 });
 
 test('calling a tool the page no longer registers reports it as not found', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${registerScript(kAdd)}`);
   });
@@ -158,19 +162,21 @@ test('calling a tool the page no longer registers reports it as not found', asyn
 });
 
 test('only the current tab contributes tools, switching tabs swaps them', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>one</title>${registerScript(kAdd)}`);
   });
-  server.setRoute('/second', (req, res) => {
+  server.setRoute('/second', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`<title>two</title>${registerScript(`
+    res.end(
+      `<title>two</title>${registerScript(`
       modelContext.registerTool({
         name: 'subtract',
         description: 'Subtracts two numbers',
         async execute() { return { content: [{ type: 'text', text: '0' }] }; },
       });
-    `)}`);
+    `)}`
+    );
   });
 
   const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
@@ -188,11 +194,11 @@ test('only the current tab contributes tools, switching tabs swaps them', async 
 
 test('a tool registered in an iframe can be called after the page is reloaded', async ({ startClient, server, mcpBrowser }) => {
   test.skip(mcpBrowser === 'firefox', 'Firefox does not list tools registered in iframes');
-  server.setRoute('/frame', (req, res) => {
+  server.setRoute('/frame', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>frame</title>${registerScript(kAdd)}`);
   });
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>top</title><iframe src="/frame"></iframe>`);
   });
@@ -210,7 +216,7 @@ test('a tool registered in an iframe can be called after the page is reloaded', 
 });
 
 test('--no-webmcp opts out of page tools entirely', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${registerScript(kAdd)}`);
   });

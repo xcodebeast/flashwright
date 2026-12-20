@@ -65,7 +65,12 @@ it('getByText should work', async ({ page }) => {
   expect(await page.getByText(/e/).evaluate(e => e.outerHTML)).toContain('>\nye  </div>');
 
   await page.setContent(`<div> ye </div><div>ye</div>`);
-  expect(await page.getByText('ye', { exact: true }).first().evaluate(e => e.outerHTML)).toContain('> ye </div>');
+  expect(
+    await page
+      .getByText('ye', { exact: true })
+      .first()
+      .evaluate(e => e.outerHTML)
+  ).toContain('> ye </div>');
 
   await page.setContent(`<div>Hello world</div><div>Hello</div>`);
   expect(await page.getByText('Hello', { exact: true }).evaluate(e => e.outerHTML)).toContain('>Hello</div>');
@@ -75,8 +80,18 @@ it('getByLabel should work', async ({ page }) => {
   await page.setContent(`<div><label for=target>Name</label><input id=target type=text></div>`);
   expect(await page.getByText('Name').evaluate(e => e.nodeName)).toBe('LABEL');
   expect(await page.getByLabel('Name').evaluate(e => e.nodeName)).toBe('INPUT');
-  expect(await page.mainFrame().getByLabel('Name').evaluate(e => e.nodeName)).toBe('INPUT');
-  expect(await page.locator('div').getByLabel('Name').evaluate(e => e.nodeName)).toBe('INPUT');
+  expect(
+    await page
+      .mainFrame()
+      .getByLabel('Name')
+      .evaluate(e => e.nodeName)
+  ).toBe('INPUT');
+  expect(
+    await page
+      .locator('div')
+      .getByLabel('Name')
+      .evaluate(e => e.nodeName)
+  ).toBe('INPUT');
 });
 
 it('getByLabel should work with nested elements', async ({ page }) => {
@@ -151,7 +166,7 @@ it('getByPlaceholder should work', async ({ page }) => {
   await expect(page.getByPlaceholder('Hello', { exact: true })).toHaveCount(1);
   await expect(page.getByPlaceholder(/wor/i)).toHaveCount(1);
 
-  // Coverage
+  /** Coverage */
   await expect(page.mainFrame().getByPlaceholder('hello')).toHaveCount(2);
   await expect(page.locator('div').getByPlaceholder('hello')).toHaveCount(2);
 });
@@ -165,7 +180,7 @@ it('getByAltText should work', async ({ page }) => {
   await expect(page.getByAltText('Hello', { exact: true })).toHaveCount(1);
   await expect(page.getByAltText(/wor/i)).toHaveCount(1);
 
-  // Coverage
+  /** Coverage */
   await expect(page.mainFrame().getByAltText('hello')).toHaveCount(2);
   await expect(page.locator('div').getByAltText('hello')).toHaveCount(2);
 });
@@ -179,7 +194,7 @@ it('getByTitle should work', async ({ page }) => {
   await expect(page.getByTitle('Hello', { exact: true })).toHaveCount(1);
   await expect(page.getByTitle(/wor/i)).toHaveCount(1);
 
-  // Coverage
+  /** Coverage */
   await expect(page.mainFrame().getByTitle('hello')).toHaveCount(2);
   await expect(page.locator('div').getByTitle('hello')).toHaveCount(2);
 });
@@ -246,48 +261,40 @@ it('getByRole escaping', async ({ page }) => {
     <a href="https://playwright.dev">he llo 56</a>
     <button>Click me</button>
   `);
-  expect.soft(await page.getByRole('button').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<button>Click me</button>`,
-  ]);
-  expect.soft(await page.getByRole('link').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<a href="https://playwright.dev">issues 123</a>`,
-    `<a href="https://playwright.dev">he llo 56</a>`,
-  ]);
+  expect.soft(await page.getByRole('button').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<button>Click me</button>`]);
+  expect
+    .soft(await page.getByRole('link').evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<a href="https://playwright.dev">issues 123</a>`, `<a href="https://playwright.dev">he llo 56</a>`]);
 
-  expect.soft(await page.getByRole('link', { name: 'issues 123' }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<a href="https://playwright.dev">issues 123</a>`,
-  ]);
-  expect.soft(await page.getByRole('link', { name: 'sues' }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<a href="https://playwright.dev">issues 123</a>`,
-  ]);
-  expect.soft(await page.getByRole('link', { name: '  he    \n  llo ' }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<a href="https://playwright.dev">he llo 56</a>`,
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'issues' }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
+  expect
+    .soft(await page.getByRole('link', { name: 'issues 123' }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<a href="https://playwright.dev">issues 123</a>`]);
+  expect
+    .soft(await page.getByRole('link', { name: 'sues' }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<a href="https://playwright.dev">issues 123</a>`]);
+  expect
+    .soft(await page.getByRole('link', { name: '  he    \n  llo ' }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<a href="https://playwright.dev">he llo 56</a>`]);
+  expect.soft(await page.getByRole('button', { name: 'issues' }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
 
-  expect.soft(await page.getByRole('link', { name: 'sues', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
-  expect.soft(await page.getByRole('link', { name: '   he \n llo 56 ', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<a href="https://playwright.dev">he llo 56</a>`,
-  ]);
+  expect.soft(await page.getByRole('link', { name: 'sues', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
+  expect
+    .soft(await page.getByRole('link', { name: '   he \n llo 56 ', exact: true }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<a href="https://playwright.dev">he llo 56</a>`]);
 
-  expect.soft(await page.getByRole('button', { name: 'Click me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<button>Click me</button>`,
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'Click \me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<button>Click me</button>`,
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'Click \\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'Click \\\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'Click \\\\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
+  expect
+    .soft(await page.getByRole('button', { name: 'Click me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<button>Click me</button>`]);
+  expect
+    .soft(await page.getByRole('button', { name: 'Click \me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML)))
+    .toEqual([`<button>Click me</button>`]);
+  expect.soft(await page.getByRole('button', { name: 'Click \\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
+  expect.soft(await page.getByRole('button', { name: 'Click \\\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
+  expect.soft(await page.getByRole('button', { name: 'Click \\\\me', exact: true }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
 });
 
 it('getByRole should accept regexp with v flag', async ({ page }) => {
-  // Regression test for https://github.com/microsoft/playwright/issues/41457
+  /** Regression test for https://github.com/microsoft/playwright/issues/41457 */
   await page.setContent(`<button>Click me</button><button>Submit</button>`);
   await expect(page.getByRole('button', { name: /Click me/v })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /click me/iv })).toHaveCount(1);
@@ -301,39 +308,36 @@ it('getByRole with description', async ({ page }) => {
     <div role="alert" aria-label="Invalid file" aria-description="File demo.doc has an invalid file format">Alert 3</div>
   `);
 
-  // description substring match (default)
-  expect.soft(await page.getByRole('alert', { description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 1',
-  ]);
-  expect.soft(await page.getByRole('alert', { description: 'report-2026' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 2',
-  ]);
+  /** description substring match (default) */
+  expect.soft(await page.getByRole('alert', { description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent))).toEqual(['Alert 1']);
+  expect.soft(await page.getByRole('alert', { description: 'report-2026' }).evaluateAll(els => els.map(e => e.textContent))).toEqual(['Alert 2']);
 
-  // description with name combined
-  expect.soft(await page.getByRole('alert', { name: 'Upload successful', description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 1',
-  ]);
-  expect.soft(await page.getByRole('alert', { name: 'Upload successful', description: 'report-2026' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 2',
-  ]);
-  expect.soft(await page.getByRole('alert', { name: 'Invalid file', description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-  ]);
+  /** description with name combined */
+  expect
+    .soft(await page.getByRole('alert', { name: 'Upload successful', description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Alert 1']);
+  expect
+    .soft(await page.getByRole('alert', { name: 'Upload successful', description: 'report-2026' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Alert 2']);
+  expect
+    .soft(await page.getByRole('alert', { name: 'Invalid file', description: 'doc-2025' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual([]);
 
-  // description exact match
-  expect.soft(await page.getByRole('alert', { description: 'doc-2025', exact: true }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-  ]);
-  expect.soft(await page.getByRole('alert', { description: 'File doc-2025.pdf was uploaded successfully', exact: true }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 1',
-  ]);
+  /** description exact match */
+  expect.soft(await page.getByRole('alert', { description: 'doc-2025', exact: true }).evaluateAll(els => els.map(e => e.textContent))).toEqual([]);
+  expect
+    .soft(
+      await page
+        .getByRole('alert', { description: 'File doc-2025.pdf was uploaded successfully', exact: true })
+        .evaluateAll(els => els.map(e => e.textContent))
+    )
+    .toEqual(['Alert 1']);
 
-  // description regex match
-  expect.soft(await page.getByRole('alert', { description: /report-\d+/ }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 2',
-  ]);
-  expect.soft(await page.getByRole('alert', { description: /uploaded successfully$/ }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert 1',
-    'Alert 2',
-  ]);
+  /** description regex match */
+  expect.soft(await page.getByRole('alert', { description: /report-\d+/ }).evaluateAll(els => els.map(e => e.textContent))).toEqual(['Alert 2']);
+  expect
+    .soft(await page.getByRole('alert', { description: /uploaded successfully$/ }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Alert 1', 'Alert 2']);
 });
 
 it('getByRole with description via aria-describedby', async ({ page }) => {
@@ -344,12 +348,12 @@ it('getByRole with description via aria-describedby', async ({ page }) => {
     <span id="desc2">Saves as draft</span>
   `);
 
-  expect.soft(await page.getByRole('button', { name: 'Submit', description: 'form data' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Submit',
-  ]);
-  expect.soft(await page.getByRole('button', { name: 'Submit', description: 'draft' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Submit',
-  ]);
+  expect
+    .soft(await page.getByRole('button', { name: 'Submit', description: 'form data' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Submit']);
+  expect
+    .soft(await page.getByRole('button', { name: 'Submit', description: 'draft' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Submit']);
 });
 
 it('getByRole with description via title fallback', async ({ page }) => {
@@ -358,12 +362,8 @@ it('getByRole with description via title fallback', async ({ page }) => {
     <button title="Resets the form">Reset</button>
   `);
 
-  expect.soft(await page.getByRole('button', { description: 'Submits' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Submit',
-  ]);
-  expect.soft(await page.getByRole('button', { description: 'Resets' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Reset',
-  ]);
+  expect.soft(await page.getByRole('button', { description: 'Submits' }).evaluateAll(els => els.map(e => e.textContent))).toEqual(['Submit']);
+  expect.soft(await page.getByRole('button', { description: 'Resets' }).evaluateAll(els => els.map(e => e.textContent))).toEqual(['Reset']);
 });
 
 it('getByRole with description whitespace normalization', async ({ page }) => {
@@ -371,9 +371,9 @@ it('getByRole with description whitespace normalization', async ({ page }) => {
     <div role="alert" aria-description="File  doc-2025.pdf   was uploaded   successfully">Alert</div>
   `);
 
-  expect.soft(await page.getByRole('alert', { description: '  doc-2025.pdf \n was  uploaded ' }).evaluateAll(els => els.map(e => e.textContent))).toEqual([
-    'Alert',
-  ]);
+  expect
+    .soft(await page.getByRole('alert', { description: '  doc-2025.pdf \n was  uploaded ' }).evaluateAll(els => els.map(e => e.textContent)))
+    .toEqual(['Alert']);
 });
 
 it('locators should not be affected by global and sticky regex flags', async ({ page }) => {

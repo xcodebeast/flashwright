@@ -20,7 +20,7 @@ import { serializeCompilationCache } from '../transform/compilationCache';
 
 import type { ConfigLocation, FullConfigInternal } from './config';
 import type { ReporterDescription, TestInfoError, TestStatus, TestAnnotation } from '../../types/test';
-import type { SerializedCompilationCache  } from '../transform/compilationCache';
+import type { SerializedCompilationCache } from '../transform/compilationCache';
 
 export type ConfigCLIOverrides = {
   argv?: string[];
@@ -30,7 +30,7 @@ export type ConfigCLIOverrides = {
   fullyParallel?: boolean;
   globalTimeout?: number;
   maxFailures?: number;
-  narratedVideo?: { mode?: 'off' | 'on' | 'demo', zoom?: boolean, captions?: boolean, voice?: false };
+  narratedVideo?: { mode?: 'off' | 'on' | 'demo'; zoom?: boolean; captions?: boolean; voice?: false };
   outputDir?: string;
   pause?: boolean;
   quiet?: boolean;
@@ -38,7 +38,7 @@ export type ConfigCLIOverrides = {
   retries?: number;
   reporter?: ReporterDescription[];
   additionalReporters?: ReporterDescription[];
-  shard?: { current: number, total: number };
+  shard?: { current: number; total: number };
   shuffle?: string;
   testOrder?: 'longest-first' | 'file';
   timeout?: number;
@@ -48,7 +48,7 @@ export type ConfigCLIOverrides = {
   updateSnapshots?: 'all' | 'changed' | 'missing' | 'none' | 'default';
   updateSourceMethod?: 'overwrite' | 'patch' | '3way';
   workers?: number | string;
-  projects?: { name: string, use?: any }[],
+  projects?: { name: string; use?: any }[];
   use?: any;
 };
 
@@ -61,7 +61,7 @@ export type SerializedConfig = {
 
 export type ProcessInitParams = {
   timeOrigin: number;
-  // Set when the process was started ahead of time and must adopt the runner's final environment.
+  /** Set when the process was started ahead of time and must adopt the runner's final environment. */
   env?: Record<string, string | undefined>;
   cwd?: string;
 };
@@ -75,13 +75,14 @@ export type WorkerInitParams = {
   artifactsDir: string;
   pauseOnError: boolean;
   pauseAtEnd: boolean;
-  // Flashwright: the worker runs tests that gpu: 'auto' moved to the GPU (see the runner's gpuRouting.ts).
+  /** Flashwright: the worker runs tests that gpu: 'auto' moved to the GPU (see the runner's gpuRouting.ts). */
   gpu?: boolean;
 };
 
 export type TestBeginPayload = {
   testId: string;
-  startWallTime: number;  // milliseconds since unix epoch
+  /** milliseconds since unix epoch */
+  startWallTime: number;
 };
 
 export type AttachmentPayload = {
@@ -127,11 +128,11 @@ export type TestEndPayload = {
   expectedStatus: TestStatus;
   annotations: TestAnnotation[];
   timeout: number;
-  // Flashwright: see pruneSnapshots.ts.
+  /** Flashwright: see pruneSnapshots.ts. */
   usedSnapshotPaths?: string[];
-  // Flashwright: see acceptSnapshots.ts.
-  snapshotsToAccept?: { expected: string, actual: string }[];
-  // Flashwright: the folder with this attempt's recording (see narratedVideo.ts).
+  /** Flashwright: see acceptSnapshots.ts. */
+  snapshotsToAccept?: { expected: string; actual: string }[];
+  /** Flashwright: the folder with this attempt's recording (see narratedVideo.ts). */
   narratedVideoRecording?: string;
 };
 
@@ -143,14 +144,16 @@ export type StepBeginPayload = {
   subtitle?: string;
   category: string;
   params?: Record<string, any>;
-  wallTime: number;  // milliseconds since unix epoch
-  location?: { file: string, line: number, column: number };
+  /** milliseconds since unix epoch */
+  wallTime: number;
+  location?: { file: string; line: number; column: number };
 };
 
 export type StepEndPayload = {
   testId: string;
   stepId: string;
-  wallTime: number;  // milliseconds since unix epoch
+  /** milliseconds since unix epoch */
+  wallTime: number;
   error?: TestInfoErrorPayload;
   suggestedRebaseline?: string;
   annotations: TestAnnotation[];
@@ -165,13 +168,14 @@ export type TestEntry = {
 export type RunPayload = {
   file: string;
   entries: TestEntry[];
-  // Flashwright: the test the worker will probably run after this group (see preloadPages).
+  /** Flashwright: the test the worker will probably run after this group (see preloadPages). */
   nextTestId?: string;
 };
 
 export type DonePayload = {
   fatalErrors: TestInfoErrorPayload[];
-  skipTestsDueToSetupFailure: string[];  // test ids
+  /** test ids */
+  skipTestsDueToSetupFailure: string[];
   fatalUnknownTestIds?: string[];
   stoppedDueToUnhandledErrorInTestFail?: boolean;
 };
@@ -196,28 +200,34 @@ export function serializeConfig(config: FullConfigInternal, passCompilationCache
 
   try {
     result.metadata = JSON.stringify(config.config.metadata);
-  } catch (error) {}
+  } catch {}
 
   return result;
 }
 
 export function stdioChunkToParams(chunk: Uint8Array | string): TestOutputPayload {
-  if (chunk instanceof Uint8Array)
+  if (chunk instanceof Uint8Array) {
     return { buffer: Buffer.from(chunk).toString('base64') };
-  if (typeof chunk !== 'string')
+  }
+  if (typeof chunk !== 'string') {
     return { text: util.inspect(chunk) };
+  }
   return { text: chunk };
 }
 
 export function toTestInfoErrorPayload(error: TestInfoError): TestInfoErrorPayload {
   const result: TestInfoErrorPayload = {};
-  if (error.message !== undefined)
+  if (error.message !== undefined) {
     result.message = error.message;
-  if (error.stack !== undefined)
+  }
+  if (error.stack !== undefined) {
     result.stack = error.stack;
-  if (error.value !== undefined)
+  }
+  if (error.value !== undefined) {
     result.value = error.value;
-  if (error.cause !== undefined)
+  }
+  if (error.cause !== undefined) {
     result.cause = toTestInfoErrorPayload(error.cause);
+  }
   return result;
 }

@@ -23,11 +23,12 @@ import { packageJSON } from '../package';
 let cachedUserAgent: string | undefined;
 
 export function getUserAgent(): string {
-  if (cachedUserAgent)
+  if (cachedUserAgent) {
     return cachedUserAgent;
+  }
   try {
     cachedUserAgent = determineUserAgent();
-  } catch (e) {
+  } catch {
     cachedUserAgent = 'Playwright/unknown';
   }
   return cachedUserAgent;
@@ -41,7 +42,10 @@ function determineUserAgent(): string {
     osIdentifier = 'windows';
     osVersion = `${version[0]}.${version[1]}`;
   } else if (process.platform === 'darwin') {
-    const version = execSync('sw_vers -productVersion', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('.');
+    const version = execSync('sw_vers -productVersion', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+      .split('.');
     osIdentifier = 'macOS';
     osVersion = `${version[0]}.${version[1]}`;
   } else if (process.platform === 'linux') {
@@ -50,21 +54,24 @@ function determineUserAgent(): string {
       osIdentifier = distroInfo.id || 'linux';
       osVersion = distroInfo.version || 'unknown';
     } else {
-      // Linux distribution without /etc/os-release.
-      // Default to linux/unknown.
+      /**
+       * Linux distribution without /etc/os-release.
+       * Default to linux/unknown.
+       */
       osIdentifier = 'linux';
     }
   }
   const additionalTokens = [];
-  if (process.env.CI)
+  if (process.env.CI) {
     additionalTokens.push('CI/1');
+  }
   const serializedTokens = additionalTokens.length ? ' ' + additionalTokens.join(' ') : '';
 
   const { embedderName, embedderVersion } = getEmbedderName();
   return `Playwright/${getPlaywrightVersion()} (${os.arch()}; ${osIdentifier} ${osVersion}) ${embedderName}/${embedderVersion}${serializedTokens}`;
 }
 
-export function getEmbedderName(): { embedderName: string, embedderVersion: string } {
+export function getEmbedderName(): { embedderName: string; embedderVersion: string } {
   let embedderName = 'unknown';
   let embedderVersion = 'unknown';
   if (!process.env.PW_LANG_NAME) {

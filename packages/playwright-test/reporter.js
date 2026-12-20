@@ -14,4 +14,4 @@
  * limitations under the License.
  */
 
-// We only export types in reporter.d.ts.
+/** We only export types in reporter.d.ts. */

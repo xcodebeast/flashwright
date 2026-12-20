@@ -112,40 +112,42 @@ it('should fall back to context.route', async ({ browser, server }) => {
 it('should support Set-Cookie header', async ({ contextFactory, defaultSameSiteCookieValue }) => {
   const context = await contextFactory();
   const page = await context.newPage();
-  await page.route('https://example.com/', (route, request) => {
+  await page.route('https://example.com/', (route, _request) => {
     void route.fulfill({
       headers: {
-        'Set-Cookie': 'name=value; domain=.example.com; Path=/'
+        'Set-Cookie': 'name=value; domain=.example.com; Path=/',
       },
       contentType: 'text/html',
-      body: 'done'
+      body: 'done',
     });
   });
   await page.goto('https://example.com');
-  expect(await context.cookies()).toEqual([{
-    sameSite: defaultSameSiteCookieValue,
-    name: 'name',
-    value: 'value',
-    domain: '.example.com',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false
-  }]);
+  expect(await context.cookies()).toEqual([
+    {
+      sameSite: defaultSameSiteCookieValue,
+      name: 'name',
+      value: 'value',
+      domain: '.example.com',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+    },
+  ]);
 });
 
-it('should ignore secure Set-Cookie header for insecure requests', async ({ contextFactory, server, browserName, isMac }) => {
+it('should ignore secure Set-Cookie header for insecure requests', async ({ contextFactory, server: _server, browserName, isMac }) => {
   it.fixme(browserName === 'webkit' && !isMac);
 
   const context = await contextFactory();
   const page = await context.newPage();
-  await page.route('http://example.com/', (route, request) => {
+  await page.route('http://example.com/', (route, _request) => {
     void route.fulfill({
       headers: {
-        'Set-Cookie': 'name=value; domain=.example.com; Path=/; Secure'
+        'Set-Cookie': 'name=value; domain=.example.com; Path=/; Secure',
       },
       contentType: 'text/html',
-      body: 'done'
+      body: 'done',
     });
   });
   await page.goto('http://example.com');
@@ -156,26 +158,28 @@ it('should use Set-Cookie header in future requests', async ({ contextFactory, s
   const context = await contextFactory();
   const page = await context.newPage();
 
-  await page.route(server.EMPTY_PAGE, (route, request) => {
+  await page.route(server.EMPTY_PAGE, (route, _request) => {
     void route.fulfill({
       headers: {
-        'Set-Cookie': 'name=value'
+        'Set-Cookie': 'name=value',
       },
       contentType: 'text/html',
-      body: 'done'
+      body: 'done',
     });
   });
   await page.goto(server.EMPTY_PAGE);
-  expect(await context.cookies()).toEqual([{
-    sameSite: defaultSameSiteCookieValue,
-    name: 'name',
-    value: 'value',
-    domain: server.HOSTNAME,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false
-  }]);
+  expect(await context.cookies()).toEqual([
+    {
+      sameSite: defaultSameSiteCookieValue,
+      name: 'name',
+      value: 'value',
+      domain: server.HOSTNAME,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+    },
+  ]);
 
   let cookie = '';
   server.setRoute('/foo.html', (req, res) => {
@@ -198,10 +202,14 @@ it('should work with ignoreHTTPSErrors', async ({ browser, httpsServer }) => {
 
 it('should support the times parameter with route matching', async ({ context, page, server }) => {
   const intercepted: number[] = [];
-  await context.route('**/empty.html', route => {
-    intercepted.push(1);
-    void route.continue();
-  }, { times: 1 });
+  await context.route(
+    '**/empty.html',
+    route => {
+      intercepted.push(1);
+      void route.continue();
+    },
+    { times: 1 }
+  );
   await page.goto(server.EMPTY_PAGE);
   await page.goto(server.EMPTY_PAGE);
   await page.goto(server.EMPTY_PAGE);
@@ -228,20 +236,24 @@ it('should work if handler with times parameter was removed from another handler
 });
 
 it('should support async handler w/ times', async ({ context, page, server }) => {
-  await context.route('**/empty.html', async route => {
-    await new Promise(f => setTimeout(f, 100));
-    void route.fulfill({
-      body: '<html>intercepted</html>',
-      contentType: 'text/html'
-    });
-  }, { times: 1 });
+  await context.route(
+    '**/empty.html',
+    async route => {
+      await new Promise(f => setTimeout(f, 100));
+      void route.fulfill({
+        body: '<html>intercepted</html>',
+        contentType: 'text/html',
+      });
+    },
+    { times: 1 }
+  );
   await page.goto(server.EMPTY_PAGE);
   await expect(page.locator('body')).toHaveText('intercepted');
   await page.goto(server.EMPTY_PAGE);
   await expect(page.locator('body')).not.toHaveText('intercepted');
 });
 
-it('should overwrite post body with empty string', async ({ context, server, page, browserName }) => {
+it('should overwrite post body with empty string', async ({ context, server, page, browserName: _browserName }) => {
   await context.route('**/empty.html', route => {
     void route.continue({
       postData: '',
@@ -306,7 +318,7 @@ it('should chain fallback w/ dynamic URL', async ({ context, page, server }) => 
 
 it('should not chain fulfill', async ({ context, page, server }) => {
   let failed = false;
-  await context.route('**/empty.html', route => {
+  await context.route('**/empty.html', _route => {
     failed = true;
   });
   await context.route('**/empty.html', route => {
@@ -323,7 +335,7 @@ it('should not chain fulfill', async ({ context, page, server }) => {
 
 it('should not chain abort', async ({ context, page, server }) => {
   let failed = false;
-  await context.route('**/empty.html', route => {
+  await context.route('**/empty.html', _route => {
     failed = true;
   });
   await context.route('**/empty.html', route => {
@@ -425,10 +437,7 @@ it('should fulfill popup main request using alias', async ({ page, server, isEle
     await route.fulfill({ response, body: 'hello' });
   });
   await page.setContent(`<a target=_blank href="${server.EMPTY_PAGE}">click me</a>`);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByText('click me').click(),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByText('click me').click()]);
   await expect(popup.locator('body')).toHaveText('hello');
 });
 

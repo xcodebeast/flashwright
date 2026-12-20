@@ -25,7 +25,7 @@ export class Clock implements api.Clock {
     this._browserContext = browserContext;
   }
 
-  async install(options: { time?: number | string | Date } = { }) {
+  async install(options: { time?: number | string | Date } = {}) {
     await this._browserContext._channel.clockInstall({ ...(options.time !== undefined ? parseTime(options.time) : {}) }, kNoTimeout);
   }
 
@@ -54,19 +54,22 @@ export class Clock implements api.Clock {
   }
 }
 
-function parseTime(time: string | number | Date): { timeNumber?: number, timeString?: string } {
-  if (typeof time === 'number')
+function parseTime(time: string | number | Date): { timeNumber?: number; timeString?: string } {
+  if (typeof time === 'number') {
     return { timeNumber: time };
-  if (typeof time === 'string')
+  }
+  if (typeof time === 'string') {
     return { timeString: time };
-  if (!isFinite(time.getTime()))
+  }
+  if (!isFinite(time.getTime())) {
     throw new Error(`Invalid date: ${time}`);
+  }
   return { timeNumber: time.getTime() };
 }
 
-function parseTicks(ticks: string | number): { ticksNumber?: number, ticksString?: string } {
+function parseTicks(ticks: string | number): { ticksNumber?: number; ticksString?: string } {
   return {
     ticksNumber: typeof ticks === 'number' ? ticks : undefined,
-    ticksString: typeof ticks === 'string' ? ticks : undefined
+    ticksString: typeof ticks === 'string' ? ticks : undefined,
   };
 }

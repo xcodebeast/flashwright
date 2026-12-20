@@ -28,35 +28,37 @@ import { NetworkFilters, defaultFilterState, type FilterState, type ResourceType
 import type { Language } from '@isomorphic/locatorGenerators';
 
 type NetworkTabModel = {
-  resources: ResourceEntry[],
-  model: TraceModel | undefined,
+  resources: ResourceEntry[];
+  model: TraceModel | undefined;
 };
 
 type RenderedEntry = {
-  name: { name: string, url: string },
-  method: string,
-  status: { code: number, text: string },
-  contentType: string,
-  duration: number,
-  size: number,
-  start: number,
-  route: string,
-  resource: ResourceEntry,
-  contextId: string,
+  name: { name: string; url: string };
+  method: string;
+  status: { code: number; text: string };
+  contentType: string;
+  duration: number;
+  size: number;
+  start: number;
+  route: string;
+  resource: ResourceEntry;
+  contextId: string;
 };
 type ColumnName = keyof RenderedEntry;
-type Sorting = { by: ColumnName, negate: boolean};
+type Sorting = { by: ColumnName; negate: boolean };
 const NetworkGridView = GridView<RenderedEntry>;
 
 export function useNetworkTabModel(model: TraceModel | undefined, selectedTime: Boundaries | undefined, pageId?: string): NetworkTabModel {
   const resources = React.useMemo(() => {
     const resources = model?.resources || [];
     const filtered = resources.filter(resource => {
-      if (pageId && resource.pageref !== pageId)
+      if (pageId && resource.pageref !== pageId) {
         return false;
-      if (!selectedTime)
+      }
+      if (!selectedTime) {
         return true;
-      return !!resource._monotonicTime && (resource._monotonicTime >= selectedTime.minimum && resource._monotonicTime <= selectedTime.maximum);
+      }
+      return !!resource._monotonicTime && resource._monotonicTime >= selectedTime.minimum && resource._monotonicTime <= selectedTime.maximum;
     });
     return filtered;
   }, [model, selectedTime, pageId]);
@@ -64,10 +66,10 @@ export function useNetworkTabModel(model: TraceModel | undefined, selectedTime: 
 }
 
 export const NetworkTab: React.FunctionComponent<{
-  boundaries: Boundaries,
-  networkModel: NetworkTabModel,
-  onResourceHovered?: (time: Boundaries | undefined) => void,
-  sdkLanguage: Language,
+  boundaries: Boundaries;
+  networkModel: NetworkTabModel;
+  onResourceHovered?: (time: Boundaries | undefined) => void;
+  sdkLanguage: Language;
 }> = ({ boundaries, networkModel, onResourceHovered, sdkLanguage }) => {
   const [sorting, setSorting] = React.useState<Sorting | undefined>(undefined);
   const [selectedResourceKey, setSelectedResourceKey] = React.useState<string | undefined>(undefined);
@@ -75,13 +77,17 @@ export const NetworkTab: React.FunctionComponent<{
 
   const { renderedEntries, multipleContexts } = React.useMemo(() => {
     const renderedEntries = networkModel.resources.map(entry => renderEntry(entry, boundaries, networkModel.model)).filter(filterEntry(filterState));
-    if (sorting)
+    if (sorting) {
       sort(renderedEntries, sorting);
+    }
     const multipleContexts = new Set(renderedEntries.map(entry => entry.contextId).filter(Boolean)).size > 1;
     return { renderedEntries, multipleContexts };
   }, [networkModel.resources, networkModel.model, filterState, sorting, boundaries]);
 
-  const visibleSelectedEntry = React.useMemo(() => (selectedResourceKey ? renderedEntries.find(entry => entry.resource.id === selectedResourceKey) : undefined), [selectedResourceKey, renderedEntries]);
+  const visibleSelectedEntry = React.useMemo(
+    () => (selectedResourceKey ? renderedEntries.find(entry => entry.resource.id === selectedResourceKey) : undefined),
+    [selectedResourceKey, renderedEntries]
+  );
 
   const [columnWidths, setColumnWidths] = React.useState<Map<ColumnName, number>>(() => {
     return new Map(allColumns().map(column => [column, columnWidth(column)]));
@@ -92,89 +98,124 @@ export const NetworkTab: React.FunctionComponent<{
     setSelectedResourceKey(undefined);
   }, []);
 
-  if (!networkModel.resources.length)
+  if (!networkModel.resources.length) {
     return <PlaceholderPanel text='No network calls' />;
+  }
 
-  const grid = <NetworkGridView
-    name='network'
-    ariaLabel='Network requests'
-    items={renderedEntries}
-    selectedItem={visibleSelectedEntry}
-    onSelected={item => setSelectedResourceKey(item.resource.id)}
-    onHighlighted={item => onResourceHovered?.(item ? resourceTimeRange(item.resource) : undefined)}
-    columns={visibleColumns(!!visibleSelectedEntry, multipleContexts)}
-    columnTitle={columnTitle}
-    columnWidths={columnWidths}
-    setColumnWidths={setColumnWidths}
-    isError={item => item.status.code >= 400 || item.status.code === -1}
-    isInfo={item => !!item.route}
-    render={(item, column) => renderCell(item, column)}
-    sorting={sorting}
-    setSorting={setSorting}
-  />;
-  return <>
-    <NetworkFilters filterState={filterState} onFilterStateChange={onFilterStateChange} />
-    {!visibleSelectedEntry && grid}
-    {visibleSelectedEntry &&
-      <SplitView
-        sidebarSize={columnWidths.get('name')!}
-        sidebarIsFirst={true}
-        orientation='horizontal'
-        settingName='networkResourceDetails'
-        main={visibleSelectedEntry.resource._resourceType === 'websocket'
-          ? <WebSocketResourceDetails resource={visibleSelectedEntry.resource} startTimeOffset={visibleSelectedEntry.start} onClose={() => setSelectedResourceKey(undefined)} />
-          : <NetworkResourceDetails resource={visibleSelectedEntry.resource} sdkLanguage={sdkLanguage} startTimeOffset={visibleSelectedEntry.start} onClose={() => setSelectedResourceKey(undefined)} />}
-        sidebar={grid}
-      />}
-  </>;
+  const grid = (
+    <NetworkGridView
+      name='network'
+      ariaLabel='Network requests'
+      items={renderedEntries}
+      selectedItem={visibleSelectedEntry}
+      onSelected={item => setSelectedResourceKey(item.resource.id)}
+      onHighlighted={item => onResourceHovered?.(item ? resourceTimeRange(item.resource) : undefined)}
+      columns={visibleColumns(!!visibleSelectedEntry, multipleContexts)}
+      columnTitle={columnTitle}
+      columnWidths={columnWidths}
+      setColumnWidths={setColumnWidths}
+      isError={item => item.status.code >= 400 || item.status.code === -1}
+      isInfo={item => !!item.route}
+      render={(item, column) => renderCell(item, column)}
+      sorting={sorting}
+      setSorting={setSorting}
+    />
+  );
+  return (
+    <>
+      <NetworkFilters filterState={filterState} onFilterStateChange={onFilterStateChange} />
+      {!visibleSelectedEntry && grid}
+      {visibleSelectedEntry && (
+        <SplitView
+          sidebarSize={columnWidths.get('name')!}
+          sidebarIsFirst={true}
+          orientation='horizontal'
+          settingName='networkResourceDetails'
+          main={
+            visibleSelectedEntry.resource._resourceType === 'websocket' ? (
+              <WebSocketResourceDetails
+                resource={visibleSelectedEntry.resource}
+                startTimeOffset={visibleSelectedEntry.start}
+                onClose={() => setSelectedResourceKey(undefined)}
+              />
+            ) : (
+              <NetworkResourceDetails
+                resource={visibleSelectedEntry.resource}
+                sdkLanguage={sdkLanguage}
+                startTimeOffset={visibleSelectedEntry.start}
+                onClose={() => setSelectedResourceKey(undefined)}
+              />
+            )
+          }
+          sidebar={grid}
+        />
+      )}
+    </>
+  );
 };
 
 const columnTitle = (column: ColumnName) => {
-  if (column === 'contextId')
+  if (column === 'contextId') {
     return 'Source';
-  if (column === 'name')
+  }
+  if (column === 'name') {
     return 'Name';
-  if (column === 'method')
+  }
+  if (column === 'method') {
     return 'Method';
-  if (column === 'status')
+  }
+  if (column === 'status') {
     return 'Status';
-  if (column === 'contentType')
+  }
+  if (column === 'contentType') {
     return 'Content Type';
-  if (column === 'duration')
+  }
+  if (column === 'duration') {
     return 'Duration';
-  if (column === 'size')
+  }
+  if (column === 'size') {
     return 'Size';
-  if (column === 'start')
+  }
+  if (column === 'start') {
     return 'Start';
-  if (column === 'route')
+  }
+  if (column === 'route') {
     return 'Route';
+  }
   return '';
 };
 
 const columnWidth = (column: ColumnName) => {
-  if (column === 'name')
+  if (column === 'name') {
     return 200;
-  if (column === 'method')
+  }
+  if (column === 'method') {
     return 60;
-  if (column === 'status')
+  }
+  if (column === 'status') {
     return 60;
-  if (column === 'contentType')
+  }
+  if (column === 'contentType') {
     return 200;
-  if (column === 'contextId')
+  }
+  if (column === 'contextId') {
     return 60;
+  }
   return 100;
 };
 
 function visibleColumns(entrySelected: boolean, multipleContexts: boolean): (keyof RenderedEntry)[] {
   if (entrySelected) {
     const columns: (keyof RenderedEntry)[] = ['name'];
-    if (multipleContexts)
+    if (multipleContexts) {
       columns.unshift('contextId');
+    }
     return columns;
   }
   let columns: (keyof RenderedEntry)[] = allColumns();
-  if (!multipleContexts)
+  if (!multipleContexts) {
     columns = columns.filter(name => name !== 'contextId');
+  }
   return columns;
 }
 
@@ -195,31 +236,38 @@ const renderCell = (entry: RenderedEntry, column: ColumnName): RenderedGridCell 
       title: entry.name.url,
     };
   }
-  if (column === 'method')
+  if (column === 'method') {
     return { body: entry.method };
+  }
   if (column === 'status') {
     return {
       body: entry.status.code === -1 ? 'canceled' : entry.status.code > 0 ? entry.status.code : '',
       title: entry.status.code === -1 ? 'canceled' : entry.status.text,
     };
   }
-  if (column === 'contentType')
+  if (column === 'contentType') {
     return { body: entry.contentType };
-  if (column === 'duration')
+  }
+  if (column === 'duration') {
     return { body: msToString(entry.duration) };
-  if (column === 'size')
+  }
+  if (column === 'size') {
     return { body: bytesToString(entry.size) };
-  if (column === 'start')
+  }
+  if (column === 'start') {
     return { body: msToString(entry.start) };
-  if (column === 'route')
+  }
+  if (column === 'route') {
     return { body: entry.route };
+  }
   return { body: '' };
 };
 
 function resourceContextId(model: TraceModel | undefined, resource: ResourceEntry): string {
   const ownerRef = resourceOwnerRef(resource);
-  if (!model || !ownerRef)
+  if (!model || !ownerRef) {
     return '';
+  }
   return model.resourceOwnerRefToTitle.get(ownerRef) || '';
 }
 
@@ -229,10 +277,12 @@ const renderEntry = (resource: ResourceEntry, boundaries: Boundaries, model: Tra
   try {
     const url = new URL(resource.request.url);
     resourceName = url.pathname.substring(url.pathname.lastIndexOf('/') + 1);
-    if (!resourceName)
+    if (!resourceName) {
       resourceName = url.host;
-    if (url.search)
+    }
+    if (url.search) {
       resourceName += url.search;
+    }
   } catch {
     resourceName = resource.request.url;
   }
@@ -242,8 +292,9 @@ const renderEntry = (resource: ResourceEntry, boundaries: Boundaries, model: Tra
   } else {
     contentType = resource.response.content.mimeType;
     const charset = contentType.match(/^(.*);\s*charset=.*$/);
-    if (charset)
+    if (charset) {
       contentType = charset[1];
+    }
   }
 
   return {
@@ -261,40 +312,50 @@ const renderEntry = (resource: ResourceEntry, boundaries: Boundaries, model: Tra
 };
 
 function resourceTimeRange(resource: ResourceEntry): Boundaries | undefined {
-  if (!resource._monotonicTime)
+  if (!resource._monotonicTime) {
     return undefined;
+  }
   return { minimum: resource._monotonicTime, maximum: resource._monotonicTime + resource.time };
 }
 
 function formatRouteStatus(request: ResourceEntry): string {
-  if (request._wasAborted)
+  if (request._wasAborted) {
     return 'aborted';
-  if (request._wasContinued)
+  }
+  if (request._wasContinued) {
     return 'continued';
-  if (request._wasFulfilled)
+  }
+  if (request._wasFulfilled) {
     return 'fulfilled';
-  if (request._apiRequestRef)
+  }
+  if (request._apiRequestRef) {
     return 'api';
+  }
   return '';
 }
 
 function sort(resources: RenderedEntry[], sorting: Sorting) {
   const c = comparator(sorting?.by);
-  if (c)
+  if (c) {
     resources.sort(c);
-  if (sorting.negate)
+  }
+  if (sorting.negate) {
     resources.reverse();
+  }
 }
 
 function comparator(sortBy: ColumnName) {
-  if (sortBy === 'start')
+  if (sortBy === 'start') {
     return (a: RenderedEntry, b: RenderedEntry) => a.start - b.start;
+  }
 
-  if (sortBy === 'duration')
+  if (sortBy === 'duration') {
     return (a: RenderedEntry, b: RenderedEntry) => a.duration - b.duration;
+  }
 
-  if (sortBy === 'status')
+  if (sortBy === 'status') {
     return (a: RenderedEntry, b: RenderedEntry) => a.status.code - b.status.code;
+  }
 
   if (sortBy === 'method') {
     return (a: RenderedEntry, b: RenderedEntry) => {
@@ -328,18 +389,19 @@ function comparator(sortBy: ColumnName) {
     };
   }
 
-  if (sortBy === 'contextId')
+  if (sortBy === 'contextId') {
     return (a: RenderedEntry, b: RenderedEntry) => a.contextId.localeCompare(b.contextId);
+  }
 }
 
 const resourceTypePredicates: Record<ResourceType, (entry: RenderedEntry) => boolean> = {
-  'Fetch': entry => entry.contentType === 'application/json',
-  'HTML': entry => entry.contentType === 'text/html',
-  'CSS': entry => entry.contentType === 'text/css',
-  'JS': entry => entry.contentType.includes('javascript'),
-  'Font': entry => entry.contentType.includes('font'),
-  'Image': entry => entry.contentType.includes('image'),
-  'WS': entry => entry.resource._resourceType === 'websocket',
+  Fetch: entry => entry.contentType === 'application/json',
+  HTML: entry => entry.contentType === 'text/html',
+  CSS: entry => entry.contentType === 'text/css',
+  JS: entry => entry.contentType.includes('javascript'),
+  Font: entry => entry.contentType.includes('font'),
+  Image: entry => entry.contentType.includes('image'),
+  WS: entry => entry.resource._resourceType === 'websocket',
 };
 
 function filterEntry({ searchValue, resourceTypes }: FilterState) {

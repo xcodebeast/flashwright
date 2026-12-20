@@ -27,7 +27,15 @@ export class ConsoleMessage {
   private _worker: Worker | null;
   private _timestamp: number;
 
-  constructor(page: Page | null, worker: Worker | null, type: string, text: string | undefined, args: js.JSHandle[], location: ConsoleMessageLocation, timestamp: number) {
+  constructor(
+    page: Page | null,
+    worker: Worker | null,
+    type: string,
+    text: string | undefined,
+    args: js.JSHandle[],
+    location: ConsoleMessageLocation,
+    timestamp: number
+  ) {
     this._page = page;
     this._worker = worker;
     this._type = type;
@@ -50,8 +58,9 @@ export class ConsoleMessage {
   }
 
   text(): string {
-    if (this._text === undefined)
+    if (this._text === undefined) {
       this._text = this._args.map(arg => arg.preview()).join(' ');
+    }
     return this._text;
   }
 

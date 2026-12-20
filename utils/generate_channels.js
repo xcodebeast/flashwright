@@ -197,9 +197,11 @@ for (const [name, value] of Object.entries(protocol)) {
     mixins.set(name, value);
 }
 
-// Struct types (objects and enums) are identical for the client and the server,
-// so they are generated once into a shared structs.d.ts file that both the
-// client and the server channels.d.ts import and re-export.
+/**
+ * Struct types (objects and enums) are identical for the client and the server,
+ * so they are generated once into a shared structs.d.ts file that both the
+ * client and the server channels.d.ts import and re-export.
+ */
 const structNames = Object.entries(protocol)
   .filter(([, value]) => value.type === 'object' || value.type === 'enum')
   .map(([name]) => name);
@@ -216,9 +218,11 @@ for (const [name, item] of Object.entries(protocol)) {
   }
 }
 
-// Trait-cascade order: each `T extends FooChannel ?` must be tested before any
-// of its ancestors via `extends`. Sort interfaces children-first so the cascade
-// is correct regardless of how the spec files are ordered on disk.
+/**
+ * Trait-cascade order: each `T extends FooChannel ?` must be tested before any
+ * of its ancestors via `extends`. Sort interfaces children-first so the cascade
+ * is correct regardless of how the spec files are ordered on disk.
+ */
 const interfaceEntries = Object.entries(protocol).filter(([, v]) => v.type === 'interface');
 const interfaceDepth = new Map();
 function depthOf(name) {
@@ -230,7 +234,7 @@ function depthOf(name) {
   return d;
 }
 for (const [name] of interfaceEntries) depthOf(name);
-// Stable sort by descending depth — children before ancestors.
+/** Stable sort by descending depth — children before ancestors. */
 const entriesInReverse = interfaceEntries
   .map((e, i) => ({ e, i }))
   .sort((a, b) => depthOf(b.e[0]) - depthOf(a.e[0]) || a.i - b.i)
@@ -337,7 +341,7 @@ function generateChannels(target) {
             if (!Array.isArray(method.renderParams) || method.renderParams.some(entry => typeof entry !== 'string'))
               throw new Error(`Method "${className}.${methodName}" must specify "renderParams" as a list of strings in protocol.yml`);
             for (const entry of method.renderParams) {
-              // Each entry is "[key=]path[:selector]", path root must be a parameter.
+              /** Each entry is "[key=]path[:selector]", path root must be a parameter. */
               const paramName = entry.split(':')[0].split('=').pop().split('.')[0];
               if (!(method.parameters || {})[paramName])
                 throw new Error(`Method "${className}.${methodName}" renderParams entry "${entry}" does not match any parameter in protocol.yml`);

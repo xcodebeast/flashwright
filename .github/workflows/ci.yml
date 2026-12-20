@@ -25,11 +25,16 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
-      - run: npm ci
-      - run: npm run build
-      - run: npm run eslint
-      - run: npm run tsc
-      - run: npm run test-types
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun ci
+      - run: bun run build
+      - run: bun lint
+      - run: bun run format-check
+      - run: node utils/lint/progress.mjs
+      - run: bun run tsc
+      - run: bun run test-types
 
   test:
     name: Playwright's page tests and Flashwright's own (Chromium)
@@ -39,15 +44,18 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun ci
+      - run: bun run build
+      - run: bun run playwright install --with-deps chromium
       - name: Page tests
-        run: npx playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
+        run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
       - name: Flashwright options and context recycling
-        run: npx playwright test --config=tests/library/playwright.config.ts --project=chromium-library --test-order=file tests/library/browsercontext-block-resources.spec.ts tests/library/browsercontext-instant-animations.spec.ts tests/library/browsercontext-fail-fast-when-idle.spec.ts
+        run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-library --test-order=file tests/library/browsercontext-block-resources.spec.ts tests/library/browsercontext-instant-animations.spec.ts tests/library/browsercontext-fail-fast-when-idle.spec.ts
       - name: Test runner changes
-        run: npm run ttest -- flashwright-options prepared-context test-ordering session.spec code-cache.spec
+        run: bun run ttest flashwright-options prepared-context test-ordering session.spec code-cache.spec
 
   # One macOS job, not two: since December 2026 a second macOS job queued at
   # the same time often gets no runner and is cancelled after 15 minutes.
@@ -60,19 +68,22 @@ jobs:
         with:
           node-version: 26
       - run: brew install ffmpeg
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install chromium
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun ci
+      - run: bun run build
+      - run: bun run playwright install chromium
       - name: Test runner changes
         id: runner
-        run: npm run ttest -- flashwright-options prepared-context test-ordering session.spec code-cache.spec
+        run: bun run ttest flashwright-options prepared-context test-ordering session.spec code-cache.spec
       # The video steps run even when the runner tests fail, but not when the build did.
       - name: Video tests
         if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
-        run: npm run ttest -- flashwright-narrated-video
+        run: bun run ttest flashwright-narrated-video
       - name: A sample to listen to
         if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
-        run: npx playwright test --config=tests/playwright-test/assets/narrated-video-sample/playwright.config.ts --video --output=video-sample
+        run: bun run playwright test --config=tests/playwright-test/assets/narrated-video-sample/playwright.config.ts --video --output=video-sample
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.runner.outcome != 'skipped' }}
         with:
@@ -88,14 +99,17 @@ jobs:
         with:
           node-version: 26
       - run: choco install ffmpeg --no-progress -y
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install chromium
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun ci
+      - run: bun run build
+      - run: bun run playwright install chromium
       - name: Video tests
-        run: npm run ttest -- flashwright-narrated-video
+        run: bun run ttest flashwright-narrated-video
       - name: A sample to listen to
         if: ${{ !cancelled() }}
-        run: npx playwright test --config=tests/playwright-test/assets/narrated-video-sample/playwright.config.ts --video --output=video-sample
+        run: bun run playwright test --config=tests/playwright-test/assets/narrated-video-sample/playwright.config.ts --video --output=video-sample
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

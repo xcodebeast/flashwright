@@ -41,33 +41,36 @@ export class Waiter {
 
     const title = `Wait for event "${event}"`;
     this._sendWaitInfo({ waitId: this._waitId, phase: 'before', event }, { title });
-    this._dispose = [
-      () => this._sendWaitInfo({ waitId: this._waitId, phase: 'after', error: this._error }, { internal: true }),
-    ];
+    this._dispose = [() => this._sendWaitInfo({ waitId: this._waitId, phase: 'after', error: this._error }, { internal: true })];
   }
 
   static createForEvent(channelOwner: ChannelOwner, event: string) {
     return new Waiter(channelOwner, event);
   }
 
-  private _sendWaitInfo(info: channels.WaitInfo, options: { title?: string, internal?: boolean }): void {
-    // Fire-and-forget: server intentionally never replies, and we never throw to the caller.
+  private _sendWaitInfo(info: channels.WaitInfo, options: { title?: string; internal?: boolean }): void {
+    /** Fire-and-forget: server intentionally never replies, and we never throw to the caller. */
     const owner = this._channelOwner;
-    owner._wrapApiCall(async apiZone => {
-      if (apiZone.internal || apiZone.reported) {
-        void owner._connection.sendMessageToServer(owner, '__waitInfo__', info, { internal: true, timeout: 0 });
-        return;
-      }
-      apiZone.reported = true;
-      // An outer `_wrapApiCall` may have set its own title (e.g. "Wait for navigation");
-      // fall back to ours only when the outer zone left it blank. The title is read both by
-      // `onApiCallBegin` (drives the test runner step title) and by `sendMessageToServer`
-      // (drives the trace viewer action title), so set it on the zone itself.
-      if (!apiZone.title)
-        apiZone.title = options.title;
-      owner._instrumentation.onApiCallBegin(apiZone, { type: owner._type, method: '__waitInfo__', params: info });
-      void owner._connection.sendMessageToServer(owner, '__waitInfo__', info, { ...apiZone, timeout: 0 });
-    }, options).catch(() => {});
+    owner
+      ._wrapApiCall(async apiZone => {
+        if (apiZone.internal || apiZone.reported) {
+          void owner._connection.sendMessageToServer(owner, '__waitInfo__', info, { internal: true, timeout: 0 });
+          return;
+        }
+        apiZone.reported = true;
+        /**
+         * An outer `_wrapApiCall` may have set its own title (e.g. "Wait for navigation");
+         * fall back to ours only when the outer zone left it blank. The title is read both by
+         * `onApiCallBegin` (drives the test runner step title) and by `sendMessageToServer`
+         * (drives the trace viewer action title), so set it on the zone itself.
+         */
+        if (!apiZone.title) {
+          apiZone.title = options.title;
+        }
+        owner._instrumentation.onApiCallBegin(apiZone, { type: owner._type, method: '__waitInfo__', params: info });
+        void owner._connection.sendMessageToServer(owner, '__waitInfo__', info, { ...apiZone, timeout: 0 });
+      }, options)
+      .catch(() => {});
   }
 
   async waitForEvent<T = void>(emitter: EventEmitter, event: string, predicate?: (arg: T) => boolean | Promise<boolean>): Promise<T> {
@@ -77,15 +80,23 @@ export class Waiter {
 
   rejectOnEvent<T = void>(emitter: EventEmitter, event: string, error: Error | (() => Error), predicate?: (arg: T) => boolean | Promise<boolean>) {
     const { promise, dispose } = waitForEvent(emitter, event, this._savedZone, predicate);
-    this._rejectOn(promise.then(() => { throw (typeof error === 'function' ? error() : error); }), dispose);
+    this._rejectOn(
+      promise.then(() => {
+        throw typeof error === 'function' ? error() : error;
+      }),
+      dispose
+    );
   }
 
   rejectOnTimeout({ timeout, signal }: channels.TimeoutOptions, timeoutMessage: string) {
     if (signal) {
-      if (signal.aborted)
+      if (signal.aborted) {
         return this.rejectImmediately(new AbortError(undefined, { cause: signal.reason }));
+      }
       let rejectPromise: (e: any) => void;
-      const promise = new Promise<void>((_, reject) => { rejectPromise = reject; });
+      const promise = new Promise<void>((_, reject) => {
+        rejectPromise = reject;
+      });
       const listener = () => rejectPromise!(new AbortError(undefined, { cause: signal.reason }));
       signal.addEventListener('abort', listener, { once: true });
       this._rejectOn(promise, () => signal.removeEventListener('abort', listener));
@@ -93,7 +104,12 @@ export class Waiter {
 
     if (timeout) {
       const { promise, dispose } = waitForTimeout(timeout);
-      this._rejectOn(promise.then(() => { throw new TimeoutError(timeoutMessage); }), dispose);
+      this._rejectOn(
+        promise.then(() => {
+          throw new TimeoutError(timeoutMessage);
+        }),
+        dispose
+      );
     }
   }
 
@@ -102,26 +118,31 @@ export class Waiter {
   }
 
   throwIfImmediatelyRejected() {
-    if (this._immediateError)
+    if (this._immediateError) {
       throw this._immediateError;
+    }
   }
 
   dispose() {
-    for (const dispose of this._dispose)
+    for (const dispose of this._dispose) {
       dispose();
+    }
   }
 
   async waitForPromise<T>(promise: Promise<T>, dispose?: () => void): Promise<T> {
     try {
-      if (this._immediateError)
+      if (this._immediateError) {
         throw this._immediateError;
+      }
       const result = await Promise.race([promise, ...this._failures]);
-      if (dispose)
+      if (dispose) {
         dispose();
+      }
       return result;
     } catch (e) {
-      if (dispose)
+      if (dispose) {
         dispose();
+      }
       this._error = e.message;
       this.dispose();
       rewriteErrorMessage(e, e.message + formatLogRecording(this._logs));
@@ -136,19 +157,26 @@ export class Waiter {
 
   private _rejectOn(promise: Promise<any>, dispose?: () => void) {
     this._failures.push(promise);
-    if (dispose)
+    if (dispose) {
       this._dispose.push(dispose);
+    }
   }
 }
 
-function waitForEvent<T = void>(emitter: EventEmitter, event: string, savedZone: Zone, predicate?: (arg: T) => boolean | Promise<boolean>): { promise: Promise<T>, dispose: () => void } {
+function waitForEvent<T = void>(
+  emitter: EventEmitter,
+  event: string,
+  savedZone: Zone,
+  predicate?: (arg: T) => boolean | Promise<boolean>
+): { promise: Promise<T>; dispose: () => void } {
   let listener: (eventArg: any) => void;
   const promise = new Promise<T>((resolve, reject) => {
     listener = async (eventArg: any) => {
       await savedZone.run(async () => {
         try {
-          if (predicate && !(await predicate(eventArg)))
+          if (predicate && !(await predicate(eventArg))) {
             return;
+          }
           emitter.removeListener(event, listener);
           resolve(eventArg);
         } catch (e) {
@@ -163,16 +191,17 @@ function waitForEvent<T = void>(emitter: EventEmitter, event: string, savedZone:
   return { promise, dispose };
 }
 
-function waitForTimeout(timeout: number): { promise: Promise<void>, dispose: () => void } {
+function waitForTimeout(timeout: number): { promise: Promise<void>; dispose: () => void } {
   let timeoutId: any;
-  const promise = new Promise<void>(resolve => timeoutId = setTimeout(resolve, timeout));
+  const promise = new Promise<void>(resolve => (timeoutId = setTimeout(resolve, timeout)));
   const dispose = () => clearTimeout(timeoutId);
   return { promise, dispose };
 }
 
 function formatLogRecording(log: string[]): string {
-  if (!log.length)
+  if (!log.length) {
     return '';
+  }
   const header = ` logs `;
   const headerLength = 60;
   const leftLength = (headerLength - header.length) / 2;

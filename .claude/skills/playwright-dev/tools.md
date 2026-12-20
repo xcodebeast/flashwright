@@ -183,7 +183,7 @@ test('browser_my_tool error case', async ({ client }) => {
 - `isError` — boolean
 
 ### Testing MCP Tools
-- Run tests: `npm run ctest-mcp <category>`
+- Run tests: `bun run ctest-mcp <category>`
 - Do not run `test --debug`
 
 ---
@@ -278,7 +278,7 @@ To add a new category:
 Update `packages/playwright-core/src/tools/skills/playwright-cli/SKILL.md` with the new command documentation.
 Add reference docs in `packages/playwright-core/src/tools/skills/playwright-cli/references/` if the feature is complex.
 
-Run `npm run playwright-cli -- --help` to verify the help output includes your new command.
+Run `bun run playwright-cli --help` to verify the help output includes your new command.
 
 ### Step 4: Write CLI Tests
 
@@ -307,7 +307,7 @@ test('my-command', async ({ cli, server }) => {
   - `exitCode` — process exit code
 
 ### Testing CLI Commands
-- Run tests: `npm run ctest-mcp cli-<category>`
+- Run tests: `bun run ctest-mcp cli-<category>`
 - Do not run `test --debug`
 
 ---
@@ -409,7 +409,7 @@ Reference docs live in `packages/playwright-core/src/tools/skills/playwright-cli
 - `tracing.md` — trace recording
 - `video-recording.md` — video capture
 
-Run `npm run playwright-cli -- --help` to see the latest available commands and use them to update the skill file.
+Run `bun run playwright-cli --help` to see the latest available commands and use them to update the skill file.
 
 ---
 

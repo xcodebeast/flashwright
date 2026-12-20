@@ -45,7 +45,7 @@ it('should allow test id locators and the methods that combine them', async ({ b
   await expect(items.first().describe('the first item')).toBeVisible();
   await items.first().getByTestId('remove').click();
   expect(await page.getByTestId('name').allTextContents()).toEqual(['One', 'Two', 'Three']);
-  // Assertions about the page itself select no element.
+  /** Assertions about the page itself select no element. */
   await expect(page).toHaveTitle('Policy');
   await expect(page).toMatchAriaSnapshot(`
     - list:
@@ -73,7 +73,11 @@ it('should reject every other locator right away', async ({ browser }) => {
     () => page.locator('data-testid=item').count(),
     () => page.getByTestId('item').filter({ hasText: 'One' }).count(),
     () => page.getByTestId('item').filter({ hasNotText: 'One' }).count(),
-    () => page.getByTestId('item').filter({ has: page.locator('button') }).count(),
+    () =>
+      page
+        .getByTestId('item')
+        .filter({ has: page.locator('button') })
+        .count(),
     () => page.getByTestId('list').locator('li').count(),
     () => page.frameLocator('iframe').getByTestId('inner').click(),
     () => page.click('button'),
@@ -84,13 +88,19 @@ it('should reject every other locator right away', async ({ browser }) => {
   ];
   for (const call of rejected) {
     const start = Date.now();
-    const error = await call().then(() => null, e => e);
+    const error = await call().then(
+      () => null,
+      e => e
+    );
     expect.soft(error?.message, String(call)).toContain(message);
     expect.soft(Date.now() - start, String(call)).toBeLessThan(5000);
   }
   const handle = await page.getByTestId('list').elementHandle();
   expect((await handle!.$('li').catch(e => e)).message).toContain(message);
-  const error = await page.getByRole('button').click().catch(e => e);
+  const error = await page
+    .getByRole('button')
+    .click()
+    .catch(e => e);
   expect(error.message).toContain(`while querying "getByRole('button')"`);
   await context.close();
 });

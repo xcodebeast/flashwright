@@ -18,7 +18,7 @@ import { test, expect } from './playwright-test-fixtures';
 
 function monotonicTime(): number {
   const [seconds, nanoseconds] = process.hrtime();
-  return seconds * 1000 + (nanoseconds / 1000000 | 0);
+  return seconds * 1000 + ((nanoseconds / 1000000) | 0);
 }
 
 test('should collect stdio', async ({ runInlineTest }) => {
@@ -31,7 +31,7 @@ test('should collect stdio', async ({ runInlineTest }) => {
         process.stderr.write('stderr text');
         process.stderr.write(Buffer.from('stderr buffer'));
       });
-    `
+    `,
   });
   expect(exitCode).toBe(0);
   const testResult = report.suites[0].specs[0].tests[0].results[0];
@@ -55,7 +55,7 @@ test('should collect stdio from forked process', async ({ runInlineTest }) => {
       process.stdout.write(Buffer.from('stdout buffer'));
       process.stderr.write('stderr text');
       process.stderr.write(Buffer.from('stderr buffer'));
-    `
+    `,
   });
   expect(exitCode).toBe(0);
   const testResult = report.suites[0].specs[0].tests[0].results[0];
@@ -68,7 +68,7 @@ test('should work with not defined errors', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'is-not-defined-error.spec.ts': `
       foo();
-    `
+    `,
   });
   expect(result.output).toContain('foo is not defined');
   expect(result.exitCode).toBe(1);
@@ -94,20 +94,23 @@ test('should work with typescript', async ({ runInlineTest }) => {
         const x: number = 5;
         expect(x).toBe(5);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('should repeat each', async ({ runInlineTest }) => {
-  const { exitCode, report, passed } = await runInlineTest({
-    'one-success.spec.js': `
+  const { exitCode, report, passed } = await runInlineTest(
+    {
+      'one-success.spec.js': `
       import { test, expect } from '@playwright/test';
       test('succeeds', () => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { 'repeat-each': 3 });
+    `,
+    },
+    { 'repeat-each': 3 }
+  );
   expect(exitCode).toBe(0);
   expect(passed).toBe(3);
   expect(report.suites.length).toBe(1);
@@ -116,27 +119,33 @@ test('should repeat each', async ({ runInlineTest }) => {
 });
 
 test('should allow flaky', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('flake', async ({}, testInfo) => {
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
 });
 
 test('failOnFlakyTests flag disallows flaky', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('flake', async ({}, testInfo) => {
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { 'retries': 1, 'fail-on-flaky-tests': true });
+    },
+    { 'retries': 1, 'fail-on-flaky-tests': true }
+  );
   expect(result.exitCode).not.toBe(0);
   expect(result.flaky).toBe(1);
 });
@@ -149,7 +158,7 @@ test('should fail on unexpected pass', async ({ runInlineTest }) => {
         test.fail();
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(exitCode).toBe(1);
   expect(failed).toBe(1);
@@ -158,14 +167,17 @@ test('should fail on unexpected pass', async ({ runInlineTest }) => {
 
 test('should respect global timeout', async ({ runInlineTest }) => {
   const now = monotonicTime();
-  const { exitCode, output } = await runInlineTest({
-    'one-timeout.spec.js': `
+  const { exitCode, output } = await runInlineTest(
+    {
+      'one-timeout.spec.js': `
       import { test, expect } from '@playwright/test';
       test('timeout', async () => {
         await new Promise(f => setTimeout(f, 10000));
       });
-    `
-  }, { 'timeout': 100000, 'global-timeout': 3000 });
+    `,
+    },
+    { 'timeout': 100000, 'global-timeout': 3000 }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Timed out waiting 3s for the test suite to run');
   expect(monotonicTime() - now).toBeGreaterThan(2900);
@@ -194,24 +206,30 @@ test('should exit with code 1 if passed a file name', async ({ runInlineTest }) 
 });
 
 test('should exit with code 0 with --pass-with-no-tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { testDir: 'unknown' };
     `,
-  }, undefined, undefined, { additionalArgs: ['--pass-with-no-tests'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['--pass-with-no-tests'] }
+  );
   expect(result.exitCode).toBe(0);
 });
 
 test('should exit with code 1 when config is not found', async ({ runInlineTest }) => {
-  const result = await runInlineTest({ 'my.config.js': '' }, { 'config': 'foo.config.js' });
+  const result = await runInlineTest({ 'my.config.js': '' }, { config: 'foo.config.js' });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`foo.config.js does not exist`);
 });
 
 test('should force-kill a worker that does not exit on stop', async ({ runInlineTest }) => {
   const now = monotonicTime();
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         hangOnExit: [async ({}, use) => {
@@ -223,18 +241,22 @@ test('should force-kill a worker that does not exit on stop', async ({ runInline
       });
       test('passes', async ({ hangOnExit }) => {});
     `,
-  }, undefined, { PWTEST_CHILD_PROCESS_TIMEOUT: '2000' });
+    },
+    undefined,
+    { PWTEST_CHILD_PROCESS_TIMEOUT: '2000' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('process did not exit within 2000ms after stop, force-killed it');
-  // Should complete well within a minute thanks to the watchdog.
+  /** Should complete well within a minute thanks to the watchdog. */
   expect(monotonicTime() - now).toBeLessThan(60000);
 });
 
 test('should not force-kill a worker that is running a slow fixture teardown', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42007' });
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend<{}, { slowTeardown: void }>({
         slowTeardown: [async ({}, use) => {
@@ -245,7 +267,10 @@ test('should not force-kill a worker that is running a slow fixture teardown', a
       });
       test('passes', async ({ slowTeardown }) => {});
     `,
-  }, undefined, { PWTEST_CHILD_PROCESS_TIMEOUT: '2000' });
+    },
+    undefined,
+    { PWTEST_CHILD_PROCESS_TIMEOUT: '2000' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('slow teardown finished');

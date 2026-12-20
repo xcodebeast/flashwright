@@ -17,7 +17,7 @@
 
 import { browserTest as it, expect } from '../config/browserTest';
 
-it('should construct a new URL when a baseURL in browser.newContext is passed to page.goto @smoke', async function({ browser, server }) {
+it('should construct a new URL when a baseURL in browser.newContext is passed to page.goto @smoke', async function ({ browser, server }) {
   const context = await browser.newContext({
     baseURL: server.PREFIX,
   });
@@ -26,7 +26,7 @@ it('should construct a new URL when a baseURL in browser.newContext is passed to
   await context.close();
 });
 
-it('should construct a new URL when a baseURL in browser.newPage is passed to page.goto', async function({ browser, server }) {
+it('should construct a new URL when a baseURL in browser.newPage is passed to page.goto', async function ({ browser, server }) {
   const page = await browser.newPage({
     baseURL: server.PREFIX,
   });
@@ -34,7 +34,11 @@ it('should construct a new URL when a baseURL in browser.newPage is passed to pa
   await page.close();
 });
 
-it('should construct a new URL when a baseURL in browserType.launchPersistentContext is passed to page.goto', async function({ browserType, server, createUserDataDir }) {
+it('should construct a new URL when a baseURL in browserType.launchPersistentContext is passed to page.goto', async function ({
+  browserType,
+  server,
+  createUserDataDir,
+}) {
   const userDataDir = await createUserDataDir();
   const context = await browserType.launchPersistentContext(userDataDir, {
     baseURL: server.PREFIX,
@@ -44,7 +48,10 @@ it('should construct a new URL when a baseURL in browserType.launchPersistentCon
   await context.close();
 });
 
-it('should construct the URLs correctly when a baseURL without a trailing slash in browser.newPage is passed to page.goto', async function({ browser, server }) {
+it('should construct the URLs correctly when a baseURL without a trailing slash in browser.newPage is passed to page.goto', async function ({
+  browser,
+  server,
+}) {
   const page = await browser.newPage({
     baseURL: server.PREFIX + '/url-construction',
   });
@@ -54,7 +61,10 @@ it('should construct the URLs correctly when a baseURL without a trailing slash 
   await page.close();
 });
 
-it('should construct the URLs correctly when a baseURL with a trailing slash in browser.newPage is passed to page.goto', async function({ browser, server }) {
+it('should construct the URLs correctly when a baseURL with a trailing slash in browser.newPage is passed to page.goto', async function ({
+  browser,
+  server,
+}) {
   const page = await browser.newPage({
     baseURL: server.PREFIX + '/url-construction/',
   });
@@ -66,7 +76,7 @@ it('should construct the URLs correctly when a baseURL with a trailing slash in 
   await page.close();
 });
 
-it('should not construct a new URL when valid URLs are passed', async function({ browser, server }) {
+it('should not construct a new URL when valid URLs are passed', async function ({ browser, server }) {
   const page = await browser.newPage({
     baseURL: 'http://microsoft.com',
   });
@@ -80,7 +90,7 @@ it('should not construct a new URL when valid URLs are passed', async function({
   await page.close();
 });
 
-it('should be able to match a URL relative to its given URL with urlMatcher', async function({ browser, server }) {
+it('should be able to match a URL relative to its given URL with urlMatcher', async function ({ browser, server }) {
   const page = await browser.newPage({
     baseURL: server.PREFIX + '/foobar/',
   });
@@ -88,9 +98,11 @@ it('should be able to match a URL relative to its given URL with urlMatcher', as
   await page.waitForURL('/kek/index.html');
   expect(page.url()).toBe(server.PREFIX + '/kek/index.html');
 
-  await page.route('./kek/index.html', route => route.fulfill({
-    body: 'base-url-matched-route',
-  }));
+  await page.route('./kek/index.html', route =>
+    route.fulfill({
+      body: 'base-url-matched-route',
+    })
+  );
   const [request, response] = await Promise.all([
     page.waitForRequest('./kek/index.html'),
     page.waitForResponse('./kek/index.html'),
@@ -102,7 +114,7 @@ it('should be able to match a URL relative to its given URL with urlMatcher', as
   await page.close();
 });
 
-it('should not construct a new URL with baseURL when a glob was used', async function({ browser, server }) {
+it('should not construct a new URL with baseURL when a glob was used', async function ({ browser, server }) {
   const page = await browser.newPage({
     baseURL: server.PREFIX + '/foobar/',
   });

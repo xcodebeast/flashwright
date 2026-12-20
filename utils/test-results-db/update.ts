@@ -29,10 +29,12 @@ export type UpdateOptions = {
   stopAfterSeen: number;
 };
 
-// Ingest the parquet artifacts that aren't in the database yet. Downloads run
-// `concurrency`-wide in batches (network-bound, the slow part); each batch is
-// then ingested serially on the single connection and its temp files removed,
-// so disk usage stays bounded to one batch.
+/**
+ * Ingest the parquet artifacts that aren't in the database yet. Downloads run
+ * `concurrency`-wide in batches (network-bound, the slow part); each batch is
+ * then ingested serially on the single connection and its temp files removed,
+ * so disk usage stays bounded to one batch.
+ */
 export async function cmdUpdate(dbPath: string, token: string, options: UpdateOptions): Promise<void> {
   const github = new GitHubClient(token);
   const db = await TestResultsDb.open(dbPath);

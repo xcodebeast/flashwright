@@ -27,33 +27,40 @@ export interface TabbedPaneTab {
 }
 
 export const TabbedPane: React.FunctionComponent<{
-  tabs: TabbedPaneTab[],
-  selectedTab: string,
-  setSelectedTab: (tab: string) => void
+  tabs: TabbedPaneTab[];
+  selectedTab: string;
+  setSelectedTab: (tab: string) => void;
 }> = ({ tabs, selectedTab, setSelectedTab }) => {
   const idPrefix = React.useId();
-  return <div className='tabbed-pane'>
-    <div className='vbox'>
-      <div className='hbox' style={{ flex: 'none' }}>
-        <div className='tabbed-pane-tab-strip' role='tablist'>{
-          tabs.map(tab => (
-            <button className={clsx('tabbed-pane-tab-element', selectedTab === tab.id && 'selected')}
-              onClick={() => setSelectedTab(tab.id)}
-              id={`${idPrefix}-${tab.id}`}
-              key={tab.id}
-              role='tab'
-              aria-selected={selectedTab === tab.id}>
-              <div className='tabbed-pane-tab-label'>{tab.title}</div>
-            </button>
-          ))
-        }</div>
+  return (
+    <div className='tabbed-pane'>
+      <div className='vbox'>
+        <div className='hbox' style={{ flex: 'none' }}>
+          <div className='tabbed-pane-tab-strip' role='tablist'>
+            {tabs.map(tab => (
+              <button
+                className={clsx('tabbed-pane-tab-element', selectedTab === tab.id && 'selected')}
+                onClick={() => setSelectedTab(tab.id)}
+                id={`${idPrefix}-${tab.id}`}
+                key={tab.id}
+                role='tab'
+                aria-selected={selectedTab === tab.id}
+              >
+                <div className='tabbed-pane-tab-label'>{tab.title}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+        {tabs.map(tab => {
+          if (selectedTab === tab.id) {
+            return (
+              <div key={tab.id} className='tab-content' role='tabpanel' aria-labelledby={`${idPrefix}-${tab.id}`}>
+                {tab.render()}
+              </div>
+            );
+          }
+        })}
       </div>
-      {
-        tabs.map(tab => {
-          if (selectedTab === tab.id)
-            return <div key={tab.id} className='tab-content' role='tabpanel' aria-labelledby={`${idPrefix}-${tab.id}`}>{tab.render()}</div>;
-        })
-      }
     </div>
-  </div>;
+  );
 };

@@ -23,27 +23,26 @@ import type { Language } from '@isomorphic/locatorGenerators';
 import type { ParsedSelector } from '@isomorphic/selectorParser';
 import type { InjectedScript } from './injectedScript';
 
-
-type Rect = { x: number, y: number, width: number, height: number };
+type Rect = { x: number; y: number; width: number; height: number };
 
 type RenderedHighlightEntry = {
-  targetElement?: Element,
-  color: string,
-  highlightElement: HTMLElement,
-  tooltipElement?: HTMLElement,
-  box?: DOMRect,
-  tooltipTop?: number,
-  tooltipLeft?: number,
-  tooltipText?: string,
-  cssStyle?: string,
+  targetElement?: Element;
+  color: string;
+  highlightElement: HTMLElement;
+  tooltipElement?: HTMLElement;
+  box?: DOMRect;
+  tooltipTop?: number;
+  tooltipLeft?: number;
+  tooltipText?: string;
+  cssStyle?: string;
 };
 
 export type HighlightEntry = {
-  element?: Element,
-  box?: Rect,
-  color: string,
-  tooltipText?: string,
-  cssStyle?: string,
+  element?: Element;
+  box?: Rect;
+  color: string;
+  tooltipText?: string;
+  cssStyle?: string;
 };
 
 export class Highlight {
@@ -63,7 +62,7 @@ export class Highlight {
   private _injectedScript: InjectedScript;
   private _rafRequest: number | undefined;
   private _language: Language = 'javascript';
-  private _elementHighlights: { selector: ParsedSelector, cssStyle?: string }[] = [];
+  private _elementHighlights: { selector: ParsedSelector; cssStyle?: string }[] = [];
 
   constructor(injectedScript: InjectedScript) {
     this._injectedScript = injectedScript;
@@ -91,8 +90,10 @@ export class Highlight {
     this._userOverlayContainer = document.createElement('x-pw-user-overlays');
     this._userOverlayContainer.setAttribute('hidden', 'true');
     this._glassPaneShadow = this._glassPaneElement.attachShadow({ mode: this._isUnderTest ? 'open' : 'closed' });
-    // workaround for firefox: when taking screenshots, it complains adoptedStyleSheets.push
-    // is not a function, so we fallback to style injection
+    /**
+     * workaround for firefox: when taking screenshots, it complains adoptedStyleSheets.push
+     * is not a function, so we fallback to style injection
+     */
     if (typeof this._glassPaneShadow.adoptedStyleSheets.push === 'function') {
       const sheet = new this._injectedScript.window.CSSStyleSheet();
       sheet.replaceSync(highlightCSS);
@@ -108,11 +109,13 @@ export class Highlight {
   }
 
   install() {
-    // NOTE: document.documentElement can be null: https://github.com/microsoft/TypeScript/issues/50078
-    if (!this._injectedScript.document.documentElement)
+    /** NOTE: document.documentElement can be null: https://github.com/microsoft/TypeScript/issues/50078 */
+    if (!this._injectedScript.document.documentElement) {
       return;
-    if (!this._injectedScript.document.documentElement.contains(this._glassPaneElement) || this._glassPaneElement.nextElementSibling)
+    }
+    if (!this._injectedScript.document.documentElement.contains(this._glassPaneElement) || this._glassPaneElement.nextElementSibling) {
       this._injectedScript.document.documentElement.appendChild(this._glassPaneElement);
+    }
     this._bringToFront();
   }
 
@@ -125,7 +128,7 @@ export class Highlight {
     this._language = language;
   }
 
-  setElementHighlights(highlights: { selector: ParsedSelector, cssStyle?: string }[]) {
+  setElementHighlights(highlights: { selector: ParsedSelector; cssStyle?: string }[]) {
     const hadHighlights = this._elementHighlights.length > 0;
     this._elementHighlights = highlights;
     if (this._elementHighlights.length) {
@@ -140,8 +143,9 @@ export class Highlight {
   }
 
   private _ensureElementHighlightRaf() {
-    if (this._rafRequest)
+    if (this._rafRequest) {
       return;
+    }
     const tick = () => {
       const entries: HighlightEntry[] = [];
       const glassPanes = [...this._injectedScript.document.querySelectorAll('x-pw-glass')];
@@ -149,12 +153,13 @@ export class Highlight {
         let elements: Element[] = [];
         try {
           elements = this._injectedScript.querySelectorAll(selector, this._injectedScript.document.documentElement);
-        } catch {
-        }
-        // Do not accidentally match our own highlight.
+        } catch {}
+        /** Do not accidentally match our own highlight. */
         elements = elements.filter(element => !glassPanes.some(pane => this._injectedScript.utils.isInsideScope(pane, element)));
-        // There is no locator representation for the aria template, skip the tooltip.
-        const locator = selector.parts.some(part => part.name === 'aria-template') ? undefined : asLocator(this._language, stringifySelector(selector));
+        /** There is no locator representation for the aria template, skip the tooltip. */
+        const locator = selector.parts.some(part => part.name === 'aria-template')
+          ? undefined
+          : asLocator(this._language, stringifySelector(selector));
         const color = elements.length > 1 ? '#f6b26b7f' : '#6fa8dc7f';
         for (let i = 0; i < elements.length; ++i) {
           const suffix = elements.length > 1 ? ` [${i + 1} of ${elements.length}]` : '';
@@ -188,8 +193,9 @@ export class Highlight {
   }
 
   hideActionPoint() {
-    if (this._actionPointElement)
+    if (this._actionPointElement) {
       this._actionPointElement.hidden = true;
+    }
   }
 
   showScreencastHighlight(box: Rect, style: string, fadeDuration: number) {
@@ -207,17 +213,19 @@ export class Highlight {
   }
 
   hideScreencastDecorations() {
-    for (const element of this._screencastDecorations)
+    for (const element of this._screencastDecorations) {
       element.remove();
+    }
     this._screencastDecorations = [];
   }
 
   private _createScreencastDecoration(name: string, style: string, fadeDuration: number): HTMLElement {
     const element = this._injectedScript.document.createElement(name);
-    // User style goes first so that the geometry assigned by the caller wins.
+    /** User style goes first so that the geometry assigned by the caller wins. */
     element.style.cssText = style;
-    if (fadeDuration)
+    if (fadeDuration) {
       element.style.setProperty('--pw-fade-duration', fadeDuration + 'ms');
+    }
     this._glassPaneShadow.appendChild(element);
     this._screencastDecorations.push(element);
     return element;
@@ -225,7 +233,7 @@ export class Highlight {
 
   moveActionCursor(x: number, y: number, fadeDuration?: number) {
     const element = this._actionCursorElement;
-    // Start where the cursor is rendered, it might be in the middle of the previous move.
+    /** Start where the cursor is rendered, it might be in the middle of the previous move. */
     const from = element.getBoundingClientRect();
     const wasVisible = element.style.visibility === 'visible';
     this._actionCursorAnimation?.cancel();
@@ -235,16 +243,18 @@ export class Highlight {
     element.style.visibility = 'visible';
     const dx = from.left - x;
     const dy = from.top - y;
-    if (!wasVisible || !fadeDuration || Math.hypot(dx, dy) < 1)
+    if (!wasVisible || !fadeDuration || Math.hypot(dx, dy) < 1) {
       return;
+    }
     const duration = Math.max(80, Math.min(fadeDuration * 0.6, 400));
-    // Start slow, speed up in the middle and land gently.
+    /** Start slow, speed up in the middle and land gently. */
     this._actionCursorAnimation = element.animate(cursorPathKeyframes(dx, dy, x + y + dx + dy), { duration, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' });
   }
 
   restoreActionCursor(x: number, y: number) {
-    if (this._actionCursorElement.style.visibility !== 'visible')
+    if (this._actionCursorElement.style.visibility !== 'visible') {
       this.moveActionCursor(x, y);
+    }
   }
 
   hideActionCursor() {
@@ -254,7 +264,7 @@ export class Highlight {
   private _createCursorSvg(document: Document): SVGSVGElement {
     const svgNs = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNs, 'svg');
-    // macOS-style arrow with the tip at the origin, the border is drawn outside of the fill.
+    /** macOS-style arrow with the tip at the origin, the border is drawn outside of the fill. */
     svg.setAttribute('viewBox', '0 0 12 18');
     const path = document.createElementNS(svgNs, 'path');
     path.setAttribute('d', 'M0 0 L0 15.8 L3.9 12.4 L6.6 18.6 L8.9 17.6 L6.2 11.4 L11.2 11.4 Z');
@@ -270,12 +280,12 @@ export class Highlight {
   showActionTitle(text: string, fadeDuration: number, position?: string, style?: string) {
     this._titleElement.textContent = text;
     this._titleElement.hidden = false;
-    // User style goes first so that the position assigned below wins.
+    /** User style goes first so that the position assigned below wins. */
     this._titleElement.style.cssText = style ?? '';
     if (fadeDuration) {
       const fadeTime = fadeDuration / 4;
       this._titleElement.style.setProperty('--pw-fade-duration', fadeTime + 'ms');
-      this._titleElement.style.setProperty('--pw-fade-delay', (fadeDuration - fadeTime) + 'ms');
+      this._titleElement.style.setProperty('--pw-fade-delay', fadeDuration - fadeTime + 'ms');
     }
 
     switch (position) {
@@ -317,13 +327,15 @@ export class Highlight {
     const element = this._injectedScript.document.createElement('div');
     element.className = 'x-pw-user-overlay';
     element.innerHTML = html;
-    // Mild sanitization for convenience.
-    for (const script of element.querySelectorAll('script'))
+    /** Mild sanitization for convenience. */
+    for (const script of element.querySelectorAll('script')) {
       script.remove();
+    }
     for (const el of element.querySelectorAll('*')) {
       for (const attr of [...el.attributes]) {
-        if (attr.name.startsWith('on'))
+        if (attr.name.startsWith('on')) {
           el.removeAttribute(attr.name);
+        }
       }
     }
     this._userOverlays.set(id, element);
@@ -349,10 +361,11 @@ export class Highlight {
     }
   }
 
-  // Elements that enter the top layer later paint above the glass pane, so keep re-promoting it while overlays are showing.
+  /** Elements that enter the top layer later paint above the glass pane, so keep re-promoting it while overlays are showing. */
   private _ensureUserOverlayTimer() {
-    if (this._userOverlayTimer !== undefined)
+    if (this._userOverlayTimer !== undefined) {
       return;
+    }
     const tick = () => {
       this.install();
       this._userOverlayTimer = this._injectedScript.utils.builtins.setTimeout(tick, 500);
@@ -361,8 +374,9 @@ export class Highlight {
   }
 
   private _clearUserOverlayTimer() {
-    if (this._userOverlayTimer === undefined)
+    if (this._userOverlayTimer === undefined) {
       return;
+    }
     this._injectedScript.utils.builtins.clearTimeout(this._userOverlayTimer);
     this._userOverlayTimer = undefined;
   }
@@ -387,13 +401,16 @@ export class Highlight {
   }
 
   updateHighlight(entries: HighlightEntry[]) {
-    // Code below should trigger one layout and leave with the
-    // destroyed layout.
+    /**
+     * Code below should trigger one layout and leave with the
+     * destroyed layout.
+     */
 
-    if (this._highlightIsUpToDate(entries))
+    if (this._highlightIsUpToDate(entries)) {
       return;
+    }
 
-    // 1. Destroy the layout
+    /** 1. Destroy the layout */
     this.clearHighlight();
 
     for (const entry of entries) {
@@ -411,24 +428,33 @@ export class Highlight {
         lineElement.textContent = entry.tooltipText;
         tooltipElement.appendChild(lineElement);
       }
-      this._renderedEntries.push({ targetElement: entry.element, box: toDOMRect(entry.box), color: entry.color, cssStyle: entry.cssStyle, tooltipElement, highlightElement });
+      this._renderedEntries.push({
+        targetElement: entry.element,
+        box: toDOMRect(entry.box),
+        color: entry.color,
+        cssStyle: entry.cssStyle,
+        tooltipElement,
+        highlightElement,
+      });
     }
 
-    // 2. Trigger layout while positioning tooltips and computing bounding boxes.
+    /** 2. Trigger layout while positioning tooltips and computing bounding boxes. */
     for (const entry of this._renderedEntries) {
-      if (!entry.box && !entry.targetElement)
+      if (!entry.box && !entry.targetElement) {
         continue;
+      }
       entry.box = entry.box || entry.targetElement!.getBoundingClientRect();
-      if (!entry.tooltipElement)
+      if (!entry.tooltipElement) {
         continue;
+      }
 
-      // Position tooltip, if any.
+      /** Position tooltip, if any. */
       const { anchorLeft, anchorTop } = this.tooltipPosition(entry.box, entry.tooltipElement);
       entry.tooltipTop = anchorTop;
       entry.tooltipLeft = anchorLeft;
     }
 
-    // 3. Destroy the layout again.
+    /** 3. Destroy the layout again. */
     for (const entry of this._renderedEntries) {
       if (entry.tooltipElement) {
         entry.tooltipElement.style.top = entry.tooltipTop + 'px';
@@ -441,11 +467,14 @@ export class Highlight {
       entry.highlightElement.style.width = box.width + 'px';
       entry.highlightElement.style.height = box.height + 'px';
       entry.highlightElement.style.display = 'block';
-      if (entry.cssStyle)
+      if (entry.cssStyle) {
         entry.highlightElement.style.cssText += ';' + entry.cssStyle;
+      }
 
-      if (this._isUnderTest)
-        console.error('Highlight box for test: ' + JSON.stringify({ x: box.x, y: box.y, width: box.width, height: box.height })); // eslint-disable-line no-console
+      if (this._isUnderTest) {
+        // eslint-disable-next-line no-console
+        console.error('Highlight box for test: ' + JSON.stringify({ x: box.x, y: box.y, width: box.width, height: box.height }));
+      }
     }
   }
 
@@ -455,8 +484,9 @@ export class Highlight {
 
   firstTooltipBox(): DOMRect | undefined {
     const entry = this._renderedEntries[0];
-    if (!entry || !entry.tooltipElement || entry.tooltipLeft === undefined || entry.tooltipTop === undefined)
+    if (!entry || !entry.tooltipElement || entry.tooltipLeft === undefined || entry.tooltipTop === undefined) {
       return;
+    }
     return {
       x: entry.tooltipLeft,
       y: entry.tooltipTop,
@@ -470,7 +500,7 @@ export class Highlight {
     };
   }
 
-  // Note: there is a copy of this method in dialog.tsx. Please fix bugs in both places.
+  /** Note: there is a copy of this method in dialog.tsx. Please fix bugs in both places. */
   tooltipPosition(box: DOMRect, tooltipElement: HTMLElement) {
     const tooltipWidth = tooltipElement.offsetWidth;
     const tooltipHeight = tooltipElement.offsetHeight;
@@ -478,15 +508,16 @@ export class Highlight {
     const totalHeight = this._glassPaneElement.offsetHeight;
 
     let anchorLeft = Math.max(5, box.left);
-    if (anchorLeft + tooltipWidth > totalWidth - 5)
+    if (anchorLeft + tooltipWidth > totalWidth - 5) {
       anchorLeft = totalWidth - tooltipWidth - 5;
+    }
     let anchorTop = Math.max(0, box.bottom) + 5;
     if (anchorTop + tooltipHeight > totalHeight - 5) {
-      // If can't fit below, either position above...
+      /** If can't fit below, either position above... */
       if (Math.max(0, box.top) > tooltipHeight + 5) {
         anchorTop = Math.max(0, box.top) - tooltipHeight - 5;
       } else {
-        // Or on top in case of large element
+        /** Or on top in case of large element */
         anchorTop = totalHeight - 5 - tooltipHeight;
       }
     }
@@ -494,21 +525,27 @@ export class Highlight {
   }
 
   private _highlightIsUpToDate(entries: HighlightEntry[]): boolean {
-    if (entries.length !== this._renderedEntries.length)
+    if (entries.length !== this._renderedEntries.length) {
       return false;
+    }
     for (let i = 0; i < this._renderedEntries.length; ++i) {
-      if (entries[i].element !== this._renderedEntries[i].targetElement)
+      if (entries[i].element !== this._renderedEntries[i].targetElement) {
         return false;
-      if (entries[i].color !== this._renderedEntries[i].color)
+      }
+      if (entries[i].color !== this._renderedEntries[i].color) {
         return false;
-      if (entries[i].cssStyle !== this._renderedEntries[i].cssStyle)
+      }
+      if (entries[i].cssStyle !== this._renderedEntries[i].cssStyle) {
         return false;
+      }
       const oldBox = this._renderedEntries[i].box;
-      if (!oldBox)
+      if (!oldBox) {
         return false;
+      }
       const box = entries[i].box ? toDOMRect(entries[i].box!) : entries[i].element!.getBoundingClientRect();
-      if (box.top !== oldBox.top || box.right !== oldBox.right || box.bottom !== oldBox.bottom || box.left !== oldBox.left)
+      if (box.top !== oldBox.top || box.right !== oldBox.right || box.bottom !== oldBox.bottom || box.left !== oldBox.left) {
         return false;
+      }
     }
     return true;
   }
@@ -534,8 +571,10 @@ export class Highlight {
   }
 }
 
-// Keyframes that bring the cursor from (dx, dy) relative to its destination to the destination.
-// The path bows to one side, more at the start than at the end, the way a hand moves a mouse.
+/**
+ * Keyframes that bring the cursor from (dx, dy) relative to its destination to the destination.
+ * The path bows to one side, more at the start than at the end, the way a hand moves a mouse.
+ */
 function cursorPathKeyframes(dx: number, dy: number, seed: number): Keyframe[] {
   const random = (salt: number) => {
     const value = Math.sin(seed * 12.9898 + salt * 78.233) * 43758.5453;
@@ -547,9 +586,9 @@ function cursorPathKeyframes(dx: number, dy: number, seed: number): Keyframe[] {
   const side = random(1) < 0.5 ? -1 : 1;
   const startBow = side * distance * (0.03 + 0.03 * random(2));
   const endBow = side * distance * (0.01 + 0.02 * random(3));
-  // Control points at one and two thirds of the way.
-  const c1x = dx * 2 / 3 + normalX * startBow;
-  const c1y = dy * 2 / 3 + normalY * startBow;
+  /** Control points at one and two thirds of the way. */
+  const c1x = (dx * 2) / 3 + normalX * startBow;
+  const c1y = (dy * 2) / 3 + normalY * startBow;
   const c2x = dx / 3 + normalX * endBow;
   const c2y = dy / 3 + normalY * endBow;
   const keyframes: Keyframe[] = [];
@@ -567,7 +606,8 @@ function cursorPathKeyframes(dx: number, dy: number, seed: number): Keyframe[] {
 function toDOMRect(box: Rect): DOMRect;
 function toDOMRect(box: Rect | undefined): DOMRect | undefined;
 function toDOMRect(box: Rect | undefined): DOMRect | undefined {
-  if (!box)
+  if (!box) {
     return undefined;
+  }
   return new DOMRect(box.x, box.y, box.width, box.height);
 }

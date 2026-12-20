@@ -18,27 +18,21 @@
 import { test as it, expect } from './pageTest';
 
 it('should fire load when expected', async ({ page }) => {
-  await Promise.all([
-    page.goto('about:blank'),
-    page.waitForEvent('load'),
-  ]);
+  await Promise.all([page.goto('about:blank'), page.waitForEvent('load')]);
 });
 
 it('async stacks should work', async ({ page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (req, _res) => {
     req.socket.end();
   });
   let error = null;
-  await page.goto(server.EMPTY_PAGE).catch(e => error = e);
+  await page.goto(server.EMPTY_PAGE).catch(e => (error = e));
   expect(error).not.toBe(null);
   expect(error.stack).toContain(__filename);
 });
 
 it('should provide access to the opener page', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('about:blank')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank'))]);
   const opener = await popup.opener();
   expect(opener).toBe(page);
 });
@@ -50,18 +44,12 @@ it('should fire domcontentloaded when expected', async ({ page }) => {
 });
 
 it('should pass self as argument to domcontentloaded event', async ({ page }) => {
-  const [eventArg] = await Promise.all([
-    new Promise(f => page.on('domcontentloaded', f)),
-    page.goto('about:blank')
-  ]);
+  const [eventArg] = await Promise.all([new Promise(f => page.on('domcontentloaded', f)), page.goto('about:blank')]);
   expect(eventArg).toBe(page);
 });
 
 it('should pass self as argument to load event', async ({ page }) => {
-  const [eventArg] = await Promise.all([
-    new Promise(f => page.on('load', f)),
-    page.goto('about:blank')
-  ]);
+  const [eventArg] = await Promise.all([new Promise(f => page.on('load', f)), page.goto('about:blank')]);
   expect(eventArg).toBe(page);
 });
 
@@ -88,25 +76,22 @@ it('page.title should return the page title', async ({ page, server }) => {
 it('page.title should not throw during navigation', async ({ page, server }) => {
   await page.setContent('<title>hello</title>');
   const promise = page.goto(server.PREFIX + '/title.html');
-  const [titleOrError] = await Promise.all([
-    page.title().catch(e => e),
-    promise,
-  ]);
+  const [titleOrError] = await Promise.all([page.title().catch(e => e), promise]);
   expect(typeof titleOrError).toBe('string');
   expect(titleOrError).toMatch(/^(hello|Loading http.*title.html||Woof-Woof)$/);
   await expect(page).toHaveTitle('Woof-Woof');
 });
 
-it('page.close should work with window.close', async function({ page }) {
+it('page.close should work with window.close', async function ({ page }) {
   const newPagePromise = page.waitForEvent('popup');
-  await page.evaluate(() => window['newPage'] = window.open('about:blank'));
+  await page.evaluate(() => (window['newPage'] = window.open('about:blank')));
   const newPage = await newPagePromise;
   const closedPromise = new Promise(x => newPage.on('close', x));
   await page.evaluate(() => window['newPage'].close());
   await closedPromise;
 });
 
-it('page.frame should respect name', async function({ page, isBidi }) {
+it('page.frame should respect name', async function ({ page, isBidi }) {
   it.skip(isBidi, 'page.frame({ name }) is racy with BiDi');
 
   await page.setContent(`<iframe name=target></iframe>`);
@@ -116,7 +101,7 @@ it('page.frame should respect name', async function({ page, isBidi }) {
   expect(frame === page.mainFrame().childFrames()[0]).toBeTruthy();
 });
 
-it('page.frame should respect url', async function({ page, server }) {
+it('page.frame should respect url', async function ({ page, server }) {
   await page.setContent(`<iframe src="${server.EMPTY_PAGE}"></iframe>`);
   expect(page.frame({ url: /bogus/ })).toBe(null);
   expect(page.frame({ url: /empty/ }).url()).toBe(server.EMPTY_PAGE);
@@ -127,18 +112,13 @@ it('should have sane user agent', async ({ page, browserName, isElectron, isAndr
   it.skip(isElectron);
 
   const userAgent = await page.evaluate(() => navigator.userAgent);
-  const [
-    part1,
-    /* part2 */,
-    part3,
-    part4,
-    part5,
-  ] = userAgent.split(/[()]/).map(part => part.trim());
-  // First part is always "Mozilla/5.0"
+  /** part2 */
+  const [part1, , part3, part4, part5] = userAgent.split(/[()]/).map(part => part.trim());
+  /** First part is always "Mozilla/5.0" */
   expect(part1).toBe('Mozilla/5.0');
-  // Second part in parenthesis is platform - ignore it.
+  /** Second part in parenthesis is platform - ignore it. */
 
-  // Third part for Firefox is the last one and encodes engine and browser versions.
+  /** Third part for Firefox is the last one and encodes engine and browser versions. */
   if (browserName === 'firefox') {
     const [engine, browser] = part3.split(' ');
     expect(engine.startsWith('Gecko')).toBe(true);
@@ -147,18 +127,19 @@ it('should have sane user agent', async ({ page, browserName, isElectron, isAndr
     expect(part5).toBe(undefined);
     return;
   }
-  // For both options.CHROMIUM and options.WEBKIT, third part is the AppleWebKit version.
+  /** For both options.CHROMIUM and options.WEBKIT, third part is the AppleWebKit version. */
   expect(part3.startsWith('AppleWebKit/')).toBe(true);
   expect(part4).toBe('KHTML, like Gecko');
-  // 5th part encodes real browser name and engine version.
+  /** 5th part encodes real browser name and engine version. */
   const tokens = part5.split(' ');
   const engine = tokens[0];
   const browser = tokens.find(t => t.startsWith('Safari/'));
   expect(browser?.startsWith('Safari/')).toBe(true);
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(engine.includes('Chrome/')).toBe(true);
-  else
+  } else {
     expect(engine.startsWith('Version/')).toBe(true);
+  }
 });
 
 it('page.press should work', async ({ page, server }) => {
@@ -191,7 +172,8 @@ it('has navigator.webdriver set to true', async ({ page, isAndroid }) => {
 it('should iterate over page properties', async ({ page }) => {
   const props = [];
   for (const prop in page) {
-    if (page[prop] && typeof page[prop] === 'object')
+    if (page[prop] && typeof page[prop] === 'object') {
       props.push(page[prop][Symbol.iterator]);
+    }
   }
 });

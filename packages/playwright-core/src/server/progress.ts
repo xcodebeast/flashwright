@@ -29,7 +29,8 @@ export interface Progress {
   disableTimeout(): void;
   log(message: string): void;
   race<T>(promise: Promise<T> | Promise<T>[]): Promise<T>;
-  wait(timeout: number): Promise<void>; // timeout = 0 here means "wait 0 ms", not forever.
+  /** timeout = 0 here means "wait 0 ms", not forever. */
+  wait(timeout: number): Promise<void>;
   signal: AbortSignal;
   metadata: CallMetadata;
   setAllowConcurrentOrNestedRaces(allow: boolean): void;
@@ -49,19 +50,25 @@ export class ProgressController {
     this.metadata = metadata || { id: '', startTime: 0, endTime: 0, type: 'Internal', method: '', params: {}, log: [], internal: true };
     this._onCallLog = onCallLog;
     this._pendingAbortError = pendingAbortError;
-    this._forceAbortPromise.catch(e => null);  // Prevent unhandled promise rejection.
+    /** Prevent unhandled promise rejection. */
+    this._forceAbortPromise.catch(_e => null);
     this._controller = new AbortController();
   }
 
   static createForSdkObject(sdkObject: SdkObject, callMetadata: CallMetadata, pendingAbortError?: Error) {
     const logName = sdkObject.logName || 'api';
-    return new ProgressController(callMetadata, message => {
-      // Note: "attribution.playwright" is undefined in DebugController. Unfortunate!
-      if (logName === 'api' && sdkObject.attribution.playwright?.options.isInternalPlaywright)
-        return;
-      debugLogger.log(logName, message);
-      sdkObject.instrumentation.onCallLog(sdkObject, callMetadata, logName, message);
-    }, pendingAbortError);
+    return new ProgressController(
+      callMetadata,
+      message => {
+        /** Note: "attribution.playwright" is undefined in DebugController. Unfortunate! */
+        if (logName === 'api' && sdkObject.attribution.playwright?.options.isInternalPlaywright) {
+          return;
+        }
+        debugLogger.log(logName, message);
+        sdkObject.instrumentation.onCallLog(sdkObject, callMetadata, logName, message);
+      },
+      pendingAbortError
+    );
   }
 
   async abort(error: Error) {
@@ -97,9 +104,10 @@ export class ProgressController {
         clearTimeout(timer);
       },
       log: message => {
-        if (this._state === 'running')
+        if (this._state === 'running') {
           this.metadata.log.push(message);
-        // Note: we might be sending logs after progress has finished, for example browser logs.
+        }
+        /** Note: we might be sending logs after progress has finished, for example browser logs. */
         this._onCallLog?.(message);
       },
       metadata: this.metadata,
@@ -120,14 +128,15 @@ export class ProgressController {
           outerProgress = innerProgress;
         }
         const promises = Array.isArray(promise) ? promise : [promise];
-        if (!promises.length)
+        if (!promises.length) {
           return Promise.resolve();
-        return Promise.race([...promises, this._forceAbortPromise]).finally(() => outerProgress = undefined);
+        }
+        return Promise.race([...promises, this._forceAbortPromise]).finally(() => (outerProgress = undefined));
       },
       wait: async (timeout: number) => {
-        // Timeout = 0 here means nowait. Counter to what it typically is (wait forever).
+        /** Timeout = 0 here means nowait. Counter to what it typically is (wait forever). */
         let timer: NodeJS.Timeout;
-        const promise = new Promise<void>(f => timer = setTimeout(f, timeout));
+        const promise = new Promise<void>(f => (timer = setTimeout(f, timeout)));
         return progress.race(promise).finally(() => clearTimeout(timer));
       },
       signal: this._controller.signal,
@@ -136,9 +145,10 @@ export class ProgressController {
     if (deadline) {
       const timeoutError = withShallowStack(() => new TimeoutError(`Timeout ${timeout}ms exceeded.`));
       timer = setTimeout(() => {
-        // TODO: migrate this to "progress.disableTimeout()".
-        if (this.metadata.pauseStartTime && !this.metadata.pauseEndTime)
+        /** TODO: migrate this to "progress.disableTimeout()". */
+        if (this.metadata.pauseStartTime && !this.metadata.pauseEndTime) {
           return;
+        }
         if (this._state === 'running') {
           this._state = { error: timeoutError };
           this._forceAbortPromise.reject(timeoutError);
@@ -148,8 +158,9 @@ export class ProgressController {
     }
 
     try {
-      if (this._pendingAbortError)
+      if (this._pendingAbortError) {
         throw this._pendingAbortError;
+      }
       const result = await task(progress);
       this._state = 'finished';
       return result;
@@ -169,16 +180,25 @@ export function isAbortError(error: Error): boolean {
   return error instanceof TimeoutError || !!(error as any)[kAbortErrorSymbol];
 }
 
-// Use this method to race some external operation that you really want to undo
-// when it goes beyond the progress abort.
-export async function raceUncancellableOperationWithCleanup<T>(progress: Progress, run: () => Promise<T>, cleanup: (t: T) => void | Promise<unknown>): Promise<T> {
+/**
+ * Use this method to race some external operation that you really want to undo
+ * when it goes beyond the progress abort.
+ */
+export async function raceUncancellableOperationWithCleanup<T>(
+  progress: Progress,
+  run: () => Promise<T>,
+  cleanup: (t: T) => void | Promise<unknown>
+): Promise<T> {
   let aborted = false;
   try {
-    return await progress.race(run().then(async t => {
-      if (aborted)
-        await cleanup(t);
-      return t;
-    }));
+    return await progress.race(
+      run().then(async t => {
+        if (aborted) {
+          await cleanup(t);
+        }
+        return t;
+      })
+    );
   } catch (error) {
     aborted = true;
     throw error;
@@ -188,8 +208,8 @@ export async function raceUncancellableOperationWithCleanup<T>(progress: Progres
 export const nullProgress: Progress = {
   timeout: 0,
   deadline: 0,
-  disableTimeout() { },
-  log() { },
+  disableTimeout() {},
+  log() {},
   race<T>(promise: Promise<T> | Promise<T>[]) {
     const promises = Array.isArray(promise) ? promise : [promise];
     return Promise.race(promises);
@@ -206,5 +226,5 @@ export const nullProgress: Progress = {
     log: [],
     internal: true,
   },
-  setAllowConcurrentOrNestedRaces() { },
+  setAllowConcurrentOrNestedRaces() {},
 };

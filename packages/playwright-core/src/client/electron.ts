@@ -33,14 +33,17 @@ import type * as childProcess from 'child_process';
 import type { BrowserWindow } from 'electron';
 import type { Playwright } from './playwright';
 
-type ElectronOptions = Omit<channels.ElectronLaunchOptions, 'env'|'extraHTTPHeaders'|'recordHar'|'colorScheme'|'acceptDownloads'|'httpCredentials'> & {
-  env?: NodeJS.ProcessEnv,
-  extraHTTPHeaders?: Headers,
-  recordHar?: BrowserContextOptions['recordHar'],
-  colorScheme?: 'dark' | 'light' | 'no-preference' | null,
-  acceptDownloads?: boolean,
-  httpCredentials?: BrowserContextOptions['httpCredentials'],
-  timeout?: number,
+type ElectronOptions = Omit<
+  channels.ElectronLaunchOptions,
+  'env' | 'extraHTTPHeaders' | 'recordHar' | 'colorScheme' | 'acceptDownloads' | 'httpCredentials'
+> & {
+  env?: NodeJS.ProcessEnv;
+  extraHTTPHeaders?: Headers;
+  recordHar?: BrowserContextOptions['recordHar'];
+  colorScheme?: 'dark' | 'light' | 'no-preference' | null;
+  acceptDownloads?: boolean;
+  httpCredentials?: BrowserContextOptions['httpCredentials'];
+  timeout?: number;
 };
 
 type ElectronAppType = typeof import('electron');
@@ -59,7 +62,7 @@ export class Electron extends ChannelOwner<channels.ElectronChannel> implements 
   async launch(options: ElectronOptions = {}): Promise<ElectronApplication> {
     options = this._playwright.selectors._withSelectorOptions(options);
     const params: channels.ElectronLaunchParams = {
-      ...await prepareBrowserContextParams(options),
+      ...(await prepareBrowserContextParams(options)),
       env: options.env ? envObjectToArray(options.env) : undefined,
       tracesDir: options.tracesDir,
       artifactsDir: options.artifactsDir,
@@ -88,16 +91,17 @@ export class ElectronApplication extends ChannelOwner<channels.ElectronApplicati
 
     this._timeoutSettings = new TimeoutSettings();
     this._context = BrowserContext.from(initializer.context);
-    for (const page of this._context._pages)
+    for (const page of this._context._pages) {
       this._onPage(page);
+    }
     this._context.on(Events.BrowserContext.Page, page => this._onPage(page));
     this._channel.on('close', () => {
       this.emit(Events.ElectronApplication.Close);
     });
     this._channel.on('console', event => this.emit(Events.ElectronApplication.Console, new ConsoleMessage(event, null, null)));
-    this._setEventToSubscriptionMapping(new Map<string, channels.ElectronApplicationUpdateSubscriptionParams['event']>([
-      [Events.ElectronApplication.Console, 'console'],
-    ]));
+    this._setEventToSubscriptionMapping(
+      new Map<string, channels.ElectronApplicationUpdateSubscriptionParams['event']>([[Events.ElectronApplication.Console, 'console']])
+    );
   }
 
   process(): childProcess.ChildProcess {
@@ -111,13 +115,14 @@ export class ElectronApplication extends ChannelOwner<channels.ElectronApplicati
   }
 
   windows(): Page[] {
-    // TODO: add ElectronPage class inheriting from Page.
+    /** TODO: add ElectronPage class inheriting from Page. */
     return [...this._windows];
   }
 
   async firstWindow(options?: TimeoutOptions): Promise<Page> {
-    if (this._windows.size)
+    if (this._windows.size) {
       return this._windows.values().next().value!;
+    }
     return await this.waitForEvent('window', options);
   }
 
@@ -133,8 +138,9 @@ export class ElectronApplication extends ChannelOwner<channels.ElectronApplicati
     try {
       await this._context.close();
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }
@@ -145,8 +151,9 @@ export class ElectronApplication extends ChannelOwner<channels.ElectronApplicati
       const predicate = typeof optionsOrPredicate === 'function' ? optionsOrPredicate : optionsOrPredicate.predicate;
       const waiter = Waiter.createForEvent(this, event);
       waiter.rejectOnTimeout(timeoutOptions, `Timeout ${timeoutOptions.timeout}ms exceeded while waiting for event "${event}"`);
-      if (event !== Events.ElectronApplication.Close)
+      if (event !== Events.ElectronApplication.Close) {
         waiter.rejectOnEvent(this, Events.ElectronApplication.Close, () => new TargetClosedError());
+      }
       const result = await waiter.waitForEvent(this, event, predicate as any);
       waiter.dispose();
       return result;
@@ -159,12 +166,18 @@ export class ElectronApplication extends ChannelOwner<channels.ElectronApplicati
   }
 
   async evaluate<R, Arg>(pageFunction: structs.PageFunctionOn<ElectronAppType, Arg, R>, arg: Arg): Promise<R> {
-    const result = await this._channel.evaluateExpression({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evaluateExpression(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
   async evaluateHandle<R, Arg>(pageFunction: structs.PageFunctionOn<ElectronAppType, Arg, R>, arg: Arg): Promise<structs.SmartHandle<R>> {
-    const result = await this._channel.evaluateExpressionHandle({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evaluateExpressionHandle(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return JSHandle.from(result.handle) as any as structs.SmartHandle<R>;
   }
 }

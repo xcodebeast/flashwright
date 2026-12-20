@@ -51,25 +51,29 @@ test('close', async ({ cli, server }) => {
   expect(listOutput).toContain('(no browsers)');
 });
 
-test('close lets the browser exit on its own', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/475' },
-}, async ({ cli, server }, testInfo) => {
-  const logFile = testInfo.outputPath('daemon.log');
-  const { daemonPid } = await cli('open', server.HELLO_WORLD, { env: { DEBUG: 'pw:browser', DEBUG_FILE: logFile } });
-  await cli('close');
-  await expect.poll(() => isProcessAlive(daemonPid)).toBe(false);
+test(
+  'close lets the browser exit on its own',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/475' },
+  },
+  async ({ cli, server }, testInfo) => {
+    const logFile = testInfo.outputPath('daemon.log');
+    const { daemonPid } = await cli('open', server.HELLO_WORLD, { env: { DEBUG: 'pw:browser', DEBUG_FILE: logFile } });
+    await cli('close');
+    await expect.poll(() => isProcessAlive(daemonPid)).toBe(false);
 
-  const log = await fs.promises.readFile(logFile, 'utf-8');
-  expect(log).toContain('<gracefully close start>');
-  expect(log).not.toContain('<forcefully close>');
-});
+    const log = await fs.promises.readFile(logFile, 'utf-8');
+    expect(log).toContain('<gracefully close start>');
+    expect(log).not.toContain('<forcefully close>');
+  }
+);
 
 test('idle timeout shuts the session down', async ({ cli, server }) => {
   await cli('open', '--idle-timeout=3000', server.HELLO_WORLD);
   const { output } = await cli('list');
   expect(output).toContain('- default:');
 
-  // Firefox on Windows takes several seconds to shut down after the idle timer fires.
+  /** Firefox on Windows takes several seconds to shut down after the idle timer fires. */
   await expect.poll(async () => (await cli('list')).output, { timeout: 20_000 }).toContain('(no browsers)');
   const { output: afterOutput } = await cli('snapshot');
   expect(afterOutput).toContain(`The browser 'default' is not open, please run open first`);
@@ -136,7 +140,7 @@ test('session stops when browser exits', async ({ cli, server }) => {
   const { output: listBefore } = await cli('list');
   expect(listBefore).toContain('default');
 
-  // Close the browser - this will cause the daemon to exit so the command may fail
+  /** Close the browser - this will cause the daemon to exit so the command may fail */
   await cli('run-code', '() => page.context().browser().close()').catch(() => {});
 
   await cli('close');
@@ -147,7 +151,7 @@ test('session stops when browser exits', async ({ cli, server }) => {
 test('session stops when temporary socket directory disappears', async ({ cli, server }) => {
   test.skip(process.platform === 'win32');
 
-  // Keep this short because macOS limits Unix socket paths to 103 bytes.
+  /** Keep this short because macOS limits Unix socket paths to 103 bytes. */
   const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'p-'));
   const removedTempDir = tempDir + '.removed';
   try {
@@ -178,7 +182,7 @@ test('session reopen with different config', async ({ cli, server }, testInfo) =
     expect(output).toContain('700x500');
   }
   {
-    // Reopen without config should use default viewport
+    /** Reopen without config should use default viewport */
     await cli('open', server.HELLO_WORLD);
     const { output } = await cli('eval', 'window.innerWidth + "x" + window.innerHeight');
     expect(output).toContain('1280x720');
@@ -186,7 +190,7 @@ test('session reopen with different config', async ({ cli, server }, testInfo) =
 });
 
 test('workspace isolation - sessions in different workspaces are isolated', async ({ cli, server }, testInfo) => {
-  // Create two separate workspaces with their own daemon dirs
+  /** Create two separate workspaces with their own daemon dirs */
   const workspace1 = testInfo.outputPath('workspace1');
   const workspace2 = testInfo.outputPath('workspace2');
   await fs.promises.mkdir(workspace1, { recursive: true });
@@ -198,7 +202,7 @@ test('workspace isolation - sessions in different workspaces are isolated', asyn
   expect(fs.existsSync(path.join(workspace1, '.playwright'))).toBe(true);
   expect(fs.existsSync(path.join(workspace2, '.playwright'))).toBe(true);
 
-  // Open sessions in both workspaces
+  /** Open sessions in both workspaces */
   await cli('open', server.HELLO_WORLD, { cwd: workspace1 });
   await cli('open', server.HELLO_WORLD, { cwd: workspace2 });
 
@@ -218,7 +222,7 @@ test('workspace isolation - sessions in different workspaces are isolated', asyn
 });
 
 test('list --all lists sessions from all workspaces', async ({ cli, server }, testInfo) => {
-  // Create two separate workspaces with their own daemon dirs
+  /** Create two separate workspaces with their own daemon dirs */
   const workspace1 = testInfo.outputPath('workspace1');
   const workspace2 = testInfo.outputPath('workspace2');
   const workspace3 = testInfo.outputPath('workspace3');
@@ -234,10 +238,10 @@ test('list --all lists sessions from all workspaces', async ({ cli, server }, te
   await cli('-s', 'session2', 'open', server.HELLO_WORLD, { cwd: workspace2 });
   const session3 = await cli('-s', 'session3', 'open', server.HELLO_WORLD, { cwd: workspace3 });
 
-  // List all sessions from workspace1
+  /** List all sessions from workspace1 */
   const { output: allList } = await cli('list', '--all', { cwd: workspace1 });
 
-  // Should include both workspace folders and sessions
+  /** Should include both workspace folders and sessions */
   expect(allList).toContain('/:');
   expect(allList).toContain('session1');
   expect(allList).toContain('..' + path.sep + 'workspace2:');
@@ -334,10 +338,11 @@ test.describe('browser server', () => {
     await using browser = await playwright[browserName].launch({ headless: true });
     await browser.bind('foobar', { workspaceDir: 'workspace1' });
     const { output } = await cli('list', '--all');
+    /** FIX browser._options */
     expect(output).toBe(`### Browser servers available for attach
 workspace1:
 - browser "foobar":
-  - browser: ${/* FIX browser._options */ mcpBrowser.replace('chrome', 'chromium')}
+  - browser: ${mcpBrowser.replace('chrome', 'chromium')}
   - version: ${version}
   - data-dir: <in-memory>
   - run \`playwright-cli attach "foobar"\` to attach`);
@@ -397,10 +402,11 @@ workspace1:
     expect(openOutput).toContain('Session `foobar` created, attached to `foobar`');
     await cli('-s', 'foobar', 'close');
     const { output: listOutput } = await cli('list', '--all');
+    /** FIX browser._options */
     expect(listOutput).toBe(`### Browser servers available for attach
 workspace1:
 - browser \"foobar\":
-  - browser: ${/* FIX browser._options */ mcpBrowser.replace('chrome', 'chromium')}
+  - browser: ${mcpBrowser.replace('chrome', 'chromium')}
   - version: ${version}
   - data-dir: <in-memory>
   - run \`playwright-cli attach \"foobar\"\` to attach`);

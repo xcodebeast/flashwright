@@ -100,10 +100,10 @@ test('should contain string attachment', async ({ runUITest }) => {
 });
 
 test('should linkify string attachments', async ({ runUITest, server }) => {
-  server.setRoute('/one.html', (req, res) => res.end());
-  server.setRoute('/two.html', (req, res) => res.end());
-  server.setRoute('/three.html', (req, res) => res.end());
-  server.setRoute('/four.html', (req, res) => res.end());
+  server.setRoute('/one.html', (_req, res) => res.end());
+  server.setRoute('/two.html', (_req, res) => res.end());
+  server.setRoute('/three.html', (_req, res) => res.end());
+  server.setRoute('/four.html', (_req, res) => res.end());
 
   const { page } = await runUITest({
     'a.test.ts': `
@@ -185,9 +185,13 @@ test('should link from attachment step to attachments view', async ({ runUITest 
   await expect(attachment).toBeInViewport();
 });
 
-test('attachments from inside boxed fixture should be visible', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37147' } }, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'a.test.ts': `
+test(
+  'attachments from inside boxed fixture should be visible',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37147' } },
+  async ({ runUITest }) => {
+    const { page } = await runUITest(
+      {
+        'a.test.ts': `
       import { test as base } from '@playwright/test';
 
       const test = base.extend<{ myFixture: void }>({
@@ -202,17 +206,21 @@ test('attachments from inside boxed fixture should be visible', { annotation: { 
 
       test('my test', ({ myFixture }) => {});
     `,
-  }, { reporter: 'line' }, {});
-  await page.getByText('my test').click();
-  await page.getByTitle('Run all').click();
-  await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
+      },
+      { reporter: 'line' },
+      {}
+    );
+    await page.getByText('my test').click();
+    await page.getByTitle('Run all').click();
+    await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
 
-  await page.getByRole('treeitem', { name: 'attach "my attachment"' }).getByLabel('Open Attachment').click();
-  await expect(page.getByRole('tabpanel', { name: 'Attachments' })).toMatchAriaSnapshot(`
+    await page.getByRole('treeitem', { name: 'attach "my attachment"' }).getByLabel('Open Attachment').click();
+    await expect(page.getByRole('tabpanel', { name: 'Attachments' })).toMatchAriaSnapshot(`
     - tabpanel:
       - button /my attachment/
   `);
-});
+  }
+);
 
 function readAllFromStream(stream: NodeJS.ReadableStream): Promise<Buffer> {
   return new Promise(resolve => {

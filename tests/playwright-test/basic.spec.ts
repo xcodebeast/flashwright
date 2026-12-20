@@ -23,7 +23,7 @@ test('should fail', async ({ runInlineTest }) => {
       test('fails', () => {
         expect(1 + 1).toBe(7);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -32,14 +32,17 @@ test('should fail', async ({ runInlineTest }) => {
 });
 
 test('should timeout', async ({ runInlineTest }) => {
-  const { exitCode, passed, failed, output } = await runInlineTest({
-    'one-timeout.spec.ts': `
+  const { exitCode, passed, failed, output } = await runInlineTest(
+    {
+      'one-timeout.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('timeout', async () => {
         await new Promise(f => setTimeout(f, 10000));
       });
-    `
-  }, { timeout: 100 });
+    `,
+    },
+    { timeout: 100 }
+  );
   expect(exitCode).toBe(1);
   expect(passed).toBe(0);
   expect(failed).toBe(1);
@@ -53,7 +56,7 @@ test('should succeed', async ({ runInlineTest }) => {
       test('succeeds', () => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -70,7 +73,7 @@ test('should report suite errors', async ({ runInlineTest }) => {
       test('passes',() => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(exitCode).toBe(1);
   expect(failed).toBe(1);
@@ -87,7 +90,7 @@ test('should respect nested skip', async ({ runInlineTest }) => {
           expect(1 + 1).toBe(2);
         });
       });
-    `
+    `,
   });
   expect(exitCode).toBe(0);
   expect(passed).toBe(0);
@@ -180,7 +183,7 @@ test('should respect focused tests', async ({ runInlineTest }) => {
           expect(1 + 1).toBe(3);
         });
       });
-    `
+    `,
   });
   expect(passed).toBe(7);
   expect(exitCode).toBe(0);
@@ -239,7 +242,7 @@ test('skip should take priority over fail', async ({ runInlineTest }) => {
           expect(1 + 1).toBe(2);
         });
       });
-    `
+    `,
   });
   expect(passed).toBe(2);
   expect(skipped).toBe(1);
@@ -247,27 +250,30 @@ test('skip should take priority over fail', async ({ runInlineTest }) => {
 });
 
 test('should focus test from one project', async ({ runInlineTest }) => {
-  const { exitCode, passed, skipped, failed } = await runInlineTest({
-    'playwright.config.ts': `
+  const { exitCode, passed, skipped, failed } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import * as path from 'path';
       module.exports = { projects: [
         { testDir: path.join(__dirname, 'a') },
         { testDir: path.join(__dirname, 'b') },
       ] };
     `,
-    'a/afile.spec.ts': `
+      'a/afile.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('just a test', () => {
         expect(1 + 1).toBe(3);
       });
     `,
-    'b/bfile.spec.ts': `
+      'b/bfile.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.only('focused test', () => {
         expect(1 + 1).toBe(2);
       });
     `,
-  }, { reporter: 'list,json' });
+    },
+    { reporter: 'list,json' }
+  );
   expect(passed).toBe(1);
   expect(failed).toBe(0);
   expect(skipped).toBe(0);
@@ -281,7 +287,7 @@ test('should work with default export', async ({ runInlineTest }) => {
       t('passed', () => {
         t.expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -289,15 +295,16 @@ test('should work with default export', async ({ runInlineTest }) => {
 });
 
 test('should work with test wrapper', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.js': `
+  const result = await runInlineTest(
+    {
+      'helper.js': `
       const { test, expect } = require('@playwright/test');
       console.log('%%helper');
       exports.wrap = (title, fn) => {
         test(title, fn);
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       console.log('%%a.spec');
       const { wrap } = require('./helper');
@@ -310,7 +317,7 @@ test('should work with test wrapper', async ({ runInlineTest }) => {
         });
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       console.log('%%b.spec');
       const { wrap } = require('./helper');
@@ -323,26 +330,18 @@ test('should work with test wrapper', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 1, reporter: 'line' });
+    },
+    { workers: 1, reporter: 'line' }
+  );
   expect(result.passed).toBe(4);
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'a.spec',
-    'helper',
-    'b.spec',
-    'a.spec',
-    'helper',
-    'test1',
-    'suite1.test1',
-    'b.spec',
-    'test2',
-    'suite2.test2',
-  ]);
+  expect(result.outputLines).toEqual(['a.spec', 'helper', 'b.spec', 'a.spec', 'helper', 'test1', 'suite1.test1', 'b.spec', 'test2', 'suite2.test2']);
 });
 
 test('should work with test helper', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper-a.ts': `
+  const result = await runInlineTest(
+    {
+      'helper-a.ts': `
       import { test, expect } from '@playwright/test';
       console.log('%%helper-a');
       test('test1', () => {
@@ -354,11 +353,11 @@ test('should work with test helper', async ({ runInlineTest }) => {
         });
       });
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       console.log('%%a.spec');
       require('./helper-a');
     `,
-    'helper-b.ts': `
+      'helper-b.ts': `
       import { test, expect } from '@playwright/test';
       console.log('%%helper-b');
       test('test1', () => {
@@ -370,11 +369,13 @@ test('should work with test helper', async ({ runInlineTest }) => {
         });
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       console.log('%%b.spec');
       require('./helper-b');
     `,
-  }, { workers: 1, reporter: 'line' });
+    },
+    { workers: 1, reporter: 'line' }
+  );
   expect(result.passed).toBe(4);
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -394,8 +395,9 @@ test('should work with test helper', async ({ runInlineTest }) => {
 });
 
 test('should support describe() without a title', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.describe('suite1', () => {
         test.describe(() => {
@@ -405,7 +407,9 @@ test('should support describe() without a title', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { reporter: 'list' });
+    },
+    { reporter: 'list' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('a.spec.ts:6:17 › suite1 › suite2 › my test');
@@ -496,8 +500,9 @@ test('should report unhandled rejection during worker shutdown', async ({ runInl
 });
 
 test('should not reuse worker after unhandled rejection in test.fail', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         needsCleanup: async ({}, use) => {
@@ -513,8 +518,10 @@ test('should not reuse worker after unhandled rejection in test.fail', async ({ 
 
       test('passing', async () => {
       });
-    `
-  }, { workers: 1 });
+    `,
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.failed).toBe(0);
   expect(result.passed).toBe(2);
@@ -531,16 +538,17 @@ test('should allow unhandled expects in test.fail', async ({ runInlineTest }) =>
         Promise.resolve().then(() => expect(1).toBe(2));
         await new Promise(f => setTimeout(f, 100));
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).not.toContain(`Error: expect`);
 });
 
-test('should not skip tests after test.fail', async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test('should not skip tests after test.fail', async ({ runInlineTest, server: _server }) => {
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('failing', async ({}) => {
         test.fail();
@@ -548,19 +556,21 @@ test('should not skip tests after test.fail', async ({ runInlineTest, server }) 
         await new Promise(f => setTimeout(f, 1000));
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passing', async ({}) => {
         console.log('b-passing');
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passing', async ({}) => {
         console.log('c-passing');
       });
     `,
-  }, { workers: '1' });
+    },
+    { workers: '1' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('b-passing');
@@ -585,7 +595,7 @@ test('should support describe.skip', async ({ runInlineTest }) => {
           console.log('heytest4');
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -611,7 +621,7 @@ test('should support describe.fixme', async ({ runInlineTest }) => {
           console.log('heytest4');
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -658,7 +668,7 @@ test('should serialize circular objects', async ({ runInlineTest }) => {
         a.b = a;
         expect(1).toEqual(a);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -673,7 +683,7 @@ test('should serialize BigInt', async ({ runInlineTest }) => {
       test('BigInt', () => {
         expect(1).toEqual(1n);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -687,7 +697,7 @@ test('should report serialization error', async ({ runInlineTest }) => {
       test('function', () => {
         expect(1).toEqual({ a: () => {} });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);

@@ -20,7 +20,7 @@ import { test as it, expect } from './pageTest';
 
 const { ManualPromise } = iso;
 
-// This test is mostly for type checking, the actual tests are in the library/events.
+/** This test is mostly for type checking, the actual tests are in the library/events. */
 
 it('should not throw with ignoreErrors', async ({ page }) => {
   const reachedHandler = new ManualPromise();

@@ -39,23 +39,26 @@ import type { HeadersArray, NameValue } from '@isomorphic/types';
 import type * as channels from './channels';
 
 export type FetchOptions = {
-  params?: { [key: string]: string | number | boolean; } | URLSearchParams | string,
-  method?: string,
-  headers?: Headers,
-  data?: string | Buffer | Serializable,
-  form?: { [key: string]: string|number|boolean; } | FormData;
-  multipart?: { [key: string]: string|number|boolean|fs.ReadStream|FilePayload; } | FormData;
-  timeout?: number,
-  signal?: AbortSignal,
-  failOnStatusCode?: boolean,
-  ignoreHTTPSErrors?: boolean,
-  maxRedirects?: number,
-  maxRetries?: number,
+  params?: { [key: string]: string | number | boolean } | URLSearchParams | string;
+  method?: string;
+  headers?: Headers;
+  data?: string | Buffer | Serializable;
+  form?: { [key: string]: string | number | boolean } | FormData;
+  multipart?: { [key: string]: string | number | boolean | fs.ReadStream | FilePayload } | FormData;
+  timeout?: number;
+  signal?: AbortSignal;
+  failOnStatusCode?: boolean;
+  ignoreHTTPSErrors?: boolean;
+  maxRedirects?: number;
+  maxRetries?: number;
 };
 
-export type NewContextOptions = Omit<channels.PlaywrightNewRequestOptions, 'extraHTTPHeaders' | 'clientCertificates' | 'storageState' | 'tracesDir' | 'httpCredentials'> & {
-  extraHTTPHeaders?: Headers,
-  storageState?: string | SetStorageState,
+export type NewContextOptions = Omit<
+  channels.PlaywrightNewRequestOptions,
+  'extraHTTPHeaders' | 'clientCertificates' | 'storageState' | 'tracesDir' | 'httpCredentials'
+> & {
+  extraHTTPHeaders?: Headers;
+  storageState?: string | SetStorageState;
   clientCertificates?: ClientCertificate[];
   httpCredentials?: HttpCredentials | HttpCredentials[];
 };
@@ -73,17 +76,25 @@ export class APIRequest implements api.APIRequest {
   async newContext(options: NewContextOptions & TimeoutOptions = {}): Promise<APIRequestContext> {
     options = { ...options };
     await this._playwright._instrumentation.runBeforeCreateRequestContext(options);
-    const storageState = typeof options.storageState === 'string' ?
-      JSON.parse(await fs.promises.readFile(options.storageState, 'utf8')) :
-      options.storageState;
-    const context = APIRequestContext.from((await this._playwright._channel.newRequest({
-      ...options,
-      extraHTTPHeaders: options.extraHTTPHeaders ? headersObjectToArray(options.extraHTTPHeaders) : undefined,
-      storageState,
-      tracesDir: this._playwright._defaultLaunchOptions?.tracesDir, // We do not expose tracesDir in the API, so do not allow options to accidentally override it.
-      clientCertificates: await toClientCertificatesProtocol(options.clientCertificates),
-      httpCredentials: toHttpCredentialsProtocol(options.httpCredentials),
-    }, kNoTimeout)).request);
+    const storageState =
+      typeof options.storageState === 'string' ? JSON.parse(await fs.promises.readFile(options.storageState, 'utf8')) : options.storageState;
+    const context = APIRequestContext.from(
+      (
+        await this._playwright._channel.newRequest(
+          {
+            ...options,
+            extraHTTPHeaders: options.extraHTTPHeaders ? headersObjectToArray(options.extraHTTPHeaders) : undefined,
+            storageState,
+            tracesDir:
+              /** We do not expose tracesDir in the API, so do not allow options to accidentally override it. */
+              this._playwright._defaultLaunchOptions?.tracesDir,
+            clientCertificates: await toClientCertificatesProtocol(options.clientCertificates),
+            httpCredentials: toHttpCredentialsProtocol(options.httpCredentials),
+          },
+          kNoTimeout
+        )
+      ).request
+    );
     this._contexts.add(context);
     context._request = this;
     context._timeoutSettings.setDefaultTimeout(options.timeout ?? this._playwright._defaultContextTimeout);
@@ -120,8 +131,9 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
     try {
       await this._channel.dispose(options, kNoTimeout);
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
     this.tracing._resetStackCounter();
@@ -129,10 +141,12 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
   }
 
   async cookies(urls?: string | string[]): Promise<NetworkCookie[]> {
-    if (!urls)
+    if (!urls) {
       urls = [];
-    if (typeof urls === 'string')
+    }
+    if (typeof urls === 'string') {
       urls = [urls];
+    }
     return (await this._channel.cookies({ urls }, kNoTimeout)).cookies;
   }
 
@@ -192,22 +206,27 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
     return await this._innerFetch({ url, request, ...options });
   }
 
-  async _innerFetch(options: FetchOptions & { url?: string, request?: api.Request } = {}): Promise<APIResponse> {
+  async _innerFetch(options: FetchOptions & { url?: string; request?: api.Request } = {}): Promise<APIResponse> {
     return await this._wrapApiCall(async () => {
-      if (this._closeReason)
+      if (this._closeReason) {
         throw new TargetClosedError(this._closeReason);
+      }
       assert(options.request || typeof options.url === 'string', 'First argument must be either URL string or Request');
-      assert((options.data === undefined ? 0 : 1) + (options.form === undefined ? 0 : 1) + (options.multipart === undefined ? 0 : 1) <= 1, `Only one of 'data', 'form' or 'multipart' can be specified`);
+      assert(
+        (options.data === undefined ? 0 : 1) + (options.form === undefined ? 0 : 1) + (options.multipart === undefined ? 0 : 1) <= 1,
+        `Only one of 'data', 'form' or 'multipart' can be specified`
+      );
       assert(options.maxRedirects === undefined || options.maxRedirects >= 0, `'maxRedirects' must be greater than or equal to '0'`);
       assert(options.maxRetries === undefined || options.maxRetries >= 0, `'maxRetries' must be greater than or equal to '0'`);
       const url = options.url !== undefined ? options.url : options.request!.url();
       const method = options.method || options.request?.method();
       let encodedParams = undefined;
-      if (typeof options.params === 'string')
+      if (typeof options.params === 'string') {
         encodedParams = options.params;
-      else if (options.params instanceof URLSearchParams)
+      } else if (options.params instanceof URLSearchParams) {
         encodedParams = options.params.toString();
-      // Cannot call allHeaders() here as the request may be paused inside route handler.
+      }
+      /** Cannot call allHeaders() here as the request may be paused inside route handler. */
       const headersObj = options.headers || options.request?.headers();
       const headers = headersObj ? headersObjectToArray(headersObj) : undefined;
       let jsonData: any;
@@ -216,10 +235,11 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
       let postDataBuffer: Buffer | undefined;
       if (options.data !== undefined) {
         if (isString(options.data)) {
-          if (isJsonContentType(headers))
+          if (isJsonContentType(headers)) {
             jsonData = isJsonParsable(options.data) ? options.data : JSON.stringify(options.data);
-          else
+          } else {
             postDataBuffer = Buffer.from(options.data, 'utf8');
+          }
         } else if (Buffer.isBuffer(options.data)) {
           postDataBuffer = options.data;
         } else if (typeof options.data === 'object' || typeof options.data === 'number' || typeof options.data === 'boolean') {
@@ -231,8 +251,9 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
         if (globalThis.FormData && options.form instanceof FormData) {
           formData = [];
           for (const [name, value] of options.form.entries()) {
-            if (typeof value !== 'string')
+            if (typeof value !== 'string') {
               throw new Error(`Expected string for options.form["${name}"], found File. Please use options.multipart instead.`);
+            }
             formData.push({ name, value });
           }
         } else {
@@ -255,37 +276,42 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
             }
           }
         } else {
-          // Convert file-like values to ServerFilePayload structs.
-          for (const [name, value] of Object.entries(options.multipart))
+          /** Convert file-like values to ServerFilePayload structs. */
+          for (const [name, value] of Object.entries(options.multipart)) {
             multipartData.push(await toFormField(name, value));
+          }
         }
       }
-      if (postDataBuffer === undefined && jsonData === undefined && formData === undefined && multipartData === undefined)
+      if (postDataBuffer === undefined && jsonData === undefined && formData === undefined && multipartData === undefined) {
         postDataBuffer = options.request?.postDataBuffer() || undefined;
+      }
       const fixtures = {
-        __testHookLookup: (options as any).__testHookLookup
+        __testHookLookup: (options as any).__testHookLookup,
       };
-      const result = await this._channel.fetch({
-        url,
-        params: typeof options.params === 'object' ? objectToArray(options.params) : undefined,
-        encodedParams,
-        method,
-        headers,
-        postData: postDataBuffer,
-        jsonData,
-        formData,
-        multipartData,
-        failOnStatusCode: options.failOnStatusCode,
-        ignoreHTTPSErrors: options.ignoreHTTPSErrors,
-        maxRedirects: options.maxRedirects,
-        maxRetries: options.maxRetries,
-        ...fixtures
-      }, this._timeoutSettings.timeout(options));
+      const result = await this._channel.fetch(
+        {
+          url,
+          params: typeof options.params === 'object' ? objectToArray(options.params) : undefined,
+          encodedParams,
+          method,
+          headers,
+          postData: postDataBuffer,
+          jsonData,
+          formData,
+          multipartData,
+          failOnStatusCode: options.failOnStatusCode,
+          ignoreHTTPSErrors: options.ignoreHTTPSErrors,
+          maxRedirects: options.maxRedirects,
+          maxRetries: options.maxRetries,
+          ...fixtures,
+        },
+        this._timeoutSettings.timeout(options)
+      );
       return new APIResponse(this, result.response);
     });
   }
 
-  async storageState(options: { path?: string, indexedDB?: boolean, opfs?: boolean } = {}): Promise<StorageState> {
+  async storageState(options: { path?: string; indexedDB?: boolean; opfs?: boolean } = {}): Promise<StorageState> {
     const state = await this._channel.storageState({ indexedDB: options.indexedDB, opfs: options.opfs }, kNoTimeout);
     if (options.path) {
       await mkdirIfNeeded(options.path);
@@ -299,8 +325,9 @@ async function toFormField(name: string, value: string | number | boolean | fs.R
   const typeOfValue = typeof value;
   if (isFilePayload(value)) {
     const payload = value as FilePayload;
-    if (!Buffer.isBuffer(payload.buffer))
+    if (!Buffer.isBuffer(payload.buffer)) {
       throw new Error(`Unexpected buffer type of 'data.${name}'`);
+    }
     return { name, file: filePayloadToJson(payload) };
   } else if (typeOfValue === 'string' || typeOfValue === 'number' || typeOfValue === 'boolean') {
     return { name, value: String(value) };
@@ -310,16 +337,18 @@ async function toFormField(name: string, value: string | number | boolean | fs.R
 }
 
 function isJsonParsable(value: any) {
-  if (typeof value !== 'string')
+  if (typeof value !== 'string') {
     return false;
+  }
   try {
     JSON.parse(value);
     return true;
   } catch (e) {
-    if (e instanceof SyntaxError)
+    if (e instanceof SyntaxError) {
       return false;
-    else
+    } else {
       throw e;
+    }
   }
 }
 
@@ -334,8 +363,9 @@ export class APIResponse implements api.APIResponse {
     this._initializer = initializer;
     this._headers = new RawHeaders(this._initializer.headers);
 
-    if (inspect.custom)
+    if (inspect.custom) {
       (this as any)[inspect.custom] = () => this._inspect();
+    }
   }
 
   ok(): boolean {
@@ -386,18 +416,23 @@ export class APIResponse implements api.APIResponse {
   }
 
   async body(): Promise<Buffer> {
-    return await this._request._wrapApiCall(async () => {
-      try {
-        const result = await this._request._channel.fetchResponseBody({ fetchUid: this._fetchUid() }, kNoTimeout);
-        if (result.binary === undefined)
-          throw new Error('Response has been disposed');
-        return result.binary;
-      } catch (e) {
-        if (isTargetClosedError(e))
-          throw new Error('Response has been disposed');
-        throw e;
-      }
-    }, { internal: true });
+    return await this._request._wrapApiCall(
+      async () => {
+        try {
+          const result = await this._request._channel.fetchResponseBody({ fetchUid: this._fetchUid() }, kNoTimeout);
+          if (result.binary === undefined) {
+            throw new Error('Response has been disposed');
+          }
+          return result.binary;
+        } catch (e) {
+          if (isTargetClosedError(e)) {
+            throw new Error('Response has been disposed');
+          }
+          throw e;
+        }
+      },
+      { internal: true }
+    );
   }
 
   async text(): Promise<string> {
@@ -458,22 +493,26 @@ async function readStreamToJson(stream: fs.ReadStream): Promise<ServerFilePayloa
 }
 
 function isJsonContentType(headers?: HeadersArray): boolean {
-  if (!headers)
+  if (!headers) {
     return false;
+  }
   for (const { name, value } of headers) {
-    if (name.toLocaleLowerCase() === 'content-type')
+    if (name.toLocaleLowerCase() === 'content-type') {
       return value.split(';')[0].trim().toLowerCase() === 'application/json';
+    }
   }
   return false;
 }
 
 function objectToArray(map?: { [key: string]: any }): NameValue[] | undefined {
-  if (!map)
+  if (!map) {
     return undefined;
+  }
   const result = [];
   for (const [name, value] of Object.entries(map)) {
-    if (value !== undefined)
+    if (value !== undefined) {
       result.push({ name, value: String(value) });
+    }
   }
   return result;
 }

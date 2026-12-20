@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-import type {
-  FullConfig, FullResult, Reporter, Suite, TestCase
-} from '@playwright/test/reporter';
+import type { FullConfig, FullResult, Reporter, Suite, TestCase } from '@playwright/test/reporter';
 import fs from 'fs';
 import path from 'path';
 
@@ -36,29 +34,34 @@ class ExpectationReporter implements Reporter {
   }
 
   async preprocess({ suite, testRun }: Parameters<NonNullable<Reporter['preprocess']>>[0]) {
-    if (!process.env.PWTEST_USE_BIDI_EXPECTATIONS)
+    if (!process.env.PWTEST_USE_BIDI_EXPECTATIONS) {
       return;
-    if (this._options.rebase)
+    }
+    if (this._options.rebase) {
       return;
+    }
     for (const project of suite.suites) {
       const expectations = await parseExpectations(project.title);
       for (const test of project.allTests()) {
         const expectation = expectations.get(expectationKey(test));
-        if (expectation && ['flaky', 'fail', 'timeout'].includes(expectation))
+        if (expectation && ['flaky', 'fail', 'timeout'].includes(expectation)) {
           testRun.fixme(test, `marked as ${expectation} in bidi expectations`);
+        }
       }
     }
   }
 
-  onBegin(config: FullConfig, suite: Suite) {
+  onBegin(_config: FullConfig, suite: Suite) {
     this._suite = suite;
   }
 
-  onEnd(result: FullResult) {
-    if (!this._options.rebase)
+  onEnd(_result: FullResult) {
+    if (!this._options.rebase) {
       return;
-    for (const project of this._suite.suites)
+    }
+    for (const project of this._suite.suites) {
       this._pendingUpdates.push(this._updateProjectExpectations(project));
+    }
   }
 
   async onExit() {
@@ -71,10 +74,12 @@ class ExpectationReporter implements Reporter {
     for (const test of project.allTests()) {
       const outcome = getOutcome(test);
       const key = expectationKey(test);
-      if (outcome === 'timeout')
+      if (outcome === 'timeout') {
         expectations.set(key, outcome);
-      else if (expectations.has(key) && test.outcome() !== 'skipped')
-        expectations.delete(key); // Remove tests that no longer timeout.
+      } else if (expectations.has(key) && test.outcome() !== 'skipped') {
+        expectations.delete(key);
+        /** Remove tests that no longer timeout. */
+      }
     }
     const keys = Array.from(expectations.keys());
     keys.sort();
@@ -89,16 +94,21 @@ class ExpectationReporter implements Reporter {
 }
 
 function getOutcome(test: TestCase): TestExpectation {
-  if (test.results.length === 0)
+  if (test.results.length === 0) {
     return 'unknown';
-  if (test.results.every(r => r.status === 'timedOut'))
+  }
+  if (test.results.every(r => r.status === 'timedOut')) {
     return 'timeout';
-  if (test.outcome() === 'expected')
+  }
+  if (test.outcome() === 'expected') {
     return 'pass';
-  if (test.outcome() === 'unexpected')
+  }
+  if (test.outcome() === 'unexpected') {
     return 'fail';
-  if (test.outcome() === 'flaky')
+  }
+  if (test.outcome() === 'flaky') {
     return 'flaky';
+  }
   return 'unknown';
 }
 
@@ -110,18 +120,22 @@ async function parseExpectations(projectName: string): Promise<Map<string, TestE
   const filePath = projectExpectationPath(projectName);
   try {
     await fs.promises.access(filePath);
-  } catch (e) {
+  } catch {
     return new Map();
   }
   const content = await fs.promises.readFile(filePath);
-  const pairs = content.toString().split('\n').map(line => {
-    const match = /(?<titlePath>.+) \[(?<expectation>[^\]]+)\]$/.exec(line);
-    if (!match) {
-      console.error('Bad expectation line: ' + line);
-      return undefined;
-    }
-    return [match.groups!.titlePath, match.groups!.expectation];
-  }).filter(Boolean) as [string, TestExpectation][];
+  const pairs = content
+    .toString()
+    .split('\n')
+    .map(line => {
+      const match = /(?<titlePath>.+) \[(?<expectation>[^\]]+)\]$/.exec(line);
+      if (!match) {
+        console.error('Bad expectation line: ' + line);
+        return undefined;
+      }
+      return [match.groups!.titlePath, match.groups!.expectation];
+    })
+    .filter(Boolean) as [string, TestExpectation][];
   return new Map(pairs);
 }
 

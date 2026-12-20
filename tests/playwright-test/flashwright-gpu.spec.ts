@@ -14,17 +14,21 @@
  * limitations under the License.
  */
 
-// Flashwright: the gpu option renders headless Chromium's pages on the machine's GPU. Whether this
-// machine has one decides what the tests can expect: a probe tells, and keeps its verdict in the
-// temporary folder.
+/**
+ * Flashwright: the gpu option renders headless Chromium's pages on the machine's GPU. Whether this
+ * machine has one decides what the tests can expect: a probe tells, and keeps its verdict in the
+ * temporary folder.
+ */
 
 import fs from 'fs';
 import path from 'path';
 
 import { test, expect } from './playwright-test-fixtures';
 
-// The probe's verdict and the measurements of gpu: 'auto' are kept in the temporary folder: each
-// test starts without them.
+/**
+ * The probe's verdict and the measurements of gpu: 'auto' are kept in the temporary folder: each
+ * test starts without them.
+ */
 function freshTmpdir() {
   const tmpdir = test.info().outputPath('tmp');
   fs.mkdirSync(tmpdir, { recursive: true });
@@ -36,8 +40,10 @@ function probedHardware(tmpdir: string): boolean {
   return verdicts.some(verdict => verdict.hardware);
 }
 
-// A page whose WebGL animation keeps the renderer busy, and a test that logs the worker process
-// and WebGL's renderer.
+/**
+ * A page whose WebGL animation keeps the renderer busy, and a test that logs the worker process
+ * and WebGL's renderer.
+ */
 const graphicsPage = `<canvas width="800" height="600"></canvas><script>
   const gl = document.querySelector('canvas').getContext('webgl');
   const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s; };
@@ -66,8 +72,12 @@ const logRenderer = `
   }
 `;
 
-function readLog(file: string): { name: string, pid: number, renderer: string }[] {
-  return fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+function readLog(file: string): { name: string; pid: number; renderer: string }[] {
+  return fs
+    .readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line));
 }
 
 const isSwiftShader = (renderer: string) => /SwiftShader/.test(renderer);
@@ -75,10 +85,11 @@ const isSwiftShader = (renderer: string) => /SwiftShader/.test(renderer);
 test('should render on the GPU with gpu: on, and on the CPU where there is none', async ({ runInlineTest }) => {
   const tmpdir = freshTmpdir();
   const logFile = test.info().outputPath('log.jsonl');
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 1, use: { gpu: 'on' } };`,
-    'log.ts': logRenderer,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 1, use: { gpu: 'on' } };`,
+      'log.ts': logRenderer,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       import { logRenderer } from './log';
       test('draws', async ({ page }) => {
@@ -88,7 +99,10 @@ test('should render on the GPU with gpu: on, and on the CPU where there is none'
         await logRenderer(page, 'draws');
       });
     `,
-  }, {}, { TMPDIR: tmpdir, LOG_FILE: logFile });
+    },
+    {},
+    { TMPDIR: tmpdir, LOG_FILE: logFile }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const [{ renderer }] = readLog(logFile);
@@ -98,23 +112,27 @@ test('should render on the GPU with gpu: on, and on the CPU where there is none'
 test('should render on the CPU with gpu: off', async ({ runInlineTest }) => {
   const tmpdir = freshTmpdir();
   const logFile = test.info().outputPath('log.jsonl');
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 1 };`,
-    'log.ts': logRenderer,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 1 };`,
+      'log.ts': logRenderer,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       import { logRenderer } from './log';
       test('draws', async ({ page }) => {
         await logRenderer(page, 'draws');
       });
     `,
-  }, {}, { TMPDIR: tmpdir, LOG_FILE: logFile });
+    },
+    {},
+    { TMPDIR: tmpdir, LOG_FILE: logFile }
+  );
   expect(result.passed).toBe(1);
   expect(isSwiftShader(readLog(logFile)[0].renderer)).toBe(true);
   expect(fs.existsSync(path.join(tmpdir, 'flashwright-gpu.json'))).toBe(false);
 });
 
-// gpu: 'auto' is the default outside CI.
+/** gpu: 'auto' is the default outside CI. */
 const autoEnv = { FLASHWRIGHT_GPU: undefined, CI: undefined };
 
 test('should move the files that render the most to GPU workers with gpu: auto', async ({ runInlineTest }) => {
@@ -165,14 +183,16 @@ test('should move the files that render the most to GPU workers with gpu: auto',
     `,
   };
 
-  // The first run renders everything on the CPU, and measures.
+  /** The first run renders everything on the CPU, and measures. */
   const firstLog = test.info().outputPath('first.jsonl');
   const first = await runInlineTest(files, { 'workers': 1, 'update-snapshots': 'all' }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: firstLog });
   expect(first.passed).toBe(4);
   expect(readLog(firstLog).every(entry => isSwiftShader(entry.renderer))).toBe(true);
 
-  // The next run moves the file that rendered the most to a worker of its own, unless the machine
-  // has no GPU. The files that take screenshots stay on the CPU, in the worker of the form.
+  /**
+   * The next run moves the file that rendered the most to a worker of its own, unless the machine
+   * has no GPU. The files that take screenshots stay on the CPU, in the worker of the form.
+   */
   const secondLog = test.info().outputPath('second.jsonl');
   const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
   expect(second.passed).toBe(4);
@@ -190,7 +210,7 @@ test('should move the files that render the most to GPU workers with gpu: auto',
   }
 });
 
-function readUsage(tmpdir: string): Record<string, { gpuMs: number, durationMs?: number, screenshots: boolean }> {
+function readUsage(tmpdir: string): Record<string, { gpuMs: number; durationMs?: number; screenshots: boolean }> {
   const dir = path.join(tmpdir, 'flashwright-gpu-usage');
   const [name] = fs.readdirSync(dir);
   return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
@@ -223,13 +243,14 @@ test('should keep a file on the CPU when rendering took a small share of its tim
   const files = { 'playwright.config.ts': `export default { workers: 1 };`, 'log.ts': logRenderer, 'graphics.spec.ts': chartSpec() };
   const first = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath('first.jsonl') });
   expect(first.passed).toBe(1);
-  // As if the test had waited on its application four times as long as it rendered, like a game.
+  /** As if the test had waited on its application four times as long as it rendered, like a game. */
   const usage = readUsage(tmpdir);
   const [entry] = Object.values(usage);
   expect(entry.gpuMs).toBeGreaterThan(1000);
   expect(entry.durationMs).toBeGreaterThan(1500);
-  for (const entry of Object.values(usage))
+  for (const entry of Object.values(usage)) {
     entry.durationMs = entry.gpuMs * 4;
+  }
   writeUsage(tmpdir, usage);
   const secondLog = test.info().outputPath('second.jsonl');
   const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
@@ -245,7 +266,11 @@ test('should not count what a failed test rendered', async ({ runInlineTest }) =
     'log.ts': logRenderer,
     'graphics.spec.ts': chartSpec(`if (process.env.FAIL) throw new Error('failed');`),
   };
-  const first = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, FAIL: '1', LOG_FILE: test.info().outputPath('first.jsonl') });
+  const first = await runInlineTest(
+    files,
+    { workers: 1 },
+    { ...autoEnv, TMPDIR: tmpdir, FAIL: '1', LOG_FILE: test.info().outputPath('first.jsonl') }
+  );
   expect(first.failed).toBe(1);
   expect(Object.values(readUsage(tmpdir)).map(entry => entry.gpuMs)).toEqual([0]);
   const secondLog = test.info().outputPath('second.jsonl');
@@ -274,7 +299,7 @@ test('should move a file back to the CPU once it takes a screenshot on the GPU',
 test('should start each worker with the browser of its kind ahead of time', async ({ runInlineTest }) => {
   test.slow();
   const tmpdir = freshTmpdir();
-  // Logs whether the test's browser is the one its worker launched ahead of time.
+  /** Logs whether the test's browser is the one its worker launched ahead of time. */
   const adoption = (name: string, body: string) => `
     import { test as base, expect } from '@playwright/test';
     import fs from 'fs';
@@ -291,14 +316,24 @@ test('should start each worker with the browser of its kind ahead of time', asyn
     'graphics.spec.ts': adoption('chart', `await page.setContent(${JSON.stringify(graphicsPage)}); await page.waitForTimeout(1500);`),
     'form.spec.ts': adoption('form', `await page.setContent('<button>0</button>'); await page.click('button');`),
   };
-  // Measures, then moves the chart to a GPU worker, then starts both kinds of browsers ahead of time.
-  for (const run of ['first', 'second'])
-    expect((await runInlineTest(files, { workers: 2 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath(`${run}.jsonl`) })).passed).toBe(2);
+  /** Measures, then moves the chart to a GPU worker, then starts both kinds of browsers ahead of time. */
+  for (const run of ['first', 'second']) {
+    expect(
+      (await runInlineTest(files, { workers: 2 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: test.info().outputPath(`${run}.jsonl`) })).passed
+    ).toBe(2);
+  }
   test.skip(!hasHardwareGpu(tmpdir), 'This machine has no GPU');
   const thirdLog = test.info().outputPath('third.jsonl');
   expect((await runInlineTest(files, { workers: 2 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: thirdLog })).passed).toBe(2);
-  const lines = fs.readFileSync(thirdLog, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  expect(lines.sort((a, b) => a.name.localeCompare(b.name))).toEqual([{ name: 'chart', adopted: true }, { name: 'form', adopted: true }]);
+  const lines = fs
+    .readFileSync(thirdLog, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line));
+  expect(lines.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    { name: 'chart', adopted: true },
+    { name: 'form', adopted: true },
+  ]);
 });
 
 test('should render on the CPU on CI by default', async ({ runInlineTest }) => {

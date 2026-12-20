@@ -44,19 +44,32 @@ export class ClaudeGenerator {
     const agents = await loadAgentSpecs();
 
     await fs.promises.mkdir('.claude/agents', { recursive: true });
-    for (const agent of agents)
+    for (const agent of agents) {
       await writeFile(`.claude/agents/${agent.name}.md`, ClaudeGenerator.agentSpec(agent), '🤖', 'agent definition');
+    }
 
-    // On Windows, npx resolves to npx.cmd which cannot be executed without shell: true.
-    // See: https://code.claude.com/docs/en/mcp#dynamic-tool-updates
-    const mcpServer = process.platform === 'win32'
-      ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
-      : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
-    await writeFile('.mcp.json', JSON.stringify({
-      mcpServers: {
-        'playwright-test': mcpServer,
-      }
-    }, null, 2), '🔧', 'mcp configuration');
+    /**
+     * On Windows, npx resolves to npx.cmd which cannot be executed without shell: true.
+     * See: https://code.claude.com/docs/en/mcp#dynamic-tool-updates
+     */
+    const mcpServer =
+      process.platform === 'win32'
+        ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
+        : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
+    await writeFile(
+      '.mcp.json',
+      JSON.stringify(
+        {
+          mcpServers: {
+            'playwright-test': mcpServer,
+          },
+        },
+        null,
+        2
+      ),
+      '🔧',
+      'mcp configuration'
+    );
 
     initRepoDone();
   }
@@ -69,8 +82,9 @@ export class ClaudeGenerator {
 
     function asClaudeTool(tool: string): string {
       const [first, second] = tool.split('/');
-      if (!second)
+      if (!second) {
         return (claudeToolMap.get(first) || [first]).join(', ');
+      }
       return `mcp__${first}__${second}`;
     }
 
@@ -100,17 +114,20 @@ export class CodexGenerator {
     const agents = await loadAgentSpecs();
 
     await fs.promises.mkdir('.codex/agents', { recursive: true });
-    for (const agent of agents)
+    for (const agent of agents) {
       await writeFile(`.codex/agents/${CodexGenerator.codexName(agent)}.toml`, CodexGenerator.agentSpec(agent), '🤖', 'agent definition');
+    }
 
     initRepoDone();
   }
 
-  // Codex's subagent registry rejects hyphenated identifiers at spawn time with
-  // `error=unknown agent_type '<name>'`. Codex's own documentation only shows
-  // snake_case names (`pr_explorer`, `reviewer`, `docs_researcher`, ...), see
-  // https://developers.openai.com/codex/subagents. Translate the shared agent
-  // name into snake_case so the filename and the `name` field stay in sync.
+  /**
+   * Codex's subagent registry rejects hyphenated identifiers at spawn time with
+   * `error=unknown agent_type '<name>'`. Codex's own documentation only shows
+   * snake_case names (`pr_explorer`, `reviewer`, `docs_researcher`, ...), see
+   * https://developers.openai.com/codex/subagents. Translate the shared agent
+   * name into snake_case so the filename and the `name` field stay in sync.
+   */
   static codexName(agent: AgentSpec): string {
     return agent.name.replace(/-/g, '_');
   }
@@ -120,18 +137,18 @@ export class CodexGenerator {
     const enabledTools: string[] = [];
     for (const tool of agent.tools) {
       const [first, second] = tool.split('/');
-      if (second && first === mcpName)
+      if (second && first === mcpName) {
         enabledTools.push(second);
+      }
     }
 
     const sandboxMode = agent.tools.includes('edit') ? 'workspace-write' : 'read-only';
-    const mcpServer = process.platform === 'win32'
-      ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
-      : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
+    const mcpServer =
+      process.platform === 'win32'
+        ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
+        : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
 
-    const examples = agent.examples.length
-      ? ` Examples: ${agent.examples.map(example => `<example>${example}</example>`).join('')}`
-      : '';
+    const examples = agent.examples.length ? ` Examples: ${agent.examples.map(example => `<example>${example}</example>`).join('')}` : '';
 
     const lines: string[] = [];
     lines.push(`name = ${tomlBasicString(CodexGenerator.codexName(agent))}`);
@@ -142,8 +159,9 @@ export class CodexGenerator {
     lines.push(`[mcp_servers.${mcpName}]`);
     lines.push(`command = ${tomlBasicString(mcpServer.command)}`);
     lines.push(`args = ${tomlArray(mcpServer.args)}`);
-    if (enabledTools.length)
+    if (enabledTools.length) {
       lines.push(`enabled_tools = ${tomlArray(enabledTools)}`);
+    }
     lines.push('');
     return lines.join('\n');
   }
@@ -153,7 +171,7 @@ export class OpencodeGenerator {
   static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
     await initRepo(fullConfig, projectName, {
       defaultAgentName: 'Build',
-      promptsFolder: prompts ? '.opencode/prompts' : undefined
+      promptsFolder: prompts ? '.opencode/prompts' : undefined,
     });
 
     const agents = await loadAgentSpecs();
@@ -179,8 +197,9 @@ export class OpencodeGenerator {
     const asOpencodeTool = (tools: Record<string, boolean>, tool: string) => {
       const [first, second] = tool.split('/');
       if (!second) {
-        for (const tool of opencodeToolMap.get(first) || [first])
+        for (const tool of opencodeToolMap.get(first) || [first]) {
           tools[tool] = true;
+        }
       } else {
         tools[`${first}*${second}`] = true;
       }
@@ -201,8 +220,9 @@ export class OpencodeGenerator {
         prompt: `{file:.opencode/prompts/${agent.name}.md}`,
         tools,
       };
-      for (const tool of agent.tools)
+      for (const tool of agent.tools) {
         asOpencodeTool(tools, tool);
+      }
     }
 
     result['mcp']['playwright-test'] = {
@@ -217,18 +237,18 @@ export class OpencodeGenerator {
 
 export class CopilotGenerator {
   static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
-
     await initRepo(fullConfig, projectName, {
       defaultAgentName: 'agent',
       promptsFolder: prompts ? '.github/prompts' : undefined,
-      promptSuffix: 'prompt'
+      promptSuffix: 'prompt',
     });
 
     const agents = await loadAgentSpecs();
 
     await fs.promises.mkdir('.github/agents', { recursive: true });
-    for (const agent of agents)
+    for (const agent of agents) {
       await writeFile(`.github/agents/${agent.name}.agent.md`, CopilotGenerator.agentSpec(agent), '🤖', 'agent definition');
+    }
 
     await deleteFile(`.github/chatmodes/ 🎭 planner.chatmode.md`, 'legacy planner chatmode');
     await deleteFile(`.github/chatmodes/🎭 generator.chatmode.md`, 'legacy generator chatmode');
@@ -276,13 +296,10 @@ export class CopilotGenerator {
 
   static mcpServers = {
     'playwright-test': {
-      'type': 'stdio',
-      'command': 'npx',
-      'args': [
-        'playwright',
-        'run-test-mcp-server'
-      ],
-      'tools': ['*']
+      type: 'stdio',
+      command: 'npx',
+      args: ['playwright', 'run-test-mcp-server'],
+      tools: ['*'],
     },
   };
 }
@@ -290,7 +307,7 @@ export class CopilotGenerator {
 export class VSCodeGenerator {
   static async init(fullConfig: FullConfigInternal, projectName: string) {
     await initRepo(fullConfig, projectName, {
-      promptsFolder: undefined
+      promptsFolder: undefined,
     });
     const agents = await loadAgentSpecs();
 
@@ -301,8 +318,9 @@ export class VSCodeGenerator {
     ]);
 
     await fs.promises.mkdir('.github/chatmodes', { recursive: true });
-    for (const agent of agents)
+    for (const agent of agents) {
       await writeFile(`.github/chatmodes/${nameMap.get(agent.name)}.chatmode.md`, VSCodeGenerator.agentSpec(agent), '🤖', 'chatmode definition');
+    }
 
     await VSCodeGenerator.appendToMCPJson();
 
@@ -315,15 +333,15 @@ export class VSCodeGenerator {
     const mcpJsonPath = '.vscode/mcp.json';
     let mcpJson: any = {
       servers: {},
-      inputs: []
+      inputs: [],
     };
     try {
       mcpJson = JSON.parse(fs.readFileSync(mcpJsonPath, 'utf8'));
-    } catch {
-    }
+    } catch {}
 
-    if (!mcpJson.servers)
+    if (!mcpJson.servers) {
       mcpJson.servers = {};
+    }
 
     mcpJson.servers['playwright-test'] = {
       type: 'stdio',
@@ -340,27 +358,44 @@ export class VSCodeGenerator {
       ['edit', ['edit/editFiles']],
       ['write', ['edit/createFile', 'edit/createDirectory']],
     ]);
-    const vscodeToolsOrder = ['edit/createFile', 'edit/createDirectory', 'edit/editFiles', 'search/fileSearch', 'search/textSearch', 'search/listDirectory', 'search/readFile'];
+    const vscodeToolsOrder = [
+      'edit/createFile',
+      'edit/createDirectory',
+      'edit/editFiles',
+      'search/fileSearch',
+      'search/textSearch',
+      'search/listDirectory',
+      'search/readFile',
+    ];
     const vscodeMcpName = 'playwright-test';
 
     function asVscodeTool(tool: string): string | string[] {
       const [first, second] = tool.split('/');
-      if (second)
+      if (second) {
         return `${vscodeMcpName}/${second}`;
+      }
       return vscodeToolMap.get(first) || first;
     }
-    const tools = agent.tools.map(asVscodeTool).flat().sort((a, b) => {
-      // VSCode insists on the specific tools order when editing agent config.
-      const indexA = vscodeToolsOrder.indexOf(a);
-      const indexB = vscodeToolsOrder.indexOf(b);
-      if (indexA === -1 && indexB === -1)
-        return a.localeCompare(b);
-      if (indexA === -1)
-        return 1;
-      if (indexB === -1)
-        return -1;
-      return indexA - indexB;
-    }).map(tool => `'${tool}'`).join(', ');
+    const tools = agent.tools
+      .map(asVscodeTool)
+      .flat()
+      .sort((a, b) => {
+        /** VSCode insists on the specific tools order when editing agent config. */
+        const indexA = vscodeToolsOrder.indexOf(a);
+        const indexB = vscodeToolsOrder.indexOf(b);
+        if (indexA === -1 && indexB === -1) {
+          return a.localeCompare(b);
+        }
+        if (indexA === -1) {
+          return 1;
+        }
+        if (indexB === -1) {
+          return -1;
+        }
+        return indexA - indexB;
+      })
+      .map(tool => `'${tool}'`)
+      .join(', ');
 
     const lines: string[] = [];
     lines.push(`---`);
@@ -369,8 +404,9 @@ export class VSCodeGenerator {
     lines.push(`---`);
     lines.push('');
     lines.push(agent.instructions);
-    for (const example of agent.examples)
+    for (const example of agent.examples) {
       lines.push(`<example>${example}</example>`);
+    }
 
     lines.push('');
     return lines.join('\n');
@@ -385,8 +421,9 @@ async function writeFile(filePath: string, content: string, icon: string, descri
 
 async function deleteFile(filePath: string, description: string) {
   try {
-    if (!fs.existsSync(filePath))
+    if (!fs.existsSync(filePath)) {
       return;
+    }
   } catch {
     return;
   }
@@ -407,10 +444,15 @@ async function initRepo(fullConfig: FullConfigInternal, projectName: string, opt
 
   if (!fs.existsSync('specs')) {
     await fs.promises.mkdir('specs');
-    await writeFile(path.join('specs', 'README.md'), `# Specs
+    await writeFile(
+      path.join('specs', 'README.md'),
+      `# Specs
 
 This is a directory for test plans.
-`, '📝', 'directory for test plans');
+`,
+      '📝',
+      'directory for test plans'
+    );
   }
 
   let seedFile = await findSeedFile(project);
@@ -423,14 +465,15 @@ This is a directory for test plans.
     await fs.promises.mkdir(options.promptsFolder, { recursive: true });
 
     for (const promptFile of await fs.promises.readdir(__dirname)) {
-      if (!promptFile.endsWith('.prompt.md'))
+      if (!promptFile.endsWith('.prompt.md')) {
         continue;
+      }
       const shortName = promptFile.replace('.prompt.md', '');
       const fileName = options.promptSuffix ? `${shortName}.${options.promptSuffix}.md` : `${shortName}.md`;
       const content = await loadPrompt(promptFile, {
         defaultAgentName: 'default',
         ...options,
-        seedFile: path.relative(process.cwd(), seedFile)
+        seedFile: path.relative(process.cwd(), seedFile),
       });
       await writeFile(path.join(options.promptsFolder, fileName), content, '📝', 'prompt template');
     }

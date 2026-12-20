@@ -58,8 +58,9 @@ export class PlaywrightServer {
       this._playwright = options.preLaunchedBrowser.attribution.playwright;
       this._dontReuse(options.preLaunchedBrowser);
     }
-    if (options.preLaunchedAndroidDevice)
+    if (options.preLaunchedAndroidDevice) {
       this._playwright = options.preLaunchedAndroidDevice._android.attribution.playwright;
+    }
     this._playwright ??= createPlaywright({ sdkLanguage: 'javascript', isServer: true });
 
     const browserSemaphore = new Semaphore(this._options.maxConnections);
@@ -70,25 +71,29 @@ export class PlaywrightServer {
       onRequest: (request, response) => {
         if (request.method === 'GET' && request.url === '/json') {
           response.setHeader('Content-Type', 'application/json');
-          response.end(JSON.stringify({
-            wsEndpointPath: this._options.path,
-          }));
+          response.end(
+            JSON.stringify({
+              wsEndpointPath: this._options.path,
+            })
+          );
           return;
         }
         response.end('Running');
       },
 
-      onUpgrade: (request, socket) => {
+      onUpgrade: (request, _socket) => {
         const uaError = userAgentVersionMatchesErrorMessage(request.headers['user-agent'] || '');
-        if (uaError)
+        if (uaError) {
           return { error: `HTTP/${request.httpVersion} 428 Precondition Required\r\n\r\n${uaError}` };
+        }
       },
 
       isAllowedPathname: pathname => pathname === this._options.path,
 
       onHeaders: headers => {
-        if (process.env.PWTEST_SERVER_WS_HEADERS)
+        if (process.env.PWTEST_SERVER_WS_HEADERS) {
           headers.push(process.env.PWTEST_SERVER_WS_HEADERS!);
+        }
       },
 
       onConnection: (request, url, ws, id) => {
@@ -103,138 +108,165 @@ export class PlaywrightServer {
         let launchOptions: LaunchOptionsWithTimeout = { timeout: DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT };
         try {
           launchOptions = JSON.parse(launchOptionsParam || launchOptionsHeaderValue);
-          if (!launchOptions.timeout)
+          if (!launchOptions.timeout) {
             launchOptions.timeout = DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT;
-        } catch (e) {
-        }
+          }
+        } catch {}
 
         const isExtension = this._options.mode === 'extension';
         launchOptions = filterLaunchOptions(launchOptions, isExtension, !!this._options.unsafe);
 
-        // Always override artifacts dir with the one from server options.
-        if (this._options.artifactsDir)
+        /** Always override artifacts dir with the one from server options. */
+        if (this._options.artifactsDir) {
           launchOptions.artifactsDir = this._options.artifactsDir;
+        }
 
         if (isExtension) {
           const connectFilter = url.searchParams.get('connect');
           if (connectFilter) {
-            if (connectFilter !== 'first')
+            if (connectFilter !== 'first') {
               throw new Error(`Unknown connect filter: ${connectFilter}`);
+            }
             return new PlaywrightConnection(
-                browserSemaphore,
-                new WebSocketServerTransport(ws),
-                false,
-                this._playwright,
-                () => this._initConnectMode(id, connectFilter, browserName, launchOptions),
-                id,
+              browserSemaphore,
+              new WebSocketServerTransport(ws),
+              false,
+              this._playwright,
+              () => this._initConnectMode(id, connectFilter, browserName, launchOptions),
+              id
             );
           }
 
           if (url.searchParams.has('debug-controller')) {
             return new PlaywrightConnection(
-                controllerSemaphore,
-                new WebSocketServerTransport(ws),
-                true,
-                this._playwright,
-                async () => { throw new Error('shouldnt be used'); },
-                id,
+              controllerSemaphore,
+              new WebSocketServerTransport(ws),
+              true,
+              this._playwright,
+              async () => {
+                throw new Error('shouldnt be used');
+              },
+              id
             );
           }
           return new PlaywrightConnection(
-              reuseBrowserSemaphore,
-              new WebSocketServerTransport(ws),
-              false,
-              this._playwright,
-              () => this._initReuseBrowsersMode(browserName, launchOptions, id),
-              id,
+            reuseBrowserSemaphore,
+            new WebSocketServerTransport(ws),
+            false,
+            this._playwright,
+            () => this._initReuseBrowsersMode(browserName, launchOptions, id),
+            id
           );
         }
 
         if (this._options.mode === 'launchServer' || this._options.mode === 'launchServerShared') {
           if (this._options.preLaunchedBrowser) {
             return new PlaywrightConnection(
-                browserSemaphore,
-                new WebSocketServerTransport(ws),
-                false,
-                this._playwright,
-                () => this._initPreLaunchedBrowserMode(id),
-                id,
-            );
-          }
-
-          return new PlaywrightConnection(
               browserSemaphore,
               new WebSocketServerTransport(ws),
               false,
               this._playwright,
-              () => this._initPreLaunchedAndroidMode(id),
-              id,
-          );
-        }
+              () => this._initPreLaunchedBrowserMode(id),
+              id
+            );
+          }
 
-        return new PlaywrightConnection(
+          return new PlaywrightConnection(
             browserSemaphore,
             new WebSocketServerTransport(ws),
             false,
             this._playwright,
-            () => this._initLaunchBrowserMode(browserName, proxyValue, launchOptions, id),
-            id,
+            () => this._initPreLaunchedAndroidMode(id),
+            id
+          );
+        }
+
+        return new PlaywrightConnection(
+          browserSemaphore,
+          new WebSocketServerTransport(ws),
+          false,
+          this._playwright,
+          () => this._initLaunchBrowserMode(browserName, proxyValue, launchOptions, id),
+          id
         );
       },
     });
   }
 
-  private async _initReuseBrowsersMode(browserName: string | null, launchOptions: LaunchOptionsWithTimeout, id: string): Promise<PlaywrightInitializeResult> {
-    // Note: reuse browser mode does not support socks proxy, because
-    // clients come and go, while the browser stays the same.
+  private async _initReuseBrowsersMode(
+    browserName: string | null,
+    launchOptions: LaunchOptionsWithTimeout,
+    id: string
+  ): Promise<PlaywrightInitializeResult> {
+    /**
+     * Note: reuse browser mode does not support socks proxy, because
+     * clients come and go, while the browser stays the same.
+     */
 
     debugLogger.log('server', `[${id}] engaged reuse browsers mode for ${browserName}`);
 
     const requestedOptions = launchOptionsHash(launchOptions);
     let browser = this._playwright.allBrowsers().find(b => {
-      if (b.options.name !== browserName)
+      if (b.options.name !== browserName) {
         return false;
-      if (this._dontReuseBrowsers.has(b))
+      }
+      if (this._dontReuseBrowsers.has(b)) {
         return false;
+      }
       const existingOptions = launchOptionsHash({ ...b.options.originalLaunchOptions, timeout: DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT });
       return existingOptions === requestedOptions;
     });
 
-    // Close remaining browsers of this type+channel. Keep different browser types for the speed.
+    /** Close remaining browsers of this type+channel. Keep different browser types for the speed. */
     for (const b of this._playwright.allBrowsers()) {
-      if (b === browser)
+      if (b === browser) {
         continue;
-      if (this._dontReuseBrowsers.has(b))
+      }
+      if (this._dontReuseBrowsers.has(b)) {
         continue;
-      if (b.options.name === browserName && b.options.channel === launchOptions.channel)
+      }
+      if (b.options.name === browserName && b.options.channel === launchOptions.channel) {
         await b.close(nullProgress, { reason: 'Connection terminated' });
+      }
     }
 
     if (!browser) {
       const browserType = this._playwright[(browserName || 'chromium') as 'chromium'];
       const controller = new ProgressController();
-      browser = await controller.run(progress => browserType.launch(progress, {
-        ...launchOptions,
-        headless: !!process.env.PW_DEBUG_CONTROLLER_HEADLESS,
-      }), launchOptions.timeout);
+      browser = await controller.run(
+        progress =>
+          browserType.launch(progress, {
+            ...launchOptions,
+            headless: !!process.env.PW_DEBUG_CONTROLLER_HEADLESS,
+          }),
+        launchOptions.timeout
+      );
     }
 
     return {
       preLaunchedBrowser: browser,
       denyLaunch: true,
       dispose: async () => {
-        // Don't close the pages so that user could debug them,
-        // but close all the empty contexts to clean up.
-        // keep around browser so it can be reused by the next connection.
+        /**
+         * Don't close the pages so that user could debug them,
+         * but close all the empty contexts to clean up.
+         * keep around browser so it can be reused by the next connection.
+         */
         for (const context of browser.contexts()) {
-          if (!context.pages().length)
+          if (!context.pages().length) {
             await context.close(nullProgress, { reason: 'Connection terminated' });
+          }
         }
-      }
+      },
     };
   }
 
-  private async _initConnectMode(id: string, filter: 'first', browserName: string | null, launchOptions: LaunchOptionsWithTimeout): Promise<PlaywrightInitializeResult> {
+  private async _initConnectMode(
+    id: string,
+    _filter: 'first',
+    browserName: string | null,
+    launchOptions: LaunchOptionsWithTimeout
+  ): Promise<PlaywrightInitializeResult> {
     browserName ??= 'chromium';
 
     debugLogger.log('server', `[${id}] engaged connect mode`);
@@ -259,10 +291,11 @@ export class PlaywrightServer {
 
     const browser = this._options.preLaunchedBrowser!;
 
-    // In pre-launched mode, keep only the pre-launched browser.
+    /** In pre-launched mode, keep only the pre-launched browser. */
     for (const b of this._playwright.allBrowsers()) {
-      if (b !== browser)
+      if (b !== browser) {
         await b.close(nullProgress, { reason: 'Connection terminated' });
+      }
     }
 
     return {
@@ -282,7 +315,12 @@ export class PlaywrightServer {
     };
   }
 
-  private async _initLaunchBrowserMode(browserName: string | null, proxyValue: string | undefined, launchOptions: LaunchOptionsWithTimeout, id: string): Promise<PlaywrightInitializeResult> {
+  private async _initLaunchBrowserMode(
+    browserName: string | null,
+    proxyValue: string | undefined,
+    launchOptions: LaunchOptionsWithTimeout,
+    id: string
+  ): Promise<PlaywrightInitializeResult> {
     debugLogger.log('server', `[${id}] engaged launch mode for "${browserName}"`);
     let socksProxy: SocksProxy | undefined;
     if (proxyValue) {
@@ -321,35 +359,41 @@ export class PlaywrightServer {
 
   async close() {
     await this._wsServer.close();
-    // Close all browsers that were launched by this server (e.g. in reuse mode)
-    // to avoid leaking browser processes that may hold connections to test servers.
-    for (const browser of this._playwright.allBrowsers())
+    /**
+     * Close all browsers that were launched by this server (e.g. in reuse mode)
+     * to avoid leaking browser processes that may hold connections to test servers.
+     */
+    for (const browser of this._playwright.allBrowsers()) {
       await browser.close(nullProgress, { reason: 'Server closed' });
+    }
   }
 }
 
 function userAgentVersionMatchesErrorMessage(userAgent: string) {
   const match = userAgent.match(/^Playwright\/(\d+\.\d+\.\d+)/);
   if (!match) {
-    // Cannot parse user agent - be lax.
+    /** Cannot parse user agent - be lax. */
     return;
   }
   const received = match[1].split('.').slice(0, 2).join('.');
   const expected = getPlaywrightVersion(true);
   if (received !== expected) {
-    return wrapInASCIIBox([
-      `Playwright version mismatch:`,
-      `  - server version: v${expected}`,
-      `  - client version: v${received}`,
-      ``,
-      `If you are using VSCode extension, restart VSCode.`,
-      ``,
-      `If you are connecting to a remote service,`,
-      `keep your local Playwright version in sync`,
-      `with the remote service version.`,
-      ``,
-      `<3 Playwright Team`
-    ].join('\n'), 1);
+    return wrapInASCIIBox(
+      [
+        `Playwright version mismatch:`,
+        `  - server version: v${expected}`,
+        `  - client version: v${received}`,
+        ``,
+        `If you are using VSCode extension, restart VSCode.`,
+        ``,
+        `If you are connecting to a remote service,`,
+        `keep your local Playwright version in sync`,
+        `with the remote service version.`,
+        ``,
+        `<3 Playwright Team`,
+      ].join('\n'),
+      1
+    );
   }
 }
 
@@ -357,11 +401,13 @@ function launchOptionsHash(options: LaunchOptionsWithTimeout) {
   const copy = { ...options };
   for (const k of Object.keys(copy)) {
     const key = k as keyof LaunchOptionsWithTimeout;
-    if (copy[key] === defaultLaunchOptions[key])
+    if (copy[key] === defaultLaunchOptions[key]) {
       delete copy[key];
+    }
   }
-  for (const key of optionsThatAllowBrowserReuse)
+  for (const key of optionsThatAllowBrowserReuse) {
     delete copy[key];
+  }
   return JSON.stringify(copy);
 }
 
@@ -376,11 +422,11 @@ function filterLaunchOptions(options: LaunchOptionsWithTimeout, isExtension: boo
     headless: options.headless,
     proxy: options.proxy,
     chromiumSandbox: allowUnsafe ? options.chromiumSandbox : undefined,
-    firefoxUserPrefs: (isUnderTest() || allowUnsafe) ? options.firefoxUserPrefs : undefined,
+    firefoxUserPrefs: isUnderTest() || allowUnsafe ? options.firefoxUserPrefs : undefined,
     slowMo: options.slowMo,
-    executablePath: (isUnderTest() || allowUnsafe) ? options.executablePath : undefined,
-    downloadsPath: (isUnderTest() || isExtension) ? options.downloadsPath : undefined,
-    artifactsDir: (isUnderTest() || isExtension) ? options.artifactsDir : undefined,
+    executablePath: isUnderTest() || allowUnsafe ? options.executablePath : undefined,
+    downloadsPath: isUnderTest() || isExtension ? options.downloadsPath : undefined,
+    artifactsDir: isUnderTest() || isExtension ? options.artifactsDir : undefined,
   };
 }
 
@@ -392,9 +438,4 @@ const defaultLaunchOptions: Partial<LaunchOptionsWithTimeout> = {
   headless: true,
 };
 
-const optionsThatAllowBrowserReuse: (keyof LaunchOptionsWithTimeout)[] = [
-  'headless',
-  'timeout',
-  'tracesDir',
-  'artifactsDir',
-];
+const optionsThatAllowBrowserReuse: (keyof LaunchOptionsWithTimeout)[] = ['headless', 'timeout', 'tracesDir', 'artifactsDir'];

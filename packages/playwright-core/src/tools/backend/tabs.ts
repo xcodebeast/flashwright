@@ -29,7 +29,12 @@ const browserTabs = defineTool({
       action: z.enum(['list', 'new', 'close', 'select']).describe('Operation to perform'),
       index: z.number().optional().describe('Tab index, used for close/select. If omitted for close, current tab is closed.'),
       url: z.string().optional().describe('URL to navigate to in the new tab, used for new.'),
-      isolatedContext: z.string().optional().describe('Name of an isolated browser context to create the new tab in, used for new. Tabs in the same isolated context share cookies and storage, tabs in different contexts are fully isolated. If omitted or "default", the tab is created in the default context.'),
+      isolatedContext: z
+        .string()
+        .optional()
+        .describe(
+          'Name of an isolated browser context to create the new tab in, used for new. Tabs in the same isolated context share cookies and storage, tabs in different contexts are fully isolated. If omitted or "default", the tab is created in the default context.'
+        ),
     }),
     type: 'action',
   },
@@ -54,8 +59,9 @@ const browserTabs = defineTool({
         break;
       }
       case 'select': {
-        if (params.index === undefined)
+        if (params.index === undefined) {
           throw new Error('Tab index is required');
+        }
         await context.selectTab(params.index);
         break;
       }
@@ -66,6 +72,4 @@ const browserTabs = defineTool({
   },
 });
 
-export default [
-  browserTabs,
-];
+export default [browserTabs];

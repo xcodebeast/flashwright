@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-// Public surface of the bundled runner/ + reporters/ + plugins/ module.
-// Only modules consumed from outside these three directories are
-// re-exported here. Files inside the bundle keep using direct relative
-// imports.
+/**
+ * Public surface of the bundled runner/ + reporters/ + plugins/ module.
+ * Only modules consumed from outside these three directories are
+ * re-exported here. Files inside the bundle keep using direct relative
+ * imports.
+ */
 
 export * as testRunner from './testRunner';
 export * as testServer from './testServer';
@@ -36,8 +38,8 @@ export { default as ListReporter } from '../reporters/list';
 export { default as ListModeReporter } from '../reporters/listModeReporter';
 export type { ReporterV2 } from '../reporters/reporterV2';
 
-// Public re-export of TestServerConnection used by external test fixtures.
+/** Public re-export of TestServerConnection used by external test fixtures. */
 export { TestServerConnection } from '../isomorphic/testServerConnection';
 
-// Public re-export of webServer plugin used by test fixtures.
+/** Public re-export of webServer plugin used by test fixtures. */
 export { webServer } from '../plugins/webServerPlugin';

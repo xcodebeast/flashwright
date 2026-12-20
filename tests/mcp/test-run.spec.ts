@@ -78,7 +78,7 @@ test('test_run for a failed tests is not an error', async ({ startClient }) => {
   });
 
   const text = response.content[0].text;
-  // The tool run has succeeded, even though the test has failed.
+  /** The tool run has succeeded, even though the test has failed. */
   expect(response.isError).toBeFalsy();
 
   expect(text).toContain(`1 failed`);
@@ -106,17 +106,19 @@ test('test_run filters', async ({ startClient }) => {
       test('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'test_run',
-    arguments: {
-      locations: ['b.test.ts'],
-      projects: ['foo'],
-    },
-  })).toHaveTextResponse(`
+  expect(
+    await client.callTool({
+      name: 'test_run',
+      arguments: {
+        locations: ['b.test.ts'],
+        projects: ['foo'],
+      },
+    })
+  ).toHaveTextResponse(`
 Running 2 tests using 1 worker
   ok 1 [id=<ID>] [project=foo] › b.test.ts:3:11 › example1 (XXms)
   ok 2 [id=<ID>] [project=foo] › b.test.ts:6:11 › example2 (XXms)
@@ -140,17 +142,15 @@ test('test_run should stop when aborted', async ({ startClient }) => {
   const { client } = await startClient();
   const controller = new AbortController();
 
-  const runPromise = client.callTool(
-      { name: 'test_run', arguments: { locations: ['slow.test.ts'] } },
-      undefined,
-      { signal: controller.signal },
-  );
+  const runPromise = client.callTool({ name: 'test_run', arguments: { locations: ['slow.test.ts'] } }, undefined, { signal: controller.signal });
 
   await new Promise(resolve => setTimeout(resolve, 2000));
   controller.abort();
 
-  // Per MCP spec, client can initiate a new call without waiting for the
-  // aborted one. Start the next run immediately to verify serialization.
+  /**
+   * Per MCP spec, client can initiate a new call without waiting for the
+   * aborted one. Start the next run immediately to verify serialization.
+   */
   const [, response] = await Promise.all([
     runPromise.catch(() => {}),
     client.callTool({
@@ -185,17 +185,19 @@ test('test_run should include dependencies', async ({ startClient }) => {
       test('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'test_run',
-    arguments: {
-      locations: ['example.test.ts'],
-      projects: ['chromium'],
-    },
-  })).toHaveTextResponse(`
+  expect(
+    await client.callTool({
+      name: 'test_run',
+      arguments: {
+        locations: ['example.test.ts'],
+        projects: ['chromium'],
+      },
+    })
+  ).toHaveTextResponse(`
 Running 3 tests using 1 worker
   ok 1 [id=<ID>] [project=setup] › auth.setup.ts:3:12 › auth (XXms)
   ok 2 [id=<ID>] [project=chromium] › example.test.ts:3:11 › example1 (XXms)

@@ -29,7 +29,7 @@ export async function toBeTruthy(
   expected: string,
   arg: string,
   query: (isNot: boolean, timeout: number, signal?: AbortSignal) => Promise<ExpectResult>,
-  options: { timeout?: number, signal?: AbortSignal } = {},
+  options: { timeout?: number; signal?: AbortSignal } = {}
 ): Promise<MatcherResult<any, any>> {
   expectTypes(locator, [receiverType], matcherName);
 
@@ -43,7 +43,7 @@ export async function toBeTruthy(
       name: matcherName,
       message: () => '',
       pass,
-      expected
+      expected,
     };
   }
 

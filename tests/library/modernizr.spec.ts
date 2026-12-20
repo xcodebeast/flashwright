@@ -34,7 +34,10 @@ async function checkFeatures(name: string, context: BrowserContext, server: Test
 
 it('Safari Desktop', async ({ browser, browserName, platform, httpsServer, channel, isFrozenWebkit }) => {
   it.skip(browserName !== 'webkit');
-  it.skip(browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64', 'Modernizr uses WebGL which is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277');
+  it.skip(
+    browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64',
+    'Modernizr uses WebGL which is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277'
+  );
   it.skip(isFrozenWebkit);
   const context = await browser.newContext({
     deviceScaleFactor: 2,
@@ -42,9 +45,11 @@ it('Safari Desktop', async ({ browser, browserName, platform, httpsServer, chann
   });
   const { actual, expected } = await checkFeatures('safari-26', context, httpsServer);
 
-  // Shipping Safari exposes `font-display` as a settable CSS property (element.style.fontDisplay === ''),
-  // but open-source WebKit keeps it a @font-face descriptor only, so it is undefined here. No runtime
-  // flag bridges the gap, hence the override.
+  /**
+   * Shipping Safari exposes `font-display` as a settable CSS property (element.style.fontDisplay === ''),
+   * but open-source WebKit keeps it a @font-face descriptor only, so it is undefined here. No runtime
+   * flag bridges the gap, hence the override.
+   */
   expected.fontdisplay = false;
 
   delete expected.webglextensions;
@@ -59,7 +64,7 @@ it('Safari Desktop', async ({ browser, browserName, platform, httpsServer, chann
     expected.mediastream = false;
     expected.todataurlwebp = true;
 
-    // GHA
+    /** GHA */
     delete actual.variablefonts;
     delete expected.variablefonts;
   }
@@ -90,7 +95,10 @@ it('Safari Desktop', async ({ browser, browserName, platform, httpsServer, chann
 
 it('Mobile Safari', async ({ playwright, browser, browserName, platform, httpsServer, channel, isFrozenWebkit }) => {
   it.skip(browserName !== 'webkit');
-  it.skip(browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64', 'Modernizr uses WebGL which is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277');
+  it.skip(
+    browserName === 'webkit' && platform === 'darwin' && os.arch() === 'x64',
+    'Modernizr uses WebGL which is not available on Intel macOS - https://bugs.webkit.org/show_bug.cgi?id=278277'
+  );
   it.skip(isFrozenWebkit);
   const iPhone = playwright.devices['iPhone 12'];
   const context = await browser.newContext({
@@ -100,7 +108,7 @@ it('Mobile Safari', async ({ playwright, browser, browserName, platform, httpsSe
   const { actual, expected } = await checkFeatures('mobile-safari-26', context, httpsServer);
 
   {
-    // All platforms.
+    /** All platforms. */
     expected.capture = false;
     expected.cssscrollbar = true;
     expected.cssvhunit = true;
@@ -109,9 +117,11 @@ it('Mobile Safari', async ({ playwright, browser, browserName, platform, httpsSe
     expected.mediasource = true;
     expected.scrolltooptions = false;
 
-    // Shipping Safari exposes `font-display` as a settable CSS property (element.style.fontDisplay === ''),
-    // but open-source WebKit keeps it a @font-face descriptor only, so it is undefined here. No runtime
-    // flag bridges the gap, hence the override.
+    /**
+     * Shipping Safari exposes `font-display` as a settable CSS property (element.style.fontDisplay === ''),
+     * but open-source WebKit keeps it a @font-face descriptor only, so it is undefined here. No runtime
+     * flag bridges the gap, hence the override.
+     */
     expected.fontdisplay = false;
 
     delete expected.webglextensions;
@@ -127,7 +137,7 @@ it('Mobile Safari', async ({ playwright, browser, browserName, platform, httpsSe
     expected.mediastream = false;
     expected.todataurlwebp = true;
 
-    // GHA
+    /** GHA */
     delete actual.variablefonts;
     delete expected.variablefonts;
   }

@@ -33,19 +33,21 @@ test('should detect untracked files', async ({ runInlineTest, git, writeFiles })
   git(`add .`);
   git(`commit -m init`);
 
-  const result = await runInlineTest({
-    'c.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
-    `
-  }, { 'only-changed': true });
+    `,
+    },
+    { 'only-changed': true }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.output).toContain('c.spec.ts');
 });
-
 
 test('should detect changed files', async ({ runInlineTest, git, writeFiles }) => {
   await writeFiles({
@@ -62,12 +64,15 @@ test('should detect changed files', async ({ runInlineTest, git, writeFiles }) =
   git(`add .`);
   git(`commit -m init`);
 
-  const result = await runInlineTest({
-    'b.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'b.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('fails', () => { expect(1).toBe(3); });
       `,
-  }, { 'only-changed': true });
+    },
+    { 'only-changed': true }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -157,7 +162,7 @@ test('watch mode is not supported', async ({ runWatchTest }) => {
   expect(testProcess.output).toContain('--only-changed is not supported in watch mode');
 });
 
-test('should throw nice error message if git doesnt work', async ({ runInlineTest, git }) => {
+test('should throw nice error message if git doesnt work', async ({ runInlineTest, git: _git }) => {
   const result = await runInlineTest({}, { 'only-changed': `this-commit-does-not-exist` });
 
   expect(result.exitCode).toBe(1);
@@ -186,17 +191,22 @@ test.describe('should work the same if being called in subdirectory', () => {
       'tests/c.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('fails', () => { expect(1).toBe(2); });
-      `
+      `,
     });
     git(`add .`);
     git(`commit -a -m "add test"`);
 
-    const result = await runInlineTest({
-      'tests/c.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'tests/c.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('fails', () => { expect(1).toBe(3); });
-      `
-    }, { 'only-changed': true }, {}, { cwd: 'tests' });
+      `,
+      },
+      { 'only-changed': true },
+      {},
+      { cwd: 'tests' }
+    );
 
     expect(result.exitCode).toBe(1);
     expect(result.failed).toBe(1);
@@ -219,12 +229,17 @@ test.describe('should work the same if being called in subdirectory', () => {
     git(`add .`);
     git(`commit -m init`);
 
-    const result = await runInlineTest({
-      'tests/c.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'tests/c.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('fails', () => { expect(1).toBe(3); });
-      `
-    }, { 'only-changed': true }, {}, { cwd: 'tests' });
+      `,
+      },
+      { 'only-changed': true },
+      {},
+      { cwd: 'tests' }
+    );
 
     expect(result.exitCode).toBe(1);
     expect(result.failed).toBe(1);
@@ -239,14 +254,17 @@ test('UI mode is not supported', async ({ runInlineTest }) => {
   expect(result.output).toContain('--only-changed is not supported in UI mode');
 });
 
-test('should run project dependencies of changed tests', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/32070',
+test(
+  'should run project dependencies of changed tests',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/32070',
+    },
   },
-}, async ({ runInlineTest, git, writeFiles }) => {
-  await writeFiles({
-    'playwright.config.ts': `
+  async ({ runInlineTest, git, writeFiles }) => {
+    await writeFiles({
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'setup', testMatch: 'setup.spec.ts', },
@@ -254,85 +272,98 @@ test('should run project dependencies of changed tests', {
         ],
       };
     `,
-    'setup.spec.ts': `
+      'setup.spec.ts': `
     import { test, expect } from '@playwright/test';
 
     test('setup test', async ({ page }) => {
       console.log('setup test is executed')
     });
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
     `,
-  });
+    });
 
-  git(`add .`);
-  git(`commit -m init`);
+    git(`add .`);
+    git(`commit -m init`);
 
-  const result = await runInlineTest({
-    'c.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
-    `
-  }, { 'only-changed': true });
+    `,
+      },
+      { 'only-changed': true }
+    );
 
-  expect(result.exitCode).toBe(1);
-  expect(result.failed).toBe(1);
-  expect(result.passed).toBe(1);
+    expect(result.exitCode).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.passed).toBe(1);
 
-  expect(result.output).toContain('setup test is executed');
-});
+    expect(result.output).toContain('setup test is executed');
+  }
+);
 
-test('should work with list mode', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43661' },
-}, async ({ runInlineTest, git, writeFiles }) => {
-  await writeFiles({
-    'a.spec.ts': `
+test(
+  'should work with list mode',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43661' },
+  },
+  async ({ runInlineTest, git, writeFiles }) => {
+    await writeFiles({
+      'a.spec.ts': `
     import { test, expect } from '@playwright/test';
     test('fails', () => { expect(1).toBe(2); });
   `,
-    'cadastro-usuário.spec.ts': `
+      'cadastro-usuário.spec.ts': `
       import { test } from '@playwright/test';
       test('tracked', () => {});
     `,
-  });
+    });
 
-  git(`add .`);
-  git(`commit -m init`);
+    git(`add .`);
+    git(`commit -m init`);
 
-  const result = await runInlineTest({
-    'cadastro-usuário.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'cadastro-usuário.spec.ts': `
       import { test } from '@playwright/test';
       test('modified', () => {});
     `,
-    'ação.spec.ts': `
+        'ação.spec.ts': `
       import { test } from '@playwright/test';
       test('untracked', () => {});
     `,
-    ...(process.platform === 'win32' ? {} : {
-      'quoted "ação"\t\n.spec.ts': `
+        ...(process.platform === 'win32'
+          ? {}
+          : {
+              'quoted "ação"\t\n.spec.ts': `
         import { test } from '@playwright/test';
         test('quoted', () => {});
       `,
-    }),
-    'b.spec.ts': `
+            }),
+        'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
-    `
-  }, { 'only-changed': true, 'list': true });
+    `,
+      },
+      { 'only-changed': true, 'list': true }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.output).toContain('b.spec.ts');
-  expect(result.output).not.toContain('a.spec.ts');
-  expect(result.output).toContain('cadastro-usuário.spec.ts');
-  expect(result.output).toContain('ação.spec.ts');
-  expect(result.output).toContain(`Total: ${process.platform === 'win32' ? 3 : 4} tests in ${process.platform === 'win32' ? 3 : 4} files`);
-});
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain('b.spec.ts');
+    expect(result.output).not.toContain('a.spec.ts');
+    expect(result.output).toContain('cadastro-usuário.spec.ts');
+    expect(result.output).toContain('ação.spec.ts');
+    expect(result.output).toContain(`Total: ${process.platform === 'win32' ? 3 : 4} tests in ${process.platform === 'win32' ? 3 : 4} files`);
+  }
+);
 
 test('exits successfully if there are no changes', async ({ runInlineTest, git, writeFiles }) => {
   await writeFiles({

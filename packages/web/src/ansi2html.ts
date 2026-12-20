@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,34 +12,51 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
-export function ansi2html(text: string, defaultColors: { bg: string, fg: string }): string {
+export function ansi2html(text: string, defaultColors: { bg: string; fg: string }): string {
   const regex = /(\x1b\[(\d+(;\d+)*)m)|([^\x1b]+)/g;
   const tokens: string[] = [];
-  let match;
   let style: any = {};
 
   let reverse = false;
   let fg: string | undefined = defaultColors?.fg;
   let bg: string | undefined = defaultColors?.bg;
 
-  while ((match = regex.exec(text)) !== null) {
-    const [, , codeStr, , text] = match;
+  while (true) {
+    const match = regex.exec(text);
+    if (!match) {
+      break;
+    }
+    const [, , codeStr, , chunk] = match;
     if (codeStr) {
       for (const segment of codeStr.split(';')) {
         const code = +segment;
         switch (code) {
-          case 0: style = {}; break;
-          case 1: style['font-weight'] = 'bold'; break;
-          case 2: style['opacity'] = '0.8'; break;
-          case 3: style['font-style'] = 'italic'; break;
-          case 4: style['text-decoration'] = 'underline'; break;
+          case 0:
+            style = {};
+            break;
+          case 1:
+            style['font-weight'] = 'bold';
+            break;
+          case 2:
+            style['opacity'] = '0.8';
+            break;
+          case 3:
+            style['font-style'] = 'italic';
+            break;
+          case 4:
+            style['text-decoration'] = 'underline';
+            break;
           case 7:
             reverse = true;
             break;
-          case 8: style.display = 'none'; break;
-          case 9: style['text-decoration'] = 'line-through'; break;
+          case 8:
+            style.display = 'none';
+            break;
+          case 9:
+            style['text-decoration'] = 'line-through';
+            break;
           case 22:
             delete style['font-weight'];
             delete style['font-style'];
@@ -83,7 +100,9 @@ export function ansi2html(text: string, defaultColors: { bg: string, fg: string 
           case 49:
             bg = defaultColors?.bg;
             break;
-          case 53: style['text-decoration'] = 'overline'; break;
+          case 53:
+            style['text-decoration'] = 'overline';
+            break;
           case 90:
           case 91:
           case 92:
@@ -106,14 +125,16 @@ export function ansi2html(text: string, defaultColors: { bg: string, fg: string 
             break;
         }
       }
-    } else if (text) {
+    } else if (chunk) {
       const styleCopy = { ...style };
       const color = reverse ? bg : fg;
-      if (color !== undefined)
+      if (color !== undefined) {
         styleCopy['color'] = color;
-      if (reverse && fg)
+      }
+      if (reverse && fg) {
         styleCopy['background-color'] = fg;
-      tokens.push(`<span style="${styleBody(styleCopy)}">${escapeHTML(text)}</span>`);
+      }
+      tokens.push(`<span style="${styleBody(styleCopy)}">${escapeHTML(chunk)}</span>`);
     }
   }
   return tokens.join('');
@@ -142,9 +163,11 @@ const brightAnsiColors: Record<number, string> = {
 };
 
 function escapeHTML(text: string): string {
-  return text.replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]!));
+  return text.replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]!);
 }
 
 function styleBody(style: any): string {
-  return Object.entries(style).map(([name, value]) => `${name}: ${value}`).join('; ');
+  return Object.entries(style)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('; ');
 }

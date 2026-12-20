@@ -67,7 +67,7 @@ export class RecorderApp {
     this._frontend = createRecorderFrontend(page);
     this.wsEndpointForTest = wsEndpointForTest;
 
-    // Make a copy of options to modify them later.
+    /** Make a copy of options to modify them later. */
     this._languageGeneratorOptions = {
       browserName: params.browserName,
       launchOptions: { headless: false, ...params.launchOptions, tracesDir: undefined },
@@ -80,8 +80,9 @@ export class RecorderApp {
     this._primaryGeneratorId = process.env.TEST_INSPECTOR_LANGUAGE || params.language || determinePrimaryGeneratorId(params.sdkLanguage);
     this._selectedGeneratorId = this._primaryGeneratorId;
     for (const languageGenerator of languageSet()) {
-      if (languageGenerator.id === this._primaryGeneratorId)
+      if (languageGenerator.id === this._primaryGeneratorId) {
         this._recorder.setLanguage(languageGenerator.highlighter);
+      }
     }
   }
 
@@ -99,14 +100,14 @@ export class RecorderApp {
         const uri = route.request().url().substring('https://playwright/'.length);
         const file = path.join(libPath('vite', 'recorder'), uri);
         fs.promises.readFile(file).then(buffer => {
-          route.fulfill({
-            status: 200,
-            headers: [
-              { name: 'Content-Type', value: mime.getType(path.extname(file)) || 'application/octet-stream' }
-            ],
-            body: buffer.toString('base64'),
-            isBase64: true
-          }).catch(() => {});
+          route
+            .fulfill({
+              status: 200,
+              headers: [{ name: 'Content-Type', value: mime.getType(path.extname(file)) || 'application/octet-stream' }],
+              body: buffer.toString('base64'),
+              isBase64: true,
+            })
+            .catch(() => {});
         });
       });
 
@@ -122,12 +123,13 @@ export class RecorderApp {
     });
 
     const url = this._recorder.url();
-    if (url)
+    if (url) {
       this._frontend.pageNavigated({ url });
+    }
     this._frontend.modeChanged({ mode: this._recorder.mode() });
     this._frontend.pauseStateChanged({ paused: this._recorder.paused() });
     this._updateActions('reveal');
-    // Update paused sources *after* generated ones, to reveal the currently paused source if any.
+    /** Update paused sources *after* generated ones, to reveal the currently paused source if any. */
     this._onUserSourcesChanged(this._recorder.userSources(), this._recorder.pausedSourceId());
     this._frontend.callLogsUpdated({ callLogs: this._recorder.callLog() });
     this._wireListeners(this._recorder);
@@ -143,8 +145,9 @@ export class RecorderApp {
       fileChanged: async (params: { fileId: string }) => {
         const source = [...this._recorderSources, ...this._userSources].find(s => s.id === params.fileId);
         if (source) {
-          if (source.isRecorded)
+          if (source.isRecorded) {
             this._selectedGeneratorId = source.id;
+          }
           await this._recorder.setLanguage(source.language);
         }
       },
@@ -165,10 +168,12 @@ export class RecorderApp {
         this._recorder.step();
       },
       highlightRequested: async (params: { selector?: string; ariaTemplate?: AriaTemplateNode }) => {
-        if (params.selector)
+        if (params.selector) {
           await this._recorder.setHighlightedSelector(params.selector);
-        if (params.ariaTemplate)
+        }
+        if (params.ariaTemplate) {
           await this._recorder.setHighlightedAriaTemplate(params.ariaTemplate);
+        }
       },
     };
 
@@ -179,22 +184,30 @@ export class RecorderApp {
   }
 
   static async show(context: BrowserContext, params: channels.BrowserContextShowRecorderParams) {
-    if (process.env.PW_CODEGEN_NO_INSPECTOR)
+    if (process.env.PW_CODEGEN_NO_INSPECTOR) {
       return;
-    if (programmaticRecorderApps(context).size)
+    }
+    if (programmaticRecorderApps(context).size) {
       throw new Error('Recording is in progress, stop it before showing the recorder.');
+    }
     const recorder = await Recorder.forContext(context, params);
-    if (!(context as any)[recorderAppSymbol])
+    if (!(context as any)[recorderAppSymbol]) {
       (context as any)[recorderAppSymbol] = await RecorderApp._show(recorder, context, params);
-    if (params.mode)
+    }
+    if (params.mode) {
       await recorder.setMode(params.mode);
+    }
   }
 
   async close() {
     await this._page.close(nullProgress);
   }
 
-  private static async _show(recorder: Recorder, inspectedContext: BrowserContext, params: channels.BrowserContextShowRecorderParams): Promise<RecorderApp> {
+  private static async _show(
+    recorder: Recorder,
+    inspectedContext: BrowserContext,
+    params: channels.BrowserContextShowRecorderParams
+  ): Promise<RecorderApp> {
     const sdkLanguage = inspectedContext._browser.sdkLanguage();
     const isChromium = inspectedContext._browser.options.browserType === 'chromium';
     const headed = !!inspectedContext._browser.options.headful;
@@ -210,9 +223,9 @@ export class RecorderApp {
         args: isUnderTest() ? ['--remote-debugging-port=0'] : undefined,
         handleSIGINT: params.handleSIGINT,
         executablePath: isChromium ? inspectedContext._browser.options.customExecutablePath : undefined,
-        // Use the same channel as the inspected context to guarantee that the browser is installed.
+        /** Use the same channel as the inspected context to guarantee that the browser is installed. */
         channel: isChromium ? inspectedContext._browser.options.channel : undefined,
-      }
+      },
     });
     const controller = new ProgressController();
     await controller.run(async progress => {
@@ -266,8 +279,9 @@ export class RecorderApp {
     });
 
     recorder.on(RecorderEvent.ElementPicked, (elementInfo: ElementInfo, userGesture?: boolean) => {
-      if (userGesture)
+      if (userGesture) {
         this._page.bringToFront(nullProgress).catch(() => {});
+      }
       this._frontend.elementPicked({ elementInfo, userGesture });
     });
 
@@ -283,14 +297,16 @@ export class RecorderApp {
 
   private _onSignalAdded(signal: actions.SignalInContext) {
     const lastAction = this._actions.findLast(a => a.pageGuid === signal.pageGuid);
-    if (lastAction)
+    if (lastAction) {
       lastAction.signals.push(signal.signal);
+    }
     this._updateActions();
   }
 
   private _onUserSourcesChanged(sources: Source[], pausedSourceId: string | undefined) {
-    if (!sources.length && !this._userSources.length)
+    if (!sources.length && !this._userSources.length) {
       return;
+    }
     this._userSources = sources;
     this._pushAllSources();
     this._revealSource(pausedSourceId);
@@ -302,8 +318,9 @@ export class RecorderApp {
   }
 
   private _revealSource(sourceId: string | undefined) {
-    if (!sourceId)
+    if (!sourceId) {
       return;
+    }
     this._frontend.sourceRevealRequested({ sourceId });
   }
 
@@ -323,14 +340,16 @@ export class RecorderApp {
         footer,
         actions: actionTexts,
         language: languageGenerator.highlighter,
-        highlight: []
+        highlight: [],
       };
       source.revealLine = text.split('\n').length - 1;
       recorderSources.push(source);
-      if (languageGenerator.id === this._primaryGeneratorId)
+      if (languageGenerator.id === this._primaryGeneratorId) {
         this._throttledOutputFile?.setContent(source.text);
-      if (reveal === 'reveal' && source.id === this._selectedGeneratorId)
+      }
+      if (reveal === 'reveal' && source.id === this._selectedGeneratorId) {
         revealSourceId = source.id;
+      }
     }
 
     this._recorderSources = recorderSources;
@@ -339,11 +358,12 @@ export class RecorderApp {
   }
 }
 
-// For example, if the SDK language is 'javascript', this returns 'playwright-test'.
+/** For example, if the SDK language is 'javascript', this returns 'playwright-test'. */
 function determinePrimaryGeneratorId(sdkLanguage: Language): string {
   for (const language of languageSet()) {
-    if (language.highlighter === sdkLanguage)
+    if (language.highlighter === sdkLanguage) {
       return language.id;
+    }
   }
   return sdkLanguage;
 }
@@ -355,18 +375,30 @@ export type ProgrammaticRecorderEvent = {
   code: string;
 };
 
-// Each client that records through the api gets its own app, so that clients
-// sharing the context only receive events of the recordings they started.
+/**
+ * Each client that records through the api gets its own app, so that clients
+ * sharing the context only receive events of the recordings they started.
+ */
 export class ProgrammaticRecorderApp {
   private _context: BrowserContext;
   private _recorder: Recorder;
   private _listeners: RegisteredListener[];
 
-  static async start(context: BrowserContext, params: channels.BrowserContextStartRecordingParams, onEvent: (event: ProgrammaticRecorderEvent) => void): Promise<ProgrammaticRecorderApp> {
-    if ((context as any)[recorderAppSymbol])
+  static async start(
+    context: BrowserContext,
+    params: channels.BrowserContextStartRecordingParams,
+    onEvent: (event: ProgrammaticRecorderEvent) => void
+  ): Promise<ProgrammaticRecorderApp> {
+    if ((context as any)[recorderAppSymbol]) {
       throw new Error('Recorder is shown, close it before starting a recording.');
-    const recorder = await Recorder.forContext(context, { language: params.language, mode: 'recording', recorderMode: 'api', omitCallTracking: true });
-    // Deliver the buffered action to the existing recordings only, it happened before this one started.
+    }
+    const recorder = await Recorder.forContext(context, {
+      language: params.language,
+      mode: 'recording',
+      recorderMode: 'api',
+      omitCallTracking: true,
+    });
+    /** Deliver the buffered action to the existing recordings only, it happened before this one started. */
     recorder.flushPendingActions();
     const app = new ProgrammaticRecorderApp(context, recorder, params, onEvent);
     programmaticRecorderApps(context).add(app);
@@ -374,14 +406,19 @@ export class ProgrammaticRecorderApp {
     return app;
   }
 
-  private constructor(inspectedContext: BrowserContext, recorder: Recorder, params: channels.BrowserContextStartRecordingParams, onEvent: (event: ProgrammaticRecorderEvent) => void) {
+  private constructor(
+    inspectedContext: BrowserContext,
+    recorder: Recorder,
+    params: channels.BrowserContextStartRecordingParams,
+    onEvent: (event: ProgrammaticRecorderEvent) => void
+  ) {
     this._context = inspectedContext;
     this._recorder = recorder;
     let lastAction: actions.ActionInContext | undefined;
     let lastActionPage: Page | undefined;
     const languages = [...languageSet()];
 
-    // Only actions are generated, so the header options do not matter.
+    /** Only actions are generated, so the header options do not matter. */
     const languageGeneratorOptions = {
       browserName: inspectedContext._browser.options.name,
       launchOptions: { headless: false },
@@ -392,14 +429,15 @@ export class ProgrammaticRecorderApp {
     this._listeners = [
       eventsHelper.addEventListener(recorder, RecorderEvent.ActionAdded, recordedAction => {
         const page = findPageByGuid(inspectedContext, recordedAction.pageGuid);
-        if (!page)
+        if (!page) {
           return;
-        // Other apps receive the same object, so keep the signals of this app separate.
+        }
+        /** Other apps receive the same object, so keep the signals of this app separate. */
         const actionInContext = { ...recordedAction, signals: [...recordedAction.signals] };
         let event: 'actionAdded' | 'actionUpdated' = 'actionAdded';
         if (shouldMergeAction(actionInContext, lastAction)) {
           event = 'actionUpdated';
-          // Signals already reported for the superseded action still belong to this one.
+          /** Signals already reported for the superseded action still belong to this one. */
           actionInContext.signals.unshift(...lastAction!.signals);
         }
         lastAction = actionInContext;
@@ -409,11 +447,14 @@ export class ProgrammaticRecorderApp {
       }),
       eventsHelper.addEventListener(recorder, RecorderEvent.SignalAdded, signalInContext => {
         const page = findPageByGuid(inspectedContext, signalInContext.pageGuid);
-        if (!page)
+        if (!page) {
           return;
+        }
         let code = '';
-        // The signal belongs to the last action, so re-generate its code with the signal
-        // included (e.g. a popup or download wait around the action).
+        /**
+         * The signal belongs to the last action, so re-generate its code with the signal
+         * included (e.g. a popup or download wait around the action).
+         */
         if (lastAction && page === lastActionPage) {
           lastAction.signals.push(signalInContext.signal);
           code = languageGenerator.generateAction(lastAction, languageGeneratorOptions);
@@ -427,13 +468,15 @@ export class ProgrammaticRecorderApp {
     const apps = programmaticRecorderApps(this._context);
     apps.delete(this);
     try {
-      if (this._context.isClosingOrClosed())
+      if (this._context.isClosingOrClosed()) {
         return;
-      // Deliver the buffered action before detaching. Other clients may still be recording.
-      if (apps.size)
+      }
+      /** Deliver the buffered action before detaching. Other clients may still be recording. */
+      if (apps.size) {
         this._recorder.flushPendingActions();
-      else
+      } else {
         await this._recorder.setMode('none');
+      }
     } finally {
       eventsHelper.removeEventListeners(this._listeners);
     }
@@ -456,12 +499,21 @@ function findPageByGuid(context: BrowserContext, guid: string) {
 function createRecorderFrontend(page: Page): RecorderFrontend {
   return new Proxy({} as RecorderFrontend, {
     get: (_target, prop: string | symbol) => {
-      if (typeof prop !== 'string')
+      if (typeof prop !== 'string') {
         return undefined;
+      }
       return (params: any) => {
-        page.mainFrame().evaluateExpression(nullProgress, ((event: { method: string, params?: any }) => {
-          window.dispatch(event);
-        }).toString(), { isFunction: true }, { method: prop, params }).catch(() => {});
+        page
+          .mainFrame()
+          .evaluateExpression(
+            nullProgress,
+            ((event: { method: string; params?: any }) => {
+              window.dispatch(event);
+            }).toString(),
+            { isFunction: true },
+            { method: prop, params }
+          )
+          .catch(() => {});
       };
     },
   });

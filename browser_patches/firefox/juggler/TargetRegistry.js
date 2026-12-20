@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -22,7 +22,7 @@ const ALL_PERMISSIONS = [
 ];
 
 let globalTabAndWindowActivationChain = Promise.resolve();
-// This is a workaround for https://github.com/microsoft/playwright/issues/34586
+/** This is a workaround for https://github.com/microsoft/playwright/issues/34586 */
 let didCreateFirstPage = false;
 let globalNewPageChain = Promise.resolve();
 
@@ -35,9 +35,11 @@ class DownloadInterceptor {
     this._uuidToHandler = new Map();
   }
 
-  //
-  // nsIDownloadInterceptor implementation.
-  //
+  /**
+   *
+   * nsIDownloadInterceptor implementation.
+   *
+   */
   interceptDownloadRequest(externalAppHandler, request, browsingContext, outFile) {
     if (!(request instanceof Ci.nsIChannel))
       return false;
@@ -126,7 +128,7 @@ export class TargetRegistry {
     this._proxiesWithClashingAuthCacheKeys = new Set();
     this._browserProxy = null;
 
-    // Cleanup containers from previous runs (if any)
+    /** Cleanup containers from previous runs (if any) */
     for (const identity of ContextualIdentityService.getPublicIdentities()) {
       if (identity.name && identity.name.startsWith(IDENTITY_NAME)) {
         ContextualIdentityService.remove(identity.userContextId);
@@ -156,11 +158,13 @@ export class TargetRegistry {
       const openerContext = tab.linkedBrowser.browsingContext.opener;
       let openerTarget;
       if (openerContext) {
-        // Popups usually have opener context. Get top context for the case when opener is
-        // an iframe.
+        /**
+         * Popups usually have opener context. Get top context for the case when opener is
+         * an iframe.
+         */
         openerTarget = this._browserIdToTarget.get(openerContext.top.browserId);
       } else if (tab.openerTab) {
-        // Noopener popups from the same window have opener tab instead.
+        /** Noopener popups from the same window have opener tab instead. */
         openerTarget = this._browserToTarget.get(tab.openerTab.linkedBrowser);
       }
       if (!browserContext)
@@ -192,16 +196,20 @@ export class TargetRegistry {
       }
       if (!domWindow.isChromeWindow)
         return;
-      // In persistent mode, window might be opened long ago and might be
-      // already initialized.
-      //
-      // In this case, we want to keep this callback synchronous so that we will call
-      // `onTabOpenListener` synchronously and before the sync IPc message `juggler:content-ready`.
+      /**
+       * In persistent mode, window might be opened long ago and might be
+       * already initialized.
+       *
+       * In this case, we want to keep this callback synchronous so that we will call
+       * `onTabOpenListener` synchronously and before the sync IPc message `juggler:content-ready`.
+       */
       if (domWindow.document.readyState === 'uninitialized' || domWindow.document.readyState === 'loading' || domWindow.document.isUncommittedInitialDocument) {
-        // For non-initialized windows, DOMContentLoaded initializes gBrowser
-        // and starts tab loading (see //browser/base/content/browser.js), so we
-        // are guaranteed to call `onTabOpenListener` before the sync IPC message
-        // `juggler:content-ready`.
+        /**
+         * For non-initialized windows, DOMContentLoaded initializes gBrowser
+         * and starts tab loading (see //browser/base/content/browser.js), so we
+         * are guaranteed to call `onTabOpenListener` before the sync IPC message
+         * `juggler:content-ready`.
+         */
         await helper.awaitEvent(domWindow, 'DOMContentLoaded');
       }
 
@@ -240,7 +248,7 @@ export class TargetRegistry {
   }
 
   onActorCreated(actor) {
-    // Only interested in main frames for now.
+    /** Only interested in main frames for now. */
     if (actor.browsingContext.parent)
       return;
 
@@ -260,9 +268,11 @@ export class TargetRegistry {
   }
 
 
-  // Firefox uses nsHttpAuthCache to cache authentication to the proxy.
-  // If we're provided with a single proxy with a multiple different authentications, then
-  // we should clear the nsHttpAuthCache on every request.
+  /**
+   * Firefox uses nsHttpAuthCache to cache authentication to the proxy.
+   * If we're provided with a single proxy with a multiple different authentications, then
+   * we should clear the nsHttpAuthCache on every request.
+   */
   shouldBustHTTPAuthCacheForProxy(proxy) {
     return this._proxiesWithClashingAuthCacheKeys.has(proxy);
   }
@@ -290,8 +300,10 @@ export class TargetRegistry {
         continue;
       if (proxy1.username === proxy2.username && proxy1.password === proxy2.password)
         continue;
-      // `proxy1` and `proxy2` have the same caching key, but serve different credentials.
-      // We have to bust HTTP Auth Cache everytime there's a request that will use either of the proxies.
+      /**
+       * `proxy1` and `proxy2` have the same caching key, but serve different credentials.
+       * We have to bust HTTP Auth Cache everytime there's a request that will use either of the proxies.
+       */
       this._proxiesWithClashingAuthCacheKeys.add(proxy1);
       this._proxiesWithClashingAuthCacheKeys.add(proxy2);
     }
@@ -309,7 +321,7 @@ export class TargetRegistry {
   getProxyInfo(channel) {
     const originAttributes = channel.loadInfo && channel.loadInfo.originAttributes;
     const browserContext = originAttributes ? this.browserContextForUserContextId(originAttributes.userContextId) : null;
-    // Prefer context proxy and fallback to browser-level proxy.
+    /** Prefer context proxy and fallback to browser-level proxy. */
     const proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
     if (!proxyInfo || proxyInfo.bypass.some(domainSuffix => channel.URI.host.endsWith(domainSuffix)))
       return null;
@@ -333,48 +345,62 @@ export class TargetRegistry {
   }
 
   async newPage({browserContextId}) {
-    // When creating the very first page, we cannot create multiple in parallel.
-    // See https://github.com/microsoft/playwright/issues/34586.
+    /**
+     * When creating the very first page, we cannot create multiple in parallel.
+     * See https://github.com/microsoft/playwright/issues/34586.
+     */
     if (didCreateFirstPage)
       return this._newPageInternal({browserContextId});
     const result = globalNewPageChain.then(() => this._newPageInternal({browserContextId}));
-    globalNewPageChain = result.catch(error => { /* swallow errors to keep chain running */ });
+    /** swallow errors to keep chain running */
+    globalNewPageChain = result.catch(error => { });
     return result;
   }
 
   async _newPageInternal({browserContextId}) {
     const browserContext = this.browserContextForId(browserContextId);
     const features = "chrome,dialog=no,all";
-    // See _callWithURIToLoad in browser.js for the structure of window.arguments
-    // window.arguments[1]: unused (bug 871161)
-    //                 [2]: referrerInfo (nsIReferrerInfo)
-    //                 [3]: postData (nsIInputStream)
-    //                 [4]: allowThirdPartyFixup (bool)
-    //                 [5]: userContextId (int)
-    //                 [6]: originPrincipal (nsIPrincipal)
-    //                 [7]: originStoragePrincipal (nsIPrincipal)
-    //                 [8]: triggeringPrincipal (nsIPrincipal)
-    //                 [9]: allowInheritPrincipal (bool)
-    //                 [10]: csp (nsIContentSecurityPolicy)
-    //                 [11]: nsOpenWindowInfo
+    /**
+     * See _callWithURIToLoad in browser.js for the structure of window.arguments
+     * window.arguments[1]: unused (bug 871161)
+     *                 [2]: referrerInfo (nsIReferrerInfo)
+     *                 [3]: postData (nsIInputStream)
+     *                 [4]: allowThirdPartyFixup (bool)
+     *                 [5]: userContextId (int)
+     *                 [6]: originPrincipal (nsIPrincipal)
+     *                 [7]: originStoragePrincipal (nsIPrincipal)
+     *                 [8]: triggeringPrincipal (nsIPrincipal)
+     *                 [9]: allowInheritPrincipal (bool)
+     *                 [10]: csp (nsIContentSecurityPolicy)
+     *                 [11]: nsOpenWindowInfo
+     */
     const args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
     const urlSupports = Cc["@mozilla.org/supports-string;1"].createInstance(
       Ci.nsISupportsString
     );
     urlSupports.data = 'about:blank';
-    args.appendElement(urlSupports); // 0
-    args.appendElement(undefined); // 1
-    args.appendElement(undefined); // 2
-    args.appendElement(undefined); // 3
-    args.appendElement(undefined); // 4
+    /** 0 */
+    args.appendElement(urlSupports);
+    /** 1 */
+    args.appendElement(undefined);
+    /** 2 */
+    args.appendElement(undefined);
+    /** 3 */
+    args.appendElement(undefined);
+    /** 4 */
+    args.appendElement(undefined);
     const userContextIdSupports = Cc[
       "@mozilla.org/supports-PRUint32;1"
     ].createInstance(Ci.nsISupportsPRUint32);
     userContextIdSupports.data = browserContext.userContextId;
-    args.appendElement(userContextIdSupports); // 5
-    args.appendElement(undefined); // 6
-    args.appendElement(undefined); // 7
-    args.appendElement(Services.scriptSecurityManager.getSystemPrincipal()); // 8
+    /** 5 */
+    args.appendElement(userContextIdSupports);
+    /** 6 */
+    args.appendElement(undefined);
+    /** 7 */
+    args.appendElement(undefined);
+    /** 8 */
+    args.appendElement(Services.scriptSecurityManager.getSystemPrincipal());
 
     const window = Services.ww.openWindow(null, AppConstants.BROWSER_CHROME_URL, '_blank', features, args);
     await waitForWindowReady(window);
@@ -464,8 +490,10 @@ export class PageTarget {
   async activateAndRun(callback = () => {}, { muteNotificationsPopup = false } = {}) {
     const ownerWindow = this._tab.linkedBrowser.documentGlobal;
     const tabBrowser = ownerWindow.gBrowser;
-    // Serialize all tab-switching commands per tabbed browser
-    // to disallow concurrent tab switching.
+    /**
+     * Serialize all tab-switching commands per tabbed browser
+     * to disallow concurrent tab switching.
+     */
     const result = globalTabAndWindowActivationChain.then(async () => {
       this._window.focus();
       if (tabBrowser.selectedTab !== this._tab) {
@@ -481,7 +509,8 @@ export class PageTarget {
         notificationsPopup?.style.removeProperty('pointer-events');
       }
     });
-    globalTabAndWindowActivationChain = result.catch(error => { /* swallow errors to keep chain running */ });
+    /** swallow errors to keep chain running */
+    globalTabAndWindowActivationChain = result.catch(error => { });
     return result;
   }
 
@@ -495,8 +524,10 @@ export class PageTarget {
   }
 
   removeActor(actor) {
-    // Note: the order between setActor and removeActor is non-deterministic.
-    // Therefore we check that we are still bound to the actor that is being removed.
+    /**
+     * Note: the order between setActor and removeActor is non-deterministic.
+     * Therefore we check that we are still bound to the actor that is being removed.
+     */
     if (this._actor !== actor)
       return;
     this._actor = undefined;
@@ -595,19 +626,23 @@ export class PageTarget {
     const screenSize = this._screenSize || this._browserContext.screenSize;
     const isMobile = this._isMobile ?? this._browserContext.isMobile;
 
-    // `isRDMPane` is a "mobile mode": viewport media queries, touch/pointer
-    // support, viewport media queries.
+    /**
+     * `isRDMPane` is a "mobile mode": viewport media queries, touch/pointer
+     * support, viewport media queries.
+     */
     browsingContext.inRDMPane = !!isMobile;
 
-    // Set window.screen.width and window.screen.height
+    /** Set window.screen.width and window.screen.height */
     if (screenSize) {
       browsingContext.setScreenAreaOverride(screenSize.width, screenSize.height);
     } else {
       browsingContext.resetScreenAreaOverride();
     }
 
-    // Derive the orientation from the emulated screen size and keep it in sync
-    // with the screen area override.
+    /**
+     * Derive the orientation from the emulated screen size and keep it in sync
+     * with the screen area override.
+     */
     if (screenSize && isMobile) {
       const isPortrait = screenSize.height >= screenSize.width;
       browsingContext.setOrientationOverride(isPortrait ? 'portrait-primary' : 'landscape-primary', isPortrait ? 0 : 90);
@@ -618,7 +653,7 @@ export class PageTarget {
 
   async updateZoom(browsingContext = undefined) {
     browsingContext ||= this._linkedBrowser.browsingContext;
-    // Update dpr first, and then UI zoom.
+    /** Update dpr first, and then UI zoom. */
     this.updateDPPXOverride(browsingContext);
     browsingContext.fullZoom = this._zoom;
   }
@@ -647,15 +682,17 @@ export class PageTarget {
     this.updateDPPXOverride();
     this.updateScreenEmulation();
 
-    // Viewport size is defined by three arguments:
-    // 1. default size. Could be explicit if set as part of `window.open` call, e.g.
-    //   `window.open(url, title, 'width=400,height=400')`
-    // 2. page viewport size
-    // 3. browserContext viewport size
-    //
-    // The "default size" (1) is only respected when the page is opened.
-    // Otherwise, explicitly set page viewport prevales over browser context
-    // default viewport.
+    /**
+     * Viewport size is defined by three arguments:
+     * 1. default size. Could be explicit if set as part of `window.open` call, e.g.
+     *   `window.open(url, title, 'width=400,height=400')`
+     * 2. page viewport size
+     * 3. browserContext viewport size
+     *
+     * The "default size" (1) is only respected when the page is opened.
+     * Otherwise, explicitly set page viewport prevales over browser context
+     * default viewport.
+     */
     const viewportSize = this._viewportSize || this._browserContext.defaultViewportSize;
     if (viewportSize) {
       const {width, height} = viewportSize;
@@ -748,7 +785,7 @@ export class PageTarget {
   }
 
   async setZoom(zoom) {
-    // This is default range from the ZoomManager.
+    /** This is default range from the ZoomManager. */
     if (zoom < 0.3 || zoom > 5)
       throw new Error('Invalid zoom value, must be between 0.3 and 5');
     this._zoom = zoom;
@@ -815,15 +852,17 @@ export class PageTarget {
   async startScreencast({ width, height, quality }) {
     if (this._screencastId)
       return;
-    // On Mac the window may not yet be visible when TargetCreated and its
-    // NSWindow.windowNumber may be -1, so we wait until the window is known
-    // to be initialized and visible.
+    /**
+     * On Mac the window may not yet be visible when TargetCreated and its
+     * NSWindow.windowNumber may be -1, so we wait until the window is known
+     * to be initialized and visible.
+     */
     await this.windowReady();
     if (width < 10 || width > 10000 || height < 10 || height > 10000)
       throw new Error("Invalid size");
 
     const docShell = this._gBrowser.documentGlobal.docShell;
-    // Exclude address bar and navigation control from the video.
+    /** Exclude address bar and navigation control from the video. */
     const rect = this.linkedBrowser().getBoundingClientRect();
     const devicePixelRatio = this._window.devicePixelRatio;
 
@@ -856,8 +895,10 @@ export class PageTarget {
   }
 
   ensureContextMenuClosed() {
-    // Close context menu, if any, since it might capture mouse events on Linux
-    // and prevent browser shutdown on MacOS.
+    /**
+     * Close context menu, if any, since it might capture mouse events on Linux
+     * and prevent browser shutdown on MacOS.
+     */
     const doc = this._linkedBrowser.ownerDocument;
     const contextMenu = doc.getElementById('contentAreaContextMenu');
     if (contextMenu)
@@ -882,8 +923,10 @@ export class PageTarget {
     try {
       helper.removeListeners(this._eventListeners);
     } catch (e) {
-      // In some cases, removing listeners from this._linkedBrowser fails
-      // because it is already half-destroyed.
+      /**
+       * In some cases, removing listeners from this._linkedBrowser fails
+       * because it is already half-destroyed.
+       */
       if (e)
         dump(e.message + '\n' + e.stack + '\n');
     }
@@ -934,14 +977,14 @@ class BrowserContext {
   constructor(registry, browserContextId, removeOnDetach) {
     this._registry = registry;
     this.browserContextId = browserContextId;
-    // Default context has userContextId === 0, but we pass undefined to many APIs just in case.
+    /** Default context has userContextId === 0, but we pass undefined to many APIs just in case. */
     this.userContextId = 0;
     if (browserContextId !== undefined) {
       const identity = ContextualIdentityService.create(IDENTITY_NAME + browserContextId);
       this.userContextId = identity.userContextId;
     }
     this._principals = [];
-    // Maps origins to the permission lists.
+    /** Maps origins to the permission lists. */
     this._permissions = new Map();
     this._registry._browserContextIdToBrowserContext.set(this.browserContextId, this);
     this._registry._userContextIdToBrowserContext.set(this.userContextId, this);
@@ -1025,8 +1068,10 @@ class BrowserContext {
     Services.ppmm.sharedData.delete('juggler:context-cookie-' + this.userContextId);
     Services.ppmm.sharedData.flush();
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
-    // Clean the memory. on every 10'th context closure. On M1 Max, this method
-    // takes ~150ms, so we spread them out.
+    /**
+     * Clean the memory. on every 10'th context closure. On M1 Max, this method
+     * takes ~150ms, so we spread them out.
+     */
     if (++globalContextCloseCounter % 10 === 0) {
       await new Promise(x => {
         Cc["@mozilla.org/memory-reporter-manager;1"]
@@ -1037,7 +1082,7 @@ class BrowserContext {
   }
 
   setProxy(proxy) {
-    // Clear AuthCache.
+    /** Clear AuthCache. */
     Services.obs.notifyObservers(null, "net:clear-active-logins");
     this._proxy = proxy;
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
@@ -1164,7 +1209,8 @@ class BrowserContext {
     this._principals.push(principal);
     for (const permission of ALL_PERMISSIONS) {
       const action = permissions.includes(permission) ? Ci.nsIPermissionManager.ALLOW_ACTION : Ci.nsIPermissionManager.DENY_ACTION;
-      Services.perms.addFromPrincipal(principal, permission, action, Ci.nsIPermissionManager.EXPIRE_NEVER, 0 /* expireTime */);
+      /** expireTime = 0 */
+      Services.perms.addFromPrincipal(principal, permission, action, Ci.nsIPermissionManager.EXPIRE_NEVER, 0);
     }
   }
 
@@ -1198,12 +1244,16 @@ class BrowserContext {
         cookie.value,
         secure,
         cookie.httpOnly || false,
-        cookie.expires === undefined || cookie.expires === -1 /* isSession */,
-        // The XPCOM interface requires the expiry field even for session cookies.
-        // The expiry value must be passed in milliseconds and is capped at 400
-        // days.
+        /** isSession = -1 */
+        cookie.expires === undefined || cookie.expires === -1,
+        /**
+         * The XPCOM interface requires the expiry field even for session cookies.
+         * The expiry value must be passed in milliseconds and is capped at 400
+         * days.
+         */
         cookie.expires === undefined ? Number.MAX_SAFE_INTEGER : Services.cookies.maybeCapExpiry(cookie.expires * 1000),
-        { userContextId: this.userContextId || undefined } /* originAttributes */,
+        /** originAttributes */
+        { userContextId: this.userContextId || undefined },
         protocolToSameSite[cookie.sameSite],
         Ci.nsICookie.SCHEME_UNSET
       );

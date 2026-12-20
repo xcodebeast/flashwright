@@ -19,7 +19,7 @@ import React from 'react';
 export const Button: React.FC<{ variant: 'primary' | 'default' | 'reject'; onClick: () => void; children: React.ReactNode }> = ({
   variant,
   onClick,
-  children
+  children,
 }) => {
   return (
     <button className={`button ${variant}`} onClick={onClick}>
@@ -28,29 +28,25 @@ export const Button: React.FC<{ variant: 'primary' | 'default' | 'reject'; onCli
   );
 };
 
-
 export interface TabItemProps {
   tab: chrome.tabs.Tab;
   onClick?: () => void;
   button?: React.ReactNode;
 }
 
-export const TabItem: React.FC<TabItemProps> = ({
-  tab,
-  onClick,
-  button
-}) => {
+export const TabItem: React.FC<TabItemProps> = ({ tab, onClick, button }) => {
   return (
     <div className='tab-item' onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined}>
       <img
-        src={tab.favIconUrl || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" fill="%23f6f8fa"/></svg>'}
+        src={
+          tab.favIconUrl ||
+          'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" fill="%23f6f8fa"/></svg>'
+        }
         alt=''
         className='tab-favicon'
       />
       <div className='tab-content'>
-        <div className='tab-title'>
-          {tab.title || 'Untitled'}
-        </div>
+        <div className='tab-title'>{tab.title || 'Untitled'}</div>
         <div className='tab-url'>{tab.url}</div>
       </div>
       {button}

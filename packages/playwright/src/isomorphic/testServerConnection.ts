@@ -19,10 +19,9 @@ import * as events from './events';
 import type { TestServerInterface, TestServerInterfaceEvents } from './testServerInterface';
 import type * as reporterTypes from '../../types/testReporter';
 
-// -- Reuse boundary -- Everything below this line is reused in the vscode extension.
+/** -- Reuse boundary -- Everything below this line is reused in the vscode extension. */
 
-export class TestServerConnectionClosedError extends Error {
-}
+export class TestServerConnectionClosedError extends Error {}
 
 export interface TestServerTransport {
   onmessage(listener: (message: string) => void): void;
@@ -69,21 +68,21 @@ export class WebSocketTestServerTransport implements TestServerTransport {
 export class TestServerConnection implements TestServerInterface, TestServerInterfaceEvents {
   readonly onClose: events.Event<void>;
   readonly onReport: events.Event<any>;
-  readonly onStdio: events.Event<{ type: 'stderr' | 'stdout'; text?: string | undefined; buffer?: string | undefined; }>;
+  readonly onStdio: events.Event<{ type: 'stderr' | 'stdout'; text?: string | undefined; buffer?: string | undefined }>;
   readonly onTestFilesChanged: events.Event<{ testFiles: string[] }>;
   readonly onLoadTraceRequested: events.Event<{ traceUrl: string }>;
   readonly onTestPaused: events.Event<{ errors: reporterTypes.TestError[] }>;
 
   private _onCloseEmitter = new events.EventEmitter<void>();
   private _onReportEmitter = new events.EventEmitter<any>();
-  private _onStdioEmitter = new events.EventEmitter<{ type: 'stderr' | 'stdout'; text?: string | undefined; buffer?: string | undefined; }>();
+  private _onStdioEmitter = new events.EventEmitter<{ type: 'stderr' | 'stdout'; text?: string | undefined; buffer?: string | undefined }>();
   private _onTestFilesChangedEmitter = new events.EventEmitter<{ testFiles: string[] }>();
   private _onLoadTraceRequestedEmitter = new events.EventEmitter<{ traceUrl: string }>();
   private _onTestPausedEmitter = new events.EventEmitter<{ errors: reporterTypes.TestError[] }>();
 
   private _lastId = 0;
   private _transport: TestServerTransport;
-  private _callbacks = new Map<number, { resolve: (arg: any) => void, reject: (arg: Error) => void, error: TestServerConnectionClosedError }>();
+  private _callbacks = new Map<number, { resolve: (arg: any) => void; reject: (arg: Error) => void; error: TestServerConnectionClosedError }>();
   private _connectedPromise: Promise<void>;
   private _isClosed = false;
 
@@ -101,18 +100,20 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
       const { id, result, error, method, params } = message;
       if (id) {
         const callback = this._callbacks.get(id);
-        if (!callback)
+        if (!callback) {
           return;
+        }
         this._callbacks.delete(id);
-        if (error)
+        if (error) {
           callback.reject(new Error(error));
-        else
+        } else {
           callback.resolve(result);
+        }
       } else {
         this._dispatchEvent(method, params);
       }
     });
-    const pingInterval = setInterval(() => this._sendMessage('ping').catch(() => { }), 30000);
+    const pingInterval = setInterval(() => this._sendMessage('ping').catch(() => {}), 30000);
     this._connectedPromise = new Promise<void>((f, r) => {
       this._transport.onopen(f);
       this._transport.onerror(r);
@@ -121,8 +122,9 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
       this._isClosed = true;
       this._onCloseEmitter.fire();
       clearInterval(pingInterval);
-      for (const callback of this._callbacks.values())
+      for (const callback of this._callbacks.values()) {
         callback.reject(callback.error);
+      }
       this._callbacks.clear();
     });
   }
@@ -138,7 +140,7 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
     await this._connectedPromise;
     const id = ++this._lastId;
     const message = { id, method, params };
-    // Capture proper stack trace in the error here.
+    /** Capture proper stack trace in the error here. */
     const error = new TestServerConnectionClosedError(`${method}: test server connection closed`);
     this._transport.send(JSON.stringify(message));
     return new Promise((resolve, reject) => {
@@ -147,20 +149,21 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
   }
 
   private _sendMessageNoReply(method: string, params?: any) {
-    this._sendMessage(method, params).catch(() => { });
+    this._sendMessage(method, params).catch(() => {});
   }
 
   private _dispatchEvent(method: string, params?: any) {
-    if (method === 'report')
+    if (method === 'report') {
       this._onReportEmitter.fire(params);
-    else if (method === 'stdio')
+    } else if (method === 'stdio') {
       this._onStdioEmitter.fire(params);
-    else if (method === 'testFilesChanged')
+    } else if (method === 'testFilesChanged') {
       this._onTestFilesChangedEmitter.fire(params);
-    else if (method === 'loadTraceRequested')
+    } else if (method === 'loadTraceRequested') {
       this._onLoadTraceRequestedEmitter.fire(params);
-    else if (method === 'testPaused')
+    } else if (method === 'testPaused') {
       this._onTestPausedEmitter.fire(params);
+    }
   }
 
   async initialize(params: Parameters<TestServerInterface['initialize']>[0]): ReturnType<TestServerInterface['initialize']> {
@@ -231,7 +234,9 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
     return await this._sendMessage('runTests', params);
   }
 
-  async findRelatedTestFiles(params: Parameters<TestServerInterface['findRelatedTestFiles']>[0]): ReturnType<TestServerInterface['findRelatedTestFiles']> {
+  async findRelatedTestFiles(
+    params: Parameters<TestServerInterface['findRelatedTestFiles']>[0]
+  ): ReturnType<TestServerInterface['findRelatedTestFiles']> {
     return await this._sendMessage('findRelatedTestFiles', params);
   }
 
@@ -250,7 +255,6 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
   close() {
     try {
       this._transport.close();
-    } catch {
-    }
+    } catch {}
   }
 }

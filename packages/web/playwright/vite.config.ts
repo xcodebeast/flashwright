@@ -18,8 +18,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-// Serves the component gallery at /playwright/gallery/index.html for the
-// component tests, see playwright.config.ts.
+/**
+ * Serves the component gallery at /playwright/gallery/index.html for the
+ * component tests, see playwright.config.ts.
+ */
 export default defineConfig({
   root: path.resolve(__dirname, '..'),
   plugins: [react()],

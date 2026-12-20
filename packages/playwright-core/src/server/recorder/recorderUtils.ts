@@ -32,23 +32,33 @@ function buildFullSelector(framePath: string[], selector: string) {
   return [...framePath, selector].join(' >> internal:control=enter-frame >> ');
 }
 
-export async function buildFullSelectorForFrame(progress: Progress, frame: Frame, selector: string, timeout = isUnderTest() ? 10000 : 2000): Promise<string> {
+export async function buildFullSelectorForFrame(
+  progress: Progress,
+  frame: Frame,
+  selector: string,
+  timeout = isUnderTest() ? 10000 : 2000
+): Promise<string> {
   const framePath = await generateFrameSelector(progress, frame, timeout);
   const fullSelector = buildFullSelector(framePath, selector);
-  // Starting from frameLocator() is only worth it when it saves at least two frameLocator(selector) calls.
-  if (framePath.length < 2)
+  /** Starting from frameLocator() is only worth it when it saves at least two frameLocator(selector) calls. */
+  if (framePath.length < 2) {
     return fullSelector;
+  }
 
-  // Prefer the shortest selector that still pinpoints the target frame.
-  const result = await progress.race(raceAgainstDeadline(async () => {
-    for (let i = framePath.length; i >= 2; i--) {
-      const candidate = kAnyFrameSelector + ' >> ' + buildFullSelector(framePath.slice(i), selector);
-      if (await resolvesToFrame(progress, candidate, frame))
-        return candidate;
-    }
-  }, monotonicTime() + timeout));
-  if (!result.timedOut && result.result)
+  /** Prefer the shortest selector that still pinpoints the target frame. */
+  const result = await progress.race(
+    raceAgainstDeadline(async () => {
+      for (let i = framePath.length; i >= 2; i--) {
+        const candidate = kAnyFrameSelector + ' >> ' + buildFullSelector(framePath.slice(i), selector);
+        if (await resolvesToFrame(progress, candidate, frame)) {
+          return candidate;
+        }
+      }
+    }, monotonicTime() + timeout)
+  );
+  if (!result.timedOut && result.result) {
     return result.result;
+  }
 
   return fullSelector;
 }
@@ -57,8 +67,8 @@ async function resolvesToFrame(progress: Progress, selector: string, frame: Fram
   try {
     const resolved = await progress.race(frame._page.mainFrame().selectors.callOnSelector({ selector, strict: false }, () => true, {}));
     return resolved?.frame === frame;
-  } catch (e) {
-    // Errors like "matched in multiple frames" mean the selector does not pinpoint the frame.
+  } catch {
+    /** Errors like "matched in multiple frames" mean the selector does not pinpoint the frame. */
     return false;
   }
 }
@@ -66,11 +76,12 @@ async function resolvesToFrame(progress: Progress, selector: string, frame: Fram
 export function metadataToCallLog(metadata: CallMetadata, status: CallLogStatus, sdkLanguage: Language): CallLog {
   const title = renderTitleForCall(metadata, sdkLanguage);
   const subtitle = renderSubtitleForCall(metadata, sdkLanguage);
-  if (metadata.error)
+  if (metadata.error) {
     status = 'error';
+  }
   let duration = metadata.endTime ? metadata.endTime - metadata.startTime : undefined;
   if (typeof duration === 'number' && metadata.pauseStartTime && metadata.pauseEndTime) {
-    duration -= (metadata.pauseEndTime - metadata.pauseStartTime);
+    duration -= metadata.pauseEndTime - metadata.pauseStartTime;
     duration = Math.max(duration, 0);
   }
   const callLog: CallLog = {
@@ -86,23 +97,23 @@ export function metadataToCallLog(metadata: CallMetadata, status: CallLogStatus,
 }
 
 export function shouldMergeAction(actionInContext: actions.ActionInContext, lastAction: actions.ActionInContext | undefined): boolean {
-  if (!lastAction)
+  if (!lastAction) {
     return false;
+  }
   const action = actionInContext.action;
   const last = lastAction.action;
-  return action.name === 'fill' && last.name === 'fill'
-    && actionInContext.pageGuid === lastAction.pageGuid
-    && action.selector === last.selector;
+  return action.name === 'fill' && last.name === 'fill' && actionInContext.pageGuid === lastAction.pageGuid && action.selector === last.selector;
 }
 
 export function collapseActions(actions: actions.ActionInContext[]): actions.ActionInContext[] {
   const result: actions.ActionInContext[] = [];
   for (const action of actions) {
     const lastAction = result[result.length - 1];
-    if (shouldMergeAction(action, lastAction))
+    if (shouldMergeAction(action, lastAction)) {
       result[result.length - 1] = { ...action, signals: [...lastAction.signals, ...action.signals] };
-    else
+    } else {
       result.push(action);
+    }
   }
   return result;
 }
@@ -112,8 +123,9 @@ async function generateFrameSelector(progress: Progress, frame: Frame, timeout: 
   progress.setAllowConcurrentOrNestedRaces(true);
   while (frame) {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       break;
+    }
     selectorPromises.push(generateFrameSelectorInParent(progress, parent, frame, timeout));
     frame = parent;
   }
@@ -126,21 +138,23 @@ async function generateFrameSelectorInParent(prgoress: Progress, parent: Frame, 
   const result = await raceAgainstDeadline(async () => {
     try {
       const frameElement = await frame.frameElement(prgoress);
-      if (!frameElement || !parent)
+      if (!frameElement || !parent) {
         return;
+      }
       const utility = await parent.utilityContext();
       const injected = await utility.injectedScript();
       const selector = await injected.evaluate((injected, element) => {
         return injected.generateSelectorSimple(element as Element);
       }, frameElement);
       return selector;
-    } catch (e) {
-    }
+    } catch {}
   }, monotonicTime() + timeout);
-  if (!result.timedOut && result.result)
+  if (!result.timedOut && result.result) {
     return result.result;
+  }
 
-  if (frame.name())
+  if (frame.name()) {
     return `iframe[name=${quoteCSSAttributeValue(frame.name())}]`;
+  }
   return `iframe[src=${quoteCSSAttributeValue(frame.url())}]`;
 }

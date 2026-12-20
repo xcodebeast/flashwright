@@ -39,8 +39,9 @@ it('should not create pages automatically', async ({ browserType }) => {
   const browserSession = await browser.newBrowserCDPSession();
   const targets = [];
   browserSession.on('Target.targetCreated', async ({ targetInfo }) => {
-    if (targetInfo.type !== 'browser')
+    if (targetInfo.type !== 'browser') {
       targets.push(targetInfo);
+    }
   });
   await browserSession.send('Target.setDiscoverTargets', { discover: true });
   await browser.newContext();

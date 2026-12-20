@@ -1,4 +1,4 @@
-// Reporter that prints, per worker, when each test began and ended (ms since process start).
+/** Reporter that prints, per worker, when each test began and ended (ms since process start). */
 const { writeFileSync } = require('node:fs');
 const t0 = (() => {
   try {

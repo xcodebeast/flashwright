@@ -37,11 +37,11 @@ it.describe('algorithms', () => {
   for (const [type, zipped] of Object.entries({
     gzip: gzip(responseBody),
     deflate: deflate(responseBody),
-    br: brotliCompress(responseBody)
+    br: brotliCompress(responseBody),
   })) {
     it.describe(`${type} decompression`, () => {
       it(`should support decompression`, async ({ context, server }) => {
-        server.setRoute('/compressed', async (req, res) => {
+        server.setRoute('/compressed', async (_req, res) => {
           res.setHeader('Content-Encoding', type);
           res.end(await zipped);
         });
@@ -51,7 +51,7 @@ it.describe('algorithms', () => {
       });
 
       it(`should not fail if response content-length header is missing (${type})`, async ({ context, server }) => {
-        server.setRoute('/compressed', async (req, res) => {
+        server.setRoute('/compressed', async (_req, res) => {
           res.setHeader('Content-Encoding', type);
           res.removeHeader('Content-Length');
           res.end(await zipped);
@@ -62,7 +62,7 @@ it.describe('algorithms', () => {
       });
 
       it('should not fail with chunked responses (without Content-Length header)', async ({ context, server }) => {
-        server.setRoute('/compressed', async (req, res) => {
+        server.setRoute('/compressed', async (_req, res) => {
           res.setHeader('Content-Encoding', type);
           res.setHeader('Transfer-Encoding', 'chunked');
           res.removeHeader('Content-Length');
@@ -75,7 +75,7 @@ it.describe('algorithms', () => {
       });
 
       it('should not fail with an empty response without content-length header (Z_BUF_ERROR)', async ({ context, server }) => {
-        server.setRoute('/compressed', async (req, res) => {
+        server.setRoute('/compressed', async (_req, res) => {
           res.setHeader('Content-Encoding', type);
           res.removeHeader('Content-Length');
           res.end();
@@ -86,7 +86,7 @@ it.describe('algorithms', () => {
       });
 
       it('should not fail with an empty response with content-length header (Z_BUF_ERROR)', async ({ context, server }) => {
-        server.setRoute('/compressed', async (req, res) => {
+        server.setRoute('/compressed', async (_req, res) => {
           res.setHeader('Content-Encoding', type);
           res.end();
         });

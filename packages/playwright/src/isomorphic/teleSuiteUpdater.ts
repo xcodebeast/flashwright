@@ -35,7 +35,7 @@ export type TeleSuiteUpdaterTestModel = {
 };
 
 export type TeleSuiteUpdaterOptions = {
-  onUpdate: (force?: boolean) => void,
+  onUpdate: (force?: boolean) => void;
   onError?: (error: reporterTypes.TestError) => void;
   pathSeparator: string;
 };
@@ -73,32 +73,41 @@ export class TeleSuiteUpdater {
 
       onConfigure: (config: reporterTypes.FullConfig) => {
         this.config = config;
-        // TeleReportReceiver is merging everything into a single suite, so when we
-        // run one test, we still get many tests via rootSuite.allTests().length.
-        // To work around that, have a dedicated per-run receiver that will only have
-        // suite for a single test run, and hence will have correct total.
-        this._lastRunReceiver = new TeleReporterReceiver({
-          version: () => 'v2',
-          onBegin: (suite: reporterTypes.Suite) => {
-            this._lastRunTestCount = suite.allTests().length;
-            this._lastRunReceiver = undefined;
+        /**
+         * TeleReportReceiver is merging everything into a single suite, so when we
+         * run one test, we still get many tests via rootSuite.allTests().length.
+         * To work around that, have a dedicated per-run receiver that will only have
+         * suite for a single test run, and hence will have correct total.
+         */
+        this._lastRunReceiver = new TeleReporterReceiver(
+          {
+            version: () => 'v2',
+            onBegin: (suite: reporterTypes.Suite) => {
+              this._lastRunTestCount = suite.allTests().length;
+              this._lastRunReceiver = undefined;
+            },
+          },
+          {
+            mergeProjects: true,
+            mergeTestCases: false,
+            resolvePath: createPathResolve(this._options.pathSeparator),
           }
-        }, {
-          mergeProjects: true,
-          mergeTestCases: false,
-          resolvePath: createPathResolve(this._options.pathSeparator),
-        });
+        );
         void this._lastRunReceiver.dispatch({ method: 'onConfigure', params: { config } });
       },
 
       onBegin: (suite: reporterTypes.Suite) => {
-        if (!this.rootSuite)
+        if (!this.rootSuite) {
           this.rootSuite = suite as TeleSuite;
-        // As soon as new test tree is built add previous results, before calling onUpdate
-        // to avoid flashing empty results in the UI.
+        }
+        /**
+         * As soon as new test tree is built add previous results, before calling onUpdate
+         * to avoid flashing empty results in the UI.
+         */
         if (this._testResultsSnapshot) {
-          for (const test of this.rootSuite.allTests())
+          for (const test of this.rootSuite.allTests()) {
             test.results = this._testResultsSnapshot?.get(test.id) || test.results;
+          }
           this._testResultsSnapshot = undefined;
         }
         this.progress.total = this._lastRunTestCount;
@@ -112,18 +121,19 @@ export class TeleSuiteUpdater {
         this._options.onUpdate(true);
       },
 
-      onTestBegin: (test: reporterTypes.TestCase, testResult: reporterTypes.TestResult) => {
+      onTestBegin: (_test: reporterTypes.TestCase, testResult: reporterTypes.TestResult) => {
         (testResult as any)[statusEx] = 'running';
         this._options.onUpdate();
       },
 
       onTestEnd: (test: reporterTypes.TestCase, testResult: reporterTypes.TestResult) => {
-        if (test.outcome() === 'skipped')
+        if (test.outcome() === 'skipped') {
           ++this.progress.skipped;
-        else if (test.outcome() === 'unexpected')
+        } else if (test.outcome() === 'unexpected') {
           ++this.progress.failed;
-        else
+        } else {
           ++this.progress.passed;
+        }
         (testResult as any)[statusEx] = testResult.status;
         this._options.onUpdate();
       },
@@ -140,27 +150,33 @@ export class TeleSuiteUpdater {
       onConfigure: (c: reporterTypes.FullConfig) => {
         this.config = c;
       },
-      onError: (error: reporterTypes.TestError) => this._handleOnError(error)
+      onError: (error: reporterTypes.TestError) => this._handleOnError(error),
     });
-    for (const message of report)
+    for (const message of report) {
       void receiver.dispatch(message);
+    }
   }
 
   processListReport(report: any[]) {
-    // Save test results and reset all projects, the results will be restored after
-    // new project structure is built.
+    /**
+     * Save test results and reset all projects, the results will be restored after
+     * new project structure is built.
+     */
     const tests = this.rootSuite?.allTests() || [];
     this._testResultsSnapshot = new Map(tests.map(test => [test.id, test.results]));
     this._receiver.reset();
-    for (const message of report)
+    for (const message of report) {
       void this._receiver.dispatch(message);
+    }
   }
 
   processTestReportEvent(message: any) {
-    // The order of receiver dispatches matters here, we want to assign `lastRunTestCount`
-    // before we use it.
-    this._lastRunReceiver?.dispatch(message)?.catch(() => { });
-    this._receiver.dispatch(message)?.catch(() => { });
+    /**
+     * The order of receiver dispatches matters here, we want to assign `lastRunTestCount`
+     * before we use it.
+     */
+    this._lastRunReceiver?.dispatch(message)?.catch(() => {});
+    this._receiver.dispatch(message)?.catch(() => {});
   }
 
   private _handleOnError(error: reporterTypes.TestError) {
@@ -183,13 +199,15 @@ function createPathResolve(pathSeparator: string) {
   return (rootDir: string, relativePath: string) => {
     const segments: string[] = [];
     for (const segment of [...rootDir.split(pathSeparator), ...relativePath.split(pathSeparator)]) {
-      // Careful with "C:\\" on win32 and "/root" on posix.
+      /** Careful with "C:\\" on win32 and "/root" on posix. */
       const isAfterDrive = pathSeparator === '\\' && segments.length === 1 && segments[0].endsWith(':');
       const isFirst = !segments.length;
-      if (!segment && !isFirst && !isAfterDrive)
+      if (!segment && !isFirst && !isAfterDrive) {
         continue;
-      if (segment === '.')
+      }
+      if (segment === '.') {
         continue;
+      }
       if (segment === '..') {
         segments.pop();
         continue;

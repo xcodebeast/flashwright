@@ -17,28 +17,31 @@
 import { test, expect } from './ui-mode-fixtures';
 
 test('should render html report git info metadata', async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'reporter.ts': `
+  const { page } = await runUITest(
+    {
+      'reporter.ts': `
       module.exports = class Reporter {
         onBegin(config, suite) {
           console.log('ci.link:', config.metadata['ci'].commitHref);
         }
       }
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         reporter: './reporter.ts',
       });
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('should work', async ({}) => {});
-    `
-  }, {
-    JENKINS_URL: '1',
-    BUILD_URL: 'https://playwright.dev',
-  });
+    `,
+    },
+    {
+      JENKINS_URL: '1',
+      BUILD_URL: 'https://playwright.dev',
+    }
+  );
 
   await page.getByTitle('Run all').click();
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');

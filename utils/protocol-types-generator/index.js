@@ -21,7 +21,7 @@ async function generateChromiumProtocol(executablePath) {
   const page = await browser.newPage();
   await page.goto(`http://localhost:9339/json/protocol`);
   const text = await page.evaluate(() => document.documentElement.innerText);
-  // Replace broken comment in the protocol.
+  /** Replace broken comment in the protocol. */
   const json = JSON.parse(text.replace('*://*:*/*.css', '<example>'));
   await browser.close();
   await fs.promises.writeFile(outputPath, jsonToTS(json));

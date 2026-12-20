@@ -31,7 +31,11 @@ const CopyPromptButton: React.FC<{ prompt: string }> = ({ prompt }) => {
     <CopyToClipboardTextButton
       value={prompt}
       description='Copy prompt'
-      copiedDescription={<>Copied <span className='codicon codicon-copy' style={{ marginLeft: '5px' }}/></>}
+      copiedDescription={
+        <>
+          Copied <span className='codicon codicon-copy' style={{ marginLeft: '5px' }} />
+        </>
+      }
       style={{ width: '120px', justifyContent: 'center' }}
     />
   );
@@ -43,16 +47,28 @@ type ErrorsTabModel = {
 
 export function useErrorsTabModel(model: TraceModel | undefined): ErrorsTabModel {
   return React.useMemo(() => {
-    if (!model)
+    if (!model) {
       return { errors: new Map() };
+    }
     const errors = new Map<string, ErrorDescription>();
-    for (const error of model.errorDescriptors)
+    for (const error of model.errorDescriptors) {
       errors.set(error.message, error);
+    }
     return { errors };
   }, [model]);
 }
 
-function ErrorView({ message, error, sdkLanguage, revealInSource }: { message: string, error: ErrorDescription, sdkLanguage: Language, revealInSource: (error: ErrorDescription) => void }) {
+function ErrorView({
+  message,
+  error,
+  sdkLanguage,
+  revealInSource,
+}: {
+  message: string;
+  error: ErrorDescription;
+  sdkLanguage: Language;
+  revealInSource: (error: ErrorDescription) => void;
+}) {
   let location: string | undefined;
   let longLocation: string | undefined;
   const stackFrame = error.stack?.[0];
@@ -62,56 +78,74 @@ function ErrorView({ message, error, sdkLanguage, revealInSource }: { message: s
     longLocation = stackFrame.file + ':' + stackFrame.line;
   }
 
-  return <div style={{ display: 'flex', flexDirection: 'column', overflowX: 'clip' }}>
-    <div className='hbox' style={{
-      alignItems: 'center',
-      padding: '5px 10px',
-      minHeight: 36,
-      fontWeight: 'bold',
-      color: 'var(--vscode-errorForeground)',
-      flex: 0,
-    }}>
-      {error.action && renderAction(error.action, { sdkLanguage })}
-      {location && <div className='action-location'>
-        @ <button type='button' title={longLocation} aria-label={`Go to source: ${longLocation}`} onClick={() => revealInSource(error)}>{location}</button>
-      </div>}
-    </div>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', overflowX: 'clip' }}>
+      <div
+        className='hbox'
+        style={{
+          alignItems: 'center',
+          padding: '5px 10px',
+          minHeight: 36,
+          fontWeight: 'bold',
+          color: 'var(--vscode-errorForeground)',
+          flex: 0,
+        }}
+      >
+        {error.action && renderAction(error.action, { sdkLanguage })}
+        {location && (
+          <div className='action-location'>
+            @{' '}
+            <button type='button' title={longLocation} aria-label={`Go to source: ${longLocation}`} onClick={() => revealInSource(error)}>
+              {location}
+            </button>
+          </div>
+        )}
+      </div>
 
-    <ErrorMessage error={message} />
-  </div>;
+      <ErrorMessage error={message} />
+    </div>
+  );
 }
 
 export const ErrorsTab: React.FunctionComponent<{
-  errorsModel: ErrorsTabModel,
-  wallTime: number,
-  sdkLanguage: Language,
-  revealInSource: (error: ErrorDescription) => void,
-  testRunMetadata: MetadataWithCommitInfo | undefined,
+  errorsModel: ErrorsTabModel;
+  wallTime: number;
+  sdkLanguage: Language;
+  revealInSource: (error: ErrorDescription) => void;
+  testRunMetadata: MetadataWithCommitInfo | undefined;
 }> = ({ errorsModel, sdkLanguage, revealInSource, wallTime, testRunMetadata }) => {
   const model = useTraceModel();
 
-  const prompt = useAsyncMemo(async () => {
-    const attachment = model?.attachments.find(a => a.name === 'error-context');
-    if (!attachment)
-      return undefined;
-    let text = await fetch(attachmentURL(model, attachment)).then(r => r.text());
-    if (!text)
-      return undefined;
-    if (testRunMetadata?.gitDiff)
-      text += '\n\n# Local changes\n\n```diff\n' + testRunMetadata.gitDiff + '\n```';
-    return text;
-  }, [model, testRunMetadata], undefined);
+  const prompt = useAsyncMemo(
+    async () => {
+      const attachment = model?.attachments.find(a => a.name === 'error-context');
+      if (!attachment) {
+        return undefined;
+      }
+      let text = await fetch(attachmentURL(model, attachment)).then(r => r.text());
+      if (!text) {
+        return undefined;
+      }
+      if (testRunMetadata?.gitDiff) {
+        text += '\n\n# Local changes\n\n```diff\n' + testRunMetadata.gitDiff + '\n```';
+      }
+      return text;
+    },
+    [model, testRunMetadata],
+    undefined
+  );
 
-  if (!errorsModel.errors.size)
+  if (!errorsModel.errors.size) {
     return <PlaceholderPanel text='No errors' />;
+  }
 
-  return <div className='fill' style={{ overflow: 'auto' }}>
-    <span style={{ position: 'absolute', right: '5px', top: '5px', zIndex: 1 }}>
-      {prompt && <CopyPromptButton prompt={prompt} />}
-    </span>
-    {[...errorsModel.errors.entries()].map(([message, error]) => {
-      const errorId = `error-${wallTime}-${message}`;
-      return <ErrorView key={errorId} message={message} error={error} revealInSource={revealInSource} sdkLanguage={sdkLanguage} />;
-    })}
-  </div>;
+  return (
+    <div className='fill' style={{ overflow: 'auto' }}>
+      <span style={{ position: 'absolute', right: '5px', top: '5px', zIndex: 1 }}>{prompt && <CopyPromptButton prompt={prompt} />}</span>
+      {[...errorsModel.errors.entries()].map(([message, error]) => {
+        const errorId = `error-${wallTime}-${message}`;
+        return <ErrorView key={errorId} message={message} error={error} revealInSource={revealInSource} sdkLanguage={sdkLanguage} />;
+      })}
+    </div>
+  );
 };

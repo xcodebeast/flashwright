@@ -35,34 +35,51 @@ import type { TeleSuiteUpdaterTestModel } from '@testIsomorphic/teleSuiteUpdater
 const TestTreeView = TreeView<TreeItem>;
 
 export const TestListView: React.FC<{
-  filterText: string,
-  testTree: TestTree,
-  testServerConnection: TestServerConnection | undefined,
-  testModel?: TeleSuiteUpdaterTestModel,
-  runTests: (mode: 'bounce-if-busy' | 'queue-if-busy', filter: { testIds: Iterable<string>, locations: Iterable<string> }) => void,
-  runningState?: { testIds: Set<string>, itemSelectedByUser?: boolean, completed?: boolean },
-  watchAll: boolean,
-  watchedTreeIds: { value: Set<string> },
-  setWatchedTreeIds: (ids: { value: Set<string> }) => void,
-  isLoading?: boolean,
-  onItemSelected: (item: { treeItem?: TreeItem, testCase?: reporterTypes.TestCase, testFile?: SourceLocation }) => void,
-  requestedCollapseAllCount: number,
-  requestedExpandAllCount: number,
-  setFilterText: (text: string) => void,
-  onRevealSource: () => void,
-}> = ({ filterText, testModel, testServerConnection, testTree, runTests, runningState, watchAll, watchedTreeIds, setWatchedTreeIds, isLoading, onItemSelected, requestedCollapseAllCount, requestedExpandAllCount, setFilterText, onRevealSource }) => {
+  filterText: string;
+  testTree: TestTree;
+  testServerConnection: TestServerConnection | undefined;
+  testModel?: TeleSuiteUpdaterTestModel;
+  runTests: (mode: 'bounce-if-busy' | 'queue-if-busy', filter: { testIds: Iterable<string>; locations: Iterable<string> }) => void;
+  runningState?: { testIds: Set<string>; itemSelectedByUser?: boolean; completed?: boolean };
+  watchAll: boolean;
+  watchedTreeIds: { value: Set<string> };
+  setWatchedTreeIds: (ids: { value: Set<string> }) => void;
+  isLoading?: boolean;
+  onItemSelected: (item: { treeItem?: TreeItem; testCase?: reporterTypes.TestCase; testFile?: SourceLocation }) => void;
+  requestedCollapseAllCount: number;
+  requestedExpandAllCount: number;
+  setFilterText: (text: string) => void;
+  onRevealSource: () => void;
+}> = ({
+  filterText,
+  testModel,
+  testServerConnection,
+  testTree,
+  runTests,
+  runningState,
+  watchAll,
+  watchedTreeIds,
+  setWatchedTreeIds,
+  isLoading,
+  onItemSelected,
+  requestedCollapseAllCount,
+  requestedExpandAllCount,
+  setFilterText,
+  onRevealSource,
+}) => {
   const [treeState, setTreeState] = React.useState<TreeState>({ expandedItems: new Map() });
   const [selectedTreeItemId, setSelectedTreeItemId] = React.useState<string | undefined>();
   const [collapseAllCount, setCollapseAllCount] = React.useState(requestedCollapseAllCount);
   const [expandAllCount, setExpandAllCount] = React.useState(requestedExpandAllCount);
 
-  // Look for a first failure within the run batch to select it.
+  /** Look for a first failure within the run batch to select it. */
   React.useEffect(() => {
-    // If collapse was requested, clear the expanded items and return w/o selected item.
+    /** If collapse was requested, clear the expanded items and return w/o selected item. */
     if (collapseAllCount !== requestedCollapseAllCount) {
       treeState.expandedItems.clear();
-      for (const item of testTree.flatTreeItems())
+      for (const item of testTree.flatTreeItems()) {
         treeState.expandedItems.set(item.id, false);
+      }
       setCollapseAllCount(requestedCollapseAllCount);
       setSelectedTreeItemId(undefined);
       setTreeState({ ...treeState });
@@ -71,58 +88,79 @@ export const TestListView: React.FC<{
 
     if (expandAllCount !== requestedExpandAllCount) {
       treeState.expandedItems.clear();
-      for (const item of testTree.flatTreeItems())
+      for (const item of testTree.flatTreeItems()) {
         treeState.expandedItems.set(item.id, true);
+      }
       setExpandAllCount(requestedExpandAllCount);
       setSelectedTreeItemId(undefined);
       setTreeState({ ...treeState });
       return;
     }
 
-    if (!runningState || runningState.itemSelectedByUser)
+    if (!runningState || runningState.itemSelectedByUser) {
       return;
+    }
     let selectedTreeItem: TreeItem | undefined;
     const visit = (treeItem: TreeItem) => {
       treeItem.children.forEach(visit);
-      if (selectedTreeItem)
+      if (selectedTreeItem) {
         return;
+      }
       if (treeItem.status === 'failed') {
-        if (treeItem.kind === 'test' && runningState.testIds.has(treeItem.test.id))
+        if (treeItem.kind === 'test' && runningState.testIds.has(treeItem.test.id)) {
           selectedTreeItem = treeItem;
-        else if (treeItem.kind === 'case' && runningState.testIds.has(treeItem.tests[0]?.id))
+        } else if (treeItem.kind === 'case' && runningState.testIds.has(treeItem.tests[0]?.id)) {
           selectedTreeItem = treeItem;
+        }
       }
     };
     visit(testTree.rootItem);
 
-    if (selectedTreeItem)
+    if (selectedTreeItem) {
       setSelectedTreeItemId(selectedTreeItem.id);
-  }, [runningState, setSelectedTreeItemId, testTree, collapseAllCount, setCollapseAllCount, requestedCollapseAllCount, expandAllCount, setExpandAllCount, requestedExpandAllCount, treeState, setTreeState]);
+    }
+  }, [
+    runningState,
+    setSelectedTreeItemId,
+    testTree,
+    collapseAllCount,
+    setCollapseAllCount,
+    requestedCollapseAllCount,
+    expandAllCount,
+    setExpandAllCount,
+    requestedExpandAllCount,
+    treeState,
+    setTreeState,
+  ]);
 
-  // Compute selected item
+  /** Compute selected item */
   const selectedTreeItem = React.useMemo(() => {
-    if (!selectedTreeItemId)
+    if (!selectedTreeItemId) {
       return undefined;
+    }
     return testTree.treeItemById(selectedTreeItemId);
   }, [selectedTreeItemId, testTree]);
 
-  // Handle selection effects separately
+  /** Handle selection effects separately */
   React.useEffect(() => {
-    if (!testModel)
+    if (!testModel) {
       return;
+    }
     const testFile = itemLocation(selectedTreeItem, testModel);
     let selectedTest: reporterTypes.TestCase | undefined;
-    if (selectedTreeItem?.kind === 'test')
+    if (selectedTreeItem?.kind === 'test') {
       selectedTest = selectedTreeItem.test;
-    else if (selectedTreeItem?.kind === 'case' && selectedTreeItem.tests.length === 1)
+    } else if (selectedTreeItem?.kind === 'case' && selectedTreeItem.tests.length === 1) {
       selectedTest = selectedTreeItem.tests[0];
+    }
     onItemSelected({ treeItem: selectedTreeItem, testCase: selectedTest, testFile });
   }, [testModel, selectedTreeItem, onItemSelected]);
 
-  // Update watch all.
+  /** Update watch all. */
   React.useEffect(() => {
-    if (isLoading)
+    if (isLoading) {
       return;
+    }
     if (watchAll) {
       testServerConnection?.watchNoReply({ fileNames: testTree.fileNames() });
     } else {
@@ -130,8 +168,9 @@ export const TestListView: React.FC<{
       for (const itemId of watchedTreeIds.value) {
         const treeItem = testTree.treeItemById(itemId);
         const fileName = treeItem?.location.file;
-        if (fileName)
+        if (fileName) {
           fileNames.add(fileName);
+        }
       }
       testServerConnection?.watchNoReply({ fileNames: [...fileNames] });
     }
@@ -147,62 +186,108 @@ export const TestListView: React.FC<{
     e.stopPropagation();
     if (e.metaKey || e.ctrlKey) {
       const parts = filterText.split(' ');
-      if (parts.includes(tag))
-        setFilterText(parts.filter(t => t !== tag).join(' ').trim());
-      else
+      if (parts.includes(tag)) {
+        setFilterText(
+          parts
+            .filter(t => t !== tag)
+            .join(' ')
+            .trim()
+        );
+      } else {
         setFilterText((filterText + ' ' + tag).trim());
+      }
     } else {
-      // Replace all existing tags with this tag.
-      setFilterText((filterText.split(' ').filter(t => !t.startsWith('@')).join(' ') + ' ' + tag).trim());
+      /** Replace all existing tags with this tag. */
+      setFilterText(
+        (
+          filterText
+            .split(' ')
+            .filter(t => !t.startsWith('@'))
+            .join(' ') +
+          ' ' +
+          tag
+        ).trim()
+      );
     }
   };
 
-  return <TestTreeView
-    name='tests'
-    treeState={treeState}
-    setTreeState={setTreeState}
-    rootItem={testTree.rootItem}
-    dataTestId='test-tree'
-    render={treeItem => {
-      const prefixId = treeItem.id.replace(/[^\w\d-_]/g, '-');
-      const labelId = prefixId + '-label';
-      const timeId = prefixId + '-time';
-      return <div className='hbox ui-mode-tree-item' aria-labelledby={`${labelId} ${timeId}`}>
-        <div id={labelId} className='ui-mode-tree-item-title'>
-          <span>{treeItem.title}</span>
-          {treeItem.kind === 'case' ? treeItem.tags.map(tag => <TagView key={tag} tag={tag.slice(1)} onClick={e => handleTagClick(e, tag)} />) : null}
-        </div>
-        {!!treeItem.duration && treeItem.status !== 'skipped' && <div id={timeId} className='ui-mode-tree-item-time'>{msToString(treeItem.duration)}</div>}
-        <Toolbar noMinHeight={true} noShadow={true}>
-          <ToolbarButton icon='play' title='Run' onClick={() => runTreeItem(treeItem)} disabled={!!runningState && !runningState.completed}></ToolbarButton>
-          <ToolbarButton icon='go-to-file' title='Show source' onClick={onRevealSource} style={(treeItem.kind === 'group' && treeItem.subKind === 'folder') ? { visibility: 'hidden' } : {}}></ToolbarButton>
-          {!watchAll && <ToolbarButton icon='eye' title='Watch' onClick={() => {
-            if (watchedTreeIds.value.has(treeItem.id))
-              watchedTreeIds.value.delete(treeItem.id);
-            else
-              watchedTreeIds.value.add(treeItem.id);
-            setWatchedTreeIds({ ...watchedTreeIds });
-          }} toggled={watchedTreeIds.value.has(treeItem.id)}></ToolbarButton>}
-        </Toolbar>
-      </div>;
-    }}
-    icon={treeItem => testStatusIcon(treeItem.status)}
-    title={treeItem => treeItem.title}
-    selectedItem={selectedTreeItem}
-    onAccepted={runTreeItem}
-    onSelected={treeItem => {
-      if (runningState)
-        runningState.itemSelectedByUser = true;
-      setSelectedTreeItemId(treeItem.id);
-    }}
-    isError={treeItem => treeItem.kind === 'group' ? treeItem.hasLoadErrors : false}
-    autoExpandDepth={filterText ? 5 : 1}
-    noItemsMessage={isLoading ? 'Loading\u2026' : 'No tests'} />;
+  return (
+    <TestTreeView
+      name='tests'
+      treeState={treeState}
+      setTreeState={setTreeState}
+      rootItem={testTree.rootItem}
+      dataTestId='test-tree'
+      render={treeItem => {
+        const prefixId = treeItem.id.replace(/[^\w\d-_]/g, '-');
+        const labelId = prefixId + '-label';
+        const timeId = prefixId + '-time';
+        return (
+          <div className='hbox ui-mode-tree-item' aria-labelledby={`${labelId} ${timeId}`}>
+            <div id={labelId} className='ui-mode-tree-item-title'>
+              <span>{treeItem.title}</span>
+              {treeItem.kind === 'case'
+                ? treeItem.tags.map(tag => <TagView key={tag} tag={tag.slice(1)} onClick={e => handleTagClick(e, tag)} />)
+                : null}
+            </div>
+            {!!treeItem.duration && treeItem.status !== 'skipped' && (
+              <div id={timeId} className='ui-mode-tree-item-time'>
+                {msToString(treeItem.duration)}
+              </div>
+            )}
+            <Toolbar noMinHeight={true} noShadow={true}>
+              <ToolbarButton
+                icon='play'
+                title='Run'
+                onClick={() => runTreeItem(treeItem)}
+                disabled={!!runningState && !runningState.completed}
+              ></ToolbarButton>
+              <ToolbarButton
+                icon='go-to-file'
+                title='Show source'
+                onClick={onRevealSource}
+                style={treeItem.kind === 'group' && treeItem.subKind === 'folder' ? { visibility: 'hidden' } : {}}
+              ></ToolbarButton>
+              {!watchAll && (
+                <ToolbarButton
+                  icon='eye'
+                  title='Watch'
+                  onClick={() => {
+                    if (watchedTreeIds.value.has(treeItem.id)) {
+                      watchedTreeIds.value.delete(treeItem.id);
+                    } else {
+                      watchedTreeIds.value.add(treeItem.id);
+                    }
+                    setWatchedTreeIds({ ...watchedTreeIds });
+                  }}
+                  toggled={watchedTreeIds.value.has(treeItem.id)}
+                ></ToolbarButton>
+              )}
+            </Toolbar>
+          </div>
+        );
+      }}
+      icon={treeItem => testStatusIcon(treeItem.status)}
+      title={treeItem => treeItem.title}
+      selectedItem={selectedTreeItem}
+      onAccepted={runTreeItem}
+      onSelected={treeItem => {
+        if (runningState) {
+          runningState.itemSelectedByUser = true;
+        }
+        setSelectedTreeItemId(treeItem.id);
+      }}
+      isError={treeItem => (treeItem.kind === 'group' ? treeItem.hasLoadErrors : false)}
+      autoExpandDepth={filterText ? 5 : 1}
+      noItemsMessage={isLoading ? 'Loading\u2026' : 'No tests'}
+    />
+  );
 };
 
 function itemLocation(item: TreeItem | undefined, model: TeleSuiteUpdaterTestModel | undefined): SourceLocation | undefined {
-  if (!item || !model)
+  if (!item || !model) {
     return;
+  }
   return {
     file: item.location.file,
     line: item.location.line,
@@ -210,6 +295,6 @@ function itemLocation(item: TreeItem | undefined, model: TeleSuiteUpdaterTestMod
     source: {
       errors: model.loadErrors.filter(e => e.location?.file === item.location.file).map(e => ({ line: e.location!.line, message: e.message! })),
       content: undefined,
-    }
+    },
   };
 }

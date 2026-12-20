@@ -35,7 +35,7 @@ test('should poll predicate', async ({ runInlineTest }) => {
         let i = 0;
         await test.expect.poll(() => Promise.resolve(++i)).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
@@ -67,7 +67,7 @@ test('should compile', async ({ runTSC }) => {
         // @ts-expect-error
         await test.expect.poll(() => page.locator('foo')).not.toBeEnabled();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -79,14 +79,16 @@ test('should respect timeout', async ({ runInlineTest }) => {
       test('should fail', async () => {
         await test.expect.poll(() => false, { timeout: 100 }).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Timeout 100ms exceeded while waiting on the predicate');
   expect(result.output).toContain('Received: false');
-  expect(result.output).toContain(`
+  expect(result.output).toContain(
+    `
   4 |         await test.expect.poll(() => false, { timeout: 100 }).
-  `.trim());
+  `.trim()
+  );
 });
 
 test('should fail when passed in non-function', async ({ runInlineTest }) => {
@@ -96,7 +98,7 @@ test('should fail when passed in non-function', async ({ runInlineTest }) => {
       test('should fail', async () => {
         await test.expect.poll(false).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: `expect.poll()` accepts only function as a first argument');
@@ -109,7 +111,7 @@ test('should fail when used with web-first assertion', async ({ runInlineTest })
       test('should fail', async ({ page }) => {
         await test.expect.poll(() => page.locator('body')).toHaveText('foo');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: `expect.poll()` does not support "toHaveText" matcher');
@@ -122,7 +124,7 @@ test('should time out when running infinite predicate', async ({ runInlineTest }
       test('should fail', async ({ page }) => {
         await test.expect.poll(() => new Promise(x => {}), { timeout: 100 }).toBe(42);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Timeout 100ms exceeded');
@@ -135,7 +137,7 @@ test('should show error that is thrown from predicate', async ({ runInlineTest }
       test('should fail', async ({ page }) => {
         await test.expect.poll(() => { throw new Error('foo bar baz'); }, { timeout: 100 }).toBe(42);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('foo bar baz');
@@ -153,7 +155,7 @@ test('should not retry predicate that threw an error', async ({ runInlineTest })
           return 42;
         }).toBe(42);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('foo bar baz');
@@ -168,7 +170,7 @@ test('should support .not predicate', async ({ runInlineTest }) => {
         await test.expect.poll(() => ++i).not.toBeLessThan(3);
         expect(i).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -201,7 +203,7 @@ test('should support custom matchers', async ({ runInlineTest }) => {
         let i = 0;
         await expect.poll(() => ++i).toBeWithinRange(3, Number.MAX_VALUE);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -219,66 +221,81 @@ test('should respect interval', async ({ runInlineTest }) => {
         expect(probes).toBe(2);
         expect(Date.now() - startTime).toBeLessThan(5000);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('should show intermediate result for poll that spills over test time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('should fail', async () => {
         await test.expect.poll(() => 3).toBe(2);
       });
-    `
-  }, { timeout: 2000 });
+    `,
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Expected: 2');
   expect(result.output).toContain('Received: 3');
 });
 
-test('should propagate promise rejections', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32256' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should propagate promise rejections',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32256' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('should fail', async () => {
         await expect.poll(() => Promise.reject('some error')).toBe({ foo: 'baz' });
       });
-    `
-  });
+    `,
+    });
 
-  expect(result.output).toContain('some error');
-});
+    expect(result.output).toContain('some error');
+  }
+);
 
-test('should propagate string exception from async arrow function', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32256' } }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should propagate string exception from async arrow function',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32256' } },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('should fail', async () => {
         await expect.poll(async () => { throw 'some error' }).toBe({ foo: 'baz' });
       });
-    `
-  });
+    `,
+    });
 
-  expect(result.output).toContain('some error');
-});
+    expect(result.output).toContain('some error');
+  }
+);
 
-test('should show custom message', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32582' }
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should show custom message',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32582' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('should fail', async () => {
         await expect.poll(() => 1, { message: 'custom message', timeout: 500 }).toBe(2);
       });
     `,
-  });
-  expect(result.output).toContain('Error: custom message');
-  expect(result.output).toContain('Expected: 2');
-  expect(result.output).toContain('Received: 1');
-});
+    });
+    expect(result.output).toContain('Error: custom message');
+    expect(result.output).toContain('Expected: 2');
+    expect(result.output).toContain('Received: 1');
+  }
+);
 
 test('should swallow matcher errors and predicate errors', async ({ runInlineTest }) => {
   const result = await runInlineTest({

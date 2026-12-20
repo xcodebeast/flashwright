@@ -17,15 +17,18 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should repeat from command line', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test', ({}, testInfo) => {
         console.log('REPEAT ' + testInfo.repeatEachIndex);
         expect(1).toBe(1);
       });
-    `
-  }, { 'repeat-each': 3 });
+    `,
+    },
+    { 'repeat-each': 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('REPEAT 0');
@@ -45,7 +48,7 @@ test('should repeat based on config', async ({ runInlineTest }) => {
     'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('my test', ({}, testInfo) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);

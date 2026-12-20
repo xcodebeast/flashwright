@@ -44,8 +44,8 @@ import type { RegisteredListener } from '@utils/eventsHelper';
 
 const recorderSymbol = Symbol('recorderSymbol');
 
-type BindingSource = { frame: Frame, page: Page };
-type RecorderParams = channels.BrowserContextShowRecorderParams & { recorderMode?: 'default' | 'api', hideToolbar?: boolean };
+type BindingSource = { frame: Frame; page: Page };
+type RecorderParams = channels.BrowserContextShowRecorderParams & { recorderMode?: 'default' | 'api'; hideToolbar?: boolean };
 
 export const RecorderEvent = {
   PausedStateChanged: 'pausedStateChanged',
@@ -76,7 +76,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   private _context: BrowserContext;
   private _params: RecorderParams;
   private _mode: Mode;
-  private _highlightedSelector: { selector: string, anyFrame: boolean } | undefined;
+  private _highlightedSelector: { selector: string; anyFrame: boolean } | undefined;
   private _overlayState: OverlayState = { offsetX: 0 };
   private _currentCallsMetadata = new Map<CallMetadata, SdkObject>();
   private _actionPoints = new Map<string, Point>();
@@ -97,7 +97,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   static forContext(context: BrowserContext, params: RecorderParams): Promise<Recorder> {
     let recorderPromise = (context as any)[recorderSymbol] as Promise<Recorder>;
     if (!recorderPromise) {
-      // Flashwright: a recorder stays installed in its context; never hand it to another test.
+      /** Flashwright: a recorder stays installed in its context; never hand it to another test. */
       context.preventReuse();
       recorderPromise = Recorder._create(context, params);
       (context as any)[recorderSymbol] = recorderPromise;
@@ -126,12 +126,14 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
     this._signalProcessor = new RecorderSignalProcessor({
       addAction: (actionInContext: actions.ActionInContext) => {
-        if (this._enabled)
+        if (this._enabled) {
           this.emit(RecorderEvent.ActionAdded, actionInContext);
+        }
       },
       addSignal: (signal: actions.SignalInContext) => {
-        if (this._enabled)
+        if (this._enabled) {
           this.emit(RecorderEvent.SignalAdded, signal);
+        }
       },
     });
 
@@ -139,9 +141,11 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
       this._signalProcessor.flush();
       this.emit(RecorderEvent.ContextClosed);
     });
-    this._listeners.push(eventsHelper.addEventListener(process, 'exit', () => {
-      this.emit(RecorderEvent.ContextClosed);
-    }));
+    this._listeners.push(
+      eventsHelper.addEventListener(process, 'exit', () => {
+        this.emit(RecorderEvent.ContextClosed);
+      })
+    );
 
     this._setEnabled(params.mode === 'recording');
 
@@ -150,7 +154,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     context.instrumentation.addListener(this, context);
 
     if (isUnderTest()) {
-      // Most of our tests put elements at the top left, so get out of the way.
+      /** Most of our tests put elements at the top left, so get out of the way. */
       this._overlayState.offsetX = 200;
     }
   }
@@ -172,13 +176,15 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
         const hasActiveScreenshotCommand = [...this._currentCallsMetadata.keys()].some(isScreenshotCommand);
         if (!hasActiveScreenshotCommand) {
           for (const [metadata, sdkObject] of this._currentCallsMetadata) {
-            if (source.page === sdkObject.attribution.page)
+            if (source.page === sdkObject.attribution.page) {
               actionPoint = this._actionPoints.get(metadata.id) || actionPoint;
+            }
           }
         }
         let mode = this._mode;
-        if (this._pickLocatorPage && source.page !== this._pickLocatorPage)
+        if (this._pickLocatorPage && source.page !== this._pickLocatorPage) {
           mode = 'none';
+        }
         const uiState: UIState = {
           mode,
           actionPoint,
@@ -195,14 +201,16 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
       });
 
       await this._context.exposeBinding(progress, '__pw_recorderSetMode', async ({ frame }, mode: Mode) => {
-        if (frame.parentFrame())
+        if (frame.parentFrame()) {
           return;
+        }
         await this.setMode(mode);
       });
 
       await this._context.exposeBinding(progress, '__pw_recorderSetOverlayState', async ({ frame }, state: OverlayState) => {
-        if (frame.parentFrame())
+        if (frame.parentFrame()) {
           return;
+        }
         this._overlayState = state;
       });
 
@@ -211,33 +219,43 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
       });
 
       this._context.on(BrowserContext.Events.Page, (page: Page) => this._onPage(page));
-      for (const page of this._context.announcedPages())
+      for (const page of this._context.announcedPages()) {
         this._onPage(page);
+      }
       this._context.dialogManager.addDialogHandler(dialog => {
         this._onDialog(dialog.page());
-        // Not handling the dialog, let it automatically close.
+        /** Not handling the dialog, let it automatically close. */
         return false;
       });
 
-      await this._context.exposeBinding(progress, '__pw_recorderPerformAction',
-          (source: BindingSource, action: actions.PerformableAction) => this._performAction(progress, source.frame, action));
+      await this._context.exposeBinding(progress, '__pw_recorderPerformAction', (source: BindingSource, action: actions.PerformableAction) =>
+        this._performAction(progress, source.frame, action)
+      );
 
-      await this._context.exposeBinding(progress, '__pw_recorderRecordAction',
-          (source: BindingSource, action: actions.Action, preconditionSelector?: string) => this._recordAction(progress, source.frame, action, preconditionSelector));
+      await this._context.exposeBinding(
+        progress,
+        '__pw_recorderRecordAction',
+        (source: BindingSource, action: actions.Action, preconditionSelector?: string) =>
+          this._recordAction(progress, source.frame, action, preconditionSelector)
+      );
 
-      await progress.race(this._context.extendInjectedScript(rawRecorderSource.source, { recorderMode: this._recorderMode, hideToolbar: !!this._params.hideToolbar }));
+      await progress.race(
+        this._context.extendInjectedScript(rawRecorderSource.source, { recorderMode: this._recorderMode, hideToolbar: !!this._params.hideToolbar })
+      );
     });
 
-    if (this._debugger.isPaused())
+    if (this._debugger.isPaused()) {
       this._pausedStateChanged();
+    }
     this._debugger.on(Debugger.Events.PausedStateChanged, () => this._pausedStateChanged());
   }
 
   private _pausedStateChanged() {
-    // If we are called upon page.pause, we don't have metadatas, populate them.
+    /** If we are called upon page.pause, we don't have metadatas, populate them. */
     const pausedDetails = this._debugger.pausedDetails();
-    if (pausedDetails && !this._currentCallsMetadata.has(pausedDetails.metadata))
+    if (pausedDetails && !this._currentCallsMetadata.has(pausedDetails.metadata)) {
       this._onBeforeCall(pausedDetails.sdkObject, pausedDetails.metadata);
+    }
     this.emit(RecorderEvent.PausedStateChanged, this._debugger.isPaused());
     this._updateUserSources();
     this._updateCallLog([...this._currentCallsMetadata.keys()]);
@@ -252,8 +270,9 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   }
 
   async setMode(mode: Mode) {
-    if (this._mode === mode)
+    if (this._mode === mode) {
       return;
+    }
     this._updateHighlightedSelector(undefined).catch(() => {});
     this._mode = mode;
     this.emit(RecorderEvent.ModeChanged, this._mode);
@@ -261,16 +280,18 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     this._debugger.setMuted(this._isRecording());
     if (this._mode !== 'none' && this._mode !== 'standby') {
       let pageToFocus = this._pickLocatorPage;
-      if (!pageToFocus && this._context.announcedPages().length === 1)
+      if (!pageToFocus && this._context.announcedPages().length === 1) {
         pageToFocus = this._context.announcedPages()[0];
+      }
       pageToFocus?.bringToFront(nullProgress).catch(() => {});
     }
     await this._refreshOverlay();
   }
 
   async pickLocator(progress: Progress, page: Page): Promise<string> {
-    if (this._mode !== 'none')
+    if (this._mode !== 'none') {
       await progress.race(this.setMode('none'));
+    }
 
     const selectorPromise = new ManualPromise<string>();
     let recorderChangedState = false;
@@ -278,8 +299,9 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
       selectorPromise.resolve(elementInfo.selector);
     };
     const onModeChanged = () => {
-      if (this._mode === 'inspecting')
+      if (this._mode === 'inspecting') {
         return;
+      }
       recorderChangedState = true;
       selectorPromise.reject(new Error('Locator picking was cancelled'));
     };
@@ -289,7 +311,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     ];
     try {
       const doPickLocator = async () => {
-        // Prevent unhandled rejection in case of cancellation during setMode
+        /** Prevent unhandled rejection in case of cancellation during setMode */
         selectorPromise.catch(() => {});
         this._pickLocatorPage = page;
         await this.setMode('inspecting');
@@ -299,8 +321,9 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     } finally {
       eventsHelper.removeEventListeners(listeners);
       this._pickLocatorPage = undefined;
-      if (!recorderChangedState)
+      if (!recorderChangedState) {
         await progress.race(this.setMode('none'));
+      }
     }
   }
 
@@ -311,11 +334,13 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   async setHighlightedSelector(selector: string) {
     const converted = locatorOrSelectorAsSelector(this._currentLanguage, selector, this._context.selectors().testIdAttributeName());
-    await this._updateHighlightedSelector(converted || undefined, true /* anyFrame */);
+    /** anyFrame = true */
+    await this._updateHighlightedSelector(converted || undefined, true);
   }
 
   async setHighlightedAriaTemplate(ariaTemplate: AriaTemplateNode) {
-    await this._updateHighlightedSelector('aria-template=' + JSON.stringify(ariaTemplate), true /* anyFrame */);
+    /** anyFrame = true */
+    await this._updateHighlightedSelector('aria-template=' + JSON.stringify(ariaTemplate), true);
   }
 
   step() {
@@ -352,8 +377,9 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     const pausedDetails = this._debugger.pausedDetails();
     if (pausedDetails?.metadata.location) {
       const source = this._userSources.get(pausedDetails.metadata.location.file);
-      if (source)
+      if (source) {
         return source.id;
+      }
     }
   }
 
@@ -367,22 +393,27 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   private async _updateHighlightedSelector(selector: string | undefined, anyFrame = false) {
     const previous = this._highlightedSelector;
-    if (!previous && !selector)
+    if (!previous && !selector) {
       return;
-    if (previous && previous.selector === selector && previous.anyFrame === anyFrame)
+    }
+    if (previous && previous.selector === selector && previous.anyFrame === anyFrame) {
       return;
+    }
     this._highlightedSelector = selector === undefined ? undefined : { selector, anyFrame };
-    await Promise.all(this._context.announcedPages().map(async page => {
-      if (previous)
-        await page.highlightController.removeHighlight(previous.selector).catch(() => {});
-      if (selector)
-        await page.highlightController.addHighlight(selector, { anyFrame }).catch(() => {});
-    }));
+    await Promise.all(
+      this._context.announcedPages().map(async page => {
+        if (previous) {
+          await page.highlightController.removeHighlight(previous.selector).catch(() => {});
+        }
+        if (selector) {
+          await page.highlightController.addHighlight(selector, { anyFrame }).catch(() => {});
+        }
+      })
+    );
   }
 
   private async _refreshOverlay() {
-    await Promise.all(this._context.announcedPages().map(
-        page => page.safeNonStallingEvaluateInAllFrames('window.__pw_refreshOverlay()', 'main')));
+    await Promise.all(this._context.announcedPages().map(page => page.safeNonStallingEvaluateInAllFrames('window.__pw_refreshOverlay()', 'main')));
   }
 
   async onBeforeCall(progress: Progress, sdkObject: SdkObject) {
@@ -390,45 +421,51 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   }
 
   private _onBeforeCall(sdkObject: SdkObject, metadata: CallMetadata) {
-    if (this._omitCallTracking || this._isRecording())
+    if (this._omitCallTracking || this._isRecording()) {
       return;
+    }
     this._currentCallsMetadata.set(metadata, sdkObject);
     this._updateUserSources();
     this._updateCallLog([metadata]);
-    if (isScreenshotCommand(metadata))
+    if (isScreenshotCommand(metadata)) {
       this.hideHighlightedSelector();
-    else if (!metadata.internal && metadata.params && metadata.params.selector)
+    } else if (!metadata.internal && metadata.params && metadata.params.selector) {
       this._updateHighlightedSelector(metadata.params.selector).catch(() => {});
+    }
   }
 
   async onAfterCall(progress: Progress) {
     const { metadata } = progress;
     this._actionPoints.delete(metadata.id);
-    if (this._omitCallTracking || this._isRecording())
+    if (this._omitCallTracking || this._isRecording()) {
       return;
-    if (!metadata.error)
+    }
+    if (!metadata.error) {
       this._currentCallsMetadata.delete(metadata);
+    }
     this._updateUserSources();
     this._updateCallLog([metadata]);
   }
 
-  async onBeforeInputAction(progress: Progress, sdkObject: SdkObject, point?: Point): Promise<void> {
+  async onBeforeInputAction(progress: Progress, _sdkObject: SdkObject, point?: Point): Promise<void> {
     const { metadata } = progress;
-    if (point)
+    if (point) {
       this._actionPoints.set(metadata.id, point);
+    }
   }
 
   private _updateUserSources() {
-    // Remove old decorations.
+    /** Remove old decorations. */
     for (const source of this._userSources.values()) {
       source.highlight = [];
       source.revealLine = undefined;
     }
 
-    // Apply new decorations.
+    /** Apply new decorations. */
     for (const metadata of this._currentCallsMetadata.keys()) {
-      if (!metadata.location)
+      if (!metadata.location) {
         continue;
+      }
       const { file, line } = metadata.location;
       let source = this._userSources.get(file);
       if (!source) {
@@ -437,29 +474,33 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
       }
       if (line) {
         const paused = this._debugger.isPaused(metadata);
-        source.highlight.push({ line, type: metadata.error ? 'error' : (paused ? 'paused' : 'running') });
+        source.highlight.push({ line, type: metadata.error ? 'error' : paused ? 'paused' : 'running' });
         source.revealLine = line;
       }
     }
     this.emit(RecorderEvent.UserSourcesChanged, this.userSources(), this.pausedSourceId());
   }
 
-  async onCallLog(sdkObject: SdkObject, metadata: CallMetadata, logName: string, message: string): Promise<void> {
+  async onCallLog(_sdkObject: SdkObject, metadata: CallMetadata, _logName: string, _message: string): Promise<void> {
     this._updateCallLog([metadata]);
   }
 
   private _updateCallLog(metadatas: CallMetadata[]) {
-    if (this._isRecording())
+    if (this._isRecording()) {
       return;
+    }
     const logs: CallLog[] = [];
     for (const metadata of metadatas) {
-      if (!metadata.method || metadata.internal)
+      if (!metadata.method || metadata.internal) {
         continue;
+      }
       let status: CallLogStatus = 'done';
-      if (this._currentCallsMetadata.has(metadata))
+      if (this._currentCallsMetadata.has(metadata)) {
         status = 'in-progress';
-      if (this._debugger.isPaused(metadata))
+      }
+      if (this._debugger.isPaused(metadata)) {
         status = 'paused';
+      }
       logs.push(metadataToCallLog(metadata, status, this._currentLanguage));
     }
     this._callLogs = logs;
@@ -473,21 +514,23 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   private _readSource(fileName: string): string {
     try {
       return fs.readFileSync(fileName, 'utf-8');
-    } catch (e) {
+    } catch {
       return '// No source available';
     }
   }
 
   private _setEnabled(enabled: boolean) {
-    if (this._enabled && !enabled)
+    if (this._enabled && !enabled) {
       this._signalProcessor.flush();
+    }
     this._enabled = enabled;
   }
 
   private async _onPage(page: Page) {
     const frame = page.mainFrame();
-    if (this._highlightedSelector)
+    if (this._highlightedSelector) {
       page.highlightController.addHighlight(this._highlightedSelector.selector, { anyFrame: this._highlightedSelector.anyFrame }).catch(() => {});
+    }
     page.on(Page.Events.Close, () => {
       this._signalProcessor.addAction({
         pageGuid: page.guid,
@@ -528,8 +571,9 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   clear(): void {
     if (this._params.mode === 'recording') {
-      for (const page of this._context.announcedPages())
+      for (const page of this._context.announcedPages()) {
         this._onFrameNavigated(page.mainFrame(), page);
+      }
     }
   }
 
@@ -543,10 +587,12 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
   }
 
   private async _recordAction(progress: Progress, frame: Frame, action: actions.Action, preconditionSelector?: string) {
-    if (preconditionSelector)
+    if (preconditionSelector) {
       this._signalProcessor.signal(frame, { name: 'expect', selector: await buildFullSelectorForFrame(progress, frame, preconditionSelector) });
-    if ('selector' in action)
+    }
+    if ('selector' in action) {
       action.selector = await buildFullSelectorForFrame(progress, frame, action.selector);
+    }
     const actionInContext: actions.ActionInContext = {
       pageGuid: frame._page.guid,
       action,
@@ -555,7 +601,7 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     this._signalProcessor.addAction(actionInContext);
   }
 
-  private _onFrameNavigated(frame: Frame, page: Page) {
+  private _onFrameNavigated(frame: Frame, _page: Page) {
     this._signalProcessor.signal(frame, { name: 'navigation', url: frame.url() });
   }
 
@@ -565,7 +611,10 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   private _onDownload(page: Page) {
     ++this._lastDownloadOrdinal;
-    this._signalProcessor.signal(page.mainFrame(), { name: 'download', downloadAlias: this._lastDownloadOrdinal ? String(this._lastDownloadOrdinal) : '' });
+    this._signalProcessor.signal(page.mainFrame(), {
+      name: 'download',
+      downloadAlias: this._lastDownloadOrdinal ? String(this._lastDownloadOrdinal) : '',
+    });
   }
 
   private _onDialog(page: Page) {
@@ -579,11 +628,14 @@ function isScreenshotCommand(metadata: CallMetadata) {
 }
 
 function languageForFile(file: string): Language {
-  if (file.endsWith('.py'))
+  if (file.endsWith('.py')) {
     return 'python';
-  if (file.endsWith('.java'))
+  }
+  if (file.endsWith('.java')) {
     return 'java';
-  if (file.endsWith('.cs'))
+  }
+  if (file.endsWith('.cs')) {
     return 'csharp';
+  }
   return 'javascript';
 }

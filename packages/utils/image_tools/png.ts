@@ -18,10 +18,12 @@ import zlib from 'zlib';
 
 import type { ImageData } from '@isomorphic/imageUtils';
 
-// Flashwright: decodes the PNGs browsers produce (8-bit RGB or RGBA, not interlaced, no
-// palette or transparency key) about twice as fast as pngjs, with the same RGBA result.
-// Returns undefined for anything else, including damaged files, so callers fall back to pngjs
-// and keep its behavior and error messages.
+/**
+ * Flashwright: decodes the PNGs browsers produce (8-bit RGB or RGBA, not interlaced, no
+ * palette or transparency key) about twice as fast as pngjs, with the same RGBA result.
+ * Returns undefined for anything else, including damaged files, so callers fall back to pngjs
+ * and keep its behavior and error messages.
+ */
 export function decodeSimplePng(buffer: Buffer): ImageData | undefined {
   try {
     return decode(buffer);
@@ -33,10 +35,11 @@ export function decodeSimplePng(buffer: Buffer): ImageData | undefined {
 const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function decode(buffer: Buffer): ImageData | undefined {
-  // pngjs verifies chunk checksums; without a native crc32 the fast path is skipped.
+  /** pngjs verifies chunk checksums; without a native crc32 the fast path is skipped. */
   const crc32 = (zlib as any).crc32 as ((data: Buffer) => number) | undefined;
-  if (!crc32 || buffer.length < 8 || !buffer.subarray(0, 8).equals(signature))
+  if (!crc32 || buffer.length < 8 || !buffer.subarray(0, 8).equals(signature)) {
     return;
+  }
   let width = 0;
   let height = 0;
   let channels = 0;
@@ -46,16 +49,19 @@ function decode(buffer: Buffer): ImageData | undefined {
   while (pos + 12 <= buffer.length) {
     const length = buffer.readUInt32BE(pos);
     const end = pos + 12 + length;
-    if (end > buffer.length)
+    if (end > buffer.length) {
       return;
+    }
     const type = buffer.toString('latin1', pos + 4, pos + 8);
     const data = buffer.subarray(pos + 8, pos + 8 + length);
-    if (crc32(buffer.subarray(pos + 4, pos + 8 + length)) !== buffer.readUInt32BE(pos + 8 + length))
+    if (crc32(buffer.subarray(pos + 4, pos + 8 + length)) !== buffer.readUInt32BE(pos + 8 + length)) {
       return;
+    }
     if (type === 'IHDR') {
       const [bitDepth, colorType, compression, filter, interlace] = data.subarray(8, 13);
-      if (length !== 13 || bitDepth !== 8 || (colorType !== 2 && colorType !== 6) || compression || filter || interlace)
+      if (length !== 13 || bitDepth !== 8 || (colorType !== 2 && colorType !== 6) || compression || filter || interlace) {
         return;
+      }
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
       channels = colorType === 6 ? 4 : 3;
@@ -69,13 +75,15 @@ function decode(buffer: Buffer): ImageData | undefined {
     }
     pos = end;
   }
-  if (!ended || !width || !height || !compressed.length)
+  if (!ended || !width || !height || !compressed.length) {
     return;
+  }
 
   const stride = width * channels;
   const raw = zlib.inflateSync(Buffer.concat(compressed));
-  if (raw.length < height * (stride + 1))
+  if (raw.length < height * (stride + 1)) {
     return;
+  }
   const out = Buffer.allocUnsafe(width * height * 4);
   let previous = new Uint8Array(stride);
   let current = new Uint8Array(stride);
@@ -87,16 +95,19 @@ function decode(buffer: Buffer): ImageData | undefined {
         current.set(row);
         break;
       case 1:
-        for (let i = 0; i < stride; i++)
+        for (let i = 0; i < stride; i++) {
           current[i] = row[i] + (i >= channels ? current[i - channels] : 0);
+        }
         break;
       case 2:
-        for (let i = 0; i < stride; i++)
+        for (let i = 0; i < stride; i++) {
           current[i] = row[i] + previous[i];
+        }
         break;
       case 3:
-        for (let i = 0; i < stride; i++)
+        for (let i = 0; i < stride; i++) {
           current[i] = row[i] + (((i >= channels ? current[i - channels] : 0) + previous[i]) >> 1);
+        }
         break;
       case 4:
         for (let i = 0; i < stride; i++) {

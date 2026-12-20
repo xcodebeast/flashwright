@@ -35,12 +35,13 @@ const license = `/**
  * limitations under the License.
  */`;
 
-// Story ids follow the gallery convention in main.tsx.
-export function storyTypes(options: { prefix: string, src: string, outFile: string }): Plugin {
+/** Story ids follow the gallery convention in main.tsx. */
+export function storyTypes(options: { prefix: string; src: string; outFile: string }): Plugin {
   const generate = () => {
     const content = render(listStoryFiles(options.src), options);
-    if (fs.existsSync(options.outFile) && fs.readFileSync(options.outFile, 'utf8') === content)
+    if (fs.existsSync(options.outFile) && fs.readFileSync(options.outFile, 'utf8') === content) {
       return;
+    }
     fs.writeFileSync(options.outFile, content);
   };
   return {
@@ -51,8 +52,9 @@ export function storyTypes(options: { prefix: string, src: string, outFile: stri
     },
     configureServer(server) {
       const onFile = (file: string) => {
-        if (storyFile.test(file))
+        if (storyFile.test(file)) {
           generate();
+        }
       };
       server.watcher.on('add', onFile);
       server.watcher.on('unlink', onFile);
@@ -64,15 +66,16 @@ function listStoryFiles(dir: string): string[] {
   const result: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory())
+    if (entry.isDirectory()) {
       result.push(...listStoryFiles(file));
-    else if (storyFile.test(entry.name))
+    } else if (storyFile.test(entry.name)) {
       result.push(file);
+    }
   }
   return result.sort();
 }
 
-function render(files: string[], { prefix, src, outFile }: { prefix: string, src: string, outFile: string }): string {
+function render(files: string[], { prefix, src, outFile }: { prefix: string; src: string; outFile: string }): string {
   const outDir = path.dirname(outFile);
   const posix = (p: string) => p.split(path.sep).join('/');
   const entries = files.map(file => {

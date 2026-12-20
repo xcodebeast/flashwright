@@ -52,7 +52,7 @@ export class DebugController extends SdkObject {
     this._playwright = playwright;
   }
 
-  initialize(progress: Progress, codegenId: string, sdkLanguage: Language) {
+  initialize(_progress: Progress, _codegenId: string, sdkLanguage: Language) {
     this._sdkLanguage = sdkLanguage;
   }
 
@@ -60,7 +60,7 @@ export class DebugController extends SdkObject {
     this._setReportStateChanged(false);
   }
 
-  setReportStateChanged(progress: Progress, enabled: boolean) {
+  setReportStateChanged(_progress: Progress, enabled: boolean) {
     this._setReportStateChanged(enabled);
   }
 
@@ -78,7 +78,7 @@ export class DebugController extends SdkObject {
     }
   }
 
-  async setRecorderMode(progress: Progress, params: { mode: Mode, testIdAttributeName?: string, generateAutoExpect?: boolean }) {
+  async setRecorderMode(progress: Progress, params: { mode: Mode; testIdAttributeName?: string; generateAutoExpect?: boolean }) {
     await this._closeBrowsersWithoutPages(progress);
     this._generateAutoExpect = !!params.generateAutoExpect;
 
@@ -92,87 +92,98 @@ export class DebugController extends SdkObject {
       return;
     }
 
-    if (!this._playwright.allBrowsers().length)
+    if (!this._playwright.allBrowsers().length) {
       await this._playwright.chromium.launch(progress, { headless: !!process.env.PW_DEBUG_CONTROLLER_HEADLESS });
-    // Create page if none.
+    }
+    /** Create page if none. */
     const pages = this._playwright.allPages();
     if (!pages.length) {
       const [browser] = this._playwright.allBrowsers();
       const context = await browser.newContextForReuse(progress, {});
       await context.newPage(progress);
     }
-    // Update test id attribute.
+    /** Update test id attribute. */
     if (params.testIdAttributeName) {
-      for (const page of this._playwright.allPages())
+      for (const page of this._playwright.allPages()) {
         page.browserContext.selectors().setTestIdAttributeName(params.testIdAttributeName);
+      }
     }
-    // Toggle the mode.
+    /** Toggle the mode. */
     for (const recorder of await progress.race(this._allRecorders())) {
       recorder.hideHighlightedSelector();
       recorder.setMode(params.mode);
     }
   }
 
-  async highlight(progress: Progress, params: { selector?: string, ariaTemplate?: string }) {
-    // Assert parameters validity.
-    if (params.selector)
+  async highlight(progress: Progress, params: { selector?: string; ariaTemplate?: string }) {
+    /** Assert parameters validity. */
+    if (params.selector) {
       unsafeLocatorOrSelectorAsSelector(this._sdkLanguage, params.selector, 'data-testid');
+    }
     const ariaTemplate = params.ariaTemplate ? parseAriaSnapshotUnsafe(yaml, params.ariaTemplate) : undefined;
     const promises = [];
     for (const recorder of await progress.race(this._allRecorders())) {
-      if (ariaTemplate)
+      if (ariaTemplate) {
         promises.push(recorder.setHighlightedAriaTemplate(ariaTemplate));
-      else if (params.selector)
+      } else if (params.selector) {
         promises.push(recorder.setHighlightedSelector(params.selector));
+      }
     }
     await progress.race(Promise.all(promises));
   }
 
   async hideHighlight(progress: Progress) {
     const promises = [];
-    // Hide all active recorder highlights.
-    for (const recorder of await progress.race(this._allRecorders()))
+    /** Hide all active recorder highlights. */
+    for (const recorder of await progress.race(this._allRecorders())) {
       promises.push(recorder.hideHighlightedSelector());
-    // Hide all locator.highlight highlights.
+    }
+    /** Hide all locator.highlight highlights. */
     promises.push(...this._playwright.allPages().map(p => p.highlightController.hideHighlights().catch(() => {})));
     await progress.race(Promise.all(promises));
   }
 
   async resume(progress: Progress) {
-    for (const recorder of await progress.race(this._allRecorders()))
+    for (const recorder of await progress.race(this._allRecorders())) {
       recorder.resume();
+    }
   }
 
-  kill(progress: Progress) {
+  kill(_progress: Progress) {
     gracefullyProcessExitDoNotHang(0);
   }
 
   private _emitSnapshot(initial: boolean) {
     const pageCount = this._playwright.allPages().length;
-    if (initial && !pageCount)
+    if (initial && !pageCount) {
       return;
+    }
     this.emit(DebugController.Events.StateChanged, { pageCount });
   }
 
   private async _allRecorders(): Promise<Recorder[]> {
     const contexts = new Set<BrowserContext>();
-    for (const page of this._playwright.allPages())
+    for (const page of this._playwright.allPages()) {
       contexts.add(page.browserContext);
+    }
     const recorders = await Promise.all([...contexts].map(c => Recorder.forContext(c, { omitCallTracking: true })));
     const nonNullRecorders = recorders.filter(Boolean) as Recorder[];
-    for (const recorder of recorders)
+    for (const recorder of recorders) {
       wireListeners(recorder, this);
+    }
     return nonNullRecorders;
   }
 
   private async _closeBrowsersWithoutPages(progress: Progress) {
     for (const browser of this._playwright.allBrowsers()) {
       for (const context of browser.contexts()) {
-        if (!context.pages().length)
+        if (!context.pages().length) {
           await context.close(progress, { reason: 'Browser collected' });
+        }
       }
-      if (!browser.contexts())
+      if (!browser.contexts()) {
         await browser.close(progress, { reason: 'Browser collected' });
+      }
     }
   }
 }
@@ -180,12 +191,14 @@ export class DebugController extends SdkObject {
 const wiredSymbol = Symbol('wired');
 
 function wireListeners(recorder: Recorder, debugController: DebugController) {
-  if ((recorder as any)[wiredSymbol])
+  if ((recorder as any)[wiredSymbol]) {
     return;
+  }
   (recorder as any)[wiredSymbol] = true;
 
   const actions: actions.ActionInContext[] = [];
-  const languageGenerator = new JavaScriptLanguageGenerator(/* isPlaywrightTest */true);
+  /** isPlaywrightTest */
+  const languageGenerator = new JavaScriptLanguageGenerator(true);
 
   const actionsChanged = () => {
     const { header, footer, text, actionTexts } = generateCode(collapseActions(actions), languageGenerator, {
@@ -199,7 +212,11 @@ function wireListeners(recorder: Recorder, debugController: DebugController) {
 
   recorder.on(RecorderEvent.ElementPicked, (elementInfo: ElementInfo) => {
     const locator: string = asLocator(debugController._sdkLanguage, elementInfo.selector);
-    debugController.emit(DebugController.Events.InspectRequested, { selector: elementInfo.selector, locator, ariaSnapshot: elementInfo.ariaSnapshot });
+    debugController.emit(DebugController.Events.InspectRequested, {
+      selector: elementInfo.selector,
+      locator,
+      ariaSnapshot: elementInfo.ariaSnapshot,
+    });
   });
   recorder.on(RecorderEvent.PausedStateChanged, (paused: boolean) => {
     debugController.emit(DebugController.Events.Paused, { paused });
@@ -212,18 +229,22 @@ function wireListeners(recorder: Recorder, debugController: DebugController) {
     actionsChanged();
   });
   recorder.on(RecorderEvent.ModeChanged, (mode: Mode) => {
-    // Recording session has ended (mode switched to 'none' when the client
-    // stops recording, or 'standby' when the recorder toolbar pauses it):
-    // drop the accumulated actions, so that the next session does not leak
-    // them into the emitted source (the client would re-insert the stale
-    // last action into the editor).
-    if (mode === 'none' || mode === 'standby')
+    /**
+     * Recording session has ended (mode switched to 'none' when the client
+     * stops recording, or 'standby' when the recorder toolbar pauses it):
+     * drop the accumulated actions, so that the next session does not leak
+     * them into the emitted source (the client would re-insert the stale
+     * last action into the editor).
+     */
+    if (mode === 'none' || mode === 'standby') {
       actions.length = 0;
+    }
   });
   recorder.on(RecorderEvent.SignalAdded, (signal: actions.SignalInContext) => {
     const lastAction = actions.findLast(a => a.pageGuid === signal.pageGuid);
-    if (lastAction)
+    if (lastAction) {
       lastAction.signals.push(signal.signal);
+    }
     actionsChanged();
   });
 }

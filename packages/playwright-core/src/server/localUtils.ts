@@ -32,20 +32,21 @@ import type * as har from '@isomorphic/trace/versions/har';
 import type EventEmitter from 'events';
 import type { Progress } from './progress';
 
-
 export type StackSession = {
   file: string;
   writer: Promise<void>;
   tmpDir: string | undefined;
   callStacks: channels.ClientSideCallMetadata[];
   live?: boolean;
-  // Flashwright: see callerLane.
+  /** Flashwright: see callerLane. */
   lane?: unknown;
 };
 
-// Flashwright: the test runner's workers that share a process (see its workersPerProcess) each run
-// in a lane of their own, where an in-process client's calls arrive; a trace records the calls of
-// the lane that started it.
+/**
+ * Flashwright: the test runner's workers that share a process (see its workersPerProcess) each run
+ * in a lane of their own, where an in-process client's calls arrive; a trace records the calls of
+ * the lane that started it.
+ */
 function callerLane(): unknown {
   return (globalThis as any)[Symbol.for('flashwright.lanes')]?.currentLane();
 }
@@ -57,18 +58,21 @@ export async function zip(progress: Progress, stackSessions: Map<string, StackSe
 
   const addFile = (file: string, name: string) => {
     try {
-      // Flashwright: resources, like an application bundle in every test's trace, compress at the
-      // fastest level: 14 -> 5 ms for a 1 MB script, 20% larger.
-      if (fs.statSync(file).isFile())
+      /**
+       * Flashwright: resources, like an application bundle in every test's trace, compress at the
+       * fastest level: 14 -> 5 ms for a 1 MB script, 20% larger.
+       */
+      if (fs.statSync(file).isFile()) {
         zipFile.addFile(file, name, name.startsWith('resources/') ? { compressionLevel: 1 } : undefined);
-    } catch (e) {
-    }
+      }
+    } catch {}
   };
 
-  for (const entry of params.entries)
+  for (const entry of params.entries) {
     addFile(entry.value, entry.name);
+  }
 
-  // Add stacks and the sources.
+  /** Add stacks and the sources. */
   const stackSession = params.stacksId ? stackSessions.get(params.stacksId) : undefined;
   if (stackSession?.callStacks.length) {
     await progress.race(stackSession.writer);
@@ -76,33 +80,37 @@ export async function zip(progress: Progress, stackSessions: Map<string, StackSe
     zipFile.addBuffer(buffer, 'trace.stacks');
   }
 
-  // Collect sources from stacks.
+  /** Collect sources from stacks. */
   if (params.includeSources) {
     const sourceFiles = new Set<string>(params.additionalSources);
     for (const { stack } of stackSession?.callStacks || []) {
-      if (!stack)
+      if (!stack) {
         continue;
-      for (const { file } of stack)
+      }
+      for (const { file } of stack) {
         sourceFiles.add(file);
+      }
     }
-    for (const sourceFile of sourceFiles)
+    for (const sourceFile of sourceFiles) {
       addFile(sourceFile, 'src/' + calculateSha1(sourceFile) + path.extname(sourceFile));
+    }
   }
 
   if (params.mode === 'write') {
-    // New file, just compress the entries.
+    /** New file, just compress the entries. */
     await progress.race(fs.promises.mkdir(path.dirname(params.zipFile), { recursive: true }));
     zipFile.end(undefined, () => {
-      zipFile.outputStream.pipe(fs.createWriteStream(params.zipFile))
-          .on('close', () => promise.resolve())
-          .on('error', error => promise.reject(error));
+      zipFile.outputStream
+        .pipe(fs.createWriteStream(params.zipFile))
+        .on('close', () => promise.resolve())
+        .on('error', error => promise.reject(error));
     });
     await progress.race(promise);
     await deleteStackSession(progress, stackSessions, params.stacksId);
     return;
   }
 
-  // File already exists. Repack and add new entries.
+  /** File already exists. Repack and add new entries. */
   const tempFile = params.zipFile + '.tmp';
   await progress.race(fs.promises.rename(params.zipFile, tempFile));
 
@@ -117,13 +125,17 @@ export async function zip(progress: Progress, stackSessions: Map<string, StackSe
 
     const finalizeRepack = () => {
       zipFile.end(undefined, () => {
-        zipFile.outputStream.pipe(fs.createWriteStream(params.zipFile))
-            .on('close', () => {
-              fs.promises.unlink(tempFile).then(() => {
+        zipFile.outputStream
+          .pipe(fs.createWriteStream(params.zipFile))
+          .on('close', () => {
+            fs.promises
+              .unlink(tempFile)
+              .then(() => {
                 promise.resolve();
-              }).catch(error => promise.reject(error));
-            })
-            .on('error', error => promise.reject(error));
+              })
+              .catch(error => promise.reject(error));
+          })
+          .on('error', error => promise.reject(error));
       });
     };
 
@@ -139,8 +151,9 @@ export async function zip(progress: Progress, stackSessions: Map<string, StackSe
           return;
         }
         zipFile.addReadStream(readStream!, entry.fileName);
-        if (--pendingEntries === 0)
+        if (--pendingEntries === 0) {
           finalizeRepack();
+        }
       });
     });
   });
@@ -150,23 +163,30 @@ export async function zip(progress: Progress, stackSessions: Map<string, StackSe
 
 async function deleteStackSession(progress: Progress, stackSessions: Map<string, StackSession>, stacksId?: string) {
   const session = stacksId ? stackSessions.get(stacksId) : undefined;
-  if (!session)
+  if (!session) {
     return;
+  }
   await progress.race(session.writer);
   stackSessions.delete(stacksId!);
-  if (session.tmpDir)
+  if (session.tmpDir) {
     await progress.race(removeFolders([session.tmpDir]));
+  }
 }
 
-export async function harOpen(progress: Progress, harBackends: Map<string, HarBackend>, params: channels.LocalUtilsHarOpenParams): Promise<channels.LocalUtilsHarOpenResult> {
+export async function harOpen(
+  progress: Progress,
+  harBackends: Map<string, HarBackend>,
+  params: channels.LocalUtilsHarOpenParams
+): Promise<channels.LocalUtilsHarOpenResult> {
   let harBackend: HarBackend;
   if (/\.zip$/i.test(params.file)) {
     const zipFile = new ZipFile(params.file);
     try {
       const entryNames = await progress.race(zipFile.entries());
       const harEntryName = entryNames.find(e => /\.har$/i.test(e));
-      if (!harEntryName)
+      if (!harEntryName) {
         return { error: 'Specified archive does not have a .har file' };
+      }
       const har = await progress.race(zipFile.read(harEntryName));
       const harFile = JSON.parse(har.toString()) as har.HARFile;
       harBackend = new HarBackend(harFile, null, zipFile);
@@ -182,10 +202,15 @@ export async function harOpen(progress: Progress, harBackends: Map<string, HarBa
   return { harId: harBackend.id };
 }
 
-export async function harLookup(progress: Progress, harBackends: Map<string, HarBackend>, params: channels.LocalUtilsHarLookupParams): Promise<channels.LocalUtilsHarLookupResult> {
+export async function harLookup(
+  progress: Progress,
+  harBackends: Map<string, HarBackend>,
+  params: channels.LocalUtilsHarLookupParams
+): Promise<channels.LocalUtilsHarLookupResult> {
   const harBackend = harBackends.get(params.harId);
-  if (!harBackend)
+  if (!harBackend) {
     return { action: 'error', message: `Internal error: har was not opened` };
+  }
   return await progress.race(harBackend.lookup(params.url, params.method, params.headers, params.postData, params.isNavigationRequest));
 }
 
@@ -212,8 +237,9 @@ export async function harUnzip(progress: Progress, params: channels.LocalUtilsHa
           resourcesDirCreated = true;
         }
         const outPath = resolveWithinRoot(resourcesDir, entry);
-        if (!outPath)
+        if (!outPath) {
           throw new Error(`HAR zip entry '${entry}' escapes output directory`);
+        }
         await progress.race(fs.promises.writeFile(outPath, buffer));
       }
     }
@@ -223,27 +249,46 @@ export async function harUnzip(progress: Progress, params: channels.LocalUtilsHa
   }
 }
 
-export async function tracingStarted(progress: Progress, stackSessions: Map<string, StackSession>, params: channels.LocalUtilsTracingStartedParams): Promise<channels.LocalUtilsTracingStartedResult> {
+export async function tracingStarted(
+  progress: Progress,
+  stackSessions: Map<string, StackSession>,
+  params: channels.LocalUtilsTracingStartedParams
+): Promise<channels.LocalUtilsTracingStartedResult> {
   let tmpDir = undefined;
-  if (!params.tracesDir)
+  if (!params.tracesDir) {
     tmpDir = await progress.race(fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-tracing-')));
+  }
   const traceStacksFile = path.join(params.tracesDir || tmpDir!, params.traceName + '.stacks');
-  // Ensure the directory exists before addStackToTracingNoReply races ahead of
-  // the tracing recorder's own (separately queued) mkdir.
+  /**
+   * Ensure the directory exists before addStackToTracingNoReply races ahead of
+   * the tracing recorder's own (separately queued) mkdir.
+   */
   await progress.race(fs.promises.mkdir(path.dirname(traceStacksFile), { recursive: true }));
-  stackSessions.set(traceStacksFile, { callStacks: [], file: traceStacksFile, writer: Promise.resolve(), tmpDir, live: params.live, lane: callerLane() });
+  stackSessions.set(traceStacksFile, {
+    callStacks: [],
+    file: traceStacksFile,
+    writer: Promise.resolve(),
+    tmpDir,
+    live: params.live,
+    lane: callerLane(),
+  });
   return { stacksId: traceStacksFile };
 }
 
-export async function traceDiscarded(progress: Progress, stackSessions: Map<string, StackSession>, params: channels.LocalUtilsTraceDiscardedParams): Promise<void> {
+export async function traceDiscarded(
+  progress: Progress,
+  stackSessions: Map<string, StackSession>,
+  params: channels.LocalUtilsTraceDiscardedParams
+): Promise<void> {
   await deleteStackSession(progress, stackSessions, params.stacksId);
 }
 
 export function addStackToTracingNoReply(stackSessions: Map<string, StackSession>, params: channels.LocalUtilsAddStackToTracingNoReplyParams) {
   const lane = callerLane();
   for (const session of stackSessions.values()) {
-    if (session.lane && session.lane !== lane)
+    if (session.lane && session.lane !== lane) {
       continue;
+    }
     session.callStacks.push(params.callData);
     if (session.live) {
       session.writer = session.writer.then(() => {

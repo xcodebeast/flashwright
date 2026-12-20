@@ -37,11 +37,7 @@ const config: Config<ServerWorkerOptions & PlaywrightWorkerOptions & PlaywrightT
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [
-    ['dot'],
-    ['blob'],
-    ['../config/parquetReporter.ts'],
-  ] : 'line',
+  reporter: process.env.CI ? [['dot'], ['blob'], ['../config/parquetReporter.ts']] : 'line',
   projects: [],
 };
 

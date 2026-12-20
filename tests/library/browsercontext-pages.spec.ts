@@ -26,7 +26,7 @@ it('should not be visible in context.pages', async ({ contextFactory }) => {
   expect(context.pages()).not.toContain(page);
 });
 
-it('page.context should return the correct instance', async function({ contextFactory }) {
+it('page.context should return the correct instance', async function ({ contextFactory }) {
   const context = await contextFactory();
   const page = await context.newPage();
   expect(page.context()).toBe(context);
@@ -47,16 +47,13 @@ it('should click with disabled javascript', async ({ browser, server }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/wrappedlink.html');
-  await Promise.all([
-    page.click('a'),
-    page.waitForNavigation()
-  ]);
+  await Promise.all([page.click('a'), page.waitForNavigation()]);
   expect(page.url()).toBe(server.PREFIX + '/wrappedlink.html#clicked');
   await context.close();
 });
 
 it('should not hang with touch-enabled viewports', async ({ browser, playwright }) => {
-  // @see https://github.com/GoogleChrome/puppeteer/issues/161
+  /** @see https://github.com/GoogleChrome/puppeteer/issues/161 */
   const { viewport, hasTouch } = playwright.devices['iPhone 6'];
   const context = await browser.newContext({ viewport, hasTouch });
   const page = await context.newPage();
@@ -92,11 +89,14 @@ it('should click the button with offset with page scale', async ({ browser, serv
   await page.click('button', { position: { x: 20, y: 10 } });
   expect(await page.evaluate('result')).toBe('Clicked');
   const expectCloseTo = (expected: number, actual: number) => {
-    if (Math.abs(expected - actual) > 2)
+    if (Math.abs(expected - actual) > 2) {
       throw new Error(`Expected: ${expected}, received: ${actual}`);
+    }
   };
-  // Expect 20;10 + 8px of border in each direction. Allow some delta as different
-  // browsers round up or down differently during css -> dip -> css conversion.
+  /**
+   * Expect 20;10 + 8px of border in each direction. Allow some delta as different
+   * browsers round up or down differently during css -> dip -> css conversion.
+   */
   expectCloseTo(28, await page.evaluate('pageX'));
   expectCloseTo(18, await page.evaluate('pageY'));
   await context.close();
@@ -130,7 +130,7 @@ it('should not leak listeners during navigation of 20 pages', async ({ contextFa
 
   const context = await contextFactory();
   let warning = null;
-  const warningHandler = (w: string) => warning = w;
+  const warningHandler = (w: string) => (warning = w);
   process.on('warning', warningHandler);
   const pages = await Promise.all([...Array(20)].map(() => context.newPage()));
   await Promise.all(pages.map(page => page.goto(server.EMPTY_PAGE)));
@@ -143,15 +143,19 @@ it('should close page while a reload is committing', async ({ context, browserNa
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42068' });
   it.info().annotations.push({ type: 'issue', description: 'https://issues.chromium.org/issues/536385539' });
   it.fixme(browserName === 'chromium', 'Chromium loses the close when the reload commits into a new RenderFrameHost; fix is not rolled yet');
-  // The evaluate never settles on its own, so it only rejects once the reload
-  // commits. Closing right after that races the commit. Repeat a few times,
-  // since whether the close or the commit wins is timing-dependent.
+  /**
+   * The evaluate never settles on its own, so it only rejects once the reload
+   * commits. Closing right after that races the commit. Repeat a few times,
+   * since whether the close or the commit wins is timing-dependent.
+   */
   for (let i = 0; i < 10; i++) {
     const page = await context.newPage();
-    await expect(page.evaluate(() => {
-      location.reload();
-      return new Promise(() => {});
-    })).rejects.toThrow(/navigation/);
+    await expect(
+      page.evaluate(() => {
+        location.reload();
+        return new Promise(() => {});
+      })
+    ).rejects.toThrow(/navigation/);
     await page.close();
   }
 });
@@ -175,7 +179,7 @@ it('should keep selection in multiple pages', async ({ context }) => {
       selection?.addRange(range);
     });
   }
-  // In WebKit, selection is updated via IPC, give it enough time to take effect.
+  /** In WebKit, selection is updated via IPC, give it enough time to take effect. */
   await new Promise(f => setTimeout(f, 1_000));
   for (const page of [page1, page2]) {
     const range = await page.evaluate(() => {

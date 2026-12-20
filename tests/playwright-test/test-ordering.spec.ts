@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
-// Flashwright: with several workers, test groups start longest first, by the durations of the
-// previous run of the same config, unless testOrder is 'file'.
+/**
+ * Flashwright: with several workers, test groups start longest first, by the durations of the
+ * previous run of the same config, unless testOrder is 'file'.
+ */
 
 import fs from 'fs';
 
 import { test, expect } from './playwright-test-fixtures';
 
-// Durations are kept in the system temp directory; give every test its own.
+/** Durations are kept in the system temp directory; give every test its own. */
 test.beforeEach(async ({}, testInfo) => {
   fs.mkdirSync(testInfo.outputPath('tmp'), { recursive: true });
 });
 const env = () => ({ TMPDIR: test.info().outputPath('tmp') });
 
-// With two workers, the first two queued groups start together and the third starts when one of
-// them ends, so the order of the begin lines shows the order of the queue.
+/**
+ * With two workers, the first two queued groups start together and the third starts when one of
+ * them ends, so the order of the begin lines shows the order of the queue.
+ */
 const testFile = (name: string, duration: number) => `
   import { test } from '@playwright/test';
   test('${name}', async () => {

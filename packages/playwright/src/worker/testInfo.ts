@@ -26,7 +26,13 @@ import { sanitizeForFilePath, trimLongString } from '@utils/fileUtils';
 import { currentZone } from '@utils/zones';
 
 import { TimeoutManager, TimeoutManagerError } from './timeoutManager';
-import { addSuffixToFilePath, getContainedPath, normalizeAndSaveAttachment, sanitizeFilePathBeforeExtension, windowsFilesystemFriendlyLength } from '../util';
+import {
+  addSuffixToFilePath,
+  getContainedPath,
+  normalizeAndSaveAttachment,
+  sanitizeFilePathBeforeExtension,
+  windowsFilesystemFriendlyLength,
+} from '../util';
 import { TestTracing } from './testTracing';
 import { testInfoError } from './util';
 import { ipc, transform } from '../common';
@@ -46,14 +52,22 @@ interface TestStepData {
   stack?: StackFrame[];
   params?: Record<string, any>;
   box?: boolean;
-  // steps with any defined group are hidden from the report
-  // 'internal' steps are hidden from the trace
+  /**
+   * steps with any defined group are hidden from the report
+   * 'internal' steps are hidden from the trace
+   */
   group?: string;
 }
 
 export interface TestStepInternal extends TestStepData {
   stack: StackFrame[];
-  complete(result: { error?: Error | unknown, softError?: Error | unknown, shouldNotRetryTest?: boolean, suggestedRebaseline?: string, attachments?: TestInfo['attachments'] }): void;
+  complete(result: {
+    error?: Error | unknown;
+    softError?: Error | unknown;
+    shouldNotRetryTest?: boolean;
+    suggestedRebaseline?: string;
+    attachments?: TestInfo['attachments'];
+  }): void;
   info: TestStepInfoImpl;
   attachmentIndices: number[];
   stepId: string;
@@ -83,7 +97,7 @@ export const emtpyTestInfoCallbacks: TestInfoCallbacks = {
   onTestPaused: () => Promise.reject(new Error('TestInfoImpl not initialized')),
 };
 
-// Keep step ids globally unique, to avoid cross-test callId collisions on the same playwright instance.
+/** Keep step ids globally unique, to avoid cross-test callId collisions on the same playwright instance. */
 const nextStepId = createCallIdGenerator();
 
 export class TestInfoImpl implements TestInfo {
@@ -99,12 +113,14 @@ export class TestInfoImpl implements TestInfo {
   private _interruptedPromise = new ManualPromise<void>();
   private readonly _requireFile: string;
   readonly _projectInternal: commonConfig.FullProjectInternal;
-  // Flashwright: the test this worker will probably run next (see the preloadPages option).
+  /** Flashwright: the test this worker will probably run next (see the preloadPages option). */
   _nextTestId: string | undefined;
   readonly _configInternal: FullConfigInternal;
   private readonly _steps: TestStepInternal[] = [];
-  // Flashwright: hook and fixture steps that have not finished. When there are none, as in the test
-  // body, looking for one does not walk all steps of the test for every API call.
+  /**
+   * Flashwright: hook and fixture steps that have not finished. When there are none, as in the test
+   * body, looking for one does not walk all steps of the test for every API call.
+   */
   private _unfinishedPredefinedSteps = 0;
   private readonly _stepMap = new Map<string, TestStepInternal>();
   _onDidFinishTestFunctionCallbacks = new Set<() => Promise<void>>();
@@ -115,13 +131,13 @@ export class TestInfoImpl implements TestInfo {
   _hasUnhandledError = false;
   _allowSkips = false;
 
-  // ------------ Main methods ------------
+  /** ------------ Main methods ------------ */
   skip: (arg?: any, description?: string) => void;
   fixme: (arg?: any, description?: string) => void;
   fail: (arg?: any, description?: string) => void;
   slow: (arg?: any, description?: string) => void;
 
-  // ------------ TestInfo fields ------------
+  /** ------------ TestInfo fields ------------ */
   readonly testId: string;
   readonly repeatEachIndex: number;
   readonly retry: number;
@@ -143,9 +159,9 @@ export class TestInfoImpl implements TestInfo {
   status: TestStatus = 'passed';
   snapshotSuffix: string = '';
   readonly _usedSnapshotPaths = new Set<string>();
-  readonly _snapshotsToAccept: { expected: string, actual: string }[] = [];
-  // Flashwright: set while a run makes a video (see --video).
-  _narratedVideo: { onStepBegin(step: TestStepInternal): void, onStepEnd(step: TestStepInternal): void } | undefined;
+  readonly _snapshotsToAccept: { expected: string; actual: string }[] = [];
+  /** Flashwright: set while a run makes a video (see --video). */
+  _narratedVideo: { onStepBegin(step: TestStepInternal): void; onStepEnd(step: TestStepInternal): void } | undefined;
   _narratedVideoRecording: string | undefined;
   readonly outputDir: string;
   readonly snapshotDir: string;
@@ -159,8 +175,9 @@ export class TestInfoImpl implements TestInfo {
   }
 
   set error(e: TestInfoError | undefined) {
-    if (e === undefined)
+    if (e === undefined) {
       throw new Error('Cannot assign testInfo.error undefined value!');
+    }
     this.errors[0] = e;
   }
 
@@ -169,10 +186,10 @@ export class TestInfoImpl implements TestInfo {
   }
 
   set timeout(timeout: number) {
-    // Ignored.
+    /** Ignored. */
   }
 
-  _deadline(): { deadline: number, timeout: number } {
+  _deadline(): { deadline: number; timeout: number } {
     return { deadline: this._timeoutManager.currentSlotDeadline(), timeout: this.timeout };
   }
 
@@ -195,7 +212,7 @@ export class TestInfoImpl implements TestInfo {
     this.repeatEachIndex = workerParams.repeatEachIndex;
     this.retry = retry;
     this.workerIndex = workerParams.workerIndex;
-    this.parallelIndex =  workerParams.parallelIndex;
+    this.parallelIndex = workerParams.parallelIndex;
     this._projectInternal = projectInternal;
     this.project = projectInternal.project;
     this._configInternal = configInternal;
@@ -210,21 +227,28 @@ export class TestInfoImpl implements TestInfo {
     this.expectedStatus = test?.expectedStatus ?? 'skipped';
 
     this._timeoutManager = new TimeoutManager(this.project.timeout);
-    if (configInternal.configCLIOverrides.debug === 'inspector')
+    if (configInternal.configCLIOverrides.debug === 'inspector') {
       this._setIgnoreTimeouts(true);
+    }
 
     this.outputDir = (() => {
-      const relativeTestFilePath = path.relative(this.project.testDir, this._requireFile.replace(/\.(spec|test)\.(js|ts|jsx|tsx|mjs|mts|cjs|cts)$/, ''));
+      const relativeTestFilePath = path.relative(
+        this.project.testDir,
+        this._requireFile.replace(/\.(spec|test)\.(js|ts|jsx|tsx|mjs|mts|cjs|cts)$/, '')
+      );
       const sanitizedRelativePath = relativeTestFilePath.replace(process.platform === 'win32' ? new RegExp('\\\\', 'g') : new RegExp('/', 'g'), '-');
       const fullTitleWithoutSpec = this.titlePath.slice(1).join(' ');
 
       let testOutputDir = trimLongString(sanitizedRelativePath + '-' + sanitizeForFilePath(fullTitleWithoutSpec), windowsFilesystemFriendlyLength);
-      if (projectInternal.id)
+      if (projectInternal.id) {
         testOutputDir += '-' + sanitizeForFilePath(projectInternal.id);
-      if (this.retry)
+      }
+      if (this.retry) {
         testOutputDir += '-retry' + this.retry;
-      if (this.repeatEachIndex)
+      }
+      if (this.repeatEachIndex) {
         testOutputDir += '-repeat' + this.repeatEachIndex;
+      }
       return path.join(this.project.outputDir, testOutputDir);
     })();
 
@@ -235,15 +259,16 @@ export class TestInfoImpl implements TestInfo {
 
     this._attachmentsPush = this.attachments.push.bind(this.attachments);
     const attachmentsPush = (...attachments: TestInfo['attachments']) => {
-      for (const a of attachments)
+      for (const a of attachments) {
         this._attach(a, this._parentStep()?.stepId);
+      }
       return this.attachments.length;
     };
     Object.defineProperty(this.attachments, 'push', {
       value: attachmentsPush,
       writable: true,
       enumerable: false,
-      configurable: true
+      configurable: true,
     });
 
     this._tracing = new TestTracing(this, workerParams.artifactsDir);
@@ -256,17 +281,20 @@ export class TestInfoImpl implements TestInfo {
 
   _modifier(type: 'skip' | 'fail' | 'fixme' | 'slow', location: Location, modifierArgs: [arg?: any, description?: string]) {
     if (typeof modifierArgs[1] === 'function') {
-      throw new Error([
-        'It looks like you are calling test.skip() inside the test and pass a callback.',
-        'Pass a condition instead and optional description instead:',
-        `test('my test', async ({ page, isMobile }) => {`,
-        `  test.skip(isMobile, 'This test is not applicable on mobile');`,
-        `});`,
-      ].join('\n'));
+      throw new Error(
+        [
+          'It looks like you are calling test.skip() inside the test and pass a callback.',
+          'Pass a condition instead and optional description instead:',
+          `test('my test', async ({ page, isMobile }) => {`,
+          `  test.skip(isMobile, 'This test is not applicable on mobile');`,
+          `});`,
+        ].join('\n')
+      );
     }
 
-    if (modifierArgs.length >= 1 && !modifierArgs[0])
+    if (modifierArgs.length >= 1 && !modifierArgs[0]) {
       return;
+    }
 
     const description = modifierArgs[1];
     this.annotations.push({ type, description, location });
@@ -276,21 +304,25 @@ export class TestInfoImpl implements TestInfo {
       this.expectedStatus = 'skipped';
       throw new TestSkipError('Test is skipped: ' + (description || ''));
     } else if (type === 'fail') {
-      if (this.expectedStatus !== 'skipped')
+      if (this.expectedStatus !== 'skipped') {
         this.expectedStatus = 'failed';
+      }
     }
   }
 
   private _findLastPredefinedStep(steps: TestStepInternal[]): TestStepInternal | undefined {
-    if (!this._unfinishedPredefinedSteps)
+    if (!this._unfinishedPredefinedSteps) {
       return undefined;
-    // Find the deepest predefined step that has not finished yet.
+    }
+    /** Find the deepest predefined step that has not finished yet. */
     for (let i = steps.length - 1; i >= 0; i--) {
       const child = this._findLastPredefinedStep(steps[i].steps);
-      if (child)
+      if (child) {
         return child;
-      if ((steps[i].category === 'hook' || steps[i].category === 'fixture') && !steps[i].endWallTime)
+      }
+      if ((steps[i].category === 'hook' || steps[i].category === 'fixture') && !steps[i].endWallTime) {
         return steps[i];
+      }
     }
   }
 
@@ -302,11 +334,12 @@ export class TestInfoImpl implements TestInfo {
     const stepId = nextStepId();
 
     if (data.category === 'hook' || data.category === 'fixture') {
-      // Predefined steps form a fixed hierarchy - use the current one as parent.
+      /** Predefined steps form a fixed hierarchy - use the current one as parent. */
       parentStep = this._findLastPredefinedStep(this._steps);
     } else {
-      if (!parentStep)
+      if (!parentStep) {
         parentStep = this._parentStep();
+      }
     }
 
     let boxedStack = parentStep?.boxedStack;
@@ -327,35 +360,43 @@ export class TestInfoImpl implements TestInfo {
       attachmentIndices: [],
       info: new TestStepInfoImpl(this, stepId, data.title, parentStep?.info),
       complete: result => {
-        if (step.endWallTime)
+        if (step.endWallTime) {
           return;
+        }
 
         step.endWallTime = Date.now();
-        if (step.category === 'hook' || step.category === 'fixture')
+        if (step.category === 'hook' || step.category === 'fixture') {
           this._unfinishedPredefinedSteps--;
+        }
         if (result.attachments) {
-          for (const attachment of result.attachments)
+          for (const attachment of result.attachments) {
             this._attach(attachment, stepId);
+          }
         }
         if (result.error) {
-          if (typeof result.error === 'object' && !(result.error as any)?.[stepSymbol])
+          if (typeof result.error === 'object' && !(result.error as any)?.[stepSymbol]) {
             (result.error as any)[stepSymbol] = step;
+          }
           const error = testInfoError(result.error);
-          if (step.boxedStack)
+          if (step.boxedStack) {
             error.stack = `${error.message}\n${stringifyStackFrames(step.boxedStack).join('\n')}`;
+          }
           step.error = error;
         }
         if (result.softError) {
           step.infectParentStepsWithError = true;
           this._failWithError(result.softError);
         }
-        if (result.shouldNotRetryTest)
+        if (result.shouldNotRetryTest) {
           this._hasNonRetriableError = true;
+        }
 
         if (!step.error) {
-          // Soft errors inside try/catch will make the test fail.
-          // In order to locate the failing step, we are marking all the parent
-          // steps as failing unconditionally.
+          /**
+           * Soft errors inside try/catch will make the test fail.
+           * In order to locate the failing step, we are marking all the parent
+           * steps as failing unconditionally.
+           */
           for (const childStep of step.steps) {
             if (childStep.error && childStep.infectParentStepsWithError) {
               step.error = childStep.error;
@@ -383,13 +424,14 @@ export class TestInfoImpl implements TestInfo {
           const attachments = step.attachmentIndices.map(i => this.attachments[i]);
           this._tracing.appendAfterActionForStep(stepId, errorForTrace, attachments, step.info.annotations);
         }
-      }
+      },
     };
     const parentStepList = parentStep ? parentStep.steps : this._steps;
     parentStepList.push(step);
     this._narratedVideo?.onStepBegin(step);
-    if (step.category === 'hook' || step.category === 'fixture')
+    if (step.category === 'hook' || step.category === 'fixture') {
       this._unfinishedPredefinedSteps++;
+    }
     this._stepMap.set(stepId, step);
 
     if (!step.group) {
@@ -428,34 +470,38 @@ export class TestInfoImpl implements TestInfo {
   }
 
   _interrupt() {
-    // Mark as interrupted so we can ignore TimeoutError thrown by interrupt() call.
+    /** Mark as interrupted so we can ignore TimeoutError thrown by interrupt() call. */
     this._interruptedPromise.resolve();
     this._timeoutManager.interrupt();
-    // Do not overwrite existing failure (for example, unhandled rejection) with "interrupted".
-    if (this.status === 'passed')
+    /** Do not overwrite existing failure (for example, unhandled rejection) with "interrupted". */
+    if (this.status === 'passed') {
       this.status = 'interrupted';
+    }
   }
 
   _failWithError(root: Error | unknown) {
-    if (this.status === 'passed' || this.status === 'skipped')
+    if (this.status === 'passed' || this.status === 'skipped') {
       this.status = root instanceof TimeoutManagerError ? 'timedOut' : 'failed';
+    }
     const visit = (error: Error | unknown) => {
       const serialized = testInfoError(error);
       const step: TestStepInternal | undefined = error === root && typeof error === 'object' ? (error as any)?.[stepSymbol] : undefined;
-      if (step && step.boxedStack)
+      if (step && step.boxedStack) {
         serialized.stack = `${(error as Error).name}: ${(error as Error).message}\n${stringifyStackFrames(step.boxedStack).join('\n')}`;
+      }
       this.errors.push(serialized);
       this._tracing.appendForError(serialized);
       const children = (error as any)?.errors;
       if (Array.isArray(children)) {
-        for (const child of children)
+        for (const child of children) {
           visit(child);
+        }
       }
     };
     visit(root);
   }
 
-  async _runAsStep(stepInfo: { title: string, category: 'hook' | 'fixture', stack?: StackFrame[], group?: string }, cb: () => Promise<any>) {
+  async _runAsStep(stepInfo: { title: string; category: 'hook' | 'fixture'; stack?: StackFrame[]; group?: string }, cb: () => Promise<any>) {
     const step = this._addStep(stepInfo);
     try {
       await cb();
@@ -472,27 +518,33 @@ export class TestInfoImpl implements TestInfo {
         try {
           await cb();
         } catch (e) {
-          if (this._allowSkips && (e instanceof TestSkipError)) {
-            if (this.status === 'passed')
+          if (this._allowSkips && e instanceof TestSkipError) {
+            if (this.status === 'passed') {
               this.status = 'skipped';
+            }
           } else {
-            // Unfortunately, we have to handle user errors and timeout errors differently.
-            // Consider the following scenario:
-            // - locator.click times out
-            // - all steps containing the test function finish with TimeoutManagerError
-            // - test finishes, the page is closed and this triggers locator.click error
-            // - we would like to present the locator.click error to the user
-            // - therefore, we need a try/catch inside the "run with timeout" block and capture the error
+            /**
+             * Unfortunately, we have to handle user errors and timeout errors differently.
+             * Consider the following scenario:
+             * - locator.click times out
+             * - all steps containing the test function finish with TimeoutManagerError
+             * - test finishes, the page is closed and this triggers locator.click error
+             * - we would like to present the locator.click error to the user
+             * - therefore, we need a try/catch inside the "run with timeout" block and capture the error
+             */
             this._failWithError(e);
           }
           throw e;
         }
       });
     } catch (error) {
-      // When interrupting, we arrive here with a TimeoutManagerError, but we should not
-      // consider it a timeout.
-      if (!this._interruptedPromise.isDone() && (error instanceof TimeoutManagerError))
+      /**
+       * When interrupting, we arrive here with a TimeoutManagerError, but we should not
+       * consider it a timeout.
+       */
+      if (!this._interruptedPromise.isDone() && error instanceof TimeoutManagerError) {
         this._failWithError(error);
+      }
       throw error;
     }
   }
@@ -515,25 +567,27 @@ export class TestInfoImpl implements TestInfo {
     const shouldPause = (this._workerParams.pauseAtEnd && !this._isFailure()) || (this._workerParams.pauseOnError && this._isFailure());
     if (shouldPause) {
       await Promise.race([
-        this._callbacks.onTestPaused({ testId: this.testId, errors: this._isFailure() ? this.errors.map(ipc.toTestInfoErrorPayload) : [], status: this.status }),
+        this._callbacks.onTestPaused({
+          testId: this.testId,
+          errors: this._isFailure() ? this.errors.map(ipc.toTestInfoErrorPayload) : [],
+          status: this.status,
+        }),
         this._interruptedPromise,
       ]);
     }
-    for (const cb of this._onDidFinishTestFunctionCallbacks)
+    for (const cb of this._onDidFinishTestFunctionCallbacks) {
       await cb();
+    }
   }
 
-  // ------------ TestInfo methods ------------
+  /** ------------ TestInfo methods ------------ */
 
-  async attach(name: string, options: { path?: string, body?: string | Buffer, contentType?: string } = {}) {
+  async attach(name: string, options: { path?: string; body?: string | Buffer; contentType?: string } = {}) {
     const step = this._addStep({
       title: `Attach ${escapeWithQuotes(name, '"')}`,
       category: 'test.attach',
     });
-    this._attach(
-        await normalizeAndSaveAttachment(this.outputPath(), name, options),
-        step.stepId
-    );
+    this._attach(await normalizeAndSaveAttachment(this.outputPath(), name, options), step.stepId);
     step.complete({});
   }
 
@@ -541,14 +595,20 @@ export class TestInfoImpl implements TestInfo {
     const index = this._attachmentsPush(attachment) - 1;
 
     let step = stepId ? this._stepMap.get(stepId) : undefined;
-    if (!!step?.group)
+    if (!!step?.group) {
       step = undefined;
+    }
 
     if (step) {
       step.attachmentIndices.push(index);
     } else {
       const stepId = nextStepId();
-      this._tracing.appendBeforeActionForStep({ stepId, title: `Attach ${escapeWithQuotes(attachment.name, '"')}`, category: 'test.attach', stack: [] });
+      this._tracing.appendBeforeActionForStep({
+        stepId,
+        title: `Attach ${escapeWithQuotes(attachment.name, '"')}`,
+        category: 'test.attach',
+        stack: [],
+      });
       this._tracing.appendAfterActionForStep(stepId, undefined, [attachment]);
     }
 
@@ -562,17 +622,18 @@ export class TestInfoImpl implements TestInfo {
     });
   }
 
-  outputPath(...pathSegments: string[]){
+  outputPath(...pathSegments: string[]) {
     const outputPath = this._getOutputPath(...pathSegments);
     fs.mkdirSync(this.outputDir, { recursive: true });
     return outputPath;
   }
 
-  _getOutputPath(...pathSegments: string[]){
+  _getOutputPath(...pathSegments: string[]) {
     const joinedPath = path.join(...pathSegments);
     const outputPath = getContainedPath(this.outputDir, joinedPath);
-    if (outputPath)
+    if (outputPath) {
       return outputPath;
+    }
     throw new Error(`The outputPath is not allowed outside of the parent directory. Please fix the defined path.\n\n\toutputPath: ${joinedPath}`);
   }
 
@@ -581,50 +642,66 @@ export class TestInfoImpl implements TestInfo {
     return sanitizeForFilePath(trimLongString(fullTitleWithoutSpec));
   }
 
-  _resolveSnapshotPaths(kind: 'snapshot' | 'screenshot' | 'aria', name: string | string[] | undefined, updateSnapshotIndex: 'updateSnapshotIndex' | 'dontUpdateSnapshotIndex', anonymousExtension?: string) {
-    // NOTE: snapshot path must not ever change for backwards compatibility!
+  _resolveSnapshotPaths(
+    kind: 'snapshot' | 'screenshot' | 'aria',
+    name: string | string[] | undefined,
+    updateSnapshotIndex: 'updateSnapshotIndex' | 'dontUpdateSnapshotIndex',
+    anonymousExtension?: string
+  ) {
+    /** NOTE: snapshot path must not ever change for backwards compatibility! */
 
     const snapshotNames = kind === 'aria' ? this._ariaSnapshotNames : this._snapshotNames;
-    const defaultExtensions = { 'aria': '.aria.yml', 'screenshot': '.' + (this._projectInternal.expect?.toHaveScreenshot?.type ?? 'png'), 'snapshot': '.txt' };
-    const ariaAwareExtname = (filePath: string) => kind === 'aria' && filePath.endsWith('.aria.yml') ? '.aria.yml' : path.extname(filePath);
+    const defaultExtensions = {
+      aria: '.aria.yml',
+      screenshot: '.' + (this._projectInternal.expect?.toHaveScreenshot?.type ?? 'png'),
+      snapshot: '.txt',
+    };
+    const ariaAwareExtname = (filePath: string) => (kind === 'aria' && filePath.endsWith('.aria.yml') ? '.aria.yml' : path.extname(filePath));
 
     let subPath: string;
     let ext: string;
     let relativeOutputPath: string;
 
     if (!name) {
-      // Consider the use case below. We should save actual to different paths, so we use |nextAnonymousSnapshotIndex|.
-      //
-      //   expect.toMatchSnapshot('a.png')
-      //   // noop
-      //   expect.toMatchSnapshot('a.png')
+      /**
+       * Consider the use case below. We should save actual to different paths, so we use |nextAnonymousSnapshotIndex|.
+       *
+       *   expect.toMatchSnapshot('a.png')
+       *   // noop
+       *   expect.toMatchSnapshot('a.png')
+       */
       const index = snapshotNames.lastAnonymousSnapshotIndex + 1;
-      if (updateSnapshotIndex === 'updateSnapshotIndex')
+      if (updateSnapshotIndex === 'updateSnapshotIndex') {
         snapshotNames.lastAnonymousSnapshotIndex = index;
+      }
       const fullTitleWithoutSpec = [...this.titlePath.slice(1), index].join(' ');
       ext = anonymousExtension ?? defaultExtensions[kind];
       subPath = sanitizeFilePathBeforeExtension(trimLongString(fullTitleWithoutSpec) + ext, ext);
-      // Trim the output file paths more aggressively to avoid hitting Windows filesystem limits.
+      /** Trim the output file paths more aggressively to avoid hitting Windows filesystem limits. */
       relativeOutputPath = sanitizeFilePathBeforeExtension(trimLongString(fullTitleWithoutSpec, windowsFilesystemFriendlyLength) + ext, ext);
     } else {
       if (Array.isArray(name)) {
-        // We intentionally do not sanitize user-provided array of segments,
-        // assuming it is a file system path.
-        // See https://github.com/microsoft/playwright/pull/9156.
+        /**
+         * We intentionally do not sanitize user-provided array of segments,
+         * assuming it is a file system path.
+         * See https://github.com/microsoft/playwright/pull/9156.
+         */
         subPath = path.join(...name);
         relativeOutputPath = path.join(...name);
         ext = ariaAwareExtname(subPath);
       } else {
         ext = ariaAwareExtname(name);
         subPath = sanitizeFilePathBeforeExtension(name, ext);
-        // Trim the output file paths more aggressively to avoid hitting Windows filesystem limits.
+        /** Trim the output file paths more aggressively to avoid hitting Windows filesystem limits. */
         relativeOutputPath = sanitizeFilePathBeforeExtension(trimLongString(name, windowsFilesystemFriendlyLength), ext);
       }
       const index = (snapshotNames.lastNamedSnapshotIndex[relativeOutputPath] || 0) + 1;
-      if (updateSnapshotIndex === 'updateSnapshotIndex')
+      if (updateSnapshotIndex === 'updateSnapshotIndex') {
         snapshotNames.lastNamedSnapshotIndex[relativeOutputPath] = index;
-      if (index > 1)
+      }
+      if (index > 1) {
         relativeOutputPath = addSuffixToFilePath(relativeOutputPath, `-${index - 1}`);
+      }
     }
 
     const legacyTemplate = '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}';
@@ -640,7 +717,7 @@ export class TestInfoImpl implements TestInfo {
 
     const nameArgument = path.join(path.dirname(subPath), path.basename(subPath, ext));
     const absoluteSnapshotPath = this._applyPathTemplate(template, nameArgument, ext);
-    // Flashwright: for --prune-snapshots, which keeps the snapshots that tests asked for.
+    /** Flashwright: for --prune-snapshots, which keeps the snapshots that tests asked for. */
     this._usedSnapshotPaths.add(absoluteSnapshotPath);
     return { absoluteSnapshotPath, relativeOutputPath };
   }
@@ -651,18 +728,18 @@ export class TestInfoImpl implements TestInfo {
     const projectNamePathSegment = sanitizeForFilePath(this.project.name);
 
     const snapshotPath = template
-        .replace(/\{(.)?testDir\}/g, '$1' + this.project.testDir)
-        .replace(/\{(.)?snapshotDir\}/g, '$1' + this.project.snapshotDir)
-        .replace(/\{(.)?snapshotSuffix\}/g, this.snapshotSuffix ? '$1' + this.snapshotSuffix : '')
-        .replace(/\{(.)?testFileDir\}/g, '$1' + parsedRelativeTestFilePath.dir)
-        .replace(/\{(.)?platform\}/g, '$1' + process.platform)
-        .replace(/\{(.)?projectName\}/g, projectNamePathSegment ? '$1' + projectNamePathSegment : '')
-        .replace(/\{(.)?testName\}/g, '$1' + this._fsSanitizedTestName())
-        .replace(/\{(.)?testFileBaseName\}/g, '$1' + parsedRelativeTestFilePath.name)
-        .replace(/\{(.)?testFileName\}/g, '$1' + parsedRelativeTestFilePath.base)
-        .replace(/\{(.)?testFilePath\}/g, '$1' + relativeTestFilePath)
-        .replace(/\{(.)?arg\}/g, '$1' + nameArgument)
-        .replace(/\{(.)?ext\}/g, ext ? '$1' + ext : '');
+      .replace(/\{(.)?testDir\}/g, '$1' + this.project.testDir)
+      .replace(/\{(.)?snapshotDir\}/g, '$1' + this.project.snapshotDir)
+      .replace(/\{(.)?snapshotSuffix\}/g, this.snapshotSuffix ? '$1' + this.snapshotSuffix : '')
+      .replace(/\{(.)?testFileDir\}/g, '$1' + parsedRelativeTestFilePath.dir)
+      .replace(/\{(.)?platform\}/g, '$1' + process.platform)
+      .replace(/\{(.)?projectName\}/g, projectNamePathSegment ? '$1' + projectNamePathSegment : '')
+      .replace(/\{(.)?testName\}/g, '$1' + this._fsSanitizedTestName())
+      .replace(/\{(.)?testFileBaseName\}/g, '$1' + parsedRelativeTestFilePath.name)
+      .replace(/\{(.)?testFileName\}/g, '$1' + parsedRelativeTestFilePath.base)
+      .replace(/\{(.)?testFilePath\}/g, '$1' + relativeTestFilePath)
+      .replace(/\{(.)?arg\}/g, '$1' + nameArgument)
+      .replace(/\{(.)?ext\}/g, ext ? '$1' + ext : '');
 
     return path.normalize(path.resolve(this._configInternal.configDir, snapshotPath));
   }
@@ -679,11 +756,14 @@ export class TestInfoImpl implements TestInfo {
       name = args.slice(0, -1);
     }
 
-    if (!['snapshot', 'screenshot', 'aria'].includes(kind))
+    if (!['snapshot', 'screenshot', 'aria'].includes(kind)) {
       throw new Error(`testInfo.snapshotPath: unknown kind "${kind}", must be one of "snapshot", "screenshot" or "aria"`);
+    }
 
-    // Assume a zero/single path segment corresponds to `toHaveScreenshot(name)`,
-    // while multiple path segments correspond to `toHaveScreenshot([...name])`.
+    /**
+     * Assume a zero/single path segment corresponds to `toHaveScreenshot(name)`,
+     * while multiple path segments correspond to `toHaveScreenshot([...name])`.
+     */
     return this._resolveSnapshotPaths(kind, name.length <= 1 ? name[0] : name, 'dontUpdateSnapshotIndex').absoluteSnapshotPath;
   }
 
@@ -695,7 +775,7 @@ export class TestInfoImpl implements TestInfo {
     return this._workerParams.artifactsDir;
   }
 
-  // Flashwright: see gpu: 'auto' in the runner's gpuRouting.ts.
+  /** Flashwright: see gpu: 'auto' in the runner's gpuRouting.ts. */
   _isGpuWorker(): boolean {
     return !!this._workerParams.gpu;
   }
@@ -717,11 +797,14 @@ export class TestStepInfoImpl implements TestStepInfo {
     this._title = title;
     this._parentStep = parentStep;
     this.skip = transform.wrapFunctionWithLocation((location: Location, ...args: unknown[]) => {
-      // skip();
-      // skip(condition: boolean, description: string);
-      if (args.length > 0 && !args[0])
+      /**
+       * skip();
+       * skip(condition: boolean, description: string);
+       */
+      if (args.length > 0 && !args[0]) {
         return;
-      const description = args[1] as (string|undefined);
+      }
+      const description = args[1] as string | undefined;
       this.annotations.push({ type: 'skip', description, location });
       throw new StepSkipError(description);
     });
@@ -735,13 +818,14 @@ export class TestStepInfoImpl implements TestStepInfo {
     try {
       return await body(this);
     } catch (e) {
-      if (e instanceof StepSkipError)
+      if (e instanceof StepSkipError) {
         return undefined as T;
+      }
       throw e;
     }
   }
 
-  async attach(name: string, options?: { body?: string | Buffer; contentType?: string; path?: string; }): Promise<void> {
+  async attach(name: string, options?: { body?: string | Buffer; contentType?: string; path?: string }): Promise<void> {
     this._testInfo._attach(await normalizeAndSaveAttachment(this._testInfo.outputPath(), name, options), this._stepId);
   }
 
@@ -751,20 +835,18 @@ export class TestStepInfoImpl implements TestStepInfo {
   }
 }
 
-export class TestSkipError extends Error {
-}
+export class TestSkipError extends Error {}
 
-export class TestAbortError extends Error {
-}
+export class TestAbortError extends Error {}
 
-export class StepSkipError extends Error {
-}
+export class StepSkipError extends Error {}
 
 const stepSymbol = Symbol('step');
 
 function toReportedParams(params: Record<string, any> | undefined): Record<string, any> | undefined {
-  if (!params)
+  if (!params) {
     return undefined;
+  }
   try {
     return JSON.parse(JSON.stringify(params));
   } catch {

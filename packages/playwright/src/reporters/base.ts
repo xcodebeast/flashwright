@@ -30,7 +30,7 @@ import type { ReporterV2 } from './reporterV2';
 import type { FullConfig, FullResult, Location, Suite, TestCase, TestError, TestResult, TestStep } from '../../types/testReporter';
 import type { Colors } from '@isomorphic/colors';
 
-export type TestResultOutput = { chunk: string | Buffer, type: 'stdout' | 'stderr' };
+export type TestResultOutput = { chunk: string | Buffer; type: 'stdout' | 'stderr' };
 export const kOutputSymbol = Symbol('output');
 
 type ErrorDetails = {
@@ -50,9 +50,9 @@ type TestSummary = {
 };
 
 export type CommonReporterOptions = {
-  configDir: string,
-  _mode?: 'list' | 'test' | 'merge',
-  _commandHash?: string,
+  configDir: string;
+  _mode?: 'list' | 'test' | 'merge';
+  _commandHash?: string;
 };
 
 export type Screen = {
@@ -92,7 +92,7 @@ class StripAnsiStream extends Writable {
   }
 }
 
-// Output goes to terminal.
+/** Output goes to terminal. */
 export const terminalScreen: TerminalScreen = (() => {
   let isTTY = !!originalProcessStdout.isTTY;
   let ttyWidth = originalProcessStdout.columns || 0;
@@ -115,19 +115,26 @@ export const terminalScreen: TerminalScreen = (() => {
       ttyWidth = +process.env.PLAYWRIGHT_FORCE_TTY;
       ttyHeight = DEFAULT_TTY_HEIGHT;
     }
-    if (isNaN(ttyWidth))
+    if (isNaN(ttyWidth)) {
       ttyWidth = DEFAULT_TTY_WIDTH;
-    if (isNaN(ttyHeight))
+    }
+    if (isNaN(ttyHeight)) {
       ttyHeight = DEFAULT_TTY_HEIGHT;
+    }
   }
 
   let useColors = isTTY;
-  if (process.env.DEBUG_COLORS === '0' || process.env.DEBUG_COLORS === 'false' ||
-      process.env.FORCE_COLOR === '0' || process.env.FORCE_COLOR === 'false' ||
-      (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== ''))
+  if (
+    process.env.DEBUG_COLORS === '0' ||
+    process.env.DEBUG_COLORS === 'false' ||
+    process.env.FORCE_COLOR === '0' ||
+    process.env.FORCE_COLOR === 'false' ||
+    (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== '')
+  ) {
     useColors = false;
-  else if (process.env.DEBUG_COLORS || process.env.FORCE_COLOR)
+  } else if (process.env.DEBUG_COLORS || process.env.FORCE_COLOR) {
     useColors = true;
+  }
 
   const colors = useColors ? realColors : noColors;
   return {
@@ -136,13 +143,15 @@ export const terminalScreen: TerminalScreen = (() => {
     ttyWidth,
     ttyHeight,
     colors,
-    stdout: useColors ? originalProcessStdout : new StripAnsiStream(originalProcessStdout) as unknown as NodeJS.WriteStream,
-    stderr: useColors ? originalProcessStderr : new StripAnsiStream(originalProcessStderr) as unknown as NodeJS.WriteStream,
+    stdout: useColors ? originalProcessStdout : (new StripAnsiStream(originalProcessStdout) as unknown as NodeJS.WriteStream),
+    stderr: useColors ? originalProcessStderr : (new StripAnsiStream(originalProcessStderr) as unknown as NodeJS.WriteStream),
   };
 })();
 
-// Flashwright: what the agent reporter prints. Agents read the text, so no colors and no
-// terminal width, whatever FORCE_COLOR or the terminal say.
+/**
+ * Flashwright: what the agent reporter prints. Agents read the text, so no colors and no
+ * terminal width, whatever FORCE_COLOR or the terminal say.
+ */
 export const plainTerminalScreen: TerminalScreen = {
   resolveFiles: 'cwd',
   isTTY: false,
@@ -153,7 +162,7 @@ export const plainTerminalScreen: TerminalScreen = {
   stderr: new StripAnsiStream(originalProcessStderr) as unknown as NodeJS.WriteStream,
 };
 
-// Output does not go to terminal, but colors are controlled with terminal env vars.
+/** Output does not go to terminal, but colors are controlled with terminal env vars. */
 export const nonTerminalScreen: Screen = {
   colors: terminalScreen.colors,
   isTTY: false,
@@ -162,7 +171,7 @@ export const nonTerminalScreen: Screen = {
   resolveFiles: 'rootDir',
 };
 
-// Internal output for post-processing, should always contain real colors.
+/** Internal output for post-processing, should always contain real colors. */
 export const internalScreen: Screen = {
   colors: realColors,
   isTTY: false,
@@ -185,7 +194,7 @@ export class TerminalReporter implements ReporterV2 {
   suite!: Suite;
   totalTestCount = 0;
   result!: FullResult;
-  private fileDurations = new Map<string, { duration: number, workers: Set<number> }>();
+  private fileDurations = new Map<string, { duration: number; workers: Set<number> }>();
   private _options: TerminalReporterOptions;
   private _fatalErrors: TestError[] = [];
   private _failureCount: number = 0;
@@ -208,24 +217,26 @@ export class TerminalReporter implements ReporterV2 {
     this.totalTestCount = suite.allTests().length;
   }
 
-  onStdOut(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
+  onStdOut(chunk: string | Buffer, _test?: TestCase, result?: TestResult) {
     this._appendOutput({ chunk, type: 'stdout' }, result);
   }
 
-  onStdErr(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
+  onStdErr(chunk: string | Buffer, _test?: TestCase, result?: TestResult) {
     this._appendOutput({ chunk, type: 'stderr' }, result);
   }
 
   private _appendOutput(output: TestResultOutput, result: TestResult | undefined) {
-    if (!result)
+    if (!result) {
       return;
+    }
     (result as any)[kOutputSymbol] = (result as any)[kOutputSymbol] || [];
     (result as any)[kOutputSymbol].push(output);
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
-    if (result.status !== 'skipped' && result.status !== test.expectedStatus)
+    if (result.status !== 'skipped' && result.status !== test.expectedStatus) {
       ++this._failureCount;
+    }
     const projectName = test.titlePath()[1];
     const relativePath = relativeTestPath(this.screen, this.config, test);
     const fileAndProject = (projectName ? `[${projectName}] › ` : '') + relativePath;
@@ -245,7 +256,7 @@ export class TerminalReporter implements ReporterV2 {
 
   protected fitToScreen(line: string, prefix?: string): string {
     if (!this.screen.ttyWidth) {
-      // Guard against the case where we cannot determine available width.
+      /** Guard against the case where we cannot determine available width. */
       return line;
     }
     return fitToWidth(line, this.screen.ttyWidth, prefix);
@@ -255,50 +266,75 @@ export class TerminalReporter implements ReporterV2 {
     const jobs = this.config.metadata.actualWorkers ?? this.config.workers;
     const shardDetails = this.config.shard ? `, shard ${this.config.shard.current} of ${this.config.shard.total}` : '';
     const shuffleDetails = this.config.metadata.shuffleSeed ? `, shuffle seed ${this.config.metadata.shuffleSeed}` : '';
-    if (!this.totalTestCount)
+    if (!this.totalTestCount) {
       return '';
-    return '\n' + this.screen.colors.dim('Running ') + this.totalTestCount + this.screen.colors.dim(` test${this.totalTestCount !== 1 ? 's' : ''} using `) + jobs + this.screen.colors.dim(` worker${jobs !== 1 ? 's' : ''}${shardDetails}${shuffleDetails}`);
+    }
+    return (
+      '\n' +
+      this.screen.colors.dim('Running ') +
+      this.totalTestCount +
+      this.screen.colors.dim(` test${this.totalTestCount !== 1 ? 's' : ''} using `) +
+      jobs +
+      this.screen.colors.dim(` worker${jobs !== 1 ? 's' : ''}${shardDetails}${shuffleDetails}`)
+    );
   }
 
   protected getSlowTests(): [string, number][] {
-    if (!this.config.reportSlowTests)
+    if (!this.config.reportSlowTests) {
       return [];
-    // Only pick durations that were served by single worker.
-    const fileDurations = [...this.fileDurations.entries()].filter(([key, value]) => value.workers.size === 1).map(([key, value]) => [key, value.duration]) as [string, number][];
+    }
+    /** Only pick durations that were served by single worker. */
+    const fileDurations = [...this.fileDurations.entries()]
+      .filter(([_key, value]) => value.workers.size === 1)
+      .map(([key, value]) => [key, value.duration]) as [string, number][];
     fileDurations.sort((a, b) => b[1] - a[1]);
     const count = Math.min(fileDurations.length, this.config.reportSlowTests.max || Number.POSITIVE_INFINITY);
-    const threshold =  this.config.reportSlowTests.threshold;
+    const threshold = this.config.reportSlowTests.threshold;
     return fileDurations.filter(([, duration]) => duration > threshold).slice(0, count);
   }
 
-  protected generateSummaryMessage({ didNotRun, skipped, expected, interrupted, unexpected, flaky, fatalErrors }: TestSummary, omitFailedTitles = false) {
+  protected generateSummaryMessage(
+    { didNotRun, skipped, expected, interrupted, unexpected, flaky, fatalErrors }: TestSummary,
+    omitFailedTitles = false
+  ) {
     const tokens: string[] = [];
     if (unexpected.length) {
       tokens.push(this.screen.colors.red(`  ${unexpected.length} failed`));
-      // Flashwright: the agent reporter already listed every member under its shared error.
+      /** Flashwright: the agent reporter already listed every member under its shared error. */
       if (!omitFailedTitles) {
-        for (const test of unexpected)
+        for (const test of unexpected) {
           tokens.push(this.screen.colors.red(this.formatTestHeader(test, { indent: '    ' })));
+        }
       }
     }
     if (interrupted.length) {
       tokens.push(this.screen.colors.yellow(`  ${interrupted.length} interrupted`));
-      for (const test of interrupted)
+      for (const test of interrupted) {
         tokens.push(this.screen.colors.yellow(this.formatTestHeader(test, { indent: '    ' })));
+      }
     }
     if (flaky.length) {
       tokens.push(this.screen.colors.yellow(`  ${flaky.length} flaky`));
-      for (const test of flaky)
+      for (const test of flaky) {
         tokens.push(this.screen.colors.yellow(this.formatTestHeader(test, { indent: '    ' })));
+      }
     }
-    if (skipped)
+    if (skipped) {
       tokens.push(this.screen.colors.yellow(`  ${skipped} skipped`));
-    if (didNotRun)
+    }
+    if (didNotRun) {
       tokens.push(this.screen.colors.yellow(`  ${didNotRun} did not run`));
-    if (expected)
+    }
+    if (expected) {
       tokens.push(this.screen.colors.green(`  ${expected} passed`) + this.screen.colors.dim(` (${msToString(this.result.duration)})`));
-    if (fatalErrors.length && expected + unexpected.length + interrupted.length + flaky.length > 0)
-      tokens.push(this.screen.colors.red(`  ${fatalErrors.length === 1 ? '1 error was not a part of any test' : fatalErrors.length + ' errors were not a part of any test'}, see above for details`));
+    }
+    if (fatalErrors.length && expected + unexpected.length + interrupted.length + flaky.length > 0) {
+      tokens.push(
+        this.screen.colors.red(
+          `  ${fatalErrors.length === 1 ? '1 error was not a part of any test' : fatalErrors.length + ' errors were not a part of any test'}, see above for details`
+        )
+      );
+    }
 
     return tokens.join('\n');
   }
@@ -316,8 +352,9 @@ export class TerminalReporter implements ReporterV2 {
       switch (test.outcome()) {
         case 'skipped': {
           if (test.results.some(result => result.status === 'interrupted')) {
-            if (test.results.some(result => !!result.error))
+            if (test.results.some(result => !!result.error)) {
               interruptedToPrint.push(test);
+            }
             interrupted.push(test);
           } else if (!test.results.length || test.expectedStatus !== 'skipped') {
             ++didNotRun;
@@ -326,9 +363,15 @@ export class TerminalReporter implements ReporterV2 {
           }
           break;
         }
-        case 'expected': ++expected; break;
-        case 'unexpected': unexpected.push(test); break;
-        case 'flaky': flaky.push(test); break;
+        case 'expected':
+          ++expected;
+          break;
+        case 'unexpected':
+          unexpected.push(test);
+          break;
+        case 'flaky':
+          flaky.push(test);
+          break;
       }
     });
 
@@ -348,8 +391,9 @@ export class TerminalReporter implements ReporterV2 {
   epilogue(full: boolean) {
     const summary = this.generateSummary();
     const summaryMessage = this.generateSummaryMessage(summary);
-    if (full && summary.failuresToPrint.length && !this._options.omitFailures)
+    if (full && summary.failuresToPrint.length && !this._options.omitFailures) {
       this._printFailures(summary.failuresToPrint);
+    }
     this._printSlowTests();
     this._printSummary(summaryMessage);
   }
@@ -366,13 +410,17 @@ export class TerminalReporter implements ReporterV2 {
     slowTests.forEach(([file, duration]) => {
       this.writeLine(this.screen.colors.yellow('  Slow test file: ') + file + this.screen.colors.yellow(` (${msToString(duration)})`));
     });
-    if (slowTests.length)
-      this.writeLine(this.screen.colors.yellow('  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel'));
+    if (slowTests.length) {
+      this.writeLine(
+        this.screen.colors.yellow('  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel')
+      );
+    }
   }
 
   private _printSummary(summary: string) {
-    if (summary.trim())
+    if (summary.trim()) {
       this.writeLine(summary);
+    }
   }
 
   willRetry(test: TestCase): boolean {
@@ -383,12 +431,18 @@ export class TerminalReporter implements ReporterV2 {
     return formatTestTitle(this.screen, this.config, test, step, this._options);
   }
 
-  formatTestHeader(test: TestCase, options: { indent?: string, index?: number, mode?: 'default' | 'error' } = {}): string {
-    return formatTestHeader(this.screen, this.config, test, { ...options, includeTestId: this._options.includeTestId, omitTags: this._options.omitTags });
+  formatTestHeader(test: TestCase, options: { indent?: string; index?: number; mode?: 'default' | 'error' } = {}): string {
+    return formatTestHeader(this.screen, this.config, test, {
+      ...options,
+      includeTestId: this._options.includeTestId,
+      omitTags: this._options.omitTags,
+    });
   }
 
-  // Flashwright: let the agent reporter print just the unshared part of an error,
-  // keeping the usual test header, retry and attachment formatting.
+  /**
+   * Flashwright: let the agent reporter print just the unshared part of an error,
+   * keeping the usual test header, retry and attachment formatting.
+   */
   formatFailure(test: TestCase, index?: number, individualError?: string): string {
     return formatFailure(this.screen, this.config, test, index, this._options, individualError);
   }
@@ -410,27 +464,45 @@ function formatResultErrors(screen: Screen, test: TestCase, result: TestResult):
   const lines: string[] = [];
   if (test.outcome() === 'unexpected') {
     const errorDetails = formatResultFailure(screen, test, result, '    ');
-    if (errorDetails.length > 0)
+    if (errorDetails.length > 0) {
       lines.push('');
-    for (const error of errorDetails)
+    }
+    for (const error of errorDetails) {
       lines.push(error.message, '');
+    }
   }
   return lines.join('\n');
 }
 
-export function formatFailure(screen: Screen, config: FullConfig, test: TestCase, index?: number, options?: TerminalReporterOptions, individualError?: string): string {
+export function formatFailure(
+  screen: Screen,
+  config: FullConfig,
+  test: TestCase,
+  index?: number,
+  options?: TerminalReporterOptions,
+  individualError?: string
+): string {
   const lines: string[] = [];
   let printedHeader = false;
   const results = options?.lastResult ? test.results.slice(-1) : test.results;
   for (const result of results) {
     const resultLines: string[] = [];
-    // Flashwright: grouped failures have already been formatted. An empty
-    // remainder still needs the test header, retry and attachments.
+    /**
+     * Flashwright: grouped failures have already been formatted. An empty
+     * remainder still needs the test header, retry and attachments.
+     */
     const errors = individualError === undefined ? formatResultFailure(screen, test, result, '    ') : [{ message: individualError }];
-    if (!errors.length)
+    if (!errors.length) {
       continue;
+    }
     if (!printedHeader) {
-      const header = formatTestHeader(screen, config, test, { indent: '  ', index, mode: 'error', includeTestId: options?.includeTestId, omitTags: options?.omitTags });
+      const header = formatTestHeader(screen, config, test, {
+        indent: '  ',
+        index,
+        mode: 'error',
+        includeTestId: options?.includeTestId,
+        omitTags: options?.omitTags,
+      });
       lines.push(screen.colors.red(header));
       printedHeader = true;
     }
@@ -438,8 +510,9 @@ export function formatFailure(screen: Screen, config: FullConfig, test: TestCase
       resultLines.push('');
       resultLines.push(screen.colors.gray(separator(screen, `    Retry #${result.retry}`)));
     }
-    if (individualError !== '')
+    if (individualError !== '') {
       resultLines.push(...errors.map(error => '\n' + error.message));
+    }
     const attachmentGroups = groupAttachments(result.attachments);
     for (let i = 0; i < attachmentGroups.length; ++i) {
       const attachment = attachmentGroups[i];
@@ -449,15 +522,19 @@ export function formatFailure(screen: Screen, config: FullConfig, test: TestCase
         continue;
       }
 
-      if (attachment.name.startsWith('_'))
+      if (attachment.name.startsWith('_')) {
         continue;
+      }
 
       const hasPrintableContent = attachment.contentType.startsWith('text/');
-      if (!attachment.path && !hasPrintableContent)
+      if (!attachment.path && !hasPrintableContent) {
         continue;
+      }
 
       resultLines.push('');
-      resultLines.push(screen.colors.dim(separator(screen, `    attachment #${i + 1}: ${screen.colors.bold(attachment.name)} (${attachment.contentType})`)));
+      resultLines.push(
+        screen.colors.dim(separator(screen, `    attachment #${i + 1}: ${screen.colors.bold(attachment.name)} (${attachment.contentType})`))
+      );
 
       if (attachment.actual?.path) {
         if (attachment.expected?.path) {
@@ -477,7 +554,7 @@ export function formatFailure(screen: Screen, config: FullConfig, test: TestCase
       } else if (attachment.path) {
         const relativePath = relativeFilePath(screen, config, attachment.path);
         resultLines.push(screen.colors.dim(`    ${relativePath}`));
-        // Make this extensible
+        /** Make this extensible */
         if (attachment.name === 'trace') {
           const packageManagerCommand = getPackageManagerExecCommand();
           resultLines.push(screen.colors.dim(`    Usage:`));
@@ -488,10 +565,12 @@ export function formatFailure(screen: Screen, config: FullConfig, test: TestCase
       } else {
         if (attachment.contentType.startsWith('text/') && attachment.body) {
           let text = attachment.body.toString();
-          if (text.length > 300)
+          if (text.length > 300) {
             text = text.slice(0, 300) + '...';
-          for (const line of text.split('\n'))
+          }
+          for (const line of text.split('\n')) {
             resultLines.push(screen.colors.dim(`    ${line}`));
+          }
         }
       }
       resultLines.push(screen.colors.dim(separator(screen, '   ')));
@@ -512,8 +591,9 @@ export function formatRetry(screen: Screen, result: TestResult) {
 }
 
 function quotePathIfNeeded(path: string): string {
-  if (/\s/.test(path))
+  if (/\s/.test(path)) {
     return `"${path}"`;
+  }
   return path;
 }
 
@@ -549,8 +629,9 @@ export function formatResultFailure(screen: Screen, test: TestCase, result: Test
 }
 
 export function relativeFilePath(screen: Screen, config: FullConfig, file: string): string {
-  if (screen.resolveFiles === 'cwd')
+  if (screen.resolveFiles === 'cwd') {
     return path.relative(process.cwd(), file);
+  }
   return path.relative(config.rootDir, file);
 }
 
@@ -560,13 +641,23 @@ function relativeTestPath(screen: Screen, config: FullConfig, test: TestCase): s
 
 export function stepSuffix(step: TestStep | undefined) {
   const stepTitles: string[] = [];
-  for (let current = step; current; current = current.parent)
+  for (let current = step; current; current = current.parent) {
     stepTitles.unshift(current.subtitle ? `${current.title} ${current.subtitle}` : current.title);
-  return stepTitles.map(t => t.split('\n')[0]).map(t => ' › ' + t).join('');
+  }
+  return stepTitles
+    .map(t => t.split('\n')[0])
+    .map(t => ' › ' + t)
+    .join('');
 }
 
-function formatTestTitle(screen: Screen, config: FullConfig, test: TestCase, step?: TestStep, options: { includeTestId?: boolean, omitTags?: boolean } = {}): string {
-  // root, project, file, ...describes, test
+function formatTestTitle(
+  screen: Screen,
+  config: FullConfig,
+  test: TestCase,
+  step?: TestStep,
+  options: { includeTestId?: boolean; omitTags?: boolean } = {}
+): string {
+  /** root, project, file, ...describes, test */
   const [, projectName, , ...titles] = test.titlePath();
   const location = `${relativeTestPath(screen, config, test)}:${test.location.line}:${test.location.column}`;
   const testId = options.includeTestId ? `[id=${test.id}] ` : '';
@@ -577,20 +668,26 @@ function formatTestTitle(screen: Screen, config: FullConfig, test: TestCase, ste
   return `${testTitle}${stepSuffix(step)}${extraTags.length ? ' ' + extraTags.join(' ') : ''}`;
 }
 
-function formatTestHeader(screen: Screen, config: FullConfig, test: TestCase, options: { indent?: string, index?: number, mode?: 'default' | 'error', includeTestId?: boolean, omitTags?: boolean } = {}): string {
+function formatTestHeader(
+  screen: Screen,
+  config: FullConfig,
+  test: TestCase,
+  options: { indent?: string; index?: number; mode?: 'default' | 'error'; includeTestId?: boolean; omitTags?: boolean } = {}
+): string {
   const title = formatTestTitle(screen, config, test, undefined, options);
   const header = `${options.indent || ''}${options.index ? options.index + ') ' : ''}${title}`;
   let fullHeader = header;
 
-  // Render the path to the deepest failing test.step.
+  /** Render the path to the deepest failing test.step. */
   if (options.mode === 'error') {
     const stepPaths = new Set<string>();
     for (const result of test.results.filter(r => !!r.errors.length)) {
       const stepPath: string[] = [];
       const visit = (steps: TestStep[]) => {
         const errors = steps.filter(s => s.error);
-        if (errors.length > 1)
+        if (errors.length > 1) {
           return;
+        }
         if (errors.length === 1 && errors[0].category === 'test.step') {
           stepPath.push(errors[0].title);
           visit(errors[0].steps);
@@ -607,33 +704,40 @@ function formatTestHeader(screen: Screen, config: FullConfig, test: TestCase, op
 export function formatError(screen: Screen, error: TestError): ErrorDetails {
   const message = error.message || error.value || '';
   const stack = error.stack;
-  if (!stack && !error.location)
+  if (!stack && !error.location) {
     return { message };
+  }
 
   const tokens = [];
 
-  // Now that we filter out internals from our stack traces, we can safely render
-  // the helper / original exception locations.
+  /**
+   * Now that we filter out internals from our stack traces, we can safely render
+   * the helper / original exception locations.
+   */
   const parsedStack = stack ? prepareErrorStack(stack) : undefined;
   tokens.push(parsedStack?.message || message);
 
   if (error.snippet) {
     let snippet = error.snippet;
-    if (!screen.colors.enabled)
+    if (!screen.colors.enabled) {
       snippet = stripAnsiEscapes(snippet);
+    }
     tokens.push('');
     tokens.push(snippet);
   }
 
-  if (parsedStack && parsedStack.stackLines.length)
+  if (parsedStack && parsedStack.stackLines.length) {
     tokens.push(screen.colors.dim(parsedStack.stackLines.join('\n')));
+  }
 
   let location = error.location;
-  if (parsedStack && !location)
+  if (parsedStack && !location) {
     location = parsedStack.location;
+  }
 
-  if (error.cause)
+  if (error.cause) {
     tokens.push(screen.colors.dim('[cause]: ') + formatError(screen, error.cause).message);
+  }
 
   return {
     location,
@@ -642,8 +746,9 @@ export function formatError(screen: Screen, error: TestError): ErrorDetails {
 }
 
 export function separator(screen: Screen, text: string = ''): string {
-  if (text)
+  if (text) {
     text += ' ';
+  }
   const columns = Math.min(100, screen.ttyWidth || 100);
   return text + screen.colors.dim('─'.repeat(Math.max(0, columns - stripAnsiEscapes(text).length)));
 }
@@ -662,41 +767,53 @@ export function prepareErrorStack(stack: string): {
 
 function resolveFromEnv(name: string): string | undefined {
   const value = process.env[name];
-  if (value)
+  if (value) {
     return path.resolve(process.cwd(), value);
+  }
   return undefined;
 }
 
-// In addition to `outputFile` the function returns `outputDir` which should
-// be cleaned up if present by some reporters contract.
-export function resolveOutputFile(reporterName: string, options: {
-  configDir: string,
-  outputDir?: string,
-  fileName?: string,
-  outputFile?: string,
-  default?: {
-    fileName: string,
-    outputDir: string,
+/**
+ * In addition to `outputFile` the function returns `outputDir` which should
+ * be cleaned up if present by some reporters contract.
+ */
+export function resolveOutputFile(
+  reporterName: string,
+  options: {
+    configDir: string;
+    outputDir?: string;
+    fileName?: string;
+    outputFile?: string;
+    default?: {
+      fileName: string;
+      outputDir: string;
+    };
   }
-}): { outputFile: string, outputDir?: string } | undefined {
+): { outputFile: string; outputDir?: string } | undefined {
   const name = reporterName.toUpperCase();
   let outputFile = resolveFromEnv(`PLAYWRIGHT_${name}_OUTPUT_FILE`);
-  if (!outputFile && options.outputFile)
+  if (!outputFile && options.outputFile) {
     outputFile = path.resolve(options.configDir, options.outputFile);
-  if (outputFile)
+  }
+  if (outputFile) {
     return { outputFile };
+  }
 
   let outputDir = resolveFromEnv(`PLAYWRIGHT_${name}_OUTPUT_DIR`);
-  if (!outputDir && options.outputDir)
+  if (!outputDir && options.outputDir) {
     outputDir = path.resolve(options.configDir, options.outputDir);
-  if (!outputDir && options.default)
+  }
+  if (!outputDir && options.default) {
     outputDir = resolveReporterOutputPath(options.default.outputDir, options.configDir, undefined);
-  if (!outputDir)
+  }
+  if (!outputDir) {
     outputDir = options.configDir;
+  }
 
   const reportName = process.env[`PLAYWRIGHT_${name}_OUTPUT_NAME`] ?? options.fileName ?? options.default?.fileName;
-  if (!reportName)
+  if (!reportName) {
     return undefined;
+  }
   outputFile = path.resolve(outputDir, reportName);
 
   return { outputFile, outputDir };
@@ -733,14 +850,15 @@ function groupAttachments(attachments: TestResult['attachments']): TestAttachmen
       attachmentsByPrefix.set(name, group);
       result.push(group);
     }
-    if (category === 'expected')
+    if (category === 'expected') {
       group.expected = attachment;
-    else if (category === 'actual')
+    } else if (category === 'actual') {
       group.actual = attachment;
-    else if (category === 'diff')
+    } else if (category === 'diff') {
       group.diff = attachment;
-    else if (category === 'previous')
+    } else if (category === 'previous') {
       group.previous = attachment;
+    }
   }
   return result;
 }

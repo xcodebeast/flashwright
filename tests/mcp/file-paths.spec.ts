@@ -25,22 +25,28 @@ test('--file-paths=absolute', async ({ startClient, server }, testInfo) => {
   });
   server.setContent('/', `<script>console.error('hello')</script>`, 'text/html');
 
-  const navigate = parseResponse(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  }));
+  const navigate = parseResponse(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    })
+  );
   expect(navigate.events).toContain(`New console entries: ${path.join(outputDir, 'console-')}`);
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`[Screenshot of viewport](${path.join(outputDir, 'page-')}`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: { filename: 'screenshot.png' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: { filename: 'screenshot.png' },
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`[Screenshot of viewport](${testInfo.outputPath('screenshot.png')})`),
   });
 });

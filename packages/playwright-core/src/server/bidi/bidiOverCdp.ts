@@ -23,9 +23,11 @@ import type { ConnectionTransport, ProtocolRequest, ProtocolResponse } from '../
 import type { ChromiumBidi } from 'chromium-bidi/out/Default/gen/src/protocol/protocol';
 import type * as bidiTransport from 'chromium-bidi/out/Default/gen/src/utils/transport';
 
-const bidiServerLogger = (prefix: string) => (...args: unknown[]): void => {
-  debugLogger.log(prefix as any, args);
-};
+const bidiServerLogger =
+  (prefix: string) =>
+  (...args: unknown[]): void => {
+    debugLogger.log(prefix as any, args);
+  };
 
 export async function connectBidiOverCdp(cdp: ConnectionTransport): Promise<ConnectionTransport> {
   let server: bidiMapper.BidiServer | undefined = undefined;
@@ -33,15 +35,17 @@ export async function connectBidiOverCdp(cdp: ConnectionTransport): Promise<Conn
   const bidiConnection = new BidiConnection(bidiTransport, () => server?.close());
   const cdpTransportImpl = new CdpTransportImpl(cdp);
   const cdpConnection = new bidiCdpConnection.MapperCdpConnection(cdpTransportImpl, bidiServerLogger);
-  // Make sure onclose event is propagated.
+  /** Make sure onclose event is propagated. */
   cdp.onclose = () => bidiConnection.onclose?.();
   server = await bidiMapper.BidiServer.createAndStart(
-      bidiTransport,
-      cdpConnection,
-      await cdpConnection.createBrowserSession(),
-      /* selfTargetId= */ '',
-      undefined,
-      bidiServerLogger);
+    bidiTransport,
+    cdpConnection,
+    await cdpConnection.createBrowserSession(),
+    /** selfTargetId= */
+    '',
+    undefined,
+    bidiServerLogger
+  );
   return bidiConnection;
 }
 

@@ -59,7 +59,7 @@ type Time = {
   origin: WallTime;
 };
 
-type LogEntryType = 'fastForward' |'install' | 'pauseAt' | 'resume' | 'runFor' | 'setFixedTime' | 'setSystemTime';
+type LogEntryType = 'fastForward' | 'install' | 'pauseAt' | 'resume' | 'runFor' | 'setFixedTime' | 'setSystemTime';
 
 type RealTimeTimer = {
   callAt: Ticks;
@@ -75,8 +75,8 @@ export class ClockController {
   private _uniqueTimerId = idCounterStart;
   private _embedder: Embedder;
   readonly disposables: (() => void)[] = [];
-  private _log: { type: LogEntryType, time: number, param?: number }[] = [];
-  private _realTime: { startTicks: EmbedderTicks, lastSyncTicks: EmbedderTicks } | undefined;
+  private _log: { type: LogEntryType; time: number; param?: number }[] = [];
+  private _realTime: { startTicks: EmbedderTicks; lastSyncTicks: EmbedderTicks } | undefined;
   private _currentRealTimeTimer: RealTimeTimer | undefined;
 
   constructor(embedder: Embedder) {
@@ -92,7 +92,7 @@ export class ClockController {
 
   now(): number {
     this._replayLogOnce();
-    // Sync real time to support calling Date.now() in a loop.
+    /** Sync real time to support calling Date.now() in a loop. */
     this._syncRealTime();
     return this._now.time;
   }
@@ -114,14 +114,15 @@ export class ClockController {
 
   performanceNow(): DOMHighResTimeStamp {
     this._replayLogOnce();
-    // Sync real time to support calling performance.now() in a loop.
+    /** Sync real time to support calling performance.now() in a loop. */
     this._syncRealTime();
     return this._now.ticks;
   }
 
   private _syncRealTime() {
-    if (!this._realTime)
+    if (!this._realTime) {
       return;
+    }
     const now = this._embedder.performanceNow();
     const sinceLastSync = now - this._realTime.lastSyncTicks;
     if (sinceLastSync > 0) {
@@ -131,18 +132,22 @@ export class ClockController {
   }
 
   private _innerSetTime(time: WallTime) {
-    this._now.time  = time;
+    this._now.time = time;
     this._now.isFixedTime = false;
-    if (this._now.origin < 0)
+    if (this._now.origin < 0) {
       this._now.origin = this._now.time;
+    }
   }
 
   private _innerInstall(time: WallTime) {
-    // On a fresh install, reset the monotonic counter so that drift
-    // accumulated by the realTime ticker before the user called install()
-    // does not leak into performance.now().
-    if (this._now.origin < 0)
+    /**
+     * On a fresh install, reset the monotonic counter so that drift
+     * accumulated by the realTime ticker before the user called install()
+     * does not leak into performance.now().
+     */
+    if (this._now.origin < 0) {
       this._now.ticks = 0 as Ticks;
+    }
     this._innerSetTime(time);
   }
 
@@ -153,13 +158,16 @@ export class ClockController {
 
   private _advanceNow(to: Ticks) {
     if (this._now.ticks > to) {
-      // While running timers, `now` can advance by syncing with real time
-      // from within now() or performance.now().
-      // This makes it possible for `now` to be ahead of where we want to advance it.
+      /**
+       * While running timers, `now` can advance by syncing with real time
+       * from within now() or performance.now().
+       * This makes it possible for `now` to be ahead of where we want to advance it.
+       */
       return;
     }
-    if (!this._now.isFixedTime)
+    if (!this._now.isFixedTime) {
       this._now.time = asWallTime(this._now.time + to - this._now.ticks);
+    }
     this._now.ticks = to;
   }
 
@@ -169,8 +177,9 @@ export class ClockController {
 
   async runFor(ticks: number) {
     this._replayLogOnce();
-    if (ticks < 0)
+    if (ticks < 0) {
       throw new TypeError('Negative ticks are not supported');
+    }
     await this._runWithDisabledRealTimeSync(async () => {
       await this._runTo(shiftTicks(this._now.ticks, ticks));
     });
@@ -179,21 +188,24 @@ export class ClockController {
   private async _runTo(to: Ticks) {
     to = Math.ceil(to) as Ticks;
 
-    if (this._now.ticks > to)
+    if (this._now.ticks > to) {
       return;
+    }
 
     let firstException: Error | undefined;
     while (true) {
       const result = await this._callFirstTimer(to);
-      if (!result.timerFound)
+      if (!result.timerFound) {
         break;
+      }
       firstException = firstException || result.error;
     }
 
     this._advanceNow(to);
 
-    if (firstException)
+    if (firstException) {
       throw firstException;
+    }
   }
 
   async pauseAt(time: number): Promise<number> {
@@ -223,18 +235,18 @@ export class ClockController {
 
   private _updateRealTimeTimer() {
     if (this._currentRealTimeTimer?.promise) {
-      // In progress, safe to return as it will call itself once promise is resolved.
+      /** In progress, safe to return as it will call itself once promise is resolved. */
       return;
     }
 
     const firstTimer = this._firstTimer();
 
-    // Either run the next timer or move time in 100ms chunks.
+    /** Either run the next timer or move time in 100ms chunks. */
     const nextTick = Math.min(firstTimer ? firstTimer.callAt : this._now.ticks + maxTimeout, this._now.ticks + 100) as Ticks;
-    const callAt = this._currentRealTimeTimer ? Math.min(this._currentRealTimeTimer.callAt, nextTick) as Ticks : nextTick;
+    const callAt = this._currentRealTimeTimer ? (Math.min(this._currentRealTimeTimer.callAt, nextTick) as Ticks) : nextTick;
 
     if (this._currentRealTimeTimer) {
-      // Cancel and reschedule.
+      /** Cancel and reschedule. */
       this._currentRealTimeTimer.cancel();
       this._currentRealTimeTimer = undefined;
     }
@@ -243,25 +255,28 @@ export class ClockController {
       callAt,
       promise: undefined,
       cancel: this._embedder.setTimeout(() => {
-        // Apply the log before the real time moves the clock.
+        /** Apply the log before the real time moves the clock. */
         this._replayLogOnce();
-        if (this._currentRealTimeTimer !== realTimeTimer)
+        if (this._currentRealTimeTimer !== realTimeTimer) {
           return;
+        }
         this._syncRealTime();
         // eslint-disable-next-line no-console
         realTimeTimer.promise = this._runTo(this._now.ticks).catch(e => console.error(e));
         void realTimeTimer.promise.then(() => {
-          if (this._currentRealTimeTimer !== realTimeTimer)
+          if (this._currentRealTimeTimer !== realTimeTimer) {
             return;
+          }
           this._currentRealTimeTimer = undefined;
-          if (this._realTime)
+          if (this._realTime) {
             this._updateRealTimeTimer();
+          }
         });
       }, callAt - this._now.ticks),
       dispose: async () => {
         realTimeTimer.cancel();
         await realTimeTimer.promise;
-      }
+      },
     };
 
     this._currentRealTimeTimer = realTimeTimer;
@@ -289,28 +304,34 @@ export class ClockController {
   }
 
   private async _innerFastForwardTo(to: Ticks) {
-    if (to < this._now.ticks)
+    if (to < this._now.ticks) {
       throw new Error('Cannot fast-forward to the past');
+    }
     for (const timer of this._timers.values()) {
-      if (to > timer.callAt)
+      if (to > timer.callAt) {
         timer.callAt = to;
+      }
     }
     await this._runTo(to);
   }
 
-  addTimer(options: { func: TimerHandler, type: TimerType, delay?: number | string, args?: any[] }): number {
+  addTimer(options: { func: TimerHandler; type: TimerType; delay?: number | string; args?: any[] }): number {
     this._replayLogOnce();
 
-    if (options.type === TimerType.AnimationFrame && !options.func)
+    if (options.type === TimerType.AnimationFrame && !options.func) {
       throw new Error('Callback must be provided to requestAnimationFrame calls');
-    if (options.type === TimerType.IdleCallback && !options.func)
+    }
+    if (options.type === TimerType.IdleCallback && !options.func) {
       throw new Error('Callback must be provided to requestIdleCallback calls');
-    if ([TimerType.Timeout, TimerType.Interval].includes(options.type) && !options.func && options.delay === undefined)
+    }
+    if ([TimerType.Timeout, TimerType.Interval].includes(options.type) && !options.func && options.delay === undefined) {
       throw new Error('Callback must be provided to timer calls');
+    }
 
     let delay = options.delay ? +options.delay : 0;
-    if (!Number.isFinite(delay))
+    if (!Number.isFinite(delay)) {
       delay = 0;
+    }
     delay = delay > maxTimeout ? 1 : delay;
     delay = Math.max(0, delay);
 
@@ -319,14 +340,15 @@ export class ClockController {
       func: options.func,
       args: options.args || [],
       delay,
-      callAt: shiftTicks(this._now.ticks, (delay || (this._duringTick ? 1 : 0))),
+      callAt: shiftTicks(this._now.ticks, delay || (this._duringTick ? 1 : 0)),
       createdAt: this._now.ticks,
       id: this._uniqueTimerId++,
       error: new Error(),
     };
     this._timers.set(timer.id, timer);
-    if (this._realTime)
+    if (this._realTime) {
       this._updateRealTimeTimer();
+    }
     return timer.id;
   }
 
@@ -339,41 +361,49 @@ export class ClockController {
 
     for (const timer of this._timers.values()) {
       const isInRange = beforeTick === undefined || timer.callAt <= beforeTick;
-      if (isInRange && (!firstTimer || compareTimers(firstTimer, timer) === 1))
+      if (isInRange && (!firstTimer || compareTimers(firstTimer, timer) === 1)) {
         firstTimer = timer;
+      }
     }
     return firstTimer;
   }
 
   private _takeFirstTimer(beforeTick?: number): Timer | null {
     const timer = this._firstTimer(beforeTick);
-    if (!timer)
+    if (!timer) {
       return null;
+    }
 
     this._advanceNow(timer.callAt);
 
-    if (timer.type === TimerType.Interval)
+    if (timer.type === TimerType.Interval) {
       timer.callAt = shiftTicks(timer.callAt, timer.delay);
-    else
+    } else {
       this._timers.delete(timer.id);
+    }
     return timer;
   }
 
-  private async _callFirstTimer(beforeTick: number): Promise<{ timerFound: boolean, error?: Error }> {
+  private async _callFirstTimer(beforeTick: number): Promise<{ timerFound: boolean; error?: Error }> {
     const timer = this._takeFirstTimer(beforeTick);
-    if (!timer)
+    if (!timer) {
       return { timerFound: false };
+    }
 
     this._duringTick = true;
     try {
       if (typeof timer.func !== 'function') {
         let error: Error | undefined;
         try {
-          // Using global this is not correct here,
-          // but it is already broken since the eval scope is different from the one
-          // on the original call site.
-          // eslint-disable-next-line no-restricted-globals
-          (() => { globalThis.eval(timer.func); })();
+          /**
+           * Using global this is not correct here,
+           * but it is already broken since the eval scope is different from the one
+           * on the original call site.
+           */
+          (() => {
+            // eslint-disable-next-line no-restricted-globals
+            globalThis.eval(timer.func);
+          })();
         } catch (e) {
           error = e;
         }
@@ -382,10 +412,11 @@ export class ClockController {
       }
 
       let args = timer.args;
-      if (timer.type === TimerType.AnimationFrame)
+      if (timer.type === TimerType.AnimationFrame) {
         args = [this._now.ticks];
-      else if (timer.type === TimerType.IdleCallback)
+      } else if (timer.type === TimerType.IdleCallback) {
         args = [{ didTimeout: false, timeRemaining: () => 0 }];
+      }
 
       let error: Error | undefined;
       try {
@@ -401,23 +432,29 @@ export class ClockController {
   }
 
   getTimeToNextFrame() {
-    // When `window.requestAnimationFrame` is the first call in the page,
-    // this place is the first API call, so replay the log.
+    /**
+     * When `window.requestAnimationFrame` is the first call in the page,
+     * this place is the first API call, so replay the log.
+     */
     this._replayLogOnce();
-    return 16 - this._now.ticks % 16;
+    return 16 - (this._now.ticks % 16);
   }
 
   clearTimer(timerId: number, type: TimerType) {
     this._replayLogOnce();
 
     if (!timerId) {
-      // null appears to be allowed in most browsers, and appears to be
-      // relied upon by some libraries, like Bootstrap carousel
+      /**
+       * null appears to be allowed in most browsers, and appears to be
+       * relied upon by some libraries, like Bootstrap carousel
+       */
       return;
     }
 
-    // in Node, the ID is stored as the primitive value for `Timeout` objects
-    // for `Immediate` objects, no ID exists, so it gets coerced to NaN
+    /**
+     * in Node, the ID is stored as the primitive value for `Timeout` objects
+     * for `Immediate` objects, no ID exists, so it gets coerced to NaN
+     */
     const id = Number(timerId);
 
     if (Number.isNaN(id) || id < idCounterStart) {
@@ -427,34 +464,32 @@ export class ClockController {
 
     const timer = this._timers.get(id);
     if (timer) {
-      if (
-        timer.type === type ||
-        (timer.type === 'Timeout' && type === 'Interval') ||
-        (timer.type === 'Interval' && type === 'Timeout')
-      ) {
+      if (timer.type === type || (timer.type === 'Timeout' && type === 'Interval') || (timer.type === 'Interval' && type === 'Timeout')) {
         this._timers.delete(id);
       } else {
         const clear = getClearHandler(type);
         const schedule = getScheduleHandler(timer.type);
-        throw new Error(
-            `Cannot clear timer: timer created with ${schedule}() but cleared with ${clear}()`,
-        );
+        throw new Error(`Cannot clear timer: timer created with ${schedule}() but cleared with ${clear}()`);
       }
     }
   }
 
   private _replayLogOnce() {
-    if (!this._log.length)
+    if (!this._log.length) {
       return;
+    }
 
     let lastLogTime = -1;
-    // The log can be replayed in parts, when an init script reads the time
-    // in between the clock's init scripts. Continue from the current state.
+    /**
+     * The log can be replayed in parts, when an init script reads the time
+     * in between the clock's init scripts. Continue from the current state.
+     */
     let isPaused = !this._realTime;
 
     for (const { type, time, param } of this._log) {
-      if (!isPaused && lastLogTime !== -1)
+      if (!isPaused && lastLogTime !== -1) {
         this._advanceNow(shiftTicks(this._now.ticks, time - lastLogTime));
+      }
       lastLogTime = time;
 
       if (type === 'install') {
@@ -474,8 +509,9 @@ export class ClockController {
     }
 
     if (!isPaused) {
-      if (lastLogTime > 0)
+      if (lastLogTime > 0) {
         this._advanceNow(shiftTicks(this._now.ticks, this._embedder.dateNow() - lastLogTime));
+      }
       this._innerResume();
     } else {
       this._realTime = undefined;
@@ -491,8 +527,9 @@ export class ClockController {
 
 function mirrorDateProperties(target: any, source: Builtins['Date']): Builtins['Date'] {
   for (const prop in source) {
-    if (source.hasOwnProperty(prop))
+    if (source.hasOwnProperty(prop)) {
       target[prop] = (source as any)[prop];
+    }
   }
   target.toString = () => source.toString();
   target.prototype = source.prototype;
@@ -504,15 +541,29 @@ function mirrorDateProperties(target: any, source: Builtins['Date']): Builtins['
 }
 
 function createDate(clock: ClockController, NativeDate: Builtins['Date']): Builtins['Date'] {
-  function ClockDate(this: typeof ClockDate, year: number, month: number, date: number, hour: number, minute: number, second: number, ms: number): Date | string {
-    // the Date constructor called as a function, ref Ecma-262 Edition 5.1, section 15.9.2.
-    // This remains so in the 10th edition of 2019 as well.
-    if (!(this instanceof ClockDate))
+  function ClockDate(
+    this: typeof ClockDate,
+    year: number,
+    month: number,
+    date: number,
+    hour: number,
+    minute: number,
+    second: number,
+    ms: number
+  ): Date | string {
+    /**
+     * the Date constructor called as a function, ref Ecma-262 Edition 5.1, section 15.9.2.
+     * This remains so in the 10th edition of 2019 as well.
+     */
+    if (!(this instanceof ClockDate)) {
       return new NativeDate(clock.now()).toString();
+    }
 
-    // if Date is called as a constructor with 'new' keyword
-    // Defensive and verbose to avoid potential harm in passing
-    // explicit undefined when user does not pass argument
+    /**
+     * if Date is called as a constructor with 'new' keyword
+     * Defensive and verbose to avoid potential harm in passing
+     * explicit undefined when user does not pass argument
+     */
     switch (arguments.length) {
       case 0:
         return new NativeDate(clock.now());
@@ -527,24 +578,9 @@ function createDate(clock: ClockController, NativeDate: Builtins['Date']): Built
       case 5:
         return new NativeDate(year, month, date, hour, minute);
       case 6:
-        return new NativeDate(
-            year,
-            month,
-            date,
-            hour,
-            minute,
-            second,
-        );
+        return new NativeDate(year, month, date, hour, minute, second);
       default:
-        return new NativeDate(
-            year,
-            month,
-            date,
-            hour,
-            minute,
-            second,
-            ms,
-        );
+        return new NativeDate(year, month, date, hour, minute, second, ms);
     }
   }
 
@@ -561,19 +597,22 @@ function createDate(clock: ClockController, NativeDate: Builtins['Date']): Built
  */
 function createIntl(clock: ClockController, NativeIntl: Builtins['Intl']): Builtins['Intl'] {
   const ClockIntl: any = {};
-  /*
-    * All properties of Intl are non-enumerable, so we need
-    * to do a bit of work to get them out.
-    */
-  for (const key of Object.getOwnPropertyNames(NativeIntl) as (keyof Builtins['Intl'])[])
+  /**
+   * All properties of Intl are non-enumerable, so we need
+   * to do a bit of work to get them out.
+   */
+  for (const key of Object.getOwnPropertyNames(NativeIntl) as (keyof Builtins['Intl'])[]) {
     ClockIntl[key] = NativeIntl[key];
+  }
 
-  // Formatters are native instances with a prototype that has the same own members as
-  // the native one, except that format() and formatToParts() default to the clock time.
+  /**
+   * Formatters are native instances with a prototype that has the same own members as
+   * the native one, except that format() and formatToParts() default to the clock time.
+   */
   const nativePrototype = NativeIntl.DateTimeFormat.prototype;
   const nativeFormat = Object.getOwnPropertyDescriptor(nativePrototype, 'format')!.get!;
   const nativeFormatToParts = nativePrototype.formatToParts;
-  ClockIntl.DateTimeFormat = function(...args: any[]) {
+  ClockIntl.DateTimeFormat = function (...args: any[]) {
     return Reflect.construct(NativeIntl.DateTimeFormat, args, new.target ?? ClockIntl.DateTimeFormat);
   };
   ClockIntl.DateTimeFormat.prototype = Object.create(nativePrototype, {
@@ -595,8 +634,7 @@ function createIntl(clock: ClockController, NativeIntl: Builtins['Intl']): Built
     },
   });
 
-  ClockIntl.DateTimeFormat.supportedLocalesOf =
-    NativeIntl.DateTimeFormat.supportedLocalesOf;
+  ClockIntl.DateTimeFormat.supportedLocalesOf = NativeIntl.DateTimeFormat.supportedLocalesOf;
 
   return ClockIntl;
 }
@@ -613,47 +651,58 @@ function createTemporal(clock: ClockController, NativeTemporal: Builtins['Tempor
     plainTimeISO: timeZone => zonedDateTimeISO(timeZone).toPlainTime(),
   };
 
-  // All properties of Temporal are non-enumerable, mirror them with their descriptors.
+  /** All properties of Temporal are non-enumerable, mirror them with their descriptors. */
   const ClockNow = Object.create(Object.getPrototypeOf(NativeNow), Object.getOwnPropertyDescriptors(NativeNow));
-  for (const [key, value] of Object.entries(overrides))
+  for (const [key, value] of Object.entries(overrides)) {
     Object.defineProperty(ClockNow, key, { value, writable: true, enumerable: false, configurable: true });
+  }
   const ClockTemporal = Object.create(Object.getPrototypeOf(NativeTemporal), Object.getOwnPropertyDescriptors(NativeTemporal));
   Object.defineProperty(ClockTemporal, 'Now', { value: ClockNow, writable: true, enumerable: false, configurable: true });
   return ClockTemporal;
 }
 
 function compareTimers(a: Timer, b: Timer) {
-  // Sort first by absolute timing
-  if (a.callAt < b.callAt)
+  /** Sort first by absolute timing */
+  if (a.callAt < b.callAt) {
     return -1;
-  if (a.callAt > b.callAt)
+  }
+  if (a.callAt > b.callAt) {
     return 1;
+  }
 
-  // Sort next by immediate, immediate timers take precedence
-  if (a.type === TimerType.Immediate && b.type !== TimerType.Immediate)
+  /** Sort next by immediate, immediate timers take precedence */
+  if (a.type === TimerType.Immediate && b.type !== TimerType.Immediate) {
     return -1;
-  if (a.type !== TimerType.Immediate && b.type === TimerType.Immediate)
+  }
+  if (a.type !== TimerType.Immediate && b.type === TimerType.Immediate) {
     return 1;
+  }
 
-  // Sort next by creation time, earlier-created timers take precedence
-  if (a.createdAt < b.createdAt)
+  /** Sort next by creation time, earlier-created timers take precedence */
+  if (a.createdAt < b.createdAt) {
     return -1;
-  if (a.createdAt > b.createdAt)
+  }
+  if (a.createdAt > b.createdAt) {
     return 1;
+  }
 
-  // Sort next by id, lower-id timers take precedence
-  if (a.id < b.id)
+  /** Sort next by id, lower-id timers take precedence */
+  if (a.id < b.id) {
     return -1;
-  if (a.id > b.id)
+  }
+  if (a.id > b.id) {
     return 1;
+  }
 
-  // As timer ids are unique, no fallback `0` is necessary
+  /** As timer ids are unique, no fallback `0` is necessary */
 }
 
-const maxTimeout = Math.pow(2, 31) - 1;  // see https://heycam.github.io/webidl/#abstract-opdef-converttoint
-const idCounterStart = 1e12; // arbitrarily large number to avoid collisions with native timer IDs
+/** see https://heycam.github.io/webidl/#abstract-opdef-converttoint */
+const maxTimeout = Math.pow(2, 31) - 1;
+/** arbitrarily large number to avoid collisions with native timer IDs */
+const idCounterStart = 1e12;
 
-function platformOriginals(globalObject: WindowOrWorkerGlobalScope): { raw: Builtins, bound: Builtins } {
+function platformOriginals(globalObject: WindowOrWorkerGlobalScope): { raw: Builtins; bound: Builtins } {
   const raw: Builtins = {
     setTimeout: globalObject.setTimeout,
     clearTimeout: globalObject.clearTimeout,
@@ -671,8 +720,9 @@ function platformOriginals(globalObject: WindowOrWorkerGlobalScope): { raw: Buil
   };
   const bound = { ...raw };
   for (const key of Object.keys(bound) as (keyof Builtins)[]) {
-    if (key !== 'Date' && key !== 'AbortSignal' && typeof bound[key] === 'function')
+    if (key !== 'Date' && key !== 'AbortSignal' && typeof bound[key] === 'function') {
       bound[key] = (bound[key] as any).bind(globalObject);
+    }
   }
   return { raw, bound };
 }
@@ -681,8 +731,9 @@ function platformOriginals(globalObject: WindowOrWorkerGlobalScope): { raw: Buil
  * Gets schedule handler name for a given timer type
  */
 function getScheduleHandler(type: TimerType) {
-  if (type === 'IdleCallback' || type === 'AnimationFrame')
+  if (type === 'IdleCallback' || type === 'AnimationFrame') {
     return `request${type}`;
+  }
 
   return `set${type}`;
 }
@@ -695,12 +746,13 @@ function createApi(clock: ClockController, originals: Builtins, browserName?: st
         type: TimerType.Timeout,
         func,
         args,
-        delay
+        delay,
       });
     },
     clearTimeout: (timerId: number | undefined): void => {
-      if (timerId)
+      if (timerId) {
         clock.clearTimer(timerId, TimerType.Timeout);
+      }
     },
     setInterval: (func: TimerHandler, timeout?: number | undefined, ...args: any[]): number => {
       const delay = timeout ? +timeout : timeout;
@@ -712,8 +764,9 @@ function createApi(clock: ClockController, originals: Builtins, browserName?: st
       });
     },
     clearInterval: (timerId: number | undefined): void => {
-      if (timerId)
+      if (timerId) {
         return clock.clearTimer(timerId, TimerType.Interval);
+      }
     },
     requestAnimationFrame: (callback: FrameRequestCallback): number => {
       return clock.addTimer({
@@ -723,14 +776,17 @@ function createApi(clock: ClockController, originals: Builtins, browserName?: st
       });
     },
     cancelAnimationFrame: (timerId: number): void => {
-      if (timerId)
+      if (timerId) {
         return clock.clearTimer(timerId, TimerType.AnimationFrame);
+      }
     },
     requestIdleCallback: (callback: IdleRequestCallback, options?: IdleRequestOptions | undefined): number => {
       let timeToNextIdlePeriod = 0;
 
-      if (clock.countTimers() > 0)
-        timeToNextIdlePeriod = 50; // const for now
+      if (clock.countTimers() > 0) {
+        timeToNextIdlePeriod = 50;
+        /** const for now */
+      }
       return clock.addTimer({
         type: TimerType.IdleCallback,
         func: callback,
@@ -738,20 +794,24 @@ function createApi(clock: ClockController, originals: Builtins, browserName?: st
       });
     },
     cancelIdleCallback: (timerId: number): void => {
-      if (timerId)
+      if (timerId) {
         return clock.clearTimer(timerId, TimerType.IdleCallback);
+      }
     },
     Intl: originals.Intl ? createIntl(clock, originals.Intl) : (undefined as unknown as Builtins['Intl']),
     Date: createDate(clock, originals.Date),
     performance: originals.performance ? fakePerformance(clock, originals.performance) : (undefined as unknown as Builtins['performance']),
-    AbortSignal: originals.AbortSignal ? fakeAbortSignal(clock, originals.AbortSignal, browserName) : (undefined as unknown as Builtins['AbortSignal']),
+    AbortSignal: originals.AbortSignal
+      ? fakeAbortSignal(clock, originals.AbortSignal, browserName)
+      : (undefined as unknown as Builtins['AbortSignal']),
     Temporal: originals.Temporal ? createTemporal(clock, originals.Temporal) : (undefined as unknown as Builtins['Temporal']),
   };
 }
 
 function getClearHandler(type: TimerType) {
-  if (type === 'IdleCallback' || type === 'AnimationFrame')
+  if (type === 'IdleCallback' || type === 'AnimationFrame') {
     return `cancel${type}`;
+  }
 
   return `clear${type}`;
 }
@@ -781,16 +841,18 @@ function fakePerformance(clock: ClockController, performance: Builtins['performa
   result.__defineGetter__('timeOrigin', () => clock._now.origin || 0);
   // eslint-disable-next-line no-proto
   for (const key of Object.keys((performance as any).__proto__)) {
-    if (key === 'now' || key === 'timeOrigin')
+    if (key === 'now' || key === 'timeOrigin') {
       continue;
-    if (key === 'getEntries' || key === 'getEntriesByName' || key === 'getEntriesByType')
+    }
+    if (key === 'getEntries' || key === 'getEntriesByName' || key === 'getEntriesByType') {
       result[key] = () => [];
-    else if (key === 'mark')
+    } else if (key === 'mark') {
       result[key] = (name: string) => new FakePerformanceEntry(name, 'mark', 0, 0);
-    else if (key === 'measure')
+    } else if (key === 'measure') {
       result[key] = (name: string) => new FakePerformanceEntry(name, 'measure', 0, 50);
-    else
+    } else {
       result[key] = () => {};
+    }
   }
   return result;
 }
@@ -802,23 +864,23 @@ function fakeAbortSignal(clock: ClockController, abortSignal: Builtins['AbortSig
       clock.addTimer({
         delay: ms,
         type: TimerType.Timeout,
-        func: () => controller.abort(
-            new DOMException(
-                browserName === 'chromium' ? 'signal timed out' : 'The operation timed out.',
-                'TimeoutError'
-            )
-        ),
+        func: () => controller.abort(new DOMException(browserName === 'chromium' ? 'signal timed out' : 'The operation timed out.', 'TimeoutError')),
       });
       return controller.signal;
-    }
+    },
   });
   return abortSignal;
 }
 
-export function createClock(globalObject: WindowOrWorkerGlobalScope, config: InstallConfig = {}): { clock: ClockController, api: Builtins, originals: Builtins } {
+export function createClock(
+  globalObject: WindowOrWorkerGlobalScope,
+  config: InstallConfig = {}
+): { clock: ClockController; api: Builtins; originals: Builtins } {
   const originals = platformOriginals(globalObject);
-  // Nested setTimeout(fn, 0) is clamped to 4ms, which adds up when many timers
-  // are due. A MessageChannel task is not clamped, so yield through one instead.
+  /**
+   * Nested setTimeout(fn, 0) is clamped to 4ms, which adds up when many timers
+   * are due. A MessageChannel task is not clamped, so yield through one instead.
+   */
   const tasks: (() => void)[] = [];
   let channel: MessageChannel | undefined;
   const embedder: Embedder = {
@@ -847,19 +909,25 @@ export function createClock(globalObject: WindowOrWorkerGlobalScope, config: Ins
   return { clock, api, originals: originals.raw };
 }
 
-export function install(globalObject: WindowOrWorkerGlobalScope, config: InstallConfig = {}): { clock: ClockController, api: Builtins, originals: Builtins } {
+export function install(
+  globalObject: WindowOrWorkerGlobalScope,
+  config: InstallConfig = {}
+): { clock: ClockController; api: Builtins; originals: Builtins } {
   if ((globalObject as any).Date?.isFake) {
-    // Timers are already faked; this is a problem.
-    // Make the user reset timers before continuing.
+    /**
+     * Timers are already faked; this is a problem.
+     * Make the user reset timers before continuing.
+     */
     throw new TypeError(`Can't install fake timers twice on the same global object.`);
   }
 
   const { clock, api, originals } = createClock(globalObject, config);
-  const toFake = config.toFake?.length ? config.toFake : Object.keys(originals) as (keyof Builtins)[];
+  const toFake = config.toFake?.length ? config.toFake : (Object.keys(originals) as (keyof Builtins)[]);
 
   for (const method of toFake) {
-    if (method === 'Temporal' && !api.Temporal)
+    if (method === 'Temporal' && !api.Temporal) {
       continue;
+    }
     if (method === 'Date') {
       (globalObject as any).Date = mirrorDateProperties(api.Date, (globalObject as any).Date);
     } else if (method === 'Intl') {
@@ -873,10 +941,11 @@ export function install(globalObject: WindowOrWorkerGlobalScope, config: Install
       const kEventTimeStamp = Symbol('playwrightEventTimeStamp');
       Object.defineProperty(Event.prototype, 'timeStamp', {
         get() {
-          if (!this[kEventTimeStamp])
+          if (!this[kEventTimeStamp]) {
             this[kEventTimeStamp] = api.performance?.now();
+          }
           return this[kEventTimeStamp];
-        }
+        },
       });
     } else {
       (globalObject as any)[method] = (...args: any[]) => {
@@ -906,5 +975,5 @@ function asWallTime(n: number): WallTime {
 }
 
 function shiftTicks(ticks: Ticks, ms: number): Ticks {
-  return ticks + ms as Ticks;
+  return (ticks + ms) as Ticks;
 }

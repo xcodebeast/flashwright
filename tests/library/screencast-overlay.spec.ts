@@ -176,32 +176,40 @@ const topLayerPages = {
 const redOverlay = '<div style="position: absolute; top: 50px; left: 50px; width: 200px; height: 100px; background: rgb(255, 0, 0);"></div>';
 
 for (const [kind, content] of Object.entries(topLayerPages)) {
-  test(`should show overlay above ${kind} opened before it`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42629' } }, async ({ browser }) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.setContent(content);
-    const disposable = await page.screencast.showOverlay('<div></div>');
-    await disposable.dispose();
+  test(
+    `should show overlay above ${kind} opened before it`,
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42629' } },
+    async ({ browser }) => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.setContent(content);
+      const disposable = await page.screencast.showOverlay('<div></div>');
+      await disposable.dispose();
 
-    await page.getByRole('button', { name: 'Open' }).click();
-    expect(pixel(await page.screenshot(), 100, 100)).toEqual([200, 200, 200]);
+      await page.getByRole('button', { name: 'Open' }).click();
+      expect(pixel(await page.screenshot(), 100, 100)).toEqual([200, 200, 200]);
 
-    await page.screencast.showOverlay(redOverlay);
-    expect(pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
+      await page.screencast.showOverlay(redOverlay);
+      expect(pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
 
-    await context.close();
-  });
+      await context.close();
+    }
+  );
 
-  test(`should keep overlay above ${kind} opened after it`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42629' } }, async ({ browser }) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.setContent(content);
-    await page.screencast.showOverlay(redOverlay);
-    expect(pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
+  test(
+    `should keep overlay above ${kind} opened after it`,
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42629' } },
+    async ({ browser }) => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.setContent(content);
+      await page.screencast.showOverlay(redOverlay);
+      expect(pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
 
-    await page.getByRole('button', { name: 'Open' }).click();
-    await expect.poll(async () => pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
+      await page.getByRole('button', { name: 'Open' }).click();
+      await expect.poll(async () => pixel(await page.screenshot(), 100, 100)).toEqual([255, 0, 0]);
 
-    await context.close();
-  });
+      await context.close();
+    }
+  );
 }

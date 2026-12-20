@@ -25,9 +25,11 @@ test('save as pdf unavailable', async ({ startClient, server }) => {
     arguments: { url: server.HELLO_WORLD },
   });
 
-  expect(await client.callTool({
-    name: 'browser_pdf_save',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_pdf_save',
+    })
+  ).toHaveResponse({
     error: 'Tool "browser_pdf_save" not found',
     isError: true,
   });
@@ -40,16 +42,20 @@ test('save as pdf', async ({ startClient, mcpBrowser, server }, testInfo) => {
 
   test.skip(!!mcpBrowser && !['chromium', 'chrome', 'msedge'].includes(mcpBrowser), 'Save as PDF is only supported in Chromium.');
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_pdf_save',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_pdf_save',
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.pdf(`),
     result: expect.stringMatching(/\[Page as pdf\]\(.*page-[^:]+.pdf\)/),
   });
@@ -61,19 +67,23 @@ test('save as pdf (filename: output.pdf)', async ({ startClient, mcpBrowser, ser
     config: { capabilities: ['pdf'] },
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_pdf_save',
-    arguments: {
-      filename: 'output.pdf',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_pdf_save',
+      arguments: {
+        filename: 'output.pdf',
+      },
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`output.pdf`),
     code: expect.stringContaining(`await page.pdf(`),
   });

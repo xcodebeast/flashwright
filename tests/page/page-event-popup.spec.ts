@@ -17,10 +17,7 @@
 import { test as it, expect } from './pageTest';
 
 it('should work @smoke', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window['__popup'] = window.open('about:blank')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => (window['__popup'] = window.open('about:blank')))]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(true);
 });
@@ -29,7 +26,14 @@ it('should work with window features', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(() => window['__popup'] = window.open(window.location.href, 'Title', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=780,height=200,top=0,left=0')),
+    page.evaluate(
+      () =>
+        (window['__popup'] = window.open(
+          window.location.href,
+          'Title',
+          'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=780,height=200,top=0,left=0'
+        ))
+    ),
   ]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(true);
@@ -46,7 +50,7 @@ it('should emit for immediately closed popups', async ({ page }) => {
   expect(popup).toBeTruthy();
 });
 
-it('should emit for immediately closed popups 2', async ({ page, server, browserName, video }) => {
+it('should emit for immediately closed popups 2', async ({ page, server, browserName: _browserName, video: _video }) => {
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
@@ -63,10 +67,7 @@ it('should be able to capture alert', async ({ page }) => {
     const win = window.open('');
     win.alert('hello');
   });
-  const [popup, dialog] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.context().waitForEvent('dialog'),
-  ]);
+  const [popup, dialog] = await Promise.all([page.waitForEvent('popup'), page.context().waitForEvent('dialog')]);
   expect(dialog.message()).toBe('hello');
   expect(dialog.page()).toBe(popup);
   await dialog.dismiss();
@@ -74,10 +75,7 @@ it('should be able to capture alert', async ({ page }) => {
 });
 
 it('should work with empty url', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window['__popup'] = window.open('')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => (window['__popup'] = window.open('')))]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(true);
 });
@@ -85,9 +83,9 @@ it('should work with empty url', async ({ page }) => {
 it('should work with noopener and no url', async ({ page }) => {
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(() => window['__popup'] = window.open(undefined, null, 'noopener')),
+    page.evaluate(() => (window['__popup'] = window.open(undefined, null, 'noopener'))),
   ]);
-  // Chromium reports `about:blank#blocked` here.
+  /** Chromium reports `about:blank#blocked` here. */
   expect(popup.url().split('#')[0]).toBe('about:blank');
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(false);
@@ -96,7 +94,7 @@ it('should work with noopener and no url', async ({ page }) => {
 it('should work with noopener and about:blank', async ({ page }) => {
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(() => window['__popup'] = window.open('about:blank', null, 'noopener')),
+    page.evaluate(() => (window['__popup'] = window.open('about:blank', null, 'noopener'))),
   ]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(false);
@@ -106,7 +104,7 @@ it('should work with noopener and url', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(url => window['__popup'] = window.open(url, null, 'noopener'), server.EMPTY_PAGE),
+    page.evaluate(url => (window['__popup'] = window.open(url, null, 'noopener')), server.EMPTY_PAGE),
   ]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(false);
@@ -115,10 +113,7 @@ it('should work with noopener and url', async ({ page, server }) => {
 it('should work with clicking target=_blank', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel="opener" href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('a'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('a')]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(true);
   expect(popup.mainFrame().page()).toBe(popup);
@@ -127,10 +122,7 @@ it('should work with clicking target=_blank', async ({ page, server }) => {
 it('should work with fake-clicking target=_blank and rel=noopener', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.$eval('a', a => a.click()),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.$eval('a', a => a.click())]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(false);
 });
@@ -138,21 +130,15 @@ it('should work with fake-clicking target=_blank and rel=noopener', async ({ pag
 it('should work with clicking target=_blank and rel=noopener', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('a'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('a')]);
   expect(await page.evaluate(() => !!window.opener)).toBe(false);
   expect(await popup.evaluate(() => !!window.opener)).toBe(false);
 });
 
-it('should report popup opened from iframes', async ({ page, server, browserName }) => {
+it('should report popup opened from iframes', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/frames/two-frames.html');
   const frame = page.frames()[1];
   expect(frame).toBeTruthy();
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    frame.evaluate(() => window.open('')),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), frame.evaluate(() => window.open(''))]);
   expect(popup).toBeTruthy();
 });

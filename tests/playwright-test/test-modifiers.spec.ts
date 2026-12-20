@@ -101,8 +101,8 @@ test('test modifiers should work', async ({ runInlineTest }) => {
   });
 
   const expectTest = (title: string, expectedStatus: string, status: string, annotations: any) => {
-    const spec = result.report.suites[0].specs.find(s => s.title === title) ||
-        result.report.suites[0].suites!.find(s => s.specs[0].title === title)!.specs[0];
+    const spec =
+      result.report.suites[0].specs.find(s => s.title === title) || result.report.suites[0].suites!.find(s => s.specs[0].title === title)!.specs[0];
     const test = spec.tests[0];
     expect(test.expectedStatus).toBe(expectedStatus);
     expect(test.results[0].status).toBe(status);
@@ -116,9 +116,13 @@ test('test modifiers should work', async ({ runInlineTest }) => {
   expectTest('skipped1', 'skipped', 'skipped', [{ type: 'skip', location: { file: expect.any(String), line: 20, column: 14 } }]);
   expectTest('skipped2', 'skipped', 'skipped', [{ type: 'skip', location: { file: expect.any(String), line: 23, column: 14 } }]);
   expectTest('skipped3', 'skipped', 'skipped', [{ type: 'skip', location: { file: expect.any(String), line: 26, column: 14 } }]);
-  expectTest('skipped4', 'skipped', 'skipped', [{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 29, column: 14 } }]);
+  expectTest('skipped4', 'skipped', 'skipped', [
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 29, column: 14 } },
+  ]);
   expectTest('skipped5', 'skipped', 'skipped', [{ type: 'fixme', location: { file: expect.any(String), line: 32, column: 14 } }]);
-  expectTest('skipped6', 'skipped', 'skipped', [{ type: 'fixme', description: 'reason', location: { file: expect.any(String), line: 35, column: 14 } }]);
+  expectTest('skipped6', 'skipped', 'skipped', [
+    { type: 'fixme', description: 'reason', location: { file: expect.any(String), line: 35, column: 14 } },
+  ]);
   expectTest('failed1', 'failed', 'failed', [{ type: 'fail', location: { file: expect.any(String), line: 39, column: 14 } }]);
   expectTest('failed2', 'failed', 'failed', [{ type: 'fail', location: { file: expect.any(String), line: 43, column: 14 } }]);
   expectTest('failed3', 'failed', 'failed', [{ type: 'fail', location: { file: expect.any(String), line: 47, column: 14 } }]);
@@ -307,14 +311,17 @@ test.describe('test modifier annotations', () => {
   });
 
   test('should not multiply on repeat-each', async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'a.test.ts': `
+    const result = await runInlineTest(
+      {
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('retry', () => {
           test.info().annotations.push({ type: 'example' });
         });
       `,
-    }, { 'repeat-each': 3 });
+      },
+      { 'repeat-each': 3 }
+    );
     const expectTest = expectTestHelper(result);
 
     expect(result.exitCode).toBe(0);
@@ -407,7 +414,9 @@ test('should skip inside fixture', async ({ runInlineTest }) => {
   });
   expect(result.exitCode).toBe(0);
   expect(result.skipped).toBe(1);
-  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 20 } }]);
+  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 20 } },
+  ]);
 });
 
 test('modifier with a function should throw in the test', async ({ runInlineTest }) => {
@@ -460,13 +469,13 @@ test('test.skip with worker fixtures only should skip before hooks and tests', a
   expect(result.passed).toBe(1);
   expect(result.skipped).toBe(2);
   expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([]);
-  expect(result.report.suites[0].suites![0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 14, column: 14 } }]);
-  expect(result.report.suites[0].suites![0].suites![0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 14, column: 14 } }]);
-  expect(result.outputLines).toEqual([
-    'beforeEach',
-    'passed',
-    'skip',
+  expect(result.report.suites[0].suites![0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 14, column: 14 } },
   ]);
+  expect(result.report.suites[0].suites![0].suites![0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 14, column: 14 } },
+  ]);
+  expect(result.outputLines).toEqual(['beforeEach', 'passed', 'skip']);
 });
 
 test('test.skip without a callback in describe block should skip hooks', async ({ runInlineTest }) => {
@@ -493,8 +502,12 @@ test('test.skip without a callback in describe block should skip hooks', async (
   });
   expect(result.exitCode).toBe(0);
   expect(result.skipped).toBe(2);
-  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 10, column: 12 } }]);
-  expect(result.report.suites[0].suites![0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 10, column: 12 } }]);
+  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 10, column: 12 } },
+  ]);
+  expect(result.report.suites[0].suites![0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 10, column: 12 } },
+  ]);
   expect(result.output).not.toContain('%%');
 });
 
@@ -517,14 +530,17 @@ test('test.skip should not define a skipped test inside another test', async ({ 
 });
 
 test('modifier timeout should be reported', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.skip(async () => new Promise(() => {}));
       test('fails', () => {
       });
     `,
-  }, { timeout: 2000 });
+    },
+    { timeout: 2000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('"skip" modifier timeout of 2000ms exceeded.');
@@ -558,11 +574,7 @@ test('should run beforeAll/afterAll hooks if modifier throws', async ({ runInlin
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'modifier',
-    'beforeAll',
-    'afterAll',
-  ]);
+  expect(result.outputLines).toEqual(['modifier', 'beforeAll', 'afterAll']);
 });
 
 test('should skip all tests from beforeAll', async ({ runInlineTest }) => {
@@ -594,17 +606,19 @@ test('should skip all tests from beforeAll', async ({ runInlineTest }) => {
     `,
   });
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'beforeAll',
-    'afterAll',
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll']);
+  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 14 } },
   ]);
-  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 14 } }]);
-  expect(result.report.suites[0].specs[1].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 14 } }]);
+  expect(result.report.suites[0].specs[1].tests[0].annotations).toEqual([
+    { type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 14 } },
+  ]);
 });
 
 test('should report skipped tests in-order with correct properties', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         onTestBegin(test) {
           console.log('\\n%%begin-' + test.title);
@@ -618,10 +632,10 @@ test('should report skipped tests in-order with correct properties', async ({ ru
       }
       export default Reporter;
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { reporter: [['./reporter.ts']] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ timeout: 1234, retries: 3 });
       test('test1', async ({}) => {
@@ -631,7 +645,9 @@ test('should report skipped tests in-order with correct properties', async ({ ru
       test('test3', async ({}) => {
       });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -696,9 +712,18 @@ test('static modifiers should be added in serial mode', async ({ runInlineTest }
   expect(result.skipped).toBe(2);
   expect(result.didNotRun).toBe(1);
   const serial = { type: 'serial', location: { file: expect.any(String), line: 0, column: 0 } };
-  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([serial, { type: 'slow', location: { file: expect.any(String), line: 6, column: 14 } }]);
-  expect(result.report.suites[0].specs[1].tests[0].annotations).toEqual([serial, { type: 'fixme', location: { file: expect.any(String), line: 9, column: 12 } }]);
-  expect(result.report.suites[0].specs[2].tests[0].annotations).toEqual([serial, { type: 'skip', location: { file: expect.any(String), line: 11, column: 12 } }]);
+  expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
+    serial,
+    { type: 'slow', location: { file: expect.any(String), line: 6, column: 14 } },
+  ]);
+  expect(result.report.suites[0].specs[1].tests[0].annotations).toEqual([
+    serial,
+    { type: 'fixme', location: { file: expect.any(String), line: 9, column: 12 } },
+  ]);
+  expect(result.report.suites[0].specs[2].tests[0].annotations).toEqual([
+    serial,
+    { type: 'skip', location: { file: expect.any(String), line: 11, column: 12 } },
+  ]);
   expect(result.report.suites[0].specs[3].tests[0].annotations).toEqual([serial]);
 });
 
@@ -724,15 +749,15 @@ test('should contain only one slow modifier', async ({ runInlineTest }) => {
   expect(result.passed).toBe(1);
   expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([
     { type: 'fixme', location: { file: expect.any(String), line: 3, column: 12 } },
-    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } }
+    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } },
   ]);
   expect(result.report.suites[1].specs[0].tests[0].annotations).toEqual([
     { type: 'skip', location: { file: expect.any(String), line: 3, column: 12 } },
-    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } }
+    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } },
   ]);
   expect(result.report.suites[2].specs[0].tests[0].annotations).toEqual([
     { type: 'slow', location: { file: expect.any(String), line: 3, column: 12 } },
-    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } }
+    { type: 'issue', description: 'my-value', location: { file: expect.any(String), line: 4, column: 11 } },
   ]);
 });
 

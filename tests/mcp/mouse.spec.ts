@@ -67,50 +67,60 @@ test.beforeEach(async ({ client, server }) => {
 });
 
 test('browser_mouse_click_xy (default)', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_mouse_click_xy',
-    arguments: { x: 100, y: 100 },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_mouse_click_xy',
+      arguments: { x: 100, y: 100 },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining('await page.mouse.click(100, 100);'),
     snapshot: expect.stringMatching(/mousemove 100 100.*mousedown button:0.*mouseup button:0.*click button:0/s),
   });
 });
 
 test('browser_mouse_click_xy (right button)', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_mouse_click_xy',
-    arguments: { x: 100, y: 100, button: 'right' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_mouse_click_xy',
+      arguments: { x: 100, y: 100, button: 'right' },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.mouse.click(100, 100, {\n  button: 'right'\n});`),
     snapshot: expect.stringMatching(/mousemove 100 100.*mousedown button:2(?=.*mouseup button:2)(?=.*contextmenu button:2)/s),
   });
 });
 
 test('browser_mouse_click_xy (middle button)', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_mouse_click_xy',
-    arguments: { x: 100, y: 100, button: 'middle' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_mouse_click_xy',
+      arguments: { x: 100, y: 100, button: 'middle' },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.mouse.click(100, 100, {\n  button: 'middle'\n});`),
     snapshot: expect.stringMatching(/mousemove 100 100.*mousedown button:1.*mouseup button:1/s),
   });
 });
 
 test('browser_mouse_click_xy (double click)', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_mouse_click_xy',
-    arguments: { x: 100, y: 100, clickCount: 2 },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_mouse_click_xy',
+      arguments: { x: 100, y: 100, clickCount: 2 },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.mouse.click(100, 100, {\n  clickCount: 2\n});`),
     snapshot: expect.stringMatching(/mousemove 100 100.*mousedown button:0.*mouseup button:0.*dblclick button:0/s),
   });
 });
 
 test('browser_mouse_click_xy (delay)', async ({ client }) => {
-  expect(await client.callTool({
-    name: 'browser_mouse_click_xy',
-    arguments: { x: 100, y: 100, delay: 20 },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_mouse_click_xy',
+      arguments: { x: 100, y: 100, delay: 20 },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`await page.mouse.click(100, 100, {\n  delay: 20\n});`),
     snapshot: expect.stringMatching(/mousemove 100 100.*mousedown button:0.*mouseup button:0.*delta (?:[2-9]\d|\d{3,})/s),
   });

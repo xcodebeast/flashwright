@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// The istanbul coverage format, mirrors the shapes from istanbul-lib-coverage.
+/** The istanbul coverage format, mirrors the shapes from istanbul-lib-coverage. */
 
 export type IstanbulLocation = {
   line: number;
@@ -52,7 +52,7 @@ export type IstanbulFileCoverage = {
 
 export type IstanbulCoverage = { [file: string]: IstanbulFileCoverage };
 
-// The maps are only sent with the first report of each file.
+/** The maps are only sent with the first report of each file. */
 export type IstanbulFileCoverageDelta = Partial<IstanbulFileCoverage> & Pick<IstanbulFileCoverage, 'path' | 's' | 'f' | 'b'>;
 
 export type IstanbulCoverageDelta = { [file: string]: IstanbulFileCoverageDelta };
@@ -76,26 +76,31 @@ export function mergeIstanbulCoverage(into: Map<string, IstanbulFileCoverage>, d
       existing = { path: fileCov.path, statementMap: {}, fnMap: {}, branchMap: {}, s: {}, f: {}, b: {} };
       into.set(file, existing);
     }
-    // The maps can arrive late if the report that carried them was lost.
+    /** The maps can arrive late if the report that carried them was lost. */
     if (fileCov.statementMap && !Object.keys(existing.statementMap).length) {
       existing.statementMap = fileCov.statementMap;
       existing.fnMap = fileCov.fnMap || {};
       existing.branchMap = fileCov.branchMap || {};
-      // Reports only carry the counters that were hit, zero fill the rest.
-      for (const key of Object.keys(existing.statementMap))
+      /** Reports only carry the counters that were hit, zero fill the rest. */
+      for (const key of Object.keys(existing.statementMap)) {
         existing.s[key] = existing.s[key] || 0;
-      for (const key of Object.keys(existing.fnMap))
+      }
+      for (const key of Object.keys(existing.fnMap)) {
         existing.f[key] = existing.f[key] || 0;
-      for (const [key, branch] of Object.entries(existing.branchMap))
+      }
+      for (const [key, branch] of Object.entries(existing.branchMap)) {
         existing.b[key] = existing.b[key] || branch.locations.map(() => 0);
+      }
     }
-    for (const key of Object.keys(fileCov.s))
+    for (const key of Object.keys(fileCov.s)) {
       existing.s[key] = (existing.s[key] || 0) + fileCov.s[key];
-    for (const key of Object.keys(fileCov.f))
+    }
+    for (const key of Object.keys(fileCov.f)) {
       existing.f[key] = (existing.f[key] || 0) + fileCov.f[key];
+    }
     for (const key of Object.keys(fileCov.b)) {
       const branches = existing.b[key] || (existing.b[key] = []);
-      fileCov.b[key].forEach((count, i) => branches[i] = (branches[i] || 0) + count);
+      fileCov.b[key].forEach((count, i) => (branches[i] = (branches[i] || 0) + count));
     }
   }
 }
@@ -104,25 +109,29 @@ export function takeCounters(counters: { [key: string]: number }): { [key: strin
   let result: { [key: string]: number } | undefined;
   for (const key of Object.keys(counters)) {
     const count = counters[key];
-    if (!count)
+    if (!count) {
       continue;
-    if (!result)
+    }
+    if (!result) {
       result = {};
+    }
     result[key] = count;
     counters[key] = 0;
   }
   return result;
 }
 
-// Branch counters are positional, so a hit branch is reported with the whole array.
+/** Branch counters are positional, so a hit branch is reported with the whole array. */
 export function takeBranchCounters(counters: { [key: string]: number[] }): { [key: string]: number[] } | undefined {
   let result: { [key: string]: number[] } | undefined;
   for (const key of Object.keys(counters)) {
     const counts = counters[key];
-    if (!counts.some(Boolean))
+    if (!counts.some(Boolean)) {
       continue;
-    if (!result)
+    }
+    if (!result) {
       result = {};
+    }
     result[key] = counts.slice();
     counts.fill(0);
   }

@@ -22,5 +22,5 @@ import { Recorder } from './recorder';
 
 (async () => {
   applyTheme();
-  ReactDOM.createRoot(document.querySelector('#root')!).render(<Recorder/>);
+  ReactDOM.createRoot(document.querySelector('#root')!).render(<Recorder />);
 })();

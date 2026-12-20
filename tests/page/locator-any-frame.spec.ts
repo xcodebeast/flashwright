@@ -24,12 +24,15 @@ function routePage(page: Page, url: string, body: string) {
 }
 
 async function waitForAllFrames(page: Page, frameCount: number, selector: string) {
-  // Wait for all child frames to load their content, so that the search
-  // deterministically sees elements in all of them.
+  /**
+   * Wait for all child frames to load their content, so that the search
+   * deterministically sees elements in all of them.
+   */
   await expect.poll(() => page.frames().length).toBe(frameCount);
   for (const frame of page.frames()) {
-    if (frame !== page.mainFrame())
+    if (frame !== page.mainFrame()) {
       await frame.waitForSelector(selector, { state: 'attached' });
+    }
   }
 }
 
@@ -55,7 +58,11 @@ it('should fail click when elements match in multiple frames', async ({ page, se
   await routePage(page, 'b.html', `<button>two</button>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'button');
-  const error = await page.frameLocator().locator('button').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('button')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
   expect(error.message).toContain(`waiting for frameLocator().locator('button')`);
 });
@@ -65,7 +72,11 @@ it('should fail click upon strict mode violation inside a single frame', async (
   await routePage(page, 'a.html', `<button>one</button><button>two</button>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'button');
-  const error = await page.frameLocator().locator('button').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('button')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
   expect(error.message).toContain(`waiting for frameLocator().locator('button')`);
 });
@@ -74,7 +85,11 @@ it('should time out on click when there are no matches', async ({ page, server }
   await routePage(page, 'empty.html', `<iframe src="a.html"></iframe>`);
   await routePage(page, 'a.html', `<div>Nothing here</div>`);
   await page.goto(server.EMPTY_PAGE);
-  const error = await page.frameLocator().locator('button').click({ timeout: 1000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('button')
+    .click({ timeout: 1000 })
+    .catch(e => e);
   expect(error.message).toContain('Timeout 1000ms exceeded');
   expect(error.message).toContain(`waiting for frameLocator().locator('button')`);
 });
@@ -93,7 +108,11 @@ it('should fail count when elements match in multiple frames', async ({ page, se
   await routePage(page, 'a.html', `<div>child</div>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'div');
-  const error = await page.frameLocator().locator('div').count().catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('div')
+    .count()
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
@@ -125,7 +144,9 @@ it('should fail toHaveCount when elements match in multiple frames', async ({ pa
   await routePage(page, 'b.html', `<span>two</span>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'span');
-  const error = await expect(page.frameLocator().locator('span')).toHaveCount(2, { timeout: 3000 }).catch(e => e);
+  const error = await expect(page.frameLocator().locator('span'))
+    .toHaveCount(2, { timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
   expect(error.message).toContain(`Locator: frameLocator().locator('span')`);
 });
@@ -150,7 +171,9 @@ it('should fail toHaveText when elements match in multiple frames', async ({ pag
   await routePage(page, 'b.html', `<div>two</div>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'div');
-  const error = await expect(page.frameLocator().locator('div')).toHaveText('one', { timeout: 3000 }).catch(e => e);
+  const error = await expect(page.frameLocator().locator('div'))
+    .toHaveText('one', { timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
   expect(error.message).toContain(`Locator: frameLocator().locator('div')`);
 });
@@ -161,7 +184,9 @@ it('should fail toHaveText with an array when elements match in multiple frames'
   await routePage(page, 'b.html', `<span>two</span>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'span');
-  const error = await expect(page.frameLocator().locator('span')).toHaveText(['one', 'two'], { timeout: 3000 }).catch(e => e);
+  const error = await expect(page.frameLocator().locator('span'))
+    .toHaveText(['one', 'two'], { timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
@@ -170,7 +195,9 @@ it('should fail toHaveText upon strict mode violation inside a single frame', as
   await routePage(page, 'a.html', `<div>one</div><div>two</div>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'div');
-  const error = await expect(page.frameLocator().locator('div')).toHaveText('one', { timeout: 3000 }).catch(e => e);
+  const error = await expect(page.frameLocator().locator('div'))
+    .toHaveText('one', { timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
   expect(error.message).toContain(`Locator: frameLocator().locator('div')`);
 });
@@ -179,7 +206,12 @@ it('should support evaluate', async ({ page, server }) => {
   await routePage(page, 'empty.html', `<iframe src="a.html"></iframe>`);
   await routePage(page, 'a.html', `<div data-foo="bar">Hello</div>`);
   await page.goto(server.EMPTY_PAGE);
-  expect(await page.frameLocator().locator('div').evaluate(e => e.getAttribute('data-foo'))).toBe('bar');
+  expect(
+    await page
+      .frameLocator()
+      .locator('div')
+      .evaluate(e => e.getAttribute('data-foo'))
+  ).toBe('bar');
 });
 
 it('should fail evaluate when elements match in multiple frames', async ({ page, server }) => {
@@ -188,7 +220,11 @@ it('should fail evaluate when elements match in multiple frames', async ({ page,
   await routePage(page, 'b.html', `<div>two</div>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'div');
-  const error = await page.frameLocator().locator('div').evaluate(e => e.textContent, undefined, { timeout: 3000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('div')
+    .evaluate(e => e.textContent, undefined, { timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
@@ -196,7 +232,11 @@ it('should time out on evaluate when there are no matches', async ({ page, serve
   await routePage(page, 'empty.html', `<iframe src="a.html"></iframe>`);
   await routePage(page, 'a.html', `<div>Nothing here</div>`);
   await page.goto(server.EMPTY_PAGE);
-  const error = await page.frameLocator().locator('button').evaluate(e => e.textContent, undefined, { timeout: 1000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('button')
+    .evaluate(e => e.textContent, undefined, { timeout: 1000 })
+    .catch(e => e);
   expect(error.message).toContain('Timeout 1000ms exceeded');
   expect(error.message).toContain(`waiting for frameLocator().locator('button')`);
 });
@@ -206,8 +246,18 @@ it('should support evaluateAll', async ({ page, server }) => {
   await routePage(page, 'a.html', `<span>one</span><span>two</span>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'span');
-  expect(await page.frameLocator().locator('span').evaluateAll(els => els.map(e => e.textContent))).toEqual(['one', 'two']);
-  expect(await page.frameLocator().locator('button').evaluateAll(els => els.length)).toBe(0);
+  expect(
+    await page
+      .frameLocator()
+      .locator('span')
+      .evaluateAll(els => els.map(e => e.textContent))
+  ).toEqual(['one', 'two']);
+  expect(
+    await page
+      .frameLocator()
+      .locator('button')
+      .evaluateAll(els => els.length)
+  ).toBe(0);
 });
 
 it('should fail evaluateAll when elements match in multiple frames', async ({ page, server }) => {
@@ -216,7 +266,11 @@ it('should fail evaluateAll when elements match in multiple frames', async ({ pa
   await routePage(page, 'b.html', `<span>two</span>`);
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 3, 'span');
-  const error = await page.frameLocator().locator('span').evaluateAll(els => els.length).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .locator('span')
+    .evaluateAll(els => els.length)
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
@@ -277,8 +331,9 @@ it('should find a nested frame inside the scope', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await expect.poll(() => page.frames().length).toBe(4);
   for (const frame of page.frames()) {
-    if (frame.url().includes('b.html') || frame.url().includes('c.html'))
+    if (frame.url().includes('b.html') || frame.url().includes('c.html')) {
       await frame.waitForSelector('button', { state: 'attached' });
+    }
   }
   const scope = (await page.$('section'))!;
   const buttons = await scope.$$('internal:control=any-frame >> button');
@@ -317,7 +372,7 @@ it('should not match a chain across a frame boundary', async ({ page, server }) 
   await expect.poll(() => page.frames().length).toBe(3);
   const deepFrame = page.frames().find(f => f.url().includes('b.html'))!;
   await deepFrame.waitForSelector('button', { state: 'attached' });
-  // "section" lives in the main frame, while the button is two frames below it.
+  /** "section" lives in the main frame, while the button is two frames below it. */
   await expect(page.frameLocator().locator('section').locator('button')).toHaveCount(0);
   await expect(page.frameLocator().locator('button')).toHaveText('deep');
 });
@@ -358,7 +413,7 @@ it('should not search nested frames after entering a frame', async ({ page, serv
   await routePage(page, 'b.html', `<button>deep</button>`);
   await page.goto(server.EMPTY_PAGE);
   await expect.poll(() => page.frames().length).toBe(3);
-  // The entered frame itself has no button, and we do not look inside its nested frames.
+  /** The entered frame itself has no button, and we do not look inside its nested frames. */
   await expect(page.frameLocator().frameLocator('#target').locator('button')).toHaveCount(0);
 });
 
@@ -413,10 +468,16 @@ it('should fail when the frame to enter matches in multiple frames', async ({ pa
   await page.goto(server.EMPTY_PAGE);
   await expect.poll(() => page.frames().length).toBe(5);
   for (const frame of page.frames()) {
-    if (frame.url().includes('c.html'))
+    if (frame.url().includes('c.html')) {
       await frame.waitForSelector('button', { state: 'attached' });
+    }
   }
-  const error = await page.frameLocator().frameLocator('.inner').locator('button').click({ timeout: 3000 }).catch(e => e);
+  const error = await page
+    .frameLocator()
+    .frameLocator('.inner')
+    .locator('button')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('frameLocator() matched elements in multiple frames');
 });
 
@@ -430,7 +491,9 @@ it('should support contentFrame', async ({ page, server }) => {
 
 it('should render frameLocator() in the locator description', async ({ page }) => {
   expect(String(page.frameLocator().frameLocator('#x').locator('button'))).toBe(`frameLocator().locator('#x').contentFrame().locator('button')`);
-  expect(String(page.frameLocator().locator('section').frameLocator('iframe').getByText('foo'))).toBe(`frameLocator().locator('section').locator('iframe').contentFrame().getByText('foo')`);
+  expect(String(page.frameLocator().locator('section').frameLocator('iframe').getByText('foo'))).toBe(
+    `frameLocator().locator('section').locator('iframe').contentFrame().getByText('foo')`
+  );
 });
 
 it('should not allow frameLocator() inside a composite locator', async ({ page, server }) => {
@@ -439,22 +502,50 @@ it('should not allow frameLocator() inside a composite locator', async ({ page, 
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'a');
 
-  const error = await page.locator('button').or(page.frameLocator().locator('a')).count().catch(e => e);
-  expect(error.message).toContain(`frameLocator() is not allowed inside composite locators, while querying "locator('button').or(frameLocator().locator('a'))"`);
+  const error = await page
+    .locator('button')
+    .or(page.frameLocator().locator('a'))
+    .count()
+    .catch(e => e);
+  expect(error.message).toContain(
+    `frameLocator() is not allowed inside composite locators, while querying "locator('button').or(frameLocator().locator('a'))"`
+  );
 
-  const error2 = await page.locator('button').filter({ has: page.frameLocator().locator('a') }).count().catch(e => e);
+  const error2 = await page
+    .locator('button')
+    .filter({ has: page.frameLocator().locator('a') })
+    .count()
+    .catch(e => e);
   expect(error2.message).toContain(`frameLocator() is not allowed inside composite locators`);
 
-  // Repeating frameLocator() in the operand is not allowed either, even though the outer locator has it.
-  const error3 = await page.frameLocator().locator('button').or(page.frameLocator().locator('a')).count().catch(e => e);
-  expect(error3.message).toContain(`frameLocator() is not allowed inside composite locators, while querying "frameLocator().locator('button').or(frameLocator().locator('a'))"`);
+  /** Repeating frameLocator() in the operand is not allowed either, even though the outer locator has it. */
+  const error3 = await page
+    .frameLocator()
+    .locator('button')
+    .or(page.frameLocator().locator('a'))
+    .count()
+    .catch(e => e);
+  expect(error3.message).toContain(
+    `frameLocator() is not allowed inside composite locators, while querying "frameLocator().locator('button').or(frameLocator().locator('a'))"`
+  );
 
-  // Repeating frameLocator() is not allowed even when the rest of the frame chain matches.
-  const error4 = await page.frameLocator().frameLocator('#f').locator('a').or(page.frameLocator().frameLocator('#f').locator('button')).count().catch(e => e);
+  /** Repeating frameLocator() is not allowed even when the rest of the frame chain matches. */
+  const error4 = await page
+    .frameLocator()
+    .frameLocator('#f')
+    .locator('a')
+    .or(page.frameLocator().frameLocator('#f').locator('button'))
+    .count()
+    .catch(e => e);
   expect(error4.message).toContain(`frameLocator() is not allowed inside composite locators`);
 
-  // With frameLocator() first, the token applies to the whole locator, so both operands are searched in every frame.
-  const error5 = await page.frameLocator().locator('a').or(page.locator('button')).count().catch(e => e);
+  /** With frameLocator() first, the token applies to the whole locator, so both operands are searched in every frame. */
+  const error5 = await page
+    .frameLocator()
+    .locator('a')
+    .or(page.locator('button'))
+    .count()
+    .catch(e => e);
   expect(error5.message).toContain(`frameLocator() matched elements in multiple frames`);
 });
 
@@ -472,7 +563,10 @@ it('should support a composite locator under frameLocator() and a frame locator'
   await routePage(page, 'b.html', `<div class="classname">first</div><button>second</button>`);
   await page.goto(server.EMPTY_PAGE);
   await expect.poll(() => page.frames().length).toBe(3);
-  await expect(page.frameLocator().frameLocator('#f').locator('.classname').or(page.frameLocator('#f').getByRole('button'))).toHaveText(['first', 'second']);
+  await expect(page.frameLocator().frameLocator('#f').locator('.classname').or(page.frameLocator('#f').getByRole('button'))).toHaveText([
+    'first',
+    'second',
+  ]);
 });
 
 it('should not allow first/last/nth on frameLocator()', async ({ page }) => {
@@ -482,7 +576,11 @@ it('should not allow first/last/nth on frameLocator()', async ({ page }) => {
 });
 
 it('should not allow owner on frameLocator()', async ({ page }) => {
-  const error = await page.frameLocator().owner().count().catch(e => e);
+  const error = await page
+    .frameLocator()
+    .owner()
+    .count()
+    .catch(e => e);
   expect(error.message).toContain('Selector cannot be empty after frameLocator()');
 });
 
@@ -492,7 +590,7 @@ it('should resolve aria-ref selectors', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await waitForAllFrames(page, 2, 'button');
   const snapshot = await page.ariaSnapshot({ mode: 'ai' });
-  // Refs are unique across frames, so every starting frame resolves them to the same element.
+  /** Refs are unique across frames, so every starting frame resolves them to the same element. */
   const insideMatch = snapshot.match(/button "inside" \[ref=(.*?)\]/);
   expect(insideMatch![1]).toMatch(/^f\d+e\d+$/);
   await expect(page.frameLocator().locator(`aria-ref=${insideMatch![1]}`)).toHaveText('inside');
@@ -527,21 +625,25 @@ it('should support toHaveCount while another iframe is stalled', async ({ page, 
   await expect(page.frameLocator().locator('button')).toHaveCount(1);
 });
 
-it('should treat elements inside hidden iframe as hidden', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42719' } }, async ({ page, server }) => {
-  await routePage(page, 'empty.html', `<iframe src="a.html" style="visibility: hidden"></iframe>`);
-  await routePage(page, 'a.html', `<button onclick="window.__clicked = true">Click me</button>`);
-  await page.goto(server.EMPTY_PAGE);
-  const button = page.frameLocator().locator('button');
-  await expect(button).toBeAttached();
-  expect(await button.isVisible()).toBe(false);
-  await expect(button).toBeHidden();
+it(
+  'should treat elements inside hidden iframe as hidden',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42719' } },
+  async ({ page, server }) => {
+    await routePage(page, 'empty.html', `<iframe src="a.html" style="visibility: hidden"></iframe>`);
+    await routePage(page, 'a.html', `<button onclick="window.__clicked = true">Click me</button>`);
+    await page.goto(server.EMPTY_PAGE);
+    const button = page.frameLocator().locator('button');
+    await expect(button).toBeAttached();
+    expect(await button.isVisible()).toBe(false);
+    await expect(button).toBeHidden();
 
-  const error = await button.click({ timeout: 1000 }).catch(e => e);
-  expect(error.message).toContain('element is inside a hidden frame, retrying');
-  expect(await page.frames()[1].evaluate(() => (window as any).__clicked)).toBe(undefined);
+    const error = await button.click({ timeout: 1000 }).catch(e => e);
+    expect(error.message).toContain('element is inside a hidden frame, retrying');
+    expect(await page.frames()[1].evaluate(() => (window as any).__clicked)).toBe(undefined);
 
-  await page.evaluate(() => document.querySelector('iframe')!.style.visibility = 'visible');
-  await expect(button).toBeVisible();
-  await button.click();
-  expect(await page.frames()[1].evaluate(() => (window as any).__clicked)).toBe(true);
-});
+    await page.evaluate(() => (document.querySelector('iframe')!.style.visibility = 'visible'));
+    await expect(button).toBeVisible();
+    await button.click();
+    expect(await page.frames()[1].evaluate(() => (window as any).__clicked)).toBe(true);
+  }
+);

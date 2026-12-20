@@ -20,17 +20,17 @@ export interface Stats {
   c1: ImageChannel;
   c2: ImageChannel;
 
-  // Compute mean value. See https://en.wikipedia.org/wiki/Mean
+  /** Compute mean value. See https://en.wikipedia.org/wiki/Mean */
   meanC1(x1: number, y1: number, x2: number, y2: number): number;
   meanC2(x1: number, y1: number, x2: number, y2: number): number;
-  // Compute **population** (not sample) variance. See https://en.wikipedia.org/wiki/Variance
+  /** Compute **population** (not sample) variance. See https://en.wikipedia.org/wiki/Variance */
   varianceC1(x1: number, y1: number, x2: number, y2: number): number;
   varianceC2(x1: number, y1: number, x2: number, y2: number): number;
-  // Compute covariance. See https://en.wikipedia.org/wiki/Covariance
+  /** Compute covariance. See https://en.wikipedia.org/wiki/Covariance */
   covariance(x1: number, y1: number, x2: number, y2: number): number;
 }
 
-// Image channel has a 8-bit depth.
+/** Image channel has a 8-bit depth. */
 const DYNAMIC_RANGE = 2 ** 8 - 1;
 
 export function ssim(stats: Stats, x1: number, y1: number, x2: number, y2: number): number {
@@ -41,7 +41,7 @@ export function ssim(stats: Stats, x1: number, y1: number, x2: number, y2: numbe
   const cov = stats.covariance(x1, y1, x2, y2);
   const c1 = (0.01 * DYNAMIC_RANGE) ** 2;
   const c2 = (0.03 * DYNAMIC_RANGE) ** 2;
-  return (2 * mean1 * mean2 + c1) * (2 * cov + c2) / (mean1 ** 2 + mean2 ** 2 + c1) / (var1 + var2 + c2);
+  return ((2 * mean1 * mean2 + c1) * (2 * cov + c2)) / (mean1 ** 2 + mean2 ** 2 + c1) / (var1 + var2 + c2);
 }
 
 export class FastStats implements Stats {
@@ -67,12 +67,15 @@ export class FastStats implements Stats {
 
     const recalc = (mx: number[], idx: number, initial: number, x: number, y: number) => {
       mx[idx] = initial;
-      if (y > 0)
+      if (y > 0) {
         mx[idx] += mx[(y - 1) * width + x];
-      if (x > 0)
+      }
+      if (x > 0) {
         mx[idx] += mx[y * width + x - 1];
-      if (x > 0 && y > 0)
+      }
+      if (x > 0 && y > 0) {
         mx[idx] -= mx[(y - 1) * width + x - 1];
+      }
     };
 
     for (let y = 0; y < height; ++y) {
@@ -90,12 +93,15 @@ export class FastStats implements Stats {
   _sum(partialSum: number[], x1: number, y1: number, x2: number, y2: number): number {
     const width = this.c1.width;
     let result = partialSum[y2 * width + x2];
-    if (y1 > 0)
+    if (y1 > 0) {
       result -= partialSum[(y1 - 1) * width + x2];
-    if (x1 > 0)
+    }
+    if (x1 > 0) {
       result -= partialSum[y2 * width + x1 - 1];
-    if (x1 > 0 && y1 > 0)
+    }
+    if (x1 > 0 && y1 > 0) {
       result += partialSum[(y1 - 1) * width + x1 - 1];
+    }
     return result;
   }
 
@@ -111,16 +117,20 @@ export class FastStats implements Stats {
 
   varianceC1(x1: number, y1: number, x2: number, y2: number): number {
     const N = (y2 - y1 + 1) * (x2 - x1 + 1);
-    return (this._sum(this._partialSumSq1, x1, y1, x2, y2) - (this._sum(this._partialSumC1, x1, y1, x2, y2) ** 2) / N) / N;
+    return (this._sum(this._partialSumSq1, x1, y1, x2, y2) - this._sum(this._partialSumC1, x1, y1, x2, y2) ** 2 / N) / N;
   }
 
   varianceC2(x1: number, y1: number, x2: number, y2: number): number {
     const N = (y2 - y1 + 1) * (x2 - x1 + 1);
-    return (this._sum(this._partialSumSq2, x1, y1, x2, y2) - (this._sum(this._partialSumC2, x1, y1, x2, y2) ** 2) / N) / N;
+    return (this._sum(this._partialSumSq2, x1, y1, x2, y2) - this._sum(this._partialSumC2, x1, y1, x2, y2) ** 2 / N) / N;
   }
 
   covariance(x1: number, y1: number, x2: number, y2: number): number {
     const N = (y2 - y1 + 1) * (x2 - x1 + 1);
-    return (this._sum(this._partialSumMult, x1, y1, x2, y2) - this._sum(this._partialSumC1, x1, y1, x2, y2) * this._sum(this._partialSumC2, x1, y1, x2, y2) / N) / N;
+    return (
+      (this._sum(this._partialSumMult, x1, y1, x2, y2) -
+        (this._sum(this._partialSumC1, x1, y1, x2, y2) * this._sum(this._partialSumC2, x1, y1, x2, y2)) / N) /
+      N
+    );
   }
 }

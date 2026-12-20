@@ -33,10 +33,8 @@ type CompareOptions = {
   maxColorDeltaE94?: number;
 };
 
-export function compare(actual: Buffer, expected: Buffer, diff: Buffer|null, width: number, height: number, options: CompareOptions = {}) {
-  const {
-    maxColorDeltaE94 = 1.0,
-  } = options;
+export function compare(actual: Buffer, expected: Buffer, diff: Buffer | null, width: number, height: number, options: CompareOptions = {}) {
+  const { maxColorDeltaE94 = 1.0 } = options;
 
   const paddingSize = Math.max(VARIANCE_WINDOW_RADIUS, SSIM_WINDOW_RADIUS);
   const paddingColorEven = [255, 0, 255];
@@ -52,36 +50,37 @@ export function compare(actual: Buffer, expected: Buffer, diff: Buffer|null, wid
     paddingColorOdd,
   });
 
-  const noop = (x: number, y: number) => {};
+  const noop = (_x: number, _y: number) => {};
   const drawRedPixel = diff ? (x: number, y: number) => drawPixel(width, diff, x - paddingSize, y - paddingSize, 255, 0, 0) : noop;
   const drawYellowPixel = diff ? (x: number, y: number) => drawPixel(width, diff, x - paddingSize, y - paddingSize, 255, 255, 0) : noop;
-  const drawGrayPixel = diff ? (x: number, y: number) => {
-    const gray = rgb2gray(r1.get(x, y), g1.get(x, y), b1.get(x, y));
-    const value = blendWithWhite(gray, 0.1);
-    drawPixel(width, diff, x - paddingSize, y - paddingSize, value, value, value);
-  } : noop;
+  const drawGrayPixel = diff
+    ? (x: number, y: number) => {
+        const gray = rgb2gray(r1.get(x, y), g1.get(x, y), b1.get(x, y));
+        const value = blendWithWhite(gray, 0.1);
+        drawPixel(width, diff, x - paddingSize, y - paddingSize, value, value, value);
+      }
+    : noop;
 
   let fastR;
   let fastG;
   let fastB;
 
   let diffCount = 0;
-  for (let y = paddingSize; y < r1.height - paddingSize; ++y){
+  for (let y = paddingSize; y < r1.height - paddingSize; ++y) {
     for (let x = paddingSize; x < r1.width - paddingSize; ++x) {
-      // Fast-path: equal pixels.
+      /** Fast-path: equal pixels. */
       if (r1.get(x, y) === r2.get(x, y) && g1.get(x, y) === g2.get(x, y) && b1.get(x, y) === b2.get(x, y)) {
         drawGrayPixel(x, y);
         continue;
       }
 
-      // Compare pixel colors using the dE94 color difference formulae.
-      // The dE94 is normalized so that the value of 1.0 is the "just-noticeable-difference".
-      // Color difference below 1.0 is not noticeable to a human eye, so we can disregard it.
-      // See https://en.wikipedia.org/wiki/Color_difference
-      const delta = colorDeltaE94(
-          [r1.get(x, y), g1.get(x, y), b1.get(x, y)],
-          [r2.get(x, y), g2.get(x, y), b2.get(x, y)]
-      );
+      /**
+       * Compare pixel colors using the dE94 color difference formulae.
+       * The dE94 is normalized so that the value of 1.0 is the "just-noticeable-difference".
+       * Color difference below 1.0 is not noticeable to a human eye, so we can disregard it.
+       * See https://en.wikipedia.org/wiki/Color_difference
+       */
+      const delta = colorDeltaE94([r1.get(x, y), g1.get(x, y), b1.get(x, y)], [r2.get(x, y), g2.get(x, y), b2.get(x, y)]);
 
       if (delta <= maxColorDeltaE94) {
         drawGrayPixel(x, y);
@@ -95,10 +94,14 @@ export function compare(actual: Buffer, expected: Buffer, diff: Buffer|null, wid
       }
       const [varX1, varY1] = r1.boundXY(x - VARIANCE_WINDOW_RADIUS, y - VARIANCE_WINDOW_RADIUS);
       const [varX2, varY2] = r1.boundXY(x + VARIANCE_WINDOW_RADIUS, y + VARIANCE_WINDOW_RADIUS);
-      const var1 = fastR.varianceC1(varX1, varY1, varX2, varY2) + fastG.varianceC1(varX1, varY1, varX2, varY2) + fastB.varianceC1(varX1, varY1, varX2, varY2);
-      const var2 = fastR.varianceC2(varX1, varY1, varX2, varY2) + fastG.varianceC2(varX1, varY1, varX2, varY2) + fastB.varianceC2(varX1, varY1, varX2, varY2);
-      // if this pixel is a part of a flood fill of a 3x3 square of either of the images, then it cannot be
-      // anti-aliasing pixel so it must be a pixel difference.
+      const var1 =
+        fastR.varianceC1(varX1, varY1, varX2, varY2) + fastG.varianceC1(varX1, varY1, varX2, varY2) + fastB.varianceC1(varX1, varY1, varX2, varY2);
+      const var2 =
+        fastR.varianceC2(varX1, varY1, varX2, varY2) + fastG.varianceC2(varX1, varY1, varX2, varY2) + fastB.varianceC2(varX1, varY1, varX2, varY2);
+      /**
+       * if this pixel is a part of a flood fill of a 3x3 square of either of the images, then it cannot be
+       * anti-aliasing pixel so it must be a pixel difference.
+       */
       if (var1 === 0 || var2 === 0) {
         drawRedPixel(x, y);
         ++diffCount;
@@ -107,7 +110,9 @@ export function compare(actual: Buffer, expected: Buffer, diff: Buffer|null, wid
 
       const [ssimX1, ssimY1] = r1.boundXY(x - SSIM_WINDOW_RADIUS, y - SSIM_WINDOW_RADIUS);
       const [ssimX2, ssimY2] = r1.boundXY(x + SSIM_WINDOW_RADIUS, y + SSIM_WINDOW_RADIUS);
-      const ssimRGB = (ssim(fastR, ssimX1, ssimY1, ssimX2, ssimY2) + ssim(fastG, ssimX1, ssimY1, ssimX2, ssimY2) + ssim(fastB, ssimX1, ssimY1, ssimX2, ssimY2)) / 3.0;
+      const ssimRGB =
+        (ssim(fastR, ssimX1, ssimY1, ssimX2, ssimY2) + ssim(fastG, ssimX1, ssimY1, ssimX2, ssimY2) + ssim(fastB, ssimX1, ssimY1, ssimX2, ssimY2)) /
+        3.0;
       const isAntialiased = ssimRGB >= 0.99;
       if (isAntialiased) {
         drawYellowPixel(x, y);

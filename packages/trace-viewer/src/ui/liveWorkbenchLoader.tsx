@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import * as React from 'react';
 import { TraceModel } from '@isomorphic/trace/traceModel';
@@ -27,10 +27,11 @@ export const LiveWorkbenchLoader: React.FC<{ traceJson: string }> = ({ traceJson
   const pollTimer = React.useRef<NodeJS.Timeout | null>(null);
 
   React.useEffect(() => {
-    if (pollTimer.current)
+    if (pollTimer.current) {
       clearTimeout(pollTimer.current);
+    }
 
-    // Start polling running test.
+    /** Start polling running test. */
     pollTimer.current = setTimeout(async () => {
       try {
         const model = await loadSingleTraceFile(traceJson);
@@ -43,8 +44,9 @@ export const LiveWorkbenchLoader: React.FC<{ traceJson: string }> = ({ traceJson
       }
     }, 500);
     return () => {
-      if (pollTimer.current)
+      if (pollTimer.current) {
         clearTimeout(pollTimer.current);
+      }
     };
   }, [traceJson, counter]);
 
@@ -55,6 +57,6 @@ async function loadSingleTraceFile(traceJson: string): Promise<TraceModel> {
   const params = new URLSearchParams();
   params.set('trace', traceJson);
   const response = await fetch(`contexts?${params.toString()}`);
-  const contextEntries = await response.json() as ContextEntry[];
+  const contextEntries = (await response.json()) as ContextEntry[];
   return new TraceModel(traceJson, contextEntries);
 }

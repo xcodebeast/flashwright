@@ -21,14 +21,24 @@ import { JsonlLanguageGenerator } from './jsonl';
 import { PythonLanguageGenerator } from './python';
 
 export function languageSet() {
-  // Note: generators are ordered in the order of preference for each language.
-  // For example, 'playwright-test' comes before 'javascript'.
+  /**
+   * Note: generators are ordered in the order of preference for each language.
+   * For example, 'playwright-test' comes before 'javascript'.
+   */
   return new Set([
-    new JavaScriptLanguageGenerator(/* isPlaywrightTest */true),
-    new JavaScriptLanguageGenerator(/* isPlaywrightTest */false),
-    new PythonLanguageGenerator(/* isAsync */false, /* isPytest */true),
-    new PythonLanguageGenerator(/* isAsync */false, /* isPytest */false),
-    new PythonLanguageGenerator(/* isAsync */true,  /* isPytest */false),
+    /** isPlaywrightTest */
+    new JavaScriptLanguageGenerator(true),
+    /** isPlaywrightTest */
+    new JavaScriptLanguageGenerator(false),
+    /** isAsync */
+    /** isPytest */
+    new PythonLanguageGenerator(false, true),
+    /** isAsync */
+    /** isPytest */
+    new PythonLanguageGenerator(false, false),
+    /** isAsync */
+    /** isPytest */
+    new PythonLanguageGenerator(true, false),
     new CSharpLanguageGenerator('mstest'),
     new CSharpLanguageGenerator('nunit'),
     new CSharpLanguageGenerator('xunit'),

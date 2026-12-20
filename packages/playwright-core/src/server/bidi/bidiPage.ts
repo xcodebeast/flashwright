@@ -94,21 +94,26 @@ export class BidiPage implements PageDelegate {
       eventsHelper.addEventListener(bidiSession, 'input.fileDialogOpened', this._onFileDialogOpened.bind(this)),
     ];
 
-    // Initialize main frame.
-    // TODO: Wait for first execution context to be created and maybe about:blank navigated.
+    /**
+     * Initialize main frame.
+     * TODO: Wait for first execution context to be created and maybe about:blank navigated.
+     */
     this._initialize().then(
-        () => this._page.reportAsNew(this._opener?._page),
-        error => this._page.reportAsNew(this._opener?._page, error));
+      () => this._page.reportAsNew(this._opener?._page),
+      error => this._page.reportAsNew(this._opener?._page, error)
+    );
   }
 
   private async _initialize() {
-    // Initialize main frame.
+    /** Initialize main frame. */
     this._onFrameAttached(this._session.sessionId, null);
     await Promise.all([
       this.updateHttpCredentials(),
       this._page.browserContext._options.blockResources?.length ? this.updateRequestInterception() : undefined,
-      // If the page is created by the Playwright client's call, some initialization
-      // may be pending. Wait for it to complete before reporting the page as new.
+      /**
+       * If the page is created by the Playwright client's call, some initialization
+       * may be pending. Wait for it to complete before reporting the page as new.
+       */
     ]);
     startAutomaticVideoRecording(this._page);
   }
@@ -127,8 +132,9 @@ export class BidiPage implements PageDelegate {
     for (const [contextId, context] of this._contextIdToContext) {
       if (context.frame === frame) {
         this._contextIdToContext.delete(contextId);
-        if (notifyFrame)
+        if (notifyFrame) {
           frame.contextDestroyed(context);
+        }
       }
     }
   }
@@ -142,13 +148,16 @@ export class BidiPage implements PageDelegate {
       this._page.addWorker(realmInfo.realm, worker);
       return;
     }
-    if (this._contextIdToContext.has(realmInfo.realm))
+    if (this._contextIdToContext.has(realmInfo.realm)) {
       return;
-    if (realmInfo.type !== 'window' || realmInfo.sandbox)
+    }
+    if (realmInfo.type !== 'window' || realmInfo.sandbox) {
       return;
+    }
     const frame = this._page.frameManager.frame(realmInfo.context);
-    if (!frame)
+    if (!frame) {
       return;
+    }
     const delegate = new BidiExecutionContext(this._session, realmInfo);
     const context = new dom.FrameExecutionContext(delegate, frame, 'main');
     frame.contextCreated('main', context);
@@ -171,12 +180,13 @@ export class BidiPage implements PageDelegate {
         awaitPromise: true,
         userActivation: true,
       });
-      if (await frame.mainContext() !== mainContext)
+      if ((await frame.mainContext()) !== mainContext) {
         return;
+      }
       const delegate = new BidiExecutionContext(this._session, {
         ...realmInfo,
         realm: result.realm,
-        sandbox: UTILITY_WORLD_NAME
+        sandbox: UTILITY_WORLD_NAME,
       });
       const utilityContext = new dom.FrameExecutionContext(delegate, frame, 'utility');
       frame.contextCreated('utility', utilityContext);
@@ -201,7 +211,7 @@ export class BidiPage implements PageDelegate {
     return false;
   }
 
-  // TODO: route the message directly to the browser
+  /** TODO: route the message directly to the browser */
   private _onBrowsingContextDestroyed(params: bidi.BrowsingContext.Info) {
     this._browserContext._browser._onBrowsingContextDestroyed(params);
   }
@@ -216,7 +226,8 @@ export class BidiPage implements PageDelegate {
     const frameId = params.context;
     const frame = this._page.frameManager.frame(frameId)!;
     this._browserContext.doGrantGlobalPermissionsForURL(params.url).catch(error => debugLogger.log('error', error));
-    this._page.frameManager.frameCommittedNewDocumentNavigation(frameId, params.url, frame._name, params.navigation!, /* initial */ false);
+    /** initial */
+    this._page.frameManager.frameCommittedNewDocumentNavigation(frameId, params.url, frame._name, params.navigation!, false);
   }
 
   private _onDomContentLoaded(params: bidi.BrowsingContext.NavigationInfo) {
@@ -233,14 +244,16 @@ export class BidiPage implements PageDelegate {
   }
 
   private _onNavigationFailed(params: bidi.BrowsingContext.NavigationInfo) {
-    if (params.navigation)
+    if (params.navigation) {
       this._failedNavigations.set(params.context, params.navigation);
+    }
     this._page.frameManager.frameAbortedNavigation(params.context, 'Navigation failed', params.navigation || undefined);
   }
 
   private _onFragmentNavigated(params: bidi.BrowsingContext.NavigationInfo) {
-    if (params.navigation)
+    if (params.navigation) {
       this._fragmentNavigations.add(params.navigation);
+    }
     this._page.frameManager.frameCommittedSameDocumentNavigation(params.context, params.url);
   }
 
@@ -249,14 +262,17 @@ export class BidiPage implements PageDelegate {
   }
 
   private _onUserPromptOpened(event: bidi.BrowsingContext.UserPromptOpenedParameters) {
-    this._page.browserContext.dialogManager.dialogDidOpen(new dialog.Dialog(
+    this._page.browserContext.dialogManager.dialogDidOpen(
+      new dialog.Dialog(
         this._page,
         event.type as dialog.DialogType,
         event.message,
         async (accept: boolean, userText?: string) => {
           await this._session.send('browsingContext.handleUserPrompt', { context: event.context, accept, userText });
         },
-        event.defaultValue));
+        event.defaultValue
+      )
+    );
   }
 
   private _onUserPromptClosed() {
@@ -264,28 +280,42 @@ export class BidiPage implements PageDelegate {
   }
 
   private _onDownloadWillBegin(event: bidi.BrowsingContext.DownloadWillBeginParams) {
-    // TODO: remove the event.navigation fallback when Chrome supports event.download
-    // See https://github.com/GoogleChromeLabs/chromium-bidi/issues/4155
-    if (!event.download && !event.navigation)
+    /**
+     * TODO: remove the event.navigation fallback when Chrome supports event.download
+     * See https://github.com/GoogleChromeLabs/chromium-bidi/issues/4155
+     */
+    if (!event.download && !event.navigation) {
       return;
+    }
 
     this._page.frameManager.frameAbortedNavigation(event.context, 'Download is starting');
 
     let originPage = this._page.initializedOrUndefined();
-    // If it's a new window download, report it on the opener page.
-    if (!originPage && this._opener)
+    /** If it's a new window download, report it on the opener page. */
+    if (!originPage && this._opener) {
       originPage = this._opener._page.initializedOrUndefined();
-    if (!originPage)
+    }
+    if (!originPage) {
       return;
+    }
 
-    this._browserContext._browser.downloadCreated(originPage, event.download ?? event.navigation, event.url, event.suggestedFilename, event.suggestedFilename);
+    this._browserContext._browser.downloadCreated(
+      originPage,
+      event.download ?? event.navigation,
+      event.url,
+      event.suggestedFilename,
+      event.suggestedFilename
+    );
   }
 
   private _onDownloadEnded(event: bidi.BrowsingContext.DownloadEndParams) {
-    // TODO: remove the event.navigation fallback when Chrome supports event.download
-    // See https://github.com/GoogleChromeLabs/chromium-bidi/issues/4155
-    if (!event.download && !event.navigation)
+    /**
+     * TODO: remove the event.navigation fallback when Chrome supports event.download
+     * See https://github.com/GoogleChromeLabs/chromium-bidi/issues/4155
+     */
+    if (!event.download && !event.navigation) {
       return;
+    }
     this._browserContext._browser.downloadFinished(event.download ?? event.navigation, event.status === 'canceled' ? 'canceled' : undefined);
   }
 
@@ -302,35 +332,48 @@ export class BidiPage implements PageDelegate {
       }
       const error = new Error(errorMessage);
       error.name = errorName;
-      error.stack = `${params.text}\n${params.stackTrace?.callFrames.map(f => {
-        const location = `${f.url}:${f.lineNumber + 1}:${f.columnNumber + 1}`;
-        return f.functionName ? `    at ${f.functionName} (${location})` : `    at ${location}`;
-      }).join('\n')}`;
+      error.stack = `${params.text}\n${params.stackTrace?.callFrames
+        .map(f => {
+          const location = `${f.url}:${f.lineNumber + 1}:${f.columnNumber + 1}`;
+          return f.functionName ? `    at ${f.functionName} (${location})` : `    at ${location}`;
+        })
+        .join('\n')}`;
       const callFrame = params.stackTrace?.callFrames[0];
       const location = callFrame ?? { url: '', lineNumber: 1, columnNumber: 1 };
       this._page.addPageError(error, location);
       return;
     }
-    if (params.type !== 'console')
+    if (params.type !== 'console') {
       return;
+    }
     const entry: bidi.Log.ConsoleLogEntry = params as bidi.Log.ConsoleLogEntry;
     const context = this._contextIdToContext.get(params.source.realm) ?? this._realmToWorkerContext.get(params.source.realm);
-    if (!context)
+    if (!context) {
       return;
+    }
 
     const callFrame = params.stackTrace?.callFrames[0];
     const location = callFrame ?? { url: '', lineNumber: 1, columnNumber: 1 };
     const type = entry.method === 'warn' ? 'warning' : entry.method;
     const text = (entry.method === 'timeLog' || entry.method === 'timeEnd') && entry.text ? entry.text : undefined;
-    this._page.addConsoleMessage(null, type, entry.args.map(arg => createHandle(context, arg)), location, text, params.timestamp);
+    this._page.addConsoleMessage(
+      null,
+      type,
+      entry.args.map(arg => createHandle(context, arg)),
+      location,
+      text,
+      params.timestamp
+    );
   }
 
   private async _onFileDialogOpened(params: bidi.Input.FileDialogInfo) {
-    if (!params.element)
+    if (!params.element) {
       return;
+    }
     const frame = this._page.frameManager.frame(params.context);
-    if (!frame)
+    if (!frame) {
       return;
+    }
     const executionContext = await frame.mainContext();
     try {
       const handle = await toBidiExecutionContext(executionContext).remoteObjectForNodeId(executionContext, { sharedId: params.element.sharedId });
@@ -338,7 +381,7 @@ export class BidiPage implements PageDelegate {
     } catch {}
   }
 
-  async navigateFrame(frame: frames.Frame, url: string, referrer: string | undefined): Promise<frames.GotoResult> {
+  async navigateFrame(frame: frames.Frame, url: string, _referrer: string | undefined): Promise<frames.GotoResult> {
     try {
       const { navigation } = await this._session.send('browsingContext.navigate', {
         context: frame._id,
@@ -357,21 +400,16 @@ export class BidiPage implements PageDelegate {
   }
 
   async updateExtraHTTPHeaders(): Promise<void> {
-    const allHeaders = network.mergeHeaders([
-      this._browserContext._options.extraHTTPHeaders,
-      this._page.extraHTTPHeaders(),
-    ]);
+    const allHeaders = network.mergeHeaders([this._browserContext._options.extraHTTPHeaders, this._page.extraHTTPHeaders()]);
     await this._session.send('network.setExtraHeaders', {
       headers: allHeaders.map(({ name, value }) => ({ name, value: { type: 'string' as 'string', value } })),
       contexts: [this._session.sessionId],
     });
   }
 
-  async updateEmulateMedia(): Promise<void> {
-  }
+  async updateEmulateMedia(): Promise<void> {}
 
-  async updateUserAgent(): Promise<void> {
-  }
+  async updateUserAgent(): Promise<void> {}
 
   async bringToFront(): Promise<void> {
     await this._session.send('browsingContext.activate', {
@@ -382,8 +420,9 @@ export class BidiPage implements PageDelegate {
   async updateEmulatedViewportSize(): Promise<void> {
     const options = this._browserContext._options;
     const emulatedSize = this._page.emulatedSize();
-    if (!emulatedSize)
+    if (!emulatedSize) {
       return;
+    }
     const screenSize = emulatedSize.screen;
     const viewportSize = emulatedSize.viewport;
     await Promise.all([
@@ -393,56 +432,62 @@ export class BidiPage implements PageDelegate {
           width: viewportSize.width,
           height: viewportSize.height,
         },
-        devicePixelRatio: options.deviceScaleFactor || 1
+        devicePixelRatio: options.deviceScaleFactor || 1,
       }),
       this._session.send('emulation.setScreenOrientationOverride', {
         contexts: [this._session.sessionId],
-        screenOrientation: getScreenOrientation(!!options.isMobile, screenSize)
+        screenOrientation: getScreenOrientation(!!options.isMobile, screenSize),
       }),
       this._session.send('emulation.setScreenSettingsOverride', {
         contexts: [this._session.sessionId],
         screenArea: {
           width: screenSize.width,
           height: screenSize.height,
-        }
-      })
+        },
+      }),
     ]);
   }
 
   async updateRequestInterception(): Promise<void> {
-    await this._networkManager.setRequestInterception(this._page.requestInterceptors.length > 0 || !!this._page.browserContext._options.blockResources?.length);
+    await this._networkManager.setRequestInterception(
+      this._page.requestInterceptors.length > 0 || !!this._page.browserContext._options.blockResources?.length
+    );
   }
 
-  async updateOffline() {
-  }
+  async updateOffline() {}
 
   async updateHttpCredentials() {
     await this._networkManager.setCredentials(this._browserContext._options.httpCredentials, this._browserContext.proxyCredentials());
   }
 
-  async updateFileChooserInterception() {
-  }
+  async updateFileChooserInterception() {}
 
   async reload(): Promise<void> {
     await this._session.send('browsingContext.reload', {
       context: this._session.sessionId,
-      // ignoreCache: true,
+      /** ignoreCache: true, */
       wait: bidi.BrowsingContext.ReadinessState.Interactive,
     });
   }
 
   async goBack(): Promise<boolean> {
-    return await this._session.send('browsingContext.traverseHistory', {
-      context: this._session.sessionId,
-      delta: -1,
-    }).then(() => true).catch(() => false);
+    return await this._session
+      .send('browsingContext.traverseHistory', {
+        context: this._session.sessionId,
+        delta: -1,
+      })
+      .then(() => true)
+      .catch(() => false);
   }
 
   async goForward(): Promise<boolean> {
-    return await this._session.send('browsingContext.traverseHistory', {
-      context: this._session.sessionId,
-      delta: +1,
-    }).then(() => true).catch(() => false);
+    return await this._session
+      .send('browsingContext.traverseHistory', {
+        context: this._session.sessionId,
+        delta: +1,
+      })
+      .then(() => true)
+      .catch(() => false);
   }
 
   async requestGC(): Promise<void> {
@@ -451,29 +496,34 @@ export class BidiPage implements PageDelegate {
       target: { context: this._session.sessionId },
       awaitPromise: true,
     });
-    if (result.type === 'exception')
+    if (result.type === 'exception') {
       throw new Error('Method not implemented.');
+    }
   }
 
   private async _onScriptMessage(event: bidi.Script.MessageParameters) {
-    if (event.channel !== kPlaywrightBindingChannel)
+    if (event.channel !== kPlaywrightBindingChannel) {
       return;
+    }
     const pageOrError = await this._page.waitForInitializedOrError();
-    if (pageOrError instanceof Error)
+    if (pageOrError instanceof Error) {
       return;
+    }
     const context = this._contextIdToContext.get(event.source.realm);
-    if (!context)
+    if (!context) {
       return;
-    if (event.data.type !== 'string')
+    }
+    if (event.data.type !== 'string') {
       return;
+    }
     await this._page.onBindingCalled(event.data.value, context);
   }
 
   async addInitScript(initScript: InitScript): Promise<void> {
     const { script } = await this._session.send('script.addPreloadScript', {
-      // TODO: remove function call from the source.
+      /** TODO: remove function call from the source. */
       functionDeclaration: `() => { return ${initScript.source} }`,
-      // TODO: push to iframes?
+      /** TODO: push to iframes? */
       contexts: [this._session.sessionId],
     });
     this._initScriptIds.set(initScript, script);
@@ -483,8 +533,9 @@ export class BidiPage implements PageDelegate {
     const ids: string[] = [];
     for (const script of initScripts) {
       const id = this._initScriptIds.get(script);
-      if (id)
+      if (id) {
         ids.push(id);
+      }
       this._initScriptIds.delete(script);
     }
     await Promise.all(ids.map(script => this._session.send('script.removePreloadScript', { script })));
@@ -504,101 +555,131 @@ export class BidiPage implements PageDelegate {
     }
   }
 
-  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number; }): Promise<void> {
-    if (color)
+  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number }): Promise<void> {
+    if (color) {
       throw new Error('Not implemented');
+    }
   }
 
-  async takeScreenshot(progress: Progress, format: string, documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device'): Promise<Buffer> {
+  async takeScreenshot(
+    progress: Progress,
+    format: string,
+    documentRect: types.Rect | undefined,
+    viewportRect: types.Rect | undefined,
+    quality: number | undefined,
+    _fitsViewport: boolean,
+    _scale: 'css' | 'device'
+  ): Promise<Buffer> {
     const rect = (documentRect || viewportRect)!;
-    const { data } = await progress.race(this._session.send('browsingContext.captureScreenshot', {
-      context: this._session.sessionId,
-      format: {
-        type: `image/${format === 'png' || format === 'webp' ? format : 'jpeg'}`,
-        quality: quality !== undefined ? quality / 100 : undefined,
-      },
-      origin: documentRect ? 'document' : 'viewport',
-      clip: {
-        type: 'box',
-        ...rect,
-      }
-    }));
+    const { data } = await progress.race(
+      this._session.send('browsingContext.captureScreenshot', {
+        context: this._session.sessionId,
+        format: {
+          type: `image/${format === 'png' || format === 'webp' ? format : 'jpeg'}`,
+          quality: quality !== undefined ? quality / 100 : undefined,
+        },
+        origin: documentRect ? 'document' : 'viewport',
+        clip: {
+          type: 'box',
+          ...rect,
+        },
+      })
+    );
     return Buffer.from(data, 'base64');
   }
 
   async getContentFrame(handle: dom.ElementHandle): Promise<frames.Frame | null> {
     const executionContext = toBidiExecutionContext(handle._context);
     const frameId = await executionContext.contentFrameIdForFrame(handle);
-    if (!frameId)
+    if (!frameId) {
       return null;
+    }
     return this._page.frameManager.frame(frameId);
   }
 
   async getOwnerFrame(handle: dom.ElementHandle): Promise<string | null> {
-    // TODO: switch to utility world?
+    /** TODO: switch to utility world? */
     const windowHandle = await handle.evaluateHandle(node => {
-      const doc = node.ownerDocument ?? node as Document;
+      const doc = node.ownerDocument ?? (node as Document);
       return doc.defaultView;
     });
-    if (!windowHandle)
+    if (!windowHandle) {
       return null;
+    }
     const executionContext = toBidiExecutionContext(handle._context);
     return executionContext.frameIdForWindowHandle(windowHandle);
   }
 
   async getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
     const box = await handle.evaluate(element => {
-      if (!(element instanceof Element) || element.getClientRects().length === 0)
+      if (!(element instanceof Element) || element.getClientRects().length === 0) {
         return null;
+      }
       const rect = element.getBoundingClientRect();
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     });
-    if (!box)
+    if (!box) {
       return null;
+    }
     const position = await this._framePosition(handle._frame);
-    if (!position)
+    if (!position) {
       return null;
+    }
     box.x += position.x;
     box.y += position.y;
     return box;
   }
 
-  // TODO: move to Frame.
+  /** TODO: move to Frame. */
   private async _framePosition(frame: frames.Frame): Promise<types.Point | null> {
-    if (frame === this._page.mainFrame())
+    if (frame === this._page.mainFrame()) {
       return { x: 0, y: 0 };
+    }
     const element = await frame.frameElement(nullProgress);
     const box = await element.boundingBox(nullProgress);
-    if (!box)
+    if (!box) {
       return null;
-    const style = await element.evaluateInUtility(([injected, iframe]) => injected.describeIFrameStyle(iframe as Element), {}).catch(e => 'error:notconnected' as const);
-    if (style === 'error:notconnected' || style === 'transformed')
+    }
+    const style = await element
+      .evaluateInUtility(([injected, iframe]) => injected.describeIFrameStyle(iframe as Element), {})
+      .catch(_e => 'error:notconnected' as const);
+    if (style === 'error:notconnected' || style === 'transformed') {
       return null;
-    // Content box is offset by border and padding widths.
+    }
+    /** Content box is offset by border and padding widths. */
     box.x += style.left;
     box.y += style.top;
     return box;
   }
 
-  async scrollRectIntoViewIfNeeded(handle: dom.ElementHandle<Element>, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
-    return await handle.evaluateInUtility(([injected, node]) => {
-      node.scrollIntoView({
-        block: 'center',
-        inline: 'center',
-        behavior: 'instant',
+  async scrollRectIntoViewIfNeeded(
+    handle: dom.ElementHandle<Element>,
+    _rect?: types.Rect
+  ): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
+    return await handle
+      .evaluateInUtility(([_injected, node]) => {
+        node.scrollIntoView({
+          block: 'center',
+          inline: 'center',
+          behavior: 'instant',
+        });
+      }, null)
+      .then(() => 'done' as const)
+      .catch(e => {
+        if (e instanceof Error && e.message.includes('Node is detached from document')) {
+          return 'error:notconnected';
+        }
+        if (e instanceof Error && e.message.includes('Node does not have a layout object')) {
+          return 'error:notvisible';
+        }
+        throw e;
       });
-    }, null).then(() => 'done' as const).catch(e => {
-      if (e instanceof Error && e.message.includes('Node is detached from document'))
-        return 'error:notconnected';
-      if (e instanceof Error && e.message.includes('Node does not have a layout object'))
-        return 'error:notvisible';
-      throw e;
-    });
   }
 
-  startScreencast(options: { width: number, height: number, quality: number }) {
-    if (this._screencastRunning)
+  startScreencast(options: { width: number; height: number; quality: number }) {
+    if (this._screencastRunning) {
       return;
+    }
 
     this._screencastRunning = true;
     const generation = ++this._screencastGeneration;
@@ -613,12 +694,12 @@ export class BidiPage implements PageDelegate {
         context: this._session.sessionId,
         format: {
           type: 'image/jpeg',
-          quality: options.quality / 100
+          quality: options.quality / 100,
         },
         imageSize: {
           maxWidth: options.width,
           maxHeight: options.height,
-        }
+        },
       });
       if (payload) {
         const buffer = Buffer.from(payload.data, 'base64');
@@ -630,8 +711,9 @@ export class BidiPage implements PageDelegate {
           viewportHeight: height,
         });
       }
-      if (!this._screencastRunning || generation !== this._screencastGeneration)
+      if (!this._screencastRunning || generation !== this._screencastGeneration) {
         return;
+      }
       this._screencastTimer = setTimeout(captureFrame, Math.max(0, 40 - (monotonicTime() - startTime)));
     };
     void captureFrame();
@@ -650,12 +732,14 @@ export class BidiPage implements PageDelegate {
   }
 
   async getContentQuads(handle: dom.ElementHandle<Element>): Promise<types.Quad[] | null | 'error:notconnected'> {
-    const quads = await handle.evaluateInUtility(([injected, node]) => {
-      if (!node.isConnected)
+    const quads = await handle.evaluateInUtility(([_injected, node]) => {
+      if (!node.isConnected) {
         return 'error:notconnected';
+      }
       const rects = node.getClientRects();
-      if (!rects)
+      if (!rects) {
         return null;
+      }
       return [...rects].map(rect => [
         { x: rect.left, y: rect.top },
         { x: rect.right, y: rect.top },
@@ -663,26 +747,32 @@ export class BidiPage implements PageDelegate {
         { x: rect.left, y: rect.bottom },
       ]);
     }, null);
-    if (!quads || quads === 'error:notconnected')
+    if (!quads || quads === 'error:notconnected') {
       return quads;
-    // TODO: consider transforming quads to support clicks in iframes.
+    }
+    /** TODO: consider transforming quads to support clicks in iframes. */
     const position = await this._framePosition(handle._frame);
-    if (!position)
+    if (!position) {
       return null;
-    quads.forEach(quad => quad.forEach(point => {
-      point.x += position.x;
-      point.y += position.y;
-    }));
+    }
+    quads.forEach(quad =>
+      quad.forEach(point => {
+        point.x += position.x;
+        point.y += position.y;
+      })
+    );
     return quads as types.Quad[];
   }
 
   async setInputFilePaths(progress: Progress, handle: dom.ElementHandle<HTMLInputElement>, paths: string[]): Promise<void> {
     const fromContext = toBidiExecutionContext(handle._context);
-    await progress.race(this._session.send('input.setFiles', {
-      context: this._session.sessionId,
-      element: await progress.race(fromContext.nodeIdForElementHandle(handle)),
-      files: paths,
-    }));
+    await progress.race(
+      this._session.send('input.setFiles', {
+        context: this._session.sessionId,
+        element: await progress.race(fromContext.nodeIdForElementHandle(handle)),
+        files: paths,
+      })
+    );
   }
 
   async adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
@@ -690,17 +780,16 @@ export class BidiPage implements PageDelegate {
     const nodeId = await fromContext.nodeIdForElementHandle(handle);
     const executionContext = toBidiExecutionContext(to);
     try {
-      return await executionContext.remoteObjectForNodeId(to, nodeId) as dom.ElementHandle<T>;
+      return (await executionContext.remoteObjectForNodeId(to, nodeId)) as dom.ElementHandle<T>;
     } catch {
       throw new Error(dom.kUnableToAdoptErrorMessage);
     }
   }
 
-  async inputActionEpilogue(): Promise<void> {
-  }
+  async inputActionEpilogue(): Promise<void> {}
 
   async resetForReuse(progress: Progress): Promise<void> {
-    // See https://github.com/microsoft/playwright/issues/22432.
+    /** See https://github.com/microsoft/playwright/issues/22432. */
     await this.rawMouse.move(progress, 0, 0, 'none', new Set(), new Set(), false);
   }
 
@@ -710,19 +799,22 @@ export class BidiPage implements PageDelegate {
 
   async getFrameElement(frame: frames.Frame): Promise<dom.ElementHandle> {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
+    }
     const node = await this._getFrameNode(frame);
-    if (!node?.sharedId)
+    if (!node?.sharedId) {
       throw new Error('Frame has been detached.');
+    }
     const parentFrameExecutionContext = await parent.mainContext();
     return await toBidiExecutionContext(parentFrameExecutionContext).remoteObjectForNodeId(parentFrameExecutionContext, { sharedId: node.sharedId });
   }
 
   async _getFrameNode(frame: frames.Frame): Promise<bidi.Script.NodeRemoteValue | undefined> {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       return undefined;
+    }
 
     const result = await this._session.send('browsingContext.locateNodes', {
       context: parent._id,
@@ -736,24 +828,29 @@ export class BidiPage implements PageDelegate {
     return true;
   }
 
-  async setDockTile(image: Buffer): Promise<void> {
-  }
+  async setDockTile(_image: Buffer): Promise<void> {}
 }
 
 function toBidiExecutionContext(executionContext: dom.FrameExecutionContext): BidiExecutionContext {
   return executionContext.delegate as BidiExecutionContext;
 }
 
-function jpegDimensions(buffer: Buffer): { width: number, height: number } {
-  let i = 2; // skip SOI marker (FF D8)
+function jpegDimensions(buffer: Buffer): { width: number; height: number } {
+  /** skip SOI marker (FF D8) */
+  let i = 2;
   while (i < buffer.length - 8) {
-    if (buffer[i] !== 0xFF)
+    if (buffer[i] !== 0xff) {
       break;
+    }
     const marker = buffer[i + 1];
     const segmentLength = buffer.readUInt16BE(i + 2);
-    // SOF markers: C0 (baseline), C2 (progressive), C1, C3, C5-C7, C9-CB, CD-CF
-    if ((marker >= 0xC0 && marker <= 0xC3) || (marker >= 0xC5 && marker <= 0xC7) ||
-        (marker >= 0xC9 && marker <= 0xCB) || (marker >= 0xCD && marker <= 0xCF)) {
+    /** SOF markers: C0 (baseline), C2 (progressive), C1, C3, C5-C7, C9-CB, CD-CF */
+    if (
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf)
+    ) {
       const height = buffer.readUInt16BE(i + 5);
       const width = buffer.readUInt16BE(i + 7);
       return { width, height };

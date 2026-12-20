@@ -20,32 +20,36 @@ import path from 'path';
 test.describe.configure({ mode: 'parallel', retries });
 
 test('should run global setup and teardown', async ({ runUITest }, testInfo) => {
-  const { page, testProcess } = await runUITest({
-    'playwright.config.ts': `
+  const { page, testProcess } = await runUITest(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         globalSetup: './globalSetup',
         globalTeardown: './globalTeardown.ts',
       });
     `,
-    'globalSetup.ts': `
+      'globalSetup.ts': `
       import { basename } from "node:path";
       export default (config) => {
         console.log('\\n%%from-global-setup');
         console.log("setupOutputDir: " + basename(config.projects[0].outputDir));
       };
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       export default (config) => {
         console.log('\\n%%from-global-teardown');
         console.log('%%' + JSON.stringify(config));
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('should work', async ({}) => {});
-    `
-  }, undefined, { additionalArgs: ['--output=foo'] });
+    `,
+    },
+    undefined,
+    { additionalArgs: ['--output=foo'] }
+  );
   await page.getByTitle('Run all').click();
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
 
@@ -82,7 +86,7 @@ test('should teardown on sigint', async ({ runUITest, nodeVersion }) => {
     'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('should work', async ({}) => {});
-    `
+    `,
   });
   await page.getByTitle('Run all').click();
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
@@ -90,9 +94,7 @@ test('should teardown on sigint', async ({ runUITest, nodeVersion }) => {
   await expect(page.getByTestId('output')).toContainText('from-global-setup');
 
   testProcess.process.kill('SIGINT');
-  await expect.poll(() => testProcess.outputLines()).toEqual([
-    'from-global-teardown',
-  ]);
+  await expect.poll(() => testProcess.outputLines()).toEqual(['from-global-teardown']);
 });
 
 const testsWithSetup = {
@@ -315,49 +317,55 @@ for (const useWeb of [true, false]) {
     test('should run teardown with SIGINT', async ({ runUITest, nodeVersion }) => {
       test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
       test.skip(nodeVersion.major < 18);
-      const { page, testProcess } = await runUITest({
-        'playwright.config.ts': `
+      const { page, testProcess } = await runUITest(
+        {
+          'playwright.config.ts': `
           import { defineConfig } from '@playwright/test';
           export default defineConfig({
             globalTeardown: './globalTeardown.ts',
           });
         `,
-        'globalTeardown.ts': `
+          'globalTeardown.ts': `
           export default async () => {
             console.log('\\n%%from-global-teardown0000')
             await new Promise(f => setTimeout(f, 3000));
             console.log('\\n%%from-global-teardown3000')
           };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('should work', async ({}) => {});
-        `
-      }, null, { useWeb });
+        `,
+        },
+        null,
+        { useWeb }
+      );
       await page.getByTitle('Run all').click();
       await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
       await testProcess.kill('SIGINT');
-      await expect.poll(() => testProcess.outputLines()).toEqual([
-        'from-global-teardown0000',
-        'from-global-teardown3000',
-      ]);
+      await expect.poll(() => testProcess.outputLines()).toEqual(['from-global-teardown0000', 'from-global-teardown3000']);
     });
 
     test('should serve UI mode under a random path', async ({ runUITest }) => {
-      const { page } = await runUITest({
-        'a.test.js': `
+      const { page } = await runUITest(
+        {
+          'a.test.js': `
           import { test } from '@playwright/test';
           test('should work', async ({}) => {});
-        `
-      }, undefined, { useWeb });
+        `,
+        },
+        undefined,
+        { useWeb }
+      );
       await expect(page.getByTitle('Run all')).toBeVisible();
       const url = new URL(page.url());
       const prefix = url.pathname.split('/')[1];
       expect(prefix).toMatch(/^[0-9a-f]{32}$/);
       const root = await fetch(url.origin + '/', { redirect: 'manual' });
       expect(root.status).toBe(useWeb ? 302 : 404);
-      if (useWeb)
+      if (useWeb) {
         expect(root.headers.get('location')).toBe(`./${prefix}/trace/uiMode.html${url.search}`);
+      }
       expect((await fetch(url.origin + '/trace/file?path=' + encodeURIComponent(test.info().outputPath('a.test.js')))).status).toBe(404);
       expect((await fetch(`${url.origin}/${prefix}/trace/uiMode.html`)).status).toBe(200);
     });
@@ -368,8 +376,9 @@ test('should restart webserver on reload', async ({ runUITest }) => {
   const SIMPLE_SERVER_PATH = path.join(__dirname, 'assets', 'simple-server.js');
   const port = test.info().workerIndex * 2 + 10500;
 
-  const { page } = await runUITest({
-    'playwright.config.ts': `
+  const { page } = await runUITest(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         webServer: {
@@ -379,13 +388,15 @@ test('should restart webserver on reload', async ({ runUITest }) => {
         },
       });
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('should work', async ({ page }) => {
         await page.goto('http://localhost:${port}/hello');
       });
-    `
-  }, { DEBUG: 'pw:webserver' });
+    `,
+    },
+    { DEBUG: 'pw:webserver' }
+  );
   await page.getByTitle('Run all').click();
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
 

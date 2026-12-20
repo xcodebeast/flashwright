@@ -31,9 +31,11 @@ import { HttpServer, serveFolder } from '@utils/httpServer';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 import { extractZip } from '@utils/third_party/extractZip';
 
-// HMR: build-time flag — `true` in watch builds, `false` in release. esbuild's
-// `define` in the runner bundle replaces this so the dev-server code (incl.
-// `import('vite')`) is DCE'd in release builds.
+/**
+ * HMR: build-time flag — `true` in watch builds, `false` in release. esbuild's
+ * `define` in the runner bundle replaces this so the dev-server code (incl.
+ * `import('vite')`) is DCE'd in release builds.
+ */
 declare const __PW_HMR__: boolean;
 
 import { CommonReporterOptions, formatError, formatResultFailure, internalScreen } from './base';
@@ -42,17 +44,29 @@ import { resolveReporterOutputPath, stripAnsiEscapes } from '../util';
 import type { ReportConfigureParams, ReportEndParams, ReporterV2 } from './reporterV2';
 import type { HtmlReporterOptions as HtmlReporterConfigOptions, Metadata, TestAnnotation } from '../../types/test';
 import type * as api from '../../types/testReporter';
-import type { HTMLReport, HTMLReportOptions, Location, Stats, TestAttachment, TestCase, TestCaseSummary, TestFile, TestFileSummary, TestResult, TestStep } from '@html-reporter/types';
+import type {
+  HTMLReport,
+  HTMLReportOptions,
+  Location,
+  Stats,
+  TestAttachment,
+  TestCase,
+  TestCaseSummary,
+  TestFile,
+  TestFileSummary,
+  TestResult,
+  TestStep,
+} from '@html-reporter/types';
 import type { TransformCallback } from 'stream';
 import type { ZipFile } from 'yazl';
 import type * as BabelBundle from '../transform/babelBundle';
 
-// Flashwright: Babel loads on first use; most runs never need it here.
+/** Flashwright: Babel loads on first use; most runs never need it here. */
 const babel = new Proxy({}, { get: (_, name) => (require('../transform/babelBundle') as any)[name] }) as typeof BabelBundle;
 
 type TestEntry = {
   testCase: TestCase;
-  testCaseSummary: TestCaseSummary
+  testCaseSummary: TestCaseSummary;
 };
 
 type HtmlReportOpenOption = NonNullable<HtmlReporterConfigOptions['open']>;
@@ -77,7 +91,7 @@ class HtmlReporter implements ReporterV2 {
   private _open: string | undefined;
   private _port: number | undefined;
   private _host: string | undefined;
-  private _buildResult: { ok: boolean, singleTestId: string | undefined } | undefined;
+  private _buildResult: { ok: boolean; singleTestId: string | undefined } | undefined;
   private _topLevelErrors: api.TestError[] = [];
   private _reportConfigs = new Map<string, api.FullConfig>();
   private _machines: MachineData[] = [];
@@ -109,8 +123,9 @@ class HtmlReporter implements ReporterV2 {
     for (const project of this.config.projects) {
       if (this._isSubdirectory(outputFolder, project.outputDir) || this._isSubdirectory(project.outputDir, outputFolder)) {
         const key = outputFolder + '|' + project.outputDir;
-        if (reportedWarnings.has(key))
+        if (reportedWarnings.has(key)) {
           continue;
+        }
         reportedWarnings.add(key);
         writeLine(colors.red(`Configuration Error: HTML reporter output folder clashes with the tests output folder:`));
         writeLine(`
@@ -124,7 +139,13 @@ class HtmlReporter implements ReporterV2 {
     this.suite = suite;
   }
 
-  _resolveOptions(): { outputFolder: string, open: HtmlReportOpenOption, attachmentsBaseURL: string, host: string | undefined, port: number | undefined } {
+  _resolveOptions(): {
+    outputFolder: string;
+    open: HtmlReportOpenOption;
+    attachmentsBaseURL: string;
+    host: string | undefined;
+    port: number | undefined;
+  } {
     const outputFolder = reportFolderFromEnv() ?? resolveReporterOutputPath('playwright-report', this._options.configDir, this._options.outputFolder);
     return {
       outputFolder,
@@ -150,8 +171,9 @@ class HtmlReporter implements ReporterV2 {
 
   onReportEnd(params: ReportEndParams): void {
     const config = this._reportConfigs.get(params.reportPath);
-    if (config)
+    if (config) {
       this._machines.push({ config, result: params.result, reportPath: params.reportPath });
+    }
   }
 
   async onEnd(result: api.FullResult) {
@@ -172,15 +194,17 @@ class HtmlReporter implements ReporterV2 {
   }
 
   async onExit() {
-    if (process.env.CI || !this._buildResult)
+    if (process.env.CI || !this._buildResult) {
       return;
+    }
     const { ok, singleTestId } = this._buildResult;
-    const shouldOpen = !isCodingAgent() && !this.config.agentMode && !!process.stdin.isTTY && (this._open === 'always' || (!ok && this._open === 'on-failure'));
+    const shouldOpen =
+      !isCodingAgent() && !this.config.agentMode && !!process.stdin.isTTY && (this._open === 'always' || (!ok && this._open === 'on-failure'));
     if (shouldOpen) {
       await showHTMLReport(this._outputFolder, this._host, this._port, singleTestId);
     } else if (this._options._mode === 'test' && !!process.stdin.isTTY) {
       const packageManagerCommand = getPackageManagerExecCommand();
-      // npm sets INIT_CWD to "the full path you were in when you ran npm run".
+      /** npm sets INIT_CWD to "the full path you were in when you ran npm run". */
       const invocationDir = process.env.INIT_CWD || process.cwd();
       const isDefaultFolder = invocationDir === process.cwd() && this._outputFolder === standaloneDefaultFolder();
       const relativeReportPath = isDefaultFolder ? '' : ' ' + (path.relative(invocationDir, this._outputFolder) || '.');
@@ -188,26 +212,33 @@ class HtmlReporter implements ReporterV2 {
       const portArg = this._port ? ` --port ${this._port}` : '';
       writeLine('');
       writeLine('To open last HTML report run:');
-      writeLine(colors.cyan(`
+      writeLine(
+        colors.cyan(`
   ${packageManagerCommand} playwright show-report${relativeReportPath}${hostArg}${portArg}
-`));
+`)
+      );
     }
   }
 }
 
 function reportFolderFromEnv(): string | undefined {
-  // Note: PLAYWRIGHT_HTML_REPORT is for backwards compatibility.
+  /** Note: PLAYWRIGHT_HTML_REPORT is for backwards compatibility. */
   const envValue = process.env.PLAYWRIGHT_HTML_OUTPUT_DIR || process.env.PLAYWRIGHT_HTML_REPORT;
   return envValue ? path.resolve(envValue) : undefined;
 }
 
 function getHtmlReportOptionProcessEnv(): HtmlReportOpenOption | undefined {
-  // Note: PW_TEST_HTML_REPORT_OPEN is for backwards compatibility.
+  /** Note: PW_TEST_HTML_REPORT_OPEN is for backwards compatibility. */
   const htmlOpenEnv = process.env.PLAYWRIGHT_HTML_OPEN || process.env.PW_TEST_HTML_REPORT_OPEN;
-  if (!htmlOpenEnv)
+  if (!htmlOpenEnv) {
     return undefined;
+  }
   if (!isHtmlReportOption(htmlOpenEnv)) {
-    writeLine(colors.red(`Configuration Error: HTML reporter Invalid value for PLAYWRIGHT_HTML_OPEN: ${htmlOpenEnv}. Valid values are: ${htmlReportOptions.join(', ')}`));
+    writeLine(
+      colors.red(
+        `Configuration Error: HTML reporter Invalid value for PLAYWRIGHT_HTML_OPEN: ${htmlOpenEnv}. Valid values are: ${htmlReportOptions.join(', ')}`
+      )
+    );
     return undefined;
   }
   return htmlOpenEnv;
@@ -215,10 +246,12 @@ function getHtmlReportOptionProcessEnv(): HtmlReportOpenOption | undefined {
 
 function parseBooleanEnvVar(name: string): boolean | undefined {
   const value = process.env[name];
-  if (value === 'false' || value === '0')
+  if (value === 'false' || value === '0') {
     return false;
-  if (value)
+  }
+  if (value) {
     return true;
+  }
   return undefined;
 }
 
@@ -228,12 +261,15 @@ function standaloneDefaultFolder(): string {
 
 async function resolveReportFolder(reportPath: string): Promise<string> {
   const stat = await fs.promises.stat(reportPath).catch(() => null);
-  if (!stat)
+  if (!stat) {
     throw new Error(`No report found at "${reportPath}"`);
-  if (stat.isDirectory())
+  }
+  if (stat.isDirectory()) {
     return reportPath;
-  if (stat.isFile() && reportPath.toLowerCase().endsWith('.zip'))
+  }
+  if (stat.isFile() && reportPath.toLowerCase().endsWith('.zip')) {
     return await extractReportZip(reportPath);
+  }
   throw new Error(`No report found at "${reportPath}"`);
 }
 
@@ -242,10 +278,9 @@ async function extractReportZip(zipPath: string): Promise<string> {
   const cleanup = () => {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {
-    }
+    } catch {}
   };
-  // Default Node behavior on SIGINT/SIGTERM is to terminate, which fires 'exit'.
+  /** Default Node behavior on SIGINT/SIGTERM is to terminate, which fires 'exit'. */
   process.on('exit', cleanup);
   try {
     await extractZip(zipPath, { dir: tempDir });
@@ -253,7 +288,10 @@ async function extractReportZip(zipPath: string): Promise<string> {
     cleanup();
     throw new Error(`Failed to extract report from "${zipPath}": ${e.message}`);
   }
-  const hasIndex = await fs.promises.access(path.join(tempDir, 'index.html')).then(() => true, () => false);
+  const hasIndex = await fs.promises.access(path.join(tempDir, 'index.html')).then(
+    () => true,
+    () => false
+  );
   if (!hasIndex) {
     cleanup();
     throw new Error(`No "index.html" found at the top level of "${zipPath}"`);
@@ -271,31 +309,35 @@ export async function showHTMLReport(reportFolder: string | undefined, host: str
     gracefullyProcessExitDoNotHang(1);
     return;
   }
-  // HMR: watch builds serve the html-reporter through an embedded Vite dev
-  // server so edits to packages/html-reporter/src/* reload live. Release
-  // builds always take the static branch (the dev-server arm is DCE'd).
-  // Set PW_HMR_STATIC=1 during watch to exercise the bundled output.
-  const server = (__PW_HMR__ && process.env.PW_HMR_STATIC !== '1')
-    ? await serveHtmlReportWithHMR(folder)
-    : serveFolder(folder);
+  /**
+   * HMR: watch builds serve the html-reporter through an embedded Vite dev
+   * server so edits to packages/html-reporter/src/* reload live. Release
+   * builds always take the static branch (the dev-server arm is DCE'd).
+   * Set PW_HMR_STATIC=1 during watch to exercise the bundled output.
+   */
+  const server = __PW_HMR__ && process.env.PW_HMR_STATIC !== '1' ? await serveHtmlReportWithHMR(folder) : serveFolder(folder);
   await server.start({ port, host, preferredPort: port ? undefined : 9323 });
   let url = server.urlPrefix('human-readable');
   writeLine('');
   writeLine(colors.cyan(`  Serving HTML report at ${url}. Press Ctrl+C to quit.`));
-  if (testId)
+  if (testId) {
     url += `#?testId=${testId}`;
+  }
   url = url.replace('0.0.0.0', 'localhost');
-  if (!isCodingAgent())
+  if (!isCodingAgent()) {
     await open(url, { wait: true }).catch(() => {});
+  }
   await new Promise(() => {});
 }
 
-// HMR begin: dev-mode branch — mounts a Vite dev server for the html-reporter
-// source at `/` while still serving the generated attachments (and the bundled
-// trace-viewer copy under /trace/) from the output folder. The report's data
-// payload lives in a <template id="playwrightReportBase64"> tag at the tail of
-// the generated index.html; we extract it and splice it into Vite's
-// transformed HTML so the client still finds it at runtime.
+/**
+ * HMR begin: dev-mode branch — mounts a Vite dev server for the html-reporter
+ * source at `/` while still serving the generated attachments (and the bundled
+ * trace-viewer copy under /trace/) from the output folder. The report's data
+ * payload lives in a <template id="playwrightReportBase64"> tag at the tail of
+ * the generated index.html; we extract it and splice it into Vite's
+ * transformed HTML so the client still finds it at runtime.
+ */
 async function serveHtmlReportWithHMR(folder: string): Promise<HttpServer> {
   const server = new HttpServer({ staticRoot: folder, useRandomPathPrefix: false });
   const reporterRoot = path.resolve(__dirname, '..', '..', '..', 'html-reporter');
@@ -308,30 +350,36 @@ async function serveHtmlReportWithHMR(folder: string): Promise<HttpServer> {
   server.routePrefix('/', (request, response) => {
     const url = new URL('http://localhost' + request.url!);
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      devServer.transformIndexHtml(url.pathname, sourceIndex).then(html => {
-        const injected = html.replace(/<\/body>/i, `${reportTemplate}</body>`);
-        response.statusCode = 200;
-        response.setHeader('Content-Type', 'text/html; charset=utf-8');
-        response.end(injected);
-      }, () => {
-        response.statusCode = 500;
-        response.end();
-      });
+      devServer.transformIndexHtml(url.pathname, sourceIndex).then(
+        html => {
+          const injected = html.replace(/<\/body>/i, `${reportTemplate}</body>`);
+          response.statusCode = 200;
+          response.setHeader('Content-Type', 'text/html; charset=utf-8');
+          response.end(injected);
+        },
+        () => {
+          response.statusCode = 500;
+          response.end();
+        }
+      );
       return true;
     }
-    // Serve attachments and the bundled trace-viewer copy from the generated
-    // output folder first, falling through to Vite for source modules.
+    /**
+     * Serve attachments and the bundled trace-viewer copy from the generated
+     * output folder first, falling through to Vite for source modules.
+     */
     const absolutePath = path.join(folder, ...url.pathname.split('/'));
-    if (server.serveFile(request, response, absolutePath))
+    if (server.serveFile(request, response, absolutePath)) {
       return true;
+    }
     devServer.middlewares(request, response, HttpServer.notFoundFallback(response));
     return true;
   });
   return server;
 }
-// HMR end
+/** HMR end */
 
-type DataMap = Map<string, { testFile: TestFile, testFileSummary: TestFileSummary }>;
+type DataMap = Map<string, { testFile: TestFile; testFileSummary: TestFileSummary }>;
 
 class HtmlBuilder {
   private _config: api.FullConfig;
@@ -343,7 +391,14 @@ class HtmlBuilder {
   private _options: HTMLReportOptions;
   private _doNotInlineAssets: boolean;
 
-  constructor(yazl: typeof import('yazl'), config: api.FullConfig, outputDir: string, attachmentsBaseURL: string, doNotInlineAssets: boolean, options: HTMLReportOptions) {
+  constructor(
+    yazl: typeof import('yazl'),
+    config: api.FullConfig,
+    outputDir: string,
+    attachmentsBaseURL: string,
+    doNotInlineAssets: boolean,
+    options: HTMLReportOptions
+  ) {
     this._dataZipFile = new yazl.ZipFile();
     this._config = config;
     this._reportFolder = outputDir;
@@ -353,7 +408,13 @@ class HtmlBuilder {
     this._attachmentsBaseURL = attachmentsBaseURL;
   }
 
-  async build(metadata: Metadata, projectSuites: api.Suite[], result: api.FullResult, topLevelErrors: api.TestError[], machines: MachineData[]): Promise<{ ok: boolean, singleTestId: string | undefined }> {
+  async build(
+    metadata: Metadata,
+    projectSuites: api.Suite[],
+    result: api.FullResult,
+    topLevelErrors: api.TestError[],
+    machines: MachineData[]
+  ): Promise<{ ok: boolean; singleTestId: string | undefined }> {
     const data: DataMap = new Map();
     for (const projectSuite of projectSuites) {
       const projectName = projectSuite.project()!.name;
@@ -362,30 +423,36 @@ class HtmlBuilder {
         this._createEntryForSuite(data, projectName, fileSuite, fileName, true);
       }
     }
-    if (!this._options.noSnippets)
+    if (!this._options.noSnippets) {
       createSnippets(this._stepsInFile);
+    }
 
     let ok = true;
     for (const [fileId, { testFile, testFileSummary }] of data) {
       const stats = testFileSummary.stats;
       for (const test of testFileSummary.tests) {
-        if (test.outcome === 'expected')
+        if (test.outcome === 'expected') {
           ++stats.expected;
-        if (test.outcome === 'skipped')
+        }
+        if (test.outcome === 'skipped') {
           ++stats.skipped;
-        if (test.outcome === 'unexpected')
+        }
+        if (test.outcome === 'unexpected') {
           ++stats.unexpected;
-        if (test.outcome === 'flaky')
+        }
+        if (test.outcome === 'flaky') {
           ++stats.flaky;
+        }
         ++stats.total;
       }
       stats.ok = stats.unexpected + stats.flaky === 0;
-      if (!stats.ok)
+      if (!stats.ok) {
         ok = false;
+      }
 
       const testCaseSummaryComparator = (t1: TestCaseSummary, t2: TestCaseSummary) => {
-        const w1 = (t1.outcome === 'unexpected' ? 1000 : 0) +  (t1.outcome === 'flaky' ? 1 : 0);
-        const w2 = (t2.outcome === 'unexpected' ? 1000 : 0) +  (t2.outcome === 'flaky' ? 1 : 0);
+        const w1 = (t1.outcome === 'unexpected' ? 1000 : 0) + (t1.outcome === 'flaky' ? 1 : 0);
+        const w2 = (t2.outcome === 'unexpected' ? 1000 : 0) + (t2.outcome === 'flaky' ? 1 : 0);
         return w2 - w1;
       };
       testFileSummary.tests.sort(testCaseSummaryComparator);
@@ -418,26 +485,28 @@ class HtmlBuilder {
 
     let singleTestId: string | undefined;
     if (htmlReport.stats.total === 1) {
-      const testFile: TestFile  = data.values().next().value!.testFile;
+      const testFile: TestFile = data.values().next().value!.testFile;
       singleTestId = testFile.tests[0].testId;
     }
 
     const reportIndexFile = await this._writeStaticAssets();
 
-    // Copy trace viewer.
+    /** Copy trace viewer. */
     if (this._hasTraces) {
       const traceViewerFolder = path.join(require.resolve('playwright-core'), '..', 'lib', 'vite', 'traceViewer');
       const traceViewerTargetFolder = path.join(this._reportFolder, 'trace');
       const traceViewerAssetsTargetFolder = path.join(traceViewerTargetFolder, 'assets');
       fs.mkdirSync(traceViewerAssetsTargetFolder, { recursive: true });
       for (const file of fs.readdirSync(traceViewerFolder)) {
-        if (file.endsWith('.map') || file.includes('watch') || file.includes('assets'))
+        if (file.endsWith('.map') || file.includes('watch') || file.includes('assets')) {
           continue;
+        }
         await copyFileAndMakeWritable(path.join(traceViewerFolder, file), path.join(traceViewerTargetFolder, file));
       }
       for (const file of fs.readdirSync(path.join(traceViewerFolder, 'assets'))) {
-        if (file.endsWith('.map') || file.includes('xtermModule'))
+        if (file.endsWith('.map') || file.includes('xtermModule')) {
           continue;
+        }
         await copyFileAndMakeWritable(path.join(traceViewerFolder, 'assets', file), path.join(traceViewerAssetsTargetFolder, file));
       }
     }
@@ -475,8 +544,10 @@ class HtmlBuilder {
     await new Promise<void>((resolve, reject) => {
       this._dataZipFile.end(undefined, () => {
         this._dataZipFile.outputStream
-            .pipe(new Base64Encoder())
-            .pipe(fs.createWriteStream(filePath, { flags: 'a' })).on('close', resolve).on('error', reject);
+          .pipe(new Base64Encoder())
+          .pipe(fs.createWriteStream(filePath, { flags: 'a' }))
+          .on('close', resolve)
+          .on('error', reject);
       });
     });
     fs.appendFileSync(filePath, '</template>');
@@ -509,10 +580,11 @@ class HtmlBuilder {
   private _processSuite(suite: api.Suite, projectName: string, path: string[], deep: boolean, outTests: TestEntry[]) {
     const newPath = [...path, suite.title];
     suite.entries().forEach(e => {
-      if (e.type === 'test')
+      if (e.type === 'test') {
         outTests.push(this._createTestEntry(e, projectName, newPath));
-      else if (deep)
+      } else if (deep) {
         this._processSuite(e, projectName, newPath, deep, outTests);
+      }
     });
   }
 
@@ -534,7 +606,8 @@ class HtmlBuilder {
         outcome: test.outcome(),
         path,
         results,
-        repeatEachIndex: test.repeatEachIndex || undefined, // Do not include zero.
+        /** Do not include zero. */
+        repeatEachIndex: test.repeatEachIndex || undefined,
         ok: test.outcome() === 'expected' || test.outcome() === 'flaky',
       },
       testCaseSummary: {
@@ -548,7 +621,8 @@ class HtmlBuilder {
         outcome: test.outcome(),
         path,
         ok: test.outcome() === 'expected' || test.outcome() === 'flaky',
-        repeatEachIndex: test.repeatEachIndex || undefined, // Do not include zero.
+        /** Do not include zero. */
+        repeatEachIndex: test.repeatEachIndex || undefined,
         results: results.map(result => {
           return {
             attachments: result.attachments.map(a => ({ name: a.name, contentType: a.contentType, path: a.path })),
@@ -562,86 +636,88 @@ class HtmlBuilder {
 
   private _serializeAttachments(attachments: JsonAttachment[]) {
     let lastAttachment: TestAttachment | undefined;
-    return attachments.map(a => {
-      if (a.name === 'trace')
-        this._hasTraces = true;
-
-      if ((a.name === 'stdout' || a.name === 'stderr') && a.contentType === 'text/plain' && typeof a.body === 'string') {
-        if (lastAttachment &&
-          lastAttachment.name === a.name &&
-          lastAttachment.contentType === a.contentType) {
-          lastAttachment.body += stripAnsiEscapes(a.body as string);
-          return null;
+    return attachments
+      .map(a => {
+        if (a.name === 'trace') {
+          this._hasTraces = true;
         }
-        a.body = stripAnsiEscapes(a.body as string);
-        lastAttachment = a as TestAttachment;
-        return a;
-      }
 
-      if (a.path) {
-        let fileName = a.path;
-        try {
-          const buffer = fs.readFileSync(a.path);
-          const sha1 = calculateSha1(buffer) + path.extname(a.path);
-          fileName = this._attachmentsBaseURL + sha1;
+        if ((a.name === 'stdout' || a.name === 'stderr') && a.contentType === 'text/plain' && typeof a.body === 'string') {
+          if (lastAttachment && lastAttachment.name === a.name && lastAttachment.contentType === a.contentType) {
+            lastAttachment.body += stripAnsiEscapes(a.body as string);
+            return null;
+          }
+          a.body = stripAnsiEscapes(a.body as string);
+          lastAttachment = a as TestAttachment;
+          return a;
+        }
+
+        if (a.path) {
+          let fileName = a.path;
+          try {
+            const buffer = fs.readFileSync(a.path);
+            const sha1 = calculateSha1(buffer) + path.extname(a.path);
+            fileName = this._attachmentsBaseURL + sha1;
+            fs.mkdirSync(path.join(this._reportFolder, 'data'), { recursive: true });
+            fs.writeFileSync(path.join(this._reportFolder, 'data', sha1), buffer);
+          } catch {}
+          return {
+            name: a.name,
+            contentType: a.contentType,
+            path: fileName,
+            body: a.body,
+          };
+        }
+
+        if (a.body instanceof Buffer) {
+          if (isTextContentType(a.contentType)) {
+            /** Content type is like this: "text/html; charset=UTF-8" */
+            const charset = a.contentType.match(/charset=(.*)/)?.[1];
+            try {
+              const body = a.body.toString((charset as any) || 'utf-8');
+              return {
+                name: a.name,
+                contentType: a.contentType,
+                body,
+              };
+            } catch {
+              /** Invalid encoding, fall through and save to file. */
+            }
+          }
+
           fs.mkdirSync(path.join(this._reportFolder, 'data'), { recursive: true });
-          fs.writeFileSync(path.join(this._reportFolder, 'data', sha1), buffer);
-        } catch (e) {
+          const extension = sanitizeForFilePath(path.extname(a.name).replace(/^\./, '')) || mime.getExtension(a.contentType) || 'dat';
+          const sha1 = calculateSha1(a.body) + '.' + extension;
+          fs.writeFileSync(path.join(this._reportFolder, 'data', sha1), a.body);
+          return {
+            name: a.name,
+            contentType: a.contentType,
+            path: this._attachmentsBaseURL + sha1,
+          };
         }
+
+        /** string */
         return {
           name: a.name,
           contentType: a.contentType,
-          path: fileName,
           body: a.body,
         };
-      }
-
-      if (a.body instanceof Buffer) {
-        if (isTextContentType(a.contentType)) {
-          // Content type is like this: "text/html; charset=UTF-8"
-          const charset = a.contentType.match(/charset=(.*)/)?.[1];
-          try {
-            const body = a.body.toString(charset as any || 'utf-8');
-            return {
-              name: a.name,
-              contentType: a.contentType,
-              body,
-            };
-          } catch (e) {
-            // Invalid encoding, fall through and save to file.
-          }
-        }
-
-        fs.mkdirSync(path.join(this._reportFolder, 'data'), { recursive: true });
-        const extension = sanitizeForFilePath(path.extname(a.name).replace(/^\./, '')) || mime.getExtension(a.contentType) || 'dat';
-        const sha1 = calculateSha1(a.body) + '.' + extension;
-        fs.writeFileSync(path.join(this._reportFolder, 'data', sha1), a.body);
-        return {
-          name: a.name,
-          contentType: a.contentType,
-          path: this._attachmentsBaseURL + sha1,
-        };
-      }
-
-      // string
-      return {
-        name: a.name,
-        contentType: a.contentType,
-        body: a.body,
-      };
-    }).filter(Boolean) as TestAttachment[];
+      })
+      .filter(Boolean) as TestAttachment[];
   }
 
   private _serializeAnnotations(annotations: api.TestCase['annotations']): TestAnnotation[] {
-    // Annotations can be pushed directly, with a wrong type.
+    /** Annotations can be pushed directly, with a wrong type. */
     return annotations.map(a => ({
       type: a.type,
       description: a.description === undefined ? undefined : String(a.description),
-      location: a.location ? {
-        file: a.location.file,
-        line: a.location.line,
-        column: a.location.column,
-      } : undefined,
+      location: a.location
+        ? {
+            file: a.location.file,
+            line: a.location.line,
+            column: a.location.column,
+          }
+        : undefined,
     }));
   }
 
@@ -654,7 +730,7 @@ class HtmlBuilder {
       errors: formatResultFailure(internalScreen, test, result, '').map(error => {
         return {
           message: error.message,
-          codeframe: error.location ? createErrorCodeframe(error.message, error.location) : undefined
+          codeframe: error.location ? createErrorCodeframe(error.message, error.location) : undefined,
         };
       }),
       status: result.status,
@@ -662,7 +738,8 @@ class HtmlBuilder {
       attachments: this._serializeAttachments([
         ...result.attachments,
         ...result.stdout.map(m => stdioAttachment(m, 'stdout')),
-        ...result.stderr.map(m => stdioAttachment(m, 'stderr'))]),
+        ...result.stderr.map(m => stdioAttachment(m, 'stderr')),
+      ]),
       workerIndex: result.workerIndex,
     };
   }
@@ -671,8 +748,9 @@ class HtmlBuilder {
     const { step, duration, count } = dedupedStep;
     const skipped = dedupedStep.step.annotations?.find(a => a.type === 'skip');
     let title = step.title;
-    if (skipped)
+    if (skipped) {
       title = `${title} (skipped${skipped.description ? ': ' + skipped.description : ''})`;
+    }
     const testStep: TestStep = {
       title,
       subtitle: step.subtitle,
@@ -681,8 +759,9 @@ class HtmlBuilder {
       steps: dedupeSteps(step.steps).map(s => this._createTestStep(s, result)),
       attachments: step.attachments.map(s => {
         const index = result.attachments.indexOf(s);
-        if (index === -1)
+        if (index === -1) {
           throw new Error('Unexpected, attachment not found');
+        }
         return index;
       }),
       location: this._relativeLocation(step.location),
@@ -690,14 +769,16 @@ class HtmlBuilder {
       count,
       skipped: !!skipped,
     };
-    if (step.location)
+    if (step.location) {
       this._stepsInFile.set(step.location.file, testStep);
+    }
     return testStep;
   }
 
   private _relativeLocation(location: api.Location | undefined): api.Location | undefined {
-    if (!location)
+    if (!location) {
       return undefined;
+    }
     const file = toPosixPath(path.relative(this._config.rootDir, location.file));
     return {
       file,
@@ -731,7 +812,7 @@ const addStats = (stats: Stats, delta: Stats): Stats => {
 class Base64Encoder extends Transform {
   private _remainder: Buffer | undefined;
 
-  override _transform(chunk: any, encoding: BufferEncoding, callback: TransformCallback): void {
+  override _transform(chunk: any, _encoding: BufferEncoding, callback: TransformCallback): void {
     if (this._remainder) {
       chunk = Buffer.concat([this._remainder, chunk]);
       this._remainder = undefined;
@@ -748,8 +829,9 @@ class Base64Encoder extends Transform {
   }
 
   override _flush(callback: TransformCallback): void {
-    if (this._remainder)
+    if (this._remainder) {
       this.push(Buffer.from(this._remainder.toString('base64')));
+    }
     callback();
   }
 }
@@ -769,11 +851,11 @@ function stdioAttachment(chunk: Buffer | string, type: 'stdout' | 'stderr'): Jso
   return {
     name: type,
     contentType: 'text/plain',
-    body: typeof chunk === 'string' ? chunk : chunk.toString('utf-8')
+    body: typeof chunk === 'string' ? chunk : chunk.toString('utf-8'),
   };
 }
 
-type DedupedStep = { step: api.TestStep, count: number, duration: number };
+type DedupedStep = { step: api.TestStep; count: number; duration: number };
 
 function dedupeSteps(steps: api.TestStep[]) {
   const result: DedupedStep[] = [];
@@ -781,15 +863,26 @@ function dedupeSteps(steps: api.TestStep[]) {
   for (const step of steps) {
     const canDedupe = !step.error && step.duration >= 0 && step.location?.file && !step.steps.length;
     const lastStep = lastResult?.step;
-    if (canDedupe && lastResult && lastStep && step.category === lastStep.category && step.title === lastStep.title && step.subtitle === lastStep.subtitle && step.location?.file === lastStep.location?.file && step.location?.line === lastStep.location?.line && step.location?.column === lastStep.location?.column) {
+    if (
+      canDedupe &&
+      lastResult &&
+      lastStep &&
+      step.category === lastStep.category &&
+      step.title === lastStep.title &&
+      step.subtitle === lastStep.subtitle &&
+      step.location?.file === lastStep.location?.file &&
+      step.location?.line === lastStep.location?.line &&
+      step.location?.column === lastStep.location?.column
+    ) {
       ++lastResult.count;
       lastResult.duration += step.duration;
       continue;
     }
     lastResult = { step, count: 1, duration: step.duration };
     result.push(lastResult);
-    if (!canDedupe)
+    if (!canDedupe) {
       lastResult = undefined;
+    }
   }
   return result;
 }
@@ -799,23 +892,28 @@ function createSnippets(stepsInFile: MultiMap<string, TestStep>) {
     let source: string;
     try {
       source = fs.readFileSync(file, 'utf-8') + '\n//';
-    } catch (e) {
+    } catch {
       continue;
     }
     const lines = source.split('\n').length;
-    const highlighted = babel.codeFrameColumns(source, { start: { line: lines, column: 1 } }, { highlightCode: true, linesAbove: lines, linesBelow: 0 });
+    const highlighted = babel.codeFrameColumns(
+      source,
+      { start: { line: lines, column: 1 } },
+      { highlightCode: true, linesAbove: lines, linesBelow: 0 }
+    );
     const highlightedLines = highlighted.split('\n');
     const lineWithArrow = highlightedLines[highlightedLines.length - 1];
     for (const step of stepsInFile.get(file)) {
-      // Don't bother with snippets that have less than 3 lines.
-      if (step.location!.line < 2 || step.location!.line >= lines)
+      /** Don't bother with snippets that have less than 3 lines. */
+      if (step.location!.line < 2 || step.location!.line >= lines) {
         continue;
-      // Cut out snippet.
+      }
+      /** Cut out snippet. */
       const snippetLines = highlightedLines.slice(step.location!.line - 2, step.location!.line + 1);
-      // Relocate arrow.
+      /** Relocate arrow. */
       const index = lineWithArrow.indexOf('^');
       const shiftedArrow = lineWithArrow.slice(0, index) + ' '.repeat(step.location!.column - 1) + lineWithArrow.slice(index);
-      // Insert arrow line.
+      /** Insert arrow line. */
       snippetLines.splice(2, 0, shiftedArrow);
       step.snippet = snippetLines.join('\n');
     }
@@ -826,24 +924,24 @@ function createErrorCodeframe(message: string, location: Location) {
   let source: string;
   try {
     source = fs.readFileSync(location.file, 'utf-8') + '\n//';
-  } catch (e) {
+  } catch {
     return;
   }
 
   return babel.codeFrameColumns(
-      source,
-      {
-        start: {
-          line: location.line,
-          column: location.column,
-        },
+    source,
+    {
+      start: {
+        line: location.line,
+        column: location.column,
       },
-      {
-        highlightCode: false,
-        linesAbove: 100,
-        linesBelow: 100,
-        message: stripAnsiEscapes(message).split('\n')[0] || undefined,
-      }
+    },
+    {
+      highlightCode: false,
+      linesAbove: 100,
+      linesBelow: 100,
+      message: stripAnsiEscapes(message).split('\n')[0] || undefined,
+    }
   );
 }
 

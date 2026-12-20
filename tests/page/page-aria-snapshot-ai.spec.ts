@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 import { test as it, expect } from './pageTest';
 import { unshift } from '../config/utils';
 import type { Page } from 'playwright-core';
@@ -99,12 +98,15 @@ it('should limit depth across iframe boundary', async ({ page }) => {
   expect(snapshot).not.toContain('button');
 });
 
-it('should stitch all frame snapshots', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43628' },
-}, async ({ page, server }) => {
-  await page.goto(server.PREFIX + '/frames/nested-frames.html');
-  const snapshot = await snapshotForAI(page);
-  expect(snapshot).toContainYaml(`
+it(
+  'should stitch all frame snapshots',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43628' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.PREFIX + '/frames/nested-frames.html');
+    const snapshot = await snapshotForAI(page);
+    expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - iframe [ref=e2]:
         - generic [ref=f1e1]:
@@ -116,65 +118,77 @@ it('should stitch all frame snapshots', {
         - generic [ref=f2e1]: Hi, I'm frame
   `);
 
-  const href = await page.getByRef('e1').evaluate(e => e.ownerDocument.defaultView.location.href);
-  expect(href).toBe(server.PREFIX + '/frames/nested-frames.html');
+    const href = await page.getByRef('e1').evaluate(e => e.ownerDocument.defaultView.location.href);
+    expect(href).toBe(server.PREFIX + '/frames/nested-frames.html');
 
-  const href2 = await page.getByRef('f1e2').evaluate(e => e.ownerDocument.defaultView.location.href);
-  expect(href2).toBe(server.PREFIX + '/frames/two-frames.html');
+    const href2 = await page.getByRef('f1e2').evaluate(e => e.ownerDocument.defaultView.location.href);
+    expect(href2).toBe(server.PREFIX + '/frames/two-frames.html');
 
-  const href3 = await page.getByRef('f4e2').evaluate(e => e.ownerDocument.defaultView.location.href);
-  expect(href3).toBe(server.PREFIX + '/frames/frame.html');
+    const href3 = await page.getByRef('f4e2').evaluate(e => e.ownerDocument.defaultView.location.href);
+    expect(href3).toBe(server.PREFIX + '/frames/frame.html');
 
-  {
-    const resolved = await page.getByRef('e1').normalize();
-    expect(resolved.toString()).toBe(`locator('body')`);
-  }
-  {
-    const resolved = await page.getByRef('f4e2').normalize();
-    expect(resolved.toString()).toBe(`locator('iframe[name="2frames"]').contentFrame().locator('iframe[name="dos"]').contentFrame().getByText('Hi, I\\'m frame')`);
-  }
-  {
-    // Should tolerate .describe().
-    const resolved = await page.getByRef('f3e2').describe('foo bar').normalize();
-    expect(resolved.toString()).toBe(`locator('iframe[name=\"2frames\"]').contentFrame().locator('iframe[name=\"uno\"]').contentFrame().getByText('Hi, I\\'m frame')`);
-  }
-  {
-    const error = await page.getByRef('e1000').normalize().catch(e => e);
-    expect(error.message).toContain(`No element matching aria-ref=e1000`);
-  }
+    {
+      const resolved = await page.getByRef('e1').normalize();
+      expect(resolved.toString()).toBe(`locator('body')`);
+    }
+    {
+      const resolved = await page.getByRef('f4e2').normalize();
+      expect(resolved.toString()).toBe(
+        `locator('iframe[name="2frames"]').contentFrame().locator('iframe[name="dos"]').contentFrame().getByText('Hi, I\\'m frame')`
+      );
+    }
+    {
+      /** Should tolerate .describe(). */
+      const resolved = await page.getByRef('f3e2').describe('foo bar').normalize();
+      expect(resolved.toString()).toBe(
+        `locator('iframe[name=\"2frames\"]').contentFrame().locator('iframe[name=\"uno\"]').contentFrame().getByText('Hi, I\\'m frame')`
+      );
+    }
+    {
+      const error = await page
+        .getByRef('e1000')
+        .normalize()
+        .catch(e => e);
+      expect(error.message).toContain(`No element matching aria-ref=e1000`);
+    }
 
-  await page.locator('iframe').evaluateAll(iframes => {
-    for (const iframe of iframes)
-      iframe.textContent = 'Your browser does not support frames';
-  });
-  expect(await snapshotForAI(page)).toBe(snapshot);
-});
+    await page.locator('iframe').evaluateAll(iframes => {
+      for (const iframe of iframes) {
+        iframe.textContent = 'Your browser does not support frames';
+      }
+    });
+    expect(await snapshotForAI(page)).toBe(snapshot);
+  }
+);
 
 it('should re-number refs across navigations but not same-document navigations', async ({ page, server }) => {
-  server.setRoute('/one.html', (req, res) => {
+  server.setRoute('/one.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end('<button>One</button>');
   });
-  server.setRoute('/two.html', (req, res) => {
+  server.setRoute('/two.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end('<button>Two</button>');
   });
 
-  // The first committed document keeps the base seq, so the main frame has no prefix.
+  /** The first committed document keeps the base seq, so the main frame has no prefix. */
   await page.goto(server.PREFIX + '/one.html');
   const oneRef = (await snapshotForAI(page)).match(/button "One" \[ref=(e\d+)\]/)![1];
   await expect(page.getByRef(oneRef)).toHaveText('One');
 
-  // Cross-document navigation re-numbers the main frame, so its refs gain a frame prefix.
+  /** Cross-document navigation re-numbers the main frame, so its refs gain a frame prefix. */
   await page.goto(server.PREFIX + '/two.html');
   const twoRef = (await snapshotForAI(page)).match(/button "Two" \[ref=(f\d+e\d+)\]/)![1];
   await expect(page.getByRef(twoRef)).toHaveText('Two');
 
-  // The stale ref from the previous document must not resolve against the new one.
-  const error = await page.getByRef(oneRef).normalize().catch(e => e);
+  /** The stale ref from the previous document must not resolve against the new one. */
+  const error = await page
+    .getByRef(oneRef)
+    .normalize()
+    .catch(e => e);
   expect(error.message).toContain(`No element matching aria-ref=${oneRef}`);
 
-  // Same-document navigation keeps refs intact.
+  /** Same-document navigation keeps refs intact. */
   await page.evaluate(() => history.pushState({}, '', '/pushed.html'));
   expect(await snapshotForAI(page)).toContain(`button "Two" [ref=${twoRef}]`);
   await expect(page.getByRef(twoRef)).toHaveText('Two');
@@ -348,8 +362,10 @@ it('should not nest cursor pointer hints', async ({ page }) => {
   `);
 
   const snapshot = await snapshotForAI(page);
-  // The link's name is redundant - "Link with a button" prints as text and "Button" as the button -
-  // so it is dropped even though the node is clickable.
+  /**
+   * The link's name is redundant - "Link with a button" prints as text and "Button" as the button -
+   * so it is dropped even though the node is clickable.
+   */
   expect(snapshot).toContainYaml(`
     - link [ref=e2] [cursor=pointer]:
       - /url: about:blank
@@ -372,9 +388,11 @@ it('should omit names that just repeat printed descendant nodes', async ({ page 
 });
 
 it('should omit redundant name when a contributing wrapper is collapsed', async ({ page }) => {
-  // The flex span contributes to the heading's name, but is then removed from the tree as a
-  // single-child generic wrapper. Its contribution is fully represented by the link, so the
-  // heading's name is still redundant.
+  /**
+   * The flex span contributes to the heading's name, but is then removed from the tree as a
+   * single-child generic wrapper. Its contribution is fully represented by the link, so the
+   * heading's name is still redundant.
+   */
   await page.setContent(`
     <h3><span style="display: flex"><a style="cursor: pointer" href="/issues/1">Clipboard API</a></span></h3>
   `);
@@ -388,9 +406,11 @@ it('should omit redundant name when a contributing wrapper is collapsed', async 
 });
 
 it('should omit redundant name when a contributor is a skipped leaf generic', async ({ page }) => {
-  // The outer span is not collapsed (its child is an element, not text), so it becomes a leaf
-  // generic node that contributes to both names. The link's rendered name covers it, which in turn
-  // makes the heading's name redundant.
+  /**
+   * The outer span is not collapsed (its child is an element, not text), so it becomes a leaf
+   * generic node that contributes to both names. The link's rendered name covers it, which in turn
+   * makes the heading's name redundant.
+   */
   await page.setContent(`
     <h3><a style="cursor: pointer" href="/issues/1"><span><span>Clipboard API</span></span></a></h3>
   `);
@@ -405,9 +425,11 @@ it('should omit redundant name when a contributor is a skipped leaf generic', as
 
 it('should keep the name when the contributing wrapper collapses into repeating text', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41985' });
-  // The outer span is marked as represented while it still wraps the icon. Once the nameless
-  // image is dropped, the span collapses into a lone text repeating the button's name and removes
-  // itself, so the button must keep the name derived from it.
+  /**
+   * The outer span is marked as represented while it still wraps the icon. Once the nameless
+   * image is dropped, the span collapses into a lone text repeating the button's name and removes
+   * itself, so the button must keep the name derived from it.
+   */
   await page.setContent(`
     <button>
       <span>
@@ -448,7 +470,7 @@ it('should omit images without an accessible name', async ({ page }) => {
   `);
 
   const snapshot = await snapshotForAI(page);
-  // A nameless image that cannot be clicked carries no information and is omitted.
+  /** A nameless image that cannot be clicked carries no information and is omitted. */
   expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - img "A cat" [ref=e3]
@@ -458,7 +480,7 @@ it('should omit images without an accessible name', async ({ page }) => {
 });
 
 it('should omit a nameless image nested inside a link', async ({ page }) => {
-  // The decorative image has no name, so it is dropped even though it sits inside a clickable link.
+  /** The decorative image has no name, so it is dropped even though it sits inside a clickable link. */
   await page.setContent(`
     <a style="cursor: pointer" href="/issue/1">Open issue <img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="></a>
   `);
@@ -471,37 +493,45 @@ it('should omit a nameless image nested inside a link', async ({ page }) => {
   expect(snapshot).not.toContain('img');
 });
 
-it('should keep icon-only clickable elements', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42013' },
-}, async ({ page }) => {
-  const icon = `<svg viewBox="0 0 1024 1024"><use xlink:href="#icon"></use></svg>`;
-  await page.setContent(`
+it(
+  'should keep icon-only clickable elements',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42013' },
+  },
+  async ({ page }) => {
+    const icon = `<svg viewBox="0 0 1024 1024"><use xlink:href="#icon"></use></svg>`;
+    await page.setContent(`
     <div style="cursor: pointer" aria-haspopup="true"><i>${icon}</i></div>
     <img style="cursor: pointer" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">
     <a style="cursor: pointer" href="/target">${icon}</a>
     <div onclick="void 0">${icon}</div>
   `);
 
-  const snapshot = await snapshotForAI(page);
-  expect(snapshot).toContainYaml(`
+    const snapshot = await snapshotForAI(page);
+    expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - generic [ref=e2] [cursor=pointer]
       - img [ref=e5] [cursor=pointer]
       - link [ref=e6] [cursor=pointer]:
         - /url: /target
   `);
-});
+  }
+);
 
 it('should omit leaf generic whose text is already in an ancestor name', async ({ page }) => {
-  // The inner element is block so it survives as its own generic node (an inline single-text span
-  // would be collapsed into the link instead). It inherits the link's pointer cursor.
+  /**
+   * The inner element is block so it survives as its own generic node (an inline single-text span
+   * would be collapsed into the link instead). It inherits the link's pointer cursor.
+   */
   await page.setContent(`
     <a style="cursor: pointer" href="/issues/15860"><div>[Feature] a dedicated clipboard API</div></a>
   `);
 
   const snapshot = await snapshotForAI(page);
-  // The link keeps its name, and the inner leaf generic that the name was computed from is dropped
-  // because its text is already shown by the name.
+  /**
+   * The link keeps its name, and the inner leaf generic that the name was computed from is dropped
+   * because its text is already shown by the name.
+   */
   expect(snapshot).toContainYaml(`
     - link "[Feature] a dedicated clipboard API" [ref=e2] [cursor=pointer]:
       - /url: /issues/15860
@@ -510,8 +540,10 @@ it('should omit leaf generic whose text is already in an ancestor name', async (
 });
 
 it('should omit name-repeating generic behind a wrapper', async ({ page }) => {
-  // The leaf generic that repeats the link's name sits inside a nameless wrapper. Its text is
-  // first inlined into the wrapper, which then faces the link and removes itself.
+  /**
+   * The leaf generic that repeats the link's name sits inside a nameless wrapper. Its text is
+   * first inlined into the wrapper, which then faces the link and removes itself.
+   */
   await page.setContent(`
     <a style="cursor: pointer" href="/labels"><span style="display: inline-block"><span style="display: inline-block"><span>P3-collecting-feedback</span></span></span></a>
   `);
@@ -530,7 +562,7 @@ it('should resolve refs of distilled-away nodes', async ({ page }) => {
   `);
 
   const snapshot = await snapshotForAI(page);
-  // The inner leaf generic is distilled away, but its ref still resolves to the element.
+  /** The inner leaf generic is distilled away, but its ref still resolves to the element. */
   expect(snapshot).not.toContain('[ref=e3]');
   await expect(page.getByRef('e3')).toHaveText('[Feature] a dedicated clipboard API');
 });
@@ -540,7 +572,7 @@ it('should not distill snapshots outside of ai mode', async ({ page }) => {
     <h3><a href="/issues/1">Clipboard API</a></h3>
   `);
 
-  // The heading name would be dropped as redundant in ai mode; matching mode keeps it.
+  /** The heading name would be dropped as redundant in ai mode; matching mode keeps it. */
   await expect(page.locator('body')).toMatchAriaSnapshot(`
     - heading "Clipboard API" [level=3]:
       - link "Clipboard API":
@@ -557,10 +589,13 @@ it('should truncate data url in link', async ({ page }) => {
 });
 
 it('should gracefully fallback when child frame cant be captured', async ({ page, server }) => {
-  await page.setContent(`
+  await page.setContent(
+    `
     <p>Test</p>
     <iframe src="${server.PREFIX}/redirectloop1.html#depth=100000"></iframe>
-  `, { waitUntil: 'domcontentloaded' });
+  `,
+    { waitUntil: 'domcontentloaded' }
+  );
   const snapshot = await snapshotForAI(page);
   expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
@@ -571,28 +606,31 @@ it('should gracefully fallback when child frame cant be captured', async ({ page
 
 it('should auto-wait for navigation', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/frame.html');
-  const [, snapshot] = await Promise.all([
-    page.evaluate(() => window.location.reload()),
-    snapshotForAI(page)
-  ]);
-  // The snapshot races the reload, which may re-number the main frame, so accept any ref.
+  const [, snapshot] = await Promise.all([page.evaluate(() => window.location.reload()), snapshotForAI(page)]);
+  /** The snapshot races the reload, which may re-number the main frame, so accept any ref. */
   expect(snapshot).toMatch(/- generic \[active\] \[ref=(?:f\d+)?e\d+\]: Hi, I'm frame/);
 });
 
 it('should auto-wait for blocking CSS', async ({ page, server }) => {
-  server.setRoute('/css', (req, res) => {
+  server.setRoute('/css', (_req, res) => {
     res.setHeader('Content-Type', 'text/css');
     setTimeout(() => res.end(`body { monospace }`), 1000);
   });
-  await page.setContent(`
+  await page.setContent(
+    `
     <script src="${server.PREFIX}/css"></script>
     <p>Hello World</p>
-  `, { waitUntil: 'commit' });
+  `,
+    { waitUntil: 'commit' }
+  );
   expect(await snapshotForAI(page)).toContainYaml('Hello World');
 });
 
-it('should show visible children of hidden elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' }  }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should show visible children of hidden elements',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' } },
+  async ({ page }) => {
+    await page.setContent(`
     <div style="visibility: hidden">
       <div style="visibility: visible">
         <button>Visible</button>
@@ -609,12 +647,15 @@ it('should show visible children of hidden elements', { annotation: { type: 'iss
     </div>
   `);
 
-  expect(await snapshotForAI(page)).toEqual(unshift(`
+    expect(await snapshotForAI(page)).toEqual(
+      unshift(`
     - generic [active] [ref=e1]:
       - button "Visible" [ref=e3]
       - button "Visible" [ref=e4]
-  `));
-});
+  `)
+    );
+  }
+);
 
 it('should include active element information', async ({ page }) => {
   await page.setContent(`
@@ -623,7 +664,7 @@ it('should include active element information', async ({ page }) => {
     <div>Not focusable</div>
   `);
 
-  // Wait for autofocus to take effect
+  /** Wait for autofocus to take effect */
   await page.waitForFunction(() => document.activeElement?.id === 'btn2');
 
   const snapshot = await snapshotForAI(page);
@@ -642,7 +683,7 @@ it('should update active element on focus', async ({ page }) => {
     <input id="input2" placeholder="Second input">
   `);
 
-  // Initially there shouldn't be an active element on the inputs
+  /** Initially there shouldn't be an active element on the inputs */
   const initialSnapshot = await snapshotForAI(page);
   expect(initialSnapshot).toContainYaml(`
     - generic [active] [ref=e1]:
@@ -650,10 +691,10 @@ it('should update active element on focus', async ({ page }) => {
       - textbox "Second input" [ref=e3]
   `);
 
-  // Focus the second input
+  /** Focus the second input */
   await page.locator('#input2').focus();
 
-  // After focus, the second input should be active
+  /** After focus, the second input should be active */
   const afterFocusSnapshot = await snapshotForAI(page);
 
   expect(afterFocusSnapshot).toContainYaml(`
@@ -664,17 +705,17 @@ it('should update active element on focus', async ({ page }) => {
 });
 
 it('should mark iframe as active when it contains focused element', async ({ page }) => {
-  // Create a simple HTML file for the iframe
+  /** Create a simple HTML file for the iframe */
   await page.setContent(`
     <input id="regular-input" placeholder="Regular input">
     <iframe src="data:text/html,<input id='iframe-input' placeholder='Input in iframe'>" tabindex="0"></iframe>
   `);
 
-  // Test 1: Focus the input inside the iframe
+  /** Test 1: Focus the input inside the iframe */
   await page.frameLocator('iframe').locator('#iframe-input').focus();
   const inputInIframeFocusedSnapshot = await snapshotForAI(page);
 
-  // The iframe should be marked as active when it contains a focused element
+  /** The iframe should be marked as active when it contains a focused element */
   expect(inputInIframeFocusedSnapshot).toContainYaml(`
     - generic [ref=e1]:
       - textbox "Regular input" [ref=e2]
@@ -683,25 +724,29 @@ it('should mark iframe as active when it contains focused element', async ({ pag
   `);
 });
 
-it('return empty snapshot when iframe is not loaded', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/pull/36710' } }, async ({ page, server }) => {
-  await page.setContent(`
+it(
+  'return empty snapshot when iframe is not loaded',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/pull/36710' } },
+  async ({ page, server }) => {
+    await page.setContent(`
     <div style="height: 5000px;">Test</div>
     <iframe loading="lazy" src="${server.PREFIX}/frame.html"></iframe>
   `);
 
-  // Wait for the iframe to load
-  await page.waitForSelector('iframe');
+    /** Wait for the iframe to load */
+    await page.waitForSelector('iframe');
 
-  // Get the snapshot of the page
-  const snapshot = await snapshotForAI(page, { timeout: 3000 });
+    /** Get the snapshot of the page */
+    const snapshot = await snapshotForAI(page, { timeout: 3000 });
 
-  // The iframe should be present but empty
-  expect(snapshot).toContainYaml(`
+    /** The iframe should be present but empty */
+    expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - generic [ref=e2]: Test
       - iframe [ref=e3]
   `);
-});
+  }
+);
 
 it('should support many properties on iframes', async ({ page }) => {
   await page.setContent(`
@@ -709,7 +754,7 @@ it('should support many properties on iframes', async ({ page }) => {
     <iframe style='cursor: pointer' src="data:text/html,<input id='iframe-input' placeholder='Input in iframe'/>" tabindex="0"></iframe>
   `);
 
-  // Test 1: Focus the input inside the iframe
+  /** Test 1: Focus the input inside the iframe */
   await page.frameLocator('iframe').locator('#iframe-input').focus();
   const inputInIframeFocusedSnapshot = await snapshotForAI(page);
 
@@ -721,21 +766,26 @@ it('should support many properties on iframes', async ({ page }) => {
   `);
 });
 
-it('should snapshot frameset pages', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41784' } }, async ({ page, server }) => {
-  server.setRoute('/frameset.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.end(`<frameset rows="50%,50%"><frameset cols="50%,50%"><frame src="/frame-one.html"><frame src="/frame-two.html"></frameset><frame src="/frame-three.html"></frameset>`);
-  });
-  for (const name of ['one', 'two', 'three']) {
-    server.setRoute(`/frame-${name}.html`, (req, res) => {
+it(
+  'should snapshot frameset pages',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41784' } },
+  async ({ page, server }) => {
+    server.setRoute('/frameset.html', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
-      res.end(`<button>Button ${name}</button>`);
+      res.end(
+        `<frameset rows="50%,50%"><frameset cols="50%,50%"><frame src="/frame-one.html"><frame src="/frame-two.html"></frameset><frame src="/frame-three.html"></frameset>`
+      );
     });
-  }
-  await page.goto(server.PREFIX + '/frameset.html');
+    for (const name of ['one', 'two', 'three']) {
+      server.setRoute(`/frame-${name}.html`, (_req, res) => {
+        res.setHeader('Content-Type', 'text/html');
+        res.end(`<button>Button ${name}</button>`);
+      });
+    }
+    await page.goto(server.PREFIX + '/frameset.html');
 
-  const snapshot = await snapshotForAI(page, { timeout: 3000 });
-  expect(snapshot).toContainYaml(`
+    const snapshot = await snapshotForAI(page, { timeout: 3000 });
+    expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - generic [ref=e2]:
         - iframe [ref=e3]:
@@ -745,8 +795,9 @@ it('should snapshot frameset pages', { annotation: { type: 'issue', description:
       - iframe [ref=e5]:
         - button "Button three" [ref=f3e2]
   `);
-  await expect(page.getByRef('f2e2')).toHaveText('Button two');
-});
+    await expect(page.getByRef('f2e2')).toHaveText('Button two');
+  }
+);
 
 it('should snapshot a locator inside a frameset frame', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/frameset.html');
@@ -762,11 +813,11 @@ it('should snapshot a locator inside a frameset frame', async ({ page, server })
 });
 
 it('should stitch iframes inside a frameset frame', async ({ page, server }) => {
-  server.setRoute('/frameset-with-iframe.html', (req, res) => {
+  server.setRoute('/frameset-with-iframe.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<frameset><frame src="/frame-with-iframe.html"></frameset>`);
   });
-  server.setRoute('/frame-with-iframe.html', (req, res) => {
+  server.setRoute('/frame-with-iframe.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<button>In frame</button><iframe srcdoc="<button>In iframe</button>"></iframe>`);
   });
@@ -787,15 +838,15 @@ it('should stitch iframes inside a frameset frame', async ({ page, server }) => 
 });
 
 it('should stitch nested frameset documents', async ({ page, server }) => {
-  server.setRoute('/outer-frameset.html', (req, res) => {
+  server.setRoute('/outer-frameset.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<frameset><frame src="/inner-frameset.html"></frameset>`);
   });
-  server.setRoute('/inner-frameset.html', (req, res) => {
+  server.setRoute('/inner-frameset.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<frameset><frameset><frame src="/leaf.html"></frameset></frameset>`);
   });
-  server.setRoute('/leaf.html', (req, res) => {
+  server.setRoute('/leaf.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<button>Leaf button</button>`);
   });
@@ -840,8 +891,10 @@ it('should collapse inline generic nodes', async ({ page }) => {
 });
 
 it('should inline single leaf generic child into parent generic', async ({ page }) => {
-  // The nameless images are distilled away, so each wrapper is left with a single leaf generic
-  // child, whose text is inlined into the wrapper - recursively for the second one.
+  /**
+   * The nameless images are distilled away, so each wrapper is left with a single leaf generic
+   * child, whose text is inlined into the wrapper - recursively for the second one.
+   */
   await page.setContent(`
     <div><img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="><div>Status: Open.</div></div>
     <div><img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="><div><img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="><div>Nested twice.</div></div></div>
@@ -856,8 +909,10 @@ it('should inline single leaf generic child into parent generic', async ({ page 
 });
 
 it('should inline a deeply nested generic', async ({ page }) => {
-  // Every wrapper contains a nameless image (distilled away) plus a single generic child, so the
-  // text bubbles up the whole chain - all the way into the body.
+  /**
+   * Every wrapper contains a nameless image (distilled away) plus a single generic child, so the
+   * text bubbles up the whole chain - all the way into the body.
+   */
   const img = `<img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">`;
   await page.setContent(`
     <div>${img}<div>${img}<div>${img}<div>${img}<div>Deeply nested.</div></div></div></div></div>
@@ -940,8 +995,11 @@ it('should limit depth', async ({ page }) => {
   `);
 });
 
-it('should annotate aria-hidden elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42223' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should annotate aria-hidden elements',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42223' } },
+  async ({ page }) => {
+    await page.setContent(`
     <h2>Visible heading</h2>
     <div aria-hidden="true">
       <h1>Hidden heading</h1>
@@ -950,7 +1008,7 @@ it('should annotate aria-hidden elements', { annotation: { type: 'issue', descri
     <h2>After hidden</h2>
   `);
 
-  expect(await snapshotForAI(page)).toContainYaml(`
+    expect(await snapshotForAI(page)).toContainYaml(`
     - generic [active] [ref=e1]:
       - heading "Visible heading" [level=2] [ref=e2]
       - generic [aria-hidden] [ref=e3]:
@@ -959,26 +1017,31 @@ it('should annotate aria-hidden elements', { annotation: { type: 'issue', descri
       - heading "After hidden" [level=2] [ref=e6]
   `);
 
-  // Default snapshot excludes aria-hidden elements entirely.
-  const defaultSnapshot = await page.locator('body').ariaSnapshot();
-  expect(defaultSnapshot).not.toContain('Hidden content');
-});
+    /** Default snapshot excludes aria-hidden elements entirely. */
+    const defaultSnapshot = await page.locator('body').ariaSnapshot();
+    expect(defaultSnapshot).not.toContain('Hidden content');
+  }
+);
 
-it('should only annotate the top element in a hidden subtree', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42223' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should only annotate the top element in a hidden subtree',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42223' } },
+  async ({ page }) => {
+    await page.setContent(`
     <div aria-hidden="true">
       <h1>Heading</h1>
       <p>Paragraph</p>
     </div>
   `);
 
-  // Only the element with aria-hidden="true" gets the annotation, not its descendants.
-  expect(await snapshotForAI(page)).toContainYaml(`
+    /** Only the element with aria-hidden="true" gets the annotation, not its descendants. */
+    expect(await snapshotForAI(page)).toContainYaml(`
     - generic [aria-hidden] [ref=e2]:
       - heading [level=1] [ref=e3]: Heading
       - paragraph [ref=e4]: Paragraph
   `);
-});
+  }
+);
 
 it('should not include hidden iframes', async ({ page }) => {
   await page.setContent(`

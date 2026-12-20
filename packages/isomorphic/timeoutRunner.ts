@@ -14,24 +14,27 @@
  * limitations under the License.
  */
 
-// Hopefully, this file is never used in injected sources,
-// because it does not use `builtins.setTimeout` and similar,
-// and can break when clock emulation is engaged.
+/**
+ * Hopefully, this file is never used in injected sources,
+ * because it does not use `builtins.setTimeout` and similar,
+ * and can break when clock emulation is engaged.
+ */
 
 /* eslint-disable no-restricted-globals */
 
 import { monotonicTime } from './time';
 
-export async function raceAgainstDeadline<T>(cb: () => Promise<T>, deadline: number): Promise<{ result: T, timedOut: false } | { timedOut: true }> {
+export async function raceAgainstDeadline<T>(cb: () => Promise<T>, deadline: number): Promise<{ result: T; timedOut: false } | { timedOut: true }> {
   let timer: NodeJS.Timeout | undefined;
-  // Note: not including "await" here truncates the async stack inside cb(), so always include it.
+  /** Note: not including "await" here truncates the async stack inside cb(), so always include it. */
   return await Promise.race([
     cb().then(result => {
       return { result, timedOut: false };
     }),
     new Promise<{ timedOut: true }>(resolve => {
-      if (!deadline)
+      if (!deadline) {
         return;
+      }
       timer = setTimeout(() => resolve({ timedOut: true }), Math.max(0, deadline - monotonicTime()));
     }),
   ]).finally(() => {
@@ -39,23 +42,31 @@ export async function raceAgainstDeadline<T>(cb: () => Promise<T>, deadline: num
   });
 }
 
-export async function pollAgainstDeadline<T>(callback: () => Promise<{ continuePolling: boolean, result: T }>, deadline: number, [...pollIntervals]: number[] = [100, 250, 500, 1000]): Promise<{ result?: T, timedOut: boolean }> {
+export async function pollAgainstDeadline<T>(
+  callback: () => Promise<{ continuePolling: boolean; result: T }>,
+  deadline: number,
+  [...pollIntervals]: number[] = [100, 250, 500, 1000]
+): Promise<{ result?: T; timedOut: boolean }> {
   const lastPollInterval = pollIntervals.pop() ?? 1000;
-  let lastResult: T|undefined;
+  let lastResult: T | undefined;
   const wrappedCallback = () => Promise.resolve().then(callback);
   while (true) {
     const time = monotonicTime();
-    if (deadline && time >= deadline)
+    if (deadline && time >= deadline) {
       break;
+    }
     const received = await raceAgainstDeadline(wrappedCallback, deadline);
-    if (received.timedOut)
+    if (received.timedOut) {
       break;
+    }
     lastResult = (received as any).result.result;
-    if (!(received as any).result.continuePolling)
+    if (!(received as any).result.continuePolling) {
       return { result: lastResult, timedOut: false };
+    }
     const interval = pollIntervals!.shift() ?? lastPollInterval;
-    if (deadline && deadline <= monotonicTime() + interval)
+    if (deadline && deadline <= monotonicTime() + interval) {
       break;
+    }
     await new Promise(x => setTimeout(x, interval));
   }
   return { timedOut: true, result: lastResult };

@@ -27,7 +27,7 @@ export class WebStorage implements api.WebStorage {
     this._kind = kind;
   }
 
-  async items(): Promise<Array<{ name: string, value: string }>> {
+  async items(): Promise<Array<{ name: string; value: string }>> {
     const { items } = await this._page._channel.webStorageItems({ kind: this._kind }, kNoTimeout);
     return items;
   }

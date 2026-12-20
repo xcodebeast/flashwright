@@ -26,14 +26,14 @@ export default defineConfig({
   outputDir,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [
-    ['dot'],
-    ['json', { outputFile: path.join(outputDir, 'report.json') }],
-    ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }],
-    ['../../tests/config/parquetReporter.ts'],
-  ] : [
-    ['html', { open: 'on-failure' }]
-  ],
+  reporter: process.env.CI
+    ? [
+        ['dot'],
+        ['json', { outputFile: path.join(outputDir, 'report.json') }],
+        ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }],
+        ['../../tests/config/parquetReporter.ts'],
+      ]
+    : [['html', { open: 'on-failure' }]],
   tag: process.env.PW_TAG,
   use: {
     baseURL: 'http://localhost:3102/playwright/gallery/index.html',
@@ -41,10 +41,12 @@ export default defineConfig({
     reuseContext: true,
     trace: 'on-first-retry',
   },
-  projects: [{
-    name: 'chromium',
-    use: { ...devices['Desktop Chrome'] },
-  }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
   webServer: {
     command: 'npx vite --config playwright/vite.config.ts',
     url: 'http://localhost:3102/playwright/gallery/index.html',

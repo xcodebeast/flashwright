@@ -21,31 +21,25 @@ import { browserTest, playwrightTest } from '../../config/browserTest';
 import type { Page } from 'playwright-core';
 
 test('should create a worker from a service worker', async ({ page, server }) => {
-  const [worker] = await Promise.all([
-    page.context().waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-  ]);
+  const [worker] = await Promise.all([page.context().waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
   expect(await worker.evaluate(() => self.toString())).toBe('[object ServiceWorkerGlobalScope]');
 });
 
 test('should create a worker from service worker with noop routing', async ({ context, page, server }) => {
   await context.route('**', route => route.continue());
-  const [worker] = await Promise.all([
-    page.context().waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-  ]);
+  const [worker] = await Promise.all([page.context().waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
   expect(await worker.evaluate(() => self.toString())).toBe('[object ServiceWorkerGlobalScope]');
 });
 
 test('should emit new service worker on update', async ({ context, page, server }) => {
   let version = 0;
-  server.setRoute('/worker.js', (req, res) => {
+  server.setRoute('/worker.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
     res.write(`self.PW_VERSION = ${version++};`);
     res.end();
   });
 
-  server.setRoute('/home', (req, res) => {
+  server.setRoute('/home', (_req, res) => {
     res.write(`
       <!DOCTYPE html>
       <html>
@@ -70,31 +64,22 @@ test('should emit new service worker on update', async ({ context, page, server 
     res.end();
   });
 
-  const [sw] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/home'),
-  ]);
+  const [sw] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/home')]);
 
   await expect.poll(() => sw.evaluate(() => self['PW_VERSION'])).toBe(0);
 
-  const [updatedSW] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.click('#update'),
-  ]);
+  const [updatedSW] = await Promise.all([context.waitForEvent('serviceworker'), page.click('#update')]);
 
   await expect.poll(() => updatedSW.evaluate(() => self['PW_VERSION'])).toBe(1);
 });
 
 test.describe('http credentials', () => {
-  test.use({ httpCredentials: { username: 'user',  password: 'pass' } });
+  test.use({ httpCredentials: { username: 'user', password: 'pass' } });
 
   test('httpCredentials', async ({ context, page, server }) => {
     server.setAuth('/serviceworkers/fetch/sw.html', 'user', 'pass');
     server.setAuth('/empty.html', 'user', 'pass');
-    const [worker] = await Promise.all([
-      context.waitForEvent('serviceworker'),
-      page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')
-    ]);
+    const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
 
     await page.evaluate(() => window['activationPromise']);
     expect(await worker.evaluate(() => fetch('/empty.html').then(r => r.status))).toBe(200);
@@ -103,16 +88,13 @@ test.describe('http credentials', () => {
 
 test('serviceWorkers() should return current workers', async ({ page, server }) => {
   const context = page.context();
-  const [worker1] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-  ]);
+  const [worker1] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
   let workers = context.serviceWorkers();
   expect(workers.length).toBe(1);
 
   const [worker2] = await Promise.all([
     context.waitForEvent('serviceworker'),
-    page.goto(server.CROSS_PROCESS_PREFIX + '/serviceworkers/empty/sw.html')
+    page.goto(server.CROSS_PROCESS_PREFIX + '/serviceworkers/empty/sw.html'),
   ]);
   workers = context.serviceWorkers();
   expect(workers.length).toBe(2);
@@ -123,7 +105,7 @@ test('serviceWorkers() should return current workers', async ({ page, server }) 
 test('should not create a worker from a shared worker', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let serviceWorkerCreated;
-  page.context().once('serviceworker', () => serviceWorkerCreated = true);
+  page.context().once('serviceworker', () => (serviceWorkerCreated = true));
   await page.evaluate(() => {
     new SharedWorker('data:text/javascript,console.log("hi")');
   });
@@ -134,10 +116,7 @@ playwrightTest('should close service worker together with the context', async ({
   const browser = await browserType.launch();
   const context = await browser.newContext();
   const page = await context.newPage();
-  const [worker] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-  ]);
+  const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
   const messages = [];
   context.on('close', () => messages.push('context'));
   worker.on('close', () => messages.push('worker'));
@@ -146,9 +125,9 @@ playwrightTest('should close service worker together with the context', async ({
   await browser.close();
 });
 
-playwrightTest('should pass args with spaces', async ({ browserType, createUserDataDir }, testInfo) => {
+playwrightTest('should pass args with spaces', async ({ browserType, createUserDataDir }, _testInfo) => {
   const browser = await browserType.launchPersistentContext(await createUserDataDir(), {
-    args: ['--user-agent=I am Foo']
+    args: ['--user-agent=I am Foo'],
   });
   const page = await browser.newPage();
   const userAgent = await page.evaluate(() => navigator.userAgent);
@@ -162,7 +141,7 @@ test('serviceWorker(), and fromServiceWorker() work', async ({ context, page, se
     context.waitForEvent('request', r => r.url().endsWith('/sw.html')),
     context.waitForEvent('request', r => r.url().endsWith('/sw.js')),
     context.waitForEvent('request', r => r.url().endsWith('/request-from-within-worker.txt')),
-    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')
+    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html'),
   ]);
 
   expect(html.frame()).toBeTruthy();
@@ -222,7 +201,7 @@ test('should intercept service worker requests (main and within)', async ({ cont
 
 test('should report failure (due to content-type) of main service worker request', async ({ server, page, context, browserMajorVersion }) => {
   test.skip(browserMajorVersion < 104, 'Requires http://crrev.com/1012503 or later.');
-  server.setRoute('/serviceworkers/fetch/sw.js', (req, res) => {
+  server.setRoute('/serviceworkers/fetch/sw.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/html' });
     res.write(`console.log('hi from sw');`);
     res.end();
@@ -232,7 +211,7 @@ test('should report failure (due to content-type) of main service worker request
     context.waitForEvent('request', r => r.url().endsWith('sw.js')),
     page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html'),
   ]);
-    // This will timeout today
+  /** This will timeout today */
   await main.response();
 });
 
@@ -244,7 +223,7 @@ test('should report failure (due to redirect) of main service worker request', a
     context.waitForEvent('request', r => r.url().endsWith('sw.js')),
     page.goto(server.PREFIX + '/serviceworkers/empty/sw.html'),
   ]);
-    // This will timeout today
+  /** This will timeout today */
   const resp = await main.response();
   expect(resp.status()).toBe(302);
 });
@@ -339,10 +318,7 @@ test('should intercept only serviceworker request, not page', async ({ context, 
     }
   });
 
-  const [sw] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html'),
-  ]);
+  const [sw] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
   await page.evaluate(() => window['activationPromise']);
   const response = await page.evaluate(() => fetch('/data.json').then(r => r.text()));
   const [url] = await sw.evaluate(() => self['intercepted']);
@@ -351,7 +327,7 @@ test('should intercept only serviceworker request, not page', async ({ context, 
 });
 
 test('should produce network events, routing, and annotations for Service Worker', async ({ page, context, server }) => {
-  server.setRoute('/index.html', (req, res) => {
+  server.setRoute('/index.html', (_req, res) => {
     res.write(`
       <script>
         window.registrationPromise = navigator.serviceWorker.register('/transparent-service-worker.js');
@@ -359,7 +335,7 @@ test('should produce network events, routing, and annotations for Service Worker
     `);
     res.end();
   });
-  server.setRoute('/transparent-service-worker.js', (req, res) => {
+  server.setRoute('/transparent-service-worker.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
     res.write(`
       self.addEventListener("fetch", (event) => {
@@ -377,7 +353,8 @@ test('should produce network events, routing, and annotations for Service Worker
   });
 
   const routed = [];
-  const formatRequest = async ([scope, r]: ['page' | 'context', any]) => `| ${(scope === 'page' ? '[`event: Page.request`]' : '[`event: BrowserContext.request`]').padEnd('[`event: BrowserContext.request`]'.length, ' ')} | ${r.serviceWorker() ? 'Service [Worker]' : '[Frame]'.padEnd('Service [Worker]'.length, ' ')} | ${r.url().split('/').pop().padEnd(30, ' ')} | ${(routed.includes(r) ? 'Yes' : '').padEnd('Routed'.length, ' ')} | ${((await r.response()).fromServiceWorker() ? 'Yes' : '').padEnd('[`method: Response.fromServiceWorker`]'.length, ' ')} |`;
+  const formatRequest = async ([scope, r]: ['page' | 'context', any]) =>
+    `| ${(scope === 'page' ? '[`event: Page.request`]' : '[`event: BrowserContext.request`]').padEnd('[`event: BrowserContext.request`]'.length, ' ')} | ${r.serviceWorker() ? 'Service [Worker]' : '[Frame]'.padEnd('Service [Worker]'.length, ' ')} | ${r.url().split('/').pop().padEnd(30, ' ')} | ${(routed.includes(r) ? 'Yes' : '').padEnd('Routed'.length, ' ')} | ${((await r.response()).fromServiceWorker() ? 'Yes' : '').padEnd('[`method: Response.fromServiceWorker`]'.length, ' ')} |`;
   await context.route('**', async route => {
     routed.push(route.request());
     await route.continue();
@@ -390,10 +367,7 @@ test('should produce network events, routing, and annotations for Service Worker
   page.on('request', r => requests.push(['page', r]));
   context.on('request', r => requests.push(['context', r]));
 
-  const [sw] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/index.html'),
-  ]);
+  const [sw] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/index.html')]);
 
   await expect.poll(() => sw.evaluate(() => (self as any).registration.active?.state)).toBe('activated');
 
@@ -401,20 +375,20 @@ test('should produce network events, routing, and annotations for Service Worker
 
   expect([
     '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
-    ...await Promise.all(requests.map(formatRequest))])
-      .toEqual([
-        '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
-        '| [`event: BrowserContext.request`] | [Frame]          | index.html                     | Yes    |                                        |',
-        '| [`event: Page.request`]           | [Frame]          | index.html                     | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | transparent-service-worker.js  | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | data.json                      | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | [Frame]          | data.json                      |        | Yes                                    |',
-        '| [`event: Page.request`]           | [Frame]          | data.json                      |        | Yes                                    |',
-      ]);
+    ...(await Promise.all(requests.map(formatRequest))),
+  ]).toEqual([
+    '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
+    '| [`event: BrowserContext.request`] | [Frame]          | index.html                     | Yes    |                                        |',
+    '| [`event: Page.request`]           | [Frame]          | index.html                     | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | transparent-service-worker.js  | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | data.json                      | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | [Frame]          | data.json                      |        | Yes                                    |',
+    '| [`event: Page.request`]           | [Frame]          | data.json                      |        | Yes                                    |',
+  ]);
 });
 
 test('should produce network events, routing, and annotations for Service Worker (advanced)', async ({ page, context, server }) => {
-  server.setRoute('/index.html', (req, res) => {
+  server.setRoute('/index.html', (_req, res) => {
     res.write(`
       <script>
         window.registrationPromise = navigator.serviceWorker.register('/complex-service-worker.js');
@@ -422,7 +396,7 @@ test('should produce network events, routing, and annotations for Service Worker
     `);
     res.end();
   });
-  server.setRoute('/complex-service-worker.js', (req, res) => {
+  server.setRoute('/complex-service-worker.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
     res.write(`
       self.addEventListener("install", function (event) {
@@ -464,13 +438,14 @@ test('should produce network events, routing, and annotations for Service Worker
     `);
     res.end();
   });
-  server.setRoute('/addressbook.json', (req, res) => {
+  server.setRoute('/addressbook.json', (_req, res) => {
     res.write('{}');
     res.end();
   });
 
   const routed = [];
-  const formatRequest = async ([scope, r]: ['page' | 'context', any]) => `| ${(scope === 'page' ? '[`event: Page.request`]' : '[`event: BrowserContext.request`]').padEnd('[`event: BrowserContext.request`]'.length, ' ')} | ${r.serviceWorker() ? 'Service [Worker]' : '[Frame]'.padEnd('Service [Worker]'.length, ' ')} | ${r.url().split('/').pop().padEnd(30, ' ')} | ${(routed.includes(r) ? 'Yes' : '').padEnd('Routed'.length, ' ')} | ${((await r.response()).fromServiceWorker() ? 'Yes' : '').padEnd('[`method: Response.fromServiceWorker`]'.length, ' ')} |`;
+  const formatRequest = async ([scope, r]: ['page' | 'context', any]) =>
+    `| ${(scope === 'page' ? '[`event: Page.request`]' : '[`event: BrowserContext.request`]').padEnd('[`event: BrowserContext.request`]'.length, ' ')} | ${r.serviceWorker() ? 'Service [Worker]' : '[Frame]'.padEnd('Service [Worker]'.length, ' ')} | ${r.url().split('/').pop().padEnd(30, ' ')} | ${(routed.includes(r) ? 'Yes' : '').padEnd('Routed'.length, ' ')} | ${((await r.response()).fromServiceWorker() ? 'Yes' : '').padEnd('[`method: Response.fromServiceWorker`]'.length, ' ')} |`;
   await context.route('**', async route => {
     routed.push(route.request());
     await route.continue();
@@ -483,10 +458,7 @@ test('should produce network events, routing, and annotations for Service Worker
   page.on('request', r => requests.push(['page', r]));
   context.on('request', r => requests.push(['context', r]));
 
-  const [sw] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/index.html'),
-  ]);
+  const [sw] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/index.html')]);
 
   await expect.poll(() => sw.evaluate(() => (self as any).registration.active?.state)).toBe('activated');
 
@@ -497,23 +469,24 @@ test('should produce network events, routing, and annotations for Service Worker
 
   expect([
     '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
-    ...await Promise.all(requests.map(formatRequest))])
-      .toEqual([
-        '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
-        '| [`event: BrowserContext.request`] | [Frame]          | index.html                     | Yes    |                                        |',
-        '| [`event: Page.request`]           | [Frame]          | index.html                     | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | complex-service-worker.js      | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | addressbook.json               | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | [Frame]          | addressbook.json               |        | Yes                                    |',
-        '| [`event: Page.request`]           | [Frame]          | addressbook.json               |        | Yes                                    |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | bar                            | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | [Frame]          | foo                            |        | Yes                                    |',
-        '| [`event: Page.request`]           | [Frame]          | foo                            |        | Yes                                    |',
-        '| [`event: BrowserContext.request`] | [Frame]          | tracker.js                     |        | Yes                                    |',
-        '| [`event: Page.request`]           | [Frame]          | tracker.js                     |        | Yes                                    |',
-        '| [`event: BrowserContext.request`] | Service [Worker] | fallthrough.txt                | Yes    |                                        |',
-        '| [`event: BrowserContext.request`] | [Frame]          | fallthrough.txt                |        | Yes                                    |',
-        '| [`event: Page.request`]           | [Frame]          | fallthrough.txt                |        | Yes                                    |']);
+    ...(await Promise.all(requests.map(formatRequest))),
+  ]).toEqual([
+    '| Event                             | Owner            | URL                            | Routed | [`method: Response.fromServiceWorker`] |',
+    '| [`event: BrowserContext.request`] | [Frame]          | index.html                     | Yes    |                                        |',
+    '| [`event: Page.request`]           | [Frame]          | index.html                     | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | complex-service-worker.js      | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | addressbook.json               | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | [Frame]          | addressbook.json               |        | Yes                                    |',
+    '| [`event: Page.request`]           | [Frame]          | addressbook.json               |        | Yes                                    |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | bar                            | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | [Frame]          | foo                            |        | Yes                                    |',
+    '| [`event: Page.request`]           | [Frame]          | foo                            |        | Yes                                    |',
+    '| [`event: BrowserContext.request`] | [Frame]          | tracker.js                     |        | Yes                                    |',
+    '| [`event: Page.request`]           | [Frame]          | tracker.js                     |        | Yes                                    |',
+    '| [`event: BrowserContext.request`] | Service [Worker] | fallthrough.txt                | Yes    |                                        |',
+    '| [`event: BrowserContext.request`] | [Frame]          | fallthrough.txt                |        | Yes                                    |',
+    '| [`event: Page.request`]           | [Frame]          | fallthrough.txt                |        | Yes                                    |',
+  ]);
 });
 
 test('should intercept service worker update requests', async ({ context, page, server }) => {
@@ -521,13 +494,13 @@ test('should intercept service worker update requests', async ({ context, page, 
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/14711' });
 
   let version = 0;
-  server.setRoute('/worker.js', (req, res) => {
+  server.setRoute('/worker.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
     res.write(`self.PW_VERSION = ${version++};`);
     res.end();
   });
 
-  server.setRoute('/home', (req, res) => {
+  server.setRoute('/home', (_req, res) => {
     res.write(`
       <!DOCTYPE html>
       <html>
@@ -552,14 +525,11 @@ test('should intercept service worker update requests', async ({ context, page, 
     res.end();
   });
 
-  const [sw] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/home'),
-  ]);
+  const [sw] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/home')]);
 
   await expect.poll(() => sw.evaluate(() => self['PW_VERSION'])).toBe(0);
 
-  // Before triggering, let's intercept the update request
+  /** Before triggering, let's intercept the update request */
   await context.route('**/worker.js', async route => {
     await route.fulfill({
       status: 200,
@@ -570,7 +540,7 @@ test('should intercept service worker update requests', async ({ context, page, 
 
   const [updatedSW] = await Promise.all([
     context.waitForEvent('serviceworker'),
-    // currently times out here
+    /** currently times out here */
     context.waitForEvent('request', r => r.url().endsWith('worker.js')),
     page.click('#update'),
   ]);
@@ -579,10 +549,7 @@ test('should intercept service worker update requests', async ({ context, page, 
 });
 
 test('setOffline', async ({ context, page, server }) => {
-  const [worker] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')
-  ]);
+  const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
 
   await page.evaluate(() => window['activationPromise']);
   await context.setOffline(true);
@@ -594,10 +561,7 @@ test('setOffline', async ({ context, page, server }) => {
 });
 
 test('setExtraHTTPHeaders', async ({ context, page, server }) => {
-  const [worker] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')
-  ]);
+  const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
 
   await page.evaluate(() => window['activationPromise']);
   await context.setExtraHTTPHeaders({ 'x-custom-header': 'custom!' });
@@ -607,27 +571,47 @@ test('setExtraHTTPHeaders', async ({ context, page, server }) => {
   expect(req.headers['x-custom-header']).toBe('custom!');
 });
 
-test('should throw when connecting twice to an already running persistent context (--remote-debugging-port)', async ({ browserType, createUserDataDir, platform, isHeadlessShell, channel }) => {
+test('should throw when connecting twice to an already running persistent context (--remote-debugging-port)', async ({
+  browserType,
+  createUserDataDir,
+  platform,
+  isHeadlessShell,
+  channel,
+}) => {
   test.skip(isHeadlessShell, 'Headless shell does not create a ProcessSingleton');
-  test.fixme(platform === 'win32', 'Windows does not print something to the console when the profile is already in use by another instance of Chromium.');
+  test.fixme(
+    platform === 'win32',
+    'Windows does not print something to the console when the profile is already in use by another instance of Chromium.'
+  );
   test.skip(!!channel?.startsWith('msedge'), 'Edge does not print the ProcessSingleton line');
   const userDataDir = await createUserDataDir();
   const browser = await browserType.launchPersistentContext(userDataDir, {
     args: ['--remote-debugging-port=9222'],
   } as any);
   try {
-    const error = await browserType.launchPersistentContext(userDataDir, {
-      args: ['--remote-debugging-port=9223'],
-    } as any).catch(e => e);
+    const error = await browserType
+      .launchPersistentContext(userDataDir, {
+        args: ['--remote-debugging-port=9223'],
+      } as any)
+      .catch(e => e);
     expect(error.message).toContain('This usually means that the profile is already in use by another instance of Chromium.');
   } finally {
     await browser.close();
   }
 });
 
-test('should throw when connecting twice to an already running persistent context (--remote-debugging-pipe)', async ({ browserType, createUserDataDir, platform, isHeadlessShell, channel }) => {
+test('should throw when connecting twice to an already running persistent context (--remote-debugging-pipe)', async ({
+  browserType,
+  createUserDataDir,
+  platform,
+  isHeadlessShell,
+  channel,
+}) => {
   test.skip(isHeadlessShell, 'Headless shell does not create a ProcessSingleton');
-  test.fixme(platform === 'win32', 'Windows does not print something to the console when the profile is already in use by another instance of Chromium.');
+  test.fixme(
+    platform === 'win32',
+    'Windows does not print something to the console when the profile is already in use by another instance of Chromium.'
+  );
   test.skip(!!channel?.startsWith('msedge'), 'Edge does not print the ProcessSingleton line');
   const userDataDir = await createUserDataDir();
   const browser = await browserType.launchPersistentContext(userDataDir);
@@ -649,14 +633,8 @@ test('PLAYWRIGHT_DISABLE_SERVICE_WORKER_NETWORK', async ({ mode, context, page, 
     urls.push(r.url());
   });
 
-  await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')
-  ]);
-  expect(urls).toEqual([
-    server.PREFIX + '/serviceworkers/fetch/sw.html',
-    server.PREFIX + '/serviceworkers/fetch/style.css',
-  ]);
+  await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
+  expect(urls).toEqual([server.PREFIX + '/serviceworkers/fetch/sw.html', server.PREFIX + '/serviceworkers/fetch/style.css']);
 
   await page.evaluate(() => window['activationPromise']);
   await page.evaluate(() => fetch('./inner.txt'));
@@ -675,27 +653,26 @@ test('should emit console messages from service worker', async ({ page, context,
   const emptyPageMessages = [];
   emptyPage.on('console', message => emptyPageMessages.push(message));
 
-  const [worker] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
-  ]);
+  const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
 
   const [message, pageMessage] = await Promise.all([
     worker.waitForEvent('console'),
     page.waitForEvent('console'),
-    worker.evaluate(() => console.log('hello from service worker', {
-      i: 'am',
-      am: 1,
-      complex: {
-        yup: true,
-      },
-    })),
+    worker.evaluate(() =>
+      console.log('hello from service worker', {
+        i: 'am',
+        am: 1,
+        complex: {
+          yup: true,
+        },
+      })
+    ),
   ]);
 
   expect(message).toBe(pageMessage);
   expect(emptyPageMessages).toHaveLength(0);
 
-  // Should be able to access the message after closing the page.
+  /** Should be able to access the message after closing the page. */
   await page.close();
 
   expect(message.text()).toContain('hello from service worker');
@@ -708,21 +685,18 @@ test('should emit console messages from service worker', async ({ page, context,
     am: 1,
     complex: {
       yup: true,
-    }
+    },
   });
 });
 
 test('should capture console.log from ServiceWorker start', async ({ context, page, server }) => {
-  server.setRoute('/serviceworkers/empty/sw.js', (req, res) => {
+  server.setRoute('/serviceworkers/empty/sw.js', (_req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
     res.write(`console.log('Hello from the first line of sw.js');`);
     res.end();
   });
 
-  const [worker] = await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html'),
-  ]);
+  const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
 
   const consoleMessage = await worker.waitForEvent('console');
   expect(consoleMessage.text()).toBe('Hello from the first line of sw.js');
@@ -731,16 +705,29 @@ test('should capture console.log from ServiceWorker start', async ({ context, pa
 
 test.describe('WebUI navigation', () => {
   const isEdge = (channel: string | undefined) => !!channel?.startsWith('msedge');
-  const gotoError = (page: Page, url: string) => page.goto(url).then(() => '', e => e.message);
+  const gotoError = (page: Page, url: string) =>
+    page.goto(url).then(
+      () => '',
+      e => e.message
+    );
 
   test('should refuse WebUI pages that crash the browser in an isolated context', async ({ browser, page, channel }) => {
     test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41935' });
     test.skip(isEdge(channel), 'Edge only disallows chrome://history');
 
     const hosts = ['apps', 'extensions', 'help', 'history', 'password-manager', 'settings'];
-    for (const url of [...hosts.map(host => `chrome://${host}`), 'chrome://extensions/', 'chrome://settings/help', 'chrome://SETTINGS', 'chrome:settings', 'chrome:///settings', 'view-source:chrome://settings'])
+    for (const url of [
+      ...hosts.map(host => `chrome://${host}`),
+      'chrome://extensions/',
+      'chrome://settings/help',
+      'chrome://SETTINGS',
+      'chrome:settings',
+      'chrome:///settings',
+      'view-source:chrome://settings',
+    ]) {
       expect(await gotoError(page, url)).toContain(`Cannot navigate to "${url}"`);
-    // The refusal only matters because it keeps the browser process alive.
+    }
+    /** The refusal only matters because it keeps the browser process alive. */
     expect(browser.isConnected()).toBe(true);
     expect(await page.evaluate(() => 1 + 1)).toBe(2);
   });
@@ -748,11 +735,13 @@ test.describe('WebUI navigation', () => {
   test('should refuse WebUI pages that crash Edge in an isolated context', async ({ browser, page, channel }) => {
     test.skip(!isEdge(channel), 'Edge has its own list of pages disallowed in InPrivate');
 
-    for (const url of ['edge://history', 'chrome://history', 'view-source:edge://history'])
+    for (const url of ['edge://history', 'chrome://history', 'view-source:edge://history']) {
       expect(await gotoError(page, url)).toContain(`Cannot navigate to "${url}"`);
-    // Edge does allow these in InPrivate, so they must not be refused.
-    for (const url of ['edge://settings', 'edge://extensions'])
+    }
+    /** Edge does allow these in InPrivate, so they must not be refused. */
+    for (const url of ['edge://settings', 'edge://extensions']) {
       expect(await gotoError(page, url)).not.toContain('Cannot navigate to');
+    }
     expect(browser.isConnected()).toBe(true);
   });
 
@@ -769,7 +758,7 @@ test.describe('WebUI navigation', () => {
     const context = await browserType.launchPersistentContext(await createUserDataDir());
     try {
       const page = await context.newPage();
-      // Committing the navigation is all this asserts - waiting for the WebUI to load is slow and beside the point.
+      /** Committing the navigation is all this asserts - waiting for the WebUI to load is slow and beside the point. */
       const response = await page.goto('chrome://extensions', { waitUntil: 'commit' });
       expect(response.status()).toBe(200);
     } finally {
@@ -779,14 +768,14 @@ test.describe('WebUI navigation', () => {
 });
 
 test('should fire dialogclosed event when dialog is closed out of band', async ({ page }) => {
-  // Establish the CDP session up front: creating one while a dialog is blocking the page hangs.
+  /** Establish the CDP session up front: creating one while a dialog is blocking the page hangs. */
   const client = await page.context().newCDPSession(page);
   await client.send('Page.enable');
   const dialogPromise = page.waitForEvent('dialog');
   const closedPromise = page.waitForEvent('dialogclosed');
   const evaluatePromise = page.evaluate(() => alert('yo'));
   const dialog = await dialogPromise;
-  // Handle the dialog out of band, similar to the user closing it in the headed browser.
+  /** Handle the dialog out of band, similar to the user closing it in the headed browser. */
   await client.send('Page.handleJavaScriptDialog', { accept: true });
   expect(await closedPromise).toBe(dialog);
   await evaluatePromise;
@@ -798,10 +787,7 @@ browserTest('should not leak service worker session after context close', async 
   const sessionCount = sessions.size;
   const context = await browser.newContext();
   const page = await context.newPage();
-  await Promise.all([
-    context.waitForEvent('serviceworker'),
-    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html'),
-  ]);
+  await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')]);
   await context.close();
   await expect.poll(() => sessions.size).toBe(sessionCount);
 });

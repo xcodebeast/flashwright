@@ -25,7 +25,7 @@ interface Embedder {
   __pw_recorderPerformAction(action: actions.PerformableAction): Promise<void>;
   __pw_recorderRecordAction(action: actions.Action, preconditionSelector?: string): Promise<void>;
   __pw_recorderState(): Promise<UIState>;
-  __pw_recorderElementPicked(element: { selector: string, ariaSnapshot?: string }): Promise<void>;
+  __pw_recorderElementPicked(element: { selector: string; ariaSnapshot?: string }): Promise<void>;
   __pw_recorderSetMode(mode: Mode): Promise<void>;
   __pw_recorderSetOverlayState(state: OverlayState): Promise<void>;
   __pw_refreshOverlay(): void;
@@ -37,7 +37,7 @@ export class PollingRecorder implements RecorderDelegate {
   private _pollRecorderModeTimer: number | undefined;
   private _lastStateJSON: string | undefined;
 
-  constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api', hideToolbar?: boolean }) {
+  constructor(injectedScript: InjectedScript, options?: { recorderMode?: 'default' | 'api'; hideToolbar?: boolean }) {
     this._recorder = new Recorder(injectedScript, options);
     this._embedder = injectedScript.window as any;
 
@@ -53,8 +53,9 @@ export class PollingRecorder implements RecorderDelegate {
 
   private async _pollRecorderMode() {
     const pollPeriod = 1000;
-    if (this._pollRecorderModeTimer)
+    if (this._pollRecorderModeTimer) {
       this._recorder.injectedScript.utils.builtins.clearTimeout(this._pollRecorderModeTimer);
+    }
     const state = await this._embedder.__pw_recorderState().catch(() => null);
     if (!state) {
       this._pollRecorderModeTimer = this._recorder.injectedScript.utils.builtins.setTimeout(() => this._pollRecorderMode(), pollPeriod);
@@ -66,8 +67,10 @@ export class PollingRecorder implements RecorderDelegate {
       this._lastStateJSON = stringifiedState;
       const win = this._recorder.document.defaultView!;
       if (win.top !== win) {
-        // Only show action point in the main frame, since it is relative to the page's viewport.
-        // Otherwise we'll see multiple action points at different locations.
+        /**
+         * Only show action point in the main frame, since it is relative to the page's viewport.
+         * Otherwise we'll see multiple action points at different locations.
+         */
         state.actionPoint = undefined;
       }
       this._recorder.setUIState(state, this);

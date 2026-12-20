@@ -42,8 +42,8 @@ it.describe('mobile viewport', () => {
 
     function dispatchTouch() {
       let fulfill!: (s: string) => void;
-      const promise = new Promise(x => fulfill = x);
-      window.ontouchstart = function(e) {
+      const promise = new Promise(x => (fulfill = x));
+      window.ontouchstart = function (_e) {
         fulfill('Received touch');
       };
       window.dispatchEvent(new Event('touchstart'));
@@ -179,7 +179,7 @@ it.describe('mobile viewport', () => {
   });
 
   it('mouse should work with mobile viewports and cross process navigations', async ({ browser, server }) => {
-    // @see https://crbug.com/929806
+    /** @see https://crbug.com/929806 */
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true });
     const page = await context.newPage();
     await page.goto(server.EMPTY_PAGE);
@@ -198,34 +198,39 @@ it.describe('mobile viewport', () => {
 
   it('should scroll when emulating a mobile viewport', async ({ browser, server, browserName }) => {
     const context = await browser.newContext({
-      viewport: { 'width': 1000, 'height': 600 },
+      viewport: { width: 1000, height: 600 },
       isMobile: true,
     });
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/input/scrollable.html');
     await page.mouse.move(50, 60);
     const error = await page.mouse.wheel(0, 100).catch(e => e);
-    if (browserName === 'webkit')
+    if (browserName === 'webkit') {
       expect(error.message).toContain('Mouse wheel is not supported in mobile WebKit');
-    else
+    } else {
       await page.waitForFunction('window.scrollY === 100');
+    }
     await context.close();
   });
 
-  it('should scroll mobile page with background-attachment: fixed', {
-    annotation: [
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31551' },
-      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23573' },
-    ]
-  }, async ({ playwright, browser, server }) => {
-    const iPhone = playwright.devices['iPhone 12'];
-    const context = await browser.newContext({ ...iPhone });
-    const page = await context.newPage();
-    await page.goto(server.PREFIX + '/input/background-fixed.html');
-    await page.getByRole('button').click();
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
-    await context.close();
-  });
+  it(
+    'should scroll mobile page with background-attachment: fixed',
+    {
+      annotation: [
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31551' },
+        { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23573' },
+      ],
+    },
+    async ({ playwright, browser, server }) => {
+      const iPhone = playwright.devices['iPhone 12'];
+      const context = await browser.newContext({ ...iPhone });
+      const page = await context.newPage();
+      await page.goto(server.PREFIX + '/input/background-fixed.html');
+      await page.getByRole('button').click();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+      await context.close();
+    }
+  );
 
   it('view scale should reset after navigation', async ({ browser }) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26876' });

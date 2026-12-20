@@ -29,8 +29,9 @@ export async function buildAnnotationZip(frames: SubmittedAnnotationFrame[], fee
   const writer: zip.ZipWriter<Blob> = new ZipWriter(new zipjs.BlobWriter('application/zip'));
 
   const mdLines: string[] = [];
-  if (feedback)
+  if (feedback) {
     mdLines.push(feedback, '');
+  }
 
   for (let i = 0; i < frames.length; i++) {
     const idx = i + 1;
@@ -53,8 +54,9 @@ export async function buildAnnotationZip(frames: SubmittedAnnotationFrame[], fee
       mdLines.push(`- [Aria snapshot ${idx}](${yamlFile})`);
     }
     for (const a of frame.annotations) {
-      if (a.text)
+      if (a.text) {
         mdLines.push(`- { x: ${a.x}, y: ${a.y}, width: ${a.width}, height: ${a.height} }: ${a.text}`);
+      }
     }
     mdLines.push('');
   }

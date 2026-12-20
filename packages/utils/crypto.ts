@@ -18,9 +18,11 @@ import crypto from 'crypto';
 
 import { assert } from '@isomorphic/assert';
 
-// Flashwright: GUIDs take their random bytes from a pool refilled for 256 GUIDs at a time. Every
-// server object gets one (each element handle of an action), and a call into the random generator
-// for each was a visible part of an action's cost.
+/**
+ * Flashwright: GUIDs take their random bytes from a pool refilled for 256 GUIDs at a time. Every
+ * server object gets one (each element handle of an action), and a call into the random generator
+ * for each was a visible part of an action's cost.
+ */
 let guidPool: Buffer | undefined;
 let guidPoolOffset = 0;
 
@@ -39,20 +41,21 @@ export function calculateSha1(buffer: Buffer | string): string {
   return hash.digest('hex');
 }
 
-// Variable-length quantity encoding aka. base-128 encoding
+/** Variable-length quantity encoding aka. base-128 encoding */
 function encodeBase128(value: number): Buffer {
   const bytes = [];
   do {
     let byte = value & 0x7f;
     value >>>= 7;
-    if (bytes.length > 0)
+    if (bytes.length > 0) {
       byte |= 0x80;
+    }
     bytes.push(byte);
   } while (value > 0);
   return Buffer.from(bytes.reverse());
 }
 
-// ASN1/DER Speficiation:   https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en
+/** ASN1/DER Speficiation:   https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en */
 export class DER {
   static encodeSequence(data: Buffer[]): Buffer {
     return this._encode(0x30, Buffer.concat(data));
@@ -62,12 +65,13 @@ export class DER {
       assert(data >= -128 && data <= 127);
       return this._encode(0x02, Buffer.from([data]));
     }
-    // Unsigned big-endian magnitude, e.g. a certificate serial number.
+    /** Unsigned big-endian magnitude, e.g. a certificate serial number. */
     let start = 0;
-    while (start < data.length - 1 && data[start] === 0)
+    while (start < data.length - 1 && data[start] === 0) {
       start++;
+    }
     const magnitude = data.subarray(start);
-    // A leading 1 bit would read as negative; pad with a zero byte.
+    /** A leading 1 bit would read as negative; pad with a zero byte. */
     const content = magnitude[0] & 0x80 ? Buffer.concat([Buffer.from([0]), magnitude]) : magnitude;
     return this._encode(0x02, content);
   }
@@ -79,12 +83,12 @@ export class DER {
   }
   static encodeObjectIdentifier(oid: string): Buffer {
     const parts = oid.split('.').map(v => Number(v));
-    // Encode the second part, which could be large, using base-128 encoding if necessary
+    /** Encode the second part, which could be large, using base-128 encoding if necessary */
     const output = [encodeBase128(40 * parts[0] + parts[1])];
 
-    for (let i = 2; i < parts.length; i++)
+    for (let i = 2; i < parts.length; i++) {
       output.push(encodeBase128(parts[i]));
-
+    }
 
     return this._encode(0x06, Buffer.concat(output));
   }
@@ -92,14 +96,14 @@ export class DER {
     return Buffer.from([0x05, 0x00]);
   }
   static encodeSet(data: Buffer[]): Buffer {
-    assert(data.length === 1, 'Only one item in the set is supported. We\'d need to sort the data to support more.');
-    // We expect the data to be already sorted.
+    assert(data.length === 1, "Only one item in the set is supported. We'd need to sort the data to support more.");
+    /** We expect the data to be already sorted. */
     return this._encode(0x31, Buffer.concat(data));
   }
   static encodeExplicitContextDependent(tag: number, data: Buffer): Buffer {
     return this._encode(0xa0 + tag, data);
   }
-  // Primitive form, for choices such as GeneralName's dNSName [2] and iPAddress [7].
+  /** Primitive form, for choices such as GeneralName's dNSName [2] and iPAddress [7]. */
   static encodeImplicitContextDependent(tag: number, data: Buffer): Buffer {
     return this._encode(0x80 + tag, data);
   }
@@ -113,8 +117,9 @@ export class DER {
     return this._encode(0x0c, Buffer.from(data, 'utf8'));
   }
   static encodeBitString(data: Buffer): Buffer {
-    // The first byte of the content is the number of unused bits at the end
-    const unusedBits = 0; // Assuming all bits are used
+    /** The first byte of the content is the number of unused bits at the end */
+    /** Assuming all bits are used */
+    const unusedBits = 0;
     const content = Buffer.concat([Buffer.from([unusedBits]), data]);
     return this._encode(0x03, content);
   }
@@ -127,10 +132,11 @@ export class DER {
       date.getUTCDate().toString().padStart(2, '0'),
       date.getUTCHours().toString().padStart(2, '0'),
       date.getUTCMinutes().toString().padStart(2, '0'),
-      date.getUTCSeconds().toString().padStart(2, '0')
+      date.getUTCSeconds().toString().padStart(2, '0'),
     ];
     const encodedDate = parts.join('') + 'Z';
-    const tag = isGeneralizedTime ? 0x18 : 0x17; // 0x18 for GeneralizedTime, 0x17 for UTCTime
+    /** 0x18 for GeneralizedTime, 0x17 for UTCTime */
+    const tag = isGeneralizedTime ? 0x18 : 0x17;
     return this._encode(tag, Buffer.from(encodedDate));
   }
   private static _encode(tag: number, data: Buffer): Buffer {
@@ -143,7 +149,7 @@ export class DER {
     } else {
       const lengthBytes = [];
       while (length > 0) {
-        lengthBytes.unshift(length & 0xFF);
+        lengthBytes.unshift(length & 0xff);
         length >>= 8;
       }
       return Buffer.from([0x80 | lengthBytes.length, ...lengthBytes]);
@@ -151,7 +157,7 @@ export class DER {
   }
 }
 
-// X.509 Specification: https://datatracker.ietf.org/doc/html/rfc2459#section-4.1
+/** X.509 Specification: https://datatracker.ietf.org/doc/html/rfc2459#section-4.1 */
 export function generateSelfSignedCertificate() {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const publicKeyDer = publicKey.export({ type: 'pkcs1', format: 'der' });
@@ -160,71 +166,75 @@ export function generateSelfSignedCertificate() {
   const notBefore = new Date(new Date().getTime() - oneYearInMilliseconds);
   const notAfter = new Date(new Date().getTime() + oneYearInMilliseconds);
 
-  // List of fields / structure: https://datatracker.ietf.org/doc/html/rfc2459#section-4.1
+  /** List of fields / structure: https://datatracker.ietf.org/doc/html/rfc2459#section-4.1 */
   const tbsCertificate = DER.encodeSequence([
-    DER.encodeExplicitContextDependent(0, DER.encodeInteger(1)), // version
-    DER.encodeInteger(1), // serialNumber
+    /** version */
+    DER.encodeExplicitContextDependent(0, DER.encodeInteger(1)),
+    /** serialNumber */
+    DER.encodeInteger(1),
     DER.encodeSequence([
-      DER.encodeObjectIdentifier('1.2.840.113549.1.1.11'), // sha256WithRSAEncryption PKCS #1
-      DER.encodeNull()
-    ]), // signature
+      /** sha256WithRSAEncryption PKCS #1 */
+      DER.encodeObjectIdentifier('1.2.840.113549.1.1.11'),
+      DER.encodeNull(),
+      /** signature */
+    ]),
     DER.encodeSequence([
       DER.encodeSet([
+        /** commonName X.520 DN component */
+        DER.encodeSequence([DER.encodeObjectIdentifier('2.5.4.3'), DER.encodePrintableString('localhost')]),
+      ]),
+      DER.encodeSet([
         DER.encodeSequence([
-          DER.encodeObjectIdentifier('2.5.4.3'), // commonName X.520 DN component
-          DER.encodePrintableString('localhost')
+          /** organizationName X.520 DN component */
+          DER.encodeObjectIdentifier('2.5.4.10'),
+          DER.encodePrintableString('Playwright Client Certificate Support'),
         ]),
       ]),
-      DER.encodeSet([
-        DER.encodeSequence([
-          DER.encodeObjectIdentifier('2.5.4.10'), // organizationName X.520 DN component
-          DER.encodePrintableString('Playwright Client Certificate Support')
-        ])
-      ])
-    ]), // issuer
-    DER.encodeSequence([
-      DER.encodeDate(notBefore), // notBefore
-      DER.encodeDate(notAfter), // notAfter
-    ]), // validity
+      /** issuer */
+    ]),
+    /** notBefore */
+    /** notAfter */
+    /** validity */
+    DER.encodeSequence([DER.encodeDate(notBefore), DER.encodeDate(notAfter)]),
     DER.encodeSequence([
       DER.encodeSet([
+        /** commonName X.520 DN component */
+        DER.encodeSequence([DER.encodeObjectIdentifier('2.5.4.3'), DER.encodePrintableString('localhost')]),
+      ]),
+      DER.encodeSet([
         DER.encodeSequence([
-          DER.encodeObjectIdentifier('2.5.4.3'), // commonName X.520 DN component
-          DER.encodePrintableString('localhost')
+          /** organizationName X.520 DN component */
+          DER.encodeObjectIdentifier('2.5.4.10'),
+          DER.encodePrintableString('Playwright Client Certificate Support'),
         ]),
       ]),
-      DER.encodeSet([
-        DER.encodeSequence([
-          DER.encodeObjectIdentifier('2.5.4.10'), // organizationName X.520 DN component
-          DER.encodePrintableString('Playwright Client Certificate Support')
-        ])
-      ])
-    ]), // subject
+      /** subject */
+    ]),
     DER.encodeSequence([
-      DER.encodeSequence([
-        DER.encodeObjectIdentifier('1.2.840.113549.1.1.1'), // rsaEncryption PKCS #1
-        DER.encodeNull()
-      ]),
-      DER.encodeBitString(publicKeyDer)
-    ]), // SubjectPublicKeyInfo
+      /** rsaEncryption PKCS #1 */
+      DER.encodeSequence([DER.encodeObjectIdentifier('1.2.840.113549.1.1.1'), DER.encodeNull()]),
+      DER.encodeBitString(publicKeyDer),
+      /** SubjectPublicKeyInfo */
+    ]),
   ]);
 
   const signature = crypto.sign('sha256', tbsCertificate, privateKey);
 
   const certificate = DER.encodeSequence([
     tbsCertificate,
-    DER.encodeSequence([
-      DER.encodeObjectIdentifier('1.2.840.113549.1.1.11'), // sha256WithRSAEncryption PKCS #1
-      DER.encodeNull()
-    ]),
-    DER.encodeBitString(signature)
+    /** sha256WithRSAEncryption PKCS #1 */
+    DER.encodeSequence([DER.encodeObjectIdentifier('1.2.840.113549.1.1.11'), DER.encodeNull()]),
+    DER.encodeBitString(signature),
   ]);
 
   const certPem = [
     '-----BEGIN CERTIFICATE-----',
-    // Split the base64 string into lines of 64 characters
-    certificate.toString('base64').match(/.{1,64}/g)!.join('\n'),
-    '-----END CERTIFICATE-----'
+    /** Split the base64 string into lines of 64 characters */
+    certificate
+      .toString('base64')
+      .match(/.{1,64}/g)!
+      .join('\n'),
+    '-----END CERTIFICATE-----',
   ].join('\n');
 
   return {

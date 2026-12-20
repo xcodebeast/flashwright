@@ -49,21 +49,24 @@ export class DashboardClient {
     const client = new DashboardClient(transport);
     return new Proxy(client, {
       get(target: DashboardClient, prop: string | symbol, receiver: any): any {
-        if (typeof prop === 'symbol' || prop in target)
+        if (typeof prop === 'symbol' || prop in target) {
           return Reflect.get(target, prop, receiver);
-        // Prevent the proxy from being treated as a thenable.
-        if (prop === 'then')
+        }
+        /** Prevent the proxy from being treated as a thenable. */
+        if (prop === 'then') {
           return undefined;
+        }
         return (params?: any) => target._transport.send(prop, params);
-      }
+      },
     }) as unknown as DashboardClientChannel;
   }
 
   private _fireEvent(event: string, params: any) {
     const set = this._listeners.get(event);
     if (set) {
-      for (const listener of set)
+      for (const listener of set) {
         listener(params);
+      }
     }
   }
 

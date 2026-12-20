@@ -18,7 +18,7 @@
 import { test as it, expect } from './pageTest';
 import path from 'path';
 
-it('should throw an error if no options are provided', async ({ page, server }) => {
+it('should throw an error if no options are provided', async ({ page, server: _server }) => {
   let error = null;
   try {
     // @ts-ignore
@@ -72,7 +72,7 @@ it('should work with content', async ({ page, server }) => {
 it('should throw when added with content to the CSP page', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
-  await page.addStyleTag({ content: 'body { background-color: green; }' }).catch(e => error = e);
+  await page.addStyleTag({ content: 'body { background-color: green; }' }).catch(e => (error = e));
   expect(error).toBeTruthy();
 });
 
@@ -81,6 +81,6 @@ it('should throw when added with URL to the CSP page', async ({ page, server, is
 
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
-  await page.addStyleTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedstyle.css' }).catch(e => error = e);
+  await page.addStyleTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedstyle.css' }).catch(e => (error = e));
   expect(error).toBeTruthy();
 });

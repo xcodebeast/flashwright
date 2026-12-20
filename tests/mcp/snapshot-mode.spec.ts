@@ -25,12 +25,14 @@ test('should respect --snapshot-mode=full', async ({ startClient, server }) => {
     args: ['--snapshot-mode=full'],
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- button "Button 1" [ref=e2]`),
   });
 
@@ -45,9 +47,11 @@ test('should respect --snapshot-mode=full', async ({ startClient, server }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_snapshot',
+    })
+  ).toHaveResponse({
     inlineSnapshot: expect.stringContaining(`- button "Button 1" [ref=e2]
   - button "Button 2" [ref=e3]`),
   });
@@ -60,18 +64,22 @@ test('should respect --snapshot-mode=none', async ({ startClient, server }) => {
     args: ['--snapshot-mode=none'],
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     page: `- Page URL: ${server.PREFIX}/`,
   });
 });
 
 test('should not inline console messages with --snapshot-mode=none', async ({ startClient, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Tab one</title>
     <body>
       <button>Click me</button>
@@ -80,7 +88,9 @@ test('should not inline console messages with --snapshot-mode=none', async ({ st
         console.error('error message');
       </script>
     </body>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   const { client } = await startClient({
     args: ['--snapshot-mode=none'],
@@ -97,27 +107,35 @@ test('should not inline console messages with --snapshot-mode=none', async ({ st
 });
 
 test('should respect --snapshot-boxes', async ({ startClient, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <style>body { margin: 0; }</style>
     <button style="position:absolute;left:100px;top:50px;width:80px;height:40px;margin:0;padding:0;border:0;">click</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   const { client } = await startClient({
     args: ['--snapshot-boxes'],
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`- button "click" [ref=e1] [box=100,50,80,40]`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_snapshot',
+    })
+  ).toHaveResponse({
     inlineSnapshot: expect.stringContaining(`- button "click" [ref=e1] [box=100,50,80,40]`),
   });
 });
@@ -132,12 +150,14 @@ test('should respect snapshot[filename]', async ({ client, server }, testInfo) =
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-    arguments: {
-      filename: 'snapshot1.yml',
-    },
-  })).toHaveTextResponse(expect.stringContaining('snapshot1.yml'));
+  expect(
+    await client.callTool({
+      name: 'browser_snapshot',
+      arguments: {
+        filename: 'snapshot1.yml',
+      },
+    })
+  ).toHaveTextResponse(expect.stringContaining('snapshot1.yml'));
 
   expect(await fs.promises.readFile(path.join(testInfo.outputPath(), 'snapshot1.yml'), 'utf8')).toContain(`- button "Button 1" [ref=e2]`);
 });

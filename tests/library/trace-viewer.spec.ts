@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-// DO NOT TOUCH THIS LINE
-// It is used in the tracing.group test.
+/**
+ * DO NOT TOUCH THIS LINE
+ * It is used in the tracing.group test.
+ */
 
 import type { TraceViewerFixtures } from '../config/traceViewerFixtures';
 import { traceViewerFixtures } from '../config/traceViewerFixtures';
@@ -30,7 +32,7 @@ import { parseTrace, rafraf, roundBox } from '../config/utils';
 
 const test = playwrightTest.extend<TraceViewerFixtures>(traceViewerFixtures);
 
-// NOTE: set PWTEST_DEBUG_TRACE_VIEWER=1 to record/attach traces for these tests.
+/** NOTE: set PWTEST_DEBUG_TRACE_VIEWER=1 to record/attach traces for these tests. */
 test.skip(({ trace }) => trace === 'on');
 test.skip(process.env.PW_CLOCK === 'frozen');
 test.slow();
@@ -50,19 +52,22 @@ test.beforeAll(async function recordTrace({ browser, browserName, browserType, s
   await expect(page.locator('button')).toHaveText('Click');
   await expect(page.getByTestId('amazing-btn')).toBeHidden();
   await expect(page.getByTestId(/amazing-btn-regex/)).toBeHidden();
-  await page.evaluate(({ a }) => {
-    console.log('Info');
-    console.warn('Warning');
-    console.error('Error');
-    return new Promise(f => {
-      // Generate exception.
-      window.builtins.setTimeout(() => {
-        // And then resolve.
-        window.builtins.setTimeout(() => f('return ' + a), 0);
-        throw new Error('Unhandled exception');
-      }, 0);
-    });
-  }, { a: 'paramA', b: 4 });
+  await page.evaluate(
+    ({ a }) => {
+      console.log('Info');
+      console.warn('Warning');
+      console.error('Error');
+      return new Promise(f => {
+        /** Generate exception. */
+        window.builtins.setTimeout(() => {
+          /** And then resolve. */
+          window.builtins.setTimeout(() => f('return ' + a), 0);
+          throw new Error('Unhandled exception');
+        }, 0);
+      });
+    },
+    { a: 'paramA', b: 4 }
+  );
 
   await page.evaluate(() => 1 + 1, null);
 
@@ -74,18 +79,18 @@ test.beforeAll(async function recordTrace({ browser, browserName, browserType, s
   await Promise.all([
     page.waitForNavigation(),
     page.waitForResponse(server.PREFIX + '/frames/frame.html'),
-    page.waitForTimeout(200).then(() => page.goto(server.PREFIX + '/frames/frame.html'))
+    page.waitForTimeout(200).then(() => page.goto(server.PREFIX + '/frames/frame.html')),
   ]);
   await page.setViewportSize({ width: 390, height: 600 });
 
-  // Go through instrumentation to exercise reentrant stack traces.
+  /** Go through instrumentation to exercise reentrant stack traces. */
   const csi = {
     runBeforeCloseBrowserContext: async () => {
       await page.hover('body');
       await page.close();
       traceFile = path.join(workerInfo.project.outputDir, String(workerInfo.workerIndex), browserName, 'trace.zip');
       await context.tracing.stop({ path: traceFile });
-    }
+    },
   };
   (browserType as any)._instrumentation.addListener(csi);
   await context.close();
@@ -108,14 +113,11 @@ test('should open two trace viewers', async ({ showTraceViewer }, testInfo) => {
 test('should open trace viewer on specific host', async ({ showTraceViewer }, testInfo) => {
   const dir = testInfo.outputPath('some-dir');
   await fs.promises.mkdir(dir, { recursive: true });
-  // Run from a random directory to check that file access works.
+  /** Run from a random directory to check that file access works. */
   const traceViewer = await showTraceViewer(traceFile, { host: '127.0.0.1', cwd: dir });
   await expect(traceViewer.page).toHaveTitle('Playwright Trace Viewer');
   await expect(traceViewer.page).toHaveURL(/127.0.0.1/);
-  await expect(traceViewer.actionTitles).toContainText([
-    /Create page/,
-    /Close page/,
-  ]);
+  await expect(traceViewer.actionTitles).toContainText([/Create page/, /Close page/]);
 });
 
 test('should show tracing.group in the action list with location', async ({ runAndTrace, page, context }) => {
@@ -217,8 +219,9 @@ test('should keep selected action in view after Show all', async ({ runAndTrace,
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40808' });
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<div>hello</div>');
-    for (let i = 0; i < 50; i++)
+    for (let i = 0; i < 50; i++) {
       await page.evaluate(x => x, i);
+    }
   });
 
   const treeItems = traceViewer.actionsTree.getByRole('treeitem');
@@ -278,19 +281,14 @@ test('should open uncompressed trace directory', async ({ showTraceViewer }) => 
   ]);
 });
 
-test('should show action context on locators and other common actions', async ({
-  runAndTrace,
-  page,
-}) => {
+test('should show action context on locators and other common actions', async ({ runAndTrace, page }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<input type="text" />');
     await page.locator('input').click({ button: 'right' });
     await page.getByRole('textbox').click();
     await expect(page.locator('input')).toHaveText('');
     await page.locator('input').press('Enter');
-    await page.keyboard.type(
-        'Hello world this is a very long string what happens when it overflows?',
-    );
+    await page.keyboard.type('Hello world this is a very long string what happens when it overflows?');
     await page.keyboard.press('Control+c');
     await page.keyboard.down('Shift');
     await page.keyboard.insertText('Hello world');
@@ -333,30 +331,27 @@ test('should show action context on locators and other common actions', async ({
   ]);
 });
 
-test('should complain about newer version of trace in old viewer', async ({ showTraceViewer, asset }, testInfo) => {
+test('should complain about newer version of trace in old viewer', async ({ showTraceViewer, asset }, _testInfo) => {
   const traceViewer = await showTraceViewer(asset('trace-from-the-future.zip'));
-  await expect(traceViewer.page.getByText('The trace was created by a newer version of Playwright and is not supported by this version of the viewer.')).toBeVisible();
+  await expect(
+    traceViewer.page.getByText('The trace was created by a newer version of Playwright and is not supported by this version of the viewer.')
+  ).toBeVisible();
 });
 
-test('should properly synchronize local and remote time', async ({ showTraceViewer, asset }, testInfo) => {
+test('should properly synchronize local and remote time', async ({ showTraceViewer, asset }, _testInfo) => {
   const traceViewer = await showTraceViewer(asset('trace-remote-time-diff.zip'));
-  // The total duration should be sub 10s, rather than 16h.
-  await expect.poll(async () =>
-    parseInt(await traceViewer.page.locator('.timeline-time').last().innerText(), 10)
-  ).toBeLessThan(10);
+  /** The total duration should be sub 10s, rather than 16h. */
+  await expect.poll(async () => parseInt(await traceViewer.page.locator('.timeline-time').last().innerText(), 10)).toBeLessThan(10);
 });
 
 test('should contain action info', async ({ showTraceViewer }) => {
   const traceViewer = await showTraceViewer(traceFile);
   await traceViewer.selectAction('Click');
   await traceViewer.page.getByText('Log', { exact: true }).click();
-  await expect(traceViewer.logLines).toContainText([
-    /\d+m?sattempting click action/,
-    /\d+m?s  click action done/,
-  ]);
+  await expect(traceViewer.logLines).toContainText([/\d+m?sattempting click action/, /\d+m?s  click action done/]);
 });
 
-test('should render console', async ({ showTraceViewer, browserName }) => {
+test('should render console', async ({ showTraceViewer, browserName: _browserName }) => {
   const traceViewer = await showTraceViewer(traceFile);
   await traceViewer.showConsoleTab();
 
@@ -364,10 +359,10 @@ test('should render console', async ({ showTraceViewer, browserName }) => {
   await expect(traceViewer.consoleLineMessages.nth(1)).toHaveText('Warning');
   await expect(traceViewer.consoleLineMessages.nth(2)).toHaveText('Error');
   await expect(traceViewer.consoleLineMessages.nth(3)).toHaveText('Unhandled exception');
-  // Browsers can insert more messages between these two.
+  /** Browsers can insert more messages between these two. */
   await expect(traceViewer.consoleLineMessages.filter({ hasText: 'Cheers!' })).toBeVisible();
 
-  // Single page and no runner messages: the source badge is hidden.
+  /** Single page and no runner messages: the source badge is hidden. */
   await expect(traceViewer.consoleLines.locator('.console-source')).toHaveCount(0);
   await expect(traceViewer.consoleStacks.first()).toContainText('Error: Unhandled exception');
 
@@ -378,7 +373,7 @@ test('should render console', async ({ showTraceViewer, browserName }) => {
   await expect(listViews.nth(1)).toHaveClass('list-view-entry warning');
   await expect(listViews.nth(2)).toHaveClass('list-view-entry error');
   await expect(listViews.nth(3)).toHaveClass('list-view-entry error');
-  // Browsers can insert more messages between these two.
+  /** Browsers can insert more messages between these two. */
   await expect(listViews.filter({ hasText: 'Cheers!' })).toHaveClass('list-view-entry');
 });
 
@@ -435,7 +430,7 @@ test('should show params and return value', async ({ showTraceViewer }) => {
     /expression:"\({↵    a↵  }\) => {↵    console\.log\(\'Info\'\);↵    console\.warn\(\'Warning\'\);↵    console/,
     'isFunction:true',
     'arg:{"a":"paramA","b":4}',
-    'value:"return paramA"'
+    'value:"return paramA"',
   ]);
 
   await traceViewer.selectAction(`locator('button')`);
@@ -449,7 +444,7 @@ test('should show params and return value', async ({ showTraceViewer }) => {
   ]);
 });
 
-test('should show null as a param', async ({ showTraceViewer, browserName }) => {
+test('should show null as a param', async ({ showTraceViewer, browserName: _browserName }) => {
   const traceViewer = await showTraceViewer(traceFile);
   await traceViewer.selectAction('Evaluate', 1);
   await expect(traceViewer.callLines).toHaveText([
@@ -459,7 +454,7 @@ test('should show null as a param', async ({ showTraceViewer, browserName }) => 
     'expression:"() => 1 + 1"',
     'isFunction:true',
     'arg:null',
-    'value:2'
+    'value:2',
   ]);
 });
 
@@ -468,8 +463,9 @@ test('should truncate long return values with ellipsis but copy full value', asy
   const traceViewer = await runAndTrace(async () => {
     await page.evaluate(() => {
       const value: Record<string, string> = {};
-      for (let i = 0; i < 100; i++)
+      for (let i = 0; i < 100; i++) {
         value['key_' + i] = 'value_' + i + '_padding_padding_padding';
+      }
       return value;
     });
   });
@@ -485,7 +481,7 @@ test('should truncate long return values with ellipsis but copy full value', asy
   expect(copied.endsWith('…')).toBe(false);
 });
 
-test('should have correct snapshot size', async ({ showTraceViewer }, testInfo) => {
+test('should have correct snapshot size', async ({ showTraceViewer }, _testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43313' });
   const traceViewer = await showTraceViewer(traceFile);
   await traceViewer.selectAction('SET VIEWPORT');
@@ -495,7 +491,7 @@ test('should have correct snapshot size', async ({ showTraceViewer }, testInfo) 
   await traceViewer.selectSnapshot('After');
   await expect(traceViewer.snapshotContainer).toHaveCSS('width', '390px');
   await expect(traceViewer.snapshotContainer).toHaveCSS('height', '600px');
-  // A phone-sized snapshot fills the browser frame.
+  /** A phone-sized snapshot fills the browser frame. */
   await expect(traceViewer.page.locator('.snapshot-container')).toHaveCSS('width', '390px');
 });
 
@@ -504,10 +500,9 @@ test('should have correct stack trace', async ({ showTraceViewer }) => {
 
   await traceViewer.selectAction('Click');
   await traceViewer.showSourceTab();
-  await expect(traceViewer.stackFrames()).toContainText([
-    /doClick\s+trace-viewer.spec.ts\s+:\d+/,
-    /recordTrace\s+trace-viewer.spec.ts\s+:\d+/,
-  ], { useInnerText: true });
+  await expect(traceViewer.stackFrames()).toContainText([/doClick\s+trace-viewer.spec.ts\s+:\d+/, /recordTrace\s+trace-viewer.spec.ts\s+:\d+/], {
+    useInnerText: true,
+  });
 });
 
 test('should have network requests', async ({ showTraceViewer }) => {
@@ -524,10 +519,7 @@ test('should have network requests', async ({ showTraceViewer }) => {
 test('should attribute network requests to service workers', async ({ runAndTrace, page, context, server, browserName }) => {
   test.skip(browserName !== 'chromium', 'Service worker requests are only reported in Chromium');
   const traceViewer = await runAndTrace(async () => {
-    const [worker] = await Promise.all([
-      context.waitForEvent('serviceworker'),
-      page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html'),
-    ]);
+    const [worker] = await Promise.all([context.waitForEvent('serviceworker'), page.goto(server.PREFIX + '/serviceworkers/fetch/sw.html')]);
     await page.evaluate(() => window['activationPromise']);
     await worker.evaluate(() => fetch('/one-style.css'));
   });
@@ -689,14 +681,14 @@ test('should have network request overrides', async ({ page, server, runAndTrace
 
 test('should show canceled status for requests canceled by navigation', async ({ page, server, runAndTrace }) => {
   server.setRoute('/slow', (_req, _res) => {
-    // Never respond so the request stays in-flight until navigation cancels it.
+    /** Never respond so the request stays in-flight until navigation cancels it. */
   });
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.PREFIX + '/empty.html');
     const requestPromise = page.waitForRequest(server.PREFIX + '/slow');
     page.evaluate(url => fetch(url).catch(() => {}), server.PREFIX + '/slow').catch(() => {});
     await requestPromise;
-    // Navigate away to cancel the in-flight request.
+    /** Navigate away to cancel the in-flight request. */
     await page.goto(server.PREFIX + '/empty.html?navigated=1');
   });
   await traceViewer.showNetworkTab();
@@ -716,73 +708,82 @@ test('should have network request overrides 2', async ({ page, server, runAndTra
   await expect.soft(traceViewer.networkRequests).toContainText([/script.jsGET200text\/javascript.*continued/]);
 });
 
-test('should filter network requests by websocket type', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10996' }
-}, async ({ page, server, runAndTrace }) => {
-  server.onceWebSocketConnection(ws => {
-    ws.on('message', () => ws.close());
-  });
-
-  const traceViewer = await runAndTrace(async () => {
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(async url => {
-      const ws = new WebSocket(url);
-      await new Promise(resolve => ws.addEventListener('open', resolve));
-      ws.send('done');
-      await new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
-    }, `ws://${server.HOST}/ws`);
-  });
-
-  await traceViewer.showNetworkTab();
-  await traceViewer.page.getByText('WS', { exact: true }).click();
-  await expect(traceViewer.networkRequests).toHaveCount(1);
-  await expect(traceViewer.networkRequests).toContainText('websocket');
-});
-
-test('should show websocket messages', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10996' }
-}, async ({ page, server, runAndTrace }) => {
-  server.onceWebSocketConnection(ws => {
-    ws.on('message', message => {
-      if (message.toString() === 'ping')
-        ws.send('pong');
-      else if (message.toString() === 'binary')
-        ws.send(Buffer.from([0x01, 0x02, 0x03, 0x04]));
+test(
+  'should filter network requests by websocket type',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10996' },
+  },
+  async ({ page, server, runAndTrace }) => {
+    server.onceWebSocketConnection(ws => {
+      ws.on('message', () => ws.close());
     });
-  });
 
-  const traceViewer = await runAndTrace(async () => {
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(async url => {
-      const ws = new WebSocket(url);
-      await new Promise(resolve => ws.addEventListener('open', resolve));
-      ws.send('ping');
-      await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
-      ws.send('binary');
-      await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
-      ws.close();
-      await new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
-    }, `ws://${server.HOST}/ws`);
-  });
+    const traceViewer = await runAndTrace(async () => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(async url => {
+        const ws = new WebSocket(url);
+        await new Promise(resolve => ws.addEventListener('open', resolve));
+        ws.send('done');
+        await new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
+      }, `ws://${server.HOST}/ws`);
+    });
 
-  await traceViewer.showNetworkTab();
-  const wsRequest = traceViewer.networkRequests.filter({ hasText: 'ws' }).filter({ hasText: 'websocket' });
-  await expect(wsRequest).toBeVisible();
-  await wsRequest.click();
+    await traceViewer.showNetworkTab();
+    await traceViewer.page.getByText('WS', { exact: true }).click();
+    await expect(traceViewer.networkRequests).toHaveCount(1);
+    await expect(traceViewer.networkRequests).toContainText('websocket');
+  }
+);
 
-  const messagesTab = traceViewer.networkTab.getByRole('tabpanel', { name: 'Messages' });
-  await traceViewer.networkTab.getByRole('tab', { name: 'Messages' }).click();
-  await expect(messagesTab).toBeVisible();
+test(
+  'should show websocket messages',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10996' },
+  },
+  async ({ page, server, runAndTrace }) => {
+    server.onceWebSocketConnection(ws => {
+      ws.on('message', message => {
+        if (message.toString() === 'ping') {
+          ws.send('pong');
+        } else if (message.toString() === 'binary') {
+          ws.send(Buffer.from([0x01, 0x02, 0x03, 0x04]));
+        }
+      });
+    });
 
-  const wsList = messagesTab.getByRole('listbox', { name: 'WebSocket messages' });
-  await expect(wsList.getByRole('option')).toHaveCount(4);
-  await expect(wsList.getByRole('option').nth(0)).toContainText('ping');
-  await expect(wsList.getByRole('option').nth(0)).toContainText('Text');
-  await expect(wsList.getByRole('option').nth(1)).toContainText('pong');
-  await expect(wsList.getByRole('option').nth(1)).toContainText('Text');
-  await expect(wsList.getByRole('option').nth(2)).toContainText('binary');
-  await expect(wsList.getByRole('option').nth(3)).toContainText('Binary');
-});
+    const traceViewer = await runAndTrace(async () => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(async url => {
+        const ws = new WebSocket(url);
+        await new Promise(resolve => ws.addEventListener('open', resolve));
+        ws.send('ping');
+        await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
+        ws.send('binary');
+        await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
+        ws.close();
+        await new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
+      }, `ws://${server.HOST}/ws`);
+    });
+
+    await traceViewer.showNetworkTab();
+    const wsRequest = traceViewer.networkRequests.filter({ hasText: 'ws' }).filter({ hasText: 'websocket' });
+    await expect(wsRequest).toBeVisible();
+    await wsRequest.click();
+
+    const messagesTab = traceViewer.networkTab.getByRole('tabpanel', { name: 'Messages' });
+    await traceViewer.networkTab.getByRole('tab', { name: 'Messages' }).click();
+    await expect(messagesTab).toBeVisible();
+
+    const wsList = messagesTab.getByRole('listbox', { name: 'WebSocket messages' });
+    await expect(wsList.getByRole('option')).toHaveCount(4);
+    await expect(wsList.getByRole('option').nth(0)).toContainText('ping');
+    await expect(wsList.getByRole('option').nth(0)).toContainText('Text');
+    await expect(wsList.getByRole('option').nth(1)).toContainText('pong');
+    await expect(wsList.getByRole('option').nth(1)).toContainText('Text');
+    await expect(wsList.getByRole('option').nth(2)).toContainText('binary');
+    await expect(wsList.getByRole('option').nth(3)).toContainText('Binary');
+  }
+);
 
 test('should show snapshot URL and copy button', async ({ page, runAndTrace, server }) => {
   const traceViewer = await runAndTrace(async () => {
@@ -810,56 +811,65 @@ test('should popup snapshot', async ({ page, runAndTrace, server }) => {
   await expect(popup.frameLocator('iframe').getByText('hello äöü 🙂')).toBeVisible();
 });
 
-test('should capture attribute mutations inside a popup window', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40895' }
-}, async ({ page, server, runAndTrace }) => {
-  server.setRoute('/popup.html', (req, res) => {
-    res.end(`<!DOCTYPE html><html><head>
+test(
+  'should capture attribute mutations inside a popup window',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40895' },
+  },
+  async ({ page, server, runAndTrace }) => {
+    server.setRoute('/popup.html', (_req, res) => {
+      res.end(`<!DOCTYPE html><html><head>
       <style>.no-display { display: none !important; }</style>
       </head><body>
       <div id="overlay">overlay</div>
       <button id="hide" type="button" onclick="document.getElementById('overlay').classList.add('no-display')">Hide</button>
       </body></html>`);
-  });
+    });
 
-  const traceViewer = await runAndTrace(async () => {
-    await page.goto(server.EMPTY_PAGE);
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(url => window.open(url, 'popup', 'popup'), server.PREFIX + '/popup.html'),
-    ]);
-    await popup.getByRole('button', { name: 'Hide' }).click();
-    await expect(popup.locator('#overlay')).toBeHidden();
-  });
+    const traceViewer = await runAndTrace(async () => {
+      await page.goto(server.EMPTY_PAGE);
+      const [popup] = await Promise.all([
+        page.waitForEvent('popup'),
+        page.evaluate(url => window.open(url, 'popup', 'popup'), server.PREFIX + '/popup.html'),
+      ]);
+      await popup.getByRole('button', { name: 'Hide' }).click();
+      await expect(popup.locator('#overlay')).toBeHidden();
+    });
 
-  const frame = await traceViewer.snapshotFrame('Expect');
-  await expect(frame.locator('#overlay')).toHaveClass('no-display');
-});
+    const frame = await traceViewer.snapshotFrame('Expect');
+    await expect(frame.locator('#overlay')).toHaveClass('no-display');
+  }
+);
 
 test('should capture iframe with sandbox attribute', async ({ page, server, runAndTrace }) => {
   await page.route('**/empty.html', route => {
-    void route.fulfill({
-      body: '<iframe src="iframe.html" sandBOX="allow-scripts"></iframe>',
-      contentType: 'text/html'
-    }).catch(() => {});
+    void route
+      .fulfill({
+        body: '<iframe src="iframe.html" sandBOX="allow-scripts"></iframe>',
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
   await page.route('**/iframe.html', route => {
-    void route.fulfill({
-      body: '<html><button>Hello iframe</button></html>',
-      contentType: 'text/html'
-    }).catch(() => {});
+    void route
+      .fulfill({
+        body: '<html><button>Hello iframe</button></html>',
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
 
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
-    if (page.frames().length < 2)
+    if (page.frames().length < 2) {
       await page.waitForEvent('frameattached');
+    }
     await page.frames()[1].waitForSelector('button');
-    // Force snapshot.
+    /** Force snapshot. */
     await page.evaluate('2+2');
   });
 
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const snapshotFrame = await traceViewer.snapshotFrame('Evaluate', 0, true);
   const button = snapshotFrame.frameLocator('iframe').locator('button');
   expect(await button.textContent()).toBe('Hello iframe');
@@ -867,26 +877,31 @@ test('should capture iframe with sandbox attribute', async ({ page, server, runA
 
 test('should capture data-url svg iframe', async ({ page, server, runAndTrace }) => {
   await page.route('**/empty.html', route => {
-    void route.fulfill({
-      body: `<iframe src="data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' height='24px' viewBox='0 0 24 24' width='24px' fill='%23000000'%3e%3cpath d='M0 0h24v24H0z' fill='none'/%3e%3cpath d='M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z'/%3e%3c/svg%3e"></iframe>`,
-      contentType: 'text/html'
-    }).catch(() => {});
+    void route
+      .fulfill({
+        body: `<iframe src="data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' height='24px' viewBox='0 0 24 24' width='24px' fill='%23000000'%3e%3cpath d='M0 0h24v24H0z' fill='none'/%3e%3cpath d='M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z'/%3e%3c/svg%3e"></iframe>`,
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
 
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
-    if (page.frames().length < 2)
+    if (page.frames().length < 2) {
       await page.waitForEvent('frameattached');
+    }
     await page.frames()[1].waitForSelector('svg');
-    // Force snapshot.
+    /** Force snapshot. */
     await page.evaluate('2+2');
   });
 
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const snapshotFrame = await traceViewer.snapshotFrame('Evaluate', 0, true);
   await expect(snapshotFrame.frameLocator('iframe').locator('> body > svg')).toBeVisible();
   const content = await snapshotFrame.frameLocator('iframe').locator(':root').innerHTML();
-  expect(content).toContain(`d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"`);
+  expect(content).toContain(
+    `d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"`
+  );
 });
 
 test('should not let style text break out of the style element', async ({ page, runAndTrace, server }) => {
@@ -903,14 +918,14 @@ test('should not let style text break out of the style element', async ({ page, 
   });
 
   const frame = await traceViewer.snapshotFrame('Click');
-  // If the "</style>" broke out of the element, this <img> would be a real node.
+  /** If the "</style>" broke out of the element, this <img> would be a real node. */
   await expect(frame.locator('img')).toHaveCount(0);
-  // The stylesheet is preserved verbatim and still applies.
+  /** The stylesheet is preserved verbatim and still applies. */
   await expect(frame.locator('div')).toHaveCSS('color', 'rgb(1, 2, 3)');
   expect(await frame.locator('body style').evaluate(el => el.textContent)).toContain('onerror=');
 });
 
-test('should contain adopted style sheets', async ({ page, runAndTrace, browserName }) => {
+test('should contain adopted style sheets', async ({ page, runAndTrace, browserName: _browserName }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<button>Hello</button>');
     await page.evaluate(() => {
@@ -923,7 +938,7 @@ test('should contain adopted style sheets', async ({ page, runAndTrace, browserN
 
       for (const element of [document.createElement('div'), document.createElement('span')]) {
         const root = element.attachShadow({
-          mode: 'open'
+          mode: 'open',
         });
         root.append('foo');
         root.adoptedStyleSheets = [sheet2];
@@ -938,7 +953,7 @@ test('should contain adopted style sheets', async ({ page, runAndTrace, browserN
   await expect(frame.locator('span')).toHaveCSS('color', 'rgb(0, 0, 255)');
 });
 
-test('should work with adopted style sheets and replace/replaceSync', async ({ page, runAndTrace, browserName }) => {
+test('should work with adopted style sheets and replace/replaceSync', async ({ page, runAndTrace, browserName: _browserName }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<button>Hello</button>');
     await page.evaluate(() => {
@@ -970,14 +985,14 @@ test('should work with adopted style sheets and replace/replaceSync', async ({ p
   }
 });
 
-test('should work with adopted style sheets and all: unset', async ({ page, runAndTrace, browserName }) => {
+test('should work with adopted style sheets and all: unset', async ({ page, runAndTrace, browserName: _browserName }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31500' });
 
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<button>Hello</button>');
     await page.evaluate(() => {
       const stylesheet = new CSSStyleSheet();
-      // 'all: unset' is the problem here.
+      /** 'all: unset' is the problem here. */
       stylesheet.replaceSync('button { all: unset; border-radius: 24px; background-color: deepskyblue; color: black; padding: 5px }');
       document.adoptedStyleSheets = [stylesheet];
     });
@@ -1003,7 +1018,7 @@ test('empty adopted style sheets should not prevent node refs', async ({ page })
     const sheet2 = new CSSStyleSheet();
     for (const element of [document.createElement('div'), document.createElement('span')]) {
       const root = element.attachShadow({
-        mode: 'open'
+        mode: 'open',
       });
       root.append('foo');
       root.adoptedStyleSheets = [sheet2];
@@ -1016,7 +1031,7 @@ test('empty adopted style sheets should not prevent node refs', async ({ page })
   const trace = await parseTrace(traceFile);
   const secondEvaluate = trace.model.actions.findLast(a => a.method === 'evaluateExpression');
   const snapshot = trace.snapshots.snapshotForCall(secondEvaluate.callId, 'before');
-  // Second snapshot should be just a copy of the first one.
+  /** Second snapshot should be just a copy of the first one. */
   expect(snapshot.snapshot().html).toEqual([[1, 9]]);
 });
 
@@ -1037,12 +1052,14 @@ test('should work with nesting CSS selectors', async ({ page, runAndTrace }) => 
         }
       </style>
       `);
-    await page.evaluate(() => { });
+    await page.evaluate(() => {});
   });
   {
     const frame = await traceViewer.snapshotFrame('Evaluate', 0);
-    await expect(frame.getByTestId('green-element')).toHaveCSS('color', /* green */'rgb(0, 128, 0)');
-    await expect(frame.getByTestId('red-element')).toHaveCSS('color', /* red */'rgb(255, 0, 0)');
+    /** green */
+    await expect(frame.getByTestId('green-element')).toHaveCSS('color', 'rgb(0, 128, 0)');
+    /** red */
+    await expect(frame.getByTestId('red-element')).toHaveCSS('color', 'rgb(255, 0, 0)');
   }
 });
 
@@ -1072,7 +1089,7 @@ test('should restore scroll positions', async ({ page, runAndTrace }) => {
     await (await page.$('text=Item 8')).scrollIntoViewIfNeeded();
   });
 
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const frame = await traceViewer.snapshotFrame('Scroll into view');
   expect(await frame.locator('div').evaluate(div => div.scrollTop)).toBe(136);
 });
@@ -1104,7 +1121,7 @@ test('should restore control values', async ({ page, runAndTrace, asset }) => {
     await page.click('input');
   });
 
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const frame = await traceViewer.snapshotFrame('Click');
 
   const text = frame.locator('[type=text]');
@@ -1131,7 +1148,7 @@ test('should restore control values', async ({ page, runAndTrace, asset }) => {
   await expect(frame.locator('input[type=file]')).toHaveValue('');
 });
 
-test('should work with meta CSP', async ({ page, runAndTrace, browserName }) => {
+test('should work with meta CSP', async ({ page, runAndTrace, browserName: _browserName }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent(`
       <head>
@@ -1149,14 +1166,14 @@ test('should work with meta CSP', async ({ page, runAndTrace, browserName }) => 
     });
   });
 
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const frame = await traceViewer.snapshotFrame('Evaluate');
-  // Should render shadow dom with post-processing script.
+  /** Should render shadow dom with post-processing script. */
   await expect(frame.locator('span')).toHaveText('World');
 });
 
-test('should handle multiple headers', async ({ page, server, runAndTrace, browserName }) => {
-  server.setRoute('/foo.css', (req, res) => {
+test('should handle multiple headers', async ({ page, server, runAndTrace, browserName: _browserName }) => {
+  server.setRoute('/foo.css', (_req, res) => {
     res.statusCode = 200;
     res.setHeader('vary', ['accepts-encoding', 'accepts-encoding']);
     res.end('body { padding: 42px }');
@@ -1179,12 +1196,13 @@ test('should handle src=blob', async ({ page, server, runAndTrace, browserName }
     await page.setViewportSize({ width: 300, height: 300 });
     await page.goto(server.EMPTY_PAGE);
     await page.evaluate(async () => {
-      const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAASCAQAAADIvofAAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAAmJLR0QA/4ePzL8AAAAHdElNRQfhBhAPKSstM+EuAAAAvUlEQVQY05WQIW4CYRgF599gEZgeoAKBWIfCNSmVvQMe3wv0ChhIViKwtTQEAYJwhgpISBA0JSxNIdlB7LIGTJ/8kpeZ7wW5TcT9o/QNBtvOrrWMrtg0sSGOFeELbHlCDsQ+ukeYiHNFJPHBDRKlQKVEbFkLUT3AiAxI6VGCXsWXAoQLBUl5E7HjUFwiyI4zf/wWoB3CFnxX5IeGdY8IGU/iwE9jcZrLy4pnEat+FL4hf/cbqREKo/Cf6W5zASVMeh234UtGAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDE3LTA2LTE2VDE1OjQxOjQzLTA3OjAwd1xNIQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAxNy0wNi0xNlQxNTo0MTo0My0wNzowMAYB9Z0AAAAASUVORK5CYII=';
+      const dataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAASCAQAAADIvofAAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAAmJLR0QA/4ePzL8AAAAHdElNRQfhBhAPKSstM+EuAAAAvUlEQVQY05WQIW4CYRgF599gEZgeoAKBWIfCNSmVvQMe3wv0ChhIViKwtTQEAYJwhgpISBA0JSxNIdlB7LIGTJ/8kpeZ7wW5TcT9o/QNBtvOrrWMrtg0sSGOFeELbHlCDsQ+ukeYiHNFJPHBDRKlQKVEbFkLUT3AiAxI6VGCXsWXAoQLBUl5E7HjUFwiyI4zf/wWoB3CFnxX5IeGdY8IGU/iwE9jcZrLy4pnEat+FL4hf/cbqREKo/Cf6W5zASVMeh234UtGAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDE3LTA2LTE2VDE1OjQxOjQzLTA3OjAwd1xNIQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAxNy0wNi0xNlQxNTo0MTo0My0wNzowMAYB9Z0AAAAASUVORK5CYII=';
       const blob = await fetch(dataUrl).then(res => res.blob());
       const url = window.URL.createObjectURL(blob);
       const img = document.createElement('img');
       img.src = url;
-      const loaded = new Promise(f => img.onload = f);
+      const loaded = new Promise(f => (img.onload = f));
       document.body.appendChild(img);
       await loaded;
     });
@@ -1232,16 +1250,19 @@ test('should register custom elements', async ({ page, server, runAndTrace }) =>
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
     await page.evaluate(() => {
-      customElements.define('my-element', class extends HTMLElement {
-        constructor() {
-          super();
-          const shadow = this.attachShadow({ mode: 'open' });
-          const span = document.createElement('span');
-          span.textContent = 'hello';
-          shadow.appendChild(span);
-          shadow.appendChild(document.createElement('slot'));
+      customElements.define(
+        'my-element',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            const shadow = this.attachShadow({ mode: 'open' });
+            const span = document.createElement('span');
+            span.textContent = 'hello';
+            shadow.appendChild(span);
+            shadow.appendChild(document.createElement('slot'));
+          }
         }
-      });
+      );
     });
     await page.setContent(`
       <style>
@@ -1265,18 +1286,18 @@ test('should not treat synthetic shadow root as a shadow root', async ({ page, s
   });
 
   const frame = await traceViewer.snapshotFrame('Evaluate');
-  // Synthetic host: content is physically in the light DOM, styled by document-level CSS.
+  /** Synthetic host: content is physically in the light DOM, styled by document-level CSS. */
   await expect(frame.locator('#synth .box')).toHaveCSS('border-top-width', '4px');
   await expect(frame.locator('#synth .icon')).toHaveCSS('width', '24px');
   await expect(frame.locator('#synth .icon')).toHaveCSS('fill', 'rgb(102, 51, 153)');
   await expect(frame.locator('#synth slot')).toHaveText('slotted content');
-  // Native host: styled by its own <style> inside the shadow root.
+  /** Native host: styled by its own <style> inside the shadow root. */
   await expect(frame.locator('#native .box')).toHaveCSS('border-top-width', '4px');
   await expect(frame.locator('#native .icon')).toHaveCSS('width', '24px');
   await expect(frame.locator('#native .icon')).toHaveCSS('fill', 'rgb(46, 139, 87)');
 });
 
-test('should highlight target elements', async ({ page, runAndTrace, browserName }) => {
+test('should highlight target elements', async ({ page, runAndTrace, browserName: _browserName }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent(`
       <div>t1</div>
@@ -1294,20 +1315,27 @@ test('should highlight target elements', async ({ page, runAndTrace, browserName
     await (await page.$('text=t4')).innerText();
     await page.locator('text=t5').innerText();
     await expect(page.locator('text=t6')).toHaveText(/t6/i);
-    await expect(page.locator('text=multi')).toHaveText(['a', 'b'], { timeout: 1000 }).catch(() => {});
+    await expect(page.locator('text=multi'))
+      .toHaveText(['a', 'b'], { timeout: 1000 })
+      .catch(() => {});
     await page.mouse.move(123, 234);
-    await page.getByText(/^t\d$/).click().catch(() => {});
-    await expect(page.getByText(/t3|t4/)).toBeVisible().catch(() => {});
+    await page
+      .getByText(/^t\d$/)
+      .click()
+      .catch(() => {});
+    await expect(page.getByText(/t3|t4/))
+      .toBeVisible()
+      .catch(() => {});
 
     const expectPromise = expect(page.getByText(/t3|t4/)).toHaveText(['t4']);
     await page.waitForTimeout(1000);
-    await page.evaluate(() => document.querySelector('#div3').textContent = 'changed');
+    await page.evaluate(() => (document.querySelector('#div3').textContent = 'changed'));
     await expectPromise;
   });
 
   async function highlightedDivs(frameLocator: FrameLocator) {
     return frameLocator.locator('div').evaluateAll(divs => {
-      // See snapshotRenderer.ts for the exact color.
+      /** See snapshotRenderer.ts for the exact color. */
       return divs.filter(div => getComputedStyle(div).backgroundColor === 'rgba(111, 168, 220, 0.498)').map(div => div.textContent);
     });
   }
@@ -1377,8 +1405,7 @@ test('should highlight expect failure', async ({ page, server, runAndTrace }) =>
     try {
       await page.goto(server.EMPTY_PAGE);
       await expect(page).toHaveTitle('foo', { timeout: 100 });
-    } catch (e) {
-    }
+    } catch {}
   });
 
   await expect(traceViewer.actionTitles.getByText('EXPECT')).toHaveCSS('color', 'rgb(176, 16, 17)');
@@ -1391,7 +1418,7 @@ test('should show action source', async ({ showTraceViewer }) => {
   await traceViewer.selectAction('Click');
 
   await traceViewer.showSourceTab();
-  await expect(traceViewer.page.locator('.source-line-running')).toContainText('await page.getByText(\'Click\').click()');
+  await expect(traceViewer.page.locator('.source-line-running')).toContainText("await page.getByText('Click').click()");
   await expect(traceViewer.stackFrames({ selected: true })).toHaveText(/doClick.*trace-viewer\.spec\.ts:[\d]+/);
 
   await traceViewer.hoverAction('Wait for navigation');
@@ -1399,19 +1426,19 @@ test('should show action source', async ({ showTraceViewer }) => {
 });
 
 test('should follow redirects', async ({ page, runAndTrace, server, asset }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<div><img id=img src="image.png"></img></div>`);
   });
-  server.setRoute('/image.png', (req, res) => {
+  server.setRoute('/image.png', (_req, res) => {
     res.writeHead(301, { location: '/image-301.png' });
     res.end();
   });
-  server.setRoute('/image-301.png', (req, res) => {
+  server.setRoute('/image-301.png', (_req, res) => {
     res.writeHead(302, { location: '/image-302.png' });
     res.end();
   });
-  server.setRoute('/image-302.png', (req, res) => {
+  server.setRoute('/image-302.png', (_req, res) => {
     res.writeHead(200, { 'content-type': 'image/png' });
     res.end(fs.readFileSync(asset('digits/0.png')));
   });
@@ -1442,22 +1469,22 @@ test('should include metainfo', async ({ showTraceViewer }) => {
 
 test('should open v6 trace file', async ({ showTraceViewer, asset }) => {
   const traceViewer = await showTraceViewer(asset('test-trace1.zip'));
-  // Same actions from different test runs should not be merged.
+  /** Same actions from different test runs should not be merged. */
   await expect(traceViewer.actionTitles).toHaveText([
     /Before Hooks/,
-    /page.goto/, // Legacy trace does not have titles
+    /** Legacy trace does not have titles */
+    /page.goto/,
     /expect.toBe/,
     /After Hooks/,
   ]);
 });
 
-test('should not crash with broken locator', async ({ page, runAndTrace, server }) => {
+test('should not crash with broken locator', async ({ page, runAndTrace, server: _server }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/21832' });
   const traceViewer = await runAndTrace(async () => {
     try {
       await page.locator('[class*=github-btn] a]').click();
-    } catch (e) {
-    }
+    } catch {}
   });
   await expect(traceViewer.page).toHaveTitle('Playwright Trace Viewer');
   const header = traceViewer.page.getByText('Playwright', { exact: true });
@@ -1465,7 +1492,7 @@ test('should not crash with broken locator', async ({ page, runAndTrace, server 
 });
 
 test('should serve overridden request', async ({ page, runAndTrace, server }) => {
-  server.setRoute('/custom.css', (req, res) => {
+  server.setRoute('/custom.css', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/css',
     });
@@ -1473,13 +1500,13 @@ test('should serve overridden request', async ({ page, runAndTrace, server }) =>
   });
   await page.route('**/one-style.css', route => {
     void route.continue({
-      url: server.PREFIX + '/custom.css'
+      url: server.PREFIX + '/custom.css',
     });
   });
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.PREFIX + '/one-style.html');
   });
-  // Render snapshot, check expectations.
+  /** Render snapshot, check expectations. */
   const snapshotFrame = await traceViewer.snapshotFrame('Navigate');
   await expect(snapshotFrame.locator('body')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
 });
@@ -1490,23 +1517,16 @@ test('should display waitForLoadState even if did not wait for it', async ({ run
     await page.waitForLoadState('load');
     await page.waitForLoadState('load');
   });
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate/,
-    /Wait for load state "load"/,
-    /Wait for load state "load"/,
-  ]);
+  await expect(traceViewer.actionTitles).toHaveText([/Navigate/, /Wait for load state "load"/, /Wait for load state "load"/]);
 });
 
-test('should display language-specific locators', async ({ runAndTrace, server, page, toImpl }) => {
+test('should display language-specific locators', async ({ runAndTrace, server: _server, page, toImpl }) => {
   toImpl(page).attribution.browser.options.sdkLanguage = 'python';
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<button>Submit</button>');
     await page.getByRole('button', { name: 'Submit' }).click();
   });
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Set content/,
-    /Click.*get_by_role\("button", name="Submit"\)/,
-  ]);
+  await expect(traceViewer.actionTitles).toHaveText([/Set content/, /Click.*get_by_role\("button", name="Submit"\)/]);
   toImpl(page).attribution.browser.options.sdkLanguage = 'javascript';
 });
 
@@ -1548,9 +1568,11 @@ test('should update highlight when typing locator', async ({ page, runAndTrace, 
 
   const buttonBox = roundBox(await snapshot.locator('button').boundingBox());
   await expect(snapshot.locator('x-pw-highlight')).toBeVisible();
-  await expect.poll(async () => {
-    return roundBox(await snapshot.locator('x-pw-highlight').boundingBox());
-  }).toEqual(buttonBox);
+  await expect
+    .poll(async () => {
+      return roundBox(await snapshot.locator('x-pw-highlight').boundingBox());
+    })
+    .toEqual(buttonBox);
 });
 
 test('should update highlight when typing snapshot', async ({ page, runAndTrace, server }) => {
@@ -1564,9 +1586,11 @@ test('should update highlight when typing snapshot', async ({ page, runAndTrace,
   await traceViewer.page.keyboard.type('- button');
   const buttonBox = roundBox(await snapshot.locator('button').boundingBox());
   await expect(snapshot.locator('x-pw-highlight')).toBeVisible();
-  await expect.poll(async () => {
-    return roundBox(await snapshot.locator('x-pw-highlight').boundingBox());
-  }).toEqual(buttonBox);
+  await expect
+    .poll(async () => {
+      return roundBox(await snapshot.locator('x-pw-highlight').boundingBox());
+    })
+    .toEqual(buttonBox);
 });
 
 test('should open trace-1.31', async ({ showTraceViewer }) => {
@@ -1584,10 +1608,7 @@ test('should open trace-1.37', async ({ showTraceViewer }) => {
   await expect(traceViewer.consoleLineMessages).toHaveText(['hello {foo: bar}']);
 
   await traceViewer.showNetworkTab();
-  await expect(traceViewer.networkRequests).toContainText([
-    /index.htmlGET200text\/html/,
-    /style.cssGET200x-unknown/
-  ]);
+  await expect(traceViewer.networkRequests).toContainText([/index.htmlGET200text\/html/, /style.cssGET200x-unknown/]);
 });
 
 test('should prefer later resource request with the same method', async ({ page, server, runAndTrace }) => {
@@ -1609,7 +1630,7 @@ test('should prefer later resource request with the same method', async ({ page,
   `;
 
   let reloadStartedCallback = () => {};
-  const reloadStartedPromise = new Promise<void>(f => reloadStartedCallback = f);
+  const reloadStartedPromise = new Promise<void>(f => (reloadStartedCallback = f));
   server.setRoute('/style.css', async (req, res) => {
     if (req.method === 'HEAD') {
       res.statusCode = 200;
@@ -1617,12 +1638,12 @@ test('should prefer later resource request with the same method', async ({ page,
       return;
     }
 
-    // Make sure reload happens before style arrives.
+    /** Make sure reload happens before style arrives. */
     await reloadStartedPromise;
     res.end('body { background-color: rgb(123, 123, 123) }');
   });
-  server.setRoute('/index.html', (req, res) => res.end(html));
-  server.setRoute('/index.html?reloaded', (req, res) => {
+  server.setRoute('/index.html', (_req, res) => res.end(html));
+  server.setRoute('/index.html?reloaded', (_req, res) => {
     reloadStartedCallback();
     res.end(html);
   });
@@ -1651,15 +1672,16 @@ test('should ignore 304 responses', async ({ page, server, runAndTrace }) => {
 
   server.setRoute('/style.css', async (req, res) => {
     if (req.headers['if-modified-since']) {
-      res.statusCode = 304; // not modified
+      /** not modified */
+      res.statusCode = 304;
       res.end();
       return;
     }
     res.setHeader('Cache-Control', 'public, max-age=31536000, no-cache');
-    res.setHeader('Last-Modified', (new Date()).toISOString());
+    res.setHeader('Last-Modified', new Date().toISOString());
     res.end('body { background-color: rgb(123, 123, 123) }');
   });
-  server.setRoute('/index.html', (req, res) => res.end(html));
+  server.setRoute('/index.html', (_req, res) => res.end(html));
 
   const traceViewer = await runAndTrace(async () => {
     const request1 = page.waitForEvent('requestfinished', req => req.url() === server.PREFIX + '/style.css');
@@ -1677,7 +1699,7 @@ test('should ignore 304 responses', async ({ page, server, runAndTrace }) => {
 });
 
 test('should pick locator in iframe', async ({ page, runAndTrace, server }) => {
-  /*
+  /**
     iframe[id=frame1]
       div Hello1
       iframe
@@ -1689,7 +1711,9 @@ test('should pick locator in iframe', async ({ page, runAndTrace, server }) => {
   */
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
-    await page.setContent(`<iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">`);
+    await page.setContent(
+      `<iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">`
+    );
     const frameOne = page.frame({ name: 'one' });
     await frameOne.setContent(`<div>HelloNameOne</div>`);
     const frameTwo = page.frame({ name: 'two' });
@@ -1705,17 +1729,29 @@ test('should pick locator in iframe', async ({ page, runAndTrace, server }) => {
   await expect.soft(cmWrapper).toContainText(`locator('#frame1').contentFrame().getByText('Hello1')`);
 
   await snapshot.frameLocator('#frame1').frameLocator('iframe').getByText('Hello2').click();
-  await expect.soft(cmWrapper).toContainText(`locator('#frame1').contentFrame().locator('iframe').contentFrame().getByText('Hello2')`, { timeout: 0 });
+  await expect
+    .soft(cmWrapper)
+    .toContainText(`locator('#frame1').contentFrame().locator('iframe').contentFrame().getByText('Hello2')`, { timeout: 0 });
 
   await snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('[name=one]').getByText('HelloNameOne').click();
-  await expect.soft(cmWrapper).toContainText(`locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="one"]').contentFrame().getByText('HelloNameOne')`, { timeout: 0 });
+  await expect
+    .soft(cmWrapper)
+    .toContainText(
+      `locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="one"]').contentFrame().getByText('HelloNameOne')`,
+      { timeout: 0 }
+    );
 
   await snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('[name=two]').getByText('HelloNameTwo').click();
-  await expect.soft(cmWrapper).toContainText(`locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="two"]').contentFrame().getByText('HelloNameTwo')`, { timeout: 0 });
+  await expect
+    .soft(cmWrapper)
+    .toContainText(
+      `locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="two"]').contentFrame().getByText('HelloNameTwo')`,
+      { timeout: 0 }
+    );
 });
 
 test('should highlight locator in iframe while typing', async ({ page, runAndTrace, server, platform }) => {
-  /*
+  /**
     iframe[id=frame1]
       div Hello1
       iframe
@@ -1727,7 +1763,9 @@ test('should highlight locator in iframe while typing', async ({ page, runAndTra
   */
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
-    await page.setContent(`<iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">`);
+    await page.setContent(
+      `<iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">`
+    );
     const frameOne = page.frame({ name: 'one' });
     await frameOne.setContent(`<div>HelloNameOne</div>`);
     const frameTwo = page.frame({ name: 'two' });
@@ -1739,25 +1777,30 @@ test('should highlight locator in iframe while typing', async ({ page, runAndTra
   await traceViewer.page.getByText('Locator').click();
   await traceViewer.page.locator('.CodeMirror').first().click();
 
-  const locators = [{
-    text: `locator('#frame1').contentFrame().getByText('Hello1')`,
-    element: snapshot.frameLocator('#frame1').locator('div', { hasText: 'Hello1' }),
-    highlight: snapshot.frameLocator('#frame1').locator('x-pw-highlight'),
-  }, {
-    text: `locator('#frame1').contentFrame().locator('iframe').contentFrame().getByText('Hello2')`,
-    element: snapshot.frameLocator('#frame1').frameLocator('iframe').locator('div', { hasText: 'Hello2' }),
-    highlight: snapshot.frameLocator('#frame1').frameLocator('iframe').locator('x-pw-highlight'),
-  }, {
-    text: `locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="one"]').contentFrame().getByText('HelloNameOne')`,
-    element: snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('iframe[name="one"]').locator('div', { hasText: 'HelloNameOne' }),
-    highlight: snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('iframe[name="one"]').locator('x-pw-highlight'),
-  }];
+  const locators = [
+    {
+      text: `locator('#frame1').contentFrame().getByText('Hello1')`,
+      element: snapshot.frameLocator('#frame1').locator('div', { hasText: 'Hello1' }),
+      highlight: snapshot.frameLocator('#frame1').locator('x-pw-highlight'),
+    },
+    {
+      text: `locator('#frame1').contentFrame().locator('iframe').contentFrame().getByText('Hello2')`,
+      element: snapshot.frameLocator('#frame1').frameLocator('iframe').locator('div', { hasText: 'Hello2' }),
+      highlight: snapshot.frameLocator('#frame1').frameLocator('iframe').locator('x-pw-highlight'),
+    },
+    {
+      text: `locator('#frame1').contentFrame().locator('iframe').contentFrame().locator('iframe[name="one"]').contentFrame().getByText('HelloNameOne')`,
+      element: snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('iframe[name="one"]').locator('div', { hasText: 'HelloNameOne' }),
+      highlight: snapshot.frameLocator('#frame1').frameLocator('iframe').frameLocator('iframe[name="one"]').locator('x-pw-highlight'),
+    },
+  ];
 
   for (const locator of locators) {
-    if (platform === 'darwin')
+    if (platform === 'darwin') {
       await traceViewer.page.keyboard.press('Meta+a');
-    else
+    } else {
       await traceViewer.page.keyboard.press('Control+a');
+    }
     await traceViewer.page.keyboard.press('Backspace');
     await traceViewer.page.keyboard.type(locator.text);
     const elementBox = await locator.element.boundingBox();
@@ -1787,7 +1830,7 @@ test('should preserve noscript when javascript is disabled', async ({ browser, s
   await expect(frame.getByText('javascript is disabled!')).toBeVisible();
 });
 
-test('should remove noscript by default', async ({ browser, server, showTraceViewer, browserType }) => {
+test('should remove noscript by default', async ({ browser, server, showTraceViewer, browserType: _browserType }) => {
   const traceFile = test.info().outputPath('trace.zip');
   const page = await browser.newPage({ javaScriptEnabled: undefined });
   await page.context().tracing.start({ snapshots: true, screenshots: true, sources: true });
@@ -1805,7 +1848,7 @@ test('should remove noscript by default', async ({ browser, server, showTraceVie
   await expect(frame.getByText('Enable JavaScript to run this app.')).toBeHidden();
 });
 
-test('should remove noscript when javaScriptEnabled is set to true', async ({ browser, server, showTraceViewer, browserType }) => {
+test('should remove noscript when javaScriptEnabled is set to true', async ({ browser, server, showTraceViewer, browserType: _browserType }) => {
   const traceFile = test.info().outputPath('trace.zip');
   const page = await browser.newPage({ javaScriptEnabled: true });
   await page.context().tracing.start({ snapshots: true, screenshots: true, sources: true });
@@ -1834,7 +1877,7 @@ test('should open snapshot in new browser context', async ({ browser, page, runA
   await traceViewer.page.getByTitle('Open snapshot in a new tab').click();
   const popup = await popupPromise;
 
-  // doesn't share sw.bundle.js
+  /** doesn't share sw.bundle.js */
   const newPage = await browser.newPage();
   await newPage.goto(popup.url());
   await expect(newPage.frameLocator('iframe').getByText('hello')).toBeVisible();
@@ -1855,147 +1898,168 @@ test('should show similar actions from legacy library-only trace', async ({ show
 
 function parseMillis(s: string): number {
   const matchMs = s.match(/(\d+)ms/);
-  if (matchMs)
+  if (matchMs) {
     return +matchMs[1];
+  }
   const matchSeconds = s.match(/([\d.]+)s/);
-  if (!matchSeconds)
+  if (!matchSeconds) {
     throw new Error('Failed to parse to millis: ' + s);
-  return (+matchSeconds[1]) * 1000;
+  }
+  return +matchSeconds[1] * 1000;
 }
 
-test('should show correct request start time', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31133' },
-}, async ({ page, runAndTrace, server }) => {
-  server.setRoute('/api', (req, res) => {
-    setTimeout(() => {
-      res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('done');
-    }, 1100);
-  });
-  const traceViewer = await runAndTrace(async () => {
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(() => {
-      return fetch('/api').then(r => r.text());
+test(
+  'should show correct request start time',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31133' },
+  },
+  async ({ page, runAndTrace, server }) => {
+    server.setRoute('/api', (_req, res) => {
+      setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('done');
+      }, 1100);
     });
-  });
-  await traceViewer.selectAction('Evaluate');
-  await traceViewer.showNetworkTab();
-  await expect(traceViewer.networkRequests).toContainText([/apiGET200text/]);
-  const line = traceViewer.networkRequests.getByText(/apiGET200text/);
-  const start = await line.locator('.grid-view-column-start').textContent();
-  const duration =  await line.locator('.grid-view-column-duration').textContent();
-  expect(parseMillis(duration)).toBeGreaterThan(1000);
-  expect(parseMillis(start)).toBeLessThan(1000);
-});
-
-test('should not record route actions', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30970' },
-}, async ({ page, runAndTrace, server }) => {
-  const traceViewer = await runAndTrace(async () => {
-    await page.route('**/*', async route => {
-      await route.fulfill({ contentType: 'text/html', body: 'Yo, page!' });
+    const traceViewer = await runAndTrace(async () => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(() => {
+        return fetch('/api').then(r => r.text());
+      });
     });
-    await page.goto(server.EMPTY_PAGE);
-  });
+    await traceViewer.selectAction('Evaluate');
+    await traceViewer.showNetworkTab();
+    await expect(traceViewer.networkRequests).toContainText([/apiGET200text/]);
+    const line = traceViewer.networkRequests.getByText(/apiGET200text/);
+    const start = await line.locator('.grid-view-column-start').textContent();
+    const duration = await line.locator('.grid-view-column-duration').textContent();
+    expect(parseMillis(duration)).toBeGreaterThan(1000);
+    expect(parseMillis(start)).toBeLessThan(1000);
+  }
+);
 
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate.*\/empty.html/,
-  ]);
-});
-
-test('should not record network actions', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33558' },
-}, async ({ page, runAndTrace, server }) => {
-  const traceViewer = await runAndTrace(async () => {
-    let counter = 0;
-    page.on('request', async request => {
-      await request.allHeaders();
-      ++counter;
-    });
-    page.on('response', async response => {
-      await response.text();
-      ++counter;
-    });
-    await page.goto(server.EMPTY_PAGE);
-    await expect.poll(() => counter).toBe(2);
-  });
-
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate.*empty.html/,
-  ]);
-});
-
-test('should show baseURL in metadata pane', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31847' },
-}, async ({ showTraceViewer }) => {
-  const traceViewer = await showTraceViewer(traceFile);
-  await traceViewer.selectAction('Evaluate');
-  await traceViewer.showMetadataTab();
-  await expect(traceViewer.metadataTab).toContainText('baseURL:https://example.com');
-});
-
-test('should not leak recorders', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33086' },
-}, async ({ showTraceViewer, platform }) => {
-  const traceViewer = await showTraceViewer(traceFile);
-
-  const aliveCount = async () => {
-    return await traceViewer.page.evaluate(() => {
-      const weakSet = (window as any)._weakRecordersForTest || new Set();
-      const weakList = [...weakSet];
-      const aliveList = weakList.filter(r => !!r.deref());
-      return aliveList.length;
-    });
-  };
-
-  await traceViewer.page.getByRole('tab', { name: 'Locator' }).click();
-
-  const forceRecorder = async (action: string) => {
-    const frame = await traceViewer.snapshotFrame(action);
-
-    await test.step(`highlighting "body" in "${action}"`, async () => {
-      await traceViewer.page.locator('.CodeMirror').first().click();
-      if (platform === 'darwin')
-        await traceViewer.page.keyboard.press('Meta+a');
-      else
-        await traceViewer.page.keyboard.press('Control+a');
-      await traceViewer.page.keyboard.press('Backspace');
-
-      await expect(frame.locator('x-pw-highlight')).not.toBeVisible();
-      await traceViewer.page.keyboard.type('body');
-      await expect(frame.locator('x-pw-highlight')).toBeVisible();
+test(
+  'should not record route actions',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30970' },
+  },
+  async ({ page, runAndTrace, server }) => {
+    const traceViewer = await runAndTrace(async () => {
+      await page.route('**/*', async route => {
+        await route.fulfill({ contentType: 'text/html', body: 'Yo, page!' });
+      });
+      await page.goto(server.EMPTY_PAGE);
     });
 
-    return frame;
-  };
+    await expect(traceViewer.actionTitles).toHaveText([/Navigate.*\/empty.html/]);
+  }
+);
 
-  const frame0 = await traceViewer.snapshotFrame('Set viewport');
-  await expect(frame0.locator('body')).toContainText(`Hi, I'm frame`);
+test(
+  'should not record network actions',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33558' },
+  },
+  async ({ page, runAndTrace, server }) => {
+    const traceViewer = await runAndTrace(async () => {
+      let counter = 0;
+      page.on('request', async request => {
+        await request.allHeaders();
+        ++counter;
+      });
+      page.on('response', async response => {
+        await response.text();
+        ++counter;
+      });
+      await page.goto(server.EMPTY_PAGE);
+      await expect.poll(() => counter).toBe(2);
+    });
 
-  const frame1 = await forceRecorder('Navigate');
-  await expect(frame1.locator('body')).toContainText('Hello world');
+    await expect(traceViewer.actionTitles).toHaveText([/Navigate.*empty.html/]);
+  }
+);
 
-  const frame2 = await forceRecorder('Evaluate');
-  await expect(frame2.locator('button')).toBeVisible();
+test(
+  'should show baseURL in metadata pane',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31847' },
+  },
+  async ({ showTraceViewer }) => {
+    const traceViewer = await showTraceViewer(traceFile);
+    await traceViewer.selectAction('Evaluate');
+    await traceViewer.showMetadataTab();
+    await expect(traceViewer.metadataTab).toContainText('baseURL:https://example.com');
+  }
+);
 
-  await traceViewer.page.requestGC();
-  await expect.poll(() => aliveCount()).toBeLessThanOrEqual(2); // two snapshot iframes
+test(
+  'should not leak recorders',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33086' },
+  },
+  async ({ showTraceViewer, platform }) => {
+    const traceViewer = await showTraceViewer(traceFile);
 
-  const frame3 = await forceRecorder('Set viewport size');
-  await expect(frame3.locator('body')).toContainText(`Hi, I'm frame`);
+    const aliveCount = async () => {
+      return await traceViewer.page.evaluate(() => {
+        const weakSet = (window as any)._weakRecordersForTest || new Set();
+        const weakList = [...weakSet];
+        const aliveList = weakList.filter(r => !!r.deref());
+        return aliveList.length;
+      });
+    };
 
-  const frame4 = await forceRecorder('Navigate');
-  await expect(frame4.locator('body')).toContainText('Hello world');
+    await traceViewer.page.getByRole('tab', { name: 'Locator' }).click();
 
-  const frame5 = await forceRecorder('Evaluate');
-  await expect(frame5.locator('button')).toBeVisible();
+    const forceRecorder = async (action: string) => {
+      const frame = await traceViewer.snapshotFrame(action);
 
-  await traceViewer.page.requestGC();
-  await expect.poll(() => aliveCount()).toBeLessThanOrEqual(2); // two snapshot iframes
-});
+      await test.step(`highlighting "body" in "${action}"`, async () => {
+        await traceViewer.page.locator('.CodeMirror').first().click();
+        if (platform === 'darwin') {
+          await traceViewer.page.keyboard.press('Meta+a');
+        } else {
+          await traceViewer.page.keyboard.press('Control+a');
+        }
+        await traceViewer.page.keyboard.press('Backspace');
+
+        await expect(frame.locator('x-pw-highlight')).not.toBeVisible();
+        await traceViewer.page.keyboard.type('body');
+        await expect(frame.locator('x-pw-highlight')).toBeVisible();
+      });
+
+      return frame;
+    };
+
+    const frame0 = await traceViewer.snapshotFrame('Set viewport');
+    await expect(frame0.locator('body')).toContainText(`Hi, I'm frame`);
+
+    const frame1 = await forceRecorder('Navigate');
+    await expect(frame1.locator('body')).toContainText('Hello world');
+
+    const frame2 = await forceRecorder('Evaluate');
+    await expect(frame2.locator('button')).toBeVisible();
+
+    await traceViewer.page.requestGC();
+    /** two snapshot iframes */
+    await expect.poll(() => aliveCount()).toBeLessThanOrEqual(2);
+
+    const frame3 = await forceRecorder('Set viewport size');
+    await expect(frame3.locator('body')).toContainText(`Hi, I'm frame`);
+
+    const frame4 = await forceRecorder('Navigate');
+    await expect(frame4.locator('body')).toContainText('Hello world');
+
+    const frame5 = await forceRecorder('Evaluate');
+    await expect(frame5.locator('button')).toBeVisible();
+
+    await traceViewer.page.requestGC();
+    /** two snapshot iframes */
+    await expect.poll(() => aliveCount()).toBeLessThanOrEqual(2);
+  }
+);
 
 test('should serve css without content-type', async ({ page, runAndTrace, server }) => {
-  server.setRoute('/one-style.css', (req, res) => {
+  server.setRoute('/one-style.css', (_req, res) => {
     res.writeHead(200);
     res.end(`body { background: red }`);
   });
@@ -2022,7 +2086,7 @@ test('canvas clipping', async ({ runAndTrace, page, server }) => {
     await rafraf(page, 5);
   });
 
-  // Enable canvas display
+  /** Enable canvas display */
   await traceViewer.showSettings();
 
   const [msg] = await Promise.all([
@@ -2032,7 +2096,10 @@ test('canvas clipping', async ({ runAndTrace, page, server }) => {
   expect(msg.text()).toEqual('canvas drawn: [0,91,11,20]');
 
   const snapshot = await traceViewer.snapshotFrame('Navigate');
-  await expect(snapshot.locator('canvas')).toHaveAttribute('title', `Playwright couldn't capture full canvas contents because it's located partially outside the viewport.`);
+  await expect(snapshot.locator('canvas')).toHaveAttribute(
+    'title',
+    `Playwright couldn't capture full canvas contents because it's located partially outside the viewport.`
+  );
 });
 
 test('canvas clipping in iframe', async ({ runAndTrace, page, server }) => {
@@ -2044,7 +2111,7 @@ test('canvas clipping in iframe', async ({ runAndTrace, page, server }) => {
     await rafraf(page, 5);
   });
 
-  // Enable canvas display
+  /** Enable canvas display */
   await traceViewer.showSettings();
 
   const [msg] = await Promise.all([
@@ -2055,26 +2122,33 @@ test('canvas clipping in iframe', async ({ runAndTrace, page, server }) => {
 
   const snapshot = await traceViewer.snapshotFrame('Evaluate');
   const canvas = snapshot.locator('iframe').contentFrame().locator('canvas');
-  await expect(canvas).toHaveAttribute('title', 'Canvas contents are displayed on a best-effort basis based on viewport screenshots taken during test execution.');
+  await expect(canvas).toHaveAttribute(
+    'title',
+    'Canvas contents are displayed on a best-effort basis based on viewport screenshots taken during test execution.'
+  );
 });
 
-test('should show only one pointer with multilevel iframes', async ({ page, runAndTrace, server, browserName, isBidi }) => {
-  server.setRoute('/level-0.html', (req, res) => {
+test('should show only one pointer with multilevel iframes', async ({ page, runAndTrace, server, browserName: _browserName, isBidi: _isBidi }) => {
+  server.setRoute('/level-0.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<iframe src="/level-1.html" style="position: absolute; left: 100px"></iframe>`);
   });
-  server.setRoute('/level-1.html', (req, res) => {
+  server.setRoute('/level-1.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<iframe src="/level-2.html"></iframe>`);
   });
-  server.setRoute('/level-2.html', (req, res) => {
+  server.setRoute('/level-2.html', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<button>Click me</button>`);
   });
 
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.PREFIX + '/level-0.html');
-    await page.frameLocator('iframe').frameLocator('iframe').locator('button').click({ position: { x: 5, y: 5 } });
+    await page
+      .frameLocator('iframe')
+      .frameLocator('iframe')
+      .locator('button')
+      .click({ position: { x: 5, y: 5 } });
   });
   const snapshotFrame = await traceViewer.snapshotFrame('Click');
   await expect.soft(snapshotFrame.locator('x-pw-pointer')).toBeAttached();
@@ -2082,8 +2156,11 @@ test('should show only one pointer with multilevel iframes', async ({ page, runA
   await expect.soft(snapshotFrame.frameLocator('iframe').frameLocator('iframe').locator('x-pw-pointer')).not.toBeAttached();
 });
 
-test('should show a popover', async ({ runAndTrace, page, server, platform, browserName, macVersion }) => {
-  test.skip(platform === 'darwin' && macVersion === 13 && browserName === 'webkit', 'WebKit on macOS 13.7 reliably fails on this test for some reason');
+test('should show a popover', async ({ runAndTrace, page, server: _server, platform, browserName, macVersion }) => {
+  test.skip(
+    platform === 'darwin' && macVersion === 13 && browserName === 'webkit',
+    'WebKit on macOS 13.7 reliably fails on this test for some reason'
+  );
   const traceViewer = await runAndTrace(async () => {
     await page.setContent(`
       <button popovertarget="pop">Click me</button>
@@ -2101,7 +2178,10 @@ test('should show a popover', async ({ runAndTrace, page, server, platform, brow
 });
 
 test('should show a modal dialog', async ({ runAndTrace, page, platform, browserName, macVersion }) => {
-  test.skip(platform === 'darwin' && macVersion === 13 && browserName === 'webkit', 'WebKit on macOS 13.7 reliably fails on this test for some reason');
+  test.skip(
+    platform === 'darwin' && macVersion === 13 && browserName === 'webkit',
+    'WebKit on macOS 13.7 reliably fails on this test for some reason'
+  );
   const traceViewer = await runAndTrace(async () => {
     await page.setContent(`
       <button>Show the dialog</button>
@@ -2168,7 +2248,7 @@ test('should toggle canvas rendering', async ({ runAndTrace, page }) => {
 
   let snapshotRequestPromise = traceViewer.page.waitForRequest(request => request.url().includes('/snapshot/'));
 
-  // Click on the action with a canvas snapshot
+  /** Click on the action with a canvas snapshot */
   await traceViewer.selectAction('Navigate', 0);
 
   let snapshotRequest = await snapshotRequestPromise;
@@ -2181,12 +2261,12 @@ test('should toggle canvas rendering', async ({ runAndTrace, page }) => {
   await traceViewer.displayCanvasContentSetting.click();
   await expect(traceViewer.displayCanvasContentSetting).toBeChecked({ checked: true });
 
-  // Deselect canvas
+  /** Deselect canvas */
   await traceViewer.selectAction('Navigate', 1);
 
   snapshotRequestPromise = traceViewer.page.waitForRequest(request => request.url().includes('/snapshot/'));
 
-  // Select canvas again
+  /** Select canvas again */
   await traceViewer.selectAction('Navigate', 0);
 
   snapshotRequest = await snapshotRequestPromise;
@@ -2195,13 +2275,16 @@ test('should toggle canvas rendering', async ({ runAndTrace, page }) => {
 });
 
 test('should display aria mode', async ({ runAndTrace, page }) => {
-  let buttonBox: { x: number, y: number, width: number, height: number };
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent('<!DOCTYPE html><button>Click me</button>');
-    buttonBox = (await page.locator('button').boundingBox())!;
-    await page.locator('button').click();
-    await page.locator('button').press('Enter');
-  }, { snapshots: { dom: true, aria: true, screen: true } });
+  let buttonBox: { x: number; y: number; width: number; height: number };
+  const traceViewer = await runAndTrace(
+    async () => {
+      await page.setContent('<!DOCTYPE html><button>Click me</button>');
+      buttonBox = (await page.locator('button').boundingBox())!;
+      await page.locator('button').click();
+      await page.locator('button').press('Enter');
+    },
+    { snapshots: { dom: true, aria: true, screen: true } }
+  );
 
   await traceViewer.showSettings();
   await expect(traceViewer.displayAriaSetting).toBeChecked({ checked: false });
@@ -2213,12 +2296,12 @@ test('should display aria mode', async ({ runAndTrace, page }) => {
   await expect(ariaModeView.locator('img')).toBeVisible();
   await expect(ariaModeView).toContainText('button "Click me"');
 
-  // The screenshot is scaled to fit into the available area.
+  /** The screenshot is scaled to fit into the available area. */
   const imgBox = (await ariaModeView.locator('img').boundingBox())!;
   const scale = imgBox.width / page.viewportSize()!.width;
-  const toImage = (point: { x: number, y: number }) => ({ x: imgBox.x + point.x * scale, y: imgBox.y + point.y * scale });
+  const toImage = (point: { x: number; y: number }) => ({ x: imgBox.x + point.x * scale, y: imgBox.y + point.y * scale });
 
-  // Hovering an aria node highlights its box on the screenshot, scaled to match the image.
+  /** Hovering an aria node highlights its box on the screenshot, scaled to match the image. */
   const highlight = ariaModeView.locator('.aria-mode-highlight');
   await expect(highlight).not.toBeVisible();
   await ariaModeView.locator('.aria-mode-line', { hasText: 'button "Click me"' }).hover();
@@ -2234,7 +2317,7 @@ test('should display aria mode', async ({ runAndTrace, page }) => {
   await ariaModeView.locator('img').hover();
   await expect(highlight).not.toBeVisible();
 
-  // The action point and the target box are rendered on the "Action" screenshot.
+  /** The action point and the target box are rendered on the "Action" screenshot. */
   const actionPoint = ariaModeView.locator('.aria-mode-action-point');
   const actionHighlight = ariaModeView.locator('.aria-mode-action-highlight');
   await expect(actionPoint).toBeVisible();
@@ -2252,7 +2335,7 @@ test('should display aria mode', async ({ runAndTrace, page }) => {
     expect(Math.abs(actionHighlightBox.height - buttonBox!.height * scale)).toBeLessThan(2);
   }
 
-  // Keyboard actions have no point, but still highlight the target box.
+  /** Keyboard actions have no point, but still highlight the target box. */
   await traceViewer.selectAction('Press');
   await expect(actionHighlight).toBeVisible();
   await expect(actionPoint).not.toBeVisible();
@@ -2266,14 +2349,14 @@ test('should display aria mode', async ({ runAndTrace, page }) => {
   }
   await traceViewer.selectAction('Click');
 
-  // The "Before" tab shows the state before the click, without the action point.
+  /** The "Before" tab shows the state before the click, without the action point. */
   await traceViewer.selectSnapshot('Before');
   await expect(ariaModeView.locator('img')).toBeVisible();
   await expect(ariaModeView).toContainText('button "Click me"');
   await expect(actionPoint).not.toBeVisible();
   await expect(actionHighlight).not.toBeVisible();
 
-  // Toggling the setting off restores the DOM snapshot.
+  /** Toggling the setting off restores the DOM snapshot. */
   await traceViewer.showSettings();
   await traceViewer.displayAriaSetting.click();
   await expect(ariaModeView).not.toBeVisible();
@@ -2281,10 +2364,13 @@ test('should display aria mode', async ({ runAndTrace, page }) => {
 });
 
 test('should disable aria setting when there are no aria snapshots', async ({ runAndTrace, page }) => {
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent('<!DOCTYPE html><button>Click me</button>');
-    await page.locator('button').click();
-  }, { snapshots: { dom: true } });
+  const traceViewer = await runAndTrace(
+    async () => {
+      await page.setContent('<!DOCTYPE html><button>Click me</button>');
+      await page.locator('button').click();
+    },
+    { snapshots: { dom: true } }
+  );
 
   await traceViewer.selectAction('Click');
   await expect(traceViewer.snapshotContainer).toBeVisible();
@@ -2295,10 +2381,13 @@ test('should disable aria setting when there are no aria snapshots', async ({ ru
 });
 
 test('should force aria mode when there are no dom snapshots', async ({ runAndTrace, page }) => {
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent('<!DOCTYPE html><button>Click me</button>');
-    await page.locator('button').click();
-  }, { snapshots: { aria: true, screen: true } });
+  const traceViewer = await runAndTrace(
+    async () => {
+      await page.setContent('<!DOCTYPE html><button>Click me</button>');
+      await page.locator('button').click();
+    },
+    { snapshots: { aria: true, screen: true } }
+  );
 
   await traceViewer.selectAction('Click');
   await expect(traceViewer.page.locator('.aria-mode-view')).toContainText('button "Click me"');
@@ -2320,12 +2409,15 @@ test('should notify parent when ready to receive messages', async ({ browser, se
       const traceViewerOrigin = new URL(traceViewerURL).origin;
       const iframe = document.createElement('iframe');
       function onMessage(event: MessageEvent) {
-        if (event.origin !== traceViewerOrigin)
+        if (event.origin !== traceViewerOrigin) {
           return;
-        if (event.source !== iframe.contentWindow)
+        }
+        if (event.source !== iframe.contentWindow) {
           return;
-        if (event.data?.method !== 'ready')
+        }
+        if (event.data?.method !== 'ready') {
           return;
+        }
         window.removeEventListener('message', onMessage);
         iframe.remove();
         resolve(event.data);
@@ -2348,35 +2440,44 @@ test('should render blob trace received from opener', async ({ browser, server, 
 
   const [popup] = await Promise.all([
     opener.waitForEvent('popup'),
-    opener.evaluate(({ traceViewerURL, trace }) => {
-      return new Promise<void>(resolve => {
-        const traceViewerOrigin = new URL(traceViewerURL).origin;
-        function onMessage(event: MessageEvent) {
-          if (event.origin !== traceViewerOrigin)
-            return;
-          const target = traceViewerWindow;
-          if (!target || event.source !== target)
-            return;
-          if (event.data?.method !== 'ready')
-            return;
-          window.removeEventListener('message', onMessage);
-          const uint8Array = Uint8Array.from(atob(trace), c => c.charCodeAt(0));
-          target.postMessage({
-            method: 'load',
-            params: {
-              trace: new Blob([uint8Array], { type: 'application/zip' }),
+    opener.evaluate(
+      ({ traceViewerURL, trace }) => {
+        return new Promise<void>(resolve => {
+          const traceViewerOrigin = new URL(traceViewerURL).origin;
+          function onMessage(event: MessageEvent) {
+            if (event.origin !== traceViewerOrigin) {
+              return;
             }
-          }, traceViewerOrigin);
-          resolve();
-        }
-        window.addEventListener('message', onMessage);
-        const traceViewerWindow = window.open(traceViewerURL);
-        if (!traceViewerWindow) {
-          window.removeEventListener('message', onMessage);
-          throw new Error('Failed to open Trace Viewer');
-        }
-      });
-    }, { traceViewerURL, trace: fs.readFileSync(traceFile, 'base64') }),
+            const target = traceViewerWindow;
+            if (!target || event.source !== target) {
+              return;
+            }
+            if (event.data?.method !== 'ready') {
+              return;
+            }
+            window.removeEventListener('message', onMessage);
+            const uint8Array = Uint8Array.from(atob(trace), c => c.charCodeAt(0));
+            target.postMessage(
+              {
+                method: 'load',
+                params: {
+                  trace: new Blob([uint8Array], { type: 'application/zip' }),
+                },
+              },
+              traceViewerOrigin
+            );
+            resolve();
+          }
+          window.addEventListener('message', onMessage);
+          const traceViewerWindow = window.open(traceViewerURL);
+          if (!traceViewerWindow) {
+            window.removeEventListener('message', onMessage);
+            throw new Error('Failed to open Trace Viewer');
+          }
+        });
+      },
+      { traceViewerURL, trace: fs.readFileSync(traceFile, 'base64') }
+    ),
   ]);
 
   await expect(popup.locator('.drop-target')).not.toBeVisible();
@@ -2408,24 +2509,33 @@ test("shouldn't render not-blob trace received from message", async ({ showTrace
   await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
   await expect(traceViewer.actionTitles).not.toBeVisible();
 
-  await traceViewer.page.evaluate(trace => {
-    window.postMessage({
-      method: 'load',
-      params: {
-        trace,
-      }
-    }, '*');
-  }, fs.readFileSync(traceFile, 'base64'));
+  await traceViewer.page.evaluate(
+    trace => {
+      window.postMessage(
+        {
+          method: 'load',
+          params: {
+            trace,
+          },
+        },
+        '*'
+      );
+    },
+    fs.readFileSync(traceFile, 'base64')
+  );
 
   await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
   await expect(traceViewer.actionTitles).not.toBeVisible();
 });
 
-test('should not trip over complex urls in style tags', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35681' },
-}, async ({ runAndTrace, page }) => {
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent(`
+test(
+  'should not trip over complex urls in style tags',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35681' },
+  },
+  async ({ runAndTrace, page }) => {
+    const traceViewer = await runAndTrace(async () => {
+      await page.setContent(`
       <html>
         <head>
           <style>
@@ -2437,7 +2547,7 @@ test('should not trip over complex urls in style tags', {
         </body>
       </html>
     `);
-    const css = `
+      const css = `
       div {
         background-image: url(   'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><style>.cls-1{fill:none}</style></defs><title>Custom Title</title><polyline class="cls-1" points="1 2 3 4"/></svg>');
         color: rgb(1, 2, 3);
@@ -2447,15 +2557,16 @@ test('should not trip over complex urls in style tags', {
         background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><style>.cls-1{fill:none}</style></defs><title>Custom Title</title><polyline class='cls-1' points='1 2 3 4'/></svg>" );
       }
     `;
-    await page.evaluate(css => document.querySelector('style').textContent = css, css);
-  });
+      await page.evaluate(css => (document.querySelector('style').textContent = css), css);
+    });
 
-  const snapshot = await traceViewer.snapshotFrame('Evaluate');
-  // Just "hello world", no gibberish from the <style>.
-  await expect(snapshot.locator('body')).toHaveText('hello world');
-  await expect(snapshot.locator('div')).toHaveCSS('color', 'rgb(1, 2, 3)');
-  await expect(snapshot.locator('span')).toHaveCSS('color', 'rgb(4, 5, 6)');
-});
+    const snapshot = await traceViewer.snapshotFrame('Evaluate');
+    /** Just "hello world", no gibberish from the <style>. */
+    await expect(snapshot.locator('body')).toHaveText('hello world');
+    await expect(snapshot.locator('div')).toHaveCSS('color', 'rgb(1, 2, 3)');
+    await expect(snapshot.locator('span')).toHaveCSS('color', 'rgb(4, 5, 6)');
+  }
+);
 
 test('should render locator descriptions', async ({ runAndTrace, page }) => {
   const traceViewer = await runAndTrace(async () => {
@@ -2474,7 +2585,7 @@ test('should load trace from HTTP with progress indicator', async ({ showTraceVi
   const [traceViewer, res] = await Promise.all([
     showTraceViewer(server.PREFIX),
     new Promise<http.ServerResponse>(resolve => {
-      server.setRoute('/', (req, res) => resolve(res));
+      server.setRoute('/', (_req, res) => resolve(res));
     }),
   ]);
 
@@ -2485,7 +2596,7 @@ test('should load trace from HTTP with progress indicator', async ({ showTraceVi
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Length', file.byteLength);
   res.writeHead(200);
-  // Should become visible after ~200ms
+  /** Should become visible after ~200ms */
   await expect(dialog).toBeVisible();
 
   res.end(file);
@@ -2503,10 +2614,7 @@ test('should filter actions', async ({ runAndTrace, page }) => {
     await expect(page.locator('input')).toBeChecked();
   });
 
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate/,
-    /Expect "toBeChecked"/,
-  ]);
+  await expect(traceViewer.actionTitles).toHaveText([/Navigate/, /Expect "toBeChecked"/]);
   await expect(traceViewer.page.getByText('3 hidden', { exact: true })).toBeVisible();
 
   await traceViewer.page.getByRole('button', { name: 'Filter actions' }).click();
@@ -2518,11 +2626,7 @@ test('should filter actions', async ({ runAndTrace, page }) => {
   `);
 
   await traceViewer.page.locator('.setting').getByText('Getters').click();
-  await expect(traceViewer.actionTitles).toHaveText([
-    /Navigate/,
-    /Get attribute "checked"/,
-    /Expect "toBeChecked"/,
-  ]);
+  await expect(traceViewer.actionTitles).toHaveText([/Navigate/, /Get attribute "checked"/, /Expect "toBeChecked"/]);
   await expect(traceViewer.page.getByText('2 hidden', { exact: true })).toBeVisible();
 
   await traceViewer.page.locator('.setting').getByText('Network routes').click();
@@ -2536,8 +2640,10 @@ test('should filter actions', async ({ runAndTrace, page }) => {
 });
 
 test.describe(() => {
-  // NOTE: In Firefox/WebKit, history.pushState() requires a SecureContext.
-  // On http/about:blank it throws "The operation is insecure".
+  /**
+   * NOTE: In Firefox/WebKit, history.pushState() requires a SecureContext.
+   * On http/about:blank it throws "The operation is insecure".
+   */
   test.use({ ignoreHTTPSErrors: true });
 
   test('should handle failed snapshots due to dialog', async ({ page, httpsServer, runAndTrace }) => {
@@ -2580,7 +2686,7 @@ test('should survive service worker restart', async ({ page, runAndTrace, server
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
     await page.setContent('Old world');
-    await page.evaluate(() => document.body.textContent = 'New world');
+    await page.evaluate(() => (document.body.textContent = 'New world'));
   });
   const snapshot1 = await traceViewer.snapshotFrame('Evaluate');
   await expect(snapshot1.locator('body')).toHaveText('New world');
@@ -2605,7 +2711,10 @@ test('should not navigate on anchor clicks', async ({ runAndTrace, page, server 
     `);
   });
   const snapshot = await traceViewer.snapshotFrame('Set content');
-  const frame = await snapshot.owner().elementHandle().then(handle => handle.contentFrame());
+  const frame = await snapshot
+    .owner()
+    .elementHandle()
+    .then(handle => handle.contentFrame());
 
   const checkLink = async (name: string) => {
     let newPageOpened = false;
@@ -2627,24 +2736,34 @@ test('should not navigate on anchor clicks', async ({ runAndTrace, page, server 
 test('should respect CSSOM changes', async ({ runAndTrace, page, server }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.setContent('<style>button { color: red; }</style><button>Hello</button>');
-    await page.evaluate(() => { (document.styleSheets[0].cssRules[0] as any).style.color = 'blue'; });
+    await page.evaluate(() => {
+      (document.styleSheets[0].cssRules[0] as any).style.color = 'blue';
+    });
 
     await page.setContent('<style>@media { button { color: red; } }</style><button>Hello</button>');
     await page.evaluate(() => {
       window['rule'] = document.styleSheets[0].cssRules[0];
       void 0;
     });
-    await page.evaluate(() => { window['rule'].cssRules[0].style.color = 'black'; });
-    await page.evaluate(() => { window['rule'].insertRule('button:not(.disabled) { color: green; }', 1); });
+    await page.evaluate(() => {
+      window['rule'].cssRules[0].style.color = 'black';
+    });
+    await page.evaluate(() => {
+      window['rule'].insertRule('button:not(.disabled) { color: green; }', 1);
+    });
 
     await page.route('**/style.css', route => {
-      route.fulfill({ body: 'button { color: red; }', }).catch(() => {});
+      route.fulfill({ body: 'button { color: red; }' }).catch(() => {});
     });
     await page.goto(server.EMPTY_PAGE);
     await page.setContent('<link rel="stylesheet" href="style.css"><button>Hello</button>');
-    await page.evaluate(() => { (document.styleSheets[0].cssRules[0] as any).style.color = 'blue'; });
+    await page.evaluate(() => {
+      (document.styleSheets[0].cssRules[0] as any).style.color = 'blue';
+    });
     await page.evaluate(() => '1 + 1');
-    await page.evaluate(() => { document.styleSheets[0].disabled = true; });
+    await page.evaluate(() => {
+      document.styleSheets[0].disabled = true;
+    });
   });
 
   const frame1 = await traceViewer.snapshotFrame('Set content', 0);
@@ -2664,7 +2783,8 @@ test('should respect CSSOM changes', async ({ runAndTrace, page, server }) => {
   const frame7 = await traceViewer.snapshotFrame('Evaluate', 4);
   await expect(frame7.locator('button')).toHaveCSS('color', 'rgb(0, 0, 255)');
   const frame8 = await traceViewer.snapshotFrame('Evaluate', 5);
-  await traceViewer.page.waitForTimeout(1000); // give it time to render wrong color
+  /** give it time to render wrong color */
+  await traceViewer.page.waitForTimeout(1000);
   await expect(frame8.locator('button')).toHaveCSS('color', 'rgb(0, 0, 255)');
   const frame9 = await traceViewer.snapshotFrame('Evaluate', 6);
   await expect(frame9.locator('button')).toHaveCSS('color', 'rgb(0, 0, 0)');
@@ -2684,7 +2804,9 @@ test('should replace meta charset attr that specifies charset', async ({ runAndT
     await page.setContent('<meta charset="shift-jis" />');
   });
   const frame = await traceViewer.snapshotFrame('Set content');
-  await expect.poll(() => frame.locator('body').evaluate(() => document.querySelector('meta')?.outerHTML.toLowerCase())).toBe('<meta charset="utf-8">');
+  await expect
+    .poll(() => frame.locator('body').evaluate(() => document.querySelector('meta')?.outerHTML.toLowerCase()))
+    .toBe('<meta charset="utf-8">');
 });
 
 test('should replace meta content attr that specifies charset', async ({ runAndTrace, page, server }) => {
@@ -2693,13 +2815,15 @@ test('should replace meta content attr that specifies charset', async ({ runAndT
     await page.setContent('<meta http-equiv="Content-Type" content="text/html; charset=Shift_JIS">');
   });
   const frame = await traceViewer.snapshotFrame('Set content');
-  await expect.poll(() => frame.locator('body').evaluate(() => document.querySelector('meta')?.outerHTML.toLowerCase())).toBe('<meta http-equiv="content-type" content="text/html; charset=utf-8">');
+  await expect
+    .poll(() => frame.locator('body').evaluate(() => document.querySelector('meta')?.outerHTML.toLowerCase()))
+    .toBe('<meta http-equiv="content-type" content="text/html; charset=utf-8">');
 });
 
 test('should drop meta http-equiv refresh during recording', async ({ runAndTrace, page, server }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
-    // Use a very large delay so the recorded page does not actually navigate before the snapshot is taken.
+    /** Use a very large delay so the recorded page does not actually navigate before the snapshot is taken. */
     await page.setContent(`
       <head>
         <meta http-equiv="refresh" content="999999; url=https://example.com/evil">
@@ -2709,16 +2833,18 @@ test('should drop meta http-equiv refresh during recording', async ({ runAndTrac
   });
   const frame = await traceViewer.snapshotFrame('Set content');
   await expect(frame.locator('div')).toHaveText('safe');
-  // Refresh META must be stripped from the snapshot, so the iframe is not navigated.
+  /** Refresh META must be stripped from the snapshot, so the iframe is not navigated. */
   await expect.poll(() => frame.locator('head').evaluate(head => head.querySelector('meta[http-equiv]')?.outerHTML.toLowerCase() ?? '')).toBe('');
-  // The trace viewer top-level title and body must remain untouched.
+  /** The trace viewer top-level title and body must remain untouched. */
   await expect(traceViewer.page).toHaveTitle(/Playwright Trace Viewer/);
   await expect(traceViewer.page.locator('body')).not.toHaveAttribute('data-pwned', /.*/);
 });
 
 test('should neutralize meta http-equiv refresh during rendering', async ({ runAndTrace, page, server }) => {
-  // Inject a META refresh directly via DOM manipulation that bypasses the
-  // recording-time strip (so this test specifically validates the renderer-side defense).
+  /**
+   * Inject a META refresh directly via DOM manipulation that bypasses the
+   * recording-time strip (so this test specifically validates the renderer-side defense).
+   */
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);
     await page.evaluate(() => {
@@ -2733,8 +2859,10 @@ test('should neutralize meta http-equiv refresh during rendering', async ({ runA
   });
   const frame = await traceViewer.snapshotFrame('Evaluate');
   await expect(frame.locator('div')).toHaveText('safe');
-  // Even if a META refresh is in the recorded snapshot, the renderer must
-  // neutralize the http-equiv and content attributes so it has no effect.
+  /**
+   * Even if a META refresh is in the recorded snapshot, the renderer must
+   * neutralize the http-equiv and content attributes so it has no effect.
+   */
   await expect.poll(() => frame.locator('head').evaluate(head => !!head.querySelector('meta[http-equiv="refresh"]'))).toBe(false);
   await expect(traceViewer.page).toHaveTitle(/Playwright Trace Viewer/);
 });
@@ -2771,10 +2899,12 @@ test('snapshot iframes should be sandboxed', async ({ runAndTrace, page, server 
 
 test('should capture iframe with srcdoc', async ({ page, server, runAndTrace }) => {
   await page.route('**/empty.html', route => {
-    void route.fulfill({
-      body: `<iframe srcdoc="<button>Hello iframe</button>"></iframe>`,
-      contentType: 'text/html'
-    }).catch(() => {});
+    void route
+      .fulfill({
+        body: `<iframe srcdoc="<button>Hello iframe</button>"></iframe>`,
+        contentType: 'text/html',
+      })
+      .catch(() => {});
   });
 
   const traceViewer = await runAndTrace(async () => {
@@ -2800,8 +2930,10 @@ test('should render snapshots from the second chunk', async ({ context, page, se
   await page.hover('"Click"');
   await context.tracing.stopChunk({ path: testInfo.outputPath('trace2.zip') });
 
-  // Snapshots in the second chunk must be self-contained and not reference
-  // snapshot state from the first chunk.
+  /**
+   * Snapshots in the second chunk must be self-contained and not reference
+   * snapshot state from the first chunk.
+   */
   const traceViewer = await showTraceViewer(testInfo.outputPath('trace2.zip'));
   const frame = await traceViewer.snapshotFrame('Hover');
   await expect(frame.locator('button')).toHaveText('Click');
@@ -2811,7 +2943,5 @@ test('take trace paths via stdin', async ({ showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { stdin: true });
   await expect(traceViewer.page).toHaveTitle('Playwright Trace Viewer');
   traceViewer.process.write(traceFile);
-  await expect(traceViewer.actionTitles).toContainText([
-    /Create page/,
-  ]);
+  await expect(traceViewer.actionTitles).toContainText([/Create page/]);
 });

@@ -28,8 +28,12 @@ const stats = {
 
 export const Default = () => {
   const [filterText, setFilterText] = React.useState('');
-  return <>
-    <GlobalFilterView stats={stats} filterText={filterText} setFilterText={setFilterText} />
-    <form hidden><input data-testid='filter-text' readOnly value={filterText} /></form>
-  </>;
+  return (
+    <>
+      <GlobalFilterView stats={stats} filterText={filterText} setFilterText={setFilterText} />
+      <form hidden>
+        <input data-testid='filter-text' readOnly value={filterText} />
+      </form>
+    </>
+  );
 };

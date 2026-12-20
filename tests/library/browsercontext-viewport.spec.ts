@@ -22,11 +22,11 @@ import { verifyViewport } from '../config/utils';
 import { server as coreServer } from '../../packages/playwright-core/lib/coreBundle';
 const { deviceDescriptors } = coreServer;
 
-it('should get the proper default viewport size', async ({ page, server }) => {
+it('should get the proper default viewport size', async ({ page, server: _server }) => {
   await verifyViewport(page, 1280, 720);
 });
 
-it('should set the proper viewport size', async ({ page, server }) => {
+it('should set the proper viewport size', async ({ page, server: _server }) => {
   await verifyViewport(page, 1280, 720);
   await page.setViewportSize({ width: 345, height: 456 });
   await verifyViewport(page, 345, 456);
@@ -51,12 +51,13 @@ it('should return correct outerWidth and outerHeight', async ({ page }) => {
 it('landscape viewport should have width larger than height', async () => {
   for (const device in deviceDescriptors) {
     const configuration = deviceDescriptors[device];
-    if (device.includes('landscape') || device.includes('Landscape'))
+    if (device.includes('landscape') || device.includes('Landscape')) {
       expect(configuration.viewport.width).toBeGreaterThan(configuration.viewport.height);
+    }
   }
 });
 
-it('should emulate device width', async ({ page, server }) => {
+it('should emulate device width', async ({ page, server: _server }) => {
   expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
   await page.setViewportSize({ width: 300, height: 300 });
   expect(await page.evaluate(() => window.screen.width)).toBe(300);
@@ -76,7 +77,7 @@ it('should emulate device width', async ({ page, server }) => {
   expect(await page.evaluate(() => matchMedia('(device-width: 500px)').matches)).toBe(true);
 });
 
-it('should emulate device height', async ({ page, server }) => {
+it('should emulate device height', async ({ page, server: _server }) => {
   expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
   await page.setViewportSize({ width: 300, height: 300 });
   expect(await page.evaluate(() => window.screen.height)).toBe(300);
@@ -102,7 +103,7 @@ it('should emulate availWidth and availHeight', async ({ page }) => {
   expect(await page.evaluate(() => window.screen.availHeight)).toBe(600);
 });
 
-it('should not have touch by default', async ({ page, server, browserName, platform }) => {
+it('should not have touch by default', async ({ page, server, browserName: _browserName, platform: _platform }) => {
   await page.goto(server.PREFIX + '/mobile.html');
   expect(await page.evaluate(() => 'ontouchstart' in window)).toBe(false);
 });
@@ -115,7 +116,10 @@ it('should throw on tap if hasTouch is not enabled', async ({ page }) => {
     expect(error.message).toContain('The page does not support tap');
   }
   {
-    const error = await page.locator('div').tap().catch(e => e);
+    const error = await page
+      .locator('div')
+      .tap()
+      .catch(e => e);
     expect(error).toBeTruthy();
     expect(error.message).toContain('The page does not support tap');
   }
@@ -135,11 +139,12 @@ browserTest('should keep touch emulation after screenshot beyond viewport', asyn
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<div id="tall" style="height:3000px">tall</div>`);
-  const probe = () => page.evaluate(() => ({
-    ontouchstart: 'ontouchstart' in window,
-    maxTouchPoints: navigator.maxTouchPoints,
-    coarse: matchMedia('(pointer: coarse)').matches,
-  }));
+  const probe = () =>
+    page.evaluate(() => ({
+      ontouchstart: 'ontouchstart' in window,
+      maxTouchPoints: navigator.maxTouchPoints,
+      coarse: matchMedia('(pointer: coarse)').matches,
+    }));
   const expected = await probe();
   expect(expected.ontouchstart).toBe(true);
   await page.screenshot({ fullPage: true });
@@ -151,10 +156,10 @@ browserTest('should keep touch emulation after screenshot beyond viewport', asyn
   await context.close();
 });
 
-it('should set both screen and viewport options', async ({ contextFactory, browserName, isBidi }) => {
+it('should set both screen and viewport options', async ({ contextFactory, browserName: _browserName, isBidi: _isBidi }) => {
   const context = await contextFactory({
-    screen: { 'width': 1280, 'height': 720 },
-    viewport: { 'width': 1000, 'height': 600 },
+    screen: { width: 1280, height: 720 },
+    viewport: { width: 1000, height: 600 },
   });
   const page = await context.newPage();
   const screen = await page.evaluate(() => ({ w: screen.width, h: screen.height }));
@@ -163,7 +168,7 @@ it('should set both screen and viewport options', async ({ contextFactory, brows
   expect(inner).toEqual({ w: 1000, h: 600 });
 });
 
-browserTest('should report null viewportSize when given null viewport', async ({ browser, server }) => {
+browserTest('should report null viewportSize when given null viewport', async ({ browser, server: _server }) => {
   const context = await browser.newContext({ viewport: null });
   const page = await context.newPage();
   expect(page.viewportSize()).toBe(null);
@@ -179,16 +184,19 @@ browserTest('should drag with high dpi', async ({ browser, server, headless }) =
   await page.mouse.down();
   await page.hover('#target');
   await page.mouse.up();
-  expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true); // could not find source in target
+  /** could not find source in target */
+  expect(await page.$eval('#target', target => target.contains(document.querySelector('#source')))).toBe(true);
   await page.close();
 });
 
 it('WebKit Windows headed should have a minimal viewport', async ({ contextFactory, browserName, headless, isWindows }) => {
   it.skip(browserName !== 'webkit' || headless || !isWindows, 'Not relevant for this browser');
 
-  await expect(contextFactory({
-    viewport: { 'width': 100, 'height': 100 },
-  })).rejects.toThrow('WebKit on Windows has a minimal viewport of 250x240.');
+  await expect(
+    contextFactory({
+      viewport: { width: 100, height: 100 },
+    })
+  ).rejects.toThrow('WebKit on Windows has a minimal viewport of 250x240.');
 
   const context = await contextFactory();
   const page = await context.newPage();

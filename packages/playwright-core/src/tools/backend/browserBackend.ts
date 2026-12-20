@@ -35,7 +35,7 @@ export type BrowserBackendOptions = {
   idleTimer?: IdleTimer;
 };
 
-export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictoolschange: [] }> implements ServerBackend {
+export class BrowserBackend extends EventEmitter<{ disconnected: []; dynamictoolschange: [] }> implements ServerBackend {
   private _tools: Tool[];
   private _context: Context | undefined;
   private _sessionLog: SessionLog | undefined;
@@ -54,8 +54,9 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._disposeCallback = options.dispose;
     this._idleTimer = options.idleTimer;
     const markDisconnected = () => {
-      if (this._disconnected)
+      if (this._disconnected) {
         return;
+      }
       backendDebug('browser disconnected');
       this._disconnected = true;
       this.emit('disconnected');
@@ -79,14 +80,19 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   }
 
   async dispose() {
-    if (this._disposed)
+    if (this._disposed) {
       return;
+    }
     this._disposed = true;
     await this._context?.dispose().catch(e => debug('pw:tools:error')(e));
     await this._disposeCallback?.().catch(e => debug('pw:tools:error')(e));
   }
 
-  async callTool(name: string, rawArguments: mcpServer.CallToolRequest['params']['arguments'] & { _meta?: Record<string, any> } = {}, signal?: AbortSignal): Promise<mcpServer.CallToolResult> {
+  async callTool(
+    name: string,
+    rawArguments: mcpServer.CallToolRequest['params']['arguments'] & { _meta?: Record<string, any> } = {},
+    signal?: AbortSignal
+  ): Promise<mcpServer.CallToolResult> {
     this._idleTimer?.poke();
     const json = !!rawArguments._meta?.json;
     const formatError = (message: string): mcpServer.CallToolResult => ({
@@ -102,16 +108,18 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
       try {
         parsedArguments = tool.schema.inputSchema.parse(rawArguments);
       } catch (error) {
-        if (error instanceof z.ZodError)
+        if (error instanceof z.ZodError) {
           return formatError(`Invalid arguments for tool "${name}":\n${z.prettifyError(error)}`);
+        }
         throw error;
       }
       handle = (params, response) => tool.handle(context, params, response, signal);
     } else {
       const webmcpTool = context.currentWebMCPTools().find(tool => tool.schema.name === name);
-      if (!webmcpTool)
+      if (!webmcpTool) {
         return formatError(`Tool "${name}" not found`);
-      // Page-registered WebMCP tools validate their own input, only strip the meta.
+      }
+      /** Page-registered WebMCP tools validate their own input, only strip the meta. */
       parsedArguments = { ...rawArguments };
       delete parsedArguments._meta;
       handle = webmcpTool.handle;
@@ -124,12 +132,19 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     let responseObject: mcpServer.CallToolResult & { isClose?: boolean };
     try {
       await handle(parsedArguments, response);
-      for (const reason of context.drainPendingUnhandledRejections())
+      for (const reason of context.drainPendingUnhandledRejections()) {
         response.addError(formatRejectionReason(reason));
+      }
       responseObject = await response.serialize();
       this._sessionLog?.logResponse(name, parsedArguments, responseObject);
     } catch (error: any) {
-      const messages = [String(error), ...context.drainPendingUnhandledRejections().filter(reason => reason !== error).map(formatRejectionReason)];
+      const messages = [
+        String(error),
+        ...context
+          .drainPendingUnhandledRejections()
+          .filter(reason => reason !== error)
+          .map(formatRejectionReason),
+      ];
       responseObject = formatError(messages.join('\n\n'));
     } finally {
       context.setRunningTool(undefined);
@@ -143,7 +158,8 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
 }
 
 function formatRejectionReason(reason: unknown): string {
-  if (reason instanceof Error)
+  if (reason instanceof Error) {
     return reason.stack ?? reason.message;
+  }
   return String(reason);
 }

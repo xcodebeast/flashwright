@@ -27,8 +27,8 @@ import type { Builtins } from '../../packages/injected/src/utilityScript';
 export const base = test;
 
 export const baseTest = mergeTests(base, platformTest, testModeTest)
-    .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures)
-    .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures);
+  .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures)
+  .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures);
 
 export function step<This extends Object, Args extends any[], Return>(
   target: (this: This, ...args: Args) => Promise<Return>,

@@ -65,10 +65,12 @@ test('should capture multiple screenshots in one annotation', async ({ connectTo
 
   const annotatePromise = cli('show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   await expect(dashboard.locator('.annotate-modal-image')).toBeVisible({ timeout: 15_000 });
-  // First annotation on initial frame.
+  /** First annotation on initial frame. */
   let box = await dashboard.locator('.annotate-modal-image').boundingBox();
   await dashboard.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.2);
   await dashboard.mouse.down();
@@ -77,12 +79,12 @@ test('should capture multiple screenshots in one annotation', async ({ connectTo
   await dashboard.locator('.annotations-textarea').fill('first');
   await dashboard.locator('.annotations-textarea').press('Enter');
 
-  // Deselect overlay (sidebar stays), then capture a second frame via the toolbar button.
+  /** Deselect overlay (sidebar stays), then capture a second frame via the toolbar button. */
   await dashboard.getByRole('button', { name: 'Done annotating' }).click();
   await expect(dashboard.locator('.annotate-overlay')).toHaveCount(0);
   await dashboard.getByRole('button', { name: /^(Take|Add) screenshot$/ }).click();
 
-  // New frame auto-selected; draw + label.
+  /** New frame auto-selected; draw + label. */
   await expect(dashboard.locator('.annotate-sidebar-thumb')).toHaveCount(2);
   await expect(dashboard.locator('.annotate-overlay')).toBeVisible();
   box = await dashboard.locator('.annotate-modal-image').boundingBox();
@@ -118,14 +120,16 @@ test('should abort annotation when last screenshot is removed', async ({ connect
 
   const annotatePromise = cli('show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   await expect(dashboard.locator('.annotate-sidebar-thumb')).toHaveCount(1, { timeout: 15_000 });
 
-  // Close the fullscreen overlay first so the sidebar remove button is accessible.
+  /** Close the fullscreen overlay first so the sidebar remove button is accessible. */
   await dashboard.getByRole('button', { name: 'Done annotating' }).click();
 
-  // Remove the only screenshot — should abort the annotation
+  /** Remove the only screenshot — should abort the annotation */
   await dashboard.locator('.annotate-sidebar-thumb-remove').click();
 
   const { output, exitCode } = await annotatePromise;
@@ -148,17 +152,19 @@ test('should abort MCP annotation when last screenshot is removed', async ({ con
 
   const annotatePromise = client.callTool({ name: 'browser_annotate' });
   let done = false;
-  void annotatePromise.then(() => { done = true; });
+  void annotatePromise.then(() => {
+    done = true;
+  });
 
   const browser = await connectToDashboard(bindTitle);
   try {
     const dashboard = browser.contexts()[0].pages()[0];
     await expect(dashboard.locator('.annotate-sidebar-thumb')).toHaveCount(1, { timeout: 15_000 });
 
-    // Close the fullscreen overlay first so the sidebar remove button is accessible.
+    /** Close the fullscreen overlay first so the sidebar remove button is accessible. */
     await dashboard.getByRole('button', { name: 'Done annotating' }).click();
 
-    // Remove the only screenshot — should abort
+    /** Remove the only screenshot — should abort */
     await dashboard.locator('.annotate-sidebar-thumb-remove').click();
   } finally {
     await browser.close().catch(() => {});
@@ -179,14 +185,14 @@ test('user-initiated annotate downloads zip with feedback.md', async ({ connectT
   const dashboard = browser.contexts()[0].pages()[0];
   await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
 
-  // Start with an aborting picker to verify cancellation keeps the session intact.
+  /** Start with an aborting picker to verify cancellation keeps the session intact. */
   await mockAbortingFilePicker(dashboard);
 
-  // Enter annotate via toolbar (user-initiated).
+  /** Enter annotate via toolbar (user-initiated). */
   await dashboard.getByRole('button', { name: /^(Take|Add) screenshot$/ }).click();
   await expect(dashboard.locator('.annotate-modal-image')).toBeVisible();
 
-  // Draw an annotation.
+  /** Draw an annotation. */
   const box = await dashboard.locator('.annotate-modal-image').boundingBox();
   await dashboard.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.2);
   await dashboard.mouse.down();
@@ -195,19 +201,21 @@ test('user-initiated annotate downloads zip with feedback.md', async ({ connectT
   await dashboard.locator('.annotations-textarea').fill('zip-test');
   await dashboard.locator('.annotations-textarea').press('Enter');
 
-  // Close overlay, type feedback, submit → picker aborts.
+  /** Close overlay, type feedback, submit → picker aborts. */
   await dashboard.getByRole('button', { name: 'Done annotating' }).click();
   await dashboard.locator('.annotate-sidebar-feedback').fill('My feedback');
   await dashboard.getByRole('button', { name: 'Submit', exact: true }).click();
 
-  // Session must still be open with data intact.
+  /** Session must still be open with data intact. */
   await expect(dashboard.locator('.annotate-sidebar')).toBeVisible();
   await expect(dashboard.locator('.annotate-sidebar-thumb')).toHaveCount(1);
-  // Wait until the in-flight (aborted) submit fully resolves and the button is re-enabled,
-  // otherwise installing the next picker mid-flight would race.
+  /**
+   * Wait until the in-flight (aborted) submit fully resolves and the button is re-enabled,
+   * otherwise installing the next picker mid-flight would race.
+   */
   await expect(dashboard.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled({ timeout: 15_000 });
 
-  // Now install a capturing picker and submit for real.
+  /** Now install a capturing picker and submit for real. */
   const awaitZipBytes = await installSaveFilePickerMock(dashboard);
   await dashboard.getByRole('button', { name: 'Submit', exact: true }).click();
 
@@ -238,7 +246,9 @@ test('should capture annotations via show --annotate', async ({ connectToDashboa
 
   const annotatePromise = cli('show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   await drawAndSubmitAnnotation(dashboard, 'hello');
 
@@ -256,7 +266,9 @@ test('should route annotate to a running port dashboard', async ({ cli, server, 
 
   const annotatePromise = cli('show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   await drawAndSubmitAnnotation(dashboard, 'routed');
 
@@ -272,7 +284,9 @@ test('should start dashboard and annotate when no dashboard is running', async (
 
   const annotatePromise = cli('show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   const browser = await connectToDashboard(bindTitle);
   try {
@@ -296,7 +310,9 @@ test('should enter annotate mode on fresh dashboard.tsx mount with -s --annotate
 
   const annotatePromise = cli('-s=second', 'show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   const browser = await connectToDashboard(bindTitle);
   try {
@@ -328,7 +344,9 @@ test('should annotate via direct browser_annotate MCP call', async ({ connectToD
 
   const annotatePromise = client.callTool({ name: 'browser_annotate' });
   let done = false;
-  void annotatePromise.then(() => { done = true; });
+  void annotatePromise.then(() => {
+    done = true;
+  });
 
   const browser = await connectToDashboard(bindTitle);
   try {
@@ -347,8 +365,10 @@ test('should annotate via direct browser_annotate MCP call', async ({ connectToD
 });
 
 test('should annotate when context has no fixed viewport', async ({ connectToDashboard, boundBrowser, startClient, cliEnv, server }) => {
-  // Simulates headed `playwright-cli open --headed`, which launches with viewport: null
-  // so that the browser window controls the page size. https://github.com/microsoft/playwright/issues/40565
+  /**
+   * Simulates headed `playwright-cli open --headed`, which launches with viewport: null
+   * so that the browser window controls the page size. https://github.com/microsoft/playwright/issues/40565
+   */
   const context = await boundBrowser.newContext({ viewport: null });
   const page = await context.newPage();
   expect(page.viewportSize()).toBe(null);
@@ -365,7 +385,9 @@ test('should annotate when context has no fixed viewport', async ({ connectToDas
 
   const annotatePromise = client.callTool({ name: 'browser_annotate' });
   let done = false;
-  void annotatePromise.then(() => { done = true; });
+  void annotatePromise.then(() => {
+    done = true;
+  });
 
   const browser = await connectToDashboard(bindTitle);
   try {
@@ -442,11 +464,14 @@ test('should cancel browser_annotate when the MCP client disconnects', async ({ 
   }
 });
 
-
 test('should switch screencast to -s session on show --annotate', async ({ connectToDashboard, cli, server }) => {
   test.slow();
   server.setContent('/red', '<html><head><style>html,body{margin:0;height:100vh;background:#ff0000}</style></head><body></body></html>', 'text/html');
-  server.setContent('/green', '<html><head><style>html,body{margin:0;height:100vh;background:#00ff00}</style></head><body></body></html>', 'text/html');
+  server.setContent(
+    '/green',
+    '<html><head><style>html,body{margin:0;height:100vh;background:#00ff00}</style></head><body></body></html>',
+    'text/html'
+  );
 
   await cli('-s=first', 'open', server.PREFIX + '/red');
   await cli('-s=second', 'open', server.PREFIX + '/green');
@@ -457,35 +482,49 @@ test('should switch screencast to -s session on show --annotate', async ({ conne
   const dashboard = browser.contexts()[0].pages()[0];
   await expect(dashboard.locator('#display')).toBeVisible({ timeout: 30_000 });
 
-  const sampleCenter = () => dashboard.evaluate(() => {
-    const img = document.querySelector('#display') as HTMLImageElement | null;
-    if (!img || !img.naturalWidth)
-      return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(img, img.naturalWidth / 2, img.naturalHeight / 2, 1, 1, 0, 0, 1, 1);
-    const [r, g] = ctx.getImageData(0, 0, 1, 1).data;
-    return { r, g };
-  });
+  const sampleCenter = () =>
+    dashboard.evaluate(() => {
+      const img = document.querySelector('#display') as HTMLImageElement | null;
+      if (!img || !img.naturalWidth) {
+        return null;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, img.naturalWidth / 2, img.naturalHeight / 2, 1, 1, 0, 0, 1, 1);
+      const [r, g] = ctx.getImageData(0, 0, 1, 1).data;
+      return { r, g };
+    });
 
-  await expect.poll(async () => {
-    const c = await sampleCenter();
-    return !!(c && c.r > 200 && c.g < 50);
-  }, { timeout: 15000 }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const c = await sampleCenter();
+        return !!(c && c.r > 200 && c.g < 50);
+      },
+      { timeout: 15000 }
+    )
+    .toBe(true);
 
   const annotatePromise = cli('-s=second', 'show', '--annotate');
   let done = false;
-  void annotatePromise.finally(() => { done = true; });
+  void annotatePromise.finally(() => {
+    done = true;
+  });
 
   await expect(dashboard.getByRole('main', { name: 'Dashboard: annotate' })).toBeVisible({ timeout: 15_000 });
   await expect(activeSession(dashboard)).toHaveAccessibleName('Session second', { timeout: 30_000 });
 
-  await expect.poll(async () => {
-    const c = await sampleCenter();
-    return !!(c && c.g > 200 && c.r < 50);
-  }, { timeout: 15000 }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const c = await sampleCenter();
+        return !!(c && c.g > 200 && c.r < 50);
+      },
+      { timeout: 15000 }
+    )
+    .toBe(true);
 
   await drawAndSubmitAnnotation(dashboard, 'session switch');
   const { exitCode } = await annotatePromise;
@@ -493,7 +532,15 @@ test('should switch screencast to -s session on show --annotate', async ({ conne
   expect(exitCode).toBe(0);
 });
 
-test('should disengage annotate mode when --annotate client disconnects', async ({ connectToDashboard, cli, childProcess, cliEnv, mcpBrowser, mcpHeadless, server }) => {
+test('should disengage annotate mode when --annotate client disconnects', async ({
+  connectToDashboard,
+  cli,
+  childProcess,
+  cliEnv,
+  mcpBrowser,
+  mcpHeadless,
+  server,
+}) => {
   await cli('open', server.EMPTY_PAGE);
   const bindTitle = `--playwright-internal--${crypto.randomUUID()}`;
   await cli('show', { bindTitle });

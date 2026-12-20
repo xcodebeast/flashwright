@@ -6,8 +6,10 @@
  * https://github.com/jestjs/jest/blob/v30.2.0/LICENSE
  */
 
-// Adapted from jest/packages/expect/src/__tests__/matchers.test.js,
-// asymmetricMatchers.test.ts and toThrowMatchers.test.ts.
+/**
+ * Adapted from jest/packages/expect/src/__tests__/matchers.test.js,
+ * asymmetricMatchers.test.ts and toThrowMatchers.test.ts.
+ */
 
 import { test, expect } from './pageTest';
 
@@ -63,11 +65,13 @@ test.describe('.toBe()', () => {
     try {
       expect(actual).toBe(expected);
     } catch (error) {
-      expect(error.matcherResult).toEqual(expect.objectContaining({
-        actual,
-        expected,
-        name: 'toBe',
-      }));
+      expect(error.matcherResult).toEqual(
+        expect.objectContaining({
+          actual,
+          expected,
+          name: 'toBe',
+        })
+      );
     }
   });
 });
@@ -176,11 +180,13 @@ test.describe('.toEqual()', () => {
     try {
       expect(actual).toEqual(expected);
     } catch (error) {
-      expect(error.matcherResult).toEqual(expect.objectContaining({
-        actual,
-        expected,
-        name: 'toEqual',
-      }));
+      expect(error.matcherResult).toEqual(
+        expect.objectContaining({
+          actual,
+          expected,
+          name: 'toEqual',
+        })
+      );
     }
   });
 
@@ -238,25 +244,29 @@ test.describe('.toBeInstanceOf()', () => {
   class C extends B {}
   class E extends C {}
 
-  for (const [i, [a, b]] of ([
-    [new Map(), Map],
-    [[], Array],
-    [new A(), A],
-    [new C(), B],
-    [new E(), B],
-  ] as const).entries()) {
+  for (const [i, [a, b]] of (
+    [
+      [new Map(), Map],
+      [[], Array],
+      [new A(), A],
+      [new C(), B],
+      [new E(), B],
+    ] as const
+  ).entries()) {
     test(`passing instanceof #${i}`, () => {
       expect(() => expect(a).not.toBeInstanceOf(b)).toThrow();
       expect(a).toBeInstanceOf(b);
     });
   }
 
-  for (const [i, [a, b]] of ([
-    ['a', String],
-    [1, Number],
-    [true, Boolean],
-    [new A(), B],
-  ] as const).entries()) {
+  for (const [i, [a, b]] of (
+    [
+      ['a', String],
+      [1, Number],
+      [true, Boolean],
+      [new A(), B],
+    ] as const
+  ).entries()) {
     test(`failing instanceof #${i}`, () => {
       expect(() => expect(a).toBeInstanceOf(b)).toThrow();
       expect(a).not.toBeInstanceOf(b);
@@ -410,28 +420,32 @@ test.describe('.toContain(), .toContainEqual()', () => {
     expect(() => expect(iterable).not.toContainEqual(1)).toThrow();
   });
 
-  for (const [i, [list, v]] of ([
-    [[1, 2, 3, 4], 1],
-    [['a', 'b', 'c', 'd'], 'a'],
-    [[undefined, null], null],
-    [[undefined, null], undefined],
-    ['abcdef', 'abc'],
-    ['11112111', '2'],
-    [new Set(['abc', 'def']), 'abc'],
-    [typedArray, 1],
-  ] as const).entries()) {
+  for (const [i, [list, v]] of (
+    [
+      [[1, 2, 3, 4], 1],
+      [['a', 'b', 'c', 'd'], 'a'],
+      [[undefined, null], null],
+      [[undefined, null], undefined],
+      ['abcdef', 'abc'],
+      ['11112111', '2'],
+      [new Set(['abc', 'def']), 'abc'],
+      [typedArray, 1],
+    ] as const
+  ).entries()) {
     test(`contains #${i}`, () => {
       expect(list).toContain(v);
       expect(() => expect(list).not.toContain(v)).toThrow();
     });
   }
 
-  for (const [i, [list, v]] of ([
-    [[1, 2, 3], 4],
-    [[null, undefined], 1],
-    [[{}, []], []],
-    [[{}, []], {}],
-  ] as const).entries()) {
+  for (const [i, [list, v]] of (
+    [
+      [[1, 2, 3], 4],
+      [[null, undefined], 1],
+      [[{}, []], []],
+      [[{}, []], {}],
+    ] as const
+  ).entries()) {
     test(`does not contain #${i}`, () => {
       expect(list).not.toContain(v);
       expect(() => expect(list).toContain(v)).toThrow();
@@ -442,13 +456,15 @@ test.describe('.toContain(), .toContainEqual()', () => {
     expect(() => expect(null).toContain(1)).toThrow();
   });
 
-  for (const [i, [list, v]] of ([
-    [[1, 2, 3, 4], 1],
-    [['a', 'b', 'c', 'd'], 'a'],
-    [[undefined, null], null],
-    [[{ a: 'b' }, { a: 'c' }], { a: 'b' }],
-    [new Set([1, 2, 3, 4]), 1],
-  ] as const).entries()) {
+  for (const [i, [list, v]] of (
+    [
+      [[1, 2, 3, 4], 1],
+      [['a', 'b', 'c', 'd'], 'a'],
+      [[undefined, null], null],
+      [[{ a: 'b' }, { a: 'c' }], { a: 'b' }],
+      [new Set([1, 2, 3, 4]), 1],
+    ] as const
+  ).entries()) {
     test(`contains a value equal #${i}`, () => {
       expect(list).toContainEqual(v);
       expect(() => expect(list).not.toContainEqual(v)).toThrow();
@@ -522,28 +538,32 @@ test.describe('.toMatch()', () => {
     });
   }
 
-  for (const [i, [n1, n2]] of ([
-    [1, 'foo'],
-    [{}, 'foo'],
-    [[], 'foo'],
-    [true, 'foo'],
-    [/foo/i, 'foo'],
-    [() => {}, 'foo'],
-    [undefined, 'foo'],
-  ] as const).entries()) {
+  for (const [i, [n1, n2]] of (
+    [
+      [1, 'foo'],
+      [{}, 'foo'],
+      [[], 'foo'],
+      [true, 'foo'],
+      [/foo/i, 'foo'],
+      [() => {}, 'foo'],
+      [undefined, 'foo'],
+    ] as const
+  ).entries()) {
     test(`throws if non String actual value passed #${i}`, () => {
       expect(() => expect(n1).toMatch(n2)).toThrow();
     });
   }
 
-  for (const [i, [n1, n2]] of ([
-    ['foo', 1],
-    ['foo', {}],
-    ['foo', []],
-    ['foo', true],
-    ['foo', () => {}],
-    ['foo', undefined],
-  ] as const).entries()) {
+  for (const [i, [n1, n2]] of (
+    [
+      ['foo', 1],
+      ['foo', {}],
+      ['foo', []],
+      ['foo', true],
+      ['foo', () => {}],
+      ['foo', undefined],
+    ] as const
+  ).entries()) {
     test(`throws if non String/RegExp expected value passed #${i}`, () => {
       expect(() => expect(n1).toMatch(n2 as any)).toThrow();
     });
@@ -562,27 +582,31 @@ test.describe('.toMatch()', () => {
 });
 
 test.describe('.toHaveLength', () => {
-  for (const [i, [received, length]] of ([
-    [[1, 2], 2],
-    [[], 0],
-    [['a', 'b'], 2],
-    ['abc', 3],
-    ['', 0],
-    [() => {}, 0],
-  ] as const).entries()) {
+  for (const [i, [received, length]] of (
+    [
+      [[1, 2], 2],
+      [[], 0],
+      [['a', 'b'], 2],
+      ['abc', 3],
+      ['', 0],
+      [() => {}, 0],
+    ] as const
+  ).entries()) {
     test(`{pass: true} toHaveLength(${length}) #${i}`, () => {
       expect(received).toHaveLength(length);
       expect(() => expect(received).not.toHaveLength(length)).toThrow();
     });
   }
 
-  for (const [i, [received, length]] of ([
-    [[1, 2], 3],
-    [[], 1],
-    [['a', 'b'], 99],
-    ['abc', 66],
-    ['', 1],
-  ] as const).entries()) {
+  for (const [i, [received, length]] of (
+    [
+      [[1, 2], 3],
+      [[], 1],
+      [['a', 'b'], 99],
+      ['abc', 66],
+      ['', 1],
+    ] as const
+  ).entries()) {
     test(`{pass: false} toHaveLength(${length}) #${i}`, () => {
       expect(received).not.toHaveLength(length);
       expect(() => expect(received).toHaveLength(length)).toThrow();
@@ -597,70 +621,80 @@ test.describe('.toHaveLength', () => {
 });
 
 test.describe('.toHaveProperty()', () => {
-  for (const [i, [obj, keyPath, value]] of ([
-    [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d', 1],
-    [{ a: { b: { c: { d: 1 } } } }, ['a', 'b', 'c', 'd'], 1],
-    [{ 'a.b.c.d': 1 }, ['a.b.c.d'], 1],
-    [{ a: { b: [1, 2, 3] } }, ['a', 'b', 1], 2],
-    [{ a: { b: [1, 2, 3] } }, ['a', 'b', 1], expect.any(Number)],
-    [{ a: 0 }, 'a', 0],
-    [{ a: { b: undefined } }, 'a.b', undefined],
-    [{ a: { b: { c: 5 } } }, 'a.b', { c: 5 }],
-    [{ a: { b: [{ c: [{ d: 1 }] }] } }, 'a.b[0].c[0].d', 1],
-    [{ '': 1 }, '', 1],
-  ] as const).entries()) {
+  for (const [i, [obj, keyPath, value]] of (
+    [
+      [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d', 1],
+      [{ a: { b: { c: { d: 1 } } } }, ['a', 'b', 'c', 'd'], 1],
+      [{ 'a.b.c.d': 1 }, ['a.b.c.d'], 1],
+      [{ a: { b: [1, 2, 3] } }, ['a', 'b', 1], 2],
+      [{ a: { b: [1, 2, 3] } }, ['a', 'b', 1], expect.any(Number)],
+      [{ a: 0 }, 'a', 0],
+      [{ a: { b: undefined } }, 'a.b', undefined],
+      [{ a: { b: { c: 5 } } }, 'a.b', { c: 5 }],
+      [{ a: { b: [{ c: [{ d: 1 }] }] } }, 'a.b[0].c[0].d', 1],
+      [{ '': 1 }, '', 1],
+    ] as const
+  ).entries()) {
     test(`{pass: true} toHaveProperty with value #${i}`, () => {
       expect(obj).toHaveProperty(keyPath as any, value);
       expect(() => expect(obj).not.toHaveProperty(keyPath as any, value)).toThrow();
     });
   }
 
-  for (const [i, [obj, keyPath, value]] of ([
-    [{ a: { b: { c: { d: 1 } } } }, 'a.b.ttt.d', 1],
-    [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d', 2],
-    [{ 'a.b.c.d': 1 }, 'a.b.c.d', 2],
-    [{ a: { b: { c: {} } } }, 'a.b.c.d', 1],
-    [{ a: 1 }, 'a.b.c.d', 5],
-    [{}, 'a', 'test'],
-    [{ a: { b: 3 } }, 'a.b', undefined],
-  ] as const).entries()) {
+  for (const [i, [obj, keyPath, value]] of (
+    [
+      [{ a: { b: { c: { d: 1 } } } }, 'a.b.ttt.d', 1],
+      [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d', 2],
+      [{ 'a.b.c.d': 1 }, 'a.b.c.d', 2],
+      [{ a: { b: { c: {} } } }, 'a.b.c.d', 1],
+      [{ a: 1 }, 'a.b.c.d', 5],
+      [{}, 'a', 'test'],
+      [{ a: { b: 3 } }, 'a.b', undefined],
+    ] as const
+  ).entries()) {
     test(`{pass: false} toHaveProperty with value #${i}`, () => {
       expect(() => expect(obj).toHaveProperty(keyPath, value)).toThrow();
       expect(obj).not.toHaveProperty(keyPath, value);
     });
   }
 
-  for (const [i, [obj, keyPath]] of ([
-    [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d'],
-    [{ a: { b: { c: { d: 1 } } } }, ['a', 'b', 'c', 'd']],
-    [{ 'a.b.c.d': 1 }, ['a.b.c.d']],
-    [{ a: 0 }, 'a'],
-    [{ a: { b: undefined } }, 'a.b'],
-  ] as const).entries()) {
+  for (const [i, [obj, keyPath]] of (
+    [
+      [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d'],
+      [{ a: { b: { c: { d: 1 } } } }, ['a', 'b', 'c', 'd']],
+      [{ 'a.b.c.d': 1 }, ['a.b.c.d']],
+      [{ a: 0 }, 'a'],
+      [{ a: { b: undefined } }, 'a.b'],
+    ] as const
+  ).entries()) {
     test(`{pass: true} toHaveProperty without value #${i}`, () => {
       expect(obj).toHaveProperty(keyPath as any);
       expect(() => expect(obj).not.toHaveProperty(keyPath as any)).toThrow();
     });
   }
 
-  for (const [i, [obj, keyPath]] of ([
-    [{ a: { b: { c: {} } } }, 'a.b.c.d'],
-    [{ a: 1 }, 'a.b.c.d'],
-    [{}, 'a'],
-  ] as const).entries()) {
+  for (const [i, [obj, keyPath]] of (
+    [
+      [{ a: { b: { c: {} } } }, 'a.b.c.d'],
+      [{ a: 1 }, 'a.b.c.d'],
+      [{}, 'a'],
+    ] as const
+  ).entries()) {
     test(`{pass: false} toHaveProperty without value #${i}`, () => {
       expect(() => expect(obj).toHaveProperty(keyPath)).toThrow();
       expect(obj).not.toHaveProperty(keyPath);
     });
   }
 
-  for (const [i, [obj, keyPath]] of ([
-    [null, 'a.b'],
-    [undefined, 'a'],
-    [{ a: { b: {} } }, undefined],
-    [{ a: { b: {} } }, null],
-    [{ a: { b: {} } }, 1],
-  ] as const).entries()) {
+  for (const [i, [obj, keyPath]] of (
+    [
+      [null, 'a.b'],
+      [undefined, 'a'],
+      [{ a: { b: {} } }, undefined],
+      [{ a: { b: {} } }, null],
+      [{ a: { b: {} } }, 1],
+    ] as const
+  ).entries()) {
     test(`{error} toHaveProperty #${i}`, () => {
       expect(() => expect(obj).toHaveProperty(keyPath as any)).toThrow();
     });
@@ -668,50 +702,71 @@ test.describe('.toHaveProperty()', () => {
 });
 
 test.describe('.toMatchObject()', () => {
-  for (const [i, [a, b]] of ([
-    [{ a: 'b', c: 'd' }, { a: 'b' }],
-    [{ a: 'b', c: 'd' }, { a: 'b', c: 'd' }],
-    [{ a: 'b', t: { x: { r: 'r' }, z: 'z' } }, { a: 'b', t: { z: 'z' } }],
-    [{ a: [3, 4, 5], b: 'b' }, { a: [3, 4, 5] }],
-    [{ a: 1, c: 2 }, { a: expect.any(Number) }],
-    [new Set([1, 2]), new Set([1, 2])],
-    [new Date('2015-11-30'), new Date('2015-11-30')],
-    [{ a: null, b: 'b' }, { a: null }],
-    [{ a: undefined, b: 'b' }, { a: undefined }],
-    [[1, 2], [1, 2]],
-    [new Error('foo'), new Error('foo')],
-    [new Error('bar'), { message: 'bar' }],
-  ] as const).entries()) {
+  for (const [i, [a, b]] of (
+    [
+      [{ a: 'b', c: 'd' }, { a: 'b' }],
+      [
+        { a: 'b', c: 'd' },
+        { a: 'b', c: 'd' },
+      ],
+      [
+        { a: 'b', t: { x: { r: 'r' }, z: 'z' } },
+        { a: 'b', t: { z: 'z' } },
+      ],
+      [{ a: [3, 4, 5], b: 'b' }, { a: [3, 4, 5] }],
+      [{ a: 1, c: 2 }, { a: expect.any(Number) }],
+      [new Set([1, 2]), new Set([1, 2])],
+      [new Date('2015-11-30'), new Date('2015-11-30')],
+      [{ a: null, b: 'b' }, { a: null }],
+      [{ a: undefined, b: 'b' }, { a: undefined }],
+      [
+        [1, 2],
+        [1, 2],
+      ],
+      [new Error('foo'), new Error('foo')],
+      [new Error('bar'), { message: 'bar' }],
+    ] as const
+  ).entries()) {
     test(`{pass: true} toMatchObject #${i}`, () => {
       expect(a).toMatchObject(b as any);
       expect(() => expect(a).not.toMatchObject(b as any)).toThrow();
     });
   }
 
-  for (const [i, [a, b]] of ([
-    [{ a: 'b', c: 'd' }, { e: 'b' }],
-    [{ a: 'b', c: 'd' }, { a: 'b!', c: 'd' }],
-    [{ a: 'a', c: 'd' }, { a: expect.any(Number) }],
-    [{ a: [3, 4, 5], b: 'b' }, { a: [3, 4, 5, 6] }],
-    [[1, 2], [1, 3]],
-    [new Set([1, 2]), new Set([2])],
-    [new Error('foo'), new Error('bar')],
-  ] as const).entries()) {
+  for (const [i, [a, b]] of (
+    [
+      [{ a: 'b', c: 'd' }, { e: 'b' }],
+      [
+        { a: 'b', c: 'd' },
+        { a: 'b!', c: 'd' },
+      ],
+      [{ a: 'a', c: 'd' }, { a: expect.any(Number) }],
+      [{ a: [3, 4, 5], b: 'b' }, { a: [3, 4, 5, 6] }],
+      [
+        [1, 2],
+        [1, 3],
+      ],
+      [new Set([1, 2]), new Set([2])],
+      [new Error('foo'), new Error('bar')],
+    ] as const
+  ).entries()) {
     test(`{pass: false} toMatchObject #${i}`, () => {
       expect(a).not.toMatchObject(b as any);
       expect(() => expect(a).toMatchObject(b as any)).toThrow();
     });
   }
 
-  for (const [i, [a, b]] of ([
-    [null, {}],
-    [4, {}],
-    ['44', {}],
-    [true, {}],
-    [undefined, {}],
-    [{}, null],
-    [{}, 4],
-  ] as const).entries()) {
+  for (const [i, [a, b]] of (
+    [
+      [null, {}],
+      [4, {}],
+      ['44', {}],
+      [true, {}],
+      [undefined, {}],
+      [{}, null],
+      [{}, 4],
+    ] as const
+  ).entries()) {
     test(`throws toMatchObject #${i}`, () => {
       expect(() => expect(a).toMatchObject(b as any)).toThrow();
     });
@@ -754,9 +809,11 @@ test.describe('.toThrow()', () => {
   });
 
   test('substring fails when message did not match', () => {
-    expect(() => expect(() => {
-      throw new CustomError('apple');
-    }).toThrow('banana')).toThrow();
+    expect(() =>
+      expect(() => {
+        throw new CustomError('apple');
+      }).toThrow('banana')
+    ).toThrow();
   });
 
   test('regexp passes', () => {
@@ -825,7 +882,8 @@ test.describe('asymmetric matchers', () => {
 
   test('Any throws when called with empty constructor', () => {
     expect(() => (expect.any as any)()).toThrow(
-        'any() expects to be passed a constructor function. Please pass one or use anything() to match any object.');
+      'any() expects to be passed a constructor function. Please pass one or use anything() to match any object.'
+    );
   });
 
   test('Anything matches any type', () => {
@@ -863,8 +921,7 @@ test.describe('asymmetric matchers', () => {
   });
 
   test('ObjectContaining throws for non-objects', () => {
-    expect(() => expect({}).toEqual(expect.objectContaining(1337 as any))).toThrow(
-        "You must provide an object to ObjectContaining, not 'number'.");
+    expect(() => expect({}).toEqual(expect.objectContaining(1337 as any))).toThrow("You must provide an object to ObjectContaining, not 'number'.");
   });
 
   test('StringContaining matches string against string', () => {

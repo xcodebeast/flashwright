@@ -1,6 +1,8 @@
-// Selenium WebDriver port, run by Mocha. Selenium doesn't wait on its own: every step waits
-// explicitly with driver.wait() and `until` conditions (or a condition function), Selenium's
-// documented practice; tests/support.mjs holds the waits the tests share.
+/**
+ * Selenium WebDriver port, run by Mocha. Selenium doesn't wait on its own: every step waits
+ * explicitly with driver.wait() and `until` conditions (or a condition function), Selenium's
+ * documented practice; tests/support.mjs holds the waits the tests share.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const xpathString = text => text.includes("'") ? `concat('${text.split("'").join(`', "'", '`)}')` : `'${text}'`;
@@ -24,14 +26,18 @@ function emitTest(scenario) {
   const lines = scenario.steps.map(([action, name, value]) => {
     switch (action) {
       case 'add': return `await (await visible(${css(selectors.new)})).sendKeys(${q(name)}, Key.ENTER);`;
-      // WebElement.clear() is WebDriver's Element Clear, which blurs the field: blur ends
-      // TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+      /**
+       * WebElement.clear() is WebDriver's Element Clear, which blurs the field: blur ends
+       * TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+       */
       case 'fill': return name === 'edit'
         ? `await (await visible(${locator(name)})).sendKeys(Key.chord(Key.CONTROL, 'a'), ${value ? q(value) : 'Key.BACK_SPACE'});`
         : `await (await visible(${locator(name)})).clear();\n    await (await visible(${locator(name)})).sendKeys(${q(value)});`;
       case 'press': return `await (await visible(${locator(name)})).sendKeys(Key.${value === 'Enter' ? 'ENTER' : 'ESCAPE'});`;
-      // TodoMVC draws its checkboxes with opacity 0 behind an image, which isDisplayed() calls
-      // hidden: a toggle click waits for the checkbox to exist and be enabled.
+      /**
+       * TodoMVC draws its checkboxes with opacity 0 behind an image, which isDisplayed() calls
+       * hidden: a toggle click waits for the checkbox to exist and be enabled.
+       */
       case 'click': return parseTarget(name).kind === 'toggle'
         ? `await (await enabled(${locator(name)})).click();`
         : `await (await visible(${locator(name)})).click();`;
@@ -56,10 +62,12 @@ ${lines.map(line => `    ${line}\n`).join('')}  });
 `;
 }
 
-// One spec file per `file`: its scenarios in order, under their describe blocks, which share a
-// browser (Mocha's root hooks would apply to every file, so the driver hooks live in describe).
-// Tests that share a browser start from empty storage: navigate, clear (the previous page may
-// save todos as it unloads), reload.
+/**
+ * One spec file per `file`: its scenarios in order, under their describe blocks, which share a
+ * browser (Mocha's root hooks would apply to every file, so the driver hooks live in describe).
+ * Tests that share a browser start from empty storage: navigate, clear (the previous page may
+ * save todos as it unloads), reload.
+ */
 function emitFile(file, scenarios) {
   const groups = [];
   for (const scenario of scenarios) {

@@ -25,11 +25,11 @@ test('route-list shows no routes when empty', async ({ cli, server }) => {
 test('route adds a mock and route-list shows it', async ({ cli, server }) => {
   await cli('open', server.EMPTY_PAGE);
 
-  // Add a route
+  /** Add a route */
   const { output: routeOutput } = await cli('route', '**/api/users', '--body', '[]', '--status', '200');
   expect(routeOutput).toContain('Route added');
 
-  // List routes
+  /** List routes */
   const { output: listOutput } = await cli('route-list');
   expect(listOutput).toContain('**/api/users');
   expect(listOutput).toContain('status=200');
@@ -55,28 +55,32 @@ test('route with header', async ({ cli, server }) => {
   expect(output).toContain('Authorization');
 });
 
-test('route with numerical body', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/235' } }, async ({ cli, server }) => {
-  await cli('open', server.EMPTY_PAGE);
+test(
+  'route with numerical body',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/235' } },
+  async ({ cli, server }) => {
+    await cli('open', server.EMPTY_PAGE);
 
-  await cli('route', '**/api/data', '--body', '42', '--content-type', 'text/plain');
+    await cli('route', '**/api/data', '--body', '42', '--content-type', 'text/plain');
 
-  const { output } = await cli('route-list');
-  expect(output).toContain('**/api/data');
-  expect(output).toContain('contentType=text/plain');
-});
+    const { output } = await cli('route-list');
+    expect(output).toContain('**/api/data');
+    expect(output).toContain('contentType=text/plain');
+  }
+);
 
 test('unroute removes specific route', async ({ cli, server }) => {
   await cli('open', server.EMPTY_PAGE);
 
-  // Add routes
+  /** Add routes */
   await cli('route', '**/api/users', '--status', '200');
   await cli('route', '**/api/posts', '--status', '201');
 
-  // Remove specific route
+  /** Remove specific route */
   const { output: unrouteOutput } = await cli('unroute', '**/api/users');
   expect(unrouteOutput).toContain('Removed 1 route');
 
-  // Verify
+  /** Verify */
   const { output: listOutput } = await cli('route-list');
   expect(listOutput).not.toContain('**/api/users');
   expect(listOutput).toContain('**/api/posts');
@@ -85,15 +89,15 @@ test('unroute removes specific route', async ({ cli, server }) => {
 test('unroute removes all routes', async ({ cli, server }) => {
   await cli('open', server.EMPTY_PAGE);
 
-  // Add routes
+  /** Add routes */
   await cli('route', '**/api/users', '--status', '200');
   await cli('route', '**/api/posts', '--status', '201');
 
-  // Remove all routes
+  /** Remove all routes */
   const { output: unrouteOutput } = await cli('unroute');
   expect(unrouteOutput).toContain('Removed all 2 route');
 
-  // Verify
+  /** Verify */
   const { output: listOutput } = await cli('route-list');
   expect(listOutput).toContain('No active routes');
 });

@@ -17,15 +17,16 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('a worker whose tests use no browser closes the one it started ahead of time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('uses no browser', async ({ request }, testInfo) => {
         expect((globalThis as any)[Symbol.for('flashwright.speculativeBrowser')]).toBe(undefined);
         console.log('%%worker ' + testInfo.workerIndex);
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('uses a page', async ({ page }, testInfo) => {
         await page.setContent('<button>Click</button>');
@@ -33,16 +34,19 @@ test('a worker whose tests use no browser closes the one it started ahead of tim
         console.log('%%worker ' + testInfo.workerIndex);
       });
     `,
-  }, { workers: 1, reporter: 'list' });
+    },
+    { workers: 1, reporter: 'list' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
-  // Both files ran in the same worker: the second one launched a browser of its own.
+  /** Both files ran in the same worker: the second one launched a browser of its own. */
   expect(result.outputLines).toEqual(['worker 0', 'worker 0']);
 });
 
 test('a worker keeps the browser it started ahead of time for a later test of its file', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('uses no browser', async ({}) => {
         expect((globalThis as any)[Symbol.for('flashwright.speculativeBrowser')]).not.toBe(undefined);
@@ -52,7 +56,9 @@ test('a worker keeps the browser it started ahead of time for a later test of it
         await page.getByRole('button').click();
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
@@ -74,7 +80,7 @@ test('a worker starts the browser that the tests of its config launched last tim
     'playwright.config.ts': `export default { projects: [{ name: 'args', use: { launchOptions: { args: ['--mute-audio'] } } }] };`,
     'a.spec.ts': adoptionSpec,
   };
-  // The first run remembers which browser its tests launched.
+  /** The first run remembers which browser its tests launched. */
   const first = await runInlineTest(files, { workers: 1 });
   expect(first.exitCode).toBe(0);
   const second = await runInlineTest(files, { workers: 1 });
@@ -95,7 +101,7 @@ test('workers start the default browser when the last run launched different one
 });
 
 test('a browser started ahead of time saves downloads where the launch options ask', async ({ runInlineTest, server }, testInfo) => {
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end('Hello world');
@@ -103,11 +109,14 @@ test('a browser started ahead of time saves downloads where the launch options a
   const downloadsPath = testInfo.outputPath('downloads');
   const files = {
     'playwright.config.ts': `export default { projects: [{ name: 'downloads', use: { launchOptions: { downloadsPath: ${JSON.stringify(downloadsPath)} } } }] };`,
-    'a.spec.ts': adoptionSpec.replace(`await page.getByRole('button').click();`, `
+    'a.spec.ts': adoptionSpec.replace(
+      `await page.getByRole('button').click();`,
+      `
       await page.setContent('<a href="${server.PREFIX}/download">download</a>');
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
       expect(await download.path()).toContain(${JSON.stringify(downloadsPath)});
-    `),
+    `
+    ),
   };
   expect((await runInlineTest(files, { workers: 1 })).exitCode).toBe(0);
   const second = await runInlineTest(files, { workers: 1 });
@@ -117,18 +126,21 @@ test('a browser started ahead of time saves downloads where the launch options a
 
 test('a browser started ahead of time is not used when the config changes its environment', async ({ runInlineTest }) => {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Tokyo' ? 'America/Lima' : 'Asia/Tokyo';
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       process.env.TZ = ${JSON.stringify(timeZone)};
       export default {};
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('sees the time zone', async ({ page }) => {
         expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(${JSON.stringify(timeZone)});
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });

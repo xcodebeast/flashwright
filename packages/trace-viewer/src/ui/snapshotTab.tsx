@@ -40,25 +40,36 @@ import { useVideoSources } from './videoThumbnails';
 import { VideoFrame, lastVideoIndex } from './videoFrame';
 
 export type HighlightedElement = {
-  locator?: string,
-  ariaSnapshot?: string
+  locator?: string;
+  ariaSnapshot?: string;
   lastEdited: 'locator' | 'ariaSnapshot' | 'none';
 };
 
 export const SnapshotTabsView: React.FunctionComponent<{
-  action: ActionTraceEvent | undefined,
-  model?: TraceModel,
-  sdkLanguage: Language,
-  testIdAttributeName: string,
-  isInspecting: boolean,
-  setIsInspecting: (isInspecting: boolean) => void,
-  highlightedElement: HighlightedElement,
-  setHighlightedElement: (element: HighlightedElement) => void,
-  // Time to show the screencast at, undefined to show the action snapshot.
-  screencastTime?: number,
-  playback: PlaybackState
-}> = ({ action, model, sdkLanguage, testIdAttributeName, isInspecting, setIsInspecting, highlightedElement, setHighlightedElement, screencastTime, playback }) => {
-  const [snapshotTab, setSnapshotTab] = React.useState<'action'|'before'|'after'>('action');
+  action: ActionTraceEvent | undefined;
+  model?: TraceModel;
+  sdkLanguage: Language;
+  testIdAttributeName: string;
+  isInspecting: boolean;
+  setIsInspecting: (isInspecting: boolean) => void;
+  highlightedElement: HighlightedElement;
+  setHighlightedElement: (element: HighlightedElement) => void;
+  /** Time to show the screencast at, undefined to show the action snapshot. */
+  screencastTime?: number;
+  playback: PlaybackState;
+}> = ({
+  action,
+  model,
+  sdkLanguage,
+  testIdAttributeName,
+  isInspecting,
+  setIsInspecting,
+  highlightedElement,
+  setHighlightedElement,
+  screencastTime,
+  playback,
+}) => {
+  const [snapshotTab, setSnapshotTab] = React.useState<'action' | 'before' | 'after'>('action');
 
   const [shouldPopulateCanvasFromScreenshot] = useSetting('shouldPopulateCanvasFromScreenshot', false);
   const [displayAriaModeSetting] = useSetting('displayAriaMode', false);
@@ -73,70 +84,105 @@ export const SnapshotTabsView: React.FunctionComponent<{
   }, [model, action, displayAriaMode]);
 
   React.useEffect(() => {
-    if (displayAriaMode && isInspecting)
+    if (displayAriaMode && isInspecting) {
       setIsInspecting(false);
+    }
   }, [displayAriaMode, isInspecting, setIsInspecting]);
   const { snapshotInfoUrl, snapshotUrl, popoutUrl } = React.useMemo(() => {
     const snapshot = snapshots[snapshotTab];
-    return model && snapshot ? extendSnapshot(model.traceUri, snapshot, shouldPopulateCanvasFromScreenshot) : { snapshotInfoUrl: undefined, snapshotUrl: undefined, popoutUrl: undefined };
+    return model && snapshot
+      ? extendSnapshot(model.traceUri, snapshot, shouldPopulateCanvasFromScreenshot)
+      : { snapshotInfoUrl: undefined, snapshotUrl: undefined, popoutUrl: undefined };
   }, [snapshots, snapshotTab, shouldPopulateCanvasFromScreenshot, model]);
 
-  const snapshotUrls = React.useMemo((): SnapshotUrls | undefined => snapshotInfoUrl !== undefined ? { snapshotInfoUrl, snapshotUrl, popoutUrl } : undefined, [snapshotInfoUrl, snapshotUrl, popoutUrl]);
+  const snapshotUrls = React.useMemo(
+    (): SnapshotUrls | undefined => (snapshotInfoUrl !== undefined ? { snapshotInfoUrl, snapshotUrl, popoutUrl } : undefined),
+    [snapshotInfoUrl, snapshotUrl, popoutUrl]
+  );
 
-  return <div className='snapshot-tab vbox'>
-    <Toolbar>
-      <ToolbarButton className='pick-locator' title='Pick locator' icon='target' disabled={displayAriaMode} toggled={isInspecting} onClick={() => setIsInspecting(!isInspecting)} />
-      <div className='hbox' style={{ height: '100%' }} role='tablist'>
-        {(['action', 'before', 'after'] as const).map(tab => {
-          return <TabbedPaneTab
-            key={tab}
-            id={tab}
-            title={renderTitle(tab)}
-            selected={snapshotTab === tab}
-            onSelect={() => setSnapshotTab(tab)}
-          />;
-        })}
-      </div>
-      <div style={{ flex: 'auto' }}></div>
-      <PlaybackButtons playback={playback} />
-      <ToolbarButton icon='link-external' title='Open snapshot in a new tab' disabled={displayAriaMode || !snapshotUrls?.popoutUrl} onClick={() => {
-        const win = window.open(snapshotUrls?.popoutUrl || '', '_blank');
-        win?.addEventListener('DOMContentLoaded', () => {
-          const injectedScript = new InjectedScript(win as any, { isUnderTest, frameSeq: 0, sdkLanguage, testIdAttributeName, stableRafCount: 1, browserName: 'chromium', customEngines: [] });
-          injectedScript.consoleApi.install();
-        });
-      }} />
-    </Toolbar>
-    {displayAriaMode && <AriaModeView
-      model={model}
-      target={ariaModeTargets[snapshotTab]}
-      point={snapshotTab === 'action' ? action?.point : undefined}
-      box={snapshotTab === 'action' ? action?.box : undefined}
-      screencastFrame={screencastFrame}
-    />}
-    {!displayAriaMode && <SnapshotView
-      snapshotUrls={snapshotUrls}
-      sdkLanguage={sdkLanguage}
-      testIdAttributeName={testIdAttributeName}
-      isInspecting={isInspecting}
-      setIsInspecting={setIsInspecting}
-      highlightedElement={highlightedElement}
-      setHighlightedElement={setHighlightedElement}
-      screencastFrame={screencastFrame}
-    />}
-  </div>;
+  return (
+    <div className='snapshot-tab vbox'>
+      <Toolbar>
+        <ToolbarButton
+          className='pick-locator'
+          title='Pick locator'
+          icon='target'
+          disabled={displayAriaMode}
+          toggled={isInspecting}
+          onClick={() => setIsInspecting(!isInspecting)}
+        />
+        <div className='hbox' style={{ height: '100%' }} role='tablist'>
+          {(['action', 'before', 'after'] as const).map(tab => {
+            return <TabbedPaneTab key={tab} id={tab} title={renderTitle(tab)} selected={snapshotTab === tab} onSelect={() => setSnapshotTab(tab)} />;
+          })}
+        </div>
+        <div style={{ flex: 'auto' }}></div>
+        <PlaybackButtons playback={playback} />
+        <ToolbarButton
+          icon='link-external'
+          title='Open snapshot in a new tab'
+          disabled={displayAriaMode || !snapshotUrls?.popoutUrl}
+          onClick={() => {
+            const win = window.open(snapshotUrls?.popoutUrl || '', '_blank');
+            win?.addEventListener('DOMContentLoaded', () => {
+              const injectedScript = new InjectedScript(win as any, {
+                isUnderTest,
+                frameSeq: 0,
+                sdkLanguage,
+                testIdAttributeName,
+                stableRafCount: 1,
+                browserName: 'chromium',
+                customEngines: [],
+              });
+              injectedScript.consoleApi.install();
+            });
+          }}
+        />
+      </Toolbar>
+      {displayAriaMode && (
+        <AriaModeView
+          model={model}
+          target={ariaModeTargets[snapshotTab]}
+          point={snapshotTab === 'action' ? action?.point : undefined}
+          box={snapshotTab === 'action' ? action?.box : undefined}
+          screencastFrame={screencastFrame}
+        />
+      )}
+      {!displayAriaMode && (
+        <SnapshotView
+          snapshotUrls={snapshotUrls}
+          sdkLanguage={sdkLanguage}
+          testIdAttributeName={testIdAttributeName}
+          isInspecting={isInspecting}
+          setIsInspecting={setIsInspecting}
+          highlightedElement={highlightedElement}
+          setHighlightedElement={setHighlightedElement}
+          screencastFrame={screencastFrame}
+        />
+      )}
+    </div>
+  );
 };
 
 export const SnapshotView: React.FunctionComponent<{
-  snapshotUrls: SnapshotUrls | undefined,
-  sdkLanguage: Language,
-  testIdAttributeName: string,
-  isInspecting: boolean,
-  setIsInspecting: (isInspecting: boolean) => void,
-  highlightedElement: HighlightedElement,
-  setHighlightedElement: (element: HighlightedElement) => void,
-  screencastFrame?: React.ReactNode,
-}> = ({ snapshotUrls, sdkLanguage, testIdAttributeName, isInspecting, setIsInspecting, highlightedElement, setHighlightedElement, screencastFrame }) => {
+  snapshotUrls: SnapshotUrls | undefined;
+  sdkLanguage: Language;
+  testIdAttributeName: string;
+  isInspecting: boolean;
+  setIsInspecting: (isInspecting: boolean) => void;
+  highlightedElement: HighlightedElement;
+  setHighlightedElement: (element: HighlightedElement) => void;
+  screencastFrame?: React.ReactNode;
+}> = ({
+  snapshotUrls,
+  sdkLanguage,
+  testIdAttributeName,
+  isInspecting,
+  setIsInspecting,
+  highlightedElement,
+  setHighlightedElement,
+  screencastFrame,
+}) => {
   const iframeRef0 = React.useRef<HTMLIFrameElement>(null);
   const iframeRef1 = React.useRef<HTMLIFrameElement>(null);
   const [snapshotInfo, setSnapshotInfo] = React.useState<SnapshotInfo>({ viewport: kDefaultViewport, url: '' });
@@ -150,25 +196,27 @@ export const SnapshotView: React.FunctionComponent<{
 
       const newSnapshotInfo = await fetchSnapshotInfo(snapshotUrls?.snapshotInfoUrl);
 
-      // Interrupted by another load - bail out.
-      if (loadingRef.current.iteration !== thisIteration)
+      /** Interrupted by another load - bail out. */
+      if (loadingRef.current.iteration !== thisIteration) {
         return;
+      }
 
-      // While the screencast frame covers the snapshot, only take the viewport and the url from it.
+      /** While the screencast frame covers the snapshot, only take the viewport and the url from it. */
       const iframe = screencastFrame ? undefined : [iframeRef0, iframeRef1][newVisibleIframe].current;
       if (iframe) {
         let loadedCallback = () => {};
-        const loadedPromise = new Promise<void>(f => loadedCallback = f);
+        const loadedPromise = new Promise<void>(f => (loadedCallback = f));
         try {
           iframe.addEventListener('load', loadedCallback);
           iframe.addEventListener('error', loadedCallback);
 
-          // Try preventing history entry from being created.
+          /** Try preventing history entry from being created. */
           const snapshotUrl = snapshotUrls?.snapshotUrl || blankSnapshotUrl;
-          if (iframe.contentWindow)
+          if (iframe.contentWindow) {
             iframe.contentWindow.location.replace(snapshotUrl);
-          else
+          } else {
             iframe.src = snapshotUrl;
+          }
 
           await loadedPromise;
         } catch {
@@ -177,55 +225,76 @@ export const SnapshotView: React.FunctionComponent<{
           iframe.removeEventListener('error', loadedCallback);
         }
       }
-      // Interrupted by another load - bail out.
-      if (loadingRef.current.iteration !== thisIteration)
+      /** Interrupted by another load - bail out. */
+      if (loadingRef.current.iteration !== thisIteration) {
         return;
+      }
 
-      if (iframe)
+      if (iframe) {
         loadingRef.current.visibleIframe = newVisibleIframe;
+      }
       setSnapshotInfo(newSnapshotInfo);
     })();
   }, [snapshotUrls, screencastFrame]);
 
-  return <div
-    className='vbox'
-    tabIndex={0}
-    onKeyDown={event => {
-      if (event.key === 'Escape') {
-        if (isInspecting)
-          setIsInspecting(false);
-      }
-    }}
-  >
-    <InspectModeController
-      isInspecting={isInspecting}
-      sdkLanguage={sdkLanguage}
-      testIdAttributeName={testIdAttributeName}
-      highlightedElement={highlightedElement}
-      setHighlightedElement={setHighlightedElement}
-      iframe={iframeRef0.current}
-      iteration={loadingRef.current.iteration} />
-    <InspectModeController
-      isInspecting={isInspecting}
-      sdkLanguage={sdkLanguage}
-      testIdAttributeName={testIdAttributeName}
-      highlightedElement={highlightedElement}
-      setHighlightedElement={setHighlightedElement}
-      iframe={iframeRef1.current}
-      iteration={loadingRef.current.iteration} />
-    <SnapshotWrapper snapshotInfo={snapshotInfo}>
-      <div className='snapshot-switcher'>
-        <iframe ref={iframeRef0} name='snapshot' title='DOM Snapshot' sandbox='allow-same-origin allow-scripts' className={clsx(loadingRef.current.visibleIframe === 0 && 'snapshot-visible')}></iframe>
-        <iframe ref={iframeRef1} name='snapshot' title='DOM Snapshot' sandbox='allow-same-origin allow-scripts' className={clsx(loadingRef.current.visibleIframe === 1 && 'snapshot-visible')}></iframe>
-        {screencastFrame}
-      </div>
-    </SnapshotWrapper>
-  </div>;
+  return (
+    <div
+      className='vbox'
+      tabIndex={0}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          if (isInspecting) {
+            setIsInspecting(false);
+          }
+        }
+      }}
+    >
+      <InspectModeController
+        isInspecting={isInspecting}
+        sdkLanguage={sdkLanguage}
+        testIdAttributeName={testIdAttributeName}
+        highlightedElement={highlightedElement}
+        setHighlightedElement={setHighlightedElement}
+        iframe={iframeRef0.current}
+        iteration={loadingRef.current.iteration}
+      />
+      <InspectModeController
+        isInspecting={isInspecting}
+        sdkLanguage={sdkLanguage}
+        testIdAttributeName={testIdAttributeName}
+        highlightedElement={highlightedElement}
+        setHighlightedElement={setHighlightedElement}
+        iframe={iframeRef1.current}
+        iteration={loadingRef.current.iteration}
+      />
+      <SnapshotWrapper snapshotInfo={snapshotInfo}>
+        <div className='snapshot-switcher'>
+          <iframe
+            ref={iframeRef0}
+            name='snapshot'
+            title='DOM Snapshot'
+            sandbox='allow-same-origin allow-scripts'
+            className={clsx(loadingRef.current.visibleIframe === 0 && 'snapshot-visible')}
+          ></iframe>
+          <iframe
+            ref={iframeRef1}
+            name='snapshot'
+            title='DOM Snapshot'
+            sandbox='allow-same-origin allow-scripts'
+            className={clsx(loadingRef.current.visibleIframe === 1 && 'snapshot-visible')}
+          ></iframe>
+          {screencastFrame}
+        </div>
+      </SnapshotWrapper>
+    </div>
+  );
 };
 
-const SnapshotWrapper: React.FunctionComponent<React.PropsWithChildren<{
-  snapshotInfo: SnapshotInfo,
-}>> = ({ snapshotInfo, children }) => {
+const SnapshotWrapper: React.FunctionComponent<
+  React.PropsWithChildren<{
+    snapshotInfo: SnapshotInfo;
+  }>
+> = ({ snapshotInfo, children }) => {
   const [measure, ref] = useMeasure<HTMLDivElement>();
 
   const windowHeaderHeight = 40;
@@ -239,9 +308,11 @@ const SnapshotWrapper: React.FunctionComponent<React.PropsWithChildren<{
     height: Math.max(snapshotContainerSize.height + windowHeaderHeight, 320),
   };
 
-  // `measure` is the wrapper's border box (getBoundingClientRect), which includes the
-  // 10px padding on every side. Fit and center the frame within the content box so it
-  // keeps a padding-sized margin (with room for the box-shadow) when squeezed.
+  /**
+   * `measure` is the wrapper's border box (getBoundingClientRect), which includes the
+   * 10px padding on every side. Fit and center the frame within the content box so it
+   * keeps a padding-sized margin (with room for the box-shadow) when squeezed.
+   */
   const padding = 10;
   const availableWidth = measure.width - 2 * padding;
   const availableHeight = measure.height - 2 * padding;
@@ -251,55 +322,65 @@ const SnapshotWrapper: React.FunctionComponent<React.PropsWithChildren<{
     y: (measure.height - renderedBrowserFrameSize.height) / 2 - padding,
   };
 
-  return <div ref={ref} className='snapshot-wrapper'>
-    <div className='snapshot-container' style={{
-      width: renderedBrowserFrameSize.width + 'px',
-      height: renderedBrowserFrameSize.height + 'px',
-      transform: `translate(${translate.x}px, ${translate.y}px) scale(${scale})`,
-    }}>
-      <BrowserFrame url={snapshotInfo.url} />
-      <div className='snapshot-browser-body'>
-        <div style={{
-          width: snapshotContainerSize.width + 'px',
-          height: snapshotContainerSize.height + 'px',
-        }}>
-          {children}
+  return (
+    <div ref={ref} className='snapshot-wrapper'>
+      <div
+        className='snapshot-container'
+        style={{
+          width: renderedBrowserFrameSize.width + 'px',
+          height: renderedBrowserFrameSize.height + 'px',
+          transform: `translate(${translate.x}px, ${translate.y}px) scale(${scale})`,
+        }}
+      >
+        <BrowserFrame url={snapshotInfo.url} />
+        <div className='snapshot-browser-body'>
+          <div
+            style={{
+              width: snapshotContainerSize.width + 'px',
+              height: snapshotContainerSize.height + 'px',
+            }}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </div>
-  </div>;
+  );
 };
 
 function renderTitle(snapshotTitle: string): string {
-  if (snapshotTitle === 'before')
+  if (snapshotTitle === 'before') {
     return 'Before';
-  if (snapshotTitle === 'after')
+  }
+  if (snapshotTitle === 'after') {
     return 'After';
-  if (snapshotTitle === 'action')
+  }
+  if (snapshotTitle === 'action') {
     return 'Action';
+  }
   return snapshotTitle;
 }
 
 export const InspectModeController: React.FunctionComponent<{
-  iframe: HTMLIFrameElement | null,
-  isInspecting: boolean,
-  sdkLanguage: Language,
-  testIdAttributeName: string,
-  highlightedElement: HighlightedElement,
-  setHighlightedElement: (element: HighlightedElement) => void,
-  iteration: number,
+  iframe: HTMLIFrameElement | null;
+  isInspecting: boolean;
+  sdkLanguage: Language;
+  testIdAttributeName: string;
+  highlightedElement: HighlightedElement;
+  setHighlightedElement: (element: HighlightedElement) => void;
+  iteration: number;
 }> = ({ iframe, isInspecting, sdkLanguage, testIdAttributeName, highlightedElement, setHighlightedElement, iteration }) => {
   React.useEffect(() => {
     const highlightedAriaSnapshot = highlightedElement.lastEdited === 'ariaSnapshot' ? highlightedElement.ariaSnapshot : undefined;
     const highlightedLocator = highlightedElement.lastEdited === 'locator' ? highlightedElement.locator : undefined;
     const forceRecorders = !!highlightedAriaSnapshot || !!highlightedLocator || isInspecting;
 
-    const recorders: { recorder: Recorder, frameSelector: string }[] = [];
+    const recorders: { recorder: Recorder; frameSelector: string }[] = [];
     const isUnderTest = new URLSearchParams(window.location.search).get('isUnderTest') === 'true';
     try {
       createRecorders(recorders, forceRecorders, sdkLanguage, testIdAttributeName, isUnderTest, '', iframe?.contentWindow);
     } catch {
-      // Potential cross-origin exceptions.
+      /** Potential cross-origin exceptions. */
     }
 
     const parsedSnapshot = highlightedAriaSnapshot ? parseAriaSnapshot(yaml, highlightedAriaSnapshot) : undefined;
@@ -309,44 +390,66 @@ export const InspectModeController: React.FunctionComponent<{
       const ariaTemplate = parsedSnapshot?.errors.length === 0 ? parsedSnapshot.fragment : undefined;
       try {
         const highlightSelector = actionSelector || (ariaTemplate ? 'aria-template=' + JSON.stringify(ariaTemplate) : undefined);
-        if (highlightSelector)
+        if (highlightSelector) {
           recorder.injectedScript.setHighlights([{ selector: recorder.injectedScript.parseSelector(highlightSelector) }]);
-        else
+        } else {
           recorder.injectedScript.setHighlights([]);
+        }
       } catch {
         recorder.injectedScript.setHighlights([]);
       }
-      recorder.setUIState({
-        mode: isInspecting ? 'inspecting' : 'none',
-        language: sdkLanguage,
-        testIdAttributeName,
-        overlay: { offsetX: 0 },
-      }, {
-        async elementPicked(elementInfo: ElementInfo) {
-          setHighlightedElement({
-            locator: asLocator(sdkLanguage, frameSelector + elementInfo.selector),
-            ariaSnapshot: elementInfo.ariaSnapshot,
-            lastEdited: 'none',
-          });
+      recorder.setUIState(
+        {
+          mode: isInspecting ? 'inspecting' : 'none',
+          language: sdkLanguage,
+          testIdAttributeName,
+          overlay: { offsetX: 0 },
         },
-        highlightUpdated() {
-          for (const r of recorders) {
-            if (r.recorder !== recorder)
-              r.recorder.clearHighlight();
-          }
+        {
+          async elementPicked(elementInfo: ElementInfo) {
+            setHighlightedElement({
+              locator: asLocator(sdkLanguage, frameSelector + elementInfo.selector),
+              ariaSnapshot: elementInfo.ariaSnapshot,
+              lastEdited: 'none',
+            });
+          },
+          highlightUpdated() {
+            for (const r of recorders) {
+              if (r.recorder !== recorder) {
+                r.recorder.clearHighlight();
+              }
+            }
+          },
         }
-      });
+      );
     }
   }, [iframe, isInspecting, highlightedElement, setHighlightedElement, sdkLanguage, testIdAttributeName, iteration]);
   return <></>;
 };
 
-function createRecorders(recorders: { recorder: Recorder, frameSelector: string }[], force: boolean, sdkLanguage: Language, testIdAttributeName: string, isUnderTest: boolean, parentFrameSelector: string, frameWindow: Window | null | undefined) {
-  if (!frameWindow)
+function createRecorders(
+  recorders: { recorder: Recorder; frameSelector: string }[],
+  force: boolean,
+  sdkLanguage: Language,
+  testIdAttributeName: string,
+  isUnderTest: boolean,
+  parentFrameSelector: string,
+  frameWindow: Window | null | undefined
+) {
+  if (!frameWindow) {
     return;
+  }
   const win = frameWindow as any;
   if (!win._recorder && force) {
-    const injectedScript = new InjectedScript(frameWindow as any, { isUnderTest, frameSeq: 0, sdkLanguage, testIdAttributeName, stableRafCount: 1, browserName: 'chromium', customEngines: [] });
+    const injectedScript = new InjectedScript(frameWindow as any, {
+      isUnderTest,
+      frameSeq: 0,
+      sdkLanguage,
+      testIdAttributeName,
+      stableRafCount: 1,
+      browserName: 'chromium',
+      customEngines: [],
+    });
     const recorder = new Recorder(injectedScript);
     win._injectedScript = injectedScript;
     win._recorder = { recorder, frameSelector: parentFrameSelector };
@@ -355,12 +458,16 @@ function createRecorders(recorders: { recorder: Recorder, frameSelector: string 
       (window as any)._weakRecordersForTest.add(new WeakRef(recorder));
     }
   }
-  if (win._recorder)
+  if (win._recorder) {
     recorders.push(win._recorder);
+  }
 
   for (let i = 0; i < frameWindow.frames.length; ++i) {
     const childFrame = frameWindow.frames[i];
-    const frameSelector = childFrame.frameElement ? win._injectedScript.generateSelectorSimple(childFrame.frameElement, { omitInternalEngines: true, testIdAttributeName }) + ' >> internal:control=enter-frame >> ' : '';
+    const frameSelector = childFrame.frameElement
+      ? win._injectedScript.generateSelectorSimple(childFrame.frameElement, { omitInternalEngines: true, testIdAttributeName }) +
+        ' >> internal:control=enter-frame >> '
+      : '';
     createRecorders(recorders, force, sdkLanguage, testIdAttributeName, isUnderTest, parentFrameSelector + frameSelector, childFrame);
   }
 }
@@ -368,12 +475,13 @@ function createRecorders(recorders: { recorder: Recorder, frameSelector: string 
 export type Snapshot = {
   action: ActionTraceEvent;
   phase: ActionPhase;
-  point?: { x: number, y: number };
+  point?: { x: number; y: number };
 };
 
 const createSnapshot = (model: TraceModel, action: ActionTraceEvent | undefined, phase: ActionPhase): Snapshot | undefined => {
-  if (!action || !model.hasDomSnapshotForCall(action.callId, phase))
+  if (!action || !model.hasDomSnapshotForCall(action.callId, phase)) {
     return undefined;
+  }
   return {
     action,
     phase,
@@ -383,7 +491,7 @@ const createSnapshot = (model: TraceModel, action: ActionTraceEvent | undefined,
 
 export type SnapshotInfo = {
   url: string;
-  viewport: { width: number, height: number };
+  viewport: { width: number; height: number };
   timestamp?: number;
   wallTime?: undefined;
 };
@@ -401,14 +509,15 @@ export type SnapshotUrls = {
 };
 
 export function collectSnapshots(model: TraceModel | undefined, action: ActionTraceEvent | undefined): Snapshots {
-  if (!model || !action)
+  if (!model || !action) {
     return {};
+  }
 
   const hasSnapshot = (callId: string, phase: ActionPhase) => model.hasDomSnapshotForCall(callId, phase);
 
   let beforeSnapshot = createSnapshot(model, action, 'before');
   if (!beforeSnapshot) {
-    // If the action has no "before" snapshot, use the last available "after" one.
+    /** If the action has no "before" snapshot, use the last available "after" one. */
     for (let a = previousActionByEndTime(action); a; a = previousActionByEndTime(a)) {
       if (a.endTime <= action.startTime && hasSnapshot(a.callId, 'after')) {
         beforeSnapshot = createSnapshot(model, a, 'after');
@@ -420,29 +529,35 @@ export function collectSnapshots(model: TraceModel | undefined, action: ActionTr
   let afterSnapshot = createSnapshot(model, action, 'after');
   if (!afterSnapshot) {
     let last: ActionTraceEvent | undefined;
-    // - For test.step, we want to use the snapshot of the last nested action.
-    // - For a regular action, we use snapshot of any overlapping in time action
-    //   as a best effort.
-    // - If there are no "nested" actions, use the beforeSnapshot which works best
-    //   for simple `expect(a).toBe(b);` case. Also if the action doesn't have
-    //   an "after" snapshot, it likely doesn't have its own "before" one either,
-    //   and we calculated it above from a previous action.
+    /**
+     * - For test.step, we want to use the snapshot of the last nested action.
+     * - For a regular action, we use snapshot of any overlapping in time action
+     *   as a best effort.
+     * - If there are no "nested" actions, use the beforeSnapshot which works best
+     *   for simple `expect(a).toBe(b);` case. Also if the action doesn't have
+     *   an "after" snapshot, it likely doesn't have its own "before" one either,
+     *   and we calculated it above from a previous action.
+     */
     for (let a = nextActionByStartTime(action); a && a.startTime <= action.endTime; a = nextActionByStartTime(a)) {
-      if (a.endTime > action.endTime || !hasSnapshot(a.callId, 'after'))
+      if (a.endTime > action.endTime || !hasSnapshot(a.callId, 'after')) {
         continue;
-      if (last && last.endTime > a.endTime)
+      }
+      if (last && last.endTime > a.endTime) {
         continue;
+      }
       last = a;
     }
-    if (last)
+    if (last) {
       afterSnapshot = createSnapshot(model, last, 'after');
-    else
+    } else {
       afterSnapshot = beforeSnapshot;
+    }
   }
 
   const actionSnapshot = createSnapshot(model, action, 'action') ?? afterSnapshot;
-  if (actionSnapshot)
+  if (actionSnapshot) {
     actionSnapshot.point = action.point;
+  }
   return { action: actionSnapshot, before: beforeSnapshot, after: afterSnapshot };
 }
 
@@ -451,14 +566,16 @@ const isUnderTest = new URLSearchParams(window.location.search).has('isUnderTest
 export function extendSnapshot(traceUri: string, snapshot: Snapshot, shouldPopulateCanvasFromScreenshot: boolean): SnapshotUrls {
   const params = new URLSearchParams();
   params.set('trace', traceUri);
-  if (isUnderTest)
+  if (isUnderTest) {
     params.set('isUnderTest', 'true');
+  }
   if (snapshot.point) {
     params.set('pointX', String(snapshot.point.x));
     params.set('pointY', String(snapshot.point.y));
   }
-  if (shouldPopulateCanvasFromScreenshot)
+  if (shouldPopulateCanvasFromScreenshot) {
     params.set('shouldPopulateCanvasFromScreenshot', '1');
+  }
 
   params.set('phase', snapshot.phase);
 
@@ -493,23 +610,32 @@ export const kDefaultViewport = { width: 1280, height: 720 };
 function useScreencastFrame(model: TraceModel | undefined, time: number | undefined, playing: boolean, speed: number): React.ReactNode | undefined {
   const videos = model && time !== undefined ? model.videos.map(video => ({ video, url: model.createRelativeUrl(`file/${video.file}`) })) : [];
   const videoSources = useVideoSources(videos);
-  if (!model || time === undefined)
+  if (!model || time === undefined) {
     return undefined;
+  }
 
-  // A trace has either screencast frames or videos, never both.
-  // Show the page that painted most recently.
-  let frame: { timestamp: number, file: string } | undefined;
+  /**
+   * A trace has either screencast frames or videos, never both.
+   * Show the page that painted most recently.
+   */
+  let frame: { timestamp: number; file: string } | undefined;
   for (const page of model.pages) {
     const candidate = page.screencastFrames[upperBound(page.screencastFrames, time, (t, f) => t - f.timestamp) - 1];
-    if (candidate && (!frame || candidate.timestamp > frame.timestamp))
+    if (candidate && (!frame || candidate.timestamp > frame.timestamp)) {
       frame = candidate;
+    }
   }
-  if (frame)
+  if (frame) {
     return <img className='screencast-frame' src={model.createRelativeUrl(`file/${frame.file}`)} alt='Screencast frame' />;
+  }
 
-  const index = lastVideoIndex(videos.map(({ video }) => video), time);
+  const index = lastVideoIndex(
+    videos.map(({ video }) => video),
+    time
+  );
   const url = videoSources[index]?.url;
-  if (!url)
+  if (!url) {
     return undefined;
+  }
   return <VideoFrame className='screencast-frame' url={url} startTime={videos[index].video.timestamp} time={time} playing={playing} speed={speed} />;
 }

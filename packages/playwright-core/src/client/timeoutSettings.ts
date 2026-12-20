@@ -20,9 +20,9 @@ import { debugMode } from '@utils/debug';
 
 import type * as channels from './channels';
 
-type TimeoutInput = { timeout?: number, signal?: AbortSignal };
+type TimeoutInput = { timeout?: number; signal?: AbortSignal };
 
-// Sentinel for internal calls that intentionally opt out of a deadline.
+/** Sentinel for internal calls that intentionally opt out of a deadline. */
 export const kNoTimeout: channels.TimeoutOptions = { signal: undefined, timeout: 0 };
 
 export class TimeoutSettings {
@@ -63,38 +63,50 @@ export class TimeoutSettings {
   }
 
   private _navigationTimeout(options: { timeout?: number }): number {
-    if (typeof options.timeout === 'number')
+    if (typeof options.timeout === 'number') {
       return options.timeout;
-    if (this._defaultNavigationTimeout !== undefined)
+    }
+    if (this._defaultNavigationTimeout !== undefined) {
       return this._defaultNavigationTimeout;
-    if (debugMode() === 'inspector')
+    }
+    if (debugMode() === 'inspector') {
       return 0;
-    if (this._defaultTimeout !== undefined)
+    }
+    if (this._defaultTimeout !== undefined) {
       return this._defaultTimeout;
-    if (this._parent)
+    }
+    if (this._parent) {
       return this._parent._navigationTimeout(options);
+    }
     return DEFAULT_PLAYWRIGHT_TIMEOUT;
   }
 
   private _timeout(options: { timeout?: number }): number {
-    if (typeof options.timeout === 'number')
+    if (typeof options.timeout === 'number') {
       return options.timeout;
-    if (debugMode() === 'inspector')
+    }
+    if (debugMode() === 'inspector') {
       return 0;
-    if (this._defaultTimeout !== undefined)
+    }
+    if (this._defaultTimeout !== undefined) {
       return this._defaultTimeout;
-    if (this._parent)
+    }
+    if (this._parent) {
       return this._parent._timeout(options);
+    }
     return DEFAULT_PLAYWRIGHT_TIMEOUT;
   }
 
   private _launchTimeout(options: { timeout?: number }): number {
-    if (typeof options.timeout === 'number')
+    if (typeof options.timeout === 'number') {
       return options.timeout;
-    if (debugMode() === 'inspector')
+    }
+    if (debugMode() === 'inspector') {
       return 0;
-    if (this._parent)
+    }
+    if (this._parent) {
       return this._parent._launchTimeout(options);
+    }
     return DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT;
   }
 }

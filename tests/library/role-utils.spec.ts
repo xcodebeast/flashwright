@@ -28,23 +28,19 @@ async function getNameAndRole(page: Page, selector: string) {
   });
 }
 
-const ranges = [
-  'name_1.0_combobox-focusable-alternative-manual.html',
-  'name_test_case_539-manual.html',
-  'name_test_case_721-manual.html',
-];
+const ranges = ['name_1.0_combobox-focusable-alternative-manual.html', 'name_test_case_539-manual.html', 'name_test_case_721-manual.html'];
 
 for (let range = 0; range <= ranges.length; range++) {
-  test('wpt accname #' + range, async ({ page, asset, server, browserName }) => {
+  test('wpt accname #' + range, async ({ page, asset, server, browserName: _browserName }) => {
     const skipped = [
-      // This test expects ::before + title + ::after, which is neither 2F nor 2I.
+      /** This test expects ::before + title + ::after, which is neither 2F nor 2I. */
       'name_test_case_659-manual.html',
-      // This test expects ::before + title + ::after, which is neither 2F nor 2I.
+      /** This test expects ::before + title + ::after, which is neither 2F nor 2I. */
       'name_test_case_660-manual.html',
-      // These two tests expect <input type=file title=...> to respect the title, but browsers do not.
+      /** These two tests expect <input type=file title=...> to respect the title, but browsers do not. */
       'name_test_case_751-manual.html',
       'name_file-title-manual.html',
-      // Spec says role=combobox should use selected options, not a title attribute.
+      /** Spec says role=combobox should use selected options, not a title attribute. */
       'description_1.0_combobox-focusable-manual.html',
     ];
 
@@ -55,11 +51,13 @@ for (let range = 0; range <= ranges.length; range++) {
         constructor(data) {
           self.steps = [];
           for (const step of data.steps) {
-            if (!step.test.ATK)
+            if (!step.test.ATK) {
               continue;
+            }
             for (const atk of step.test.ATK) {
-              if (atk[0] !== 'property' || (atk[1] !== 'name' && atk[1] !== 'description') || atk[2] !== 'is' || typeof atk[3] !== 'string')
+              if (atk[0] !== 'property' || (atk[1] !== 'name' && atk[1] !== 'description') || atk[2] !== 'is' || typeof atk[3] !== 'string') {
                 continue;
+              }
               self.steps.push({ selector: '#' + step.element, property: atk[1], value: atk[3] });
             }
           }
@@ -68,72 +66,90 @@ for (let range = 0; range <= ranges.length; range++) {
     });
 
     const testDir = asset('wpt/accname/manual');
-    const testFiles = fs.readdirSync(testDir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.html')).map(e => e.name);
+    const testFiles = fs
+      .readdirSync(testDir, { withFileTypes: true })
+      .filter(e => e.isFile() && e.name.endsWith('.html'))
+      .map(e => e.name);
     for (const testFile of testFiles) {
-      if (skipped.includes(testFile))
+      if (skipped.includes(testFile)) {
         continue;
+      }
       const included = (range === 0 || testFile >= ranges[range - 1]) && (range === ranges.length || testFile < ranges[range]);
-      if (!included)
+      if (!included) {
         continue;
+      }
       await test.step(testFile, async () => {
         await page.goto(server.PREFIX + `/wpt/accname/manual/` + testFile);
-        // Use $eval to force injected script.
+        /** Use $eval to force injected script. */
         const result = await page.$eval('body', () => {
           const result = [];
           for (const step of (window as any).steps) {
             const element = document.querySelector(step.selector);
-            if (!element)
+            if (!element) {
               throw new Error(`Unable to resolve "${step.selector}"`);
+            }
             const injected = (window as any).__injectedScript;
-            const received = step.property === 'name' ? injected.utils.getElementAccessibleNameText(element) : injected.utils.getElementAccessibleDescription(element).text;
+            const received =
+              step.property === 'name'
+                ? injected.utils.getElementAccessibleNameText(element)
+                : injected.utils.getElementAccessibleDescription(element).text;
             result.push({ selector: step.selector, expected: step.value, received });
           }
           return result;
         });
-        for (const { selector, expected, received } of result)
+        for (const { selector, expected, received } of result) {
           expect.soft(received, `checking "${selector}" in ${testFile}`).toBe(expected);
+        }
       });
     }
   });
 }
 
-test('wpt accname non-manual', async ({ page, asset, server, browserName }) => {
+test('wpt accname non-manual', async ({ page, asset, server, browserName: _browserName }) => {
   await page.addInitScript(() => {
     const self = window as any;
     self.AriaUtils = {};
-    self.AriaUtils.verifyLabelsBySelector = selector => self.__selector = selector;
+    self.AriaUtils.verifyLabelsBySelector = selector => (self.__selector = selector);
   });
 
   const failing = [
-    // Chromium thinks it should use "3" from the span, but Safari does not. Spec is unclear.
+    /** Chromium thinks it should use "3" from the span, but Safari does not. Spec is unclear. */
     'checkbox label with embedded combobox (span)',
     'checkbox label with embedded combobox (div)',
 
-    // We do not allow nested visible elements inside parent invisible. Chromium does, but Safari does not. Spec is unclear.
+    /** We do not allow nested visible elements inside parent invisible. Chromium does, but Safari does not. Spec is unclear. */
     'heading with name from content, containing element that is visibility:hidden with nested content that is visibility:visible',
 
-    // TODO: dd/dt elements have roles that prohibit naming. However, both Chromium and Safari still support naming.
+    /** TODO: dd/dt elements have roles that prohibit naming. However, both Chromium and Safari still support naming. */
     'label valid on dd element',
     'label valid on dt element',
 
-    // TODO: recursive bugs
+    /** TODO: recursive bugs */
     'heading with link referencing image using aria-labelledby, that in turn references text element via aria-labelledby',
     'heading with link referencing image using aria-labelledby, that in turn references itself and another element via aria-labelledby',
-    'button\'s hidden referenced name (visibility:hidden) with hidden aria-labelledby traversal falls back to aria-label',
+    "button's hidden referenced name (visibility:hidden) with hidden aria-labelledby traversal falls back to aria-label",
 
-    // TODO: preserve "tab" character and non-breaking-spaces from "aria-label" attribute
+    /** TODO: preserve "tab" character and non-breaking-spaces from "aria-label" attribute */
     'link with text node, with tab char',
     'nav with trailing nbsp char aria-label is valid (nbsp is preserved in name)',
     'button with leading nbsp char in aria-label is valid (and uses aria-label)',
   ];
 
   const testDir = asset('wpt/accname/name');
-  const testFiles = fs.readdirSync(testDir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.html')).map(e => `/wpt/accname/name/` + e.name);
-  testFiles.push(...fs.readdirSync(testDir + '/shadowdom', { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.html')).map(e => `/wpt/accname/name/shadowdom` + e.name));
+  const testFiles = fs
+    .readdirSync(testDir, { withFileTypes: true })
+    .filter(e => e.isFile() && e.name.endsWith('.html'))
+    .map(e => `/wpt/accname/name/` + e.name);
+  testFiles.push(
+    ...fs
+      .readdirSync(testDir + '/shadowdom', { withFileTypes: true })
+      .filter(e => e.isFile() && e.name.endsWith('.html'))
+      .map(e => `/wpt/accname/name/shadowdom` + e.name)
+  );
   for (const testFile of testFiles) {
     await test.step(testFile, async () => {
       await page.goto(server.PREFIX + testFile);
-      // Use $eval to force injected script.
+      /** Use $eval to force injected script. */
       const result = await page.$eval('body', () => {
         const result = [];
         for (const element of document.querySelectorAll((window as any).__selector)) {
@@ -146,8 +162,9 @@ test('wpt accname non-manual', async ({ page, asset, server, browserName }) => {
         return result;
       });
       for (const { title, expected, received } of result) {
-        if (!failing.includes(title))
+        if (!failing.includes(title)) {
           expect.soft(received, `${testFile}: ${title}`).toBe(expected);
+        }
       }
     });
   }
@@ -163,13 +180,18 @@ test('axe-core implicit-role', async ({ page, asset, server }) => {
           ${testCase.html}
         </body>
       `);
-      // Use $eval to force injected script.
-      const received = await page.$eval('body', (_, selector) => {
-        const element = document.querySelector(selector);
-        if (!element)
-          throw new Error(`Unable to resolve "${selector}"`);
-        return (window as any).__injectedScript.utils.getAriaRole(element);
-      }, testCase.target);
+      /** Use $eval to force injected script. */
+      const received = await page.$eval(
+        'body',
+        (_, selector) => {
+          const element = document.querySelector(selector);
+          if (!element) {
+            throw new Error(`Unable to resolve "${selector}"`);
+          }
+          return (window as any).__injectedScript.utils.getAriaRole(element);
+        },
+        testCase.target
+      );
       expect.soft(received, `checking ${JSON.stringify(testCase)}`).toBe(testCase.role);
     });
   }
@@ -192,25 +214,30 @@ test('axe-core accessible-text', async ({ page, asset, server }) => {
           }
         </script>
       `);
-      // Use $eval to force injected script.
+      /** Use $eval to force injected script. */
       const targets = toArray(testCase.target);
       const expected = toArray(testCase.accessibleText);
-      const received = await page.$eval('body', (_, selectors) => {
-        return selectors.map(selector => {
-          const injected = (window as any).__injectedScript;
-          const element = injected.querySelector(injected.parseSelector('css=' + selector), document, false);
-          if (!element)
-            throw new Error(`Unable to resolve "${selector}"`);
-          return injected.utils.getElementAccessibleNameText(element);
-        });
-      }, targets);
+      const received = await page.$eval(
+        'body',
+        (_, selectors) => {
+          return selectors.map(selector => {
+            const injected = (window as any).__injectedScript;
+            const element = injected.querySelector(injected.parseSelector('css=' + selector), document, false);
+            if (!element) {
+              throw new Error(`Unable to resolve "${selector}"`);
+            }
+            return injected.utils.getElementAccessibleNameText(element);
+          });
+        },
+        targets
+      );
       expect.soft(received, `checking ${JSON.stringify(testCase)}`).toEqual(expected);
     });
   }
 });
 
 test('accessible name with slots', async ({ page }) => {
-  // Text "foo" is assigned to the slot, should not be used twice.
+  /** Text "foo" is assigned to the slot, should not be used twice. */
   await page.setContent(`
     <button><div>foo</div></button>
     <script>
@@ -224,7 +251,7 @@ test('accessible name with slots', async ({ page }) => {
   `);
   expect.soft(await getNameAndRole(page, 'button')).toEqual({ role: 'button', name: 'foo' });
 
-  // Text "foo" is assigned to the slot, should be used instead of slot content.
+  /** Text "foo" is assigned to the slot, should be used instead of slot content. */
   await page.setContent(`
     <div>foo</div>
     <script>
@@ -243,7 +270,7 @@ test('accessible name with slots', async ({ page }) => {
   `);
   expect.soft(await getNameAndRole(page, 'button')).toEqual({ role: 'button', name: 'foo' });
 
-  // Nothing is assigned to the slot, should use slot content.
+  /** Nothing is assigned to the slot, should use slot content. */
   await page.setContent(`
     <div></div>
     <script>
@@ -329,35 +356,43 @@ test('native controls', async ({ page }) => {
   expect.soft(await getNameAndRole(page, '#file2')).toEqual({ role: 'button', name: 'FILE2' });
 });
 
-test('input type=search maps to searchbox unless list points at a datalist', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41899' },
-}, async ({ page }) => {
-  await page.setContent(`
+test(
+  'input type=search maps to searchbox unless list points at a datalist',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41899' },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <input id="search1" type=search>
     <input id="search2" type=search list=nope>
     <input id="search3" type=search list=dv><div id=dv></div>
     <input id="search4" type=search list=dl><datalist id=dl></datalist>
   `);
-  expect.soft(await getNameAndRole(page, '#search1')).toEqual({ role: 'searchbox', name: '' });
-  expect.soft(await getNameAndRole(page, '#search2')).toEqual({ role: 'searchbox', name: '' });
-  expect.soft(await getNameAndRole(page, '#search3')).toEqual({ role: 'searchbox', name: '' });
-  expect.soft(await getNameAndRole(page, '#search4')).toEqual({ role: 'combobox', name: '' });
-});
+    expect.soft(await getNameAndRole(page, '#search1')).toEqual({ role: 'searchbox', name: '' });
+    expect.soft(await getNameAndRole(page, '#search2')).toEqual({ role: 'searchbox', name: '' });
+    expect.soft(await getNameAndRole(page, '#search3')).toEqual({ role: 'searchbox', name: '' });
+    expect.soft(await getNameAndRole(page, '#search4')).toEqual({ role: 'combobox', name: '' });
+  }
+);
 
-test('meter and progress get their name from an associated label', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41891' },
-}, async ({ page }) => {
-  await page.setContent(`
+test(
+  'meter and progress get their name from an associated label',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41891' },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <label for="meter1">Battery</label><meter id="meter1" value=0.5></meter>
     <label for="progress1">Loading</label><progress id="progress1" value=0.3></progress>
     <label>Charge <meter id="meter2" value=0.5></meter></label>
     <label for="meter3">Ignored</label><meter id="meter3" aria-label="Overridden" value=0.5></meter>
   `);
-  expect.soft(await getNameAndRole(page, '#meter1')).toEqual({ role: 'meter', name: 'Battery' });
-  expect.soft(await getNameAndRole(page, '#progress1')).toEqual({ role: 'progressbar', name: 'Loading' });
-  expect.soft(await getNameAndRole(page, '#meter2')).toEqual({ role: 'meter', name: 'Charge' });
-  expect.soft(await getNameAndRole(page, '#meter3')).toEqual({ role: 'meter', name: 'Overridden' });
-});
+    expect.soft(await getNameAndRole(page, '#meter1')).toEqual({ role: 'meter', name: 'Battery' });
+    expect.soft(await getNameAndRole(page, '#progress1')).toEqual({ role: 'progressbar', name: 'Loading' });
+    expect.soft(await getNameAndRole(page, '#meter2')).toEqual({ role: 'meter', name: 'Charge' });
+    expect.soft(await getNameAndRole(page, '#meter3')).toEqual({ role: 'meter', name: 'Overridden' });
+  }
+);
 
 test('native controls labelled-by', async ({ page }) => {
   await page.setContent(`
@@ -427,7 +462,7 @@ test('label/labelled-by aria-hidden with descendants', async ({ page }) => {
 });
 
 test('own aria-label concatenated with aria-labelledby', async ({ page }) => {
-  // This is taken from https://w3c.github.io/accname/#example-5-0
+  /** This is taken from https://w3c.github.io/accname/#example-5-0 */
 
   await page.setContent(`
     <h1>Files</h1>
@@ -612,19 +647,22 @@ test('should support search element', async ({ page }) => {
   await expect.soft(page.getByRole('search', { name: 'example' })).toBeVisible();
 });
 
-// Role queries skip the elements that cannot have the role, list the labels of a document once and
-// skip pseudo-element styles that no rule can give content to: in the utility world, they must find
-// what the role and name of each element, computed on its own in the main world, say.
+/**
+ * Role queries skip the elements that cannot have the role, list the labels of a document once and
+ * skip pseudo-element styles that no rule can give content to: in the utility world, they must find
+ * what the role and name of each element, computed on its own in the main world, say.
+ */
 async function roleQueryMismatches(page: Page, toImpl: (rpcObject: any) => any) {
-  // Use $eval to force injected script.
+  /** Use $eval to force injected script. */
   const expected = await page.$eval('html', () => {
     const injected = (window as any).__injectedScript;
     const elements: Element[] = [];
     const collect = (root: Document | ShadowRoot) => {
       for (const element of root.querySelectorAll('*')) {
         elements.push(element);
-        if (element.shadowRoot)
+        if (element.shadowRoot) {
           collect(element.shadowRoot);
+        }
       }
     };
     collect(document);
@@ -633,34 +671,44 @@ async function roleQueryMismatches(page: Page, toImpl: (rpcObject: any) => any) 
     elements.forEach((element, index) => {
       element.setAttribute('data-fw-index', String(index));
       const role = injected.utils.getAriaRole(element);
-      if (!role)
+      if (!role) {
         return;
+      }
       (byRole[role] ??= []).push(index);
       const name = injected.utils.normalizeWhiteSpace(injected.utils.getElementAccessibleNameText(element, true));
-      if (name && !/["\\]/.test(name))
+      if (name && !/["\\]/.test(name)) {
         (byName[JSON.stringify([role, name])] ??= []).push(index);
+      }
     });
     return { byRole, byName };
   });
   const roles = [...new Set([...Object.keys(expected.byRole), 'none', 'presentation', 'generic', 'row', 'cell', 'button', 'textbox', 'img'])];
   const names = Object.keys(expected.byName).map(key => JSON.parse(key) as [string, string]);
   const injected = await (await toImpl(page).mainFrame().utilityContext()).injectedScript();
-  const received = await injected.evaluate((injected, { roles, names }) => {
-    const query = (selector: string) => injected.querySelectorAll(injected.parseSelector(selector), document).map(e => +e.getAttribute('data-fw-index')!);
-    return {
-      byRole: Object.fromEntries(roles.map(role => [role, query(`internal:role=${role}[include-hidden]`)])),
-      byName: Object.fromEntries(names.map(([role, name]) => [JSON.stringify([role, name]), query(`internal:role=${role}[name="${name}"s][include-hidden]`)])),
-    };
-  }, { roles, names });
+  const received = await injected.evaluate(
+    (injected, { roles, names }) => {
+      const query = (selector: string) =>
+        injected.querySelectorAll(injected.parseSelector(selector), document).map(e => +e.getAttribute('data-fw-index')!);
+      return {
+        byRole: Object.fromEntries(roles.map(role => [role, query(`internal:role=${role}[include-hidden]`)])),
+        byName: Object.fromEntries(
+          names.map(([role, name]) => [JSON.stringify([role, name]), query(`internal:role=${role}[name="${name}"s][include-hidden]`)])
+        ),
+      };
+    },
+    { roles, names }
+  );
   const sorted = (list: number[] | undefined) => [...(list ?? [])].sort((a, b) => a - b);
   const mismatches = [];
   for (const role of roles) {
-    if (JSON.stringify(sorted(expected.byRole[role])) !== JSON.stringify(sorted(received.byRole[role])))
+    if (JSON.stringify(sorted(expected.byRole[role])) !== JSON.stringify(sorted(received.byRole[role]))) {
       mismatches.push({ role, expected: sorted(expected.byRole[role]), received: sorted(received.byRole[role]) });
+    }
   }
   for (const key of Object.keys(expected.byName)) {
-    if (JSON.stringify(sorted(expected.byName[key])) !== JSON.stringify(sorted(received.byName[key])))
+    if (JSON.stringify(sorted(expected.byName[key])) !== JSON.stringify(sorted(received.byName[key]))) {
       mismatches.push({ name: key, expected: sorted(expected.byName[key]), received: sorted(received.byName[key]) });
+    }
   }
   return mismatches;
 }
@@ -684,7 +732,28 @@ test('role queries find the elements with the role, axe-core accessible-text', a
 });
 
 test('role queries find the elements with the role, every tag', async ({ page, toImpl }) => {
-  const inputTypes = ['', 'text', 'email', 'search', 'tel', 'url', 'hidden', 'file', 'button', 'checkbox', 'image', 'number', 'radio', 'range', 'reset', 'submit', 'color', 'date', 'password', 'bogus'];
+  const inputTypes = [
+    '',
+    'text',
+    'email',
+    'search',
+    'tel',
+    'url',
+    'hidden',
+    'file',
+    'button',
+    'checkbox',
+    'image',
+    'number',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+    'color',
+    'date',
+    'password',
+    'bogus',
+  ];
   await page.setContent(`
     <a href="#">link</a><a>anchor</a><map><area href="#" alt="area"><area alt="no href"></map>
     <article><footer>article footer</footer><header>article header</header></article><aside></aside><blockquote></blockquote>
@@ -743,16 +812,18 @@ test('names from labels, also after the labels change', async ({ page, toImpl })
     shadow.innerHTML = `<label for="shadow">Shadow</label><input id="shadow"><label>Shadow nested <input></label>`;
   });
   const labelMismatches = async () => {
-    // Use $eval to force injected script.
+    /** Use $eval to force injected script. */
     const expected = await page.$eval('html', () => {
       const injected = (window as any).__injectedScript;
       const controls: Element[] = [];
       const collect = (root: Document | ShadowRoot) => {
         for (const element of root.querySelectorAll('*')) {
-          if ((element as HTMLInputElement).labels)
+          if ((element as HTMLInputElement).labels) {
             controls.push(element);
-          if (element.shadowRoot)
+          }
+          if (element.shadowRoot) {
             collect(element.shadowRoot);
+          }
         }
       };
       collect(document);
@@ -761,17 +832,25 @@ test('names from labels, also after the labels change', async ({ page, toImpl })
         control.setAttribute('data-fw-control', String(index));
         for (const label of (control as HTMLInputElement).labels) {
           const controls = (byText[injected.utils.normalizeWhiteSpace(label.textContent)] ??= []);
-          if (!controls.includes(index))
+          if (!controls.includes(index)) {
             controls.push(index);
+          }
         }
       });
       return byText;
     });
     const injected = await (await toImpl(page).mainFrame().utilityContext()).injectedScript();
     const received = await injected.evaluate((injected, texts) => {
-      return Object.fromEntries(texts.map(text => [text, injected.querySelectorAll(injected.parseSelector(`internal:label="${text}"s`), document).map(e => +e.getAttribute('data-fw-control')!)]));
+      return Object.fromEntries(
+        texts.map(text => [
+          text,
+          injected.querySelectorAll(injected.parseSelector(`internal:label="${text}"s`), document).map(e => +e.getAttribute('data-fw-control')!),
+        ])
+      );
     }, Object.keys(expected));
-    return Object.keys(expected).filter(text => JSON.stringify(expected[text]) !== JSON.stringify(received[text])).map(text => ({ text, expected: expected[text], received: received[text] }));
+    return Object.keys(expected)
+      .filter(text => JSON.stringify(expected[text]) !== JSON.stringify(received[text]))
+      .map(text => ({ text, expected: expected[text], received: received[text] }));
   };
   expect(await labelMismatches()).toEqual([]);
   expect(await roleQueryMismatches(page, toImpl)).toEqual([]);
@@ -811,26 +890,35 @@ test('names from pseudo-element content', async ({ page, toImpl }) => {
     <x-host role="button"></x-host><x-closed-host role="button"></x-closed-host>
     <x-slot><button>slotted</button></x-slot><x-closed-slot><button>closed slotted</button></x-closed-slot><x-parts></x-parts>
   `;
-  const attachShadows = () => page.evaluate(() => {
-    document.querySelector('x-host')!.attachShadow({ mode: 'open' }).innerHTML = '<style>:host::before { content: "HOST" }</style>';
-    document.querySelector('x-closed-host')!.attachShadow({ mode: 'closed' }).innerHTML = '<style>:host::before { content: "CLOSED HOST" }</style>';
-    document.querySelector('x-slot')!.attachShadow({ mode: 'open' }).innerHTML = '<style>::slotted(button)::before { content: "SLOT" }</style><slot></slot>';
-    document.querySelector('x-closed-slot')!.attachShadow({ mode: 'closed' }).innerHTML = '<style>::slotted(button)::before { content: "CLOSED SLOT" }</style><slot></slot>';
-    document.querySelector('x-parts')!.attachShadow({ mode: 'open' }).innerHTML = '<style>button::after { content: "IN" }</style><button part="label">part</button><button>inner</button>';
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync('.adopted::before { content: "ADOPTED" }');
-    document.adoptedStyleSheets = [sheet];
-    const adopted = document.createElement('button');
-    adopted.className = 'adopted';
-    document.querySelector('form')!.append(adopted);
-    // The pseudo-element exists before its animation starts, and its rule stops matching after.
-    const seed = document.querySelector('.seed')!;
-    if (getComputedStyle(seed, '::before').content !== '""')
-      throw new Error('The ::before of .seed has no content');
-    const animation = seed.animate([{ content: '"ANIMATED"' }, { content: '"ANIMATED"' }], { pseudoElement: '::before', duration: 100000, fill: 'both' });
-    animation.pause();
-    seed.classList.remove('seed');
-  });
+  const attachShadows = () =>
+    page.evaluate(() => {
+      document.querySelector('x-host')!.attachShadow({ mode: 'open' }).innerHTML = '<style>:host::before { content: "HOST" }</style>';
+      document.querySelector('x-closed-host')!.attachShadow({ mode: 'closed' }).innerHTML = '<style>:host::before { content: "CLOSED HOST" }</style>';
+      document.querySelector('x-slot')!.attachShadow({ mode: 'open' }).innerHTML =
+        '<style>::slotted(button)::before { content: "SLOT" }</style><slot></slot>';
+      document.querySelector('x-closed-slot')!.attachShadow({ mode: 'closed' }).innerHTML =
+        '<style>::slotted(button)::before { content: "CLOSED SLOT" }</style><slot></slot>';
+      document.querySelector('x-parts')!.attachShadow({ mode: 'open' }).innerHTML =
+        '<style>button::after { content: "IN" }</style><button part="label">part</button><button>inner</button>';
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('.adopted::before { content: "ADOPTED" }');
+      document.adoptedStyleSheets = [sheet];
+      const adopted = document.createElement('button');
+      adopted.className = 'adopted';
+      document.querySelector('form')!.append(adopted);
+      /** The pseudo-element exists before its animation starts, and its rule stops matching after. */
+      const seed = document.querySelector('.seed')!;
+      if (getComputedStyle(seed, '::before').content !== '""') {
+        throw new Error('The ::before of .seed has no content');
+      }
+      const animation = seed.animate([{ content: '"ANIMATED"' }, { content: '"ANIMATED"' }], {
+        pseudoElement: '::before',
+        duration: 100000,
+        fill: 'both',
+      });
+      animation.pause();
+      seed.classList.remove('seed');
+    });
   await page.setContent('<!doctype html>' + content);
   await attachShadows();
   expect(await roleQueryMismatches(page, toImpl)).toEqual([]);
@@ -838,14 +926,14 @@ test('names from pseudo-element content', async ({ page, toImpl }) => {
   await expect(page.getByRole('button', { name: 'CLOSED SLOTclosed slotted', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'NBSP', exact: true })).toHaveCount(1);
 
-  // Class and id selectors ignore case in quirks mode.
+  /** Class and id selectors ignore case in quirks mode. */
   await page.setContent(content.replace('.a::before', '.A::before').replace('#b::after', '#B::after'));
   await attachShadows();
   expect(await page.evaluate(() => document.compatMode)).toBe('BackCompat');
   expect(await roleQueryMismatches(page, toImpl)).toEqual([]);
   await expect(page.getByRole('button', { name: 'A', exact: true })).toHaveCount(1);
 
-  // ::part() rules of the document reach into shadow trees.
+  /** ::part() rules of the document reach into shadow trees. */
   await page.setContent('<!doctype html>' + content);
   await attachShadows();
   await page.evaluate(() => {

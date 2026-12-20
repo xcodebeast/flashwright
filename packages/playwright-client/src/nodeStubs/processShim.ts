@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Injected (esbuild `inject`) as the `process` global in the browser build.
+/** Injected (esbuild `inject`) as the `process` global in the browser build. */
 export const process = {
   env: {} as Record<string, string | undefined>,
   platform: 'browser',

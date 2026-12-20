@@ -17,7 +17,6 @@
 // @ts-check
 
 const path = require('path');
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const Documentation = require('./documentation');
 const XmlDoc = require('./dotnetXmlDocumentation');
 const PROJECT_DIR = path.join(__dirname, '..', '..');
@@ -30,9 +29,11 @@ const maxDocumentationColumnWidth = 80;
 Error.stackTraceLimit = 100;
 
 /** @type {Map<string, Documentation.Type>} */
-const modelTypes = new Map(); // this will hold types that we discover, because of .NET specifics, like results
+/** this will hold types that we discover, because of .NET specifics, like results */
+const modelTypes = new Map();
 /** @type {Map<string, string>} */
-const documentedResults = new Map(); // will hold documentation for new types
+/** will hold documentation for new types */
+const documentedResults = new Map();
 /** @type {Map<string, string[]>} */
 const enumTypes = new Map();
 /** @type {Map<string, Documentation.Type>} */
@@ -68,13 +69,13 @@ documentation.setLinkRenderer(item => {
     throw new Error('Unknown link format.');
 });
 
-// get the template for a class
+/** get the template for a class */
 const template = fs.readFileSync(path.join(__dirname, 'templates', 'interface.cs'), 'utf-8');
 
-// map the name to a C# friendly one (we prepend an I to denote an interface)
+/** map the name to a C# friendly one (we prepend an I to denote an interface) */
 const classNameMap = new Map(documentation.classesArray.map(x => [x.name, `I${toTitleCase(x.name)}`]));
 
-// map some types that we know of
+/** map some types that we know of */
 classNameMap.set('Error', 'Exception');
 classNameMap.set('TimeoutError', 'TimeoutException');
 classNameMap.set('EvaluationArgument', 'object');
@@ -100,7 +101,7 @@ classNameMap.set('Promise', 'Task');
  */
 function writeFile(kind, name, spec, body, folder, extendsName = null) {
   const out = [];
-  // console.log(`Generating ${name}`);
+  /** console.log(`Generating ${name}`); */
 
   if (spec) {
     out.push(...XmlDoc.renderXmlDoc(spec, maxDocumentationColumnWidth));
@@ -140,7 +141,7 @@ function renderClass(clazz) {
 
   const body = [];
   for (const member of clazz.membersArray) {
-    // Classes inherit it from IAsyncDisposable
+    /** Classes inherit it from IAsyncDisposable */
     if (member.name === 'dispose')
       continue;
     if (member.alias.startsWith('RunAnd'))
@@ -172,7 +173,7 @@ function renderClass(clazz) {
  */
 function renderModelType(name, type) {
   const body = [];
-  // TODO: consider how this could be merged with the `translateType` check
+  /** TODO: consider how this could be merged with the `translateType` check */
   if (type.union
     && type.union[0].name === 'null'
     && type.union.length === 2)
@@ -200,7 +201,7 @@ function renderModelType(name, type) {
 function renderEnum(name, literals) {
   const body = [];
   for (let literal of literals) {
-    // strip out the quotes
+    /** strip out the quotes */
     literal = literal.replace(/[\"]/g, ``);
     const escapedName = literal.replace(/[-]/g, ' ')
         .split(' ')
@@ -335,7 +336,8 @@ function renderMember(member, parent, options, out) {
   }
 
   if (member.kind === 'property') {
-    if (parent && member && member.name === 'children') {  // this is a special hack for Accessibility
+    /** this is a special hack for Accessibility */
+    if (parent && member && member.name === 'children') {
       console.warn(`children property found in ${parent.name}, assuming array.`);
       type = `IEnumerable<${parent.name}>`;
     }
@@ -401,7 +403,7 @@ function generateNameDefault(member, name, t, parent) {
     && t.expression === '[Object]')
     return 'object';
 
-  // we'd get this call for enums, primarily
+  /** we'd get this call for enums, primarily */
   const enumName = generateEnumNameIfApplicable(t);
   if (!enumName && member) {
     if (member.kind === 'method' || member.kind === 'property') {
@@ -411,7 +413,8 @@ function generateNameDefault(member, name, t, parent) {
         toTitleCase(name),
       ];
       if (names[2] === names[1])
-        names.pop(); // get rid of duplicates, cheaply
+        /** get rid of duplicates, cheaply */
+        names.pop();
       let attemptedName = names.pop();
       const typesDiffer = function(/** @type {Documentation.Type} */ left, /** @type {Documentation.Type} */ right) {
         if (left.expression && right.expression)
@@ -427,7 +430,7 @@ function generateNameDefault(member, name, t, parent) {
         return leftOverRightProperties.size > 0;
       };
       while (true) {
-        // crude attempt at removing plurality
+        /** crude attempt at removing plurality */
         if (attemptedName.endsWith('s')
           && !['properties', 'httpcredentials'].includes(attemptedName.toLowerCase()))
           attemptedName = attemptedName.substring(0, attemptedName.length - 1);
@@ -467,7 +470,8 @@ function generateEnumNameIfApplicable(type) {
   const potentialValues = type.union.filter(u => u.name.startsWith('"'));
   if ((potentialValues.length !== type.union.length)
     && !(type.union[0].name === 'null' && potentialValues.length === type.union.length - 1))
-    return null; // this isn't an enum, so we don't care, we let the caller generate the name
+    /** this isn't an enum, so we don't care, we let the caller generate the name */
+    return null;
 
   return type.name;
 }
@@ -504,9 +508,11 @@ function renderMethod(member, parent, name, options, out) {
 
   let type = translateType(member.type, parent, t => generateNameDefault(member, name, t, parent), false, true);
 
-  // TODO: this is something that will probably go into the docs
-  // translate simple getters into read-only properties, and simple
-  // set-only methods to settable properties
+  /**
+   * TODO: this is something that will probably go into the docs
+   * translate simple getters into read-only properties, and simple
+   * set-only methods to settable properties
+   */
   if (member.args.size === 0
     && type !== 'void'
     && !name.startsWith('Get')
@@ -524,12 +530,12 @@ function renderMethod(member, parent, name, options, out) {
     }
   }
 
-  // HACK: special case for generics handling!
+  /** HACK: special case for generics handling! */
   if (type === 'T')
     name = `${name}<T>`;
 
 
-  // adjust the return type for async methods
+  /** adjust the return type for async methods */
   if (member.async) {
     if (type === 'void')
       type = `Task`;
@@ -537,7 +543,7 @@ function renderMethod(member, parent, name, options, out) {
       type = `Task<${type}>`;
   }
 
-  // render args
+  /** render args */
   /** @type {string[]} */
   const args = [];
   /** @type {string[]} */
@@ -591,8 +597,10 @@ function renderMethod(member, parent, name, options, out) {
       }
       return;
     } else if (arg.type.expression === '[boolean]|[Array]<[string]>') {
-      // HACK: this hurts my brain too
-      // we split this into two args, one boolean, with the logical name
+      /**
+       * HACK: this hurts my brain too
+       * we split this into two args, one boolean, with the logical name
+       */
       const argName = toArgumentName(arg.name);
       const leftArgType = translateType(arg.type.union[0], parent, t => { throw new Error('Not supported'); });
       const rightArgType = translateType(arg.type.union[1], parent, t => { throw new Error('Not supported'); });
@@ -610,14 +618,15 @@ function renderMethod(member, parent, name, options, out) {
     const argType = translateType(arg.type, parent, t => generateNameDefault(member, argName, t, parent));
 
     if (argType === null && arg.type.union) {
-      // we might have to split this into multiple arguments
+      /** we might have to split this into multiple arguments */
       const translatedArguments = arg.type.union.map(t => translateType(t, parent, x => generateNameDefault(member, argName, x, parent)));
       if (translatedArguments.includes(null))
         throw new Error('Unexpected null in translated argument types. Aborting.');
 
       const argDocumentation = XmlDoc.renderTextOnly(arg.spec, maxDocumentationColumnWidth);
       for (const newArg of translatedArguments) {
-        pushArg(newArg, argName, arg, true); // push the exploded arg
+        /** push the exploded arg */
+        pushArg(newArg, argName, arg, true);
         addParamsDoc(argName, argDocumentation);
       }
       args.push(arg.required ? 'EXPLODED_ARG' : 'OPTIONAL_EXPLODED_ARG');
@@ -627,7 +636,8 @@ function renderMethod(member, parent, name, options, out) {
     addParamsDoc(argName, XmlDoc.renderTextOnly(arg.spec, maxDocumentationColumnWidth));
 
     if (argName === 'timeout' && argType === 'decimal') {
-      args.push(`int timeout = 0`); // a special argument, we ignore our convention
+      /** a special argument, we ignore our convention */
+      args.push(`int timeout = 0`);
       return;
     }
 
@@ -641,7 +651,8 @@ function renderMethod(member, parent, name, options, out) {
     modifiers = 'public ';
 
   member.argsArray
-      .sort((a, b) => b.alias === 'options' ? -1 : 0) // move options to the back to the arguments list
+      /** move options to the back to the arguments list */
+      .sort((a, b) => b.alias === 'options' ? -1 : 0)
       .forEach(processArg);
 
   if (!explodedArgs.length) {
@@ -675,13 +686,16 @@ function renderMethod(member, parent, name, options, out) {
       }
       out.push(`${modifiers}${type} ${toAsync(name, member.async)}(${overloadedArgs.join(', ')});`);
       if (argIndex < explodedArgs.length - 1)
-        out.push(''); // output a special blank line
+        /** output a special blank line */
+        out.push('');
     });
 
-    // If the exploded union arguments are optional, we also output a special
-    // signature, to help prevent compilation errors with ambiguous overloads.
-    // That particular overload only contains the required arguments, or rather
-    // contains all the arguments *except* the exploded ones.
+    /**
+     * If the exploded union arguments are optional, we also output a special
+     * signature, to help prevent compilation errors with ambiguous overloads.
+     * That particular overload only contains the required arguments, or rather
+     * contains all the arguments *except* the exploded ones.
+     */
     if (containsOptionalExplodedArgs) {
       const filteredArgs = args.filter(x => x !== 'OPTIONAL_EXPLODED_ARG');
       if (!options.nodocs)
@@ -707,7 +721,7 @@ function renderMethod(member, parent, name, options, out) {
  *  @returns {string}
  */
 function translateType(type, parent, generateNameCallback = t => t.name, optional = false, isReturnType = false) {
-  // a few special cases we can fix automatically
+  /** a few special cases we can fix automatically */
   if (type.expression === '[null]|[Error]')
     return 'void';
 
@@ -719,15 +733,17 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
       return translateType(type.union[1], parent, generateNameCallback, true, isReturnType);
 
     if (type.expression === '[string]|[Buffer]')
-      return `byte[]`; // TODO: make sure we implement extension methods for this!
+      /** TODO: make sure we implement extension methods for this! */
+      return `byte[]`;
     if (type.expression === '[string]|[float]' || type.expression === '[string]|[float]|[boolean]') {
       console.warn(`${type.name} should be a 'string', but was a ${type.expression}`);
       return `string`;
     }
     if (type.expression === '[float]|"raf"')
-      return `Polling`; // hardcoded because there's no other way to denote this
+      /** hardcoded because there's no other way to denote this */
+      return `Polling`;
 
-    // Regular primitive enums are named in the markdown.
+    /** Regular primitive enums are named in the markdown. */
     if (type.name) {
       enumTypes.set(type.name, type.union.map(t => t.name));
       return optional ? type.name + '?' : type.name;
@@ -744,10 +760,12 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
   }
 
   if (type.name === 'Object') {
-    // take care of some common cases
-    // TODO: this can be genericized
+    /**
+     * take care of some common cases
+     * TODO: this can be genericized
+     */
     if (type.templates && type.templates.length === 2) {
-      // get the inner types of both templates, and if they're strings, it's a keyvaluepair string, string,
+      /** get the inner types of both templates, and if they're strings, it's a keyvaluepair string, string, */
       const keyType = translateType(type.templates[0], parent, generateNameCallback, false, isReturnType);
       const valueType = translateType(type.templates[1], parent, generateNameCallback, false, isReturnType);
       if (['Request', 'Response', 'APIResponse'].includes(parent.name))
@@ -760,7 +778,7 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
       && !type.union)
       return 'object';
 
-    // this is an additional type that we need to generate
+    /** this is an additional type that we need to generate */
     const objectName = generateNameCallback(type);
     if (objectName === 'Object')
       throw new Error('Object unexpected');
@@ -772,7 +790,7 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
 
   if (type.name === 'Map') {
     if (type.templates && type.templates.length === 2) {
-      // we map to a dictionary
+      /** we map to a dictionary */
       const keyType = translateType(type.templates[0], parent, generateNameCallback, false, isReturnType);
       const valueType = translateType(type.templates[1], parent, generateNameCallback, false, isReturnType);
       return `Dictionary<${keyType}, ${valueType}>`;
@@ -783,7 +801,8 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
 
   if (type.name === 'function') {
     if (type.expression === '[function]' || !type.args)
-      return 'Action'; // super simple mapping
+      /** super simple mapping */
+      return 'Action';
 
     let argsList = '';
     if (type.args) {
@@ -795,7 +814,7 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
     }
 
     if (!type.returnType) {
-      // this is an Action
+      /** this is an Action */
       return `Action<${argsList}>`;
     } else {
       const returnType = translateType(type.returnType, parent, generateNameCallback, false, isReturnType);
@@ -809,7 +828,7 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
   }
 
   if (type.templates) {
-    // this should mean we have a generic type and we can translate that
+    /** this should mean we have a generic type and we can translate that */
     /** @type {string[]} */
     const types = type.templates.map(template => translateType(template, parent));
     return `${type.name}<${types.join(', ')}>`;
@@ -818,8 +837,10 @@ function translateType(type, parent, generateNameCallback = t => t.name, optiona
   if (type.name === 'Serializable')
     return isReturnType ? 'T' : 'object';
 
-  // there's a chance this is a name we've already seen before, so check
-  // this is also where we map known types, like boolean -> bool, etc.
+  /**
+   * there's a chance this is a name we've already seen before, so check
+   * this is also where we map known types, like boolean -> bool, etc.
+   */
   const name = classNameMap.get(type.name) || type.name;
   return `${name}${optional ? '?' : ''}`;
 }
@@ -837,7 +858,7 @@ function registerModelType(typeName, type) {
 
   const potentialType = modelTypes.get(typeName);
   if (potentialType) {
-    // console.log(`Type ${typeName} already exists, so skipping...`);
+    /** console.log(`Type ${typeName} already exists, so skipping...`); */
     return;
   }
 

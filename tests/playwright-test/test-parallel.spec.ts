@@ -32,8 +32,9 @@ test('test.describe.parallel should throw inside test.describe.serial', async ({
 });
 
 test('test.describe.parallel should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.parallel('parallel suite', () => {
         test('test1', async ({}, testInfo) => {
@@ -52,7 +53,9 @@ test('test.describe.parallel should work', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('%% worker=0');
@@ -61,8 +64,9 @@ test('test.describe.parallel should work', async ({ runInlineTest }) => {
 });
 
 test('test.describe.parallel should work in file', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'parallel' });
       test('test1', async ({}, testInfo) => {
@@ -80,7 +84,9 @@ test('test.describe.parallel should work in file', async ({ runInlineTest }) => 
         });
       });
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('%% worker=0');
@@ -89,8 +95,9 @@ test('test.describe.parallel should work in file', async ({ runInlineTest }) => 
 });
 
 test('test.describe.parallel should work in describe', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe('parallel suite', () => {
         test.describe.configure({ mode: 'parallel' });
@@ -110,7 +117,9 @@ test('test.describe.parallel should work in describe', async ({ runInlineTest })
         });
       });
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('%% worker=0');
@@ -119,11 +128,12 @@ test('test.describe.parallel should work in describe', async ({ runInlineTest })
 });
 
 test('config.fullyParallel should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { fullyParallel: true };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', async ({}, testInfo) => {
         console.log('\\n%% worker=' + testInfo.workerIndex);
@@ -140,7 +150,9 @@ test('config.fullyParallel should work', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('%% worker=0');
@@ -149,11 +161,12 @@ test('config.fullyParallel should work', async ({ runInlineTest }) => {
 });
 
 test('project.fullyParallel should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [ { fullyParallel: true } ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', async ({}, testInfo) => {
         console.log('\\n%% worker=' + testInfo.workerIndex);
@@ -170,7 +183,9 @@ test('project.fullyParallel should work', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 3 });
+    },
+    { workers: 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.output).toContain('%% worker=0');
@@ -179,8 +194,9 @@ test('project.fullyParallel should work', async ({ runInlineTest }) => {
 });
 
 test('parallel mode should minimize running beforeAll/afterAll hooks', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'parallel' });
       test.beforeAll(() => {
@@ -194,7 +210,9 @@ test('parallel mode should minimize running beforeAll/afterAll hooks', async ({ 
       test('test3', () => {});
       test('test4', () => {});
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(countTimes(result.output, '%%beforeAll')).toBe(1);
@@ -202,8 +220,9 @@ test('parallel mode should minimize running beforeAll/afterAll hooks', async ({ 
 });
 
 test('parallel mode should minimize running beforeAll/afterAll hooks 2', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.describe.configure({ mode: 'parallel' });
       test.beforeAll(() => {
@@ -217,7 +236,9 @@ test('parallel mode should minimize running beforeAll/afterAll hooks 2', async (
       test('test3', () => {});
       test('test4', () => {});
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(countTimes(result.output, '%%beforeAll')).toBe(2);
@@ -225,8 +246,9 @@ test('parallel mode should minimize running beforeAll/afterAll hooks 2', async (
 });
 
 test('parallel mode should display worker count taking project workers into account', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default {
         workers: 10,
         fullyParallel: true,
@@ -235,21 +257,24 @@ test('parallel mode should display worker count taking project workers into acco
         ],
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', () => {});
       test('test2', () => {});
       test('test3', () => {});
       test('test4', () => {});
     `,
-  }, { workers: 10 });
+    },
+    { workers: 10 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
   expect(result.output).toContain('Running 4 tests using 3 workers');
 
-  // Multiple parallel projects
-  const result2 = await runInlineTest({
-    'playwright.config.ts': `
+  /** Multiple parallel projects */
+  const result2 = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default {
         workers: 12,
         fullyParallel: true,
@@ -260,14 +285,16 @@ test('parallel mode should display worker count taking project workers into acco
         ],
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', () => {});
       test('test2', () => {});
       test('test3', () => {});
       test('test4', () => {});
     `,
-  }, { workers: 12 });
+    },
+    { workers: 12 }
+  );
   expect(result2.exitCode).toBe(0);
   expect(result2.passed).toBe(12);
   expect(result2.output).toContain('Running 12 tests using 11 workers');

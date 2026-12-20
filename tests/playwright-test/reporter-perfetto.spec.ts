@@ -36,9 +36,9 @@ function readTrace(baseDir: string, fileName: string = 'test-results/perfetto.js
   const file = path.join(baseDir, fileName);
   const content = fileName.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)).toString('utf8') : fs.readFileSync(file, 'utf8');
   return JSON.parse(content) as {
-    traceEvents: TraceEvent[],
-    displayTimeUnit: string,
-    metadata: any,
+    traceEvents: TraceEvent[];
+    displayTimeUnit: string;
+    metadata: any;
   };
 }
 
@@ -91,17 +91,19 @@ test('should write a perfetto report', async ({ runInlineTest }, testInfo) => {
   expect(passing.cat).toBe('test');
   expect(passing.cname).toBe('good');
   expect(passing.dur).toBeGreaterThan(0);
-  expect(passing.args).toEqual(expect.objectContaining({
-    status: 'passed',
-    expectedStatus: 'passed',
-    title: 'suite › passing @smoke',
-    workerIndex: 0,
-    parallelIndex: 0,
-    timeout: 30000,
-    tags: '@smoke',
-    annotations: ['issue: flaky'],
-    stdout: 'hello from the test\n',
-  }));
+  expect(passing.args).toEqual(
+    expect.objectContaining({
+      status: 'passed',
+      expectedStatus: 'passed',
+      title: 'suite › passing @smoke',
+      workerIndex: 0,
+      parallelIndex: 0,
+      timeout: 30000,
+      tags: '@smoke',
+      annotations: ['issue: flaky'],
+      stdout: 'hello from the test\n',
+    })
+  );
   expect(passing.args.location).toContain('a.test.ts:');
 
   const failing = findSlice(events, 'failing')!;
@@ -109,7 +111,7 @@ test('should write a perfetto report', async ({ runInlineTest }, testInfo) => {
   expect(failing.args.status).toBe('failed');
   expect(failing.args.errors[0]).toContain('expect(received).toBe(expected)');
 
-  // Hooks, fixtures and steps are all rendered as slices.
+  /** Hooks, fixtures and steps are all rendered as slices. */
   expect(findSlice(events, 'Before Hooks')!.cat).toBe('hook');
   expect(findSlice(events, 'beforeAll hook')!.cat).toBe('hook');
   expect(findSlice(events, 'beforeEach hook')!.cat).toBe('hook');
@@ -126,7 +128,7 @@ test('should nest steps within the test slice', async ({ runInlineTest }, testIn
   expect(result.exitCode).toBe(1);
 
   const events = slices(readTrace(testInfo.outputPath()).traceEvents);
-  // Complete events on the same thread must form a proper stack.
+  /** Complete events on the same thread must form a proper stack. */
   const byThread = new Map<number, TraceEvent[]>();
   for (const event of events) {
     let list = byThread.get(event.tid);
@@ -140,8 +142,9 @@ test('should nest steps within the test slice', async ({ runInlineTest }, testIn
     list.sort((a, b) => a.ts - b.ts || b.dur! - a.dur!);
     const stack: TraceEvent[] = [];
     for (const event of list) {
-      while (stack.length && stack[stack.length - 1].ts + stack[stack.length - 1].dur! <= event.ts)
+      while (stack.length && stack[stack.length - 1].ts + stack[stack.length - 1].dur! <= event.ts) {
         stack.pop();
+      }
       if (stack.length) {
         const parent = stack[stack.length - 1];
         expect(event.ts + event.dur!, `${event.name} inside ${parent.name}`).toBeLessThanOrEqual(parent.ts + parent.dur!);
@@ -157,16 +160,19 @@ test('should nest steps within the test slice', async ({ runInlineTest }, testIn
 });
 
 test('should use a lane per worker', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}) => { await new Promise(f => setTimeout(f, 500)); });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('two', async ({}) => { await new Promise(f => setTimeout(f, 500)); });
     `,
-  }, { reporter: 'perfetto', workers: 2 });
+    },
+    { reporter: 'perfetto', workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
 
   const events = readTrace(testInfo.outputPath()).traceEvents;
@@ -175,8 +181,9 @@ test('should use a lane per worker', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should report attachment files', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import fs from 'fs';
       import { test, expect } from '@playwright/test';
       test('one', async ({}) => {
@@ -186,7 +193,9 @@ test('should report attachment files', async ({ runInlineTest }, testInfo) => {
         await test.info().attach('file', { path: file });
       });
     `,
-  }, { reporter: 'perfetto' });
+    },
+    { reporter: 'perfetto' }
+  );
   expect(result.exitCode).toBe(0);
 
   const one = findSlice(readTrace(testInfo.outputPath()).traceEvents, 'one')!;
@@ -194,8 +203,9 @@ test('should report attachment files', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should report step params', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({ page }) => {
         await page.goto('about:blank');
@@ -205,7 +215,9 @@ test('should report step params', async ({ runInlineTest }, testInfo) => {
         await test.step('my step', async () => {}, { params: { foo: 'bar', count: 7 } });
       });
     `,
-  }, { reporter: 'perfetto' });
+    },
+    { reporter: 'perfetto' }
+  );
   expect(result.exitCode).toBe(0);
 
   const events = slices(readTrace(testInfo.outputPath()).traceEvents);
@@ -267,25 +279,32 @@ test('should gzip the report when output file ends with .gz', async ({ runInline
 });
 
 test('should respect PLAYWRIGHT_PERFETTO_OUTPUT_FILE', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}) => {});
     `,
-  }, { reporter: 'perfetto' }, { PLAYWRIGHT_PERFETTO_OUTPUT_FILE: testInfo.outputPath('env-trace.json') });
+    },
+    { reporter: 'perfetto' },
+    { PLAYWRIGHT_PERFETTO_OUTPUT_FILE: testInfo.outputPath('env-trace.json') }
+  );
   expect(result.exitCode).toBe(0);
   expect(findSlice(readTrace(testInfo.outputPath(), 'env-trace.json').traceEvents, 'one')).toBeTruthy();
 });
 
 test('should report retries as separate slices', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('flaky', async ({}, testInfo) => {
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { reporter: 'perfetto', retries: 1 });
+    },
+    { reporter: 'perfetto', retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
 
   const flaky = slices(readTrace(testInfo.outputPath()).traceEvents).filter(e => e.name === 'flaky');
@@ -295,15 +314,18 @@ test('should report retries as separate slices', async ({ runInlineTest }, testI
 });
 
 test('should report global errors as instant events', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}) => {});
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       throw new Error('Oh my!');
     `,
-  }, { reporter: 'perfetto' });
+    },
+    { reporter: 'perfetto' }
+  );
   expect(result.exitCode).toBe(1);
 
   const errors = readTrace(testInfo.outputPath()).traceEvents.filter(e => e.ph === 'i');

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Browser polyfill for `colors/safe`.
+/** Browser polyfill for `colors/safe`. */
 
 import { noColors } from '@isomorphic/colors';
 

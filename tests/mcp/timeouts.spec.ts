@@ -18,12 +18,16 @@ import { test, expect } from './fixtures';
 
 test('action timeout (default)', async ({ server, startClient }) => {
   const { client } = await startClient({ noTimeoutForTest: true });
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <input readonly></input>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -32,15 +36,17 @@ test('action timeout (default)', async ({ server, startClient }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_type',
-    arguments: {
-      element: 'textbox',
-      target: 'e2',
-      text: 'Hi!',
-      submit: true,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_type',
+      arguments: {
+        element: 'textbox',
+        target: 'e2',
+        text: 'Hi!',
+        submit: true,
+      },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`Timeout 5000ms exceeded.`),
     isError: true,
   });
@@ -48,12 +54,16 @@ test('action timeout (default)', async ({ server, startClient }) => {
 
 test('action timeout (custom)', async ({ startClient, server }) => {
   const { client } = await startClient({ args: [`--timeout-action=1234`] });
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <input readonly></input>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -62,15 +72,17 @@ test('action timeout (custom)', async ({ startClient, server }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_type',
-    arguments: {
-      element: 'textbox',
-      target: 'e2',
-      text: 'Hi!',
-      submit: true,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_type',
+      arguments: {
+        element: 'textbox',
+        target: 'e2',
+        text: 'Hi!',
+        submit: true,
+      },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`Timeout 1234ms exceeded.`),
     isError: true,
   });
@@ -78,12 +90,16 @@ test('action timeout (custom)', async ({ startClient, server }) => {
 
 test('wait_for text timeout', async ({ startClient, server }) => {
   const { client } = await startClient({ args: [`--timeout-action=1234`] });
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <div>Hello World</div>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -92,10 +108,12 @@ test('wait_for text timeout', async ({ startClient, server }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_wait_for',
-    arguments: { text: 'This text will never appear' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_wait_for',
+      arguments: { text: 'This text will never appear' },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`Timeout 1234ms exceeded.`),
     isError: true,
   });
@@ -103,12 +121,16 @@ test('wait_for text timeout', async ({ startClient, server }) => {
 
 test('wait_for textGone timeout', async ({ startClient, server }) => {
   const { client } = await startClient({ args: [`--timeout-action=1234`] });
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <div>Permanent text</div>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
@@ -117,10 +139,12 @@ test('wait_for textGone timeout', async ({ startClient, server }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_wait_for',
-    arguments: { textGone: 'Permanent text' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_wait_for',
+      arguments: { textGone: 'Permanent text' },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`Timeout 1234ms exceeded.`),
     isError: true,
   });
@@ -132,19 +156,25 @@ test('navigation timeout', async ({ startClient, server }) => {
     await new Promise(f => setTimeout(f, 1500));
     return new Response('OK');
   });
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <input readonly></input>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX + '/slow',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX + '/slow',
+      },
+    })
+  ).toHaveResponse({
     error: expect.stringContaining(`Timeout 1234ms exceeded.`),
     isError: true,
   });

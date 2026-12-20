@@ -26,12 +26,12 @@ type ImageChannel = InstanceType<typeof ImageChannel>;
 test('srgb to lab conversion should work', async () => {
   const srgb = [123, 81, 252];
   const [x, y, z] = srgb2xyz(srgb);
-  // Values obtained with http://colormine.org/convert/rgb-to-xyz
+  /** Values obtained with http://colormine.org/convert/rgb-to-xyz */
   assertEqual(x, 0.28681495837305815);
   assertEqual(y, 0.17124087944445404);
   assertEqual(z, 0.938890585081072);
   const [l, a, b] = xyz2lab([x, y, z]);
-  // Values obtained with http://colormine.org/convert/rgb-to-lab
+  /** Values obtained with http://colormine.org/convert/rgb-to-lab */
   assertEqual(l, 48.416007793699535);
   assertEqual(a, 57.71275605467668);
   assertEqual(b, -79.29993619401066);
@@ -40,7 +40,7 @@ test('srgb to lab conversion should work', async () => {
 test('colorDeltaE94 should work', async () => {
   const rgb1 = [123, 81, 252];
   const rgb2 = [43, 201, 100];
-  // Value obtained with http://colormine.org/delta-e-calculator/cie94
+  /** Value obtained with http://colormine.org/delta-e-calculator/cie94 */
   assertEqual(colorDeltaE94(rgb1, rgb2), 71.2159);
 });
 
@@ -92,8 +92,9 @@ function computeMean(c: ImageChannel, x1: number, y1: number, x2: number, y2: nu
   let result = 0;
   const N = (x2 - x1 + 1) * (y2 - y1 + 1);
   for (let y = y1; y <= y2; ++y) {
-    for (let x = x1; x <= x2; ++x)
+    for (let x = x1; x <= x2; ++x) {
       result += c.get(x, y);
+    }
   }
   return result / N;
 }
@@ -103,8 +104,9 @@ function computeVariance(c: ImageChannel, x1: number, y1: number, x2: number, y2
   const mean = computeMean(c, x1, y1, x2, y2);
   const N = (x2 - x1 + 1) * (y2 - y1 + 1);
   for (let y = y1; y <= y2; ++y) {
-    for (let x = x1; x <= x2; ++x)
+    for (let x = x1; x <= x2; ++x) {
       result += (c.get(x, y) - mean) ** 2;
+    }
   }
   return result / N;
 }
@@ -115,8 +117,9 @@ function computeCovariance(c1: ImageChannel, c2: ImageChannel, x1: number, y1: n
   const mean2 = computeMean(c2, x1, y1, x2, y2);
   let result = 0;
   for (let y = y1; y <= y2; ++y) {
-    for (let x = x1; x <= x2; ++x)
+    for (let x = x1; x <= x2; ++x) {
       result += (c1.get(x, y) - mean1) * (c2.get(x, y) - mean2);
+    }
   }
   return result / N;
 }

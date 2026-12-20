@@ -35,20 +35,41 @@ export class WVProvisionalPage {
 
     const overrideFrameId = (handler: (p: any) => void) => {
       return (payload: any) => {
-        // Pretend that the events happened in the same process.
-        if (payload.frameId)
+        /** Pretend that the events happened in the same process. */
+        if (payload.frameId) {
           payload.frameId = this._wvPage._page.frameManager.mainFrame()._id;
+        }
         handler(payload);
       };
     };
     const wvPage = this._wvPage;
 
     this._sessionListeners = [
-      eventsHelper.addEventListener(session, 'Network.requestWillBeSent', overrideFrameId(e => wvPage._onRequestWillBeSent(session, e))),
-      eventsHelper.addEventListener(session, 'Network.requestIntercepted', overrideFrameId(e => wvPage._onRequestIntercepted(session, e))),
-      eventsHelper.addEventListener(session, 'Network.responseReceived', overrideFrameId(e => wvPage._onResponseReceived(session, e))),
-      eventsHelper.addEventListener(session, 'Network.loadingFinished', overrideFrameId(e => wvPage._onLoadingFinished(e))),
-      eventsHelper.addEventListener(session, 'Network.loadingFailed', overrideFrameId(e => wvPage._onLoadingFailed(session, e))),
+      eventsHelper.addEventListener(
+        session,
+        'Network.requestWillBeSent',
+        overrideFrameId(e => wvPage._onRequestWillBeSent(session, e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.requestIntercepted',
+        overrideFrameId(e => wvPage._onRequestIntercepted(session, e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.responseReceived',
+        overrideFrameId(e => wvPage._onResponseReceived(session, e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.loadingFinished',
+        overrideFrameId(e => wvPage._onLoadingFinished(e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.loadingFailed',
+        overrideFrameId(e => wvPage._onLoadingFailed(session, e))
+      ),
     ];
 
     this.initializationPromise = this._wvPage._initializeSession(session, true, ({ frameTree }) => this._handleFrameTree(frameTree));

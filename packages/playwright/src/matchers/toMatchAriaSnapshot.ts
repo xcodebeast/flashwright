@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 import fs from 'fs';
 import path from 'path';
 
@@ -29,12 +28,13 @@ import type { ExpectMatcherStateInternal, FrameEx, LocatorEx } from './matchers'
 import type { MatcherReceived } from '@injected/ariaSnapshot';
 import type { Page } from 'playwright-core';
 
-
-type ToMatchAriaSnapshotExpected = {
-  name?: string;
-  path?: string;
-  timeout?: number;
-} | string;
+type ToMatchAriaSnapshotExpected =
+  | {
+      name?: string;
+      path?: string;
+      timeout?: number;
+    }
+  | string;
 
 const kImpossibleAriaMatch = `- none "Generating new baseline"`;
 
@@ -42,18 +42,20 @@ export async function toMatchAriaSnapshot(
   this: ExpectMatcherStateInternal,
   receiver: LocatorEx | Page,
   expectedParam?: ToMatchAriaSnapshotExpected,
-  options: { timeout?: number, signal?: AbortSignal } = {},
+  options: { timeout?: number; signal?: AbortSignal } = {}
 ): Promise<MatcherResult<string | RegExp, string>> {
   const matcherName = 'toMatchAriaSnapshot';
   expectTypes(receiver, ['Page', 'Locator'], matcherName);
-  const locator = (receiver as any)._apiName === 'Page' ? undefined : receiver as LocatorEx;
+  const locator = (receiver as any)._apiName === 'Page' ? undefined : (receiver as LocatorEx);
 
   const testInfo = expectConfig().testInfo;
-  if (!testInfo)
+  if (!testInfo) {
     throw new Error(`${matcherName}() must be called during the test`);
+  }
 
-  if (expectConfig().ignoreSnapshots)
+  if (expectConfig().ignoreSnapshots) {
     return { pass: !this.isNot, message: () => '', name: 'toMatchAriaSnapshot', expected: '' };
+  }
 
   const updateSnapshots = expectConfig().updateSnapshots;
 
@@ -66,10 +68,13 @@ export async function toMatchAriaSnapshot(
   } else {
     const legacyPath = testInfo._resolveSnapshotPaths('aria', expectedParam?.name, 'dontUpdateSnapshotIndex', '.yml').absoluteSnapshotPath;
     expectedPath = testInfo._resolveSnapshotPaths('aria', expectedParam?.name, 'updateSnapshotIndex').absoluteSnapshotPath;
-    // in 1.51, we changed the default template to use .aria.yml extension
-    // for backwards compatibility, we check for the legacy .yml extension
-    if (!(await existsAsync(expectedPath)) && await existsAsync(legacyPath))
+    /**
+     * in 1.51, we changed the default template to use .aria.yml extension
+     * for backwards compatibility, we check for the legacy .yml extension
+     */
+    if (!(await existsAsync(expectedPath)) && (await existsAsync(legacyPath))) {
       expectedPath = legacyPath;
+    }
     expected = await fs.promises.readFile(expectedPath, 'utf8').catch(() => '');
     timeout = expectedParam?.timeout ?? this.timeout;
   }
@@ -81,20 +86,27 @@ export async function toMatchAriaSnapshot(
   }
   const generateBaseline = !this.isNot && (updateSnapshots === 'all' || isMissingBaseline);
   if (generateBaseline) {
-    // When generating new baseline, run entire pipeline against impossible match.
+    /** When generating new baseline, run entire pipeline against impossible match. */
     expected = kImpossibleAriaMatch;
   }
 
   expected = unshift(expected);
 
   const globalChildren = expectConfig().toMatchAriaSnapshot?.children;
-  if (globalChildren && !expected.match(/^- \/children:/m))
+  if (globalChildren && !expected.match(/^- \/children:/m)) {
     expected = `- /children: ${globalChildren}\n` + expected;
+  }
 
   const expectParams = { expectedValue: expected, isNot: this.isNot, timeout, signal: options.signal, title: this.title };
-  const { matches: pass, received, log, timedOut, errorMessage } = locator ?
-    await (locator as LocatorEx)._expect('to.match.aria', expectParams) :
-    await ((receiver as Page).mainFrame() as FrameEx)._expect('to.match.aria', expectParams);
+  const {
+    matches: pass,
+    received,
+    log,
+    timedOut,
+    errorMessage,
+  } = locator
+    ? await (locator as LocatorEx)._expect('to.match.aria', expectParams)
+    : await ((receiver as Page).mainFrame() as FrameEx)._expect('to.match.aria', expectParams);
   const typedReceived = received?.value as MatcherReceived;
 
   const message = () => {
@@ -104,7 +116,12 @@ export async function toMatchAriaSnapshot(
     if (errorMessage) {
       printedExpected = `Expected: ${this.isNot ? 'not ' : ''}${this.utils.printExpected(expected)}`;
     } else if (pass) {
-      const receivedString = printReceivedStringContainExpectedSubstring(this.utils, typedReceived.raw, typedReceived.raw.indexOf(expected), expected.length);
+      const receivedString = printReceivedStringContainExpectedSubstring(
+        this.utils,
+        typedReceived.raw,
+        typedReceived.raw.indexOf(expected),
+        expected.length
+      );
       printedExpected = `Expected: not ${this.utils.printExpected(expected)}`;
       printedReceived = `Received: ${receivedString}`;
     } else {
@@ -126,8 +143,9 @@ export async function toMatchAriaSnapshot(
     });
   };
 
-  if (errorMessage)
+  if (errorMessage) {
     return { pass: this.isNot, message, name: 'toMatchAriaSnapshot', expected };
+  }
 
   if (!this.isNot) {
     if (generateBaseline || (updateSnapshots === 'changed' && pass === this.isNot)) {
@@ -137,8 +155,9 @@ export async function toMatchAriaSnapshot(
         const relativePath = path.relative(process.cwd(), expectedPath);
         if (isMissingBaseline) {
           const message = `A snapshot doesn't exist at ${relativePath}, writing actual.`;
-          if (updateSnapshots === 'default')
+          if (updateSnapshots === 'default') {
             return { pass: true, message: () => '', name: 'toMatchAriaSnapshot', softError: new Error(message), shouldNotRetryTest: true };
+          }
           /* eslint-disable no-console */
           console.log(message);
           return { pass: true, message: () => '', name: 'toMatchAriaSnapshot' };
@@ -151,7 +170,14 @@ export async function toMatchAriaSnapshot(
         const suggestedRebaseline = `\`\n${escapeTemplateString(indent(typedReceived.regex, '{indent}  '))}\n{indent}\``;
         if (isMissingBaseline && updateSnapshots === 'default') {
           const message = 'A snapshot is not provided, generating new baseline.';
-          return { pass: true, message: () => '', name: 'toMatchAriaSnapshot', suggestedRebaseline, softError: new Error(message), shouldNotRetryTest: true };
+          return {
+            pass: true,
+            message: () => '',
+            name: 'toMatchAriaSnapshot',
+            suggestedRebaseline,
+            softError: new Error(message),
+            shouldNotRetryTest: true,
+          };
         }
         return { pass: true, message: () => '', name: 'toMatchAriaSnapshot', suggestedRebaseline };
       }
@@ -173,15 +199,23 @@ function unshift(snapshot: string): string {
   const lines = snapshot.split('\n');
   let whitespacePrefixLength = 100;
   for (const line of lines) {
-    if (!line.trim())
+    if (!line.trim()) {
       continue;
+    }
     const match = line.match(/^(\s*)/);
-    if (match && match[1].length < whitespacePrefixLength)
+    if (match && match[1].length < whitespacePrefixLength) {
       whitespacePrefixLength = match[1].length;
+    }
   }
-  return lines.filter(t => t.trim()).map(line => line.substring(whitespacePrefixLength)).join('\n');
+  return lines
+    .filter(t => t.trim())
+    .map(line => line.substring(whitespacePrefixLength))
+    .join('\n');
 }
 
 function indent(snapshot: string, indent: string): string {
-  return snapshot.split('\n').map(line => indent + line).join('\n');
+  return snapshot
+    .split('\n')
+    .map(line => indent + line)
+    .join('\n');
 }

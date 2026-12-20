@@ -35,27 +35,36 @@ async function closeAllActivities(device: AndroidDevice) {
 }
 
 export const androidTest = baseTest.extend<PageTestFixtures & AndroidTestFixtures, AndroidWorkerFixtures>({
-  androidDeviceWorker: [async ({ playwright }, run) => {
-    const device = (await playwright._android.devices())[0];
-    await closeAllActivities(device);
-    device.setDefaultTimeout(90000);
-    await run(device);
-    await device.close();
-  }, { scope: 'worker' }],
+  androidDeviceWorker: [
+    async ({ playwright }, run) => {
+      const device = (await playwright._android.devices())[0];
+      await closeAllActivities(device);
+      device.setDefaultTimeout(90000);
+      await run(device);
+      await device.close();
+    },
+    { scope: 'worker' },
+  ],
 
-  browserVersion: [async ({ androidDeviceWorker }, run) => {
-    const browserVersion = (await androidDeviceWorker.shell('dumpsys package com.android.chrome'))
+  browserVersion: [
+    async ({ androidDeviceWorker }, run) => {
+      const browserVersion = (await androidDeviceWorker.shell('dumpsys package com.android.chrome'))
         .toString('utf8')
         .split('\n')
         .find(line => line.includes('versionName='))!
         .trim()
         .split('=')[1];
-    await run(browserVersion);
-  }, { scope: 'worker' }],
+      await run(browserVersion);
+    },
+    { scope: 'worker' },
+  ],
 
-  browserMajorVersion: [async ({ browserVersion }, run) => {
-    await run(Number(browserVersion.split('.')[0]));
-  }, { scope: 'worker' }],
+  browserMajorVersion: [
+    async ({ browserVersion }, run) => {
+      await run(Number(browserVersion.split('.')[0]));
+    },
+    { scope: 'worker' },
+  ],
 
   isBidi: [false, { scope: 'worker' }],
   isAndroid: [true, { scope: 'worker' }],
@@ -70,25 +79,30 @@ export const androidTest = baseTest.extend<PageTestFixtures & AndroidTestFixture
     await closeAllActivities(androidDeviceWorker);
   },
 
-  androidContext: [async ({ androidDeviceWorker }, run) => {
-    const context = await androidDeviceWorker.launchBrowser();
-    const [page] = context.pages();
-    await page.goto('data:text/html,Default page');
-    await run(context);
-  }, { scope: 'worker' }],
+  androidContext: [
+    async ({ androidDeviceWorker }, run) => {
+      const context = await androidDeviceWorker.launchBrowser();
+      const [page] = context.pages();
+      await page.goto('data:text/html,Default page');
+      await run(context);
+    },
+    { scope: 'worker' },
+  ],
 
   page: async ({ androidContext }, run) => {
-    // Retain default page, otherwise Clank will re-create it.
-    while (androidContext.pages().length > 1)
+    /** Retain default page, otherwise Clank will re-create it. */
+    while (androidContext.pages().length > 1) {
       await androidContext.pages()[1].close();
+    }
     await run(await androidContext.newPage());
     const pages = androidContext.pages();
-    // Keep one fresh page - Clank does not like having zero pages.
+    /** Keep one fresh page - Clank does not like having zero pages. */
     await androidContext.newPage();
-    // Close all existing pages that could be stuck in a navigation, have an open dialog, etc.
-    for (const page of pages)
+    /** Close all existing pages that could be stuck in a navigation, have an open dialog, etc. */
+    for (const page of pages) {
       await page.close();
-    // Cleanup as much as we can. This requires a non-stuck page that can respond to CDP.
+    }
+    /** Cleanup as much as we can. This requires a non-stuck page that can respond to CDP. */
     await androidContext.setStorageState({ cookies: [], origins: [] });
   },
 });

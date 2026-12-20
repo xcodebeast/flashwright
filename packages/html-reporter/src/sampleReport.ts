@@ -23,23 +23,27 @@ const passedResult: TestResult = {
   startTime: new Date(0).toUTCString(),
   duration: 100,
   errors: [],
-  steps: [{
-    title: 'Outer step',
-    startTime: new Date(100).toUTCString(),
-    duration: 10,
-    location: { file: 'test.spec.ts', line: 62, column: 0 },
-    count: 1,
-    steps: [{
-      title: 'Inner step',
-      startTime: new Date(200).toUTCString(),
+  steps: [
+    {
+      title: 'Outer step',
+      startTime: new Date(100).toUTCString(),
       duration: 10,
-      location: { file: 'test.spec.ts', line: 82, column: 0 },
-      steps: [],
-      attachments: [],
+      location: { file: 'test.spec.ts', line: 62, column: 0 },
       count: 1,
-    }],
-    attachments: [],
-  }],
+      steps: [
+        {
+          title: 'Inner step',
+          startTime: new Date(200).toUTCString(),
+          duration: 10,
+          location: { file: 'test.spec.ts', line: 82, column: 0 },
+          steps: [],
+          attachments: [],
+          count: 1,
+        },
+      ],
+      attachments: [],
+    },
+  ],
   annotations: [
     { type: 'annotation', description: 'Annotation text' },
     { type: 'annotation', description: 'Another annotation text' },
@@ -75,34 +79,44 @@ export const annotationLinksTest: TestCase = {
   title: 'Test with annotation links',
   duration: 10,
   annotations: [],
-  results: [{
-    ...passedResult,
-    annotations: [
-      { type: 'more info', description: 'read https://playwright.dev/docs/intro and https://playwright.dev/docs/api/class-playwright' },
-      { type: 'related issues', description: 'https://github.com/microsoft/playwright/issues/23180, https://github.com/microsoft/playwright/issues/23181' },
-    ]
-  }]
+  results: [
+    {
+      ...passedResult,
+      annotations: [
+        { type: 'more info', description: 'read https://playwright.dev/docs/intro and https://playwright.dev/docs/api/class-playwright' },
+        {
+          type: 'related issues',
+          description: 'https://github.com/microsoft/playwright/issues/23180, https://github.com/microsoft/playwright/issues/23181',
+        },
+      ],
+    },
+  ],
 };
 
 const resultWithAttachments: TestResult = {
   ...passedResult,
-  steps: [{
-    title: 'Outer step',
-    startTime: new Date(100).toUTCString(),
-    duration: 10,
-    location: { file: 'test.spec.ts', line: 62, column: 0 },
-    count: 1,
-    steps: [],
-    attachments: [1],
-  }],
-  attachments: [{
-    name: 'first attachment',
-    body: 'The body with https://playwright.dev/docs/intro link and https://github.com/microsoft/playwright/issues/31284.',
-    contentType: 'text/plain'
-  }, {
-    name: 'attachment with inline link https://github.com/microsoft/playwright/issues/31284',
-    contentType: 'text/plain'
-  }],
+  steps: [
+    {
+      title: 'Outer step',
+      startTime: new Date(100).toUTCString(),
+      duration: 10,
+      location: { file: 'test.spec.ts', line: 62, column: 0 },
+      count: 1,
+      steps: [],
+      attachments: [1],
+    },
+  ],
+  attachments: [
+    {
+      name: 'first attachment',
+      body: 'The body with https://playwright.dev/docs/intro link and https://github.com/microsoft/playwright/issues/31284.',
+      contentType: 'text/plain',
+    },
+    {
+      name: 'attachment with inline link https://github.com/microsoft/playwright/issues/31284',
+      contentType: 'text/plain',
+    },
+  ],
   annotations: [],
 };
 
@@ -113,7 +127,7 @@ export const attachmentLinksTest: TestCase = {
   path: ['group'],
   duration: 10,
   annotations: [],
-  results: [resultWithAttachments]
+  results: [resultWithAttachments],
 };
 
 export const nextTest: TestCaseSummary = {

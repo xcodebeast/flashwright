@@ -1,7 +1,9 @@
-// `bun test` + Bun.WebView port of the scenarios. Bun.WebView is a browser automation API, not a
-// test framework: click(selector) waits for the element to be actionable, but there are no
-// locators by text, no fill, no hover and no assertions, so tests/helpers.ts adds what a user
-// would write: a page-side wait for conditions, fill by select-and-type, and hover over CDP.
+/**
+ * `bun test` + Bun.WebView port of the scenarios. Bun.WebView is a browser automation API, not a
+ * test framework: click(selector) waits for the element to be actionable, but there are no
+ * locators by text, no fill, no hover and no assertions, so tests/helpers.ts adds what a user
+ * would write: a page-side wait for conditions, fill by select-and-type, and hover over CDP.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
 const json = JSON.stringify;
@@ -53,8 +55,10 @@ function emitTest(scenario) {
 
 const indent = text => text.replace(/^(?=.)/gm, '  ');
 
-// One spec file for the scenarios that share a file, in scenario order, each under its describe.
-// Every test opens its own view (openApp), so tests in one file stay isolated.
+/**
+ * One spec file for the scenarios that share a file, in scenario order, each under its describe.
+ * Every test opens its own view (openApp), so tests in one file stay isolated.
+ */
 function emitFile(file, group) {
   const depth = file.split('/').length - 1;
   const helpers = depth ? '../'.repeat(depth) + 'helpers' : './helpers';
@@ -191,8 +195,10 @@ export default {
     ...groupByFile(scenarios).map(([file, group]) => ({ path: `tests/${file}.test.ts`, contents: emitFile(file, group) })),
     { path: 'tests/helpers.ts', contents: helpers },
   ],
-  // One worker runs every file in one process; more workers run files in parallel processes, each
-  // with its own Chrome (Bun starts one Chrome per process).
+  /**
+   * One worker runs every file in one process; more workers run files in parallel processes, each
+   * with its own Chrome (Bun starts one Chrome per process).
+   */
   command: ({ workers, bun }) => ({ command: bun, args: ['test', './tests', '--timeout=30000', '--dots', ...(workers > 1 ? [`--parallel=${workers}`] : [])], env: {} }),
   passed: output => Number(/(\d+) pass\b/.exec(output)?.[1] ?? 0),
 };

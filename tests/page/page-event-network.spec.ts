@@ -43,7 +43,7 @@ it('Page.Events.Response @smoke', async ({ page, server }) => {
 });
 
 it('Page.Events.RequestFailed @smoke', async ({ page, server, browserName, platform, channel }) => {
-  server.setRoute('/one-style.css', (req, res) => {
+  server.setRoute('/one-style.css', (_req, res) => {
     res.setHeader('Content-Type', 'text/css');
     res.connection.destroy();
   });
@@ -57,12 +57,13 @@ it('Page.Events.RequestFailed @smoke', async ({ page, server, browserName, platf
   if (browserName === 'chromium') {
     expect(failedRequests[0].failure().errorText).toBe('net::ERR_EMPTY_RESPONSE');
   } else if (browserName === 'webkit') {
-    if (platform === 'linux' || channel === 'webkit-wsl')
+    if (platform === 'linux' || channel === 'webkit-wsl') {
       expect(failedRequests[0].failure().errorText).toMatch(/(Message Corrupt)|(Connection terminated unexpectedly)/i);
-    else if (platform === 'darwin')
+    } else if (platform === 'darwin') {
       expect(failedRequests[0].failure().errorText).toBe('The network connection was lost.');
-    else if (platform === 'win32')
+    } else if (platform === 'win32') {
       expect(failedRequests[0].failure().errorText).toBe('Server returned nothing (no headers, no data)');
+    }
   } else {
     expect(failedRequests[0].failure().errorText).toBe('NS_ERROR_NET_RESET');
   }
@@ -70,10 +71,7 @@ it('Page.Events.RequestFailed @smoke', async ({ page, server, browserName, platf
 });
 
 it('Page.Events.RequestFinished @smoke', async ({ page, server }) => {
-  const [response] = await Promise.all([
-    page.goto(server.EMPTY_PAGE),
-    page.waitForEvent('requestfinished')
-  ]);
+  const [response] = await Promise.all([page.goto(server.EMPTY_PAGE), page.waitForEvent('requestfinished')]);
   const request = response.request();
   expect(request.url()).toBe(server.EMPTY_PAGE);
   expect(await request.response()).toBeTruthy();
@@ -84,8 +82,8 @@ it('Page.Events.RequestFinished @smoke', async ({ page, server }) => {
 
 it('should fire events in proper order', async ({ page, server }) => {
   const events = [];
-  page.on('request', request => events.push('request'));
-  page.on('response', response => events.push('response'));
+  page.on('request', _request => events.push('request'));
+  page.on('response', _response => events.push('response'));
   const response = await page.goto(server.EMPTY_PAGE);
   expect(await response.finished()).toBe(null);
   events.push('requestfinished');
@@ -116,70 +114,78 @@ it('should support redirects', async ({ page, server }) => {
   expect(redirectedFrom.redirectedTo()).toBe(response.request());
 });
 
-it('should resolve responses after a cross-process navigation', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43508' },
-}, async ({ page, server, browserName }) => {
-  const responseFromServerPromise = new Promise<ServerResponse>(resolve => {
-    server.setRoute('/foo', (message, response) => {
-      resolve(response);
+it(
+  'should resolve responses after a cross-process navigation',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43508' },
+  },
+  async ({ page, server, browserName }) => {
+    const responseFromServerPromise = new Promise<ServerResponse>(resolve => {
+      server.setRoute('/foo', (_message, response) => {
+        resolve(response);
+      });
     });
-  });
-  await page.goto(server.EMPTY_PAGE);
-  const requestPromise = page.waitForRequest(() => true);
-  // start a long running request and wait until it hits the server
-  await page.evaluate(url => void fetch(url), server.PREFIX + '/foo');
-  const responseFromServer = await responseFromServerPromise;
-  const request = await requestPromise;
-  const responsePromise = request.response();
-  const failedPromise = page.waitForEvent('requestfailed');
-  // navigate, which should cancel the request
-  await page.goto(server.CROSS_PROCESS_PREFIX);
-  // make sure we aren't stalling this request on the server
-  responseFromServer.end('done');
-  // the response should resolve to null, because the page navigated.
-  expect(await responsePromise).toBe(null);
-  // the request should fail with the browser's "canceled" error.
-  expect(await failedPromise).toBe(request);
-  expect(request.failure().errorText).toContain({ chromium: 'net::ERR_ABORTED', firefox: 'NS_BINDING_ABORTED', webkit: 'cancelled' }[browserName]);
-});
+    await page.goto(server.EMPTY_PAGE);
+    const requestPromise = page.waitForRequest(() => true);
+    /** start a long running request and wait until it hits the server */
+    await page.evaluate(url => void fetch(url), server.PREFIX + '/foo');
+    const responseFromServer = await responseFromServerPromise;
+    const request = await requestPromise;
+    const responsePromise = request.response();
+    const failedPromise = page.waitForEvent('requestfailed');
+    /** navigate, which should cancel the request */
+    await page.goto(server.CROSS_PROCESS_PREFIX);
+    /** make sure we aren't stalling this request on the server */
+    responseFromServer.end('done');
+    /** the response should resolve to null, because the page navigated. */
+    expect(await responsePromise).toBe(null);
+    /** the request should fail with the browser's "canceled" error. */
+    expect(await failedPromise).toBe(request);
+    expect(request.failure().errorText).toContain({ chromium: 'net::ERR_ABORTED', firefox: 'NS_BINDING_ABORTED', webkit: 'cancelled' }[browserName]);
+  }
+);
 
-it('should resolve responses after a same-process navigation', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43508' },
-}, async ({ page, server, browserName }) => {
-  const responseFromServerPromise = new Promise<ServerResponse>(resolve => {
-    server.setRoute('/foo', (message, response) => {
-      resolve(response);
+it(
+  'should resolve responses after a same-process navigation',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43508' },
+  },
+  async ({ page, server, browserName }) => {
+    const responseFromServerPromise = new Promise<ServerResponse>(resolve => {
+      server.setRoute('/foo', (_message, response) => {
+        resolve(response);
+      });
     });
-  });
-  server.setRoute('/streaming', (message, response) => {
-    response.writeHead(200, { 'Content-Type': 'text/plain' });
-    response.write('partial body');
-  });
-  await page.goto(server.EMPTY_PAGE);
-  const requestPromise = page.waitForRequest(server.PREFIX + '/foo');
-  const streamingResponsePromise = page.waitForResponse(server.PREFIX + '/streaming');
-  // start a long running request and wait until it hits the server
-  await page.evaluate(url => void fetch(url), server.PREFIX + '/foo');
-  // start a request that never finishes streaming its body
-  await page.evaluate(url => void fetch(url), server.PREFIX + '/streaming');
-  const responseFromServer = await responseFromServerPromise;
-  const request = await requestPromise;
-  const responsePromise = request.response();
-  const streamingResponse = await streamingResponsePromise;
-  const streamingTextPromise = streamingResponse.text().catch(e => e);
-  const failedRequests = [];
-  page.on('requestfailed', request => failedRequests.push(request));
-  // navigate within the same process, which should cancel the requests
-  await page.goto(server.PREFIX + '/title.html');
-  // make sure we aren't stalling this request on the server
-  responseFromServer.end('done');
-  // the response should resolve to null, because the page navigated.
-  expect(await responsePromise).toBe(null);
-  // both requests should fail with the browser's "canceled" error.
-  const errorText = { chromium: 'net::ERR_ABORTED', firefox: 'NS_BINDING_ABORTED', webkit: 'cancelled' }[browserName];
-  expect(failedRequests.map(r => r.url()).sort()).toEqual([server.PREFIX + '/foo', server.PREFIX + '/streaming']);
-  expect(request.failure().errorText).toContain(errorText);
-  expect(streamingResponse.request().failure().errorText).toContain(errorText);
-  // the partial body should not be available anymore.
-  expect((await streamingTextPromise).message).toContain('navigated away');
-});
+    server.setRoute('/streaming', (_message, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/plain' });
+      response.write('partial body');
+    });
+    await page.goto(server.EMPTY_PAGE);
+    const requestPromise = page.waitForRequest(server.PREFIX + '/foo');
+    const streamingResponsePromise = page.waitForResponse(server.PREFIX + '/streaming');
+    /** start a long running request and wait until it hits the server */
+    await page.evaluate(url => void fetch(url), server.PREFIX + '/foo');
+    /** start a request that never finishes streaming its body */
+    await page.evaluate(url => void fetch(url), server.PREFIX + '/streaming');
+    const responseFromServer = await responseFromServerPromise;
+    const request = await requestPromise;
+    const responsePromise = request.response();
+    const streamingResponse = await streamingResponsePromise;
+    const streamingTextPromise = streamingResponse.text().catch(e => e);
+    const failedRequests = [];
+    page.on('requestfailed', request => failedRequests.push(request));
+    /** navigate within the same process, which should cancel the requests */
+    await page.goto(server.PREFIX + '/title.html');
+    /** make sure we aren't stalling this request on the server */
+    responseFromServer.end('done');
+    /** the response should resolve to null, because the page navigated. */
+    expect(await responsePromise).toBe(null);
+    /** both requests should fail with the browser's "canceled" error. */
+    const errorText = { chromium: 'net::ERR_ABORTED', firefox: 'NS_BINDING_ABORTED', webkit: 'cancelled' }[browserName];
+    expect(failedRequests.map(r => r.url()).sort()).toEqual([server.PREFIX + '/foo', server.PREFIX + '/streaming']);
+    expect(request.failure().errorText).toContain(errorText);
+    expect(streamingResponse.request().failure().errorText).toContain(errorText);
+    /** the partial body should not be available anymore. */
+    expect((await streamingTextPromise).message).toContain('navigated away');
+  }
+);

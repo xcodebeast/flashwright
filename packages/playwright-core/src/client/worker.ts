@@ -30,10 +30,11 @@ import type * as api from '../../types/types';
 import type * as channels from './channels';
 import type { WaitForEventOptions } from './types';
 
-
 export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.Worker {
-  _page: Page | undefined;  // Set for web workers.
-  _context: BrowserContext | undefined;  // Set for service workers.
+  /** Set for web workers. */
+  _page: Page | undefined;
+  /** Set for service workers. */
+  _context: BrowserContext | undefined;
   readonly _closedScope = new LongStandingScope();
   private _closeReason: string | undefined;
 
@@ -47,26 +48,27 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
 
   constructor(parent: ChannelOwner, type: string, guid: string, initializer: channels.WorkerInitializer) {
     super(parent, type, guid, initializer);
-    this._setEventToSubscriptionMapping(new Map<string, channels.WorkerUpdateSubscriptionParams['event']>([
-      [Events.Worker.Console, 'console'],
-    ]));
+    this._setEventToSubscriptionMapping(new Map<string, channels.WorkerUpdateSubscriptionParams['event']>([[Events.Worker.Console, 'console']]));
     this._channel.on('console', event => {
-      // Note: we only receive console events here for workers from "chromium._connectToWorker".
+      /** Note: we only receive console events here for workers from "chromium._connectToWorker". */
       this.emit(Events.Worker.Console, new ConsoleMessage(event, null, this));
     });
     this._channel.on('close', () => {
-      if (this._page)
+      if (this._page) {
         this._page._workers.delete(this);
-      if (this._context)
+      }
+      if (this._context) {
         this._context._serviceWorkers.delete(this);
+      }
       this.emit(Events.Worker.Close, this);
     });
     this.once(Events.Worker.Close, () => this._closedScope.close(this._closeErrorWithReason()));
   }
 
   _closeErrorWithReason() {
-    if (this._closeReason)
+    if (this._closeReason) {
       return new TargetClosedError(this._closeReason);
+    }
     return this._page?._closeErrorWithReason() || new TargetClosedError();
   }
 
@@ -76,13 +78,19 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
 
   async evaluate<R, Arg>(pageFunction: structs.PageFunction<Arg, R>, arg?: Arg): Promise<R> {
     assertMaxArguments(arguments.length, 2);
-    const result = await this._channel.evaluateExpression({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evaluateExpression(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
   async evaluateHandle<R, Arg>(pageFunction: structs.PageFunction<Arg, R>, arg?: Arg): Promise<structs.SmartHandle<R>> {
     assertMaxArguments(arguments.length, 2);
-    const result = await this._channel.evaluateExpressionHandle({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evaluateExpressionHandle(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return JSHandle.from(result.handle) as any as structs.SmartHandle<R>;
   }
 
@@ -93,8 +101,9 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
       const predicate = typeof optionsOrPredicate === 'function' ? optionsOrPredicate : optionsOrPredicate.predicate;
       const waiter = Waiter.createForEvent(this, event);
       waiter.rejectOnTimeout(timeoutOptions, `Timeout ${timeoutOptions.timeout}ms exceeded while waiting for event "${event}"`);
-      if (event !== Events.Worker.Close)
+      if (event !== Events.Worker.Close) {
         waiter.rejectOnEvent(this, Events.Worker.Close, () => this._closeErrorWithReason());
+      }
       const result = await waiter.waitForEvent(this, event, predicate as any);
       waiter.dispose();
       return result;
@@ -106,8 +115,9 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
     try {
       await this._channel.disconnect(options, kNoTimeout);
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }

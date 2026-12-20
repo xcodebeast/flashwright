@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -91,7 +91,7 @@ ChannelEventSinkFactory.unregister = function () {
 };
 
 ChannelEventSinkFactory.getService = function () {
-  // Make sure the ChannelEventSink service is registered before accessing it
+  /** Make sure the ChannelEventSink service is registered before accessing it */
   ChannelEventSinkFactory.register();
 
   return Cc[SINK_CONTRACT_ID].getService(Ci.nsIChannelEventSink)

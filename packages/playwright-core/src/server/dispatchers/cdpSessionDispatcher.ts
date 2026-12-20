@@ -22,7 +22,10 @@ import type { BrowserDispatcher } from './browserDispatcher';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
-export class CDPSessionDispatcher extends Dispatcher<CDPSession, channels.CDPSessionChannel, BrowserDispatcher | BrowserContextDispatcher> implements channels.CDPSessionChannel {
+export class CDPSessionDispatcher
+  extends Dispatcher<CDPSession, channels.CDPSessionChannel, BrowserDispatcher | BrowserContextDispatcher>
+  implements channels.CDPSessionChannel
+{
   _type_CDPSession = true;
 
   constructor(scope: BrowserDispatcher | BrowserContextDispatcher, cdpSession: CDPSession) {

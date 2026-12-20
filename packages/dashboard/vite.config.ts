@@ -19,15 +19,13 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// https://vitejs.dev/config/
+/** https://vitejs.dev/config/ */
 export default defineConfig({
   base: '',
-  plugins: [
-    react()
-  ],
+  plugins: [react()],
   resolve: {
     alias: {
-      // Flashwright: the hard fork in vendor/.
+      /** Flashwright: the hard fork in vendor/. */
       '@zip.js/zip.js/lib/zip-core.js': path.resolve(__dirname, '../../vendor/zip.js/lib/zip-core.js'),
       '@zip.js/zip.js/lib/zip-core-writer.js': path.resolve(__dirname, '../../vendor/zip.js/lib/zip-core-writer.js'),
       '@isomorphic': path.resolve(__dirname, '../isomorphic'),

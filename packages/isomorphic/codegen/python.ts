@@ -36,8 +36,8 @@ export class PythonLanguageGenerator implements LanguageGenerator {
   private _pageAliases = new Map<string, string>();
 
   constructor(isAsync: boolean, isPyTest: boolean) {
-    this.id = isPyTest ? 'python-pytest' : (isAsync ? 'python-async' : 'python');
-    this.name = isPyTest ? 'Pytest' : (isAsync ? 'Library Async' : 'Library');
+    this.id = isPyTest ? 'python-pytest' : isAsync ? 'python-async' : 'python';
+    this.name = isPyTest ? 'Pytest' : isAsync ? 'Library Async' : 'Library';
     this._isAsync = isAsync;
     this._isPyTest = isPyTest;
     this._awaitPrefix = isAsync ? 'await ' : '';
@@ -59,25 +59,28 @@ export class PythonLanguageGenerator implements LanguageGenerator {
 
   generateAction(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string {
     const action = actionInContext.action;
-    // Resolve before the early return, so that pages are named in the order they are opened.
+    /** Resolve before the early return, so that pages are named in the order they are opened. */
     const pageAlias = this._pageAlias(actionInContext.pageGuid);
-    if (this._isPyTest && (action.name === 'openPage' || action.name === 'closePage'))
+    if (this._isPyTest && (action.name === 'openPage' || action.name === 'closePage')) {
       return '';
+    }
 
     const formatter = new PythonFormatter(4);
 
     if (action.name === 'openPage') {
       formatter.add(`${pageAlias} = ${this._awaitPrefix}context.new_page()`);
-      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/')
+      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/') {
         formatter.add(`${this._awaitPrefix}${pageAlias}.goto(${quote(action.url)})`);
+      }
       return formatter.format();
     }
 
     const subject = pageAlias;
     const signals = toSignalMap(actionInContext);
 
-    if (signals.dialog)
+    if (signals.dialog) {
       formatter.add(`  ${pageAlias}.once("dialog", lambda dialog: dialog.dismiss())`);
+    }
 
     let code = `${this._awaitPrefix}${this._generateActionCall(subject, actionInContext)}`;
 
@@ -98,8 +101,9 @@ export class PythonLanguageGenerator implements LanguageGenerator {
 
     formatter.add(code);
 
-    if (options.generateExpectSignal && signals.expect)
+    if (options.generateExpectSignal && signals.expect) {
       formatter.add(this.generateAction(expectSignalAction(actionInContext, signals.expect), options));
+    }
 
     return formatter.format();
   }
@@ -113,8 +117,9 @@ export class PythonLanguageGenerator implements LanguageGenerator {
         return `${subject}.close()`;
       case 'click': {
         let method = 'click';
-        if (action.clickCount === 2)
+        if (action.clickCount === 2) {
           method = 'dblclick';
+        }
         const options = toClickOptionsForSourceCode(action);
         const optionsString = formatOptions(options, false);
         return `${subject}.${this._asLocator(action.selector)}.${method}(${optionsString})`;
@@ -161,21 +166,27 @@ export class PythonLanguageGenerator implements LanguageGenerator {
     const formatter = new PythonFormatter();
     const recordHar = options.contextOptions.recordHar;
     if (this._isPyTest) {
-      const contextOptions = formatContextOptions(options.contextOptions, options.deviceName, true /* asDict */);
-      const fixture = contextOptions ? `
+      /** asDict = true */
+      const contextOptions = formatContextOptions(options.contextOptions, options.deviceName, true);
+      const fixture = contextOptions
+        ? `
 
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args, playwright) {
     return {${contextOptions}}
 }
-` : '';
+`
+        : '';
       formatter.add(`${options.deviceName || contextOptions ? 'import pytest\n' : ''}import re
 from playwright.sync_api import Page, expect
 ${fixture}
 
 def test_example(page: Page) -> None {`);
-      if (recordHar)
-        formatter.add(`    page.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`);
+      if (recordHar) {
+        formatter.add(
+          `    page.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`
+        );
+      }
     } else if (this._isAsync) {
       formatter.add(`
 import asyncio
@@ -186,8 +197,11 @@ from playwright.async_api import Playwright, async_playwright, expect
 async def run(playwright: Playwright) -> None {
     browser = await playwright.${options.browserName}.launch(${formatOptions(options.launchOptions, false)})
     context = await browser.new_context(${formatContextOptions(options.contextOptions, options.deviceName)})`);
-      if (recordHar)
-        formatter.add(`    await context.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`);
+      if (recordHar) {
+        formatter.add(
+          `    await context.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`
+        );
+      }
     } else {
       formatter.add(`
 import re
@@ -197,8 +211,11 @@ from playwright.sync_api import Playwright, sync_playwright, expect
 def run(playwright: Playwright) -> None {
     browser = playwright.${options.browserName}.launch(${formatOptions(options.launchOptions, false)})
     context = browser.new_context(${formatContextOptions(options.contextOptions, options.deviceName)})`);
-      if (recordHar)
-        formatter.add(`    context.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`);
+      if (recordHar) {
+        formatter.add(
+          `    context.route_from_har(${quote(recordHar.path)}${typeof recordHar.urlFilter === 'string' ? `, url=${quote(recordHar.urlFilter)}` : ''})`
+        );
+      }
     }
     return formatter.format();
   }
@@ -235,38 +252,54 @@ with sync_playwright() as playwright:
 }
 
 function formatValue(value: any): string {
-  if (value === false)
+  if (value === false) {
     return 'False';
-  if (value === true)
+  }
+  if (value === true) {
     return 'True';
-  if (value === undefined)
+  }
+  if (value === undefined) {
     return 'None';
-  if (Array.isArray(value))
+  }
+  if (Array.isArray(value)) {
     return `[${value.map(formatValue).join(', ')}]`;
-  if (typeof value === 'string')
+  }
+  if (typeof value === 'string') {
     return quote(value);
-  if (typeof value === 'object')
+  }
+  if (typeof value === 'object') {
     return JSON.stringify(value);
+  }
   return String(value);
 }
 
 function formatOptions(value: any, hasArguments: boolean, asDict?: boolean): string {
-  const keys = Object.keys(value).filter(key => value[key] !== undefined).sort();
-  if (!keys.length)
+  const keys = Object.keys(value)
+    .filter(key => value[key] !== undefined)
+    .sort();
+  if (!keys.length) {
     return '';
-  return (hasArguments ? ', ' : '') + keys.map(key => {
-    if (asDict)
-      return `"${toSnakeCase(key)}": ${formatValue(value[key])}`;
-    return `${toSnakeCase(key)}=${formatValue(value[key])}`;
-  }).join(', ');
+  }
+  return (
+    (hasArguments ? ', ' : '') +
+    keys
+      .map(key => {
+        if (asDict) {
+          return `"${toSnakeCase(key)}": ${formatValue(value[key])}`;
+        }
+        return `${toSnakeCase(key)}=${formatValue(value[key])}`;
+      })
+      .join(', ')
+  );
 }
 
 function formatContextOptions(options: BrowserContextOptions, deviceName: string | undefined, asDict?: boolean): string {
-  // recordHAR is replaced with routeFromHAR in the generated code.
+  /** recordHAR is replaced with routeFromHAR in the generated code. */
   options = { ...options, recordHar: undefined };
   const device = deviceName && deviceDescriptors[deviceName];
-  if (!device)
+  if (!device) {
     return formatOptions(options, false, asDict);
+  }
   return `**playwright.devices[${quote(deviceName!)}]` + formatOptions(sanitizeDeviceOptions(device, options), true, asDict);
 }
 
@@ -281,11 +314,20 @@ class PythonFormatter {
   }
 
   prepend(text: string) {
-    this._lines = text.trim().split('\n').map(line => line.trim()).concat(this._lines);
+    this._lines = text
+      .trim()
+      .split('\n')
+      .map(line => line.trim())
+      .concat(this._lines);
   }
 
   add(text: string) {
-    this._lines.push(...text.trim().split('\n').map(line => line.trim()));
+    this._lines.push(
+      ...text
+        .trim()
+        .split('\n')
+        .map(line => line.trim())
+    );
   }
 
   newLine() {
@@ -296,14 +338,15 @@ class PythonFormatter {
     let spaces = '';
     const lines: string[] = [];
     this._lines.forEach((line: string) => {
-      if (line === '')
+      if (line === '') {
         return lines.push(line);
+      }
       if (line === '}') {
         spaces = spaces.substring(this._baseIndent.length);
         return;
       }
 
-      line = spaces  + line;
+      line = spaces + line;
       if (line.endsWith('{')) {
         spaces += this._baseIndent;
         line = line.substring(0, line.length - 1).trimEnd() + ':';

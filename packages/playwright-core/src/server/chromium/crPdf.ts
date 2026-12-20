@@ -21,7 +21,7 @@ import { readProtocolStream } from './crProtocolHelper';
 import type { CRSession } from './crConnection';
 import type * as channels from '../channels';
 
-const PagePaperFormats: { [key: string]: { width: number, height: number }} = {
+const PagePaperFormats: { [key: string]: { width: number; height: number } } = {
   letter: { width: 8.5, height: 11 },
   legal: { width: 8.5, height: 14 },
   tabloid: { width: 11, height: 17 },
@@ -36,22 +36,25 @@ const PagePaperFormats: { [key: string]: { width: number, height: number }} = {
 };
 
 const unitToPixels: { [key: string]: number } = {
-  'px': 1,
-  'in': 96,
-  'cm': 37.8,
-  'mm': 3.78
+  px: 1,
+  in: 96,
+  cm: 37.8,
+  mm: 3.78,
 };
 
 function convertPrintParameterToInches(text: string | undefined): number | undefined {
-  if (text === undefined)
+  if (text === undefined) {
     return undefined;
+  }
   let unit = text.substring(text.length - 2).toLowerCase();
   let valueText = '';
   if (unitToPixels.hasOwnProperty(unit)) {
     valueText = text.substring(0, text.length - 2);
   } else {
-    // In case of unknown unit try to parse the whole parameter as number of pixels.
-    // This is consistent with phantom's paperSize behavior.
+    /**
+     * In case of unknown unit try to parse the whole parameter as number of pixels.
+     * This is consistent with phantom's paperSize behavior.
+     */
     unit = 'px';
     valueText = text;
   }
@@ -80,7 +83,7 @@ export class CRPDF {
       preferCSSPageSize = false,
       margin = {},
       tagged = false,
-      outline = false
+      outline = false,
     } = options;
 
     let paperWidth = 8.5;
@@ -118,7 +121,7 @@ export class CRPDF {
       pageRanges,
       preferCSSPageSize,
       generateTaggedPDF,
-      generateDocumentOutline
+      generateDocumentOutline,
     });
     return await readProtocolStream(this._client, result.stream!);
   }

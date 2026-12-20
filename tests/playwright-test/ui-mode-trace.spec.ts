@@ -39,10 +39,7 @@ test('should merge trace events', async ({ runUITest }) => {
   await page.getByText('trace test').dblclick();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
+  await expect(listItem, 'action list').toHaveText([
     /Before Hooks/,
     /Set content/,
     /Expect "toBe"/,
@@ -52,11 +49,14 @@ test('should merge trace events', async ({ runUITest }) => {
   ]);
 });
 
-test('should work with non-existing rootDir and testDir outside of it', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38367' },
-}, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'playwright.config.ts': `
+test(
+  'should work with non-existing rootDir and testDir outside of it',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38367' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest({
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         testDir: './nothingness',
@@ -65,23 +65,24 @@ test('should work with non-existing rootDir and testDir outside of it', {
         ],
       });
     `,
-    'tests/a.test.ts': `
+      'tests/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('example test', async ({ page }) => {
         await page.setContent('<button>Submit</button>');
       });
     `,
-  });
+    });
 
-  await page.getByText('example test').dblclick();
-  await expect(page).toMatchAriaSnapshot(`
+    await page.getByText('example test').dblclick();
+    await expect(page).toMatchAriaSnapshot(`
     - treeitem /Before Hooks/
     - treeitem /Set content/ [selected]
     - treeitem /After Hooks/
   `);
-});
+  }
+);
 
-test('should merge web assertion events', async ({  runUITest }, testInfo) => {
+test('should merge web assertion events', async ({ runUITest }, _testInfo) => {
   const { page } = await runUITest({
     'a.test.ts': `
       import { test, expect } from '@playwright/test';
@@ -95,15 +96,7 @@ test('should merge web assertion events', async ({  runUITest }, testInfo) => {
   await page.getByText('trace test').dblclick();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /Set content/,
-    /Expect "toBeVisible".*locator/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Set content/, /Expect "toBeVisible".*locator/, /After Hooks/]);
 });
 
 test('should merge screenshot assertions', async ({ runUITest }) => {
@@ -120,10 +113,7 @@ test('should merge screenshot assertions', async ({ runUITest }) => {
   await page.getByText('trace test').dblclick();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
+  await expect(listItem, 'action list').toHaveText([
     /Before Hooks/,
     /Set content/,
     /Expect "toHaveScreenshot"/,
@@ -148,10 +138,7 @@ test('should locate sync assertions in source', async ({ runUITest }) => {
 
   await page.getByText('Expect "toBe"').click();
 
-  await expect(
-      page.locator('.CodeMirror .source-line-running'),
-      'check source tab',
-  ).toHaveText('4        expect(1).toBe(1);');
+  await expect(page.locator('.CodeMirror .source-line-running'), 'check source tab').toHaveText('4        expect(1).toBe(1);');
 });
 
 test('should show snapshots for sync assertions', async ({ runUITest }) => {
@@ -169,28 +156,19 @@ test('should show snapshots for sync assertions', async ({ runUITest }) => {
   await page.getByText('trace test').dblclick();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /Set content/,
-    /Click.*getByRole/,
-    /Expect "toBe"/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Set content/, /Click.*getByRole/, /Expect "toBe"/, /After Hooks/]);
 
-  await expect(
-      page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('button'),
-      'verify snapshot'
-  ).toHaveText('Submit');
+  await expect(page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('button'), 'verify snapshot').toHaveText('Submit');
 });
 
-test('should show snapshots for steps', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35285' }
-}, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'a.test.ts': `
+test(
+  'should show snapshots for steps',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35285' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest({
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeEach(async ({ page }) => {
         await page.setContent('<div>initial</div>');
@@ -207,11 +185,11 @@ test('should show snapshots for steps', {
         });
       });
     `,
-  });
+    });
 
-  await page.getByText('steps test').dblclick();
+    await page.getByText('steps test').dblclick();
 
-  await expect(page).toMatchAriaSnapshot(`
+    await expect(page).toMatchAriaSnapshot(`
     - tree:
       - treeitem /Before Hooks/
       - treeitem /first/
@@ -220,26 +198,27 @@ test('should show snapshots for steps', {
       - treeitem /After Hooks/
   `);
 
-  await page.getByTestId('actions-tree').getByText('first').click();
-  const snapshot = page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('div');
+    await page.getByTestId('actions-tree').getByText('first').click();
+    const snapshot = page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('div');
 
-  await page.getByText('After', { exact: true }).click();
-  await expect(snapshot).toHaveText('foo');
-  await page.getByText('Before', { exact: true }).click();
-  await expect(snapshot).toHaveText('initial');
+    await page.getByText('After', { exact: true }).click();
+    await expect(snapshot).toHaveText('foo');
+    await page.getByText('Before', { exact: true }).click();
+    await expect(snapshot).toHaveText('initial');
 
-  await page.getByTestId('actions-tree').getByText('middle').click();
-  await page.getByText('After', { exact: true }).click();
-  await expect(snapshot).toHaveText('bar');
-  await page.getByText('Before', { exact: true }).click();
-  await expect(snapshot).toHaveText('foo');
+    await page.getByTestId('actions-tree').getByText('middle').click();
+    await page.getByText('After', { exact: true }).click();
+    await expect(snapshot).toHaveText('bar');
+    await page.getByText('Before', { exact: true }).click();
+    await expect(snapshot).toHaveText('foo');
 
-  await page.getByTestId('actions-tree').getByText('last').click();
-  await page.getByText('After', { exact: true }).click();
-  await expect(snapshot).toHaveText('baz');
-  await page.getByText('Before', { exact: true }).click();
-  await expect(snapshot).toHaveText('bar');
-});
+    await page.getByTestId('actions-tree').getByText('last').click();
+    await page.getByText('After', { exact: true }).click();
+    await expect(snapshot).toHaveText('baz');
+    await page.getByText('Before', { exact: true }).click();
+    await expect(snapshot).toHaveText('bar');
+  }
+);
 
 test('should show image diff', async ({ runUITest }) => {
   const { page } = await runUITest({
@@ -307,19 +286,10 @@ test('should not fail on internal page logs', async ({ runUITest, server }) => {
   await page.getByText('pass').dblclick();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
 
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /Create context/,
-    /Create page/,
-    /Navigate.*\/empty.html/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Create context/, /Create page/, /Navigate.*\/empty.html/, /After Hooks/]);
 });
 
-test('should not show caught errors in the errors tab', async ({ runUITest }, testInfo) => {
+test('should not show caught errors in the errors tab', async ({ runUITest }, _testInfo) => {
   const { page } = await runUITest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -333,15 +303,7 @@ test('should not show caught errors in the errors tab', async ({ runUITest }, te
   await page.getByText('pass').dblclick();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
 
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /Set content/,
-    /Expect "toBeChecked".*locator/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Set content/, /Expect "toBeChecked".*locator/, /After Hooks/]);
 
   await page.getByText('Source', { exact: true }).click();
   await expect(page.locator('.source-line-running')).toContainText('toBeChecked');
@@ -398,13 +360,7 @@ test('should reveal errors in the sourcetab', async ({ runUITest }) => {
   await page.getByText('pass').dblclick();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
 
-  await expect(
-      listItem,
-      'action list'
-  ).toContainText([
-    /Before Hooks/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toContainText([/Before Hooks/, /After Hooks/]);
 
   await page.getByText('Errors', { exact: true }).click();
   await page.getByText('a.spec.ts:4', { exact: true }).click();
@@ -445,9 +401,12 @@ test('should show request source context id', async ({ runUITest, server }) => {
   await expect(consoleLines.filter({ hasText: 'here from page2' }).locator('.console-source')).toHaveText('page#2');
 });
 
-test('should work behind reverse proxy', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33705' } }, async ({ runUITest, proxyServer: reverseProxy }) => {
-  const { page } = await runUITest({
-    'a.test.ts': `
+test(
+  'should work behind reverse proxy',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33705' } },
+  async ({ runUITest, proxyServer: reverseProxy }) => {
+    const { page } = await runUITest({
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('trace test', async ({ page }) => {
         await page.setContent('<button>Submit</button>');
@@ -455,15 +414,15 @@ test('should work behind reverse proxy', { annotation: { type: 'issue', descript
         expect(1).toBe(1);
       });
     `,
-  });
+    });
 
-  const uiModeUrl = new URL(page.url());
-  reverseProxy.forwardTo(+uiModeUrl.port, { removePrefix: '/subdir', preserveHostname: true });
-  await page.goto(`${reverseProxy.URL}/subdir${uiModeUrl.pathname}?${uiModeUrl.searchParams}`);
+    const uiModeUrl = new URL(page.url());
+    reverseProxy.forwardTo(+uiModeUrl.port, { removePrefix: '/subdir', preserveHostname: true });
+    await page.goto(`${reverseProxy.URL}/subdir${uiModeUrl.pathname}?${uiModeUrl.searchParams}`);
 
-  await page.getByText('trace test').dblclick();
+    await page.getByText('trace test').dblclick();
 
-  await expect(page).toMatchAriaSnapshot(`
+    await expect(page).toMatchAriaSnapshot(`
     - tree:
       - treeitem /Before Hooks/
       - treeitem /Set content/
@@ -472,10 +431,9 @@ test('should work behind reverse proxy', { annotation: { type: 'issue', descript
       - treeitem /After Hooks/
   `);
 
-  await expect(
-      page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('button'),
-  ).toHaveText('Submit');
-});
+    await expect(page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('button')).toHaveText('Submit');
+  }
+);
 
 test('should filter actions tab on double-click', async ({ runUITest, server }) => {
   const { page } = await runUITest({
@@ -490,15 +448,9 @@ test('should filter actions tab on double-click', async ({ runUITest, server }) 
   await page.getByText('pass').dblclick();
 
   const actionsTree = page.getByTestId('actions-tree');
-  await expect(actionsTree.getByRole('treeitem')).toHaveText([
-    /Before Hooks/,
-    /Navigate.*\/empty.html/,
-    /After Hooks/,
-  ]);
+  await expect(actionsTree.getByRole('treeitem')).toHaveText([/Before Hooks/, /Navigate.*\/empty.html/, /After Hooks/]);
   await actionsTree.getByRole('treeitem', { name: 'Navigate' }).dblclick();
-  await expect(actionsTree.getByRole('treeitem')).toHaveText([
-    /Navigate.*\/empty.html/,
-  ]);
+  await expect(actionsTree.getByRole('treeitem')).toHaveText([/Navigate.*\/empty.html/]);
 });
 
 test('should show custom fixture titles in actions tree', async ({ runUITest }) => {
@@ -523,12 +475,7 @@ test('should show custom fixture titles in actions tree', async ({ runUITest }) 
 
   await page.getByText('fixture test').dblclick();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(listItem, 'action list').toHaveText([
-    /Before Hooks/,
-    /Fixture "My Custom Fixture"/,
-    /Fixture "fixture2"/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Fixture "My Custom Fixture"/, /Fixture "fixture2"/, /After Hooks/]);
 });
 
 test('should collapse log entries to a single line', async ({ runUITest }) => {
@@ -545,13 +492,8 @@ line2\`);
 
   await page.getByText('multiline test').dblclick();
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(listItem, 'action list').toHaveText([
-    /Before Hooks/,
-    /Type "line1\\nline2"/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Type "line1\\nline2"/, /After Hooks/]);
 });
-
 
 test('should hide boxed fixtures and contents, reveal upon show all actions setting', async ({ runUITest }) => {
   const { page } = await runUITest({
@@ -702,14 +644,16 @@ test('fails', async ({ page }) => {
   await page.waitForFunction(() => navigator.clipboard.readText());
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(prompt, 'contains error').toContain('expect(received).toBe(expected)');
-  expect(prompt.replaceAll('\r\n', '\n'), 'contains test sources').toContain(`
+  expect(prompt.replaceAll('\r\n', '\n'), 'contains test sources').toContain(
+    `
   1 | import { test, expect } from '@playwright/test';
   2 | test('fails', async ({ page }) => {
   3 |   await page.setContent('<button>Submit</button>');
 > 4 |   expect(1).toBe(2);
     |             ^ Error: expect(received).toBe(expected) // Object.is equality
   5 | });
-    `.trim());
+    `.trim()
+  );
 });
 
 test('should indicate current test status', async ({ runUITest, createLatch }) => {
@@ -765,10 +709,7 @@ test('should be able to create and dispose APIRequestContext inside Promise.all'
   await expect(page.locator('.tab-errors')).toHaveText('No errors');
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
+  await expect(listItem, 'action list').toHaveText([
     /Before Hooks/,
     ...Array.from({ length: 100 }).map(() => /Create request context/),
     /After Hooks/,
@@ -857,35 +798,35 @@ test('should update state on subsequent run', async ({ runUITest, writeFiles }) 
   `);
 });
 
-test('should load trace when outputDir is outside cwd', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40950' },
-}, async ({ runUITest }) => {
-  const outputDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'pw-outputdir-'));
-  try {
-    const { page } = await runUITest({
-      'playwright.config.ts': `
+test(
+  'should load trace when outputDir is outside cwd',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40950' },
+  },
+  async ({ runUITest }) => {
+    const outputDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'pw-outputdir-'));
+    try {
+      const { page } = await runUITest({
+        'playwright.config.ts': `
         import { defineConfig } from '@playwright/test';
         export default defineConfig({
           outputDir: ${JSON.stringify(outputDir)},
         });
       `,
-      'a.test.ts': `
+        'a.test.ts': `
         import { test, expect } from '@playwright/test';
         test('trace test', async ({ page }) => {
           await page.setContent('<button>Submit</button>');
         });
       `,
-    });
+      });
 
-    await page.getByText('trace test').dblclick();
+      await page.getByText('trace test').dblclick();
 
-    const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-    await expect(listItem, 'action list').toHaveText([
-      /Before Hooks/,
-      /Set content/,
-      /After Hooks/,
-    ]);
-  } finally {
-    await fs.promises.rm(outputDir, { recursive: true, force: true });
+      const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
+      await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Set content/, /After Hooks/]);
+    } finally {
+      await fs.promises.rm(outputDir, { recursive: true, force: true });
+    }
   }
-});
+);

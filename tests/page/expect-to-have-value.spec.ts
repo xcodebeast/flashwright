@@ -41,7 +41,9 @@ test('should support failure', async ({ page }) => {
   await page.setContent('<input id=node></input>');
   const locator = page.locator('#node');
   await locator.fill('Text content');
-  const error = await expect(locator).toHaveValue(/Text2/, { timeout: 1000 }).catch(e => e);
+  const error = await expect(locator)
+    .toHaveValue(/Text2/, { timeout: 1000 })
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain('"Text content"');
 });
 
@@ -82,7 +84,9 @@ test.describe('toHaveValues with multi-select', () => {
     `);
     const locator = page.locator('select');
     await locator.selectOption(['RR', 'GG']);
-    const error = await expect(locator).toHaveValues(['R', 'G'], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveValues(['R', 'G'], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('-   "R"');
     expect(stripAnsi(error.message)).toContain('+   "RR"');
   });
@@ -110,7 +114,9 @@ test.describe('toHaveValues with multi-select', () => {
     `);
     const locator = page.locator('select');
     await locator.selectOption(['B']);
-    const error = await expect(locator).toHaveValues([/R/, /G/], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveValues([/R/, /G/], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('+   "B"');
   });
 
@@ -124,7 +130,9 @@ test.describe('toHaveValues with multi-select', () => {
     `);
     const locator = page.locator('select');
     await locator.selectOption(['B']);
-    const error = await expect(locator).toHaveValues([/R/, /G/], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveValues([/R/, /G/], { timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain('Not a select element with a multiple attribute');
   });
 
@@ -133,7 +141,9 @@ test.describe('toHaveValues with multi-select', () => {
       <input value="foo" />
     `);
     const locator = page.locator('input');
-    const error = await expect(locator).toHaveValues([/R/, /G/], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveValues([/R/, /G/], { timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain('Not a select element with a multiple attribute');
   });
 });

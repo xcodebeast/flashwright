@@ -20,19 +20,19 @@ import { contextTest as it, expect } from '../../config/browserTest';
 it.use({
   launchOptions: async ({ launchOptions }, use) => {
     await use({ ...launchOptions, args: ['--disable-web-security'] });
-  }
+  },
 });
 
 it('test utility world in popup w/ --disable-web-security', async ({ page, server }) => {
-  server.setRoute('/main.html', (req, res) => {
+  server.setRoute('/main.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<a href="${server.PREFIX}/target.html" target="_blank">Click me</a>`);
   });
-  server.setRoute('/target.html', (req, res) => {
+  server.setRoute('/target.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<html></html>`);
   });
@@ -45,15 +45,15 @@ it('test utility world in popup w/ --disable-web-security', async ({ page, serve
 });
 
 it('test init script w/ --disable-web-security', async ({ page, server }) => {
-  server.setRoute('/main.html', (req, res) => {
+  server.setRoute('/main.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<a href="${server.PREFIX}/target.html" target="_blank">Click me</a>`);
   });
-  server.setRoute('/target.html', (req, res) => {
+  server.setRoute('/target.html', (_req, res) => {
     res.writeHead(200, {
-      'Content-Type': 'text/html'
+      'Content-Type': 'text/html',
     });
     res.end(`<html></html>`);
   });

@@ -23,18 +23,20 @@ test.describe('toHaveText with regex', () => {
     const locator = page.locator('#node');
     await expect(locator).toHaveText(/Text/);
 
-    // Should not normalize whitespace.
+    /** Should not normalize whitespace. */
     await expect(locator).toHaveText(/Text   content/);
-    // Should respect ignoreCase.
+    /** Should respect ignoreCase. */
     await expect(locator).toHaveText(/text   content/, { ignoreCase: true });
-    // Should override regex flag with ignoreCase.
+    /** Should override regex flag with ignoreCase. */
     await expect(locator).not.toHaveText(/text   content/i, { ignoreCase: false });
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
-    const error = await expect(locator).toHaveText(/Text 2/, { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveText(/Text 2/, { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator: locator('#node')
@@ -53,14 +55,16 @@ test.describe('toContainText with regex', () => {
     const locator = page.locator('#node');
     await expect(locator).toContainText(/ex/);
 
-    // Should not normalize whitespace.
+    /** Should not normalize whitespace. */
     await expect(locator).toContainText(/ext   cont/);
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
-    const error = await expect(locator).toContainText(/ex2/, { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainText(/ex2/, { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected pattern: /ex2/');
     expect(stripAnsi(error.message)).toContain('Received string:  "Text content"');
   });
@@ -76,7 +80,9 @@ test.describe('toContainText with string', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
-    const error = await expect(locator).toContainText('foo', { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainText('foo', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toContainText(expected) failed
 
 Locator: locator('#node')
@@ -93,15 +99,15 @@ test.describe('toHaveText with text', () => {
   test('pass', async ({ page }) => {
     await page.setContent('<div id=node><span></span>Text \ncontent&nbsp;    </div>');
     const locator = page.locator('#node');
-    // Should normalize whitespace.
+    /** Should normalize whitespace. */
     await expect(locator).toHaveText('Text                        content');
-    // Should normalize zero width whitespace.
+    /** Should normalize zero width whitespace. */
     await expect(locator).toHaveText('T\u200be\u200bx\u200bt content');
-    // Should support ignoreCase.
+    /** Should support ignoreCase. */
     await expect(locator).toHaveText('text CONTENT', { ignoreCase: true });
-    // Should support falsy ignoreCase.
+    /** Should support falsy ignoreCase. */
     await expect(locator).not.toHaveText('TEXT', { ignoreCase: false });
-    // Should normalize soft hyphens.
+    /** Should normalize soft hyphens. */
     await expect(locator).toHaveText('T\u00ade\u00adxt content');
   });
 
@@ -109,18 +115,20 @@ test.describe('toHaveText with text', () => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
     await expect(locator).toContainText('Text');
-    // Should normalize whitespace.
+    /** Should normalize whitespace. */
     await expect(locator).toContainText('   ext        cont\n  ');
-    // Should support ignoreCase.
+    /** Should support ignoreCase. */
     await expect(locator).toContainText('EXT', { ignoreCase: true });
-    // Should support falsy ignoreCase.
+    /** Should support falsy ignoreCase. */
     await expect(locator).not.toContainText('TEXT', { ignoreCase: false });
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
-    const error = await expect(locator).toHaveText('Text', { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveText('Text', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: "Text"');
     expect(stripAnsi(error.message)).toContain('Received: "Text content"');
   });
@@ -130,7 +138,7 @@ test.describe('toHaveText with text', () => {
     const locator = page.locator('#node');
     await Promise.all([
       expect(locator).toHaveText(/Text 2/),
-      page.waitForTimeout(1000).then(() => locator.evaluate(element => element.textContent = 'Text 2 content')),
+      page.waitForTimeout(1000).then(() => locator.evaluate(element => (element.textContent = 'Text 2 content'))),
     ]);
   });
 
@@ -156,14 +164,16 @@ test.describe('toHaveText with text', () => {
     await expect(page.locator('div')).toContainText('text');
     await expect(page.locator('span')).toHaveText('some text', { useInnerText: true });
     await expect(page.locator('span')).toContainText('text', { useInnerText: true });
-    // Playwright intentionally does not perform innerText piercing on shadow dom.
+    /** Playwright intentionally does not perform innerText piercing on shadow dom. */
     await expect(page.locator('div')).not.toHaveText('some text', { useInnerText: true });
     await expect(page.locator('div')).not.toContainText('text', { useInnerText: true });
   });
 
   test('fail with impossible timeout', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
-    const error = await expect(page.locator('#node')).toHaveText('Text', { timeout: 1 }).catch(e => e);
+    const error = await expect(page.locator('#node'))
+      .toHaveText('Text', { timeout: 1 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: "Text"');
     expect(stripAnsi(error.message)).toContain('Received: "Text content"');
   });
@@ -182,7 +192,9 @@ test.describe('toHaveText with text', () => {
     `);
 
     const cell = page.locator('#field');
-    const error = await expect(cell).toHaveText('Something', { timeout: 3000 }).catch(e => e);
+    const error = await expect(cell)
+      .toHaveText('Something', { timeout: 3000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: "Something"');
     expect(stripAnsi(error.message)).toContain('Received: "Final value"');
   });
@@ -193,24 +205,28 @@ test.describe('not.toHaveText', () => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
     await expect(locator).not.toHaveText('Text2');
-    // Should be case-sensitive by default.
+    /** Should be case-sensitive by default. */
     await expect(locator).not.toHaveText('TEXT');
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
-    const error = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toHaveText('Text content', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: not "Text content"');
     expect(stripAnsi(error.message)).toContain('Received: "Text content');
   });
 
   test('should work when selector does not match', async ({ page }) => {
     await page.setContent('<div>hello</div>');
-    const error = await expect(page.locator('span')).not.toHaveText('hello', { timeout: 1000 }).catch(e => e);
+    const error = await expect(page.locator('span'))
+      .not.toHaveText('hello', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: not "hello"');
     expect(stripAnsi(error.message)).toContain('Error: element(s) not found');
-    expect(stripAnsi(error.message)).toContain('waiting for locator(\'span\')');
+    expect(stripAnsi(error.message)).toContain("waiting for locator('span')");
   });
 });
 
@@ -218,23 +234,25 @@ test.describe('toHaveText with array', () => {
   test('pass', async ({ page }) => {
     await page.setContent('<div>Text    \n1</div><div>Text   2a</div>');
     const locator = page.locator('div');
-    // Should only normalize whitespace in the first item.
+    /** Should only normalize whitespace in the first item. */
     await expect(locator).toHaveText(['Text  1', /Text   \d+a/]);
-    // Should support ignoreCase.
+    /** Should support ignoreCase. */
     await expect(locator).toHaveText(['tEXT 1', 'TExt 2A'], { ignoreCase: true });
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('pass lazy', async ({ page }) => {
       await page.setContent('<div id=div></div>');
       const locator = page.locator('p');
       setTimeout(() => {
-        page.evaluate(() => {
-          document.querySelector('div').innerHTML = '<p>Text 1</p><p>Text 2</p>';
-        }).catch(() => {});
+        page
+          .evaluate(() => {
+            document.querySelector('div').innerHTML = '<p>Text 1</p><p>Text 2</p>';
+          })
+          .catch(() => {});
       }, 500);
       await expect(locator).toHaveText(['Text 1', 'Text 2']);
     });
@@ -261,7 +279,9 @@ test.describe('toHaveText with array', () => {
   test('fail on not+empty', async ({ page }) => {
     await page.setContent('<div></div>');
     const locator = page.locator('p');
-    const error = await expect(locator).not.toHaveText([], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toHaveText([], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).not.toHaveText(expected)`);
     expect(stripAnsi(error.message)).toContain(`Timeout:  1000ms`);
     expect(stripAnsi(error.message)).toContain(`- Expect "not toHaveText" locator('p') with timeout 1000ms`);
@@ -271,7 +291,7 @@ test.describe('toHaveText with array', () => {
     await page.setContent('<div id=div><p>Text</p></div>');
     const locator = page.locator('p');
     setTimeout(() => {
-      page.evaluate(() => document.querySelector('div').innerHTML = '').catch(() => {});
+      page.evaluate(() => (document.querySelector('div').innerHTML = '')).catch(() => {});
     }, 500);
     await expect(locator).not.toHaveText([]);
   });
@@ -279,7 +299,9 @@ test.describe('toHaveText with array', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<div>Text 1</div><div>Text 3</div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveText(['Text 1', /Text \d/, 'Extra'], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveText(['Text 1', /Text \d/, 'Extra'], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator: locator('div')
@@ -303,7 +325,9 @@ Call log:
   test('fail on repeating array matchers', async ({ page }) => {
     await page.setContent('<div>KekFoo</div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toContainText(['KekFoo', 'KekFoo', 'KekFoo'], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainText(['KekFoo', 'KekFoo', 'KekFoo'], { timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain('locator resolved to 1 element');
   });
 });
@@ -313,14 +337,16 @@ test.describe('toContainText with array', () => {
     await page.setContent('<div>Text \n1</div><div>Text2</div><div>Text3</div>');
     const locator = page.locator('div');
     await expect(locator).toContainText(['ext     1', /ext3/]);
-    // Should support ignoreCase.
+    /** Should support ignoreCase. */
     await expect(locator).toContainText(['EXT 1', 'eXt3'], { ignoreCase: true });
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div>Text 1</div><div>Text 3</div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toContainText(['Text 2'], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainText(['Text 2'], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain('-   "Text 2"');
   });
 });

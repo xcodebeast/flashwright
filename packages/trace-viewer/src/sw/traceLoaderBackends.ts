@@ -30,20 +30,22 @@ export class ZipTraceLoaderBackend implements TraceLoaderBackend {
   constructor(traceUri: string, progress: Progress) {
     zipjs.configure({ baseURI: self.location.href });
 
-    this._zipReader = new zipjs.ZipReader(
-        new zipjs.HttpReader(this._resolveTraceURI(traceUri), { mode: 'cors', preventHeadRequest: true } as any),
-        { useWebWorkers: false });
+    this._zipReader = new zipjs.ZipReader(new zipjs.HttpReader(this._resolveTraceURI(traceUri), { mode: 'cors', preventHeadRequest: true } as any), {
+      useWebWorkers: false,
+    });
     this._entriesPromise = this._zipReader.getEntries({ onprogress: progress }).then(entries => {
       const map = new Map<string, zip.Entry>();
-      for (const entry of entries)
+      for (const entry of entries) {
         map.set(entry.filename, entry);
+      }
       return map;
     });
   }
 
   private _resolveTraceURI(traceUri: string): string {
-    if (traceUri.startsWith('https://www.dropbox.com/'))
+    if (traceUri.startsWith('https://www.dropbox.com/')) {
       return 'https://dl.dropboxusercontent.com/' + traceUri.substring('https://www.dropbox.com/'.length);
+    }
     return traceUri;
   }
 
@@ -64,8 +66,9 @@ export class ZipTraceLoaderBackend implements TraceLoaderBackend {
   async readText(entryName: string): Promise<string | undefined> {
     const entries = await this._entriesPromise;
     const entry = entries.get(entryName);
-    if (!entry)
+    if (!entry) {
       return;
+    }
     const writer = new zipjs.TextWriter();
     await (entry as zip.FileEntry).getData(writer);
     return writer.getData();
@@ -74,8 +77,9 @@ export class ZipTraceLoaderBackend implements TraceLoaderBackend {
   async readBlob(entryName: string): Promise<Blob | undefined> {
     const entries = await this._entriesPromise;
     const entry = entries.get(entryName);
-    if (!entry)
+    if (!entry) {
       return;
+    }
     const writer = new zipjs.BlobWriter() as zip.BlobWriter;
     await (entry as zip.FileEntry).getData(writer);
     return writer.getData();
@@ -87,12 +91,14 @@ export class FetchTraceLoaderBackend implements TraceLoaderBackend {
 
   constructor(traceUri: string) {
     this._entriesPromise = this._readFile(traceUri).then(async response => {
-      if (!response)
+      if (!response) {
         throw new Error('File not found');
+      }
       const json = await response.json();
       const entries = new Map<string, string>();
-      for (const entry of json.entries)
+      for (const entry of json.entries) {
         entries.set(entry.name, entry.path);
+      }
       return entries;
     });
   }
@@ -124,15 +130,17 @@ export class FetchTraceLoaderBackend implements TraceLoaderBackend {
   private async _readEntry(entryName: string): Promise<Response | undefined> {
     const entries = await this._entriesPromise;
     const fileUri = entries.get(entryName);
-    if (!fileUri)
+    if (!fileUri) {
       return;
+    }
     return this._readFile(fileUri);
   }
 
   private async _readFile(uri: string): Promise<Response | undefined> {
     const response = await fetch(uri);
-    if (response.status === 404)
+    if (response.status === 404) {
       return;
+    }
     return response;
   }
 }

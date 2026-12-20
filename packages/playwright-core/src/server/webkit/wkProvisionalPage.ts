@@ -34,33 +34,56 @@ export class WKProvisionalPage {
   constructor(session: WKSession, page: WKPage) {
     this._session = session;
     this._wkPage = page;
-    // Cross-Origin-Opener-Policy (COOP) request starts in one process and once response headers
-    // have been received, continues in another.
-    //
-    // Network.requestWillBeSent and requestIntercepted (if intercepting) from the original web process
-    // will always come before a provisional page is created based on the response COOP headers.
-    // Thereafter we'll receive targetCreated (provisional) and later on in some order loadingFailed from the
-    // original process and requestWillBeSent from the provisional one. We should ignore loadingFailed
-    // as the original request continues in the provisional process. But if the provisional load is later
-    // canceled we should dispatch loadingFailed to the client.
+    /**
+     * Cross-Origin-Opener-Policy (COOP) request starts in one process and once response headers
+     * have been received, continues in another.
+     *
+     * Network.requestWillBeSent and requestIntercepted (if intercepting) from the original web process
+     * will always come before a provisional page is created based on the response COOP headers.
+     * Thereafter we'll receive targetCreated (provisional) and later on in some order loadingFailed from the
+     * original process and requestWillBeSent from the provisional one. We should ignore loadingFailed
+     * as the original request continues in the provisional process. But if the provisional load is later
+     * canceled we should dispatch loadingFailed to the client.
+     */
     this._coopNavigationRequest = page._page.mainFrame().pendingDocument()?.request;
 
     const overrideFrameId = (handler: (p: any) => void) => {
       return (payload: any) => {
-        // Pretend that the events happened in the same process.
-        if (payload.frameId)
+        /** Pretend that the events happened in the same process. */
+        if (payload.frameId) {
           payload.frameId = this._wkPage._page.frameManager.mainFrame()._id;
+        }
         handler(payload);
       };
     };
     const wkPage = this._wkPage;
 
     this._sessionListeners = [
-      eventsHelper.addEventListener(session, 'Network.requestWillBeSent', overrideFrameId(e => this._onRequestWillBeSent(e))),
-      eventsHelper.addEventListener(session, 'Network.requestIntercepted', overrideFrameId(e => wkPage._onRequestIntercepted(session, e))),
-      eventsHelper.addEventListener(session, 'Network.responseReceived', overrideFrameId(e => wkPage._onResponseReceived(session, e))),
-      eventsHelper.addEventListener(session, 'Network.loadingFinished', overrideFrameId(e => this._onLoadingFinished(e))),
-      eventsHelper.addEventListener(session, 'Network.loadingFailed', overrideFrameId(e => this._onLoadingFailed(e))),
+      eventsHelper.addEventListener(
+        session,
+        'Network.requestWillBeSent',
+        overrideFrameId(e => this._onRequestWillBeSent(e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.requestIntercepted',
+        overrideFrameId(e => wkPage._onRequestIntercepted(session, e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.responseReceived',
+        overrideFrameId(e => wkPage._onResponseReceived(session, e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.loadingFinished',
+        overrideFrameId(e => this._onLoadingFinished(e))
+      ),
+      eventsHelper.addEventListener(
+        session,
+        'Network.loadingFailed',
+        overrideFrameId(e => this._onLoadingFailed(e))
+      ),
     ];
 
     this.initializationPromise = this._wkPage._initializeSession(session, true, ({ frameTree }) => this._handleFrameTree(frameTree));
@@ -81,12 +104,16 @@ export class WKProvisionalPage {
 
   private _onRequestWillBeSent(event: Protocol.Network.requestWillBeSentPayload) {
     if (this._coopNavigationRequest && this._coopNavigationRequest.url() === event.request.url) {
-      // If it's a continuation of the main frame navigation request after COOP headers were received,
-      // take over original request, and replace its request id with the new one.
+      /**
+       * If it's a continuation of the main frame navigation request after COOP headers were received,
+       * take over original request, and replace its request id with the new one.
+       */
       this._wkPage._adoptRequestFromNewProcess(this._coopNavigationRequest, this._session, event.requestId);
-      // Simply ignore this event as it has already been dispatched from the original process
-      // and there will ne no requestIntercepted event from the provisional process as it resumes
-      // existing network load (that has already received response headers).
+      /**
+       * Simply ignore this event as it has already been dispatched from the original process
+       * and there will ne no requestIntercepted event from the provisional process as it resumes
+       * existing network load (that has already received response headers).
+       */
       return;
     }
     this._wkPage._onRequestWillBeSent(this._session, event);

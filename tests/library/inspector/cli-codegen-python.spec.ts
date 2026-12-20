@@ -73,7 +73,7 @@ def run(playwright: Playwright) -> None:
   await cli.waitFor(expectedResult);
 });
 
-test('should save the codegen output to a file if specified', async ({ runCLI, channel, browserName, server }, testInfo) => {
+test('should save the codegen output to a file if specified', async ({ runCLI, channel, browserName, server }, _testInfo) => {
   const cli = runCLI(['--target=python', server.EMPTY_PAGE]);
   await cli.waitFor(`import re
 from playwright.sync_api import Playwright, sync_playwright, expect

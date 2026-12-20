@@ -17,43 +17,45 @@
 
 import { test as it, expect } from './pageTest';
 
-it('should fire', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43450' },
-}, async ({ page, server, browserName, isBidi }) => {
-  const url = server.PREFIX + '/error.html';
-  const [error] = await Promise.all([
-    page.waitForEvent('pageerror'),
-    page.goto(url),
-  ]);
-  expect(error.name).toBe('Error');
-  expect(error.message).toBe('Fancy error!');
-  if (browserName === 'chromium' || (browserName === 'firefox' && isBidi)) {
-    expect(error.stack).toBe(`Error: Fancy error!
+it(
+  'should fire',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43450' },
+  },
+  async ({ page, server, browserName, isBidi }) => {
+    const url = server.PREFIX + '/error.html';
+    const [error] = await Promise.all([page.waitForEvent('pageerror'), page.goto(url)]);
+    expect(error.name).toBe('Error');
+    expect(error.message).toBe('Fancy error!');
+    if (browserName === 'chromium' || (browserName === 'firefox' && isBidi)) {
+      expect(error.stack).toBe(`Error: Fancy error!
     at c (myscript.js:14:11)
     at b (myscript.js:10:5)
     at a (myscript.js:6:5)
     at myscript.js:3:1`);
-  } else if (browserName === 'webkit') {
-    expect(error.stack).toBe(`Error: Fancy error!
+    } else if (browserName === 'webkit') {
+      expect(error.stack).toBe(`Error: Fancy error!
     at c (${url}:14:36)
     at b (${url}:10:6)
     at a (${url}:6:6)
     at global code (${url}:3:2)`);
-  } else if (browserName === 'firefox') {
-    expect(error.stack).toBe(`Error: Fancy error!
+    } else if (browserName === 'firefox') {
+      expect(error.stack).toBe(`Error: Fancy error!
     at c (myscript.js:14:11)
     at b (myscript.js:10:5)
     at a (myscript.js:6:5)
     at  (myscript.js:3:1)`);
-  }
+    }
 
-  // The same script from another origin: Chromium reports it without an exception object,
-  // so the stack is built from the CDP call frames, which are zero-based.
-  const crossOriginUrl = server.CROSS_PROCESS_PREFIX + '/error.js';
-  server.setRoute('/error.js', (req, res) => {
-    res.setHeader('Content-Type', 'text/javascript');
-    // Same lines as error.html, so the stack has the same locations.
-    res.end(`
+    /**
+     * The same script from another origin: Chromium reports it without an exception object,
+     * so the stack is built from the CDP call frames, which are zero-based.
+     */
+    const crossOriginUrl = server.CROSS_PROCESS_PREFIX + '/error.js';
+    server.setRoute('/error.js', (_req, res) => {
+      res.setHeader('Content-Type', 'text/javascript');
+      /** Same lines as error.html, so the stack has the same locations. */
+      res.end(`
 console.error('Not a JS error');
 a();
 
@@ -69,54 +71,46 @@ function c() {
     throw new Error('Fancy error!');
 }
 `);
-  });
-  server.setRoute('/cross-origin-error.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.end(`<script src="${crossOriginUrl}"></script>`);
-  });
-  const [crossOriginError] = await Promise.all([
-    page.waitForEvent('pageerror'),
-    page.goto(server.PREFIX + '/cross-origin-error.html'),
-  ]);
-  expect(crossOriginError.message).toBe('Fancy error!');
-  if (browserName === 'chromium') {
-    expect(crossOriginError.stack).toBe(`Uncaught Error: Fancy error!
+    });
+    server.setRoute('/cross-origin-error.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script src="${crossOriginUrl}"></script>`);
+    });
+    const [crossOriginError] = await Promise.all([page.waitForEvent('pageerror'), page.goto(server.PREFIX + '/cross-origin-error.html')]);
+    expect(crossOriginError.message).toBe('Fancy error!');
+    if (browserName === 'chromium') {
+      expect(crossOriginError.stack).toBe(`Uncaught Error: Fancy error!
     at c (${crossOriginUrl}:14:11)
     at b (${crossOriginUrl}:10:5)
     at a (${crossOriginUrl}:6:5)
     at <anonymous> (${crossOriginUrl}:3:1)`);
-  } else if (browserName === 'webkit') {
-    expect(crossOriginError.stack).toBe(`Error: Fancy error!
+    } else if (browserName === 'webkit') {
+      expect(crossOriginError.stack).toBe(`Error: Fancy error!
     at c (${crossOriginUrl}:14:36)
     at b (${crossOriginUrl}:10:6)
     at a (${crossOriginUrl}:6:6)
     at global code (${crossOriginUrl}:3:2)`);
-  } else if (browserName === 'firefox' && !isBidi) {
-    expect(crossOriginError.stack).toBe(`Error: Fancy error!
+    } else if (browserName === 'firefox' && !isBidi) {
+      expect(crossOriginError.stack).toBe(`Error: Fancy error!
     at c (${crossOriginUrl}:14:11)
     at b (${crossOriginUrl}:10:5)
     at a (${crossOriginUrl}:6:5)
     at  (${crossOriginUrl}:3:1)`);
+    }
   }
-});
+);
 
 it('should not receive console message for pageError', async ({ page, server }) => {
   const messages = [];
   page.on('console', e => messages.push(e));
-  await Promise.all([
-    page.waitForEvent('pageerror'),
-    page.goto(server.PREFIX + '/error.html'),
-  ]);
+  await Promise.all([page.waitForEvent('pageerror'), page.goto(server.PREFIX + '/error.html')]);
   expect(messages.length).toBe(1);
 });
 
 it('should contain sourceURL', async ({ page, server, browserName }) => {
   it.fail(browserName === 'webkit');
 
-  const [error] = await Promise.all([
-    page.waitForEvent('pageerror'),
-    page.goto(server.PREFIX + '/error.html'),
-  ]);
+  const [error] = await Promise.all([page.waitForEvent('pageerror'), page.goto(server.PREFIX + '/error.html')]);
   expect(error.stack).toContain('myscript.js');
 });
 
@@ -129,7 +123,7 @@ it('should contain the Error.name property', async ({ page }) => {
         error.name = 'my-name';
         throw error;
       }, 0);
-    })
+    }),
   ]);
   expect(error.name).toBe('my-name');
   expect(error.message).toBe('my-message');
@@ -144,7 +138,7 @@ it('should support an empty Error.name property', async ({ page }) => {
         error.name = '';
         throw error;
       }, 0);
-    })
+    }),
   ]);
   expect(error.name).toBe('');
   expect(error.message).toBe('my-message');
@@ -161,7 +155,9 @@ it('should handle odd values', async ({ page }) => {
     const [error] = await Promise.all([
       page.waitForEvent('pageerror'),
       page.evaluate(value => {
-        window.builtins.setTimeout(() => { throw value; }, 0);
+        window.builtins.setTimeout(() => {
+          throw value;
+        }, 0);
       }, value),
     ]);
     expect(error.message).toBe(message);
@@ -172,7 +168,9 @@ it('should handle object', async ({ page, browserName }) => {
   const [error] = await Promise.all([
     page.waitForEvent('pageerror'),
     page.evaluate(() => {
-      window.builtins.setTimeout(() => { throw {}; }, 0);
+      window.builtins.setTimeout(() => {
+        throw {};
+      }, 0);
     }),
   ]);
   expect(error.message).toBe(browserName === 'chromium' ? 'Object' : '[object Object]');
@@ -182,7 +180,9 @@ it('should handle window', async ({ page, browserName }) => {
   const [error] = await Promise.all([
     page.waitForEvent('pageerror'),
     page.evaluate(() => {
-      window.builtins.setTimeout(() => { throw window; }, 0);
+      window.builtins.setTimeout(() => {
+        throw window;
+      }, 0);
     }),
   ]);
   expect(error.message).toBe(browserName === 'chromium' ? 'Window' : '[object Window]');
@@ -192,7 +192,7 @@ it('should remove a listener of a non-existing event handler', async ({ page }) 
   page.removeListener('pageerror', () => {});
 });
 
-it('should emit error from unhandled rejects', async ({ page, browserName }) => {
+it('should emit error from unhandled rejects', async ({ page, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/14165' });
   const [error] = await Promise.all([
     page.waitForEvent('pageerror'),
@@ -207,8 +207,11 @@ it('should emit error from unhandled rejects', async ({ page, browserName }) => 
 
 it('pageErrors should work', async ({ page }) => {
   await page.evaluate(async () => {
-    for (let i = 0; i < 301; i++)
-      window.builtins.setTimeout(() => { throw new Error('error' + i); }, 0);
+    for (let i = 0; i < 301; i++) {
+      window.builtins.setTimeout(() => {
+        throw new Error('error' + i);
+      }, 0);
+    }
     await new Promise(f => window.builtins.setTimeout(f, 2000));
   });
 
@@ -216,8 +219,9 @@ it('pageErrors should work', async ({ page }) => {
   const messages = errors.map(e => e.message);
 
   const expected = [];
-  for (let i = 201; i < 301; i++)
+  for (let i = 201; i < 301; i++) {
     expected.push('error' + i);
+  }
 
   expect(messages.length, 'should be at least 100 errors').toBeGreaterThanOrEqual(100);
   expect(messages.slice(messages.length - expected.length), 'should return last errors').toEqual(expected);
@@ -225,8 +229,12 @@ it('pageErrors should work', async ({ page }) => {
 
 it('clearPageErrors should work', async ({ page }) => {
   await page.evaluate(() => {
-    window.builtins.setTimeout(() => { throw new Error('error1'); }, 0);
-    window.builtins.setTimeout(() => { throw new Error('error2'); }, 0);
+    window.builtins.setTimeout(() => {
+      throw new Error('error1');
+    }, 0);
+    window.builtins.setTimeout(() => {
+      throw new Error('error2');
+    }, 0);
   });
   await page.waitForTimeout(1000);
 
@@ -240,7 +248,9 @@ it('clearPageErrors should work', async ({ page }) => {
   expect(errors).toEqual([]);
 
   await page.evaluate(() => {
-    window.builtins.setTimeout(() => { throw new Error('error3'); }, 0);
+    window.builtins.setTimeout(() => {
+      throw new Error('error3');
+    }, 0);
   });
   await page.waitForTimeout(1000);
 
@@ -249,11 +259,14 @@ it('clearPageErrors should work', async ({ page }) => {
   expect(errors[0].message).toContain('error3');
 });
 
-it('should fire illegal character error', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38388' },
-}, async ({ page, server, browserName, isWindows, channel }) => {
-  server.setRoute('/error.html', (req, res) => {
-    res.end(`
+it(
+  'should fire illegal character error',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/38388' },
+  },
+  async ({ page, server, browserName, isWindows, channel }) => {
+    server.setRoute('/error.html', (_req, res) => {
+      res.end(`
       <!doctype html>
       <html lang="en">
         <head>
@@ -269,18 +282,17 @@ it('should fire illegal character error', {
         </body>
       </html>
     `);
-  });
-  const url = server.PREFIX + '/error.html';
-  const [error] = await Promise.all([
-    page.waitForEvent('pageerror'),
-    page.goto(url),
-  ]);
-  if (browserName === 'chromium')
-    expect(error.message).toContain('Invalid or unexpected token');
-  else if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl')
-    expect(error.message).toContain('No identifiers allowed directly after numeric literal');
-  else if (browserName === 'webkit')
-    expect(error.message).toContain('Invalid character');
-  else
-    expect(error.message).toContain('illegal character');
-});
+    });
+    const url = server.PREFIX + '/error.html';
+    const [error] = await Promise.all([page.waitForEvent('pageerror'), page.goto(url)]);
+    if (browserName === 'chromium') {
+      expect(error.message).toContain('Invalid or unexpected token');
+    } else if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') {
+      expect(error.message).toContain('No identifiers allowed directly after numeric literal');
+    } else if (browserName === 'webkit') {
+      expect(error.message).toContain('Invalid character');
+    } else {
+      expect(error.message).toContain('illegal character');
+    }
+  }
+);

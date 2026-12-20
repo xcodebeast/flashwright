@@ -102,7 +102,7 @@ await page.CloseAsync();`);
     expect(errors.length).toBe(0);
   });
 
-  test('should upload a single file', async ({ openRecorder, browserName, asset, isLinux }) => {
+  test('should upload a single file', async ({ openRecorder, browserName: _browserName, asset, isLinux: _isLinux }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`
     <form>
@@ -111,12 +111,11 @@ await page.CloseAsync();`);
   `);
 
     await recorder.hoverOverElement('input[type=file]');
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      recorder.trustedClick(),
-    ]);
-    // Simulate the time a real user takes to pick a file from the OS dialog
-    // so the merge logic cannot rely on a short delay between click and setInputFiles.
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), recorder.trustedClick()]);
+    /**
+     * Simulate the time a real user takes to pick a file from the OS dialog
+     * so the merge logic cannot rely on a short delay between click and setInputFiles.
+     */
     await new Promise(f => setTimeout(f, 1000));
     await chooser.setFiles(asset('file-to-upload.txt'));
 
@@ -139,7 +138,7 @@ await page.CloseAsync();`);
 await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFilesAsync(new[] { \"file-to-upload.txt\" });`);
   });
 
-  test('should upload multiple files', async ({ openRecorder, browserName, asset, isLinux }) => {
+  test('should upload multiple files', async ({ openRecorder, browserName: _browserName, asset, isLinux: _isLinux }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`
     <form>
@@ -169,7 +168,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFi
 await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFilesAsync(new[] { \"file-to-upload.txt\", \"file-to-upload-2.txt\" });`);
   });
 
-  test('should clear files', async ({ openRecorder, browserName, asset, isLinux }) => {
+  test('should clear files', async ({ openRecorder, browserName: _browserName, asset, isLinux: _isLinux }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`
     <form>
@@ -199,7 +198,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFi
 await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFilesAsync(new[] {  });`);
   });
 
-  test('should upload a file via hidden input triggered by button', async ({ openRecorder, browserName, asset, isLinux }) => {
+  test('should upload a file via hidden input triggered by button', async ({ openRecorder, browserName: _browserName, asset, isLinux: _isLinux }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`
     <button onclick="document.querySelector('input[type=file]').click()">select file</button>
@@ -207,16 +206,13 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFi
   `);
 
     await recorder.hoverOverElement('button');
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      recorder.trustedClick(),
-    ]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), recorder.trustedClick()]);
     await new Promise(f => setTimeout(f, 1000));
     await chooser.setFiles(asset('file-to-upload.txt'));
 
     const sources = await recorder.waitForOutput('JavaScript', 'setInputFiles');
 
-    // The setInputFiles call must target the actual file input, not the trigger button.
+    /** The setInputFiles call must target the actual file input, not the trigger button. */
     expect(sources.get('JavaScript')!.text).toContain(`setInputFiles('file-to-upload.txt')`);
     expect(sources.get('JavaScript')!.text).not.toContain(`getByRole('button', { name: 'select file' }).setInputFiles`);
   });
@@ -235,14 +231,14 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Choose File" }).SetInputFi
         res.end('');
       }
     });
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <a href="${server.PREFIX}/download" download>Download</a>
-    `, server.PREFIX);
+    `,
+      server.PREFIX
+    );
     await recorder.hoverOverElement('a');
-    await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const sources = await recorder.waitForOutput('JavaScript', 'await downloadPromise');
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
@@ -317,19 +313,21 @@ void page_Dialog_EventHandler(object sender, IDialog dialog)
 }
 page.Dialog += page_Dialog_EventHandler;
 await page.GetByRole(AriaRole.Button, new() { Name = "click me" }).ClickAsync();`);
-
   });
 
   test('should handle history.postData', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
     <script>
     let seqNum = 0;
     function pushState() {
       history.pushState({}, 'title', '${server.PREFIX}/#seqNum=' + (++seqNum));
     }
-    </script>`, server.PREFIX);
+    </script>`,
+      server.PREFIX
+    );
     for (let i = 1; i < 3; ++i) {
       await page.evaluate('pushState()');
       await recorder.waitForOutput('JavaScript', `await page.goto('${server.PREFIX}/#seqNum=${i}');`);
@@ -366,18 +364,12 @@ await page1.GotoAsync("about:blank?foo");`);
     }
   });
 
-  test('should not clash pages', async ({ openRecorder, browserName }) => {
+  test('should not clash pages', async ({ openRecorder, browserName: _browserName }) => {
     const { page, recorder } = await openRecorder();
-    const [popup1] = await Promise.all([
-      page.context().waitForEvent('page'),
-      page.evaluate(`window.open('about:blank')`)
-    ]);
+    const [popup1] = await Promise.all([page.context().waitForEvent('page'), page.evaluate(`window.open('about:blank')`)]);
     await recorder.setPageContentAndWait(popup1, '<input id=name>');
 
-    const [popup2] = await Promise.all([
-      page.context().waitForEvent('page'),
-      page.evaluate(`window.open('about:blank')`)
-    ]);
+    const [popup2] = await Promise.all([page.context().waitForEvent('page'), page.evaluate(`window.open('about:blank')`)]);
     await recorder.setPageContentAndWait(popup2, '<input id=name>');
 
     await popup1.type('input', 'TextA');
@@ -417,13 +409,11 @@ await page1.GotoAsync("about:blank?foo");`);
 
     const messages: any[] = [];
     page.on('console', message => {
-      if (message.type() !== 'error')
+      if (message.type() !== 'error') {
         messages.push(message.text());
+      }
     });
-    await Promise.all([
-      page.click('button'),
-      recorder.waitForOutput('JavaScript', '.click(')
-    ]);
+    await Promise.all([page.click('button'), recorder.waitForOutput('JavaScript', '.click(')]);
     await expect.poll(() => messages).toEqual(['mousedown', 'mouseup', 'click']);
   });
 
@@ -431,48 +421,43 @@ await page1.GotoAsync("about:blank?foo");`);
     const { page, recorder } = await openRecorder();
 
     await recorder.setContentAndWait(`<input id="checkbox" onclick="document.getElementById('checkbox').remove()">`);
-    const [models] = await Promise.all([
-      recorder.waitForActionPerformed(),
-      page.click('input')
-    ]);
+    const [models] = await Promise.all([recorder.waitForActionPerformed(), page.click('input')]);
     expect(models.hovered).toBe(null);
   });
 
-  test('should update active model on action', async ({ openRecorder, browserName, headless }) => {
+  test('should update active model on action', async ({ openRecorder, browserName, headless: _headless }) => {
     test.skip(browserName === 'webkit', 'webkit does not actually focus the input after click');
 
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`<input id="checkbox" type="checkbox" name="accept" onchange="checkbox.name='updated'"></input>`);
-    const [models] = await Promise.all([
-      recorder.waitForActionPerformed(),
-      page.click('input')
-    ]);
+    const [models] = await Promise.all([recorder.waitForActionPerformed(), page.click('input')]);
     expect(models.active).toBe('#checkbox');
   });
 
   test('should check input with chaining id', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`<input id="checkbox" type="checkbox" name="accept" onchange="checkbox.name = 'updated'"></input>`);
-    await Promise.all([
-      recorder.waitForActionPerformed(),
-      page.click('input[id=checkbox]')
-    ]);
+    await Promise.all([recorder.waitForActionPerformed(), page.click('input[id=checkbox]')]);
   });
 
   test('should record navigations after identical pushState', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    server.setRoute('/page2.html', (req, res) => {
+    server.setRoute('/page2.html', (_req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end('Hello world');
     });
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
     <script>
     function pushState() {
       history.pushState({}, 'title', '${server.PREFIX}');
     }
-    </script>`, server.PREFIX);
-    for (let i = 1; i < 3; ++i)
+    </script>`,
+      server.PREFIX
+    );
+    for (let i = 1; i < 3; ++i) {
       await page.evaluate('pushState()');
+    }
 
     await page.goto(server.PREFIX + '/page2.html');
     await recorder.waitForOutput('JavaScript', `await page.goto('${server.PREFIX}/page2.html');`);
@@ -488,7 +473,7 @@ await page1.GotoAsync("about:blank?foo");`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'fill'),
-      page.fill('textarea', 'Hello\'\"\`\nWorld')
+      page.fill('textarea', 'Hello\'\"\`\nWorld'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`

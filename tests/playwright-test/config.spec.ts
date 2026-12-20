@@ -28,7 +28,7 @@ test('should be able to define config', async ({ runInlineTest }) => {
       test('pass', async ({}, testInfo) => {
         expect(testInfo.timeout).toBe(12345);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -45,7 +45,7 @@ test('should prioritize project timeout', async ({ runInlineTest }) => {
       test('pass', async ({}, testInfo) => {
         await new Promise(f => setTimeout(f, 1500));
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -55,17 +55,20 @@ test('should prioritize project timeout', async ({ runInlineTest }) => {
 });
 
 test('should prioritize command line timeout over project timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [{ timeout: 10000}] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         await new Promise(f => setTimeout(f, 1500));
       });
-    `
-  }, { timeout: '500' });
+    `,
+    },
+    { timeout: '500' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -73,52 +76,58 @@ test('should prioritize command line timeout over project timeout', async ({ run
 });
 
 test('should support failOnFlakyTests config option', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
         module.exports = {
           failOnFlakyTests: true,
           retries: 1,
           reporter: [['line'], ['./reporter.js']],
         };
     `,
-    'reporter.js': `
+      'reporter.js': `
       module.exports = class Reporter {
         onBegin(config) {
           console.log('reporter.failOnFlakyTests:', config.failOnFlakyTests);
         }
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('flake', async ({}, testInfo) => {
         expect(testInfo.retry).toBe(1);
       });
     `,
-  }, { 'retries': 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).not.toBe(0);
   expect(result.flaky).toBe(1);
   expect(result.output).toContain('reporter.failOnFlakyTests: true');
 });
 
 test('should read config from --config, resolve relative testDir', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'my.config.ts': `
+  const result = await runInlineTest(
+    {
+      'my.config.ts': `
       import * as path from 'path';
       module.exports = {
         testDir: 'dir',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('ignored', async ({}) => {
       });
     `,
-    'dir/b.test.ts': `
+      'dir/b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('run', async ({}) => {
       });
     `,
-  }, { config: 'my.config.ts' });
+    },
+    { config: 'my.config.ts' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -127,21 +136,24 @@ test('should read config from --config, resolve relative testDir', async ({ runI
 });
 
 test('should default testDir to the config file', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'dir/my.config.ts': `
+  const result = await runInlineTest(
+    {
+      'dir/my.config.ts': `
       module.exports = {};
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('ignored', async ({}) => {
       });
     `,
-    'dir/b.test.ts': `
+      'dir/b.test.ts': `
       import { test, expect } from '@playwright/test';
       test('run', async ({}) => {
       });
     `,
-  }, { config: path.join('dir', 'my.config.ts') });
+    },
+    { config: path.join('dir', 'my.config.ts') }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -151,8 +163,9 @@ test('should default testDir to the config file', async ({ runInlineTest }) => {
 
 test('should be able to set reporters', async ({ runInlineTest }, testInfo) => {
   const reportFile = testInfo.outputPath('my-report.json');
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         reporter: [
           ['json', { outputFile: ${JSON.stringify(reportFile)} }],
@@ -160,12 +173,14 @@ test('should be able to set reporters', async ({ runInlineTest }, testInfo) => {
         ]
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async () => {
       });
-    `
-  }, { reporter: '' });
+    `,
+    },
+    { reporter: '' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const report = JSON.parse(fs.readFileSync(reportFile).toString());
@@ -203,29 +218,31 @@ test('should support different testDirs', async ({ runInlineTest }) => {
   expect(result.report.suites[1].specs[0].title).toBe('runs twice');
 });
 
-
 test('should allow root testDir and use it for relative paths', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'config/config.ts': `
+  const result = await runInlineTest(
+    {
+      'config/config.ts': `
       import * as path from 'path';
       module.exports = {
         testDir: path.join(__dirname, '..'),
         projects: [{ testDir: path.join(__dirname, '..', 'dir') }]
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({}, testInfo) => {
         expect(1 + 1).toBe(3);
       });
     `,
-    'dir/a.test.ts': `
+      'dir/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', async ({}, testInfo) => {
         expect(1 + 1).toBe(3);
       });
     `,
-  }, { config: path.join('config', 'config.ts') });
+    },
+    { config: path.join('config', 'config.ts') }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -251,31 +268,33 @@ test('should throw when test() is called in config file', async ({ runInlineTest
 });
 
 test('should filter by project, case-insensitive', async ({ runInlineTest }) => {
-  const { passed, failed, outputLines, skipped } = await runInlineTest({
-    'playwright.config.ts': `
+  const { passed, failed, outputLines, skipped } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('%%' + test.info().project.name);
       });
-    `
-  }, { project: 'SUite2' });
+    `,
+    },
+    { project: 'SUite2' }
+  );
   expect(passed).toBe(1);
   expect(failed).toBe(0);
   expect(skipped).toBe(0);
-  expect(new Set(outputLines)).toEqual(new Set([
-    'suite2',
-  ]));
+  expect(new Set(outputLines)).toEqual(new Set(['suite2']));
 });
 
 test('should filter by project wildcard', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         projects: [
          { name: 'project-name' },
@@ -283,41 +302,45 @@ test('should filter by project wildcard', async ({ runInlineTest }) => {
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test } = require('@playwright/test');
       test('one', async ({}) => {
         console.log('%%' + test.info().project.name);
-      });    `
-  }, { '--project': '*oj*t-Na*e' });
+      });    `,
+    },
+    { '--project': '*oj*t-Na*e' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('Running 1 test using 1 worker');
-  expect(new Set(result.outputLines)).toEqual(new Set([
-    'project-name',
-  ]));
+  expect(new Set(result.outputLines)).toEqual(new Set(['project-name']));
 });
 
 test('should print nice error when the project wildcard does not match anything', async ({ runInlineTest }) => {
-  const { output, exitCode } = await runInlineTest({
-    'playwright.config.ts': `
+  const { output, exitCode } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log(testInfo.project.name);
       });
-    `
-  }, { '--project': ['not*found'] });
+    `,
+    },
+    { '--project': ['not*found'] }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Error: No projects matched. Available projects: "suite1", "suite2"');
 });
 
 test('should filter by project wildcard and exact name', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         projects: [
          { name: 'first' },
@@ -328,12 +351,14 @@ test('should filter by project wildcard and exact name', async ({ runInlineTest 
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test } = require('@playwright/test');
       test('one', async ({}) => {
         console.log('%%' + test.info().project.name);
-      });    `
-  }, { '--project': ['first', '*bar', 'pref*x'] });
+      });    `,
+    },
+    { '--project': ['first', '*bar', 'pref*x'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(new Set(result.outputLines)).toEqual(new Set(['first', 'fooBar', 'prefix']));
 });
@@ -353,15 +378,16 @@ test('should not run non-default project by default', async ({ runInlineTest }) 
       test('one', async ({}) => {
         console.log('%%' + test.info().project.name);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['default']);
 });
 
 test('should run non-default project when selected by name', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         projects: [
           { name: 'default' },
@@ -369,20 +395,23 @@ test('should run non-default project when selected by name', async ({ runInlineT
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test } = require('@playwright/test');
       test('one', async ({}) => {
         console.log('%%' + test.info().project.name);
       });
-    `
-  }, { '--project': ['Non-Default'] });
+    `,
+    },
+    { '--project': ['Non-Default'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['non-default']);
 });
 
 test('should match non-default project by wildcard', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         projects: [
           { name: 'foo-default' },
@@ -391,56 +420,65 @@ test('should match non-default project by wildcard', async ({ runInlineTest }) =
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test } = require('@playwright/test');
       test('one', async ({}) => {
         console.log('%%' + test.info().project.name);
       });
-    `
-  }, { '--project': ['foo-*'] });
+    `,
+    },
+    { '--project': ['foo-*'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(new Set(result.outputLines)).toEqual(new Set(['foo-default', 'foo-non-default']));
 });
 
 test('should print nice error when project is unknown', async ({ runInlineTest }) => {
-  const { output, exitCode } = await runInlineTest({
-    'playwright.config.ts': `
+  const { output, exitCode } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {});
-    `
-  }, { project: 'suite3' });
+    `,
+    },
+    { project: 'suite3' }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Project(s) "suite3" not found. Available projects: "suite1", "suite2"');
 });
 
 test('should print nice error when project is unknown and launching UI mode', async ({ runInlineTest }) => {
-  // Prevent UI mode from opening and the test never finishing
+  /** Prevent UI mode from opening and the test never finishing */
   test.setTimeout(5000);
-  const { output, exitCode } = await runInlineTest({
-    'playwright.config.ts': `
+  const { output, exitCode } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {});
-    `
-  }, { project: 'suite3', ui: true });
+    `,
+    },
+    { project: 'suite3', ui: true }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Project(s) "suite3" not found. Available projects: "suite1", "suite2"');
 });
 
 test('should filter by project list, case-insensitive', async ({ runInlineTest }) => {
-  const { passed, failed, outputLines, skipped } = await runInlineTest({
-    'playwright.config.ts': `
+  const { passed, failed, outputLines, skipped } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
@@ -448,13 +486,15 @@ test('should filter by project list, case-insensitive', async ({ runInlineTest }
         { name: 'suite4' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('%%' + test.info().project.name);
       });
-    `
-  }, { project: ['SUite2',  'Suite3'] });
+    `,
+    },
+    { project: ['SUite2', 'Suite3'] }
+  );
   expect(passed).toBe(2);
   expect(failed).toBe(0);
   expect(skipped).toBe(0);
@@ -462,8 +502,9 @@ test('should filter by project list, case-insensitive', async ({ runInlineTest }
 });
 
 test('should filter when duplicate project names exist', async ({ runInlineTest }) => {
-  const { passed, failed, outputLines, skipped } = await runInlineTest({
-    'playwright.config.ts': `
+  const { passed, failed, outputLines, skipped } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
@@ -471,13 +512,15 @@ test('should filter when duplicate project names exist', async ({ runInlineTest 
         { name: 'suite4' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('%%' + test.info().project.name);
       });
-    `
-  }, { project: ['suite1',  'sUIte4'] });
+    `,
+    },
+    { project: ['suite1', 'sUIte4'] }
+  );
   expect(passed).toBe(3);
   expect(failed).toBe(0);
   expect(skipped).toBe(0);
@@ -485,20 +528,23 @@ test('should filter when duplicate project names exist', async ({ runInlineTest 
 });
 
 test('should print nice error when some of the projects are unknown', async ({ runInlineTest }) => {
-  const { output, exitCode } = await runInlineTest({
-    'playwright.config.ts': `
+  const { output, exitCode } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'suite1' },
         { name: 'suite2' },
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log(testInfo.project.name);
       });
-    `
-  }, { project: ['suitE1', 'suIte3', 'SUite4'] });
+    `,
+    },
+    { project: ['suitE1', 'suIte3', 'SUite4'] }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Project(s) "suIte3", "SUite4" not found. Available projects: "suite1", "suite2"');
 });
@@ -515,24 +561,27 @@ test('should print nice error when project name is not stable', async ({ runInli
       test('pass', async ({}, testInfo) => {
         console.log(testInfo.project.name);
       });
-    `
+    `,
   });
   expect(exitCode).toBe(1);
   expect(output).toContain('not found in the worker process. Make sure project name does not change.');
 });
 
 test('should work without config file', async ({ runInlineTest }) => {
-  const { exitCode, passed, failed, skipped } = await runInlineTest({
-    'playwright.config.ts': `
+  const { exitCode, passed, failed, skipped } = await runInlineTest(
+    {
+      'playwright.config.ts': `
       throw new Error('This file should not be required');
     `,
-    'dir/a.test.ts': `
+      'dir/a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         test.expect(1 + 1).toBe(2);
       });
-    `
-  }, { config: 'dir' });
+    `,
+    },
+    { config: 'dir' }
+  );
   expect(exitCode).toBe(0);
   expect(passed).toBe(1);
   expect(failed).toBe(0);
@@ -556,7 +605,7 @@ test('should inherit use options in projects', async ({ runInlineTest }) => {
         test.expect(foo).toBe('config');
         test.expect(bar).toBe('project');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -580,7 +629,7 @@ test('should support ignoreSnapshots config option', async ({ runInlineTest }) =
         testInfo.snapshotSuffix = '';
         expect(testInfo.project.name).toMatchSnapshot();
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -590,7 +639,7 @@ test('should support ignoreSnapshots config option', async ({ runInlineTest }) =
   expect(result.output).toContain(`pass-1-p2.txt, writing actual.`);
 });
 
-test('should validate workers option set to percent', async ({ runInlineTest }, testInfo) => {
+test('should validate workers option set to percent', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       module.exports = {
@@ -601,7 +650,7 @@ test('should validate workers option set to percent', async ({ runInlineTest }, 
       import { test, expect } from '@playwright/test';
       test('pass', async () => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -618,7 +667,7 @@ test('should throw when workers option is invalid', async ({ runInlineTest }) =>
         import { test, expect } from '@playwright/test';
         test('pass', async () => {
         });
-      `
+      `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -626,25 +675,31 @@ test('should throw when workers option is invalid', async ({ runInlineTest }) =>
 });
 
 test('should throw when workers is negative via CLI (regression for #39938)', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `module.exports = {};`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `module.exports = {};`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('pass', () => {});
     `,
-  }, { workers: -1 });
+    },
+    { workers: -1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Workers must be a positive number');
 });
 
 test('should throw when workers is an invalid percentage via CLI (regression for #41679)', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `module.exports = {};`,
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `module.exports = {};`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
     `,
-  }, { workers: 'abc%' });
+    },
+    { workers: 'abc%' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Workers abc% must be a number or percentage.');
 });
@@ -661,7 +716,7 @@ test('should work with undefined values and base', async ({ runInlineTest }) => 
       test('pass', async ({}, testInfo) => {
         expect(testInfo.config.updateSnapshots).toBe('default');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -695,7 +750,7 @@ test('should have correct types for the config', async ({ runTSC }) => {
           }
         ],
       });
-  `
+  `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -712,7 +767,7 @@ test('should not allow tracesDir in launchOptions', async ({ runTSC }) => {
           },
         },
       });
-  `
+  `,
   });
   expect(result.exitCode).not.toBe(0);
 });
@@ -772,7 +827,7 @@ test('should merge configs', async ({ runInlineTest }) => {
     'a.test.ts': `
       import { test } from '@playwright/test';
       test('pass', async ({}) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -799,7 +854,7 @@ test('should merge projects in the config', async ({ runInlineTest }) => {
     'a.test.ts': `
       import { test } from '@playwright/test';
       test('pass', async ({}) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -831,17 +886,18 @@ test('should throw on nonexistant config.tsconfig', async ({ runInlineTest }) =>
 });
 
 test('should throw on invalid --tsconfig', async ({ runInlineTest }) => {
-  const result = await runInlineTest({}, { 'tsconfig': 'does-not-exist.json' });
+  const result = await runInlineTest({}, { tsconfig: 'does-not-exist.json' });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`--tsconfig "does-not-exist.json" does not exist`);
 });
 
 test('should expose process.argv as config.argv and not pollute test discovery', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {};
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         expect(testInfo.timeout).toBe(7777);
@@ -849,27 +905,32 @@ test('should expose process.argv as config.argv and not pollute test discovery',
         expect(testInfo.config.argv).toContain('--env=staging');
         expect(testInfo.config.argv).toContain('--');
       });
-    `
-  }, { timeout: '7777' }, {}, { additionalArgs: ['--', '--build-path=/foo', '--env=staging'] });
+    `,
+    },
+    { timeout: '7777' },
+    {},
+    { additionalArgs: ['--', '--build-path=/foo', '--env=staging'] }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('config.argv should be visible in globalSetup and reporter', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         globalSetup: './global-setup.ts',
         reporter: './my-reporter.ts',
       };
     `,
-    'global-setup.ts': `
+      'global-setup.ts': `
       module.exports = async (config) => {
         console.log('GLOBAL_SETUP_HAS_ARG=' + config.argv.includes('--build-path=/foo'));
       };
     `,
-    'my-reporter.ts': `
+      'my-reporter.ts': `
       class MyReporter {
         onBegin(config) {
           console.log('REPORTER_HAS_ARG=' + config.argv.includes('--build-path=/foo'));
@@ -877,11 +938,15 @@ test('config.argv should be visible in globalSetup and reporter', async ({ runIn
       }
       module.exports = MyReporter;
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async () => {});
-    `
-  }, { reporter: '' }, {}, { additionalArgs: ['--', '--build-path=/foo'] });
+    `,
+    },
+    { reporter: '' },
+    {},
+    { additionalArgs: ['--', '--build-path=/foo'] }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain(`GLOBAL_SETUP_HAS_ARG=true`);

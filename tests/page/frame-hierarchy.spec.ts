@@ -21,17 +21,20 @@ import type { Frame } from 'playwright-core';
 
 function dumpFrames(frame: Frame, indentation: string = ''): string[] {
   let description = frame.url();
-  if (frame.name())
+  if (frame.name()) {
     description += ' (' + frame.name() + ')';
+  }
   const result = [indentation + description];
   const childFrames = frame.childFrames();
   childFrames.sort((a, b) => {
-    if (a.url() !== b.url())
+    if (a.url() !== b.url()) {
       return a.url() < b.url() ? -1 : 1;
+    }
     return a.name() < b.name() ? -1 : 1;
   });
-  for (const child of childFrames)
+  for (const child of childFrames) {
     result.push(...dumpFrames(child, '    ' + indentation));
+  }
   return result;
 }
 
@@ -51,25 +54,25 @@ it('should handle nested frames @smoke', async ({ page, server, isAndroid, isBid
 
 it('should send events when frames are manipulated dynamically', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // validate frameattached events
+  /** validate frameattached events */
   const attachedFrames = [];
   page.on('frameattached', frame => attachedFrames.push(frame));
   await attachFrame(page, 'frame1', './assets/frame.html');
   expect(attachedFrames.length).toBe(1);
   expect(attachedFrames[0].url()).toContain('/assets/frame.html');
 
-  // validate framenavigated events
+  /** validate framenavigated events */
   const navigatedFrames = [];
   page.on('framenavigated', frame => navigatedFrames.push(frame));
   await page.evaluate(() => {
     const frame = document.getElementById('frame1') as HTMLIFrameElement;
     frame.src = './empty.html';
-    return new Promise(x => frame.onload = x);
+    return new Promise(x => (frame.onload = x));
   });
   expect(navigatedFrames.length).toBe(1);
   expect(navigatedFrames[0].url()).toBe(server.EMPTY_PAGE);
 
-  // validate framedetached events
+  /** validate framedetached events */
   const detachedFrames = [];
   page.on('framedetached', frame => detachedFrames.push(frame));
   await detachFrame(page, 'frame1');
@@ -79,10 +82,7 @@ it('should send events when frames are manipulated dynamically', async ({ page, 
 
 it('should send "framenavigated" when navigating on anchor URLs', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  await Promise.all([
-    page.goto(server.EMPTY_PAGE + '#foo'),
-    page.waitForEvent('framenavigated')
-  ]);
+  await Promise.all([page.goto(server.EMPTY_PAGE + '#foo'), page.waitForEvent('framenavigated')]);
   expect(page.url()).toBe(server.EMPTY_PAGE + '#foo');
 });
 
@@ -95,8 +95,8 @@ it('should persist mainFrame on cross-process navigation', async ({ page, server
 
 it('should not send attach/detach events for main frame', async ({ page, server }) => {
   let hasEvents = false;
-  page.on('frameattached', frame => hasEvents = true);
-  page.on('framedetached', frame => hasEvents = true);
+  page.on('frameattached', _frame => (hasEvents = true));
+  page.on('framedetached', _frame => (hasEvents = true));
   await page.goto(server.EMPTY_PAGE);
   expect(hasEvents).toBe(false);
 });
@@ -149,7 +149,7 @@ it('should report frame from-inside shadow DOM', async ({ page, server }) => {
     const frame = document.createElement('iframe');
     frame.src = url;
     document.body.shadowRoot.appendChild(frame);
-    await new Promise(x => frame.onload = x);
+    await new Promise(x => (frame.onload = x));
   }, server.EMPTY_PAGE);
   expect(page.frames().length).toBe(2);
   expect(page.frames()[1].url()).toBe(server.EMPTY_PAGE);
@@ -164,7 +164,7 @@ it('should report frame.name()', async ({ page, server, isBidi }) => {
     frame.name = 'theFrameName';
     frame.src = url;
     document.body.appendChild(frame);
-    return new Promise(x => frame.onload = x);
+    return new Promise(x => (frame.onload = x));
   }, server.EMPTY_PAGE);
   expect(page.frames()[0].name()).toBe('');
   expect(page.frames()[1].name()).toBe('theFrameId');
@@ -180,17 +180,13 @@ it('should report frame.parent()', async ({ page, server }) => {
 });
 
 it('should report different frame instance when frame re-attaches', async ({ page, server }) => {
-
   const frame1 = await attachFrame(page, 'frame1', server.EMPTY_PAGE);
   await page.evaluate(() => {
     window['frame'] = document.querySelector('#frame1');
     window['frame'].remove();
   });
   expect(frame1.isDetached()).toBe(true);
-  const [frame2] = await Promise.all([
-    page.waitForEvent('frameattached'),
-    page.evaluate(() => document.body.appendChild(window['frame'])),
-  ]);
+  const [frame2] = await Promise.all([page.waitForEvent('frameattached'), page.evaluate(() => document.body.appendChild(window['frame']))]);
   expect(frame2.isDetached()).toBe(false);
   expect(frame1).not.toBe(frame2);
 });
@@ -198,7 +194,7 @@ it('should report different frame instance when frame re-attaches', async ({ pag
 it('should refuse to display x-frame-options:deny iframe', async ({ page, server, browserName }) => {
   it.skip(browserName === 'firefox');
 
-  server.setRoute('/x-frame-options-deny.html', async (req, res) => {
+  server.setRoute('/x-frame-options-deny.html', async (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('X-Frame-Options', 'DENY');
     res.end(`<!DOCTYPE html><html><head><title>login</title></head><body style="background-color: red;"><p>dangerous login page</p></body></html>`);
@@ -206,8 +202,9 @@ it('should refuse to display x-frame-options:deny iframe', async ({ page, server
   await page.goto(server.EMPTY_PAGE);
   const refusalText = new Promise(f => {
     page.on('console', msg => {
-      if (msg.text().match(/Refused to display/i))
+      if (msg.text().match(/Refused to display/i)) {
         f(msg.text());
+      }
     });
   });
   await page.setContent(`<iframe src="${server.CROSS_PROCESS_PREFIX}/x-frame-options-deny.html"></iframe>`);

@@ -33,14 +33,20 @@ export class RawKeyboardImpl implements input.RawKeyboard {
     this._page = page;
   }
 
-  async keydown(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: input.KeyDescription, autoRepeat: boolean): Promise<void> {
+  async keydown(
+    progress: Progress,
+    _modifiers: Set<types.KeyboardModifier>,
+    keyName: string,
+    _description: input.KeyDescription,
+    _autoRepeat: boolean
+  ): Promise<void> {
     keyName = resolveSmartModifierString(keyName);
     const actions: bidi.Input.KeySourceAction[] = [];
     actions.push({ type: 'keyDown', value: getBidiKeyValue(keyName) });
     await this._performActions(progress, actions);
   }
 
-  async keyup(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: input.KeyDescription): Promise<void> {
+  async keyup(progress: Progress, _modifiers: Set<types.KeyboardModifier>, keyName: string, _description: input.KeyDescription): Promise<void> {
     keyName = resolveSmartModifierString(keyName);
     const actions: bidi.Input.KeySourceAction[] = [];
     actions.push({ type: 'keyUp', value: getBidiKeyValue(keyName) });
@@ -52,8 +58,10 @@ export class RawKeyboardImpl implements input.RawKeyboard {
     while (frame) {
       const context: FrameExecutionContext = await progress.race(frame.mainContext());
       const handle = await progress.race(context.evaluateHandle((text: string) => (window as any).__pw_bidiInsertText(text), text));
-      // insertText returns the focused frame element when the focus lives inside a nested frame,
-      // otherwise the text was inserted (if possible) and we are done.
+      /**
+       * insertText returns the focused frame element when the focus lives inside a nested frame,
+       * otherwise the text was inserted (if possible) and we are done.
+       */
       const element = handle.asElement();
       if (!element) {
         handle.dispose();
@@ -68,16 +76,18 @@ export class RawKeyboardImpl implements input.RawKeyboard {
   }
 
   private async _performActions(progress: Progress, actions: bidi.Input.KeySourceAction[]) {
-    await progress.race(this._page._session.send('input.performActions', {
-      context: this._page._session.sessionId,
-      actions: [
-        {
-          type: 'key',
-          id: 'pw_keyboard',
-          actions,
-        }
-      ]
-    }));
+    await progress.race(
+      this._page._session.send('input.performActions', {
+        context: this._page._session.sessionId,
+        actions: [
+          {
+            type: 'key',
+            id: 'pw_keyboard',
+            actions,
+          },
+        ],
+      })
+    );
   }
 }
 
@@ -88,48 +98,84 @@ export class RawMouseImpl implements input.RawMouse {
     this._session = session;
   }
 
-  async move(progress: Progress, x: number, y: number, button: types.MouseButton | 'none', buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, forClick: boolean): Promise<void> {
+  async move(
+    progress: Progress,
+    x: number,
+    y: number,
+    _button: types.MouseButton | 'none',
+    _buttons: Set<types.MouseButton>,
+    _modifiers: Set<types.KeyboardModifier>,
+    _forClick: boolean
+  ): Promise<void> {
     await this._performActions(progress, [{ type: 'pointerMove', x, y }]);
   }
 
-  async down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
+  async down(
+    progress: Progress,
+    _x: number,
+    _y: number,
+    button: types.MouseButton,
+    _buttons: Set<types.MouseButton>,
+    _modifiers: Set<types.KeyboardModifier>,
+    _clickCount: number
+  ): Promise<void> {
     await this._performActions(progress, [{ type: 'pointerDown', button: toBidiButton(button) }]);
   }
 
-  async up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
+  async up(
+    progress: Progress,
+    _x: number,
+    _y: number,
+    button: types.MouseButton,
+    _buttons: Set<types.MouseButton>,
+    _modifiers: Set<types.KeyboardModifier>,
+    _clickCount: number
+  ): Promise<void> {
     await this._performActions(progress, [{ type: 'pointerUp', button: toBidiButton(button) }]);
   }
 
-  async wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void> {
-    // Bidi throws when x/y are not integers.
+  async wheel(
+    progress: Progress,
+    x: number,
+    y: number,
+    _buttons: Set<types.MouseButton>,
+    _modifiers: Set<types.KeyboardModifier>,
+    deltaX: number,
+    deltaY: number
+  ): Promise<void> {
+    /** Bidi throws when x/y are not integers. */
     x = Math.floor(x);
     y = Math.floor(y);
-    await progress.race(this._session.send('input.performActions', {
-      context: this._session.sessionId,
-      actions: [
-        {
-          type: 'wheel',
-          id: 'pw_mouse_wheel',
-          actions: [{ type: 'scroll', x, y, deltaX, deltaY }],
-        }
-      ]
-    }));
+    await progress.race(
+      this._session.send('input.performActions', {
+        context: this._session.sessionId,
+        actions: [
+          {
+            type: 'wheel',
+            id: 'pw_mouse_wheel',
+            actions: [{ type: 'scroll', x, y, deltaX, deltaY }],
+          },
+        ],
+      })
+    );
   }
 
   private async _performActions(progress: Progress, actions: bidi.Input.PointerSourceAction[]) {
-    await progress.race(this._session.send('input.performActions', {
-      context: this._session.sessionId,
-      actions: [
-        {
-          type: 'pointer',
-          id: 'pw_mouse',
-          parameters: {
-            pointerType: bidi.Input.PointerType.Mouse,
+    await progress.race(
+      this._session.send('input.performActions', {
+        context: this._session.sessionId,
+        actions: [
+          {
+            type: 'pointer',
+            id: 'pw_mouse',
+            parameters: {
+              pointerType: bidi.Input.PointerType.Mouse,
+            },
+            actions,
           },
-          actions,
-        }
-      ]
-    }));
+        ],
+      })
+    );
   }
 }
 
@@ -140,15 +186,17 @@ export class RawTouchscreenImpl implements input.RawTouchscreen {
     this._session = session;
   }
 
-  async tap(progress: Progress, x: number, y: number, modifiers: Set<types.KeyboardModifier>) {
-  }
+  async tap(_progress: Progress, _x: number, _y: number, _modifiers: Set<types.KeyboardModifier>) {}
 }
 
 function toBidiButton(button: string): number {
   switch (button) {
-    case 'left': return 0;
-    case 'right': return 2;
-    case 'middle': return 1;
+    case 'left':
+      return 0;
+    case 'right':
+      return 2;
+    case 'middle':
+      return 1;
   }
   throw new Error('Unknown button: ' + button);
 }

@@ -27,10 +27,12 @@ type LastRunInfo = {
 };
 
 function didNotRun(test: TestCase): boolean {
-  if (test.outcome() !== 'skipped')
+  if (test.outcome() !== 'skipped') {
     return false;
-  if (test.results.some(result => result.status === 'interrupted'))
+  }
+  if (test.results.some(result => result.status === 'interrupted')) {
     return false;
+  }
   return !test.results.length || test.expectedStatus !== 'skipped';
 }
 
@@ -46,14 +48,16 @@ export class LastRunReporter implements ReporterV2 {
       this._lastRunFile = path.resolve(process.cwd(), override);
     } else {
       const [project] = filteredProjects;
-      if (project)
+      if (project) {
         this._lastRunFile = path.join(project.project.outputDir, '.last-run.json');
+      }
     }
   }
 
   async filterLastFailed(): Promise<string[] | undefined> {
-    if (!this._lastRunFile)
+    if (!this._lastRunFile) {
       return undefined;
+    }
     try {
       const lastRunInfo = JSON.parse(await fs.promises.readFile(this._lastRunFile, 'utf8')) as LastRunInfo;
       return lastRunInfo.failedTests;
@@ -75,11 +79,16 @@ export class LastRunReporter implements ReporterV2 {
   }
 
   async onEnd(result: FullResult) {
-    if (!this._lastRunFile || this._listMode)
+    if (!this._lastRunFile || this._listMode) {
       return;
+    }
     const lastRunInfo: LastRunInfo = {
       status: result.status,
-      failedTests: this._suite?.allTests().filter(t => !t.ok() || didNotRun(t)).map(t => t.id) || [],
+      failedTests:
+        this._suite
+          ?.allTests()
+          .filter(t => !t.ok() || didNotRun(t))
+          .map(t => t.id) || [],
     };
     await fs.promises.mkdir(path.dirname(this._lastRunFile), { recursive: true });
     await fs.promises.writeFile(this._lastRunFile, JSON.stringify(lastRunInfo, undefined, 2));

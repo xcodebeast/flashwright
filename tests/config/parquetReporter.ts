@@ -17,15 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import {
-  DuckDBInstance,
-  LIST,
-  STRUCT,
-  VARCHAR,
-  listValue,
-  structValue,
-  timestampValue,
-} from '@duckdb/node-api';
+import { DuckDBInstance, LIST, STRUCT, VARCHAR, listValue, structValue, timestampValue } from '@duckdb/node-api';
 
 import { stripAnsi } from './utils';
 
@@ -38,7 +30,7 @@ const TAGS_TYPE = LIST(VARCHAR);
 class ParquetReporter implements Reporter {
   private _config!: FullConfig;
   private _runStartedAt = new Date();
-  private _results: { test: TestCase, result: TestResult }[] = [];
+  private _results: { test: TestCase; result: TestResult }[] = [];
 
   printsToStdio() {
     return false;
@@ -115,10 +107,17 @@ class ParquetReporter implements Reporter {
         appender.appendBigInt(BigInt(Math.round(result.duration)));
         appendNullableVarchar(appender, errorMessage(result));
         appender.appendValue(listValue(test.tags), TAGS_TYPE);
-        appender.appendValue(listValue(result.annotations.map(annotation => structValue({
-          type: annotation.type,
-          description: annotation.description ?? '',
-        }))), ANNOTATIONS_TYPE);
+        appender.appendValue(
+          listValue(
+            result.annotations.map(annotation =>
+              structValue({
+                type: annotation.type,
+                description: annotation.description ?? '',
+              })
+            )
+          ),
+          ANNOTATIONS_TYPE
+        );
         appender.endRow();
       }
       appender.flushSync();
@@ -135,11 +134,12 @@ class ParquetReporter implements Reporter {
 
 function errorMessage(result: TestResult): string | null {
   const messages = (result.errors ?? [])
-      .map(error => error.message)
-      .filter((message): message is string => !!message)
-      .map(message => stripAnsi(message));
-  if (!messages.length)
+    .map(error => error.message)
+    .filter((message): message is string => !!message)
+    .map(message => stripAnsi(message));
+  if (!messages.length) {
     return null;
+  }
   return messages.join('\n\n');
 }
 
@@ -148,34 +148,38 @@ function toPosixPath(aPath: string): string {
 }
 
 function appendNullableVarchar(appender: DuckDBAppender, value: string | null) {
-  if (value === null)
+  if (value === null) {
     appender.appendNull();
-  else
+  } else {
     appender.appendVarchar(value);
+  }
 }
 
 function appendNullableInteger(appender: DuckDBAppender, value: number | null) {
-  if (value === null)
+  if (value === null) {
     appender.appendNull();
-  else
+  } else {
     appender.appendInteger(value);
+  }
 }
 
 function appendNullableBigInt(appender: DuckDBAppender, value: bigint | null) {
-  if (value === null)
+  if (value === null) {
     appender.appendNull();
-  else
+  } else {
     appender.appendBigInt(value);
+  }
 }
 
 function appendTimestamp(appender: DuckDBAppender, value: Date) {
-  // TIMESTAMP is microseconds since the epoch.
+  /** TIMESTAMP is microseconds since the epoch. */
   appender.appendTimestamp(timestampValue(BigInt(value.getTime()) * 1000n));
 }
 
 function parseBigInt(value: string | undefined): bigint | null {
-  if (!value)
+  if (!value) {
     return null;
+  }
   try {
     return BigInt(value);
   } catch {
@@ -184,14 +188,15 @@ function parseBigInt(value: string | undefined): bigint | null {
 }
 
 function parseInteger(value: string | undefined): number | null {
-  if (!value)
+  if (!value) {
     return null;
+  }
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 function prNumberFromRef(ref: string | undefined): number | null {
-  // On pull_request events GITHUB_REF is `refs/pull/<number>/merge`.
+  /** On pull_request events GITHUB_REF is `refs/pull/<number>/merge`. */
   const match = ref?.match(/^refs\/pull\/(\d+)\//);
   return match ? Number.parseInt(match[1], 10) : null;
 }

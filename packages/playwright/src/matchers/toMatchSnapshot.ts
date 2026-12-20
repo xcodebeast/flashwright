@@ -58,16 +58,9 @@ type ToHaveScreenshotOptions = ToHaveScreenshotConfigOptions & {
   signal?: AbortSignal;
 };
 
-// Keep in sync with above (begin).
-const NonConfigProperties: (keyof ToHaveScreenshotOptions)[] = [
-  'clip',
-  'fullPage',
-  'mask',
-  'maskColor',
-  'omitBackground',
-  'signal',
-];
-// Keep in sync with above (end).
+/** Keep in sync with above (begin). */
+const NonConfigProperties: (keyof ToHaveScreenshotOptions)[] = ['clip', 'fullPage', 'mask', 'maskColor', 'omitBackground', 'signal'];
+/** Keep in sync with above (end). */
 
 class SnapshotHelper {
   readonly testInfo: ExpectTestInfo;
@@ -79,7 +72,7 @@ class SnapshotHelper {
   readonly actualPath: string;
   readonly diffPath: string;
   readonly mimeType: string;
-  readonly kind: 'Screenshot'|'Snapshot';
+  readonly kind: 'Screenshot' | 'Snapshot';
   readonly updateSnapshots: 'all' | 'changed' | 'missing' | 'none' | 'default';
   readonly comparator: Comparator;
   readonly options: Omit<ToHaveScreenshotOptions, '_comparator'> & { comparator?: string };
@@ -94,8 +87,8 @@ class SnapshotHelper {
     locator: Locator | undefined,
     anonymousSnapshotExtension: string | undefined,
     configOptions: ToHaveScreenshotConfigOptions,
-    nameOrOptions: NameOrSegments | { name?: NameOrSegments } & ToHaveScreenshotOptions,
-    optOptions: ToHaveScreenshotOptions,
+    nameOrOptions: NameOrSegments | ({ name?: NameOrSegments } & ToHaveScreenshotOptions),
+    optOptions: ToHaveScreenshotOptions
   ) {
     let name: NameOrSegments | undefined;
     if (Array.isArray(nameOrOptions) || typeof nameOrOptions === 'string') {
@@ -108,7 +101,12 @@ class SnapshotHelper {
     }
 
     this.name = Array.isArray(name) ? name.join(path.sep) : name || '';
-    const resolvedPaths = testInfo._resolveSnapshotPaths(matcherName === 'toHaveScreenshot' ? 'screenshot' : 'snapshot', name, 'updateSnapshotIndex', anonymousSnapshotExtension);
+    const resolvedPaths = testInfo._resolveSnapshotPaths(
+      matcherName === 'toHaveScreenshot' ? 'screenshot' : 'snapshot',
+      name,
+      'updateSnapshotIndex',
+      anonymousSnapshotExtension
+    );
     this.expectedPath = resolvedPaths.absoluteSnapshotPath;
     this.attachmentBaseName = resolvedPaths.relativeOutputPath;
 
@@ -119,24 +117,27 @@ class SnapshotHelper {
     this.diffPath = addSuffixToFilePath(outputBasePath, '-diff');
 
     const filteredConfigOptions = { ...configOptions };
-    for (const prop of NonConfigProperties)
+    for (const prop of NonConfigProperties) {
       delete (filteredConfigOptions as any)[prop];
+    }
     this.options = {
       ...filteredConfigOptions,
       ...this.options,
     };
 
-    // While comparator is not a part of the public API, it is translated here.
+    /** While comparator is not a part of the public API, it is translated here. */
     if ((this.options as any)._comparator) {
       this.options.comparator = (this.options as any)._comparator;
       delete (this.options as any)._comparator;
     }
 
-    if (this.options.maxDiffPixels !== undefined && this.options.maxDiffPixels < 0)
+    if (this.options.maxDiffPixels !== undefined && this.options.maxDiffPixels < 0) {
       throw new Error('`maxDiffPixels` option value must be non-negative integer');
+    }
 
-    if (this.options.maxDiffPixelRatio !== undefined && (this.options.maxDiffPixelRatio < 0 || this.options.maxDiffPixelRatio > 1))
+    if (this.options.maxDiffPixelRatio !== undefined && (this.options.maxDiffPixelRatio < 0 || this.options.maxDiffPixelRatio > 1)) {
       throw new Error('`maxDiffPixelRatio` option value must be between 0 and 1');
+    }
 
     this.matcherName = matcherName;
     this.locator = locator;
@@ -167,12 +168,12 @@ class SnapshotHelper {
   handleMissingNegated(): MatcherResult<string, string> {
     const isWriteMissingMode = this.updateSnapshots !== 'none';
     const message = `A snapshot doesn't exist at ${this.expectedPath}${isWriteMissingMode ? ', matchers using ".not" won\'t write them automatically.' : '.'}`;
-    // NOTE: 'isNot' matcher implies inversed value.
+    /** NOTE: 'isNot' matcher implies inversed value. */
     return this.createMatcherResult(message, true);
   }
 
   handleDifferentNegated(): MatcherResult<string, string> {
-    // NOTE: 'isNot' matcher implies inversed value.
+    /** NOTE: 'isNot' matcher implies inversed value. */
     return this.createMatcherResult('', false);
   }
 
@@ -182,7 +183,7 @@ class SnapshotHelper {
       '',
       indent('Expected result should be different from the actual one.', '  '),
     ].join('\n');
-    // NOTE: 'isNot' matcher implies inversed value.
+    /** NOTE: 'isNot' matcher implies inversed value. */
     return this.createMatcherResult(message, true);
   }
 
@@ -196,8 +197,9 @@ class SnapshotHelper {
     writeFileSync(this.actualPath, actual);
     attachments.push({ name: addSuffixToFilePath(this.attachmentBaseName, '-actual'), contentType: this.mimeType, path: this.actualPath });
     const message = `A snapshot doesn't exist at ${this.expectedPath}${isWriteMissingMode ? ', writing actual.' : '.'}`;
-    if (!isWriteMissingMode)
+    if (!isWriteMissingMode) {
       this.testInfo._snapshotsToAccept.push({ expected: this.expectedPath, actual: this.actualPath });
+    }
     if (this.updateSnapshots === 'all' || this.updateSnapshots === 'changed' || this.updateSnapshots === 'missing') {
       /* eslint-disable no-console */
       console.log(message);
@@ -220,7 +222,8 @@ class SnapshotHelper {
     diff: Buffer | string | undefined,
     header: string,
     diffError: string,
-    log: string[] | undefined): MatcherResult<string, string> {
+    log: string[] | undefined
+  ): MatcherResult<string, string> {
     const output = [`${header}${indent(diffError, '  ')}`];
     if (this.name) {
       output.push('');
@@ -228,8 +231,10 @@ class SnapshotHelper {
     }
     const attachments: MatcherAttachment[] = [];
     if (expected !== undefined) {
-      // Copy the expectation inside the `test-results/` folder for backwards compatibility,
-      // so that one can upload `test-results/` directory and have all the data inside.
+      /**
+       * Copy the expectation inside the `test-results/` folder for backwards compatibility,
+       * so that one can upload `test-results/` directory and have all the data inside.
+       */
       writeFileSync(this.legacyExpectedPath, expected);
       attachments.push({ name: addSuffixToFilePath(this.attachmentBaseName, '-expected'), contentType: this.mimeType, path: this.expectedPath });
     }
@@ -247,10 +252,11 @@ class SnapshotHelper {
       attachments.push({ name: addSuffixToFilePath(this.attachmentBaseName, '-diff'), contentType: this.mimeType, path: this.diffPath });
     }
 
-    if (log?.length)
+    if (log?.length) {
       output.push(callLogText(this.state.utils, log));
-    else
+    } else {
       output.push('');
+    }
 
     return this.createMatcherResult(output.join('\n'), false, log, attachments);
   }
@@ -263,38 +269,51 @@ class SnapshotHelper {
 export function toMatchSnapshot(
   this: ExpectMatcherStateInternal,
   received: Buffer | string,
-  nameOrOptions: NameOrSegments | { name?: NameOrSegments } & ImageComparatorOptions = {},
+  nameOrOptions: NameOrSegments | ({ name?: NameOrSegments } & ImageComparatorOptions) = {},
   optOptions: ImageComparatorOptions = {}
 ): MatcherResult<NameOrSegments | { name?: NameOrSegments }, string> {
   const testInfo = expectConfig().testInfo;
-  if (!testInfo)
+  if (!testInfo) {
     throw new Error(`toMatchSnapshot() must be called during the test`);
-  if (received instanceof Promise)
+  }
+  if (received instanceof Promise) {
     throw new Error('An unresolved Promise was passed to toMatchSnapshot(), make sure to resolve it by adding await to it.');
+  }
 
-  if (expectConfig().ignoreSnapshots)
+  if (expectConfig().ignoreSnapshots) {
     return { pass: !this.isNot, message: () => '', name: 'toMatchSnapshot', expected: nameOrOptions };
+  }
 
   const configOptions = expectConfig().toMatchSnapshot || {};
   const helper = new SnapshotHelper(
-      this, testInfo, 'toMatchSnapshot', undefined, '.' + determineFileExtension(received),
-      configOptions, nameOrOptions, optOptions);
+    this,
+    testInfo,
+    'toMatchSnapshot',
+    undefined,
+    '.' + determineFileExtension(received),
+    configOptions,
+    nameOrOptions,
+    optOptions
+  );
 
   if (this.isNot) {
-    if (!fs.existsSync(helper.expectedPath))
+    if (!fs.existsSync(helper.expectedPath)) {
       return helper.handleMissingNegated();
+    }
     const isDifferent = !!helper.comparator(received, fs.readFileSync(helper.expectedPath), helper.options);
     return isDifferent ? helper.handleDifferentNegated() : helper.handleMatchingNegated();
   }
 
-  if (!fs.existsSync(helper.expectedPath))
+  if (!fs.existsSync(helper.expectedPath)) {
     return helper.handleMissing(received);
+  }
 
   const expected = fs.readFileSync(helper.expectedPath);
 
   if (helper.updateSnapshots === 'all') {
-    if (!compareBuffersOrStrings(received, expected))
+    if (!compareBuffersOrStrings(received, expected)) {
       return helper.handleMatching();
+    }
     writeFileSync(helper.expectedPath, received);
     /* eslint-disable no-console */
     console.log(helper.expectedPath + ' is not the same, writing actual.');
@@ -303,8 +322,9 @@ export function toMatchSnapshot(
 
   if (helper.updateSnapshots === 'changed') {
     const result = helper.comparator(received, expected, helper.options);
-    if (!result)
+    if (!result) {
       return helper.handleMatching();
+    }
     writeFileSync(helper.expectedPath, received);
     /* eslint-disable no-console */
     console.log(helper.expectedPath + ' does not match, writing actual.');
@@ -312,45 +332,59 @@ export function toMatchSnapshot(
   }
 
   const result = helper.comparator(received, expected, helper.options);
-  if (!result)
+  if (!result) {
     return helper.handleMatching();
+  }
 
-  const header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toMatchSnapshot', receiver: isString(received) ? 'string' : 'Buffer', expectation: 'expected' });
+  const header = formatMatcherMessage(this.utils, {
+    promise: this.promise,
+    isNot: this.isNot,
+    matcherName: 'toMatchSnapshot',
+    receiver: isString(received) ? 'string' : 'Buffer',
+    expectation: 'expected',
+  });
   return helper.handleDifferent(received, expected, undefined, result.diff, header, result.errorMessage, undefined);
 }
 
 export function toHaveScreenshotStepTitle(
-  nameOrOptions: NameOrSegments | { name?: NameOrSegments } & ToHaveScreenshotOptions = {},
-  optOptions: ToHaveScreenshotOptions = {}
+  nameOrOptions: NameOrSegments | ({ name?: NameOrSegments } & ToHaveScreenshotOptions) = {},
+  _optOptions: ToHaveScreenshotOptions = {}
 ): string {
   let name: NameOrSegments | undefined;
-  if (typeof nameOrOptions === 'object' && !Array.isArray(nameOrOptions))
+  if (typeof nameOrOptions === 'object' && !Array.isArray(nameOrOptions)) {
     name = nameOrOptions.name;
-  else
+  } else {
     name = nameOrOptions;
+  }
   return Array.isArray(name) ? name.join(path.sep) : name || '';
 }
 
 export async function toHaveScreenshot(
   this: ExpectMatcherStateInternal,
   pageOrLocator: Page | Locator,
-  nameOrOptions: NameOrSegments | { name?: NameOrSegments } & ToHaveScreenshotOptions = {},
+  nameOrOptions: NameOrSegments | ({ name?: NameOrSegments } & ToHaveScreenshotOptions) = {},
   optOptions: ToHaveScreenshotOptions = {}
 ): Promise<MatcherResult<NameOrSegments | { name?: NameOrSegments }, string>> {
   const testInfo = expectConfig().testInfo;
-  if (!testInfo)
+  if (!testInfo) {
     throw new Error(`toHaveScreenshot() must be called during the test`);
+  }
 
-  if (expectConfig().ignoreSnapshots)
+  if (expectConfig().ignoreSnapshots) {
     return { pass: !this.isNot, message: () => '', name: 'toHaveScreenshot', expected: nameOrOptions };
+  }
 
   expectTypes(pageOrLocator, ['Page', 'Locator'], 'toHaveScreenshot');
-  const [page, locator] = (pageOrLocator as any)._apiName === 'Page' ? [(pageOrLocator as PageEx), undefined] : [(pageOrLocator as Locator).page() as PageEx, pageOrLocator as Locator];
+  const [page, locator] =
+    (pageOrLocator as any)._apiName === 'Page'
+      ? [pageOrLocator as PageEx, undefined]
+      : [(pageOrLocator as Locator).page() as PageEx, pageOrLocator as Locator];
   const configOptions = expectConfig().toHaveScreenshot || {};
   const helper = new SnapshotHelper(this, testInfo, 'toHaveScreenshot', locator, undefined, configOptions, nameOrOptions, optOptions);
   const screenshotType = ({ 'image/png': 'png', 'image/webp': 'webp' } as const)[helper.mimeType];
-  if (!screenshotType)
+  if (!screenshotType) {
     throw new Error(`Screenshot name "${path.basename(helper.expectedPath)}" must have a '.png' or '.webp' extension`);
+  }
   expectTypes(pageOrLocator, ['Page', 'Locator'], 'toHaveScreenshot');
   const style = await loadScreenshotStyles(helper.options.stylePath);
   const timeout = helper.options.timeout ?? this.timeout;
@@ -378,43 +412,59 @@ export async function toHaveScreenshot(
 
   const hasSnapshot = fs.existsSync(helper.expectedPath);
   if (this.isNot) {
-    if (!hasSnapshot)
+    if (!hasSnapshot) {
       return helper.handleMissingNegated();
+    }
   }
 
-  // Fast path: there's no screenshot and we don't intend to update it.
-  if (!this.isNot && helper.updateSnapshots === 'none' && !hasSnapshot)
+  /** Fast path: there's no screenshot and we don't intend to update it. */
+  if (!this.isNot && helper.updateSnapshots === 'none' && !hasSnapshot) {
     return helper.createMatcherResult(`A snapshot doesn't exist at ${helper.expectedPath}.`, false);
+  }
 
-  // Hide overlays during screenshot capture so they don't affect visual comparison.
+  /** Hide overlays during screenshot capture so they don't affect visual comparison. */
   await page.screencast.hideOverlays();
   try {
     if (this.isNot) {
-      // Having `errorMessage` means we timed out while waiting
-      // for screenshots not to match, so screenshots
-      // are actually the same in the end.
+      /**
+       * Having `errorMessage` means we timed out while waiting
+       * for screenshots not to match, so screenshots
+       * are actually the same in the end.
+       */
       expectScreenshotOptions.expected = await fs.promises.readFile(helper.expectedPath);
       const isDifferent = !(await page._expectScreenshot(expectScreenshotOptions)).errorMessage;
       return isDifferent ? helper.handleDifferentNegated() : helper.handleMatchingNegated();
     }
 
     if (!hasSnapshot) {
-      // Regenerate a new screenshot by waiting until two screenshots are the same.
+      /** Regenerate a new screenshot by waiting until two screenshots are the same. */
       const { actual, previous, diff, errorMessage, log, timedOut } = await page._expectScreenshot(expectScreenshotOptions);
-      // We tried re-generating new snapshot but failed.
-      // This can be due to e.g. spinning animation, so we want to show it as a diff.
+      /**
+       * We tried re-generating new snapshot but failed.
+       * This can be due to e.g. spinning animation, so we want to show it as a diff.
+       */
       if (errorMessage) {
-        const header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toHaveScreenshot', locator: locator?.toString(), expectation: 'expected', timeout, timedOut });
+        const header = formatMatcherMessage(this.utils, {
+          promise: this.promise,
+          isNot: this.isNot,
+          matcherName: 'toHaveScreenshot',
+          locator: locator?.toString(),
+          expectation: 'expected',
+          timeout,
+          timedOut,
+        });
         return helper.handleDifferent(actual, undefined, previous, diff, header, errorMessage, log);
       }
 
-      // We successfully generated new screenshot.
+      /** We successfully generated new screenshot. */
       return helper.handleMissing(actual!);
     }
 
-    // General case:
-    // - snapshot exists
-    // - regular matcher (i.e. not a `.not`)
+    /**
+     * General case:
+     * - snapshot exists
+     * - regular matcher (i.e. not a `.not`)
+     */
     const expected = await fs.promises.readFile(helper.expectedPath);
     expectScreenshotOptions.expected = helper.updateSnapshots === 'all' ? undefined : expected;
 
@@ -428,7 +478,7 @@ export async function toHaveScreenshot(
     };
 
     if (!errorMessage) {
-      // Screenshot is matching, but is not necessarily the same as the expected.
+      /** Screenshot is matching, but is not necessarily the same as the expected. */
       if (helper.updateSnapshots === 'all' && actual && compareBuffersOrStrings(actual, expected)) {
         console.log(helper.expectedPath + ' is re-generated, writing actual.');
         return writeFiles(actual);
@@ -437,14 +487,31 @@ export async function toHaveScreenshot(
     }
 
     if (helper.updateSnapshots === 'changed' || helper.updateSnapshots === 'all') {
-      if (actual)
+      if (actual) {
         return writeFiles(actual);
-      let header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toHaveScreenshot', locator: locator?.toString(), expectation: 'expected', timeout, timedOut });
+      }
+      let header = formatMatcherMessage(this.utils, {
+        promise: this.promise,
+        isNot: this.isNot,
+        matcherName: 'toHaveScreenshot',
+        locator: locator?.toString(),
+        expectation: 'expected',
+        timeout,
+        timedOut,
+      });
       header += '  Failed to re-generate expected.\n';
       return helper.handleDifferent(actual, expectScreenshotOptions.expected, previous, diff, header, errorMessage, log);
     }
 
-    const header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toHaveScreenshot', locator: locator?.toString(), expectation: 'expected', timeout, timedOut });
+    const header = formatMatcherMessage(this.utils, {
+      promise: this.promise,
+      isNot: this.isNot,
+      matcherName: 'toHaveScreenshot',
+      locator: locator?.toString(),
+      expectation: 'expected',
+      timeout,
+      timedOut,
+    });
     return helper.handleDifferent(actual, expectScreenshotOptions.expected, previous, diff, header, errorMessage, log);
   } finally {
     await page.screencast.showOverlays();
@@ -461,15 +528,19 @@ function indent(lines: string, tab: string) {
 }
 
 function determineFileExtension(file: string | Buffer): string {
-  if (typeof file === 'string')
+  if (typeof file === 'string') {
     return 'txt';
-  if (compareMagicBytes(file, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  }
+  if (compareMagicBytes(file, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
     return 'png';
-  if (compareMagicBytes(file, [0xff, 0xd8, 0xff]))
+  }
+  if (compareMagicBytes(file, [0xff, 0xd8, 0xff])) {
     return 'jpg';
-  // A WebP bitstream is a RIFF container tagged 'WEBP': "RIFF????WEBP".
-  if (file.length >= 12 && file.toString('ascii', 0, 4) === 'RIFF' && file.toString('ascii', 8, 12) === 'WEBP')
+  }
+  /** A WebP bitstream is a RIFF container tagged 'WEBP': "RIFF????WEBP". */
+  if (file.length >= 12 && file.toString('ascii', 0, 4) === 'RIFF' && file.toString('ascii', 8, 12) === 'WEBP') {
     return 'webp';
+  }
   return 'dat';
 }
 
@@ -478,13 +549,16 @@ function compareMagicBytes(file: Buffer, magicBytes: number[]): boolean {
 }
 
 async function loadScreenshotStyles(stylePath?: string | string[]): Promise<string | undefined> {
-  if (!stylePath)
+  if (!stylePath) {
     return;
+  }
 
   const stylePaths = Array.isArray(stylePath) ? stylePath : [stylePath];
-  const styles = await Promise.all(stylePaths.map(async stylePath => {
-    const text = await fs.promises.readFile(stylePath, 'utf8');
-    return text.trim();
-  }));
+  const styles = await Promise.all(
+    stylePaths.map(async stylePath => {
+      const text = await fs.promises.readFile(stylePath, 'utf8');
+      return text.trim();
+    })
+  );
   return styles.join('\n').trim() || undefined;
 }

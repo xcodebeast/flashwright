@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import { ansi2html } from '@web/ansi2html';
 import * as React from 'react';
@@ -20,7 +20,7 @@ import './testErrorView.css';
 import type { ImageDiff } from '@web/shared/imageDiffView';
 import { ImageDiffView } from '@web/shared/imageDiffView';
 
-export const CodeSnippet = ({ code, children, testId }: React.PropsWithChildren<{ code: string; testId?: string; }>) => {
+export const CodeSnippet = ({ code, children, testId }: React.PropsWithChildren<{ code: string; testId?: string }>) => {
   const html = React.useMemo(() => ansiErrorToHtml(code), [code]);
   return (
     <div className='test-error-container test-error-text' data-testid={testId}>
@@ -32,26 +32,31 @@ export const CodeSnippet = ({ code, children, testId }: React.PropsWithChildren<
 
 export const PromptButton: React.FC<{ prompt: string }> = ({ prompt }) => {
   const [copied, setCopied] = React.useState(false);
-  return <button
-    className='button'
-    style={{ minWidth: 100 }}
-    onClick={async () => {
-      await navigator.clipboard.writeText(prompt);
-      setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-      }, 3000);
-    }}>
-    {copied ? 'Copied' : 'Copy prompt'}
-  </button>;
+  return (
+    <button
+      className='button'
+      style={{ minWidth: 100 }}
+      onClick={async () => {
+        await navigator.clipboard.writeText(prompt);
+        setCopied(true);
+        setTimeout(() => {
+          setCopied(false);
+        }, 3000);
+      }}
+    >
+      {copied ? 'Copied' : 'Copy prompt'}
+    </button>
+  );
 };
 
 export const TestScreenshotErrorView: React.FC<{
-  diff: ImageDiff,
+  diff: ImageDiff;
 }> = ({ diff }) => {
-  return <div data-testid='test-screenshot-error-view' className='test-error-view'>
-    <ImageDiffView key='image-diff' diff={diff} hideDetails={true}></ImageDiffView>
-  </div>;
+  return (
+    <div data-testid='test-screenshot-error-view' className='test-error-view'>
+      <ImageDiffView key='image-diff' diff={diff} hideDetails={true}></ImageDiffView>
+    </div>
+  );
 };
 
 function ansiErrorToHtml(text?: string): string {

@@ -20,11 +20,8 @@ import type { Route } from 'playwright-core';
 
 it('should pick up ongoing navigation', async ({ page, server }) => {
   let response = null;
-  server.setRoute('/one-style.css', (req, res) => response = res);
-  await Promise.all([
-    server.waitForRequest('/one-style.css'),
-    page.goto(server.PREFIX + '/one-style.html', { waitUntil: 'domcontentloaded' }),
-  ]);
+  server.setRoute('/one-style.css', (_req, res) => (response = res));
+  await Promise.all([server.waitForRequest('/one-style.css'), page.goto(server.PREFIX + '/one-style.html', { waitUntil: 'domcontentloaded' })]);
   const waitPromise = page.waitForLoadState();
   response.statusCode = 404;
   response.end('Not found');
@@ -32,7 +29,7 @@ it('should pick up ongoing navigation', async ({ page, server }) => {
 });
 
 it('should respect timeout', async ({ page, server }) => {
-  server.setRoute('/one-style.css', (req, res) => void 0);
+  server.setRoute('/one-style.css', (_req, _res) => void 0);
   await page.goto(server.PREFIX + '/one-style.html', { waitUntil: 'domcontentloaded' });
   const error = await page.waitForLoadState('load', { timeout: 1 }).catch(e => e);
   expect(error.message).toContain('page.waitForLoadState: Timeout 1ms exceeded.');
@@ -53,19 +50,18 @@ it('should throw for bad state', async ({ page, server }) => {
 
 it('should resolve immediately if load state matches', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/one-style.css', (req, res) => void 0);
+  server.setRoute('/one-style.css', (_req, _res) => void 0);
   await page.goto(server.PREFIX + '/one-style.html', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('domcontentloaded');
 });
 
 it('should work with pages that have loaded before being connected to', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window['_popup'] = window.open(document.location.href)),
-  ]);
-  // The url is about:blank in FF.
-  // expect(popup.url()).toBe(server.EMPTY_PAGE);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => (window['_popup'] = window.open(document.location.href)))]);
+  /**
+   * The url is about:blank in FF.
+   * expect(popup.url()).toBe(server.EMPTY_PAGE);
+   */
   await popup.waitForLoadState();
   expect(popup.url()).toBe(server.EMPTY_PAGE);
 });
@@ -85,39 +81,27 @@ it('should wait for load state of empty url popup', async ({ page, browserName, 
 });
 
 it('should wait for load state of about:blank popup ', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('about:blank') && 1),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank') && 1)]);
   await popup.waitForLoadState();
   expect(await popup.evaluate(() => document.readyState)).toBe('complete');
 });
 
 it('should wait for load state of about:blank popup with noopener ', async ({ page }) => {
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('about:blank', null, 'noopener') && 1),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open('about:blank', null, 'noopener') && 1)]);
   await popup.waitForLoadState();
   expect(await popup.evaluate(() => document.readyState)).toBe('complete');
 });
 
 it('should wait for load state of popup with network url ', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window.open(url) && 1, server.EMPTY_PAGE),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url) && 1, server.EMPTY_PAGE)]);
   await popup.waitForLoadState();
   expect(await popup.evaluate(() => document.readyState)).toBe('complete');
 });
 
 it('should wait for load state of popup with network url and noopener ', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window.open(url, null, 'noopener') && 1, server.EMPTY_PAGE),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url, null, 'noopener') && 1, server.EMPTY_PAGE)]);
   await popup.waitForLoadState();
   expect(await popup.evaluate(() => document.readyState)).toBe('complete');
 });
@@ -125,10 +109,7 @@ it('should wait for load state of popup with network url and noopener ', async (
 it('should work with clicking target=_blank', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel="opener" href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('a'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('a')]);
   await popup.waitForLoadState();
   expect(await popup.evaluate(() => document.readyState)).toBe('complete');
 });
@@ -136,29 +117,27 @@ it('should work with clicking target=_blank', async ({ page, server }) => {
 it('should wait for load state of newPage', async ({ page, isElectron }) => {
   it.fixme(isElectron, 'BrowserContext.newPage does not work in Electron');
 
-  const [newPage] = await Promise.all([
-    page.context().waitForEvent('page'),
-    page.context().newPage(),
-  ]);
+  const [newPage] = await Promise.all([page.context().waitForEvent('page'), page.context().newPage()]);
   await newPage.waitForLoadState();
   expect(await newPage.evaluate(() => document.readyState)).toBe('complete');
 });
 
 it('should resolve after popup load', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  // Stall the 'load' by delaying css.
+  /** Stall the 'load' by delaying css. */
   let cssResponse;
-  server.setRoute('/one-style.css', (req, res) => cssResponse = res);
+  server.setRoute('/one-style.css', (_req, res) => (cssResponse = res));
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
     server.waitForRequest('/one-style.css'),
-    page.evaluate(url => window['popup'] = window.open(url), server.PREFIX + '/one-style.html'),
+    page.evaluate(url => (window['popup'] = window.open(url)), server.PREFIX + '/one-style.html'),
   ]);
   let resolved = false;
-  const loadSatePromise = popup.waitForLoadState().then(() => resolved = true);
-  // Round trips!
-  for (let i = 0; i < 5; i++)
+  const loadSatePromise = popup.waitForLoadState().then(() => (resolved = true));
+  /** Round trips! */
+  for (let i = 0; i < 5; i++) {
     await page.evaluate('window');
+  }
   expect(resolved).toBe(false);
   cssResponse.end('');
   await loadSatePromise;
@@ -174,15 +153,15 @@ it('should work for frame', async ({ page, server }) => {
   await frame.goto(server.PREFIX + '/one-style.html', { waitUntil: 'domcontentloaded' });
   const request = await requestPromise;
   let resolved = false;
-  const loadPromise = frame.waitForLoadState().then(() => resolved = true);
-  // give the promise a chance to resolve, even though it shouldn't
+  const loadPromise = frame.waitForLoadState().then(() => (resolved = true));
+  /** give the promise a chance to resolve, even though it shouldn't */
   await page.evaluate('1');
   expect(resolved).toBe(false);
   await request.continue();
   await loadPromise;
 });
 
-it('should work with javascript: iframe', async ({ page, server, browserName }) => {
+it('should work with javascript: iframe', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<iframe src="javascript:false"></iframe>`, { waitUntil: 'commit' });
   await page.waitForLoadState('domcontentloaded');
@@ -198,7 +177,7 @@ it('should work with broken data-url iframe', async ({ page, server }) => {
   await page.waitForLoadState('networkidle');
 });
 
-it('should work with broken blob-url iframe', async ({ page, server, browserName }) => {
+it('should work with broken blob-url iframe', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<iframe src="blob:"></iframe>`, { waitUntil: 'commit' });
   await page.waitForLoadState('domcontentloaded');

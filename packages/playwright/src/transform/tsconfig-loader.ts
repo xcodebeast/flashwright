@@ -49,7 +49,8 @@ export interface LoadedTsConfig {
   tsConfigPath: string;
   paths?: {
     mapping: { [key: string]: Array<string> };
-    pathsBasePath: string;  // absolute path
+    /** absolute path */
+    pathsBasePath: string;
   };
   absoluteBaseUrl?: string;
   allowJs?: boolean;
@@ -75,23 +76,25 @@ function resolveConfigFile(baseConfigFile: string, referencedConfigFile: string)
   const currentDir = path.dirname(baseConfigFile);
   const referencedFile = referencedConfigFile.endsWith('.json') ? referencedConfigFile : referencedConfigFile + '.json';
   const resolvedConfigFile = path.resolve(currentDir, referencedFile);
-  if (fs.existsSync(resolvedConfigFile) || referencedConfigFile.startsWith('.') || path.isAbsolute(referencedConfigFile))
-    return resolvedConfigFile;
+  if (fs.existsSync(resolvedConfigFile) || referencedConfigFile.startsWith('.') || path.isAbsolute(referencedConfigFile)) return resolvedConfigFile;
 
-  // A bare specifier names a package in the config's node_modules, like tsc resolves it:
-  // a file inside the package, or the package itself through the "tsconfig" field of its
-  // package.json or the tsconfig.json at its root.
+  /**
+   * A bare specifier names a package in the config's node_modules, like tsc resolves it:
+   * a file inside the package, or the package itself through the "tsconfig" field of its
+   * package.json or the tsconfig.json at its root.
+   */
   const packageDir = path.join(currentDir, 'node_modules', referencedConfigFile);
   const candidates = [path.join(currentDir, 'node_modules', referencedFile)];
   const packageTsconfig = packageJsonTsconfigField(path.join(packageDir, 'package.json'));
-  if (packageTsconfig)
-    candidates.push(path.resolve(packageDir, packageTsconfig));
+  if (packageTsconfig) candidates.push(path.resolve(packageDir, packageTsconfig));
   candidates.push(path.join(packageDir, 'tsconfig.json'));
-  // Note: this function may return a non-existing file, and the caller silently ignores it.
-  // We deliberately do not throw in this case, because we do not want to repeat the whole
-  // resolution process that tsc has, e.g. node_modules walk-up and package.json "exports".
-  // See https://github.com/microsoft/playwright/issues/41989.
-  // TODO: implement tsc-compatible resolution and start throwing on invalid "extends"/"references".
+  /**
+   * Note: this function may return a non-existing file, and the caller silently ignores it.
+   * We deliberately do not throw in this case, because we do not want to repeat the whole
+   * resolution process that tsc has, e.g. node_modules walk-up and package.json "exports".
+   * See https://github.com/microsoft/playwright/issues/41989.
+   * TODO: implement tsc-compatible resolution and start throwing on invalid "extends"/"references".
+   */
   return candidates.find(candidate => fs.existsSync(candidate)) ?? resolvedConfigFile;
 }
 
@@ -104,75 +107,72 @@ function packageJsonTsconfigField(packageJsonFile: string): string | undefined {
   }
 }
 
-function innerLoadTsConfig(
-  configFilePath: string,
-  references: LoadedTsConfig[],
-  visited = new Map<string, LoadedTsConfig>(),
-): LoadedTsConfig {
-  if (visited.has(configFilePath))
-    return visited.get(configFilePath)!;
+function innerLoadTsConfig(configFilePath: string, references: LoadedTsConfig[], visited = new Map<string, LoadedTsConfig>()): LoadedTsConfig {
+  if (visited.has(configFilePath)) return visited.get(configFilePath)!;
 
   let result: LoadedTsConfig = {
     tsConfigPath: configFilePath,
   };
-  // Retain result instance below, so that caching works.
+  /** Retain result instance below, so that caching works. */
   visited.set(configFilePath, result);
 
-  if (!fs.existsSync(configFilePath))
-    return result;
+  if (!fs.existsSync(configFilePath)) return result;
 
   const configString = fs.readFileSync(configFilePath, 'utf-8');
   const cleanedJson = StripBom(configString);
   const parsedConfig: TsConfig = json5.parse(cleanedJson);
 
-  const extendsArray = Array.isArray(parsedConfig.extends) ? parsedConfig.extends : (parsedConfig.extends ? [parsedConfig.extends] : []);
+  const extendsArray = Array.isArray(parsedConfig.extends) ? parsedConfig.extends : parsedConfig.extends ? [parsedConfig.extends] : [];
   for (const extendedConfig of extendsArray) {
     const extendedConfigPath = resolveConfigFile(configFilePath, extendedConfig);
     const base = innerLoadTsConfig(extendedConfigPath, references, visited);
-    // Retain result instance, so that caching works.
+    /** Retain result instance, so that caching works. */
     Object.assign(result, base, { tsConfigPath: configFilePath });
   }
 
-  if (parsedConfig.compilerOptions?.allowJs !== undefined)
-    result.allowJs = parsedConfig.compilerOptions.allowJs;
+  if (parsedConfig.compilerOptions?.allowJs !== undefined) result.allowJs = parsedConfig.compilerOptions.allowJs;
   for (const name of jsxOptionNames) {
-    if (parsedConfig.compilerOptions?.[name] !== undefined)
-      result[name] = parsedConfig.compilerOptions[name];
+    if (parsedConfig.compilerOptions?.[name] !== undefined) result[name] = parsedConfig.compilerOptions[name];
   }
   if (parsedConfig.compilerOptions?.paths !== undefined) {
-    // We must store pathsBasePath from the config that defines "paths" and later resolve
-    // based on this absolute path, when no "baseUrl" is specified. See tsc for reference:
-    // https://github.com/microsoft/TypeScript/blob/353ccb7688351ae33ccf6e0acb913aa30621eaf4/src/compiler/commandLineParser.ts#L3129
-    // https://github.com/microsoft/TypeScript/blob/353ccb7688351ae33ccf6e0acb913aa30621eaf4/src/compiler/moduleSpecifiers.ts#L510
+    /**
+     * We must store pathsBasePath from the config that defines "paths" and later resolve
+     * based on this absolute path, when no "baseUrl" is specified. See tsc for reference:
+     * https://github.com/microsoft/TypeScript/blob/353ccb7688351ae33ccf6e0acb913aa30621eaf4/src/compiler/commandLineParser.ts#L3129
+     * https://github.com/microsoft/TypeScript/blob/353ccb7688351ae33ccf6e0acb913aa30621eaf4/src/compiler/moduleSpecifiers.ts#L510
+     */
     result.paths = {
       mapping: parsedConfig.compilerOptions.paths,
       pathsBasePath: path.dirname(configFilePath),
     };
   }
   if (parsedConfig.compilerOptions?.baseUrl !== undefined) {
-    // Follow tsc and resolve all relative file paths in the config right away.
-    // This way it is safe to inherit paths between the configs.
+    /**
+     * Follow tsc and resolve all relative file paths in the config right away.
+     * This way it is safe to inherit paths between the configs.
+     */
     result.absoluteBaseUrl = path.resolve(path.dirname(configFilePath), parsedConfig.compilerOptions.baseUrl);
   }
 
   for (const ref of parsedConfig.references || [])
     references.push(innerLoadTsConfig(resolveConfigFile(configFilePath, ref.path), references, visited));
 
-  if (path.basename(configFilePath) === 'jsconfig.json' && result.allowJs === undefined)
-    result.allowJs = true;
+  if (path.basename(configFilePath) === 'jsconfig.json' && result.allowJs === undefined) result.allowJs = true;
   return result;
 }
 
 function StripBom(string: string) {
-	if (typeof string !== 'string') {
-		throw new TypeError(`Expected a string, got ${typeof string}`);
-	}
+  if (typeof string !== 'string') {
+    throw new TypeError(`Expected a string, got ${typeof string}`);
+  }
 
-	// Catches EFBBBF (UTF-8 BOM) because the buffer-to-string
-	// conversion translates it to FEFF (UTF-16 BOM).
-	if (string.charCodeAt(0) === 0xFEFF) {
-		return string.slice(1);
-	}
+  /**
+   * Catches EFBBBF (UTF-8 BOM) because the buffer-to-string
+   * conversion translates it to FEFF (UTF-16 BOM).
+   */
+  if (string.charCodeAt(0) === 0xfeff) {
+    return string.slice(1);
+  }
 
-	return string;
+  return string;
 }

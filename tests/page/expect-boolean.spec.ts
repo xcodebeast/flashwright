@@ -38,23 +38,27 @@ test.describe('toBeChecked', () => {
 
   test('with indeterminate:true', async ({ page }) => {
     await page.setContent('<input type=checkbox></input>');
-    await page.locator('input').evaluate((e: HTMLInputElement) => e.indeterminate = true);
+    await page.locator('input').evaluate((e: HTMLInputElement) => (e.indeterminate = true));
     const locator = page.locator('input');
     await expect(locator).toBeChecked({ indeterminate: true });
   });
 
   test('with indeterminate:true and checked', async ({ page }) => {
     await page.setContent('<input type=checkbox></input>');
-    await page.locator('input').evaluate((e: HTMLInputElement) => e.indeterminate = true);
+    await page.locator('input').evaluate((e: HTMLInputElement) => (e.indeterminate = true));
     const locator = page.locator('input');
-    const error = await expect(locator).toBeChecked({ indeterminate: true, checked: false }).catch(e => e);
+    const error = await expect(locator)
+      .toBeChecked({ indeterminate: true, checked: false })
+      .catch(e => e);
     expect(error.message).toContain(`Can\'t assert indeterminate and checked at the same time`);
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<input type=checkbox></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).toBeChecked({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeChecked({ timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toBeChecked() failed
 
 Locator:  locator('input')
@@ -79,7 +83,9 @@ Timeout:  1000ms`);
   test('fail with not', async ({ page }) => {
     await page.setContent('<input type=checkbox checked></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).not.toBeChecked({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toBeChecked({ timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).not.toBeChecked() failed
 
 Locator:  locator('input')
@@ -93,7 +99,9 @@ Timeout:  1000ms`);
   test('fail with checked:false', async ({ page }) => {
     await page.setContent('<input type=checkbox checked></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).toBeChecked({ checked: false, timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeChecked({ checked: false, timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toBeChecked({ checked: false }) failed
 
 Locator:  locator('input')
@@ -107,7 +115,9 @@ Timeout:  1000ms`);
   test('fail with indeterminate: true', async ({ page }) => {
     await page.setContent('<input type=checkbox></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).toBeChecked({ indeterminate: true, timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeChecked({ indeterminate: true, timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toBeChecked({ indeterminate: true }) failed
 
 Locator:  locator('input')
@@ -120,7 +130,9 @@ Timeout:  1000ms`);
   test('fail missing', async ({ page }) => {
     await page.setContent('<div>no inputs here</div>');
     const locator2 = page.locator('input2');
-    const error = await expect(locator2).not.toBeChecked({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator2)
+      .not.toBeChecked({ timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).not.toBeChecked() failed
 
 Locator: locator('input2')
@@ -146,11 +158,15 @@ Call log:
 
   test('friendly log', async ({ page }) => {
     await page.setContent('<input type=checkbox></input>');
-    const message1 = await expect(page.locator('input')).toBeChecked({ timeout: 1000 }).catch(e => e.message);
+    const message1 = await expect(page.locator('input'))
+      .toBeChecked({ timeout: 1000 })
+      .catch(e => e.message);
     expect(message1).toContain('unexpected value "unchecked"');
 
     await page.setContent('<input type=checkbox checked></input>');
-    const message2 = await expect(page.locator('input')).toBeChecked({ checked: false, timeout: 1000 }).catch(e => e.message);
+    const message2 = await expect(page.locator('input'))
+      .toBeChecked({ checked: false, timeout: 1000 })
+      .catch(e => e.message);
     expect(message2).toContain('unexpected value "checked"');
   });
 
@@ -199,8 +215,12 @@ test.describe('toBeEditable', () => {
   test('throws', async ({ page }) => {
     await page.setContent('<button>');
     const locator = page.locator('button');
-    const error = await expect(locator).toBeEditable().catch(e => e);
-    expect(error.message).toContain('Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]');
+    const error = await expect(locator)
+      .toBeEditable()
+      .catch(e => e);
+    expect(error.message).toContain(
+      'Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]'
+    );
   });
 });
 
@@ -226,12 +246,14 @@ test.describe('toBeEnabled', () => {
   test('failed', async ({ page }) => {
     await page.setContent('<button disabled>Text</button>');
     const locator = page.locator('button');
-    const error = await expect(locator).toBeEnabled({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeEnabled({ timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <button disabled>Text</button>`);
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('eventually', async ({ page }) => {
@@ -245,7 +267,7 @@ test.describe('toBeEnabled', () => {
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('eventually with not', async ({ page }) => {
@@ -348,7 +370,7 @@ test.describe('toBeVisible', () => {
     await page.setContent('<div></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('div', div => div.innerHTML = '<span>Hello</span>').catch(() => {});
+      page.$eval('div', div => (div.innerHTML = '<span>Hello</span>')).catch(() => {});
     }, 0);
     await expect(locator).toBeVisible();
   });
@@ -357,7 +379,7 @@ test.describe('toBeVisible', () => {
     await page.setContent('<div><span>Hello</span></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('span', span => span.textContent = '').catch(() => {});
+      page.$eval('span', span => (span.textContent = '')).catch(() => {});
     }, 0);
     await expect(locator).not.toBeVisible();
   });
@@ -365,14 +387,18 @@ test.describe('toBeVisible', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<button style="display: none"></button>');
     const locator = page.locator('button');
-    const error = await expect(locator).toBeVisible({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeVisible({ timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <button></button>`);
   });
 
   test('fail with not', async ({ page }) => {
     await page.setContent('<input></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).not.toBeVisible({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toBeVisible({ timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <input/>`);
   });
 
@@ -390,7 +416,9 @@ test.describe('toBeVisible', () => {
     await page.setContent('<div></div>');
     const locator = page.frameLocator('iframe').locator('input');
     let done = false;
-    const promise = expect(locator).toBeVisible().then(() => done = true);
+    const promise = expect(locator)
+      .toBeVisible()
+      .then(() => (done = true));
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.setContent('<iframe srcdoc="<input>"></iframe>');
@@ -402,7 +430,9 @@ test.describe('toBeVisible', () => {
     await page.setContent('<iframe></iframe>');
     const locator = page.frameLocator('iframe').locator('input');
     let done = false;
-    const promise = expect(locator).toBeVisible().then(() => done = true);
+    const promise = expect(locator)
+      .toBeVisible()
+      .then(() => (done = true));
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.setContent('<iframe srcdoc="<input>"></iframe>');
@@ -413,7 +443,9 @@ test.describe('toBeVisible', () => {
   test('over navigation', async ({ page, server }) => {
     await page.goto(server.EMPTY_PAGE);
     let done = false;
-    const promise = expect(page.locator('input')).toBeVisible().then(() => done = true);
+    const promise = expect(page.locator('input'))
+      .toBeVisible()
+      .then(() => (done = true));
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.goto(server.PREFIX + '/input/checkbox.html');
@@ -445,7 +477,7 @@ test.describe('toBeHidden', () => {
     await page.setContent('<div></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('div', div => div.innerHTML = '<span>Hello</span>').catch(() => {});
+      page.$eval('div', div => (div.innerHTML = '<span>Hello</span>')).catch(() => {});
     }, 0);
     await expect(locator).not.toBeHidden();
   });
@@ -454,7 +486,7 @@ test.describe('toBeHidden', () => {
     await page.setContent('<div><span>Hello</span></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('span', span => span.textContent = '').catch(() => {});
+      page.$eval('span', span => (span.textContent = '')).catch(() => {});
     }, 0);
     await expect(locator).toBeHidden();
   });
@@ -462,21 +494,27 @@ test.describe('toBeHidden', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<input></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).toBeHidden({ timeout: 3000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeHidden({ timeout: 3000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <input/>`);
   });
 
   test('fail with not', async ({ page }) => {
     await page.setContent('<button style="display: none"></button>');
     const locator = page.locator('button');
-    const error = await expect(locator).not.toBeHidden({ timeout: 3000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toBeHidden({ timeout: 3000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <button></button>`);
   });
 
   test('fail with not when nothing matching', async ({ page }) => {
     await page.setContent('<div></div>');
     const locator = page.locator('button');
-    const error = await expect(locator).not.toBeHidden({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toBeHidden({ timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).not.toBeHidden() failed
 
 Locator: locator('button')
@@ -527,18 +565,25 @@ test('toBeFocused with shadow elements', async ({ page }) => {
 });
 
 test('should print unknown engine error', async ({ page }) => {
-  const error = await expect(page.locator('row="row"')).toBeVisible().catch(e => e);
+  const error = await expect(page.locator('row="row"'))
+    .toBeVisible()
+    .catch(e => e);
   expect(error.message).toContain(`Unknown engine "row" while parsing selector row="row"`);
 });
 
 test('should print selector syntax error', async ({ page }) => {
-  const error = await expect(page.locator('row]')).toBeVisible().catch(e => e);
+  const error = await expect(page.locator('row]'))
+    .toBeVisible()
+    .catch(e => e);
   expect(error.message).toContain(`Unexpected token "]" while parsing css selector "row]"`);
 });
 
 test.describe(() => {
   test.skip(({ isAndroid }) => isAndroid, 'server.EMPTY_PAGE is the emulator address 10.0.2.2');
-  test.skip(({ isElectron, electronMajorVersion }) => isElectron && electronMajorVersion < 30, 'Protocol error (Storage.getCookies): Browser context management is not supported.');
+  test.skip(
+    ({ isElectron, electronMajorVersion }) => isElectron && electronMajorVersion < 30,
+    'Protocol error (Storage.getCookies): Browser context management is not supported.'
+  );
 
   test('toBeOK', async ({ page, server }) => {
     const res = await page.request.get(server.EMPTY_PAGE);
@@ -549,7 +594,6 @@ test.describe(() => {
     const res = await page.request.get(`${server.PREFIX}/unknown`);
     await expect(res).not.toBeOK();
   });
-
 
   test('toBeOK fail with invalid argument', async ({ page }) => {
     const error = await (expect(page) as any).toBeOK().catch(e => e);
@@ -565,16 +609,16 @@ test.describe(() => {
 
   test.describe('toBeOK should print response with text content type when fails', () => {
     test.beforeEach(async ({ server }) => {
-      server.setRoute('/text-content-type', (req, res) => {
+      server.setRoute('/text-content-type', (_req, res) => {
         res.statusCode = 404;
         res.setHeader('Content-type', 'text/plain');
         res.end('Text error');
       });
-      server.setRoute('/no-content-type', (req, res) => {
+      server.setRoute('/no-content-type', (_req, res) => {
         res.statusCode = 404;
         res.end('No content type error');
       });
-      server.setRoute('/binary-content-type', (req, res) => {
+      server.setRoute('/binary-content-type', (_req, res) => {
         res.statusCode = 404;
         res.setHeader('Content-type', 'image/bmp');
         res.end('Image content type error');
@@ -583,7 +627,9 @@ test.describe(() => {
 
     test('text content type', async ({ page, server }) => {
       const res = await page.request.get(`${server.PREFIX}/text-content-type`);
-      const error = await expect(res).toBeOK().catch(e => e);
+      const error = await expect(res)
+        .toBeOK()
+        .catch(e => e);
       expect(stripAnsi(error.message)).toContain(`expect(response).toBeOK() failed`);
       expect(error.message).toContain(`→ GET ${server.PREFIX}/text-content-type`);
       expect(error.message).toContain(`← 404 Not Found`);
@@ -592,7 +638,9 @@ test.describe(() => {
 
     test('no content type', async ({ page, server }) => {
       const res = await page.request.get(`${server.PREFIX}/no-content-type`);
-      const error = await expect(res).toBeOK().catch(e => e);
+      const error = await expect(res)
+        .toBeOK()
+        .catch(e => e);
       expect(error.message).toContain(`→ GET ${server.PREFIX}/no-content-type`);
       expect(error.message).toContain(`← 404 Not Found`);
       expect(error.message).not.toContain(`No content type error`);
@@ -600,7 +648,9 @@ test.describe(() => {
 
     test('image content type', async ({ page, server }) => {
       const res = await page.request.get(`${server.PREFIX}/image-content-type`);
-      const error = await expect(res).toBeOK().catch(e => e);
+      const error = await expect(res)
+        .toBeOK()
+        .catch(e => e);
       expect(error.message).toContain(`→ GET ${server.PREFIX}/image-content-type`);
       expect(error.message).toContain(`← 404 Not Found`);
       expect(error.message).not.toContain(`Image content type error`);
@@ -649,7 +699,7 @@ test.describe('toBeAttached', () => {
     await page.setContent('<div></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('div', div => div.innerHTML = '<span>Hello</span>').catch(() => {});
+      page.$eval('div', div => (div.innerHTML = '<span>Hello</span>')).catch(() => {});
     }, 0);
     await expect(locator).toBeAttached();
   });
@@ -658,7 +708,7 @@ test.describe('toBeAttached', () => {
     await page.setContent('<div><span>Hello</span></div>');
     const locator = page.locator('span');
     setTimeout(() => {
-      page.$eval('div', div => div.textContent = '').catch(() => {});
+      page.$eval('div', div => (div.textContent = '')).catch(() => {});
     }, 0);
     await expect(locator).not.toBeAttached();
   });
@@ -666,14 +716,18 @@ test.describe('toBeAttached', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<button>Hello</button>');
     const locator = page.locator('input');
-    const error = await expect(locator).toBeAttached({ timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toBeAttached({ timeout: 1000 })
+      .catch(e => e);
     expect(error.message).not.toContain(`locator resolved to`);
   });
 
   test('fail with not', async ({ page }) => {
     await page.setContent('<input></input>');
     const locator = page.locator('input');
-    const error = await expect(locator).not.toBeAttached({ timeout: 3000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toBeAttached({ timeout: 3000 })
+      .catch(e => e);
     expect(error.message).toContain(`locator resolved to <input/>`);
   });
 
@@ -691,7 +745,9 @@ test.describe('toBeAttached', () => {
     await page.setContent('<div></div>');
     const locator = page.frameLocator('iframe').locator('input');
     let done = false;
-    const promise = expect(locator).toBeAttached().then(() => done = true);
+    const promise = expect(locator)
+      .toBeAttached()
+      .then(() => (done = true));
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.setContent('<iframe srcdoc="<input>"></iframe>');
@@ -702,7 +758,9 @@ test.describe('toBeAttached', () => {
   test('over navigation', async ({ page, server }) => {
     await page.goto(server.EMPTY_PAGE);
     let done = false;
-    const promise = expect(page.locator('input')).toBeAttached().then(() => done = true);
+    const promise = expect(page.locator('input'))
+      .toBeAttached()
+      .then(() => (done = true));
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.goto(server.PREFIX + '/input/checkbox.html');

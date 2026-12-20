@@ -26,12 +26,15 @@ import type { TestModeName } from '../config/testMode';
 type BrowserName = 'chromium' | 'firefox' | 'webkit';
 
 const getExecutablePath = (browserName: BrowserName) => {
-  if (browserName === 'chromium' && process.env.CRPATH)
+  if (browserName === 'chromium' && process.env.CRPATH) {
     return process.env.CRPATH;
-  if (browserName === 'firefox' && process.env.FFPATH)
+  }
+  if (browserName === 'firefox' && process.env.FFPATH) {
     return process.env.FFPATH;
-  if (browserName === 'webkit' && process.env.WKPATH)
+  }
+  if (browserName === 'webkit' && process.env.WKPATH) {
     return process.env.WKPATH;
+  }
 };
 
 const mode = (process.env.PWTEST_MODE ?? 'default') as TestModeName;
@@ -43,15 +46,12 @@ const trace = !!process.env.PWTEST_TRACE;
 const outputDir = path.join(__dirname, '..', '..', 'test-results');
 const testDir = path.join(__dirname, '..');
 const reporters = () => {
-  const result: ReporterDescription[] = process.env.CI ? [
-    ['dot'],
-    ['blob'],
-    ['../config/parquetReporter.ts'],
-  ] : [
-    ['html', { open: 'on-failure', title: 'Playwright Library Tests' }]
-  ];
-  if (process.env.PWTEST_COVERAGE)
+  const result: ReporterDescription[] = process.env.CI
+    ? [['dot'], ['blob'], ['../config/parquetReporter.ts']]
+    : [['html', { open: 'on-failure', title: 'Playwright Library Tests' }]];
+  if (process.env.PWTEST_COVERAGE) {
     result.push(['coverage', { outputDir: path.join(__dirname, '..', '..', 'coverage', 'trace-viewer') }]);
+  }
   return result;
 };
 
@@ -76,11 +76,12 @@ const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions & TestModeW
 const browserNames = ['chromium', 'webkit', 'firefox'] as BrowserName[];
 for (const browserName of browserNames) {
   const executablePath = getExecutablePath(browserName);
-  if (executablePath && !process.env.TEST_WORKER_INDEX)
+  if (executablePath && !process.env.TEST_WORKER_INDEX) {
     console.error(`Using executable at ${executablePath}`);
+  }
   const testIgnore: RegExp[] = browserNames.filter(b => b !== browserName).map(b => new RegExp(b));
 
-  const projectTemplate: typeof config.projects[0] = {
+  const projectTemplate: (typeof config.projects)[0] = {
     testIgnore,
     snapshotPathTemplate: `{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}-${browserName}{ext}`,
     use: {
@@ -104,7 +105,7 @@ for (const browserName of browserNames) {
       video: !!video,
       trace: !!trace,
       clock: process.env.PW_CLOCK ? 'clock-' + process.env.PW_CLOCK : undefined,
-    }
+    },
   };
 
   const libraryProject = {

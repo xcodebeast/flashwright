@@ -36,21 +36,15 @@ const testDetailsSchema: JsonSchema = {
       oneOf: [
         { type: 'string', pattern: '^@', patternError: "Tag must start with '@'" },
         { type: 'array', items: { type: 'string', pattern: '^@', patternError: "Tag must start with '@'" } },
-      ]
+      ],
     },
     annotation: {
-      oneOf: [
-        testAnnotationSchema,
-        { type: 'array', items: testAnnotationSchema },
-      ]
+      oneOf: [testAnnotationSchema, { type: 'array', items: testAnnotationSchema }],
     },
     lock: {
-      oneOf: [
-        { type: 'string' },
-        { type: 'array', items: { type: 'string' } },
-      ]
+      oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
     },
-    // Flashwright: options for this test or group, like test.use() in a describe group.
+    /** Flashwright: options for this test or group, like test.use() in a describe group. */
     use: { type: 'object' },
   },
 };
@@ -65,18 +59,20 @@ type ValidTestDetails = {
 
 export function validateTestDetails(details: unknown, location: Location): ValidTestDetails {
   const errors = validate(details, testDetailsSchema, 'details');
-  if (errors.length)
+  if (errors.length) {
     throw new Error(errors.join('\n'));
+  }
 
   const obj = details as Record<string, unknown>;
   const tag = obj.tag;
-  const tags: string[] = tag === undefined ? [] : typeof tag === 'string' ? [tag] : tag as string[];
+  const tags: string[] = tag === undefined ? [] : typeof tag === 'string' ? [tag] : (tag as string[]);
 
   const annotation = obj.annotation;
-  const annotations: TestDetailsAnnotation[] = annotation === undefined ? [] : Array.isArray(annotation) ? annotation : [annotation as TestDetailsAnnotation];
+  const annotations: TestDetailsAnnotation[] =
+    annotation === undefined ? [] : Array.isArray(annotation) ? annotation : [annotation as TestDetailsAnnotation];
 
   const lock = obj.lock;
-  const locks: string[] = lock === undefined ? [] : typeof lock === 'string' ? [lock] : lock as string[];
+  const locks: string[] = lock === undefined ? [] : typeof lock === 'string' ? [lock] : (lock as string[]);
 
   return {
     annotations: annotations.map(a => ({ ...a, location })),

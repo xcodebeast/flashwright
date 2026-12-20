@@ -18,10 +18,7 @@ import { browserTest as test, expect } from '../config/browserTest';
 import type { ElementHandle } from 'playwright-core';
 
 test('console event should work @smoke', async ({ page }) => {
-  const [, message] = await Promise.all([
-    page.evaluate(() => console.log('hello')),
-    page.context().waitForEvent('console'),
-  ]);
+  const [, message] = await Promise.all([page.evaluate(() => console.log('hello')), page.context().waitForEvent('console')]);
 
   expect(message.text()).toBe('hello');
   expect(message.page()).toBe(page);
@@ -29,10 +26,7 @@ test('console event should work @smoke', async ({ page }) => {
 
 test('console event should work with element handles', async ({ page }) => {
   await page.setContent('<body>hello</body>');
-  const [message] = await Promise.all([
-    page.context().waitForEvent('console'),
-    page.evaluate(() => console.log(document.body)),
-  ]);
+  const [message] = await Promise.all([page.context().waitForEvent('console'), page.evaluate(() => console.log(document.body))]);
   const body = message.args()[0];
   expect(await body.evaluate(x => x.nodeName)).toBe('BODY');
   await (body as ElementHandle).click();
@@ -88,10 +82,7 @@ test('console event should work in immediately closed popup', async ({ page, bro
 
 test('dialog event should work @smoke', async ({ page }) => {
   const promise = page.evaluate(() => prompt('hey?'));
-  const [dialog1, dialog2] = await Promise.all([
-    page.context().waitForEvent('dialog'),
-    page.waitForEvent('dialog'),
-  ]);
+  const [dialog1, dialog2] = await Promise.all([page.context().waitForEvent('dialog'), page.waitForEvent('dialog')]);
 
   expect(dialog1).toBe(dialog2);
   expect(dialog1.message()).toBe('hey?');
@@ -119,10 +110,7 @@ test('dialog event should work in popup', async ({ page }) => {
     return (win as any).prompt('hey?');
   });
 
-  const [dialog, popup] = await Promise.all([
-    page.context().waitForEvent('dialog'),
-    page.waitForEvent('popup'),
-  ]);
+  const [dialog, popup] = await Promise.all([page.context().waitForEvent('dialog'), page.waitForEvent('popup')]);
 
   expect(dialog.message()).toBe('hey?');
   expect(dialog.page()).toBe(popup);
@@ -153,10 +141,7 @@ test('dialog event should work in immediately closed popup', async ({ page }) =>
     return result;
   });
 
-  const [dialog, popup] = await Promise.all([
-    page.context().waitForEvent('dialog'),
-    page.waitForEvent('popup'),
-  ]);
+  const [dialog, popup] = await Promise.all([page.context().waitForEvent('dialog'), page.waitForEvent('popup')]);
 
   expect(dialog.message()).toBe('hey?');
   expect(dialog.page()).toBe(popup);
@@ -165,7 +150,7 @@ test('dialog event should work in immediately closed popup', async ({ page }) =>
 });
 
 test('dialog event should work with inline script tag', async ({ page, server }) => {
-  server.setRoute('/popup.html', (req, res) => {
+  server.setRoute('/popup.html', (_req, res) => {
     res.setHeader('content-type', 'text/html');
     res.end(`<script>window.result = prompt('hey?')</script>`);
   });
@@ -174,10 +159,7 @@ test('dialog event should work with inline script tag', async ({ page, server })
   await page.setContent(`<a href='popup.html' target=_blank>Click me</a>`);
 
   const promise = page.click('a');
-  const [dialog, popup] = await Promise.all([
-    page.context().waitForEvent('dialog'),
-    page.context().waitForEvent('page'),
-  ]);
+  const [dialog, popup] = await Promise.all([page.context().waitForEvent('dialog'), page.context().waitForEvent('page')]);
 
   expect(dialog.message()).toBe('hey?');
   expect(dialog.page()).toBe(popup);
@@ -187,16 +169,13 @@ test('dialog event should work with inline script tag', async ({ page, server })
 });
 
 test('weberror event should work', async ({ page }) => {
-  const [webError] = await Promise.all([
-    page.context().waitForEvent('weberror'),
-    page.setContent('<script>throw new Error("boom")</script>'),
-  ]);
+  const [webError] = await Promise.all([page.context().waitForEvent('weberror'), page.setContent('<script>throw new Error("boom")</script>')]);
   expect(webError.page()).toBe(page);
   expect(webError.error().stack).toContain('boom');
 });
 
 test('weberror event should include location', async ({ page, server }) => {
-  server.setRoute('/error.js', (req, res) => {
+  server.setRoute('/error.js', (_req, res) => {
     res.setHeader('content-type', 'application/javascript');
     res.end(`
       function foo() {
@@ -206,45 +185,34 @@ test('weberror event should include location', async ({ page, server }) => {
     `);
   });
 
-  server.setRoute('/error.html', (req, res) => {
+  server.setRoute('/error.html', (_req, res) => {
     res.setHeader('content-type', 'text/html');
     res.end('<script src="/error.js"></script>');
   });
 
-  const [webError] = await Promise.all([
-    page.context().waitForEvent('weberror'),
-    page.goto(server.PREFIX + '/error.html'),
-  ]);
+  const [webError] = await Promise.all([page.context().waitForEvent('weberror'), page.goto(server.PREFIX + '/error.html')]);
 
   const location = webError.location();
   expect(location.url).toBe(`${server.PREFIX}/error.js`);
   expect(location.line).toBe(2);
-  expect(location.column).toBeGreaterThan(0); // column is not consistent across browsers
+  /** column is not consistent across browsers */
+  expect(location.column).toBeGreaterThan(0);
 });
 
 test('pageload event should work @smoke', async ({ page, server }) => {
-  const [eventPage] = await Promise.all([
-    page.context().waitForEvent('pageload'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [eventPage] = await Promise.all([page.context().waitForEvent('pageload'), page.goto(server.EMPTY_PAGE)]);
   expect(eventPage).toBe(page);
 });
 
 test('framenavigated event should work @smoke', async ({ page, server }) => {
-  const [frame] = await Promise.all([
-    page.context().waitForEvent('framenavigated'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [frame] = await Promise.all([page.context().waitForEvent('framenavigated'), page.goto(server.EMPTY_PAGE)]);
   expect(frame).toBe(page.mainFrame());
   expect(frame.url()).toBe(server.EMPTY_PAGE);
 });
 
 test('pageclose event should work @smoke', async ({ context }) => {
   const page = await context.newPage();
-  const [closed] = await Promise.all([
-    context.waitForEvent('pageclose'),
-    page.close(),
-  ]);
+  const [closed] = await Promise.all([context.waitForEvent('pageclose'), page.close()]);
   expect(closed).toBe(page);
 });
 
@@ -270,24 +238,18 @@ test('framedetached event should work @smoke', async ({ page, server }) => {
     document.body.appendChild(iframe);
   });
   await page.waitForSelector('iframe');
-  const [frame] = await Promise.all([
-    page.context().waitForEvent('framedetached'),
-    page.evaluate(() => document.getElementById('x')!.remove()),
-  ]);
+  const [frame] = await Promise.all([page.context().waitForEvent('framedetached'), page.evaluate(() => document.getElementById('x')!.remove())]);
   expect(frame.parentFrame()).toBe(page.mainFrame());
 });
 
 test('download event should work @smoke', async ({ page, server }) => {
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
     res.end('Hello world');
   });
   await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  const [download] = await Promise.all([
-    page.context().waitForEvent('download'),
-    page.click('a'),
-  ]);
+  const [download] = await Promise.all([page.context().waitForEvent('download'), page.click('a')]);
   expect(download.suggestedFilename()).toBe('file.txt');
   expect(download.page()).toBe(page);
 });

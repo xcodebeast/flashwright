@@ -27,17 +27,18 @@ export type SerializedClientSideCallMetadata = {
 
 let lastIdOrdinal = 0;
 
-// Use a unique prefix for each client to avoid id clashes in a trace.
+/** Use a unique prefix for each client to avoid id clashes in a trace. */
 export function createCallIdGenerator(): () => string {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz';
   let prefix = '';
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 4; i++) {
     prefix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
   return () => `${prefix}@${++lastIdOrdinal}`;
 }
 
 export function legacyCallId(ordinal: number): string {
-  // Traces recorded before the call ids became strings used this format.
+  /** Traces recorded before the call ids became strings used this format. */
   return `call@${ordinal}`;
 }
 
@@ -46,7 +47,10 @@ export function parseClientSideCallMetadata(data: SerializedClientSideCallMetada
   const { files, stacks } = data;
   for (const s of stacks) {
     const [id, ff] = s;
-    result.set(id, ff.map(f => ({ file: files[f[0]], line: f[1], column: f[2], function: f[3] })));
+    result.set(
+      id,
+      ff.map(f => ({ file: files[f[0]], line: f[1], column: f[2], function: f[3] }))
+    );
   }
   return result;
 }
@@ -55,8 +59,9 @@ export function serializeClientSideCallMetadata(metadatas: ClientSideCallMetadat
   const fileNames = new Map<string, number>();
   const stacks: SerializedStack[] = [];
   for (const m of metadatas) {
-    if (!m.stack || !m.stack.length)
+    if (!m.stack || !m.stack.length) {
       continue;
+    }
     const stack: SerializedStackFrame[] = [];
     for (const frame of m.stack) {
       let ordinal = fileNames.get(frame.file);

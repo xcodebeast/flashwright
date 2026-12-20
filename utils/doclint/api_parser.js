@@ -151,10 +151,12 @@ class ApiParser {
     if (metainfo.hidden)
       return null;
 
-    // For "test.describe.only.title":
-    // - className is "test"
-    // - methodName is "describe.only"
-    // - argument name is "title"
+    /**
+     * For "test.describe.only.title":
+     * - className is "test"
+     * - methodName is "describe.only"
+     * - argument name is "title"
+     */
     const parts = match[2].split('.');
     const className = parts[0];
     const name = parts[parts.length - 1];
@@ -185,7 +187,7 @@ class ApiParser {
         method.argsArray.push(arg);
       }
     } else {
-      // match[1] === 'option'
+      /** match[1] === 'option' */
       const p = this.parseProperty(spec, match[2]);
       if (!p)
         return;
@@ -322,8 +324,10 @@ function applyTemplates(body, params) {
       const template = paramsMap.get(key);
       if (!template)
         throw new Error('Bad template: ' + key);
-      // Insert right after all metadata options like "* since",
-      // keeping any additional text like **Usage** below the template.
+      /**
+       * Insert right after all metadata options like "* since",
+       * keeping any additional text like **Usage** below the template.
+       */
       let index = node.children.findIndex(child => child.type !== 'li');
       if (index === -1)
         index = 0;

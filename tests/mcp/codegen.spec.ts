@@ -20,11 +20,15 @@ import { test, expect } from './fixtures';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
 async function navigateToForm(client: Client, server: any) {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Title</title>
     <button>Submit</button>
     <input type="text">
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   return await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
@@ -37,10 +41,12 @@ test('codegen defaults to PW_LANG_NAME', async ({ startClient, server }) => {
     code: `page.goto("${server.PREFIX}")`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     code: `page.get_by_role("button", name="Submit").click()`,
   });
 });
@@ -51,32 +57,40 @@ test('codegen python', async ({ startClient, server }) => {
     code: `page.goto("${server.PREFIX}")`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     code: `page.get_by_role("button", name="Submit").click()`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { element: 'Submit button', target: 'e2', modifiers: ['Control'] },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: { element: 'Submit button', target: 'e2', modifiers: ['Control'] },
+    })
+  ).toHaveResponse({
     code: `page.get_by_role("button", name="Submit").click(modifiers=["ControlOrMeta"])`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_type',
-    arguments: { element: 'textbox', target: 'e3', text: `it's a secret`, submit: true },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_type',
+      arguments: { element: 'textbox', target: 'e3', text: `it's a secret`, submit: true },
+    })
+  ).toHaveResponse({
     code: `page.get_by_role("textbox").fill("it's a secret")\npage.get_by_role("textbox").press("Enter")`,
   });
 
-  // Page-level keyboard input has no action equivalent and stays as JavaScript.
-  expect(await client.callTool({
-    name: 'browser_press_key',
-    arguments: { key: 'Escape' },
-  })).toHaveResponse({
+  /** Page-level keyboard input has no action equivalent and stays as JavaScript. */
+  expect(
+    await client.callTool({
+      name: 'browser_press_key',
+      arguments: { key: 'Escape' },
+    })
+  ).toHaveResponse({
     code: `// Press Escape\nawait page.keyboard.press('Escape');`,
   });
 });
@@ -87,17 +101,21 @@ test('codegen java', async ({ startClient, server }) => {
     code: `page.navigate("${server.PREFIX}");`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     code: `page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit")).click();`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_type',
-    arguments: { element: 'textbox', target: 'e3', text: 'hello', submit: false },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_type',
+      arguments: { element: 'textbox', target: 'e3', text: 'hello', submit: false },
+    })
+  ).toHaveResponse({
     code: `page.getByRole(AriaRole.TEXTBOX).fill("hello");`,
   });
 });
@@ -108,17 +126,21 @@ test('codegen csharp', async ({ startClient, server }) => {
     code: `await page.GotoAsync("${server.PREFIX}");`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { element: 'Submit button', target: 'e2' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: { element: 'Submit button', target: 'e2' },
+    })
+  ).toHaveResponse({
     code: `await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`,
   });
 
-  expect(await client.callTool({
-    name: 'browser_type',
-    arguments: { element: 'textbox', target: 'e3', text: 'hello', submit: false },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_type',
+      arguments: { element: 'textbox', target: 'e3', text: 'hello', submit: false },
+    })
+  ).toHaveResponse({
     code: `await page.GetByRole(AriaRole.Textbox).FillAsync("hello");`,
   });
 });
@@ -131,10 +153,12 @@ test('codegen verify tools', async ({ startClient, server }) => {
     arguments: { element: 'textbox', target: 'e3', text: 'hello', submit: false },
   });
 
-  expect(await client.callTool({
-    name: 'browser_verify_value',
-    arguments: { type: 'textbox', element: 'textbox', target: 'e3', value: 'hello' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_verify_value',
+      arguments: { type: 'textbox', element: 'textbox', target: 'e3', value: 'hello' },
+    })
+  ).toHaveResponse({
     code: `expect(page.get_by_role("textbox")).to_have_value("hello")`,
   });
 });
@@ -151,10 +175,12 @@ test('codegen renders secrets as environment lookups', async ({ startClient, ser
   ] as const) {
     const { client } = await startClient({ args: [`--codegen=${language}`, '--secrets', secretsFile] });
     await navigateToForm(client, server);
-    expect(await client.callTool({
-      name: 'browser_type',
-      arguments: { element: 'textbox', target: 'e3', text: 'X-PASSWORD', submit: false },
-    })).toHaveResponse({ code });
+    expect(
+      await client.callTool({
+        name: 'browser_type',
+        arguments: { element: 'textbox', target: 'e3', text: 'X-PASSWORD', submit: false },
+      })
+    ).toHaveResponse({ code });
     await client.close();
   }
 });
@@ -163,10 +189,12 @@ test('codegen falls back to JavaScript for scripted lines', async ({ startClient
   const { client } = await startClient({ args: ['--codegen=python'] });
   await navigateToForm(client, server);
 
-  expect(await client.callTool({
-    name: 'browser_evaluate',
-    arguments: { function: '() => document.title' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: '() => document.title' },
+    })
+  ).toHaveResponse({
     code: `await page.evaluate('() => document.title');`,
   });
 });

@@ -31,17 +31,19 @@ test('--device should work', async ({ startClient, server }) => {
     args: ['--device', 'iPhone 15'],
   });
 
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(viewportProbe);
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(`393x659`),
   });
 });
@@ -53,20 +55,24 @@ test('--mobile emulates a mobile viewport', async ({ startClient, server, mcpBro
     args: ['--mobile'],
   });
 
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(viewportProbe);
   });
 
-  // Pixel 10 for Chromium, iPhone 17 for WebKit — both are narrow mobile
-  // viewports, so assert the width rather than an exact model dimension.
+  /**
+   * Pixel 10 for Chromium, iPhone 17 for WebKit — both are narrow mobile
+   * viewports, so assert the width rather than an exact model dimension.
+   */
   const width = mcpBrowser === 'webkit' ? '402x' : '360x';
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: {
-      url: server.PREFIX,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: {
+        url: server.PREFIX,
+      },
+    })
+  ).toHaveResponse({
     snapshot: expect.stringContaining(width),
   });
 });

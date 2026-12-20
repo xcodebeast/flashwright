@@ -17,26 +17,27 @@
 import type { NodeSnapshot } from '@isomorphic/trace/trace';
 
 export type SnapshotData = {
-  doctype?: string,
-  html: NodeSnapshot,
+  doctype?: string;
+  html: NodeSnapshot;
   resourceOverrides: {
-    url: string,
-    // String is the content. Number is "x snapshots ago", same url.
-    content: string | number,
-    contentType: 'text/css'
-  }[],
-  viewport: { width: number, height: number },
-  url: string,
-  wallTime: number,
-  collectionTime: number,
+    url: string;
+    /** String is the content. Number is "x snapshots ago", same url. */
+    content: string | number;
+    contentType: 'text/css';
+  }[];
+  viewport: { width: number; height: number };
+  url: string;
+  wallTime: number;
+  collectionTime: number;
 };
 
 export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: boolean) {
-  // Communication with Playwright.
-  if ((window as any)[snapshotStreamer])
+  /** Communication with Playwright. */
+  if ((window as any)[snapshotStreamer]) {
     return;
+  }
 
-  // Attributes present in the snapshot.
+  /** Attributes present in the snapshot. */
   const kShadowAttribute = '__playwright_shadow_root_';
   const kValueAttribute = '__playwright_value_';
   const kCheckedAttribute = '__playwright_checked_';
@@ -51,16 +52,21 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
   const kPopoverOpenAttribute = '__playwright_popover_open_';
   const kDialogOpenAttribute = '__playwright_dialog_open_';
 
-  // Symbols for our own info on Nodes/StyleSheets.
+  /** Symbols for our own info on Nodes/StyleSheets. */
   const kSnapshotFrameId = Symbol('__playwright_snapshot_frameid_');
   const kCachedData = Symbol('__playwright_snapshot_cache_');
   const kEndOfList = Symbol('__playwright_end_of_list_');
   type CachedData = {
-    cached?: any[], // Cached values to determine whether the snapshot will be the same.
-    ref?: [number, number], // Previous snapshotNumber and nodeIndex.
-    attributesCached?: boolean, // Whether node attributes have not changed.
-    cssText?: string, // Text for stylesheets.
-    cssRef?: number, // Previous snapshotNumber for overridden stylesheets.
+    /** Cached values to determine whether the snapshot will be the same. */
+    cached?: any[];
+    /** Previous snapshotNumber and nodeIndex. */
+    ref?: [number, number];
+    /** Whether node attributes have not changed. */
+    attributesCached?: boolean;
+    /** Text for stylesheets. */
+    cssText?: string;
+    /** Previous snapshotNumber for overridden stylesheets. */
+    cssRef?: number;
   };
 
   function resetCachedData(obj: any) {
@@ -68,8 +74,9 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
   }
 
   function ensureCachedData(obj: any): CachedData {
-    if (!obj[kCachedData])
+    if (!obj[kCachedData]) {
       obj[kCachedData] = {};
+    }
     return obj[kCachedData];
   }
 
@@ -80,7 +87,7 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
       const u = new URL(url);
       u.hash = '';
       return u.toString();
-    } catch (e) {
+    } catch {
       return url;
     }
   }
@@ -89,7 +96,8 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     private _lastSnapshotNumber = 0;
     private _staleStyleSheets = new Set<CSSStyleSheet>();
     private _modifiedStyleSheets = new Set<CSSStyleSheet>();
-    private _readingStyleSheet = false;  // To avoid invalidating due to our own reads.
+    /** To avoid invalidating due to our own reads. */
+    private _readingStyleSheet = false;
     private _fakeBase: HTMLBaseElement;
     private _observer: MutationObserver;
     private _observedDocument: Document | undefined;
@@ -99,14 +107,15 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     private _nativeNextSibling: (this: Node) => Node | null;
 
     constructor() {
-      // Some pages overwrite the following native functions, so capture them in advance.
+      /** Some pages overwrite the following native functions, so capture them in advance. */
       this._nativeShadowRoot = window.ShadowRoot;
       this._nativeFirstChild = Object.getOwnPropertyDescriptor(window.Node.prototype, 'firstChild')!.get!;
       this._nativeNextSibling = Object.getOwnPropertyDescriptor(window.Node.prototype, 'nextSibling')!.get!;
 
       const invalidateCSSGroupingRule = (rule: CSSGroupingRule) => {
-        if (rule.parentStyleSheet)
+        if (rule.parentStyleSheet) {
           this._invalidateStyleSheet(rule.parentStyleSheet);
+        }
       };
       this._interceptNativeMethod(window.CSSStyleSheet.prototype, 'insertRule', (sheet: CSSStyleSheet) => this._invalidateStyleSheet(sheet));
       this._interceptNativeMethod(window.CSSStyleSheet.prototype, 'deleteRule', (sheet: CSSStyleSheet) => this._invalidateStyleSheet(sheet));
@@ -119,8 +128,9 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
       this._interceptNativeMethod(window.CSSGroupingRule.prototype, 'deleteRule', invalidateCSSGroupingRule);
       this._interceptNativeGetter(window.CSSGroupingRule.prototype, 'cssRules', invalidateCSSGroupingRule);
       this._interceptNativeSetter(window.StyleSheet.prototype, 'disabled', (sheet: StyleSheet) => {
-        if (sheet instanceof CSSStyleSheet)
+        if (sheet instanceof CSSStyleSheet) {
           this._invalidateStyleSheet(sheet as CSSStyleSheet);
+        }
       });
       this._interceptNativeAsyncMethod(window.CSSStyleSheet.prototype, 'replace', (sheet: CSSStyleSheet) => this._invalidateStyleSheet(sheet));
 
@@ -136,18 +146,18 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
       const customEventName = '__playwright_snapshotter_global_listeners_check__';
 
       let seenEvent = false;
-      const handleCustomEvent = () => seenEvent = true;
+      const handleCustomEvent = () => (seenEvent = true);
       window.addEventListener(customEventName, handleCustomEvent);
 
       const observer = new MutationObserver(entries => {
-        // Check for new documentElement in case we need to reinstall document listeners.
+        /** Check for new documentElement in case we need to reinstall document listeners. */
         const newDocumentElement = entries.some(entry => Array.from(entry.addedNodes).includes(document.documentElement));
         if (newDocumentElement) {
-          // New documentElement - let's check whether listeners are still here.
+          /** New documentElement - let's check whether listeners are still here. */
           seenEvent = false;
           window.dispatchEvent(new CustomEvent(customEventName));
           if (!seenEvent) {
-            // Listener did not fire. Reattach the listener and notify.
+            /** Listener did not fire. Reattach the listener and notify. */
             window.addEventListener(customEventName, handleCustomEvent);
             this._refreshListeners();
           }
@@ -159,8 +169,9 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     private _refreshListeners() {
       (document as any).addEventListener('__playwright_mark_target__', (event: CustomEvent) => {
         const target = event.composedPath()[0] as Element;
-        if (target?.nodeType !== Node.ELEMENT_NODE)
+        if (target?.nodeType !== Node.ELEMENT_NODE) {
           return;
+        }
         (target as any).__playwright_target__ = this._targetGeneration;
       });
       (document as any).addEventListener('__playwright_reset_targets__', () => {
@@ -169,16 +180,17 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     }
 
     private _shadowRoot(element: Element): ShadowRoot | null {
-      // Some frameworks define fake `element.shadowRoot` properties, thus an `instanceof` check.
+      /** Some frameworks define fake `element.shadowRoot` properties, thus an `instanceof` check. */
       const shadowRoot = element.shadowRoot;
       return shadowRoot instanceof this._nativeShadowRoot ? shadowRoot : null;
     }
 
     private _interceptNativeMethod(obj: any, method: string, cb: (thisObj: any, result: any) => void) {
       const native = obj[method] as Function;
-      if (!native)
+      if (!native) {
         return;
-      obj[method] = function(...args: any[]) {
+      }
+      obj[method] = function (...args: any[]) {
         const result = native.call(this, ...args);
         cb(this, result);
         return result;
@@ -187,9 +199,10 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
 
     private _interceptNativeAsyncMethod(obj: any, method: string, cb: (thisObj: any, result: any) => void) {
       const native = obj[method] as Function;
-      if (!native)
+      if (!native) {
         return;
-      obj[method] = async function(...args: any[]) {
+      }
+      obj[method] = async function (...args: any[]) {
         const result = await native.call(this, ...args);
         cb(this, result);
         return result;
@@ -200,7 +213,7 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
       const descriptor = Object.getOwnPropertyDescriptor(obj, prop)!;
       Object.defineProperty(obj, prop, {
         ...descriptor,
-        get: function() {
+        get: function () {
           const result = descriptor.get!.call(this);
           cb(this, result);
           return result;
@@ -211,8 +224,9 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     private _interceptNativeSetter(obj: any, prop: string, cb: (thisObj: any, result: any) => void) {
       const descriptor = Object.getOwnPropertyDescriptor(obj, prop)!;
       Object.defineProperty(obj, prop, {
+        get: descriptor.get,
         ...descriptor,
-        set: function(value: any) {
+        set: function (value: any) {
           const result = descriptor.set!.call(this, value);
           cb(this, value);
           return result;
@@ -221,17 +235,21 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     }
 
     private _handleMutations(list: MutationRecord[]) {
-      for (const mutation of list)
+      for (const mutation of list) {
         ensureCachedData(mutation.target).attributesCached = undefined;
+      }
     }
 
     private _ensureObservingCurrentDocument() {
-      // A window can swap its document without re-running the init script (e.g.
-      // a popup reusing its initial about:blank document), leaving our observers
-      // and listeners bound to the stale one. Re-attach on swap.
-      // https://github.com/microsoft/playwright/issues/40895
-      if (this._observedDocument === document)
+      /**
+       * A window can swap its document without re-running the init script (e.g.
+       * a popup reusing its initial about:blank document), leaving our observers
+       * and listeners bound to the stale one. Re-attach on swap.
+       * https://github.com/microsoft/playwright/issues/40895
+       */
+      if (this._observedDocument === document) {
         return;
+      }
       this._observedDocument = document;
       this._observer.disconnect();
       this._observer.observe(document, kObserverConfig);
@@ -239,11 +257,13 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     }
 
     private _invalidateStyleSheet(sheet: CSSStyleSheet) {
-      if (this._readingStyleSheet)
+      if (this._readingStyleSheet) {
         return;
+      }
       this._staleStyleSheets.add(sheet);
-      if (sheet.href !== null)
+      if (sheet.href !== null) {
         this._modifiedStyleSheets.add(sheet);
+      }
     }
 
     private _updateStyleElementStyleSheetTextIfNeeded(sheet: CSSStyleSheet, forceText?: boolean): string | undefined {
@@ -252,15 +272,15 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
         this._staleStyleSheets.delete(sheet);
         try {
           data.cssText = this._getSheetText(sheet);
-        } catch (e) {
-          // Sometimes we cannot access cross-origin stylesheets.
+        } catch {
+          /** Sometimes we cannot access cross-origin stylesheets. */
           data.cssText = '';
         }
       }
       return data.cssText;
     }
 
-    // Returns either content, ref, or no override.
+    /** Returns either content, ref, or no override. */
     private _updateLinkStyleSheetTextIfNeeded(sheet: CSSStyleSheet, snapshotNumber: number): string | number | undefined {
       const data = ensureCachedData(sheet);
       if (this._staleStyleSheets.has(sheet)) {
@@ -269,8 +289,8 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           data.cssText = this._getSheetText(sheet);
           data.cssRef = snapshotNumber;
           return data.cssText;
-        } catch (e) {
-          // Sometimes we cannot access cross-origin stylesheets.
+        } catch {
+          /** Sometimes we cannot access cross-origin stylesheets. */
         }
       }
       return data.cssRef === undefined ? undefined : snapshotNumber - data.cssRef;
@@ -287,77 +307,93 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
         resetCachedData(node);
         if (node.nodeType === Node.ELEMENT_NODE) {
           const shadowRoot = this._shadowRoot(node as Element);
-          if (shadowRoot)
+          if (shadowRoot) {
             visitNode(shadowRoot);
+          }
         }
-        for (let child = this._nativeFirstChild.call(node); child; child = this._nativeNextSibling.call(child))
+        for (let child = this._nativeFirstChild.call(node); child; child = this._nativeNextSibling.call(child)) {
           visitNode(child);
+        }
       };
       visitNode(document.documentElement);
       visitNode(this._fakeBase);
     }
 
     private __sanitizeMetaAttribute(name: string, value: string, httpEquiv: string) {
-      if (name === 'charset')
+      if (name === 'charset') {
         return 'utf-8';
+      }
 
-      if (httpEquiv.toLowerCase() !== 'content-type' || name !== 'content')
+      if (httpEquiv.toLowerCase() !== 'content-type' || name !== 'content') {
         return value;
+      }
 
       const [type, ...params] = value.split(';');
-      if (type !== 'text/html' || params.length <= 0)
+      if (type !== 'text/html' || params.length <= 0) {
         return value;
+      }
 
       const charsetParamIdx = params.findIndex(param => param.trim().startsWith('charset='));
-      if (charsetParamIdx > -1)
+      if (charsetParamIdx > -1) {
         params[charsetParamIdx] = 'charset=utf-8';
+      }
 
       return `${type}; ${params.join('; ')}`;
     }
 
     private _sanitizeUrl(url: string): string {
-      if (url.startsWith('javascript:') || url.startsWith('vbscript:'))
+      if (url.startsWith('javascript:') || url.startsWith('vbscript:')) {
         return '';
+      }
       return url;
     }
 
     private _sanitizeSrcSet(srcset: string): string {
-      return srcset.split(',').map(src => {
-        src = src.trim();
-        const spaceIndex = src.lastIndexOf(' ');
-        if (spaceIndex === -1)
-          return this._sanitizeUrl(src);
-        return this._sanitizeUrl(src.substring(0, spaceIndex).trim()) + src.substring(spaceIndex);
-      }).join(', ');
+      return srcset
+        .split(',')
+        .map(src => {
+          src = src.trim();
+          const spaceIndex = src.lastIndexOf(' ');
+          if (spaceIndex === -1) {
+            return this._sanitizeUrl(src);
+          }
+          return this._sanitizeUrl(src.substring(0, spaceIndex).trim()) + src.substring(spaceIndex);
+        })
+        .join(', ');
     }
 
     private _resolveUrl(base: string, url: string): string {
-      if (url === '')
+      if (url === '') {
         return '';
+      }
       try {
         return new URL(url, base).href;
-      } catch (e) {
+      } catch {
         return url;
       }
     }
 
     private _getSheetBase(sheet: CSSStyleSheet): string {
       let rootSheet = sheet;
-      while (rootSheet.parentStyleSheet)
+      while (rootSheet.parentStyleSheet) {
         rootSheet = rootSheet.parentStyleSheet;
-      if (rootSheet.ownerNode)
+      }
+      if (rootSheet.ownerNode) {
         return rootSheet.ownerNode.baseURI;
+      }
       return document.baseURI;
     }
 
     private _getSheetText(sheet: CSSStyleSheet): string {
       this._readingStyleSheet = true;
       try {
-        if (sheet.disabled)
+        if (sheet.disabled) {
           return '';
+        }
         const rules: string[] = [];
-        for (const rule of sheet.cssRules)
+        for (const rule of sheet.cssRules) {
           rules.push(rule.cssText);
+        }
         return rules.join('\n');
       } finally {
         this._readingStyleSheet = false;
@@ -367,49 +403,59 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
     captureSnapshot(reset?: 'history' | 'targets'): SnapshotData | undefined {
       const timestamp = performance.now();
       const snapshotNumber = ++this._lastSnapshotNumber;
-      if (reset === 'history')
+      if (reset === 'history') {
         this.resetHistory();
-      if (reset)
+      }
+      if (reset) {
         ++this._targetGeneration;
+      }
       let nodeCounter = 0;
       let shadowDomNesting = 0;
       let headNesting = 0;
 
       this._ensureObservingCurrentDocument();
-      // Ensure we are up to date.
+      /** Ensure we are up to date. */
       this._handleMutations(this._observer.takeRecords());
 
       const definedCustomElements = new Set<string>();
 
-      const visitNode = (node: Node | ShadowRoot): { equals: boolean, n: NodeSnapshot } | undefined => {
+      const visitNode = (node: Node | ShadowRoot): { equals: boolean; n: NodeSnapshot } | undefined => {
         const nodeType = node.nodeType;
         const nodeName = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? 'template' : node.nodeName;
 
-        if (nodeType !== Node.ELEMENT_NODE &&
-            nodeType !== Node.DOCUMENT_FRAGMENT_NODE &&
-            nodeType !== Node.TEXT_NODE)
+        if (nodeType !== Node.ELEMENT_NODE && nodeType !== Node.DOCUMENT_FRAGMENT_NODE && nodeType !== Node.TEXT_NODE) {
           return;
-        if (nodeName === 'SCRIPT')
+        }
+        if (nodeName === 'SCRIPT') {
           return;
-        // Don't preload resources.
+        }
+        /** Don't preload resources. */
         if (nodeName === 'LINK' && nodeType === Node.ELEMENT_NODE) {
           const rel = (node as Element).getAttribute('rel')?.toLowerCase();
-          if (rel === 'preload' || rel === 'prefetch')
+          if (rel === 'preload' || rel === 'prefetch') {
             return;
+          }
         }
-        if (removeNoScript && nodeName === 'NOSCRIPT')
+        if (removeNoScript && nodeName === 'NOSCRIPT') {
           return;
+        }
         if (nodeName === 'META') {
           const httpEquiv = (node as HTMLMetaElement).httpEquiv.toLowerCase();
-          // Drop META directives that can navigate, set cookies, or otherwise
-          // affect the trace viewer when the recorded snapshot is rendered.
-          if (httpEquiv === 'content-security-policy' || httpEquiv === 'refresh' || httpEquiv === 'set-cookie')
+          /**
+           * Drop META directives that can navigate, set cookies, or otherwise
+           * affect the trace viewer when the recorded snapshot is rendered.
+           */
+          if (httpEquiv === 'content-security-policy' || httpEquiv === 'refresh' || httpEquiv === 'set-cookie') {
             return;
+          }
         }
-        // Skip iframes which are inside document's head as they are not visible.
-        // See https://github.com/microsoft/playwright/issues/12005.
-        if ((nodeName === 'IFRAME' || nodeName === 'FRAME') && headNesting)
+        /**
+         * Skip iframes which are inside document's head as they are not visible.
+         * See https://github.com/microsoft/playwright/issues/12005.
+         */
+        if ((nodeName === 'IFRAME' || nodeName === 'FRAME') && headNesting) {
           return;
+        }
 
         const data = ensureCachedData(node);
         const values: any[] = [];
@@ -421,10 +467,11 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           values.push(value);
         };
 
-        const checkAndReturn = (n: NodeSnapshot): { equals: boolean, n: NodeSnapshot } => {
+        const checkAndReturn = (n: NodeSnapshot): { equals: boolean; n: NodeSnapshot } => {
           data.attributesCached = true;
-          if (equals)
+          if (equals) {
             return { equals: true, n: [[snapshotNumber - data.ref![0], data.ref![1]]] };
+          }
           nodeCounter += extraNodes;
           data.ref = [snapshotNumber, nodeCounter++];
           data.cached = values;
@@ -440,11 +487,12 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
         if (nodeName === 'STYLE') {
           const sheet = (node as HTMLStyleElement).sheet;
           let cssText: string | undefined;
-          if (sheet)
+          if (sheet) {
             cssText = this._updateStyleElementStyleSheetTextIfNeeded(sheet);
+          }
           cssText = cssText || node.textContent || '';
           expectValue(cssText);
-          // Compensate for the extra 'cssText' text node.
+          /** Compensate for the extra 'cssText' text node. */
           extraNodes++;
           return checkAndReturn([nodeName, {}, cssText]);
         }
@@ -470,13 +518,15 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           }
         };
 
-        if (nodeType === Node.DOCUMENT_FRAGMENT_NODE)
+        if (nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
           attrs[kShadowAttribute] = 'open';
+        }
 
         if (nodeType === Node.ELEMENT_NODE) {
           const element = node as Element;
-          if (element.localName.includes('-') && window.customElements?.get(element.localName))
+          if (element.localName.includes('-') && window.customElements?.get(element.localName)) {
             definedCustomElements.add(element.localName);
+          }
           if (nodeName === 'INPUT' || nodeName === 'TEXTAREA') {
             const value = (element as HTMLInputElement).value;
             expectValue(kValueAttribute);
@@ -501,7 +551,7 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
               left: boundingRect.left,
               top: boundingRect.top,
               right: boundingRect.right,
-              bottom: boundingRect.bottom
+              bottom: boundingRect.bottom,
             });
             expectValue(kBoundingRectAttribute);
             expectValue(value);
@@ -543,27 +593,31 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
 
         if (nodeName === 'HEAD') {
           ++headNesting;
-          // Insert fake <base> first, to ensure all <link> elements use the proper base uri.
+          /** Insert fake <base> first, to ensure all <link> elements use the proper base uri. */
           this._fakeBase.setAttribute('href', document.baseURI);
           visitChild(this._fakeBase);
         }
-        for (let child = this._nativeFirstChild.call(node); child; child = this._nativeNextSibling.call(child))
+        for (let child = this._nativeFirstChild.call(node); child; child = this._nativeNextSibling.call(child)) {
           visitChild(child);
-        if (nodeName === 'HEAD')
+        }
+        if (nodeName === 'HEAD') {
           --headNesting;
+        }
         expectValue(kEndOfList);
         let documentOrShadowRoot = null;
-        if (node.ownerDocument!.documentElement === node)
+        if (node.ownerDocument!.documentElement === node) {
           documentOrShadowRoot = node.ownerDocument;
-        else if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE)
+        } else if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
           documentOrShadowRoot = node;
+        }
         if (documentOrShadowRoot) {
-          for (const sheet of (documentOrShadowRoot as any).adoptedStyleSheets || [])
+          for (const sheet of (documentOrShadowRoot as any).adoptedStyleSheets || []) {
             visitChildStyleSheet(sheet);
+          }
           expectValue(kEndOfList);
         }
 
-        // Process iframe src attribute before bailing out since it depends on a symbol, not the DOM.
+        /** Process iframe src attribute before bailing out since it depends on a symbol, not the DOM. */
         if (nodeName === 'IFRAME' || nodeName === 'FRAME') {
           const element = node as Element;
           const frameId = (element as any)[kSnapshotFrameId];
@@ -574,7 +628,7 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           attrs[name] = value;
         }
 
-        // Process custom elements before bailing out since they depend on JS, not the DOM.
+        /** Process custom elements before bailing out since they depend on JS, not the DOM. */
         if (nodeName === 'BODY' && definedCustomElements.size) {
           const value = [...definedCustomElements].join(',');
           expectValue(kCustomElementsAttribute);
@@ -582,7 +636,7 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           attrs[kCustomElementsAttribute] = value;
         }
 
-        // Process currentSrc before bailing out since it depends on JS, not the DOM.
+        /** Process currentSrc before bailing out since it depends on JS, not the DOM. */
         if (nodeName === 'IMG' || nodeName === 'PICTURE') {
           const value = nodeName === 'PICTURE' ? '' : this._sanitizeUrl((node as HTMLImageElement).currentSrc);
           expectValue(kCurrentSrcAttribute);
@@ -590,36 +644,44 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           attrs[kCurrentSrcAttribute] = value;
         }
 
-        // We can skip attributes comparison because nothing else has changed,
-        // and mutation observer didn't tell us about the attributes.
-        if (equals && data.attributesCached && !shadowDomNesting)
+        /**
+         * We can skip attributes comparison because nothing else has changed,
+         * and mutation observer didn't tell us about the attributes.
+         */
+        if (equals && data.attributesCached && !shadowDomNesting) {
           return checkAndReturn(result);
+        }
 
         if (nodeType === Node.ELEMENT_NODE) {
           const element = node as Element;
           for (let i = 0; i < element.attributes.length; i++) {
             const name = element.attributes[i].name;
-            if (nodeName === 'LINK' && name === 'integrity')
+            if (nodeName === 'LINK' && name === 'integrity') {
               continue;
-            if (nodeName === 'IFRAME' && (name === 'src' || name === 'srcdoc' || name === 'sandbox'))
+            }
+            if (nodeName === 'IFRAME' && (name === 'src' || name === 'srcdoc' || name === 'sandbox')) {
               continue;
-            if (nodeName === 'FRAME' && name === 'src')
+            }
+            if (nodeName === 'FRAME' && name === 'src') {
               continue;
-            if (nodeName === 'DIALOG' && name === 'open')
+            }
+            if (nodeName === 'DIALOG' && name === 'open') {
               continue;
+            }
             let value = element.attributes[i].value;
-            if (nodeName === 'META')
+            if (nodeName === 'META') {
               value = this.__sanitizeMetaAttribute(name, value, (node as HTMLMetaElement).httpEquiv);
-            else if (name === 'src' && (nodeName === 'IMG'))
+            } else if (name === 'src' && nodeName === 'IMG') {
               value = this._sanitizeUrl(value);
-            else if (name === 'srcset' && (nodeName === 'IMG'))
+            } else if (name === 'srcset' && nodeName === 'IMG') {
               value = this._sanitizeSrcSet(value);
-            else if (name === 'srcset' && (nodeName === 'SOURCE'))
+            } else if (name === 'srcset' && nodeName === 'SOURCE') {
               value = this._sanitizeSrcSet(value);
-            else if (name === 'href' && (nodeName === 'LINK'))
+            } else if (name === 'href' && nodeName === 'LINK') {
               value = this._sanitizeUrl(value);
-            else if (name.startsWith('on'))
+            } else if (name.startsWith('on')) {
               value = '';
+            }
             expectValue(name);
             expectValue(value);
             attrs[name] = value;
@@ -627,23 +689,30 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           expectValue(kEndOfList);
         }
 
-        if (result.length === 2 && !Object.keys(attrs).length)
-          result.pop();  // Remove empty attrs when there are no children.
+        if (result.length === 2 && !Object.keys(attrs).length) {
+          result.pop();
+          /** Remove empty attrs when there are no children. */
+        }
         return checkAndReturn(result);
       };
 
-      const visitStyleSheet = (sheet: CSSStyleSheet): { equals: boolean, n: NodeSnapshot } => {
+      const visitStyleSheet = (sheet: CSSStyleSheet): { equals: boolean; n: NodeSnapshot } => {
         const data = ensureCachedData(sheet);
         const oldCSSText = data.cssText;
-        const cssText = this._updateStyleElementStyleSheetTextIfNeeded(sheet, true /* forceText */)!;
-        if (cssText === oldCSSText)
+        /** forceText = true */
+        const cssText = this._updateStyleElementStyleSheetTextIfNeeded(sheet, true)!;
+        if (cssText === oldCSSText) {
           return { equals: true, n: [[snapshotNumber - data.ref![0], data.ref![1]]] };
+        }
         data.ref = [snapshotNumber, nodeCounter++];
         return {
           equals: false,
-          n: ['template', {
-            [kStyleSheetAttribute]: cssText,
-          }]
+          n: [
+            'template',
+            {
+              [kStyleSheetAttribute]: cssText,
+            },
+          ],
         };
       };
 
@@ -669,16 +738,17 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
       };
 
       for (const sheet of this._modifiedStyleSheets) {
-        if (sheet.href === null)
+        if (sheet.href === null) {
           continue;
+        }
         const content = this._updateLinkStyleSheetTextIfNeeded(sheet, snapshotNumber);
         if (content === undefined) {
-          // Unable to capture stylesheet contents.
+          /** Unable to capture stylesheet contents. */
           continue;
         }
         const base = this._getSheetBase(sheet);
         const url = removeHash(this._resolveUrl(base, sheet.href!));
-        result.resourceOverrides.push({ url, content, contentType: 'text/css' },);
+        result.resourceOverrides.push({ url, content, contentType: 'text/css' });
       }
 
       result.collectionTime = performance.now() - timestamp;

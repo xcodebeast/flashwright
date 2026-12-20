@@ -15,7 +15,7 @@ refreshed every few hours.
 Download the latest snapshot:
 
 ```bash
-npm ci                       # first time only, from the repo root
+bun ci                       # first time only, from the repo root
 GITHUB_TOKEN=$(gh auth token) node utils/test-results-db/cli.ts download
 ```
 
@@ -26,7 +26,7 @@ GITHUB_TOKEN=$(gh auth token) node utils/test-results-db/cli.ts update --lookbac
 ```
 
 Query it through the bundled `@duckdb/node-api` binding — no separate DuckDB
-install needed, it ships in `node_modules` after `npm ci`:
+install needed, it ships in `node_modules` after `bun ci`:
 
 ```bash
 node --input-type=module -e '

@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-// Flashwright: lists the names each module re-exported by packages/utils/index.ts provides, so
-// that coreBundle's `utils` namespace can load a module only when one of its names is used.
-// The runner destructures a few helpers from it at startup; loading the whole barrel for them
-// cost every process about 18 ms.
+/**
+ * Flashwright: lists the names each module re-exported by packages/utils/index.ts provides, so
+ * that coreBundle's `utils` namespace can load a module only when one of its names is used.
+ * The runner destructures a few helpers from it at startup; loading the whole barrel for them
+ * cost every process about 18 ms.
+ */
 
 const esbuild = require('esbuild');
 const fs = require('fs');

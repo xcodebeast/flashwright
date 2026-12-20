@@ -53,7 +53,9 @@ it('should close upgrade requests to unknown paths', async ({}, testInfo) => {
     const socket = net.connect(+port, hostname.replace(/^\[|\]$/g, ''));
     socket.on('error', () => {});
     const closed = new Promise(f => socket.on('close', f));
-    socket.write(`GET /unknown HTTP/1.1\r\nHost: localhost:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
+    socket.write(
+      `GET /unknown HTTP/1.1\r\nHost: localhost:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`
+    );
     await closed;
   } finally {
     await server.stop();

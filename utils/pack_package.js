@@ -20,7 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SCRIPT_NAME = path.basename(__filename);
-// 1. Parse CLI arguments
+/** 1. Parse CLI arguments */
 const args = process.argv.slice(2);
 if (args.some(arg => arg === '--help')) {
   console.log(usage());
@@ -48,6 +48,6 @@ if (status !== 0) {
 }
 const tgzName = stdout.trim();
 
-// 7. Move result to the outputPath
+/** 7. Move result to the outputPath */
 fs.renameSync(path.join(packagePath, tgzName), outputPath);
 console.log(outputPath);

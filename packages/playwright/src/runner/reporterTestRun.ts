@@ -24,7 +24,10 @@ export class ReporterTestRunImpl implements ReporterTestRun {
   private _active = true;
   private _skipSharding = false;
 
-  constructor(private _rootSuite: testNs.Suite, private _readonlyProjectSuites: Set<testNs.Suite>) {}
+  constructor(
+    private _rootSuite: testNs.Suite,
+    private _readonlyProjectSuites: Set<testNs.Suite>
+  ) {}
 
   close() {
     this._active = false;
@@ -35,42 +38,54 @@ export class ReporterTestRunImpl implements ReporterTestRun {
   }
 
   skipSharding() {
-    if (!this._active)
+    if (!this._active) {
       throw new Error(`TestRun.skipSharding() can only be called from Reporter.preprocess().`);
-    if (this._skipSharding)
+    }
+    if (this._skipSharding) {
       throw new Error(`Multiple reporters called 'skipSharding'. Only one reporter may handle sharding.`);
+    }
     this._skipSharding = true;
   }
 
-  skip = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) => this._modifier('skip', location, target, reason));
-  fixme = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) => this._modifier('fixme', location, target, reason));
-  fail = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) => this._modifier('fail', location, target, reason));
+  skip = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) =>
+    this._modifier('skip', location, target, reason)
+  );
+  fixme = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) =>
+    this._modifier('fixme', location, target, reason)
+  );
+  fail = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) =>
+    this._modifier('fail', location, target, reason)
+  );
 
   exclude(target: ReporterTestRunTarget) {
-    if (!this._active)
+    if (!this._active) {
       throw new Error(`TestRun.exclude() can only be called from Reporter.preprocess().`);
+    }
     const internalTarget = target as testNs.Suite | testNs.TestCase;
     this._checkTarget('exclude', internalTarget);
     internalTarget.parent!._detach(internalTarget);
   }
 
   private _modifier(type: 'skip' | 'fixme' | 'fail', location: Location, _target: ReporterTestRunTarget, reason: string | undefined) {
-    if (!this._active)
+    if (!this._active) {
       throw new Error(`TestRun.${type}() can only be called from Reporter.preprocess().`);
+    }
     const target = _target as testNs.Suite | testNs.TestCase;
     this._checkTarget(type, target);
     const annotation = { type, description: reason, location };
     if (target instanceof testNs.Suite) {
-      for (const test of target.allTests())
+      for (const test of target.allTests()) {
         test._applyPlanAnnotation(annotation);
+      }
     } else {
       target._applyPlanAnnotation(annotation);
     }
   }
 
   private _checkTarget(method: string, target: testNs.Suite | testNs.TestCase) {
-    if (target === this._rootSuite)
+    if (target === this._rootSuite) {
       throw new Error(`TestRun.${method}() cannot be called on the root suite.`);
+    }
     let suite: testNs.Suite | undefined = target instanceof testNs.Suite ? target : target.parent;
     while (suite) {
       if (this._readonlyProjectSuites.has(suite)) {

@@ -17,7 +17,7 @@
 import fs from 'fs';
 import { test, expect } from './cli-fixtures';
 
-// Cookie tests
+/** Cookie tests */
 
 test('cookie-list shows no cookies when empty', async ({ cli, server, mcpBrowser }, testInfo) => {
   test.skip(mcpBrowser === 'msedge', 'Edge is leaking some internal cookies');
@@ -35,10 +35,10 @@ test('cookie-set and cookie-get', async ({ cli, server }, testInfo) => {
 
   await cli('open', server.EMPTY_PAGE);
 
-  // Set a cookie
+  /** Set a cookie */
   await cli('cookie-set', 'testCookie', 'testValue');
 
-  // Get the cookie
+  /** Get the cookie */
   const { output: getOutput } = await cli('cookie-get', 'testCookie');
   expect(getOutput).toMatch(/^testCookie=testValue \(domain: [^,]+, path: \/, httpOnly: \w+, secure: \w+, sameSite: \w+\)$/);
 });
@@ -65,10 +65,10 @@ test('cookie-delete removes cookie', async ({ cli, server }, testInfo) => {
   await cli('open', server.EMPTY_PAGE);
   await cli('cookie-set', 'testCookie', 'testValue');
 
-  // Delete the cookie
+  /** Delete the cookie */
   await cli('cookie-delete', 'testCookie');
 
-  // Verify it's gone
+  /** Verify it's gone */
   const { output: getOutput } = await cli('cookie-get', 'testCookie');
   expect(getOutput).toBe(`Cookie 'testCookie' not found`);
 });
@@ -81,10 +81,10 @@ test('cookie-clear removes all cookies', async ({ cli, server }, testInfo) => {
   await cli('cookie-set', 'cookie1', 'value1');
   await cli('cookie-set', 'cookie2', 'value2');
 
-  // Clear all cookies
+  /** Clear all cookies */
   await cli('cookie-clear');
 
-  // Verify they're gone
+  /** Verify they're gone */
   const { output: listOutput } = await cli('cookie-list');
   expect(listOutput).toBe('No cookies found');
 });

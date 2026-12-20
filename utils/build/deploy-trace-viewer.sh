@@ -23,8 +23,8 @@ fi
 RELEASE_CHANNEL="$1"
 
 # 1. Install dependencies and build the Trace Viewer
-npm ci
-npm run build
+bun ci
+bun run build
 
 # 2. Configure Git and clone the Trace Viewer repository
 git config --global user.name microsoft-playwright-automation[bot]

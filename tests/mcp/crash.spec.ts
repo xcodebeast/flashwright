@@ -29,28 +29,34 @@ test.describe('crash recovery', () => {
   });
 
   test('reports the navigation error, then resets and logs the crash', async ({ client, server }) => {
-    expect(await client.callTool({
-      name: 'browser_navigate',
-      arguments: { url: 'chrome://crash' },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: 'chrome://crash' },
+      })
+    ).toHaveResponse({
       error: expect.stringContaining('net::ERR_ABORTED'),
       isError: true,
     });
 
     await expect(async () => {
-      const response = parseResponse(await client.callTool({
-        name: 'browser_snapshot',
-      }));
+      const response = parseResponse(
+        await client.callTool({
+          name: 'browser_snapshot',
+        })
+      );
       expect(response.page).toBe('- Page URL: about:blank');
 
       const log = await consoleEntries(response);
       expect(log).toContain('Page crashed and was reset to about:blank.');
     }).toPass();
 
-    expect(await client.callTool({
-      name: 'browser_navigate',
-      arguments: { url: server.HELLO_WORLD },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.HELLO_WORLD },
+      })
+    ).toHaveResponse({
       page: `- Page URL: ${server.HELLO_WORLD}\n- Page Title: Title`,
     });
   });
@@ -68,10 +74,12 @@ test.describe('crash recovery', () => {
       },
     });
 
-    expect(await client.callTool({
-      name: 'browser_tabs',
-      arguments: { action: 'list' },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_tabs',
+        arguments: { action: 'list' },
+      })
+    ).toHaveResponse({
       result: `- 0: (current) [](about:blank)`,
     });
   });
@@ -90,10 +98,12 @@ test.describe('crash recovery', () => {
       },
     });
 
-    expect(await client.callTool({
-      name: 'browser_tabs',
-      arguments: { action: 'list' },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_tabs',
+        arguments: { action: 'list' },
+      })
+    ).toHaveResponse({
       result: `- 0: (current) [Title](${server.HELLO_WORLD})\n- 1: [](about:blank) [crashed]`,
     });
   });

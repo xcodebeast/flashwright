@@ -44,19 +44,29 @@ it('should respect nth()', async ({ page }) => {
 
 it('should throw on capture w/ nth()', async ({ page }) => {
   await page.setContent(`<section><div><p>A</p></div></section>`);
-  const e = await page.locator('*css=div >> p').nth(1).click().catch(e => e);
+  const e = await page
+    .locator('*css=div >> p')
+    .nth(1)
+    .click()
+    .catch(e => e);
   expect(e.message).toContain(`Can't query n-th element`);
 });
 
 it('should throw on due to strictness', async ({ page }) => {
   await page.setContent(`<div>A</div><div>B</div>`);
-  const e = await page.locator('div').isVisible().catch(e => e);
+  const e = await page
+    .locator('div')
+    .isVisible()
+    .catch(e => e);
   expect(e.message).toContain(`strict mode violation`);
 });
 
 it('should throw on due to strictness 2', async ({ page }) => {
   await page.setContent(`<select><option>One</option><option>Two</option></select>`);
-  const e = await page.locator('option').evaluate(e => {}).catch(e => e);
+  const e = await page
+    .locator('option')
+    .evaluate(_e => {})
+    .catch(e => e);
   expect(e.message).toContain(`strict mode violation`);
 });
 
@@ -141,41 +151,65 @@ it('should filter by case-insensitive regex in multiple children', async ({ page
 it('should filter by regex with special symbols', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15348' });
   await page.setContent(`<div class="test"><h5>First/"and"</h5><h2><i>Second\\</i></h2></div>`);
-  await expect(page.locator('div', { hasText: /^first\/".*"second\\$/si })).toHaveClass('test');
+  await expect(page.locator('div', { hasText: /^first\/".*"second\\$/is })).toHaveClass('test');
 });
 
 it('should support has:locator', async ({ page, trace }) => {
   it.skip(trace === 'on');
 
   await page.setContent(`<div><span>hello</span></div><div><span>world</span></div>`);
-  await expect(page.locator(`div`, {
-    has: page.locator(`text=world`)
-  })).toHaveCount(1);
-  expect(await page.locator(`div`, {
-    has: page.locator(`text=world`)
-  }).evaluate(e => e.outerHTML)).toBe(`<div><span>world</span></div>`);
-  await expect(page.locator(`div`, {
-    has: page.locator(`text="hello"`)
-  })).toHaveCount(1);
-  expect(await page.locator(`div`, {
-    has: page.locator(`text="hello"`)
-  }).evaluate(e => e.outerHTML)).toBe(`<div><span>hello</span></div>`);
-  await expect(page.locator(`div`, {
-    has: page.locator(`xpath=./span`)
-  })).toHaveCount(2);
-  await expect(page.locator(`div`, {
-    has: page.locator(`span`)
-  })).toHaveCount(2);
-  await expect(page.locator(`div`, {
-    has: page.locator(`span`, { hasText: 'wor' })
-  })).toHaveCount(1);
-  expect(await page.locator(`div`, {
-    has: page.locator(`span`, { hasText: 'wor' })
-  }).evaluate(e => e.outerHTML)).toBe(`<div><span>world</span></div>`);
-  await expect(page.locator(`div`, {
-    has: page.locator(`span`),
-    hasText: 'wor',
-  })).toHaveCount(1);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`text=world`),
+    })
+  ).toHaveCount(1);
+  expect(
+    await page
+      .locator(`div`, {
+        has: page.locator(`text=world`),
+      })
+      .evaluate(e => e.outerHTML)
+  ).toBe(`<div><span>world</span></div>`);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`text="hello"`),
+    })
+  ).toHaveCount(1);
+  expect(
+    await page
+      .locator(`div`, {
+        has: page.locator(`text="hello"`),
+      })
+      .evaluate(e => e.outerHTML)
+  ).toBe(`<div><span>hello</span></div>`);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`xpath=./span`),
+    })
+  ).toHaveCount(2);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`span`),
+    })
+  ).toHaveCount(2);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`span`, { hasText: 'wor' }),
+    })
+  ).toHaveCount(1);
+  expect(
+    await page
+      .locator(`div`, {
+        has: page.locator(`span`, { hasText: 'wor' }),
+      })
+      .evaluate(e => e.outerHTML)
+  ).toBe(`<div><span>world</span></div>`);
+  await expect(
+    page.locator(`div`, {
+      has: page.locator(`span`),
+      hasText: 'wor',
+    })
+  ).toHaveCount(1);
 });
 
 it('should support locator.filter', async ({ page, trace }) => {
@@ -189,10 +223,12 @@ it('should support locator.filter', async ({ page, trace }) => {
   await expect(page.locator(`div`).filter({ hasText: 'hello' }).locator('span')).toHaveCount(1);
   await expect(page.locator(`div`).filter({ has: page.locator('span', { hasText: 'world' }) })).toHaveCount(1);
   await expect(page.locator(`div`).filter({ has: page.locator('span') })).toHaveCount(2);
-  await expect(page.locator(`div`).filter({
-    has: page.locator('span'),
-    hasText: 'world',
-  })).toHaveCount(1);
+  await expect(
+    page.locator(`div`).filter({
+      has: page.locator('span'),
+      hasText: 'world',
+    })
+  ).toHaveCount(1);
   await expect(page.locator(`div`).filter({ hasNot: page.locator('span', { hasText: 'world' }) })).toHaveCount(1);
   await expect(page.locator(`div`).filter({ hasNot: page.locator('section') })).toHaveCount(2);
   await expect(page.locator(`div`).filter({ hasNot: page.locator('span') })).toHaveCount(0);
@@ -263,10 +299,18 @@ it('should allow some, but not all nested frameLocators', async ({ page }) => {
   await expect(page.frameLocator('iframe').locator('span').or(page.frameLocator('iframe').locator('article'))).toHaveText('world');
   await expect(page.frameLocator('iframe').locator('article').or(page.frameLocator('iframe').locator('span'))).toHaveText('world');
   await expect(page.frameLocator('iframe').locator('span').and(page.frameLocator('iframe').locator('#target'))).toHaveText('world');
-  const error1 = await expect(page.frameLocator('iframe').locator('div').or(page.frameLocator('#iframe').locator('span'))).toHaveText('world').catch(e => e);
-  expect(error1.message).toContain(`Frame locators are not allowed inside composite locators, while querying "locator('iframe').contentFrame().locator('div').or(locator('#iframe').contentFrame().locator('span'))`);
-  const error2 = await expect(page.frameLocator('iframe').locator('div').and(page.frameLocator('#iframe').locator('span'))).toHaveText('world').catch(e => e);
-  expect(error2.message).toContain(`Frame locators are not allowed inside composite locators, while querying "locator('iframe').contentFrame().locator('div').and(locator('#iframe').contentFrame().locator('span'))`);
+  const error1 = await expect(page.frameLocator('iframe').locator('div').or(page.frameLocator('#iframe').locator('span')))
+    .toHaveText('world')
+    .catch(e => e);
+  expect(error1.message).toContain(
+    `Frame locators are not allowed inside composite locators, while querying "locator('iframe').contentFrame().locator('div').or(locator('#iframe').contentFrame().locator('span'))`
+  );
+  const error2 = await expect(page.frameLocator('iframe').locator('div').and(page.frameLocator('#iframe').locator('span')))
+    .toHaveText('world')
+    .catch(e => e);
+  expect(error2.message).toContain(
+    `Frame locators are not allowed inside composite locators, while querying "locator('iframe').contentFrame().locator('div').and(locator('#iframe').contentFrame().locator('span'))`
+  );
 });
 
 it('should keep the capture when removing a common frame prefix', async ({ page }) => {
@@ -275,7 +319,12 @@ it('should keep the capture when removing a common frame prefix', async ({ page 
   await expect(page.frameLocator('#f').locator('body').locator(inner)).toHaveAttribute('id', 'target');
 
   const captureFrame = page.locator('*css=#f').contentFrame().locator('span');
-  const error = await page.frameLocator('#f').locator('body').locator(captureFrame).count().catch(e => e);
+  const error = await page
+    .frameLocator('#f')
+    .locator('body')
+    .locator(captureFrame)
+    .count()
+    .catch(e => e);
   expect(error.message).toContain('Can not capture the selector before diving into the frame');
 });
 
@@ -303,14 +352,14 @@ it('alias methods coverage', async ({ page }) => {
 
 it('count() should not throw during navigation', async ({ playwright, page, server }) => {
   const createDummySelector = () => ({
-    query(root, selector) {
+    query(_root, selector) {
       window.location.href = './frames/one-frame.html';
       return document.querySelector(selector);
     },
-    queryAll(root: HTMLElement, selector: string) {
+    queryAll(_root: HTMLElement, selector: string) {
       window.location.href = './frames/one-frame.html';
       return Array.from(document.querySelectorAll(selector));
-    }
+    },
   });
   await playwright.selectors.register('locatorCountHelper', createDummySelector);
   await page.goto(server.PREFIX + '/frames/one-frame.html');

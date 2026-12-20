@@ -28,9 +28,9 @@ it('context.unroute should not wait for pending handlers to complete', async ({ 
     await route.continue();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
   const handler = async route => {
     routeCallback();
     await routeBarrier;
@@ -65,9 +65,9 @@ it('context.unrouteAll should wait for pending handlers to complete', async ({ p
     await route.abort();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
   const handler = async route => {
     routeCallback();
     await routeBarrier;
@@ -77,7 +77,7 @@ it('context.unrouteAll should wait for pending handlers to complete', async ({ p
   const navigationPromise = page.goto(server.EMPTY_PAGE);
   await routePromise;
   let didUnroute = false;
-  const unroutePromise = context.unrouteAll({ behavior: 'wait' }).then(() => didUnroute = true);
+  const unroutePromise = context.unrouteAll({ behavior: 'wait' }).then(() => (didUnroute = true));
   await new Promise(f => setTimeout(f, 500));
   expect(didUnroute).toBe(false);
   continueRouteCallback();
@@ -95,10 +95,10 @@ it('context.unrouteAll should not wait for pending handlers to complete if behav
     await route.abort();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
-  const handler = async route => {
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
+  const handler = async _route => {
     routeCallback();
     await routeBarrier;
     throw new Error('Handler error');
@@ -107,21 +107,21 @@ it('context.unrouteAll should not wait for pending handlers to complete if behav
   const navigationPromise = page.goto(server.EMPTY_PAGE);
   await routePromise;
   let didUnroute = false;
-  const unroutePromise = context.unrouteAll({ behavior: 'ignoreErrors' }).then(() => didUnroute = true);
+  const unroutePromise = context.unrouteAll({ behavior: 'ignoreErrors' }).then(() => (didUnroute = true));
   await new Promise(f => setTimeout(f, 500));
   await unroutePromise;
   expect(didUnroute).toBe(true);
   continueRouteCallback();
   await navigationPromise.catch(e => void e);
-  // The error in the unrouted handler should be silently caught and remaining handler called.
+  /** The error in the unrouted handler should be silently caught and remaining handler called. */
   expect(secondHandlerCalled).toBe(false);
 });
 
 it('page.close should not wait for active route handlers on the owning context', async ({ page, context, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
-  await context.route(/.*/, async route => {
+  const routePromise = new Promise(f => (routeCallback = f));
+  await context.route(/.*/, async _route => {
     routeCallback();
   });
   await page.route(/.*/, async route => {
@@ -135,8 +135,8 @@ it('page.close should not wait for active route handlers on the owning context',
 it('context.close should not wait for active route handlers on the owned pages', async ({ page, context, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
-  await page.route(/.*/, async route => {
+  const routePromise = new Promise(f => (routeCallback = f));
+  await page.route(/.*/, async _route => {
     routeCallback();
   });
   await page.route(/.*/, async route => {
@@ -155,9 +155,9 @@ it('page.unroute should not wait for pending handlers to complete', async ({ pag
     await route.continue();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
   const handler = async route => {
     routeCallback();
     await routeBarrier;
@@ -193,9 +193,9 @@ it('page.unrouteAll should wait for pending handlers to complete', async ({ page
     await route.abort();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
   const handler = async route => {
     routeCallback();
     await routeBarrier;
@@ -205,7 +205,7 @@ it('page.unrouteAll should wait for pending handlers to complete', async ({ page
   const navigationPromise = page.goto(server.EMPTY_PAGE);
   await routePromise;
   let didUnroute = false;
-  const unroutePromise = page.unrouteAll({ behavior: 'wait' }).then(() => didUnroute = true);
+  const unroutePromise = page.unrouteAll({ behavior: 'wait' }).then(() => (didUnroute = true));
   await new Promise(f => setTimeout(f, 500));
   expect(didUnroute).toBe(false);
   continueRouteCallback();
@@ -223,10 +223,10 @@ it('page.unrouteAll should not wait for pending handlers to complete if behavior
     await route.abort();
   });
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
+  const routePromise = new Promise(f => (routeCallback = f));
   let continueRouteCallback;
-  const routeBarrier = new Promise(f => continueRouteCallback = f);
-  const handler = async route => {
+  const routeBarrier = new Promise(f => (continueRouteCallback = f));
+  const handler = async _route => {
     routeCallback();
     await routeBarrier;
     throw new Error('Handler error');
@@ -235,23 +235,23 @@ it('page.unrouteAll should not wait for pending handlers to complete if behavior
   const navigationPromise = page.goto(server.EMPTY_PAGE);
   await routePromise;
   let didUnroute = false;
-  const unroutePromise = page.unrouteAll({ behavior: 'ignoreErrors' }).then(() => didUnroute = true);
+  const unroutePromise = page.unrouteAll({ behavior: 'ignoreErrors' }).then(() => (didUnroute = true));
   await new Promise(f => setTimeout(f, 500));
   await unroutePromise;
   expect(didUnroute).toBe(true);
   continueRouteCallback();
   await navigationPromise.catch(e => void e);
-  // The error in the unrouted handler should be silently caught.
+  /** The error in the unrouted handler should be silently caught. */
   expect(secondHandlerCalled).toBe(false);
 });
 
 it('page.close does not wait for active route handlers', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let secondHandlerCalled = false;
-  await page.route(/.*/, () => secondHandlerCalled = true);
+  await page.route(/.*/, () => (secondHandlerCalled = true));
   let routeCallback;
-  const routePromise = new Promise(f => routeCallback = f);
-  await page.route(/.*/, async route => {
+  const routePromise = new Promise(f => (routeCallback = f));
+  await page.route(/.*/, async _route => {
     routeCallback();
     await new Promise(() => {});
   });
@@ -265,77 +265,87 @@ it('page.close does not wait for active route handlers', async ({ page, server }
 it('route.continue should not throw if page has been closed', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let routeCallback;
-  const routePromise = new Promise<Route>(f => routeCallback = f);
+  const routePromise = new Promise<Route>(f => (routeCallback = f));
   await page.route(/.*/, async route => {
     routeCallback(route);
   });
   page.goto(server.EMPTY_PAGE).catch(() => {});
   const route = await routePromise;
   await page.close();
-  // Should not throw.
+  /** Should not throw. */
   await route.continue();
 });
 
 it('route.fallback should not throw if page has been closed', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let routeCallback;
-  const routePromise = new Promise<Route>(f => routeCallback = f);
+  const routePromise = new Promise<Route>(f => (routeCallback = f));
   await page.route(/.*/, async route => {
     routeCallback(route);
   });
   page.goto(server.EMPTY_PAGE).catch(() => {});
   const route = await routePromise;
   await page.close();
-  // Should not throw.
+  /** Should not throw. */
   await route.fallback();
 });
 
 it('route.fulfill should not throw if page has been closed', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23781' });
   let routeCallback;
-  const routePromise = new Promise<Route>(f => routeCallback = f);
+  const routePromise = new Promise<Route>(f => (routeCallback = f));
   await page.route(/.*/, async route => {
     routeCallback(route);
   });
   page.goto(server.EMPTY_PAGE).catch(() => {});
   const route = await routePromise;
   await page.close();
-  // Should not throw.
+  /** Should not throw. */
   await route.fulfill();
 });
 
-it('should not continue requests in flight (page)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43878' } }, async ({ page, server }) => {
-  const routePromise = new ManualPromise();
-  let started = 0;
-  await page.goto(server.EMPTY_PAGE);
-  await page.route('**/*', async route => {
-    if (++started === 2)
-      routePromise.resolve();
+it(
+  'should not continue requests in flight (page)',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43878' } },
+  async ({ page, server }) => {
+    const routePromise = new ManualPromise();
+    let started = 0;
+    await page.goto(server.EMPTY_PAGE);
+    await page.route('**/*', async route => {
+      if (++started === 2) {
+        routePromise.resolve();
+      }
+      await routePromise;
+      await new Promise(f => setTimeout(f, route.request().url().endsWith('/a') ? 100 : 1000));
+      const response = await route.fetch();
+      await route.fulfill({ response, body: 'mocked' });
+    });
+    const fetchPromise = page.evaluate(() => Promise.all(['/a', '/b'].map(async path => (await fetch(path)).text())));
     await routePromise;
-    await new Promise(f => setTimeout(f, route.request().url().endsWith('/a') ? 100 : 1000));
-    const response = await route.fetch();
-    await route.fulfill({ response, body: 'mocked' });
-  });
-  const fetchPromise = page.evaluate(() => Promise.all(['/a', '/b'].map(async path => (await fetch(path)).text())));
-  await routePromise;
-  const [, bodies] = await Promise.all([page.unrouteAll({ behavior: 'wait' }), fetchPromise]);
-  expect(bodies).toEqual(['mocked', 'mocked']);
-});
+    const [, bodies] = await Promise.all([page.unrouteAll({ behavior: 'wait' }), fetchPromise]);
+    expect(bodies).toEqual(['mocked', 'mocked']);
+  }
+);
 
-it('should not continue requests in flight (context)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43878' } }, async ({ page, context, server }) => {
-  const routePromise = new ManualPromise();
-  let started = 0;
-  await page.goto(server.EMPTY_PAGE);
-  await context.route('**/*', async route => {
-    if (++started === 2)
-      routePromise.resolve();
+it(
+  'should not continue requests in flight (context)',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43878' } },
+  async ({ page, context, server }) => {
+    const routePromise = new ManualPromise();
+    let started = 0;
+    await page.goto(server.EMPTY_PAGE);
+    await context.route('**/*', async route => {
+      if (++started === 2) {
+        routePromise.resolve();
+      }
+      await routePromise;
+      await new Promise(f => setTimeout(f, route.request().url().endsWith('/a') ? 100 : 1000));
+      const response = await route.fetch();
+      await route.fulfill({ response, body: 'mocked' });
+    });
+    const fetchPromise = page.evaluate(() => Promise.all(['/a', '/b'].map(async path => (await fetch(path)).text())));
     await routePromise;
-    await new Promise(f => setTimeout(f, route.request().url().endsWith('/a') ? 100 : 1000));
-    const response = await route.fetch();
-    await route.fulfill({ response, body: 'mocked' });
-  });
-  const fetchPromise = page.evaluate(() => Promise.all(['/a', '/b'].map(async path => (await fetch(path)).text())));
-  await routePromise;
-  const [, bodies] = await Promise.all([context.unrouteAll({ behavior: 'wait' }), fetchPromise]);
-  expect(bodies).toEqual(['mocked', 'mocked']);
-});
+    const [, bodies] = await Promise.all([context.unrouteAll({ behavior: 'wait' }), fetchPromise]);
+    expect(bodies).toEqual(['mocked', 'mocked']);
+  }
+);

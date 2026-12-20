@@ -23,7 +23,6 @@ import type { TestAnnotation } from '../../types/test';
 import type * as reporterTypes from '../../types/testReporter';
 import type { FullProject, Location } from '../../types/testReporter';
 
-
 class Base {
   title: string;
   _only = false;
@@ -35,10 +34,10 @@ class Base {
 }
 
 export type Modifier = {
-  type: 'slow' | 'fixme' | 'skip' | 'fail',
-  fn: Function,
-  location: Location,
-  description: string | undefined
+  type: 'slow' | 'fixme' | 'skip' | 'fail';
+  fn: Function;
+  location: Location;
+  description: string | undefined;
 };
 
 export class Suite extends Base {
@@ -46,12 +45,12 @@ export class Suite extends Base {
   parent?: Suite;
   _use: FixturesWithLocation[] = [];
   _entries: (Suite | TestCase)[] = [];
-  _hooks: { type: 'beforeEach' | 'afterEach' | 'beforeAll' | 'afterAll', fn: Function, title: string, location: Location }[] = [];
+  _hooks: { type: 'beforeEach' | 'afterEach' | 'beforeAll' | 'afterAll'; fn: Function; title: string; location: Location }[] = [];
   _timeout: number | undefined;
   _retries: number | undefined;
-  // Annotations known statically before running the test, e.g. `test.describe.skip()` or `test.describe({ annotation }, body)`.
+  /** Annotations known statically before running the test, e.g. `test.describe.skip()` or `test.describe({ annotation }, body)`. */
   _staticAnnotations: TestAnnotation[] = [];
-  // Explicitly declared tags that are not a part of the title.
+  /** Explicitly declared tags that are not a part of the title. */
   _tags: string[] = [];
   _locks: string[] = [];
   _modifiers: Modifier[] = [];
@@ -98,20 +97,23 @@ export class Suite extends Base {
 
   _detach(child: Suite | TestCase) {
     const idx = this._entries.indexOf(child);
-    if (idx !== -1)
+    if (idx !== -1) {
       this._entries.splice(idx, 1);
-    if (this._entries.length === 0)
+    }
+    if (this._entries.length === 0) {
       this.parent?._detach(this);
+    }
   }
 
   allTests(): TestCase[] {
     const result: TestCase[] = [];
     const visit = (suite: Suite) => {
       for (const entry of suite._entries) {
-        if (entry instanceof Suite)
+        if (entry instanceof Suite) {
           visit(entry);
-        else
+        } else {
           result.push(entry);
+        }
       }
     };
     visit(this);
@@ -122,12 +124,14 @@ export class Suite extends Base {
     let result = false;
     const visit = (suite: Suite) => {
       for (const entry of suite._entries) {
-        if (result)
+        if (result) {
           return;
-        if (entry instanceof Suite)
+        }
+        if (entry instanceof Suite) {
           visit(entry);
-        else
+        } else {
           result = true;
+        }
       }
     };
     visit(this);
@@ -136,36 +140,44 @@ export class Suite extends Base {
 
   titlePath(): string[] {
     const titlePath = this.parent ? this.parent.titlePath() : [];
-    // Ignore anonymous describe blocks.
-    if (this.title || this._type !== 'describe')
+    /** Ignore anonymous describe blocks. */
+    if (this.title || this._type !== 'describe') {
       titlePath.push(this.title);
+    }
     return titlePath;
   }
 
   _collectGrepTitlePath(path: string[]) {
-    if (this.parent)
+    if (this.parent) {
       this.parent._collectGrepTitlePath(path);
-    if (this.title || this._type !== 'describe')
+    }
+    if (this.title || this._type !== 'describe') {
       path.push(this.title);
+    }
     path.push(...this._tags);
   }
 
   _collectTagTitlePath(path: string[]) {
     this.parent?._collectTagTitlePath(path);
-    // Only collect titles from describe blocks for tag extraction.
-    // Skip root/project/file titles to avoid parsing file names as tags.
-    // Note that file suite may have explicit global tags as well.
-    if (this._type === 'describe')
+    /**
+     * Only collect titles from describe blocks for tag extraction.
+     * Skip root/project/file titles to avoid parsing file names as tags.
+     * Note that file suite may have explicit global tags as well.
+     */
+    if (this._type === 'describe') {
       path.push(this.title);
+    }
     path.push(...this._tags);
   }
 
   _getOnlyItems(): (TestCase | Suite)[] {
     const items: (TestCase | Suite)[] = [];
-    if (this._only)
+    if (this._only) {
       items.push(this);
-    for (const suite of this.suites)
+    }
+    for (const suite of this.suites) {
       items.push(...suite._getOnlyItems());
+    }
     items.push(...this.tests.filter(test => test._only));
     return items;
   }
@@ -173,10 +185,11 @@ export class Suite extends Base {
   _deepClone(): Suite {
     const suite = this._clone();
     for (const entry of this._entries) {
-      if (entry instanceof Suite)
+      if (entry instanceof Suite) {
         suite._addSuite(entry._deepClone());
-      else
+      } else {
         suite._addTest(entry._clone());
+      }
     }
     return suite;
   }
@@ -185,10 +198,11 @@ export class Suite extends Base {
     const suite = this._serialize();
     suite.entries = [];
     for (const entry of this._entries) {
-      if (entry instanceof Suite)
+      if (entry instanceof Suite) {
         suite.entries.push(entry._deepSerialize());
-      else
+      } else {
         suite.entries.push(entry._serialize());
+      }
     }
     return suite;
   }
@@ -196,20 +210,22 @@ export class Suite extends Base {
   static _deepParse(data: any): Suite {
     const suite = Suite._parse(data);
     for (const entry of data.entries) {
-      if (entry.kind === 'suite')
+      if (entry.kind === 'suite') {
         suite._addSuite(Suite._deepParse(entry));
-      else
+      } else {
         suite._addTest(TestCase._parse(entry));
+      }
     }
     return suite;
   }
 
   forEachTest(visitor: (test: TestCase, suite: Suite) => void) {
     for (const entry of this._entries) {
-      if (entry instanceof Suite)
+      if (entry instanceof Suite) {
         entry.forEachTest(visitor);
-      else
+      } else {
         visitor(entry, this);
+      }
     }
   }
 
@@ -245,7 +261,7 @@ export class Suite extends Base {
     suite._locks = data.locks;
     suite._modifiers = data.modifiers;
     suite._parallelMode = data.parallelMode;
-    suite._hooks = data.hooks.map((h: any) => ({ type: h.type, location: h.location, title: h.title, fn: () => { } }));
+    suite._hooks = data.hooks.map((h: any) => ({ type: h.type, location: h.location, title: h.title, fn: () => {} }));
     suite._fileId = data.fileId;
     return suite;
   }
@@ -262,7 +278,6 @@ export class Suite extends Base {
   project(): FullProject | undefined {
     return this._fullProject?.project || this.parent?.project();
   }
-
 }
 
 export class TestCase extends Base implements reporterTypes.TestCase {
@@ -284,10 +299,10 @@ export class TestCase extends Base implements reporterTypes.TestCase {
   _poolDigest = '';
   _workerHash = '';
   _projectId = '';
-  // Explicitly declared tags that are not a part of the title.
+  /** Explicitly declared tags that are not a part of the title. */
   _tags: string[] = [];
   _locks: string[] = [];
-  // Flashwright: the options from the test's details; set again where the file is loaded.
+  /** Flashwright: the options from the test's details; set again where the file is loaded. */
   _use: FixturesWithLocation[] = [];
   _planAnnotations: TestAnnotation[] = [];
 
@@ -318,19 +333,17 @@ export class TestCase extends Base implements reporterTypes.TestCase {
     this.parent._collectTagTitlePath(path);
     path.push(this.title);
     const titleTags = path.join(' ').match(/@[\S]+/g) || [];
-    return [
-      ...titleTags,
-      ...this._tags,
-    ];
+    return [...titleTags, ...this._tags];
   }
 
   _applyPlanAnnotation(annotation: TestAnnotation): void {
     this.annotations.push(annotation);
     this._planAnnotations.push(annotation);
-    if (annotation.type === 'skip' || annotation.type === 'fixme')
+    if (annotation.type === 'skip' || annotation.type === 'fixme') {
       this.expectedStatus = 'skipped';
-    else if (annotation.type === 'fail' && this.expectedStatus !== 'skipped')
+    } else if (annotation.type === 'fail' && this.expectedStatus !== 'skipped') {
       this.expectedStatus = 'failed';
+    }
   }
 
   _serialize(): any {

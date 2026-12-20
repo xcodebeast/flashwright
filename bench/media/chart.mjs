@@ -1,6 +1,8 @@
-// Draws the README's benchmark chart from the last matrix run (bench/matrix.mjs writes
-// workbench/matrix-latest.json):
-//   node bench/media/chart.mjs [workbench/matrix-latest.json] [docs/media/benchmarks.svg]
+/**
+ * Draws the README's benchmark chart from the last matrix run (bench/matrix.mjs writes
+ * workbench/matrix-latest.json):
+ *   node bench/media/chart.mjs [workbench/matrix-latest.json] [docs/media/benchmarks.svg]
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -8,7 +10,7 @@ const [input = 'workbench/matrix-latest.json', output = 'docs/media/benchmarks.s
 const { rows } = JSON.parse(readFileSync(input, 'utf8'));
 const find = (scenario, workers) => rows.find(r => r.scenario === scenario && r.workers === workers);
 
-// The single-file workloads run in one worker whatever the setting; show their 1-worker runs.
+/** The single-file workloads run in one worker whatever the setting; show their 1-worker runs. */
 const shown = [
   ['TodoMVC example suite · 1 worker', 'todomvc', 1],
   ['TodoMVC example suite · 4 workers', 'todomvc', 4],

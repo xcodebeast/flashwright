@@ -39,7 +39,6 @@ test('test', async ({ page }) => {`;
   await cli.waitFor(expectedResult);
 });
 
-
 test('should print the correct context options when using a device', async ({ browserName, runCLI, server }) => {
   test.skip(browserName !== 'chromium');
 

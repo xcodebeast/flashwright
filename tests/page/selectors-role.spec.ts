@@ -25,28 +25,14 @@ test('should detect roles', async ({ page }) => {
     <details><summary>Hello</summary></details>
     <div role="dialog">I am a dialog</div>
   `);
-  expect(await page.locator(`role=button`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<button>Hello</button>`,
-  ]);
-  expect(await page.locator(`role=listbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<select multiple="" size="2"></select>`,
-  ]);
-  expect(await page.locator(`role=combobox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<select></select>`,
-  ]);
-  expect(await page.locator(`role=heading`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<h3>Heading</h3>`,
-  ]);
-  expect(await page.locator(`role=group`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<details><summary>Hello</summary></details>`,
-  ]);
-  expect(await page.locator(`role=dialog`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<div role="dialog">I am a dialog</div>`,
-  ]);
-  expect(await page.locator(`role=menuitem`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
-  expect(await page.getByRole('menuitem').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-  ]);
+  expect(await page.locator(`role=button`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<button>Hello</button>`]);
+  expect(await page.locator(`role=listbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<select multiple="" size="2"></select>`]);
+  expect(await page.locator(`role=combobox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<select></select>`]);
+  expect(await page.locator(`role=heading`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<h3>Heading</h3>`]);
+  expect(await page.locator(`role=group`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<details><summary>Hello</summary></details>`]);
+  expect(await page.locator(`role=dialog`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<div role="dialog">I am a dialog</div>`]);
+  expect(await page.locator(`role=menuitem`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
+  expect(await page.getByRole('menuitem').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([]);
 });
 
 test('should support selected', async ({ page }) => {
@@ -93,7 +79,7 @@ test('should support checked', async ({ page }) => {
     <div role=checkbox aria-checked="false">Hello</div>
     <div role=checkbox>Unknown</div>
   `);
-  await page.$eval('[indeterminate]', input => (input as HTMLInputElement).indeterminate = true);
+  await page.$eval('[indeterminate]', input => ((input as HTMLInputElement).indeterminate = true));
 
   expect(await page.locator(`role=checkbox[checked]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<input type="checkbox" checked="">`,
@@ -202,7 +188,7 @@ test('should support expanded', async ({ page }) => {
     `<div role="treeitem" aria-expanded="false">Bye</div>`,
   ]);
 
-  // Workaround for expanded="none".
+  /** Workaround for expanded="none". */
   expect(await page.locator(`[role=treeitem]:not([aria-expanded])`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<div role="treeitem">Hi</div>`,
   ]);
@@ -254,9 +240,7 @@ test('should support disabled', async ({ page }) => {
     `<option>one</option>`,
     `<option disabled="">three</option>`,
   ]);
-  expect(await page.getByRole('option', { disabled: false }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<option>two</option>`,
-  ]);
+  expect(await page.getByRole('option', { disabled: false }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<option>two</option>`]);
   expect(await page.getByRole('option').evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<option>one</option>`,
     `<option>two</option>`,
@@ -328,18 +312,10 @@ test('should support level', async ({ page }) => {
     <h3>Hi</h3>
     <div role="heading" aria-level="5">Bye</div>
   `);
-  expect(await page.locator(`role=heading[level=1]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<h1>Hello</h1>`,
-  ]);
-  expect(await page.getByRole('heading', { level: 1 }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<h1>Hello</h1>`,
-  ]);
-  expect(await page.locator(`role=heading[level=3]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<h3>Hi</h3>`,
-  ]);
-  expect(await page.getByRole('heading', { level: 3 }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<h3>Hi</h3>`,
-  ]);
+  expect(await page.locator(`role=heading[level=1]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<h1>Hello</h1>`]);
+  expect(await page.getByRole('heading', { level: 1 }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<h1>Hello</h1>`]);
+  expect(await page.locator(`role=heading[level=3]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<h3>Hi</h3>`]);
+  expect(await page.getByRole('heading', { level: 3 }).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<h3>Hi</h3>`]);
   expect(await page.locator(`role=heading[level=5]`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<div role="heading" aria-level="5">Bye</div>`,
   ]);
@@ -424,9 +400,7 @@ test('should filter hidden, unless explicitly asked for', async ({ page }) => {
     `<button style="visibility:visible">Still here</button>`,
     `<button>Shadow1</button>`,
   ]);
-  expect(await page.locator(`role=textbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
-    `<input name="one">`,
-  ]);
+  expect(await page.locator(`role=textbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([`<input name="one">`]);
   expect(await page.locator(`role=option`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<option style="visibility:hidden">One</option>`,
     `<option>Three</option>`,
@@ -511,7 +485,9 @@ test('errors', async ({ page }) => {
   expect(e0.message).toContain(`Role must not be empty`);
 
   const e1 = await page.$('role=foo[sElected]').catch(e => e);
-  expect(e1.message).toContain(`Unknown attribute "sElected", must be one of "checked", "description", "disabled", "expanded", "include-hidden", "level", "name", "pressed", "selected"`);
+  expect(e1.message).toContain(
+    `Unknown attribute "sElected", must be one of "checked", "description", "disabled", "expanded", "include-hidden", "level", "name", "pressed", "selected"`
+  );
 
   const e2 = await page.$('role=foo[bar . qux=true]').catch(e => e);
   expect(e2.message).toContain(`Unknown attribute "bar.qux"`);
@@ -623,7 +599,7 @@ test('should match the names of elements with inline content, hidden slots and s
     <button id="b"></button>
     <h2 style="display: contents" aria-hidden="true">C<b>X</b>D</h2>
   `);
-  await page.evaluate(() => document.getElementById('b')!.textContent = '\uD801 \uDC28');
+  await page.evaluate(() => (document.getElementById('b')!.textContent = '\uD801 \uDC28'));
   await expect(page.getByRole('cell', { name: 'Save', exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'AB', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '\uDC28' })).toHaveCount(1);

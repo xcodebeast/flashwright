@@ -44,7 +44,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           error.name = 'FooBarError';
           throw error;
         });
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -60,7 +60,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           error.name = 'FooBarError';
           throw error;
         });
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -68,18 +68,22 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should print an error in a codeframe', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}) => {
             const error = new Error('my-message');
             error.name = 'FooBarError';
             throw error;
           });
-        `
-      }, {}, {
-        FORCE_COLOR: '0',
-      });
+        `,
+        },
+        {},
+        {
+          FORCE_COLOR: '0',
+        }
+      );
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
       expect(result.output).toContain('FooBarError: my-message');
@@ -104,7 +108,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           test('fail', async ({}) => {
             assert(false);
           });
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -150,7 +154,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             expect(test.info().error.cause.cause.cause.cause).toBe(undefined);
             console.log('afterAll executed successfully');
           })
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -166,22 +170,26 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should print codeframe from a helper', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'helper.ts': `
+      const result = await runInlineTest(
+        {
+          'helper.ts': `
           export function ohMy() {
             throw new Error('oh my');
           }
         `,
-        'a.spec.ts': `
+          'a.spec.ts': `
           import { ohMy } from './helper';
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}) => {
             ohMy();
           });
-        `
-      }, {}, {
-        FORCE_COLOR: '0',
-      });
+        `,
+        },
+        {},
+        {
+          FORCE_COLOR: '0',
+        }
+      );
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
       expect(result.output).toContain('Error: oh my');
@@ -277,9 +285,11 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       });
       expect(result.exitCode).toBe(1);
       expect(result.passed).toBe(1);
-      // TODO: uncomment once https://github.com/microsoft/playwright/issues/30550 is fixed.
-      // expect(result.interrupted).toBe(1);
-      // expect(result.didNotRun).toBe(1);
+      /**
+       * TODO: uncomment once https://github.com/microsoft/playwright/issues/30550 is fixed.
+       * expect(result.interrupted).toBe(1);
+       * expect(result.didNotRun).toBe(1);
+       */
       expect(result.output).toContain('Timed out waiting 3s for the test suite to run');
     });
 
@@ -334,29 +344,35 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should print flaky failures', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(1);
           });
-        `
-      }, { retries: '1', reporter: 'list' });
+        `,
+        },
+        { retries: '1', reporter: 'list' }
+      );
       expect(result.exitCode).toBe(0);
       expect(result.flaky).toBe(1);
       expect(result.output).toContain('expect(testInfo.retry).toBe(1)');
     });
 
     test('should print flaky timeouts', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('foobar', async ({}, testInfo) => {
             if (!testInfo.retry)
               await new Promise(f => setTimeout(f, 2000));
           });
-        `
-      }, { retries: '1', reporter: 'list', timeout: '1000' });
+        `,
+        },
+        { retries: '1', reporter: 'list', timeout: '1000' }
+      );
       expect(result.exitCode).toBe(0);
       expect(result.flaky).toBe(1);
       expect(result.output).toContain('Test timeout of 1000ms exceeded.');
@@ -371,7 +387,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             delete e.stack;
             throw e;
           });
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -390,7 +406,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             e.message = 'foo bar';
             throw e;
           });
-        `
+        `,
       });
       expect(result.exitCode).toBe(1);
       expect(result.failed).toBe(1);
@@ -400,7 +416,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should print "no tests found" error', async ({ runInlineTest }) => {
-      const result = await runInlineTest({ });
+      const result = await runInlineTest({});
       expect(result.exitCode).toBe(1);
       expect(result.output).toContain('No tests found');
     });
@@ -425,8 +441,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should report fatal errors at the end', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.spec.ts': `
+      const result = await runInlineTest(
+        {
+          'a.spec.ts': `
           import { test as base, expect } from '@playwright/test';
           const test = base.extend({
             fixture: [async ({ }, use) => {
@@ -437,7 +454,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           test('good', async ({ fixture }) => {
           });
         `,
-        'b.spec.ts': `
+          'b.spec.ts': `
           import { test as base, expect } from '@playwright/test';
           const test = base.extend({
             fixture: [async ({ }, use) => {
@@ -448,7 +465,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           test('good', async ({ fixture }) => {
           });
         `,
-      }, { reporter: 'list' });
+        },
+        { reporter: 'list' }
+      );
       expect(result.exitCode).toBe(1);
       expect(result.passed).toBe(2);
       expect(result.output).toContain('2 errors were not a part of any test, see above for details');
@@ -459,7 +478,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
         'a.spec.ts': `
           import { test, expect } from '@playwright/test';
           test('should work', () => {});
-        `
+        `,
       });
       expect(result.exitCode).toBe(0);
       expect(result.passed).toBe(1);
@@ -508,12 +527,12 @@ for (const useIntermediateMergeReport of [false, true] as const) {
         `,
       });
       const text = stripAnsi(result.output);
-      // Tags appended from the `tag` annotation are omitted.
+      /** Tags appended from the `tag` annotation are omitted. */
       expect(text).toContain('› passes (');
       expect(text).not.toContain('@foo1');
       expect(text).not.toContain('@foo2');
       expect(text).not.toContain('@baz2');
-      // Tags authored directly in the title are preserved.
+      /** Tags authored directly in the title are preserved. */
       expect(text).toContain('› passes @bar1 @bar2 (');
       expect(text).toContain('› passes @baz1 (');
       expect(result.exitCode).toBe(0);
@@ -536,19 +555,21 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       const text = stripAnsi(result.output);
       const titleLines = text.split('\n').filter(line => line.includes('a.test.ts') && line.includes('› fails'));
       expect(titleLines.length).toBeGreaterThan(0);
-      for (const line of titleLines)
+      for (const line of titleLines) {
         expect(line).not.toContain('@qux1');
+      }
       expect(result.exitCode).toBe(1);
     });
 
     test('should omit tags via the PLAYWRIGHT_LIST_OMIT_TAGS environment variable', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             reporter: [['list']],
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           const { test, expect } = require('@playwright/test');
           test('passes', { tag: ['@foo1', '@foo2'] }, async ({}) => {
             expect(0).toBe(0);
@@ -557,33 +578,40 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             expect(0).toBe(0);
           });
         `,
-      }, undefined, { PLAYWRIGHT_LIST_OMIT_TAGS: '1' });
+        },
+        undefined,
+        { PLAYWRIGHT_LIST_OMIT_TAGS: '1' }
+      );
       const text = stripAnsi(result.output);
-      // Tags appended from the `tag` annotation are omitted.
+      /** Tags appended from the `tag` annotation are omitted. */
       expect(text).toContain('› passes (');
       expect(text).not.toContain('@foo1');
       expect(text).not.toContain('@foo2');
-      // Tags authored directly in the title are preserved.
+      /** Tags authored directly in the title are preserved. */
       expect(text).toContain('› passes @bar1 @bar2 (');
       expect(result.exitCode).toBe(0);
     });
 
     test('should let PLAYWRIGHT_LIST_OMIT_TAGS override the omitTags option', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             reporter: [['list', { omitTags: true }]],
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           const { test, expect } = require('@playwright/test');
           test('passes', { tag: ['@foo1', '@foo2'] }, async ({}) => {
             expect(0).toBe(0);
           });
         `,
-      }, undefined, { PLAYWRIGHT_LIST_OMIT_TAGS: '0' });
+        },
+        undefined,
+        { PLAYWRIGHT_LIST_OMIT_TAGS: '0' }
+      );
       const text = stripAnsi(result.output);
-      // The environment variable disables omitTags, so the appended tags are shown.
+      /** The environment variable disables omitTags, so the appended tags are shown. */
       expect(text).toContain('› passes @foo1 @foo2 (');
       expect(result.exitCode).toBe(0);
     });

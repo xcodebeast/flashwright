@@ -29,11 +29,14 @@ import type { NavigationEvent } from '../frames';
 import type * as channels from '../channels';
 import type * as types from '../types';
 
-export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, BrowserContextDispatcher | PageDispatcher> implements channels.FrameChannel {
+export class FrameDispatcher
+  extends Dispatcher<Frame, channels.FrameChannel, BrowserContextDispatcher | PageDispatcher>
+  implements channels.FrameChannel
+{
   _type_Frame = true;
   private _frame: Frame;
   private _browserContextDispatcher: BrowserContextDispatcher;
-  // What the client was told the main frame's load states were while its document was hidden.
+  /** What the client was told the main frame's load states were while its document was hidden. */
   private _blankLoadStates: types.LifecycleEvent[] | undefined;
 
   static from(scope: BrowserContextDispatcher, frame: Frame): FrameDispatcher {
@@ -42,52 +45,70 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   }
 
   static fromNullable(scope: BrowserContextDispatcher, frame: Frame | null): FrameDispatcher | undefined {
-    if (!frame)
+    if (!frame) {
       return;
+    }
     return FrameDispatcher.from(scope, frame);
   }
 
   private constructor(scope: BrowserContextDispatcher, frame: Frame) {
-    // Main frames are gc'ed separately from any other frames, so that
-    // methods on Page that redirect to the main frame remain operational.
-    // Note: we cannot check parentFrame() here because it may be null after the frame has been detached.
+    /**
+     * Main frames are gc'ed separately from any other frames, so that
+     * methods on Page that redirect to the main frame remain operational.
+     * Note: we cannot check parentFrame() here because it may be null after the frame has been detached.
+     */
     const gcBucket = frame._page.mainFrame() === frame ? 'MainFrame' : 'Frame';
     const pageDispatcher = scope.connection.existingDispatcher<PageDispatcher>(frame._page);
-    // Flashwright: while a preloaded document is hidden, clients see the blank tab it replaced (see
-    // pagePreload.ts).
+    /**
+     * Flashwright: while a preloaded document is hidden, clients see the blank tab it replaced (see
+     * pagePreload.ts).
+     */
     const preload = gcBucket === 'MainFrame' ? frame._page.preload : undefined;
-    super(pageDispatcher || scope, frame, 'Frame', {
-      url: preload ? preload.blankUrl : frame.url(),
-      name: frame.name(),
-      parentFrame: FrameDispatcher.fromNullable(scope, frame.parentFrame()),
-      loadStates: preload ? preload.blankLoadStates : Array.from(frame._firedLifecycleEvents),
-    }, gcBucket);
+    super(
+      pageDispatcher || scope,
+      frame,
+      'Frame',
+      {
+        url: preload ? preload.blankUrl : frame.url(),
+        name: frame.name(),
+        parentFrame: FrameDispatcher.fromNullable(scope, frame.parentFrame()),
+        loadStates: preload ? preload.blankLoadStates : Array.from(frame._firedLifecycleEvents),
+      },
+      gcBucket
+    );
     this._browserContextDispatcher = scope;
     this._frame = frame;
     this._blankLoadStates = preload?.blankLoadStates;
     this.addObjectListener(Frame.Events.AddLifecycle, lifecycleEvent => {
-      if (!frame._page.preload)
+      if (!frame._page.preload) {
         this._dispatchEvent('loadstate', { add: lifecycleEvent });
+      }
     });
     this.addObjectListener(Frame.Events.RemoveLifecycle, lifecycleEvent => {
-      if (!frame._page.preload)
+      if (!frame._page.preload) {
         this._dispatchEvent('loadstate', { remove: lifecycleEvent });
+      }
     });
     this.addObjectListener(Frame.Events.InternalNavigation, (event: NavigationEvent) => {
-      if (!event.isPublic || frame._page.preload)
+      if (!event.isPublic || frame._page.preload) {
         return;
+      }
       const params = { url: event.url, name: event.name, error: event.error ? event.error.message : undefined };
-      if (event.newDocument)
+      if (event.newDocument) {
         (params as any).newDocument = { request: RequestDispatcher.fromNullable(this._browserContextDispatcher, event.newDocument.request || null) };
+      }
       this._dispatchEvent('navigated', params);
     });
   }
 
-  // Flashwright: reports a preloaded main frame document as the navigation the client's goto made
-  // (see pagePreload.ts): the blank tab's load states go, the new document comes.
+  /**
+   * Flashwright: reports a preloaded main frame document as the navigation the client's goto made
+   * (see pagePreload.ts): the blank tab's load states go, the new document comes.
+   */
   _showNavigatedDocument() {
-    for (const state of this._blankLoadStates ?? [])
+    for (const state of this._blankLoadStates ?? []) {
       this._dispatchEvent('loadstate', { remove: state });
+    }
     this._blankLoadStates = undefined;
     const request = this._frame._currentDocument.request;
     this._dispatchEvent('navigated', {
@@ -99,8 +120,9 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
 
   _showLoadStates() {
     for (const state of ['commit', 'domcontentloaded', 'load', 'networkidle'] as const) {
-      if (this._frame._firedLifecycleEvents.has(state))
+      if (this._frame._firedLifecycleEvents.has(state)) {
         this._dispatchEvent('loadstate', { add: state });
+      }
     }
   }
 
@@ -108,16 +130,28 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
     return { response: ResponseDispatcher.fromNullable(this._browserContextDispatcher, await this._frame.goto(progress, params.url, params)) };
   }
 
-  async frameElement(params: channels.FrameFrameElementParams, progress: Progress): Promise<channels.FrameFrameElementResult> {
+  async frameElement(_params: channels.FrameFrameElementParams, progress: Progress): Promise<channels.FrameFrameElementResult> {
     return { element: ElementHandleDispatcher.from(this, await this._frame.frameElement(progress)) };
   }
 
   async evaluateExpression(params: channels.FrameEvaluateExpressionParams, progress: Progress): Promise<channels.FrameEvaluateExpressionResult> {
-    return { value: serializeResult(await this._frame.evaluateExpression(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg))) };
+    return {
+      value: serializeResult(
+        await this._frame.evaluateExpression(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg))
+      ),
+    };
   }
 
-  async evaluateExpressionHandle(params: channels.FrameEvaluateExpressionHandleParams, progress: Progress): Promise<channels.FrameEvaluateExpressionHandleResult> {
-    return { handle: ElementHandleDispatcher.fromJSOrElementHandle(this, await this._frame.evaluateExpressionHandle(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg))) };
+  async evaluateExpressionHandle(
+    params: channels.FrameEvaluateExpressionHandleParams,
+    progress: Progress
+  ): Promise<channels.FrameEvaluateExpressionHandleResult> {
+    return {
+      handle: ElementHandleDispatcher.fromJSOrElementHandle(
+        this,
+        await this._frame.evaluateExpressionHandle(progress, params.expression, { isFunction: params.isFunction }, parseArgument(params.arg))
+      ),
+    };
   }
 
   async waitForSelector(params: channels.FrameWaitForSelectorParams, progress: Progress): Promise<channels.FrameWaitForSelectorResult> {
@@ -129,11 +163,17 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   }
 
   async evalOnSelector(params: channels.FrameEvalOnSelectorParams, progress: Progress): Promise<channels.FrameEvalOnSelectorResult> {
-    return { value: serializeResult(await this._frame.evalOnSelector(progress, params, params.expression, params.isFunction, parseArgument(params.arg))) };
+    return {
+      value: serializeResult(await this._frame.evalOnSelector(progress, params, params.expression, params.isFunction, parseArgument(params.arg))),
+    };
   }
 
   async evalOnSelectorAll(params: channels.FrameEvalOnSelectorAllParams, progress: Progress): Promise<channels.FrameEvalOnSelectorAllResult> {
-    return { value: serializeResult(await this._frame.evalOnSelectorAll(progress, params.selector, params.expression, params.isFunction, parseArgument(params.arg))) };
+    return {
+      value: serializeResult(
+        await this._frame.evalOnSelectorAll(progress, params.selector, params.expression, params.isFunction, parseArgument(params.arg))
+      ),
+    };
   }
 
   async querySelector(params: channels.FrameQuerySelectorParams, progress: Progress): Promise<channels.FrameQuerySelectorResult> {
@@ -182,7 +222,12 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   }
 
   async dragAndDrop(params: channels.FrameDragAndDropParams, progress: Progress): Promise<void> {
-    return await this._frame.dragAndDrop(progress, { selector: params.source, strict: params.strict }, { selector: params.target, strict: params.strict }, params);
+    return await this._frame.dragAndDrop(
+      progress,
+      { selector: params.source, strict: params.strict },
+      { selector: params.target, strict: params.strict },
+      params
+    );
   }
 
   async drop(params: channels.FrameDropParams, progress: Progress): Promise<void> {
@@ -287,7 +332,7 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
     return await this._frame.uncheck(progress, params, params);
   }
 
-  async webmcpTools(params: channels.FrameWebmcpToolsParams, progress: Progress): Promise<channels.FrameWebmcpToolsResult> {
+  async webmcpTools(_params: channels.FrameWebmcpToolsParams, progress: Progress): Promise<channels.FrameWebmcpToolsResult> {
     return { tools: await this._frame.webmcp.tools(progress) };
   }
 
@@ -301,14 +346,20 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
 
   async waitForFunction(params: channels.FrameWaitForFunctionParams, progress: Progress): Promise<channels.FrameWaitForFunctionResult> {
     if (params.selector !== undefined) {
-      await this._frame.waitForFunctionExpressionOnElement(progress, { selector: params.selector, strict: params.strict }, params.expression, params.isFunction, parseArgument(params.arg));
+      await this._frame.waitForFunctionExpressionOnElement(
+        progress,
+        { selector: params.selector, strict: params.strict },
+        params.expression,
+        params.isFunction,
+        parseArgument(params.arg)
+      );
       return {};
     }
     const handle = await this._frame.waitForFunctionExpression(progress, params.expression, params.isFunction, parseArgument(params.arg), params);
     return { handle: ElementHandleDispatcher.fromJSOrElementHandle(this, handle) };
   }
 
-  async title(params: channels.FrameTitleParams, progress: Progress): Promise<channels.FrameTitleResult> {
+  async title(_params: channels.FrameTitleParams, progress: Progress): Promise<channels.FrameTitleResult> {
     return { value: await this._frame.title(progress) };
   }
 
@@ -321,13 +372,16 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   }
 
   async expect(params: channels.FrameExpectParams, progress: Progress): Promise<channels.FrameExpectResult> {
-    progress.log(`${renderFullTitleForCall(progress.metadata, this._frame._page.browserContext._browser.sdkLanguage())}${progress.timeout ? ` with timeout ${progress.timeout}ms` : ''}`);
+    progress.log(
+      `${renderFullTitleForCall(progress.metadata, this._frame._page.browserContext._browser.sdkLanguage())}${progress.timeout ? ` with timeout ${progress.timeout}ms` : ''}`
+    );
     const expectedValue = params.expectedValue ? parseArgument(params.expectedValue) : undefined;
     try {
       await this._frame.expect(progress, params.selector, { ...params, expectedValue });
     } catch (e) {
-      if (e instanceof ExpectError && e.details.received && 'value' in e.details.received)
+      if (e instanceof ExpectError && e.details.received && 'value' in e.details.received) {
         e.details.received.value = serializeResult(e.details.received.value);
+      }
       throw e;
     }
   }

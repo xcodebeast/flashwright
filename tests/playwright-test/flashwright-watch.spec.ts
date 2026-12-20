@@ -17,18 +17,22 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('--watch runs the tests of changed files, with the title filter and projects', async ({ startCLICommand, writeFiles }) => {
-  const testProcess = await startCLICommand({
-    'playwright.config.ts': `export default { projects: [{ name: 'one' }, { name: 'two' }] };`,
-    'a.test.ts': `
+  const testProcess = await startCLICommand(
+    {
+      'playwright.config.ts': `export default { projects: [{ name: 'one' }, { name: 'two' }] };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('wanted', () => {});
       test('other', () => {});
     `,
-    'b(1).test.ts': `
+      'b(1).test.ts': `
       import { test } from '@playwright/test';
       test('wanted', () => {});
     `,
-  }, 'test', ['--watch', '--grep', 'wanted', '--project', 'one']);
+    },
+    'test',
+    ['--watch', '--grep', 'wanted', '--project', 'one']
+  );
   await testProcess.waitForOutput('Waiting for file changes.');
   testProcess.clearOutput();
 
@@ -40,7 +44,7 @@ test('--watch runs the tests of changed files, with the title filter and project
     `,
   });
   await testProcess.waitForOutput('Waiting for file changes.');
-  // The test file was loaded by a loader started ahead of the run, which prints like any loader.
+  /** The test file was loaded by a loader started ahead of the run, which prints like any loader. */
   expect(testProcess.output).toContain('output while loading');
   expect(testProcess.output).toContain('(files changed)');
   expect(testProcess.output).toContain('[one] › b(1).test.ts:4:11 › wanted');
@@ -62,7 +66,7 @@ test('--watch runs the tests of changed files, with the title filter and project
   expect(testProcess.output).not.toContain('other');
   expect(testProcess.output).not.toContain('b(1).test.ts');
 
-  // "r" repeats the last run of changed files.
+  /** "r" repeats the last run of changed files. */
   testProcess.clearOutput();
   testProcess.write('r');
   await testProcess.waitForOutput('Waiting for file changes.');

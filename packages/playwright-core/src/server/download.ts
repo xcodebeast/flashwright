@@ -27,19 +27,24 @@ export class Download {
   private _suggestedFilename: string | undefined;
 
   constructor(page: Page, downloadsPath: string, uuid: string, url: string, suggestedFilename?: string, downloadFilename?: string) {
-    const unaccessibleErrorMessage = page.browserContext._options.acceptDownloads === 'deny' ? 'Pass { acceptDownloads: true } when you are creating your browser context.' : undefined;
+    const unaccessibleErrorMessage =
+      page.browserContext._options.acceptDownloads === 'deny'
+        ? 'Pass { acceptDownloads: true } when you are creating your browser context.'
+        : undefined;
     const downloadPath = resolveWithinRoot(downloadsPath, downloadFilename ?? uuid);
-    if (!downloadPath)
+    if (!downloadPath) {
       throw new Error(`Download filename '${downloadFilename}' escapes download directory`);
+    }
     this.artifact = new Artifact(page, downloadPath, unaccessibleErrorMessage, () => this.cancel());
     this._page = page;
     this.url = url;
     this._uuid = uuid;
     this._suggestedFilename = suggestedFilename;
-    // Note: downloads are never removed from the context, so that we can delete them upon context closure.
+    /** Note: downloads are never removed from the context, so that we can delete them upon context closure. */
     page.browserContext._downloads.add(this);
-    if (suggestedFilename !== undefined)
+    if (suggestedFilename !== undefined) {
       this._fireDownloadEvent();
+    }
   }
 
   cancel() {

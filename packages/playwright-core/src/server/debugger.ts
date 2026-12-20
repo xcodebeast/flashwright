@@ -32,12 +32,12 @@ const DebuggerEvent = {
   ApiCallsUpdated: 'apicallsupdated',
 } as const;
 
-type PauseAt = { next?: boolean, location?: { file: string, line?: number, column?: number } };
+type PauseAt = { next?: boolean; location?: { file: string; line?: number; column?: number } };
 
 export type ApiCallUpdate = {
   id: string;
   title: string;
-  location?: { file: string, line?: number, column?: number };
+  location?: { file: string; line?: number; column?: number };
   newLogEntries: string[];
   actionPoint?: Point;
   status: 'running' | 'success' | 'error';
@@ -60,9 +60,10 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
   static Events = DebuggerEvent;
 
   private _pauseAt: PauseAt = {};
-  private _pausedCall: { metadata: CallMetadata, sdkObject: SdkObject, resolve: () => void } | undefined;
+  private _pausedCall: { metadata: CallMetadata; sdkObject: SdkObject; resolve: () => void } | undefined;
   private _enabled = false;
-  private _pauseBeforeWaitingActions = false;  // instead of inside input actions
+  /** instead of inside input actions */
+  private _pauseBeforeWaitingActions = false;
   private _context: BrowserContext;
   private _apiCallsEnabled = false;
   private _ongoingCalls = new Map<string, OngoingCall>();
@@ -74,42 +75,49 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
     super(context, 'debugger');
     this._context = context;
     (this._context as any)[symbol] = this;
-    // Register as a last listener so the debugger pause runs after other listeners
-    // (e.g. recorder action-point capture) have recorded their state.
+    /**
+     * Register as a last listener so the debugger pause runs after other listeners
+     * (e.g. recorder action-point capture) have recorded their state.
+     */
     context.instrumentation.addListener(this, context, { order: 'last' });
     this._context.once(BrowserContext.Events.Close, () => {
       this._context.instrumentation.removeListener(this);
-      if (this._apiCallsFlushTimer)
+      if (this._apiCallsFlushTimer) {
         clearTimeout(this._apiCallsFlushTimer);
+      }
     });
   }
 
-  requestPause(progress: Progress) {
-    // Flashwright: debugger state lives with the context; never hand it to another test.
+  requestPause(_progress: Progress) {
+    /** Flashwright: debugger state lives with the context; never hand it to another test. */
     this._context.preventReuse();
-    if (this.isPaused())
+    if (this.isPaused()) {
       throw new Error('Debugger is already paused');
+    }
     this.setPauseBeforeWaitingActions();
     this.setPauseAt({ next: true });
   }
 
-  doResume(progress: Progress) {
-    if (!this.isPaused())
+  doResume(_progress: Progress) {
+    if (!this.isPaused()) {
       throw new Error('Debugger is not paused');
+    }
     this.resume();
   }
 
-  next(progress: Progress) {
-    if (!this.isPaused())
+  next(_progress: Progress) {
+    if (!this.isPaused()) {
       throw new Error('Debugger is not paused');
+    }
     this.setPauseBeforeWaitingActions();
     this.setPauseAt({ next: true });
     this.resume();
   }
 
-  runTo(progress: Progress, location: { file: string, line?: number, column?: number }) {
-    if (!this.isPaused())
+  runTo(_progress: Progress, location: { file: string; line?: number; column?: number }) {
+    if (!this.isPaused()) {
       throw new Error('Debugger is not paused');
+    }
     this.setPauseBeforeWaitingActions();
     this.setPauseAt({ location });
     this.resume();
@@ -121,20 +129,23 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
 
   async onBeforeCall(progress: Progress, sdkObject: SdkObject): Promise<void> {
     const { metadata } = progress;
-    if (!metadata.internal && metadata.method)
+    if (!metadata.internal && metadata.method) {
       this._ongoingCalls.set(metadata.id, { metadata, sentLogCount: 0, status: 'running' });
+    }
     if (this._apiCallsEnabled) {
       this._apiCallsWithPendingUpdates.add(metadata.id);
       this._flushApiCalls();
     }
-    if (this._muted || metadata.internal)
+    if (this._muted || metadata.internal) {
       return;
+    }
     const metainfo = getMetainfo(metadata);
     const pauseOnPauseCall = this._enabled && metadata.type === 'BrowserContext' && metadata.method === 'pause';
     const pauseBeforeAction = !!this._pauseAt.next && !!metainfo?.pause && (this._pauseBeforeWaitingActions || !metainfo?.isAutoWaiting);
     const pauseOnLocation = !!this._pauseAt.location && matchesLocation(metadata, this._pauseAt.location);
-    if (pauseOnPauseCall || pauseBeforeAction || pauseOnLocation)
+    if (pauseOnPauseCall || pauseBeforeAction || pauseOnLocation) {
       await this._pause(progress, sdkObject);
+    }
   }
 
   async onBeforeInputAction(progress: Progress, sdkObject: SdkObject, point?: Point): Promise<void> {
@@ -147,19 +158,22 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
         this._flushApiCalls();
       }
     }
-    if (this._muted || metadata.internal)
+    if (this._muted || metadata.internal) {
       return;
+    }
     const metainfo = getMetainfo(metadata);
     const pauseBeforeInput = !!this._pauseAt.next && !!metainfo?.pause && !!metainfo?.isAutoWaiting && !this._pauseBeforeWaitingActions;
-    if (pauseBeforeInput)
+    if (pauseBeforeInput) {
       await this._pause(progress, sdkObject);
+    }
   }
 
-  async onAfterCall(progress: Progress, sdkObject: SdkObject): Promise<void> {
+  async onAfterCall(progress: Progress, _sdkObject: SdkObject): Promise<void> {
     const { metadata } = progress;
     const call = this._ongoingCalls.get(metadata.id);
-    if (!call)
+    if (!call) {
       return;
+    }
     call.status = metadata.error ? 'error' : 'success';
     if (this._apiCallsEnabled) {
       this._apiCallsWithPendingUpdates.add(metadata.id);
@@ -168,7 +182,7 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
     this._ongoingCalls.delete(metadata.id);
   }
 
-  onCallLog(sdkObject: SdkObject, metadata: CallMetadata, logName: string, message: string): void {
+  onCallLog(_sdkObject: SdkObject, metadata: CallMetadata, _logName: string, _message: string): void {
     if (this._apiCallsEnabled && this._ongoingCalls.has(metadata.id)) {
       this._apiCallsWithPendingUpdates.add(metadata.id);
       this._scheduleApiCallsFlush();
@@ -177,18 +191,21 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
 
   enableApiCalls() {
     this._context.preventReuse();
-    if (this._apiCallsEnabled)
+    if (this._apiCallsEnabled) {
       return;
+    }
     this._apiCallsEnabled = true;
     this._pauseBeforeWaitingActions = false;
-    for (const id of this._ongoingCalls.keys())
+    for (const id of this._ongoingCalls.keys()) {
       this._apiCallsWithPendingUpdates.add(id);
+    }
     this._flushApiCalls();
   }
 
   private _scheduleApiCallsFlush() {
-    if (this._apiCallsFlushTimer || !this._apiCallsWithPendingUpdates.size)
+    if (this._apiCallsFlushTimer || !this._apiCallsWithPendingUpdates.size) {
       return;
+    }
     this._apiCallsFlushTimer = setTimeout(() => this._flushApiCalls(), kApiCallsFlushDelay);
   }
 
@@ -200,8 +217,9 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
     const updates: ApiCallUpdate[] = [];
     for (const id of this._apiCallsWithPendingUpdates) {
       const call = this._ongoingCalls.get(id);
-      if (!call)
+      if (!call) {
         continue;
+      }
       updates.push({
         id: call.metadata.id,
         title: renderFullTitleForCall(call.metadata, this._context._browser.sdkLanguage()) ?? '',
@@ -214,16 +232,19 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
       call.sentLogCount = call.metadata.log.length;
     }
     this._apiCallsWithPendingUpdates.clear();
-    if (updates.length)
+    if (updates.length) {
       this.emit(Debugger.Events.ApiCallsUpdated, updates);
+    }
   }
 
   private async _pause(progress: Progress, sdkObject: SdkObject) {
     const { metadata } = progress;
-    if (this._muted || metadata.internal)
+    if (this._muted || metadata.internal) {
       return;
-    if (this._pausedCall)
+    }
+    if (this._pausedCall) {
       return;
+    }
     this._pauseAt = {};
     metadata.pauseStartTime = monotonicTime();
     const result = new Promise<void>(resolve => {
@@ -234,8 +255,9 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
   }
 
   resume() {
-    if (!this._pausedCall)
+    if (!this._pausedCall) {
       return;
+    }
 
     this._pausedCall.metadata.pauseEndTime = monotonicTime();
     this._pausedCall.resolve();
@@ -244,29 +266,33 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
   }
 
   setPauseBeforeWaitingActions() {
-    if (this._apiCallsEnabled)
+    if (this._apiCallsEnabled) {
       return;
+    }
     this._pauseBeforeWaitingActions = true;
   }
 
-  setPauseAt(at: { next?: boolean, location?: { file: string, line?: number, column?: number } } = {}) {
+  setPauseAt(at: { next?: boolean; location?: { file: string; line?: number; column?: number } } = {}) {
     this._enabled = true;
     this._pauseAt = at;
   }
 
   isPaused(metadata?: CallMetadata): boolean {
-    if (metadata)
+    if (metadata) {
       return this._pausedCall?.metadata === metadata;
+    }
     return !!this._pausedCall;
   }
 
-  pausedDetails(): { metadata: CallMetadata, sdkObject: SdkObject } | undefined {
+  pausedDetails(): { metadata: CallMetadata; sdkObject: SdkObject } | undefined {
     return this._pausedCall;
   }
 }
 
-function matchesLocation(metadata: CallMetadata, location: { file: string, line?: number, column?: number }): boolean {
-  return !!metadata.location?.file.includes(location.file) &&
-      (location.line === undefined || metadata.location.line === location.line) &&
-      (location.column === undefined || metadata.location.column === location.column);
+function matchesLocation(metadata: CallMetadata, location: { file: string; line?: number; column?: number }): boolean {
+  return (
+    !!metadata.location?.file.includes(location.file) &&
+    (location.line === undefined || metadata.location.line === location.line) &&
+    (location.column === undefined || metadata.location.column === location.column)
+  );
 }

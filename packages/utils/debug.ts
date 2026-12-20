@@ -19,10 +19,12 @@ import { getFromENV, getAsBooleanFromENV } from './env';
 const _debugMode = getFromENV('PWDEBUG') || '';
 
 export function debugMode() {
-  if (_debugMode === 'console')
+  if (_debugMode === 'console') {
     return 'console';
-  if (_debugMode === '0' || _debugMode === 'false')
+  }
+  if (_debugMode === '0' || _debugMode === 'false') {
     return '';
+  }
   return _debugMode ? 'inspector' : '';
 }
 

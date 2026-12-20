@@ -52,17 +52,19 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
 
   generateAction(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string {
     const action = actionInContext.action;
-    // Resolve before the early return, so that pages are named in the order they are opened.
+    /** Resolve before the early return, so that pages are named in the order they are opened. */
     const pageAlias = this._pageAlias(actionInContext.pageGuid);
-    if (this._isTest && (action.name === 'openPage' || action.name === 'closePage'))
+    if (this._isTest && (action.name === 'openPage' || action.name === 'closePage')) {
       return '';
+    }
 
     const formatter = new JavaScriptFormatter(2);
 
     if (action.name === 'openPage') {
       formatter.add(`const ${pageAlias} = await context.newPage();`);
-      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/')
+      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/') {
         formatter.add(`await ${pageAlias}.goto(${quote(action.url)});`);
+      }
       return formatter.format();
     }
 
@@ -77,19 +79,24 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
     }
 
     const popupAlias = signals.popup ? this._pageAlias(signals.popup.popupPageGuid) : undefined;
-    if (popupAlias)
+    if (popupAlias) {
       formatter.add(`const ${popupAlias}Promise = ${pageAlias}.waitForEvent('popup');`);
-    if (signals.download)
+    }
+    if (signals.download) {
       formatter.add(`const download${signals.download.downloadAlias}Promise = ${pageAlias}.waitForEvent('download');`);
+    }
 
     formatter.add(this._generateActionCall(subject, actionInContext));
 
-    if (popupAlias)
+    if (popupAlias) {
       formatter.add(`const ${popupAlias} = await ${popupAlias}Promise;`);
-    if (signals.download)
+    }
+    if (signals.download) {
       formatter.add(`const download${signals.download.downloadAlias} = await download${signals.download.downloadAlias}Promise;`);
-    if (options.generateExpectSignal && signals.expect)
+    }
+    if (options.generateExpectSignal && signals.expect) {
       formatter.add(this.generateAction(expectSignalAction(actionInContext, signals.expect), options));
+    }
 
     return formatter.format();
   }
@@ -103,8 +110,9 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
         return `await ${subject}.close();`;
       case 'click': {
         let method = 'click';
-        if (action.clickCount === 2)
+        if (action.clickCount === 2) {
           method = 'dblclick';
+        }
         const options = toClickOptionsForSourceCode(action);
         const optionsString = formatOptions(options, false);
         return `await ${subject}.${this._asLocator(action.selector)}.${method}(${optionsString});`;
@@ -150,14 +158,16 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
   }
 
   generateHeader(options: LanguageGeneratorOptions): string {
-    if (this._isTest)
+    if (this._isTest) {
       return this.generateTestHeader(options);
+    }
     return this.generateStandaloneHeader(options);
   }
 
   generateFooter(saveStorage: string | undefined): string {
-    if (this._isTest)
+    if (this._isTest) {
       return this.generateTestFooter(saveStorage);
+    }
     return this.generateStandaloneFooter(saveStorage);
   }
 
@@ -175,7 +185,7 @@ ${useText ? '\ntest.use(' + useText + ');\n' : ''}
     return formatter.format();
   }
 
-  generateTestFooter(saveStorage: string | undefined): string {
+  generateTestFooter(_saveStorage: string | undefined): string {
     return `});`;
   }
 
@@ -187,8 +197,9 @@ ${useText ? '\ntest.use(' + useText + ');\n' : ''}
       (async () => {
         const browser = await ${options.browserName}.launch(${formatObjectOrVoid(options.launchOptions)});
         const context = await browser.newContext(${formatContextOptions(options.contextOptions, options.deviceName, false)});`);
-    if (options.contextOptions.recordHar)
+    if (options.contextOptions.recordHar) {
       formatter.add(`        await context.routeFromHAR(${quote(options.contextOptions.recordHar.path)});`);
+    }
     return formatter.format();
   }
 
@@ -203,22 +214,25 @@ ${useText ? '\ntest.use(' + useText + ');\n' : ''}
 
 function formatOptions(value: any, hasArguments: boolean): string {
   const keys = Object.keys(value).filter(key => value[key] !== undefined);
-  if (!keys.length)
+  if (!keys.length) {
     return '';
+  }
   return (hasArguments ? ', ' : '') + formatObject(value);
 }
 
-function formatContextOptions(options: BrowserContextOptions, deviceName: string | undefined, isTest: boolean): string {
+function formatContextOptions(options: BrowserContextOptions, deviceName: string | undefined, _isTest: boolean): string {
   const device = deviceName && deviceDescriptors[deviceName];
-  // recordHAR is replaced with routeFromHAR in the generated code.
+  /** recordHAR is replaced with routeFromHAR in the generated code. */
   options = { ...options, recordHar: undefined };
-  if (!device)
+  if (!device) {
     return formatObjectOrVoid(options);
-  // Filter out all the properties from the device descriptor.
+  }
+  /** Filter out all the properties from the device descriptor. */
   let serializedObject = formatObjectOrVoid(sanitizeDeviceOptions(device, options));
-  // When there are no additional context options, we still want to spread the device inside.
-  if (!serializedObject)
+  /** When there are no additional context options, we still want to spread the device inside. */
+  if (!serializedObject) {
     serializedObject = '{\n}';
+  }
   const lines = serializedObject.split('\n');
   lines.splice(1, 0, `...devices[${quote(deviceName!)}],`);
   return lines.join('\n');
@@ -251,35 +265,39 @@ export class JavaScriptFormatter {
   format(): string {
     let spaces = '';
     let previousLine = '';
-    return this._lines.map((line: string) => {
-      if (line === '')
-        return line;
-      if (line.startsWith('}') || line.startsWith(']'))
-        spaces = spaces.substring(this._baseIndent.length);
+    return this._lines
+      .map((line: string) => {
+        if (line === '') {
+          return line;
+        }
+        if (line.startsWith('}') || line.startsWith(']')) {
+          spaces = spaces.substring(this._baseIndent.length);
+        }
 
-      const extraSpaces = /^(for|while|if|try).*\(.*\)$/.test(previousLine) ? this._baseIndent : '';
-      previousLine = line;
+        const extraSpaces = /^(for|while|if|try).*\(.*\)$/.test(previousLine) ? this._baseIndent : '';
+        previousLine = line;
 
-      const callCarryOver = line.startsWith('.set');
-      line = spaces + extraSpaces + (callCarryOver ? this._baseIndent : '') + line;
-      if (line.endsWith('{') || line.endsWith('['))
-        spaces += this._baseIndent;
-      return this._baseOffset + line;
-    }).join('\n');
+        const callCarryOver = line.startsWith('.set');
+        line = spaces + extraSpaces + (callCarryOver ? this._baseIndent : '') + line;
+        if (line.endsWith('{') || line.endsWith('[')) {
+          spaces += this._baseIndent;
+        }
+        return this._baseOffset + line;
+      })
+      .join('\n');
   }
 }
 
 function quote(text: string) {
-  return escapeWithQuotes(text, '\'');
+  return escapeWithQuotes(text, "'");
 }
 
 export function quoteMultiline(text: string, indent = '  ') {
-  const escape = (text: string) => text.replace(/\\/g, '\\\\')
-      .replace(/`/g, '\\`')
-      .replace(/\$\{/g, '\\${');
+  const escape = (text: string) => text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
   const lines = text.split('\n');
-  if (lines.length === 1)
+  if (lines.length === 1) {
     return '`' + escape(text) + '`';
+  }
   return '`\n' + lines.map(line => indent + escape(line)).join('\n') + `\n${indent}\``;
 }
 

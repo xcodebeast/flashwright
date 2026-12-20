@@ -22,7 +22,11 @@ test.describe('toHaveCount', () => {
     await page.setContent('<select><option>One</option></select>');
     const locator = page.locator('option');
     let done = false;
-    const promise = expect(locator).toHaveCount(2).then(() => { done = true; });
+    const promise = expect(locator)
+      .toHaveCount(2)
+      .then(() => {
+        done = true;
+      });
     await page.waitForTimeout(1000);
     expect(done).toBe(false);
     await page.setContent('<select><option>One</option><option>Two</option></select>');
@@ -38,20 +42,20 @@ test.describe('toHaveCount', () => {
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('eventually pass zero', async ({ page }) => {
       await page.setContent('<div><span>hello</span></div>');
       const locator = page.locator('span');
-      setTimeout(() => page.evaluate(() => document.querySelector('div').textContent = '').catch(() => {}), 200);
+      setTimeout(() => page.evaluate(() => (document.querySelector('div').textContent = '')).catch(() => {}), 200);
       await expect(locator).toHaveCount(0);
       await expect(locator).not.toHaveCount(1);
     });
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('eventually pass non-zero', async ({ page }) => {
@@ -65,7 +69,7 @@ test.describe('toHaveCount', () => {
   });
 
   test.describe(() => {
-    // Flashwright: the page changes from a timer in the test while the assertion waits.
+    /** Flashwright: the page changes from a timer in the test while the assertion waits. */
     test.use({ failFastWhenIdle: false });
 
     test('eventually pass not non-zero', async ({ page }) => {
@@ -81,7 +85,9 @@ test.describe('toHaveCount', () => {
   test('fail zero', async ({ page }) => {
     await page.setContent('<div><span></span></div>');
     const locator = page.locator('span');
-    const error = await expect(locator).toHaveCount(0, { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveCount(0, { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveCount(expected) failed
 
 Locator:  locator('span')
@@ -94,7 +100,9 @@ Timeout:  1000ms`);
   test('fail zero 2', async ({ page }) => {
     await page.setContent('<div><span></span></div>');
     const locator = page.locator('span');
-    const error = await expect(locator).not.toHaveCount(1, { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .not.toHaveCount(1, { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).not.toHaveCount(expected) failed
 
 Locator:  locator('span')
@@ -108,31 +116,35 @@ Timeout:  1000ms`);
 test.describe('toHaveJSProperty', () => {
   test('pass', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { a: 1, b: 'string', c: new Date(1627503992000) });
+    await page.$eval('div', e => ((e as any).foo = { a: 1, b: 'string', c: new Date(1627503992000) }));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', { a: 1, b: 'string', c: new Date(1627503992000) });
   });
 
   test('fail', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { a: 1, b: 'string', c: new Date(1627503992000) });
+    await page.$eval('div', e => ((e as any).foo = { a: 1, b: 'string', c: new Date(1627503992000) }));
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveJSProperty('foo', { a: 1, b: 'string', c: new Date(1627503992001) }, { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveJSProperty('foo', { a: 1, b: 'string', c: new Date(1627503992001) }, { timeout: 1000 })
+      .catch(e => e);
     expect(error.message).toContain(`-   "c"`);
   });
 
   test('pass string', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = 'string');
+    await page.$eval('div', e => ((e as any).foo = 'string'));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', 'string');
   });
 
   test('fail string', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = 'string');
+    await page.$eval('div', e => ((e as any).foo = 'string'));
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveJSProperty('foo', 'error', { timeout: 200 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveJSProperty('foo', 'error', { timeout: 200 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveJSProperty(expected) failed
 
 Locator:  locator('div')
@@ -144,16 +156,18 @@ Timeout:  200ms`);
 
   test('pass number', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = 2021);
+    await page.$eval('div', e => ((e as any).foo = 2021));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', 2021);
   });
 
   test('fail number', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = 2021);
+    await page.$eval('div', e => ((e as any).foo = 2021));
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveJSProperty('foo', 1, { timeout: 200 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveJSProperty('foo', 1, { timeout: 200 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveJSProperty(expected) failed
 
 Locator:  locator('div')
@@ -165,16 +179,18 @@ Timeout:  200ms`);
 
   test('pass boolean', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = true);
+    await page.$eval('div', e => ((e as any).foo = true));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', true);
   });
 
   test('fail boolean', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = false);
+    await page.$eval('div', e => ((e as any).foo = false));
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveJSProperty('foo', true, { timeout: 200 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveJSProperty('foo', true, { timeout: 200 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveJSProperty(expected) failed
 
 Locator:  locator('div')
@@ -186,16 +202,18 @@ Timeout:  200ms`);
 
   test('pass boolean 2', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = false);
+    await page.$eval('div', e => ((e as any).foo = false));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', false);
   });
 
   test('fail boolean 2', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = false);
+    await page.$eval('div', e => ((e as any).foo = false));
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveJSProperty('foo', true, { timeout: 200 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveJSProperty('foo', true, { timeout: 200 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveJSProperty(expected) failed
 
 Locator:  locator('div')
@@ -213,14 +231,14 @@ Timeout:  200ms`);
 
   test('pass null', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = null);
+    await page.$eval('div', e => ((e as any).foo = null));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo', null);
   });
 
   test('pass nested', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } });
+    await page.$eval('div', e => ((e as any).foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } }));
     const locator = page.locator('div');
     await expect(locator).toHaveJSProperty('foo.nested', { a: 1, b: 'string', c: new Date(1627503992000) });
     await expect(locator).toHaveJSProperty('foo.nested.a', 1);
@@ -230,11 +248,15 @@ Timeout:  200ms`);
 
   test('fail nested', async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } });
+    await page.$eval('div', e => ((e as any).foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } }));
     const locator = page.locator('div');
-    const error1 = await expect(locator).toHaveJSProperty('foo.bar', { a: 1, b: 'string', c: new Date(1627503992001) }, { timeout: 1000 }).catch(e => e);
+    const error1 = await expect(locator)
+      .toHaveJSProperty('foo.bar', { a: 1, b: 'string', c: new Date(1627503992001) }, { timeout: 1000 })
+      .catch(e => e);
     expect.soft(stripAnsi(error1.message)).toContain(`Received: undefined`);
-    const error2 = await expect(locator).toHaveJSProperty('foo.nested.a', 2, { timeout: 1000 }).catch(e => e);
+    const error2 = await expect(locator)
+      .toHaveJSProperty('foo.nested.a', 2, { timeout: 1000 })
+      .catch(e => e);
     expect.soft(stripAnsi(error2.message)).toContain(`Received: 1`);
   });
 });
@@ -254,7 +276,9 @@ test.describe('toHaveClass', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<div class="bar baz"></div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveClass('foo bar baz', { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveClass('foo bar baz', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveClass(expected) failed
 
 Locator:  locator('div')
@@ -276,7 +300,9 @@ Call log:
   test('fail with array', async ({ page }) => {
     await page.setContent('<div class="foo"></div><div class="bar"></div><div class="bar"></div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toHaveClass(['foo', 'bar', /[a-z]az/], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toHaveClass(['foo', 'bar', /[a-z]az/], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveClass(expected) failed`);
     expect(stripAnsi(error.message)).toContain(`Timeout: 1000ms`);
     expect(stripAnsi(error.message)).toContain(`- Expect "toHaveClass" locator('div') with timeout 1000ms`);
@@ -291,7 +317,8 @@ test.describe('toContainClass', () => {
     await expect(locator).toContainClass('bar');
     await expect(locator).toContainClass('baz bar');
     await expect(locator).toContainClass('  bar   foo ');
-    await expect(locator).not.toContainClass('  baz   not-matching '); // Strip whitespace and match individual classes
+    /** Strip whitespace and match individual classes */
+    await expect(locator).not.toContainClass('  baz   not-matching ');
     expect(() => expect(locator).toContainClass(/foo|bar/ as any)).toThrow(/"expected\" argument in toContainClass cannot be a RegExp value/);
   });
 
@@ -303,7 +330,9 @@ test.describe('toContainClass', () => {
   test('fail', async ({ page }) => {
     await page.setContent('<div class="bar baz"></div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toContainClass('does-not-exist', { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainClass('does-not-exist', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toContainClass(expected) failed
 
 Locator:  locator('div')
@@ -320,15 +349,21 @@ Call log:
     await page.setContent('<div class="foo"></div><div class="hello bar"></div><div class="baz"></div>');
     const locator = page.locator('div');
     await expect(locator).toContainClass(['foo', 'hello', 'baz']);
-    expect(() => expect(locator).toContainClass(['foo', 'hello', /baz/] as any)).toThrow(/"expected" argument in toContainClass cannot contain RegExp values/);
-    await expect(locator).not.toHaveClass(['not-there', 'hello', 'baz']); // Class not there
-    await expect(locator).not.toHaveClass(['foo', 'hello']); // Length mismatch
+    expect(() => expect(locator).toContainClass(['foo', 'hello', /baz/] as any)).toThrow(
+      /"expected" argument in toContainClass cannot contain RegExp values/
+    );
+    /** Class not there */
+    await expect(locator).not.toHaveClass(['not-there', 'hello', 'baz']);
+    /** Length mismatch */
+    await expect(locator).not.toHaveClass(['foo', 'hello']);
   });
 
   test('fail with array', async ({ page }) => {
     await page.setContent('<div class="foo"></div><div class="bar"></div><div class="bar"></div>');
     const locator = page.locator('div');
-    const error = await expect(locator).toContainClass(['foo', 'bar', 'baz'], { timeout: 1000 }).catch(e => e);
+    const error = await expect(locator)
+      .toContainClass(['foo', 'bar', 'baz'], { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(locator).toContainClass(expected) failed`);
     expect(stripAnsi(error.message)).toContain(`Timeout: 1000ms`);
     expect(stripAnsi(error.message)).toContain(`- Expect "toContainClass" locator('div') with timeout 1000ms`);
@@ -343,7 +378,9 @@ test.describe('toHaveTitle', () => {
 
   test('fail', async ({ page }) => {
     await page.setContent('<title>Bye</title>');
-    const error = await expect(page).toHaveTitle('Hello', { timeout: 1000 }).catch(e => e);
+    const error = await expect(page)
+      .toHaveTitle('Hello', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(page).toHaveTitle(expected) failed
 
 Expected: "Hello"
@@ -364,7 +401,9 @@ test.describe('toHaveURL', () => {
 
   test('fail string', async ({ page }) => {
     await page.goto('data:text/html,<div>A</div>');
-    const error = await expect(page).toHaveURL('wrong', { timeout: 1000 }).catch(e => e);
+    const error = await expect(page)
+      .toHaveURL('wrong', { timeout: 1000 })
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(page).toHaveURL(expected) failed
 
 Expected: "wrong"
@@ -377,8 +416,10 @@ Call log:
 
   test('fail with invalid argument', async ({ page }) => {
     await page.goto('data:text/html,<div>A</div>');
-    // @ts-expect-error
-    const error = await expect(page).toHaveURL({}).catch(e => e);
+    const error = await expect(page)
+      // @ts-expect-error
+      .toHaveURL({})
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(page).toHaveURL(expected) failed
 
 Error: expected value must be a string or regular expression
@@ -389,7 +430,9 @@ Expected has value: {}
 
   test('fail with positive predicate', async ({ page }) => {
     await page.goto('data:text/html,<div>A</div>');
-    const error = await expect(page).toHaveURL(_url => false).catch(e => e);
+    const error = await expect(page)
+      .toHaveURL(_url => false)
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(page).toHaveURL(expected) failed
 
 Expected: predicate to succeed
@@ -400,7 +443,9 @@ Timeout:  10000ms
 
   test('fail with negative predicate', async ({ page }) => {
     await page.goto('data:text/html,<div>A</div>');
-    const error = await expect(page).not.toHaveURL(_url => true).catch(e => e);
+    const error = await expect(page)
+      .not.toHaveURL(_url => true)
+      .catch(e => e);
     expect(stripAnsi(error.message)).toContain(`expect(page).not.toHaveURL(expected) failed
 
 Expected: predicate to fail
@@ -447,7 +492,9 @@ test.describe('toHaveAttribute', () => {
     await page.setContent('<div checked id=node>Text content</div>');
     const locator = page.locator('#node');
     {
-      const error = await expect(locator).toHaveAttribute('disabled', '', { timeout: 1000 }).catch(e => e);
+      const error = await expect(locator)
+        .toHaveAttribute('disabled', '', { timeout: 1000 })
+        .catch(e => e);
       expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveAttribute(expected) failed
 
 Locator:  locator('#node')
@@ -460,7 +507,9 @@ Call log:
       expect(stripAnsi(error.message)).toContain(`- Expect "toHaveAttribute" locator('#node') with timeout 1000ms`);
     }
     {
-      const error = await expect(locator).toHaveAttribute('disabled', /.*/, { timeout: 1000 }).catch(e => e);
+      const error = await expect(locator)
+        .toHaveAttribute('disabled', /.*/, { timeout: 1000 })
+        .catch(e => e);
       expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveAttribute(expected) failed
 
 Locator: locator('#node')
@@ -482,7 +531,9 @@ Call log:
     await expect(locator).toHaveAttribute('checked', '');
     await expect(locator).toHaveAttribute('checked', /.*/);
     {
-      const error = await expect(locator).not.toHaveAttribute('checked', '', { timeout: 1000 }).catch(e => e);
+      const error = await expect(locator)
+        .not.toHaveAttribute('checked', '', { timeout: 1000 })
+        .catch(e => e);
       expect(stripAnsi(error.message)).toContain(`expect(locator).not.toHaveAttribute(expected) failed
 
 Locator:  locator('#node')
@@ -495,7 +546,9 @@ Call log:
       expect(stripAnsi(error.message)).toContain(`- Expect "not toHaveAttribute" locator('#node') with timeout 1000ms`);
     }
     {
-      const error = await expect(locator).not.toHaveAttribute('checked', /.*/, { timeout: 1000 }).catch(e => e);
+      const error = await expect(locator)
+        .not.toHaveAttribute('checked', /.*/, { timeout: 1000 })
+        .catch(e => e);
       expect(stripAnsi(error.message)).toContain(`expect(locator).not.toHaveAttribute(expected) failed
 
 Locator: locator('#node')
@@ -591,7 +644,7 @@ test.describe('toBeInViewport', () => {
     await expect(page.locator('div')).toBeInViewport({ ratio: 0.2 });
 
     await expect(page.locator('div')).toBeInViewport({ ratio: 0.24 });
-    // In this test, element's ratio is 0.25.
+    /** In this test, element's ratio is 0.25. */
     await expect(page.locator('div')).toBeInViewport({ ratio: 0.25 });
     await expect(page.locator('div')).not.toBeInViewport({ ratio: 0.26 });
 
@@ -625,7 +678,9 @@ test.describe('toBeInViewport', () => {
 
 test('toHaveCount should not produce logs twice', async ({ page }) => {
   await page.setContent('<select><option>One</option></select>');
-  const error = await expect(page.locator('option')).toHaveCount(2, { timeout: 2000 }).catch(e => e);
+  const error = await expect(page.locator('option'))
+    .toHaveCount(2, { timeout: 2000 })
+    .catch(e => e);
   const waitingForMessage = `waiting for locator('option')`;
   expect(error.message).toContain(waitingForMessage);
   expect(error.message).toContain(`locator resolved to 1 element`);
@@ -635,7 +690,9 @@ test('toHaveCount should not produce logs twice', async ({ page }) => {
 
 test('toHaveText should not produce logs twice', async ({ page }) => {
   await page.setContent('<div>hello</div>');
-  const error = await expect(page.locator('div')).toHaveText('world', { timeout: 2000 }).catch(e => e);
+  const error = await expect(page.locator('div'))
+    .toHaveText('world', { timeout: 2000 })
+    .catch(e => e);
   const waitingForMessage = `waiting for locator('div')`;
   expect(error.message).toContain(waitingForMessage);
   expect(error.message).toContain(`locator resolved to <div>hello</div>`);
@@ -645,7 +702,9 @@ test('toHaveText should not produce logs twice', async ({ page }) => {
 
 test('toHaveText that does not match should not produce logs twice', async ({ page }) => {
   await page.setContent('<div>hello</div>');
-  const error = await expect(page.locator('span')).toHaveText('world', { timeout: 2000 }).catch(e => e);
+  const error = await expect(page.locator('span'))
+    .toHaveText('world', { timeout: 2000 })
+    .catch(e => e);
   const waitingForMessage = `waiting for locator('span')`;
   expect(error.message).toContain(waitingForMessage);
   expect(error.message).not.toContain('locator resolved to');
@@ -654,7 +713,9 @@ test('toHaveText that does not match should not produce logs twice', async ({ pa
 
 test('strict mode violation error format', async ({ page }) => {
   await page.setContent('<div>a</div><div>b</div>');
-  const error = await expect(page.locator('div')).toHaveText('foo').catch(e => e);
+  const error = await expect(page.locator('div'))
+    .toHaveText('foo')
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toHaveText(expected) failed
 
 Locator: locator('div')
@@ -669,7 +730,9 @@ Call log:
 
 test('invalid selector error format', async ({ page }) => {
   await page.setContent('<div>a</div><div>b</div>');
-  const error = await expect(page.locator('##')).toBeVisible().catch(e => e);
+  const error = await expect(page.locator('##'))
+    .toBeVisible()
+    .catch(e => e);
   expect(stripAnsi(error.message)).toContain(`expect(locator).toBeVisible() failed
 
 Locator: ##
@@ -682,10 +745,12 @@ Call log:
 
 test('should report expect error details when page closes during expect', async ({ page }) => {
   await page.setContent(`<div>hello</div>`);
-  const promise = expect(page.locator('div')).toHaveText('world', { timeout: 10000 }).catch((e: Error) => e);
+  const promise = expect(page.locator('div'))
+    .toHaveText('world', { timeout: 10000 })
+    .catch((e: Error) => e);
   await page.waitForTimeout(1000);
   await page.close();
-  const error = await promise as Error;
+  const error = (await promise) as Error;
   expect(stripAnsi(error.message)).toContain('expect(locator).toHaveText(expected) failed');
   expect(stripAnsi(error.message)).toContain('Expected: "world"');
   expect(stripAnsi(error.message)).toContain('Received: "hello"');
@@ -693,9 +758,11 @@ test('should report expect error details when page closes during expect', async 
 
 test('should report page close reason when page closes during expect', async ({ page }) => {
   await page.setContent(`<div>hello</div>`);
-  const promise = expect(page.locator('non-existent')).toHaveText('world', { timeout: 10000 }).catch((e: Error) => e);
+  const promise = expect(page.locator('non-existent'))
+    .toHaveText('world', { timeout: 10000 })
+    .catch((e: Error) => e);
   await page.close({ reason: 'Bye bye.' });
-  const error = await promise as Error;
+  const error = (await promise) as Error;
   expect(stripAnsi(error.message)).toContain('expect(locator).toHaveText(expected) failed');
   expect(stripAnsi(error.message)).toContain('Bye bye.');
   expect(stripAnsi(error.message)).not.toContain('Internal server error');

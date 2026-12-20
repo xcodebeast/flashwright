@@ -62,10 +62,11 @@ for (const status of [200, 302]) {
       { name: 'Proxy-Authenticate', value: 'Basic realm="five, six"' },
       { name: 'Proxy-Authenticate', value: 'Basic realm="five, six"' },
     ];
-    server.setRoute('/headers', (request, response) => {
+    server.setRoute('/headers', (_request, response) => {
       response.writeHead(status, [
-        'Content-Type', 'text/html',
-        ...status === 302 ? ['Location', '/empty.html'] : [],
+        'Content-Type',
+        'text/html',
+        ...(status === 302 ? ['Location', '/empty.html'] : []),
         ...headers.flatMap(({ name, value }) => [name, value]),
       ]);
       response.end('body');
@@ -78,20 +79,19 @@ for (const status of [200, 302]) {
 }
 
 it('should preserve synthesized response header fields', async ({ page, server }) => {
-  const cookies = [
-    'a=b; Expires=Wed, 21 Oct 2037 07:28:00 GMT',
-    'c=d; Expires=Wed, 21 Oct 2037 07:28:00 GMT; Path=/',
-  ];
-  await page.route('**/headers', route => route.fulfill({
-    contentType: 'text/html',
-    headers: {
-      'X-Literal': 'first, "second, third"',
-      'Date': 'Wed, 21 Oct 2037 07:28:00 GMT',
-      'Set-Cookie': cookies.join('\n'),
-      'WWW-Authenticate': 'Digest realm="one, two", qop="auth, auth-int"',
-    },
-    body: 'fulfilled',
-  }));
+  const cookies = ['a=b; Expires=Wed, 21 Oct 2037 07:28:00 GMT', 'c=d; Expires=Wed, 21 Oct 2037 07:28:00 GMT; Path=/'];
+  await page.route('**/headers', route =>
+    route.fulfill({
+      contentType: 'text/html',
+      headers: {
+        'X-Literal': 'first, "second, third"',
+        'Date': 'Wed, 21 Oct 2037 07:28:00 GMT',
+        'Set-Cookie': cookies.join('\n'),
+        'WWW-Authenticate': 'Digest realm="one, two", qop="auth, auth-int"',
+      },
+      body: 'fulfilled',
+    })
+  );
   const response = await page.goto(server.PREFIX + '/headers');
   expect(await response.text()).toBe('fulfilled');
   await expectHeaderFields(response, [
@@ -137,26 +137,25 @@ it('should report current effective fields after cache revalidation', async ({ p
   const cached = await fetchResponse(page, url);
 
   expect(validators).toEqual([undefined, '"v1"']);
-  for (const { fetched } of [initial, revalidated, cached])
+  for (const { fetched } of [initial, revalidated, cached]) {
     expect(fetched).toEqual({ status: 200, body: 'cached-body' });
+  }
   expect([initial.response.status(), revalidated.response.status(), cached.response.status()]).toEqual([200, 304, 200]);
   expect(await initial.response.headerValue('x-change')).toBe('old, literal, old-second');
   expect(await revalidated.response.headerValues('x-keep')).toEqual([]);
   expect(await revalidated.response.headerValues('x-change')).toEqual(['new, literal', 'new-second']);
-  expect(await revalidated.response.headerValues('set-cookie')).toEqual([
-    'new=value; Expires=Wed, 21 Oct 2037 07:28:00 GMT',
-    'new2=value; Path=/',
-  ]);
+  expect(await revalidated.response.headerValues('set-cookie')).toEqual(['new=value; Expires=Wed, 21 Oct 2037 07:28:00 GMT', 'new2=value; Path=/']);
   expect(await revalidated.response.headerValues('www-authenticate')).toEqual(['Basic realm="new, realm"', 'Basic realm="new-second"']);
   expect(await revalidated.response.headerValues('proxy-authenticate')).toEqual(['Basic realm="new, proxy"', 'Basic realm="new-proxy-second"']);
   expect(await cached.response.headerValues('x-keep')).toEqual(['first, literal, second']);
   expect(await cached.response.headerValues('x-change')).toEqual(['new, literal, new-second']);
-  for (const name of ['set-cookie', 'www-authenticate', 'proxy-authenticate'])
+  for (const name of ['set-cookie', 'www-authenticate', 'proxy-authenticate']) {
     expect(await cached.response.headerValues(name)).toEqual([]);
+  }
 });
 
 it('should report a standalone 304 response without waiting for a cache merge', async ({ page, server }) => {
-  server.setRoute('/standalone-304', (request, response) => {
+  server.setRoute('/standalone-304', (_request, response) => {
     response.writeHead(304, {
       'X-Literal': 'standalone, value',
       'Cache-Control': 'no-store',

@@ -23,11 +23,12 @@ const __testHookLookup = (hostname: string): LookupAddress[] => {
   interceptedHostnameLookup = hostname;
   if (hostname === 'localhost') {
     return [
-      // First two do are not served (at least on macOS).
+      /** First two do are not served (at least on macOS). */
       { address: '::2', family: 6 },
       { address: '127.0.0.2', family: 4 },
       { address: '::1', family: 6 },
-      { address: '127.0.0.1', family: 4 }];
+      { address: '127.0.0.1', family: 4 },
+    ];
   } else {
     throw new Error(`Failed to resolve hostname: ${hostname}`);
   }
@@ -37,9 +38,9 @@ let interceptedHostnameLookup: string | undefined;
 
 it.beforeEach(({ server }) => {
   interceptedHostnameLookup = undefined;
-  // Force a new connection every time, so that we can intercept the hostname lookup.
+  /** Force a new connection every time, so that we can intercept the hostname lookup. */
   server.setExtraHeaders('/simple.json', {
-    'Connection': 'close',
+    Connection: 'close',
   });
 });
 
@@ -60,12 +61,11 @@ it('get should work on request fixture', async ({ request, server }) => {
 it('https post should work with ignoreHTTPSErrors option', async ({ context, httpsServer }) => {
   const response = await context.request.post(httpsServer.EMPTY_PAGE, {
     ignoreHTTPSErrors: true,
-    __testHookLookup
+    __testHookLookup,
   } as any);
   expect(response.status()).toBe(200);
   expect(interceptedHostnameLookup).toBe('localhost');
 });
-
 
 it('should work with ip6 and port as the host', async ({ request, server }) => {
   it.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');

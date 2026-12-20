@@ -45,7 +45,7 @@ test.beforeAll(() => {
 test('selenium grid 3.141.59 standalone chromium', async ({ browserName, childProcess, waitForPort, browserType }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const grid = childProcess({
     command: ['java', `-Dwebdriver.chrome.driver=${chromeDriver}`, '-jar', standalone_3_141_59, '-config', writeSeleniumConfig(testInfo, port)],
     cwd: __dirname,
@@ -68,7 +68,7 @@ test('selenium grid 3.141.59 standalone chromium', async ({ browserName, childPr
 test('selenium grid 3.141.59 hub + node chromium', async ({ browserName, childProcess, waitForPort, browserType }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const hub = childProcess({
     command: ['java', '-jar', standalone_3_141_59, '-role', 'hub', '-port', String(port)],
     cwd: __dirname,
@@ -76,13 +76,21 @@ test('selenium grid 3.141.59 hub + node chromium', async ({ browserName, childPr
   await waitForPort(port);
 
   const node = childProcess({
-    command: ['java', `-Dwebdriver.chrome.driver=${chromeDriver}`, '-jar', standalone_3_141_59, '-role', 'node', '-host', '127.0.0.1', '-hub', `http://127.0.0.1:${port}/grid/register`],
+    command: [
+      'java',
+      `-Dwebdriver.chrome.driver=${chromeDriver}`,
+      '-jar',
+      standalone_3_141_59,
+      '-role',
+      'node',
+      '-host',
+      '127.0.0.1',
+      '-hub',
+      `http://127.0.0.1:${port}/grid/register`,
+    ],
     cwd: __dirname,
   });
-  await Promise.all([
-    node.waitForOutput('The node is registered to the hub and ready to use'),
-    hub.waitForOutput('Registered a node'),
-  ]);
+  await Promise.all([node.waitForOutput('The node is registered to the hub and ready to use'), hub.waitForOutput('Registered a node')]);
 
   const __testHookSeleniumRemoteURL = `http://127.0.0.1:${port}/wd/hub`;
   const browser = await browserType.launch({ __testHookSeleniumRemoteURL } as any);
@@ -101,9 +109,17 @@ test('selenium grid 3.141.59 hub + node chromium', async ({ browserName, childPr
 test('selenium grid 4.8.3 standalone chromium', async ({ browserName, childProcess, waitForPort, browserType }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const grid = childProcess({
-    command: ['java', `-Dwebdriver.chrome.driver=${chromeDriver}`, '-jar', selenium_4_8_3, 'standalone', '--config', writeSeleniumConfig(testInfo, port)],
+    command: [
+      'java',
+      `-Dwebdriver.chrome.driver=${chromeDriver}`,
+      '-jar',
+      selenium_4_8_3,
+      'standalone',
+      '--config',
+      writeSeleniumConfig(testInfo, port),
+    ],
     cwd: __dirname,
   });
   await waitForPort(port);
@@ -124,7 +140,7 @@ test('selenium grid 4.8.3 standalone chromium', async ({ browserName, childProce
 test('selenium grid 4.8.3 hub + node chromium', async ({ browserName, childProcess, waitForPort, browserType }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const hub = childProcess({
     command: ['java', '-jar', selenium_4_8_3, 'hub', '--port', String(port)],
     cwd: __dirname,
@@ -133,13 +149,20 @@ test('selenium grid 4.8.3 hub + node chromium', async ({ browserName, childProce
   const __testHookSeleniumRemoteURL = `http://127.0.0.1:${port}/`;
 
   const node = childProcess({
-    command: ['java', `-Dwebdriver.chrome.driver=${chromeDriver}`, '-jar', selenium_4_8_3, 'node', '--grid-url', `http://127.0.0.1:${port}`, '--port', String(port + 1)],
+    command: [
+      'java',
+      `-Dwebdriver.chrome.driver=${chromeDriver}`,
+      '-jar',
+      selenium_4_8_3,
+      'node',
+      '--grid-url',
+      `http://127.0.0.1:${port}`,
+      '--port',
+      String(port + 1),
+    ],
     cwd: __dirname,
   });
-  await Promise.all([
-    node.waitForOutput('Node has been added'),
-    hub.waitForOutput('from DOWN to UP'),
-  ]);
+  await Promise.all([node.waitForOutput('Node has been added'), hub.waitForOutput('from DOWN to UP')]);
 
   const browser = await browserType.launch({ __testHookSeleniumRemoteURL } as any);
   const page = await browser.newPage();
@@ -156,9 +179,17 @@ test('selenium grid 4.8.3 hub + node chromium', async ({ browserName, childProce
 test('selenium grid 4.8.3 standalone chromium broken driver', async ({ browserName, childProcess, waitForPort, browserType }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const grid = childProcess({
-    command: ['java', `-Dwebdriver.chrome.driver=${brokenDriver}`, '-jar', selenium_4_8_3, 'standalone', '--config', writeSeleniumConfig(testInfo, port)],
+    command: [
+      'java',
+      `-Dwebdriver.chrome.driver=${brokenDriver}`,
+      '-jar',
+      selenium_4_8_3,
+      'standalone',
+      '--config',
+      writeSeleniumConfig(testInfo, port),
+    ],
     cwd: __dirname,
   });
   await waitForPort(port);
@@ -170,7 +201,7 @@ test('selenium grid 4.8.3 standalone chromium broken driver', async ({ browserNa
   expect(grid.output).not.toContain('Starting ChromeDriver');
 });
 
-test('selenium grid 3.141.59 standalone non-chromium', async ({ browserName, browserType }, testInfo) => {
+test('selenium grid 3.141.59 standalone non-chromium', async ({ browserName, browserType }, _testInfo) => {
   test.skip(browserName === 'chromium');
 
   const __testHookSeleniumRemoteURL = `http://127.0.0.1:4444/wd/hub`;
@@ -181,7 +212,7 @@ test('selenium grid 3.141.59 standalone non-chromium', async ({ browserName, bro
 test('selenium grid 3.141.59 standalone chromium through run-driver', async ({ browserName, childProcess, waitForPort }, testInfo) => {
   test.skip(browserName !== 'chromium');
 
-  const port = (testInfo.workerIndex * 5) + 15123;
+  const port = testInfo.workerIndex * 5 + 15123;
   const grid = childProcess({
     command: ['java', `-Dwebdriver.chrome.driver=${chromeDriver}`, '-jar', standalone_3_141_59, '-config', writeSeleniumConfig(testInfo, port)],
     cwd: __dirname,
@@ -196,12 +227,14 @@ test('selenium grid 3.141.59 standalone chromium through run-driver', async ({ b
   await page.setContent('<title>Hello world</title><div>Get Started</div>');
   await page.click('text=Get Started');
   await expect(page).toHaveTitle('Hello world');
-  // Note: it is important to stop the driver without explicitly closing the browser.
-  // It should terminate selenium session in this case.
+  /**
+   * Note: it is important to stop the driver without explicitly closing the browser.
+   * It should terminate selenium session in this case.
+   */
   await stop();
 
   expect(grid.output).toContain('Starting ChromeDriver');
   expect(grid.output).toContain('Started new session');
-  // It is important that selenium session is terminated.
+  /** It is important that selenium session is terminated. */
   await grid.waitForOutput('Removing session');
 });

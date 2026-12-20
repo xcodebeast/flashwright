@@ -16,18 +16,22 @@
 
 import { expect, electronTest as test } from './electronTest';
 
-test('should discover WebContentsViews via Playwright electron API', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39427' },
-}, async ({ launchElectronApp, electronMajorVersion }) => {
-  test.skip(electronMajorVersion < 30, 'WebContentsView was introduced in Electron 30');
-  test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39427' });
+test(
+  'should discover WebContentsViews via Playwright electron API',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39427' },
+  },
+  async ({ launchElectronApp, electronMajorVersion }) => {
+    test.skip(electronMajorVersion < 30, 'WebContentsView was introduced in Electron 30');
+    test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39427' });
 
-  const app = await launchElectronApp('electron-webcontentsview-app.js');
+    const app = await launchElectronApp('electron-webcontentsview-app.js');
 
-  const window = await app.firstWindow();
-  expect(await window.title()).toBe('WebContentsView1');
+    const window = await app.firstWindow();
+    expect(await window.title()).toBe('WebContentsView1');
 
-  await expect.poll(() => app.windows().length, { timeout: 10000 }).toBe(3);
-  const titles = await Promise.all(app.windows().map(w => w.title()));
-  expect(titles.sort()).toEqual(['WebContentsView1', 'WebContentsView2', 'WebContentsView3']);
-});
+    await expect.poll(() => app.windows().length, { timeout: 10000 }).toBe(3);
+    const titles = await Promise.all(app.windows().map(w => w.title()));
+    expect(titles.sort()).toEqual(['WebContentsView1', 'WebContentsView2', 'WebContentsView3']);
+  }
+);

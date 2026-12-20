@@ -56,14 +56,14 @@ it('should throw for detached nodes', async ({ page, server }) => {
   const button = await page.$('button');
   await page.evaluate(button => button.remove(), button);
   let error = null;
-  await button.click().catch(err => error = err);
+  await button.click().catch(err => (error = err));
   expect(error.message).toContain('Element is not attached to the DOM');
 });
 
 it('should throw for hidden nodes with force', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/button.html');
   const button = await page.$('button');
-  await page.evaluate(button => button.style.display = 'none', button);
+  await page.evaluate(button => (button.style.display = 'none'), button);
   const error = await button.click({ force: true }).catch(err => err);
   expect(error.message).toContain('Element is not visible');
 });
@@ -71,12 +71,12 @@ it('should throw for hidden nodes with force', async ({ page, server }) => {
 it('should throw for recursively hidden nodes with force', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/button.html');
   const button = await page.$('button');
-  await page.evaluate(button => button.parentElement.style.display = 'none', button);
+  await page.evaluate(button => (button.parentElement.style.display = 'none'), button);
   const error = await button.click({ force: true }).catch(err => err);
   expect(error.message).toContain('Element is not visible');
 });
 
-it('should throw for <br> elements with force', async ({ page, server }) => {
+it('should throw for <br> elements with force', async ({ page, server: _server }) => {
   await page.setContent('hello<br>goodbye');
   const br = await page.$('br');
   const error = await br.click({ force: true }).catch(err => err);
@@ -88,7 +88,7 @@ it('should double click the button', async ({ page, server }) => {
   await page.evaluate(() => {
     window['double'] = false;
     const button = document.querySelector('button');
-    button.addEventListener('dblclick', event => {
+    button.addEventListener('dblclick', _event => {
       window['double'] = true;
     });
   });

@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -101,8 +101,10 @@ export class BrowserHandler {
       targetInfo: target.info()
     });
     session.setHandler(new PageHandler(target, session, channel));
-    // Start screencast only after page handler is created, so that
-    // any screencast frames are actually sent to the client.
+    /**
+     * Start screencast only after page handler is created, so that
+     * any screencast frames are actually sent to the client.
+     */
     if (target.browserContext().screencastOptions)
       target.startScreencast(target.browserContext().screencastOptions);
   }
@@ -141,8 +143,10 @@ export class BrowserHandler {
       "navigator:browser"
     );
     if (browserWindow && browserWindow.gBrowserInit) {
-      // idleTasksFinishedPromise does not resolve when the window
-      // is closed early enough, so we race against window closure.
+      /**
+       * idleTasksFinishedPromise does not resolve when the window
+       * is closed early enough, so we race against window closure.
+       */
       await Promise.race([
         browserWindow.gBrowserInit.idleTasksFinishedPromise,
         waitForWindowClosed(browserWindow),
@@ -170,7 +174,7 @@ export class BrowserHandler {
   }
 
   ['Browser.clearCache']() {
-    // Clearing only the context cache does not work: https://bugzilla.mozilla.org/show_bug.cgi?id=1819147
+    /** Clearing only the context cache does not work: https://bugzilla.mozilla.org/show_bug.cgi?id=1819147 */
     Services.cache2.clear();
     ChromeUtils.clearResourceCache({
       types: ["stylesheet"],

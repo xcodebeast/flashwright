@@ -45,8 +45,9 @@ import type { ConnectionTransport } from './transport';
 import type * as types from './types';
 import type * as channels from './channels';
 
-export const kNoXServerRunningError = 'Looks like you launched a headed browser without having a XServer running.\n' +
-  'Set either \'headless: true\' or use \'xvfb-run <your-playwright-app>\' before running Playwright.\n\n<3 Playwright Team';
+export const kNoXServerRunningError =
+  'Looks like you launched a headed browser without having a XServer running.\n' +
+  "Set either 'headless: true' or use 'xvfb-run <your-playwright-app>' before running Playwright.\n\n<3 Playwright Team";
 
 export abstract class BrowserType extends SdkObject {
   private _name: BrowserName;
@@ -69,14 +70,21 @@ export abstract class BrowserType extends SdkObject {
   async launch(progress: Progress, options: types.LaunchOptions, protocolLogger?: types.ProtocolLogger): Promise<Browser> {
     options = this._validateLaunchOptions(options);
     const seleniumHubUrl = (options as any).__testHookSeleniumRemoteURL || process.env.SELENIUM_REMOTE_URL;
-    if (seleniumHubUrl)
+    if (seleniumHubUrl) {
       return this.launchWithSeleniumHub(progress, seleniumHubUrl, options);
-    return this._innerLaunchWithRetries(progress, options, undefined, helper.debugProtocolLogger(protocolLogger)).catch(e => { throw this._rewriteStartupLog(e); });
+    }
+    return this._innerLaunchWithRetries(progress, options, undefined, helper.debugProtocolLogger(protocolLogger)).catch(e => {
+      throw this._rewriteStartupLog(e);
+    });
   }
 
-  async launchPersistentContext(progress: Progress, userDataDir: string, options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean, socksProxyPort?: number }): Promise<BrowserContext> {
+  async launchPersistentContext(
+    progress: Progress,
+    userDataDir: string,
+    options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean; socksProxyPort?: number }
+  ): Promise<BrowserContext> {
     const launchOptions = this._validateLaunchOptions(options);
-    // Note: Any initial TLS requests will fail since we rely on the Page/Frames initialize which sets ignoreHTTPSErrors.
+    /** Note: Any initial TLS requests will fail since we rely on the Page/Frames initialize which sets ignoreHTTPSErrors. */
     let clientCertificatesProxy: ClientCertificatesProxy | undefined;
     if (options.clientCertificates?.length) {
       clientCertificatesProxy = await ClientCertificatesProxy.create(progress, options);
@@ -85,7 +93,9 @@ export abstract class BrowserType extends SdkObject {
       options.internalIgnoreHTTPSErrors = true;
     }
     try {
-      const browser = await this._innerLaunchWithRetries(progress, launchOptions, options, helper.debugProtocolLogger(), userDataDir).catch(e => { throw this._rewriteStartupLog(e); });
+      const browser = await this._innerLaunchWithRetries(progress, launchOptions, options, helper.debugProtocolLogger(), userDataDir).catch(e => {
+        throw this._rewriteStartupLog(e);
+      });
       browser._defaultContext!._clientCertificatesProxy = clientCertificatesProxy;
       return browser._defaultContext!;
     } catch (error) {
@@ -94,11 +104,17 @@ export abstract class BrowserType extends SdkObject {
     }
   }
 
-  private async _innerLaunchWithRetries(progress: Progress, options: types.LaunchOptions, persistent: types.BrowserContextOptions | undefined, protocolLogger: types.ProtocolLogger, userDataDir?: string): Promise<Browser> {
+  private async _innerLaunchWithRetries(
+    progress: Progress,
+    options: types.LaunchOptions,
+    persistent: types.BrowserContextOptions | undefined,
+    protocolLogger: types.ProtocolLogger,
+    userDataDir?: string
+  ): Promise<Browser> {
     try {
       return await this._innerLaunch(progress, options, persistent, protocolLogger, userDataDir);
     } catch (error) {
-      // @see https://github.com/microsoft/playwright/issues/5214
+      /** @see https://github.com/microsoft/playwright/issues/5214 */
       const errorMessage = typeof error === 'object' && typeof error.message === 'string' ? error.message : '';
       if (errorMessage.includes('Inconsistency detected by ld.so')) {
         progress.log(`<restarting browser due to hitting race condition in glibc>`);
@@ -108,18 +124,27 @@ export abstract class BrowserType extends SdkObject {
     }
   }
 
-  private async _innerLaunch(progress: Progress, options: types.LaunchOptions, persistent: types.BrowserContextOptions | undefined, protocolLogger: types.ProtocolLogger, maybeUserDataDir?: string): Promise<Browser> {
+  private async _innerLaunch(
+    progress: Progress,
+    options: types.LaunchOptions,
+    persistent: types.BrowserContextOptions | undefined,
+    protocolLogger: types.ProtocolLogger,
+    maybeUserDataDir?: string
+  ): Promise<Browser> {
     options.proxy = options.proxy ? normalizeProxySettings(options.proxy) : undefined;
     const browserLogsCollector = new RecentLogsCollector();
-    // Flashwright: a warm test session may have handed this worker a running browser that was
-    // launched with the same options (see browserHandoff.ts).
+    /**
+     * Flashwright: a warm test session may have handed this worker a running browser that was
+     * launched with the same options (see browserHandoff.ts).
+     */
     const offer = persistent ? undefined : takeBrowserOffer(this._name, options);
     const { browserProcess, userDataDir, artifactsDir, transport, wsEndpoint } = offer
       ? await this._adoptProcess(progress, offer, options, browserLogsCollector)
       : await this._launchProcess(progress, options, !!persistent, browserLogsCollector, maybeUserDataDir);
     try {
-      if ((options as any).__testHookBeforeCreateBrowser)
+      if ((options as any).__testHookBeforeCreateBrowser) {
         await progress.race((options as any).__testHookBeforeCreateBrowser());
+      }
       const browserOptions: BrowserOptions = {
         name: this._name,
         browserType: this._name,
@@ -142,14 +167,16 @@ export abstract class BrowserType extends SdkObject {
         adoptContexts: offer?.metadata.contexts,
         noExtensions: this._name === 'chromium' && launchesWithoutExtensions(options),
       };
-      if (persistent)
+      if (persistent) {
         validateBrowserContextOptions(persistent, browserOptions);
+      }
       copyTestHooks(options, browserOptions);
       const browser = await progress.race(this.connectToTransport(transport, browserOptions, browserLogsCollector));
       (browser as any)._userDataDirForTest = userDataDir;
-      // We assume no control when using custom arguments, and do not prepare the default context in that case.
-      if (persistent && !options.ignoreAllDefaultArgs)
+      /** We assume no control when using custom arguments, and do not prepare the default context in that case. */
+      if (persistent && !options.ignoreAllDefaultArgs) {
         await browser._defaultContext!.loadDefaultContext(progress);
+      }
       return browser;
     } catch (error) {
       await progress.race(browserProcess.close().catch(() => {}));
@@ -158,11 +185,7 @@ export abstract class BrowserType extends SdkObject {
   }
 
   private async _prepareToLaunch(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string | undefined) {
-    const {
-      ignoreDefaultArgs,
-      ignoreAllDefaultArgs,
-      args = [],
-    } = options;
+    const { ignoreDefaultArgs, ignoreAllDefaultArgs, args = [] } = options;
     const tempDirectories: string[] = [];
     let artifactsDir: string;
     if (options.artifactsDir) {
@@ -174,9 +197,10 @@ export abstract class BrowserType extends SdkObject {
 
     if (userDataDir) {
       assert(path.isAbsolute(userDataDir), 'userDataDir must be an absolute path');
-      // Firefox bails if the profile directory does not exist, Chrome creates it. We ensure consistent behavior here.
-      if (!await existsAsync(userDataDir))
+      /** Firefox bails if the profile directory does not exist, Chrome creates it. We ensure consistent behavior here. */
+      if (!(await existsAsync(userDataDir))) {
         await fs.promises.mkdir(userDataDir, { recursive: true, mode: 0o700 });
+      }
     } else {
       userDataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), `playwright_${this._name}dev_profile-`));
       tempDirectories.push(userDataDir);
@@ -184,12 +208,13 @@ export abstract class BrowserType extends SdkObject {
     await this.prepareUserDataDir(options, userDataDir);
 
     const browserArguments: string[] = [];
-    if (ignoreAllDefaultArgs)
+    if (ignoreAllDefaultArgs) {
       browserArguments.push(...args);
-    else if (ignoreDefaultArgs)
+    } else if (ignoreDefaultArgs) {
       browserArguments.push(...(await this.defaultArgs(options, isPersistent, userDataDir)).filter(arg => ignoreDefaultArgs.indexOf(arg) === -1));
-    else
-      browserArguments.push(...await this.defaultArgs(options, isPersistent, userDataDir));
+    } else {
+      browserArguments.push(...(await this.defaultArgs(options, isPersistent, userDataDir)));
+    }
 
     let executable: string;
     const customExecutablePath = await this.resolveExecutablePath(options);
@@ -197,8 +222,9 @@ export abstract class BrowserType extends SdkObject {
       executable = customExecutablePath;
     } else {
       const registryExecutable = registry.findExecutable(this.getExecutableName(options));
-      if (!registryExecutable || registryExecutable.browserName !== this._name)
+      if (!registryExecutable || registryExecutable.browserName !== this._name) {
         throw new Error(`Unsupported ${this._name} channel "${options.channel}"`);
+      }
       executable = registryExecutable.executablePathOrDie(this.attribution.playwright.options.sdkLanguage);
       await registry.validateHostRequirementsForExecutablesIfNeeded([registryExecutable], this.attribution.playwright.options.sdkLanguage);
     }
@@ -206,51 +232,59 @@ export abstract class BrowserType extends SdkObject {
     return { executable, browserArguments, userDataDir, artifactsDir, tempDirectories };
   }
 
-  private async _launchProcess(progress: Progress, options: types.LaunchOptions, isPersistent: boolean, browserLogsCollector: RecentLogsCollector, userDataDir?: string): Promise<{ browserProcess: BrowserProcess, artifactsDir: string, userDataDir: string, transport: ConnectionTransport, wsEndpoint?: string }> {
-    const {
-      handleSIGINT = true,
-      handleSIGTERM = true,
-      handleSIGHUP = true,
-    } = options;
+  private async _launchProcess(
+    progress: Progress,
+    options: types.LaunchOptions,
+    isPersistent: boolean,
+    browserLogsCollector: RecentLogsCollector,
+    userDataDir?: string
+  ): Promise<{ browserProcess: BrowserProcess; artifactsDir: string; userDataDir: string; transport: ConnectionTransport; wsEndpoint?: string }> {
+    const { handleSIGINT = true, handleSIGTERM = true, handleSIGHUP = true } = options;
 
     const env = options.env ? envArrayToObject(options.env) : process.env;
     const prepared = await progress.race(this._prepareToLaunch(options, isPersistent, userDataDir));
 
-    // Note: it is important to define these variables before launchProcess, so that we don't get
-    // "Cannot access 'browserServer' before initialization" if something went wrong.
+    /**
+     * Note: it is important to define these variables before launchProcess, so that we don't get
+     * "Cannot access 'browserServer' before initialization" if something went wrong.
+     */
     let transport: ConnectionTransport | undefined = undefined;
     let browserProcess: BrowserProcess | undefined = undefined;
     const exitPromise = new ManualPromise();
-    const { launchedProcess, gracefullyClose, kill, killAndCleanup, release } = await progress.race(launchProcess({
-      command: prepared.executable,
-      args: prepared.browserArguments,
-      env: this.amendEnvironment(env, prepared.userDataDir, isPersistent, options),
-      handleSIGINT,
-      handleSIGTERM,
-      handleSIGHUP,
-      log: (message: string) => {
-        progress.log(message);
-        browserLogsCollector.log(message);
-      },
-      stdio: 'pipe',
-      tempDirectories: prepared.tempDirectories,
-      attemptToGracefullyClose: async () => {
-        if ((options as any).__testHookGracefullyClose)
-          await (options as any).__testHookGracefullyClose();
-        if (transport) {
-          // We try to gracefully close to prevent crash reporting and core dumps.
-          this.attemptToGracefullyCloseBrowser(transport);
-        } else {
-          throw new Error('Force-killing the browser because no transport is available to gracefully close it.');
-        }
-      },
-      onExit: (exitCode, signal) => {
-        // Unblock launch when browser prematurely exits.
-        exitPromise.resolve();
-        if (browserProcess && browserProcess.onclose)
-          browserProcess.onclose(exitCode, signal);
-      },
-    }));
+    const { launchedProcess, gracefullyClose, kill, killAndCleanup, release } = await progress.race(
+      launchProcess({
+        command: prepared.executable,
+        args: prepared.browserArguments,
+        env: this.amendEnvironment(env, prepared.userDataDir, isPersistent, options),
+        handleSIGINT,
+        handleSIGTERM,
+        handleSIGHUP,
+        log: (message: string) => {
+          progress.log(message);
+          browserLogsCollector.log(message);
+        },
+        stdio: 'pipe',
+        tempDirectories: prepared.tempDirectories,
+        attemptToGracefullyClose: async () => {
+          if ((options as any).__testHookGracefullyClose) {
+            await (options as any).__testHookGracefullyClose();
+          }
+          if (transport) {
+            /** We try to gracefully close to prevent crash reporting and core dumps. */
+            this.attemptToGracefullyCloseBrowser(transport);
+          } else {
+            throw new Error('Force-killing the browser because no transport is available to gracefully close it.');
+          }
+        },
+        onExit: (exitCode, signal) => {
+          /** Unblock launch when browser prematurely exits. */
+          exitPromise.resolve();
+          if (browserProcess && browserProcess.onclose) {
+            browserProcess.onclose(exitCode, signal);
+          }
+        },
+      })
+    );
 
     const closeOrKill = (timeout: number) => closeOrKillProcess(gracefullyClose, kill, timeout);
     browserProcess = {
@@ -274,7 +308,13 @@ export abstract class BrowserType extends SdkObject {
       if (!this.supportsPipeTransport(options)) {
         transport = await WebSocketTransport.connect(progress, wsEndpoint!);
       } else {
-        const stdio = launchedProcess.stdio as unknown as [NodeJS.ReadableStream, NodeJS.WritableStream, NodeJS.WritableStream, NodeJS.WritableStream, NodeJS.ReadableStream];
+        const stdio = launchedProcess.stdio as unknown as [
+          NodeJS.ReadableStream,
+          NodeJS.WritableStream,
+          NodeJS.WritableStream,
+          NodeJS.WritableStream,
+          NodeJS.ReadableStream,
+        ];
         transport = new PipeTransport(stdio[3], stdio[4], prepared.browserArguments.includes('--remote-debugging-pipe=cbor'));
       }
       return { browserProcess, artifactsDir: prepared.artifactsDir, userDataDir: prepared.userDataDir, transport, wsEndpoint };
@@ -284,9 +324,16 @@ export abstract class BrowserType extends SdkObject {
     }
   }
 
-  // Flashwright: takes over a running browser that another process launched with the same options
-  // and handed over (see browserHandoff.ts), instead of launching one.
-  private async _adoptProcess(progress: Progress, offer: BrowserHandoff, options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ browserProcess: BrowserProcess, artifactsDir: string, userDataDir: string, transport: ConnectionTransport, wsEndpoint?: string }> {
+  /**
+   * Flashwright: takes over a running browser that another process launched with the same options
+   * and handed over (see browserHandoff.ts), instead of launching one.
+   */
+  private async _adoptProcess(
+    progress: Progress,
+    offer: BrowserHandoff,
+    options: types.LaunchOptions,
+    browserLogsCollector: RecentLogsCollector
+  ): Promise<{ browserProcess: BrowserProcess; artifactsDir: string; userDataDir: string; transport: ConnectionTransport; wsEndpoint?: string }> {
     const { metadata } = offer;
     const tempDirectories = [...metadata.tempDirectories];
     let artifactsDir = options.artifactsDir;
@@ -296,8 +343,9 @@ export abstract class BrowserType extends SdkObject {
     }
     const transport = new PipeTransport(offer.write, offer.read, !!metadata.cbor);
     const exited = new Promise<void>(resolve => {
-      if (!offer.read.readable)
+      if (!offer.read.readable) {
         resolve();
+      }
       offer.read.once('close', () => resolve());
     });
     let browserProcess: BrowserProcess | undefined = undefined;
@@ -325,61 +373,74 @@ export abstract class BrowserType extends SdkObject {
     return { browserProcess, artifactsDir, userDataDir: '', transport };
   }
 
-  async connectOverCDP(progress: Progress, params: channels.BrowserTypeConnectOverCDPParams): Promise<Browser> {
+  async connectOverCDP(_progress: Progress, _params: channels.BrowserTypeConnectOverCDPParams): Promise<Browser> {
     throw new Error('CDP connections are only supported by Chromium');
   }
 
-  async connectToWorker(progress: Progress, endpoint: string): Promise<Worker> {
+  async connectToWorker(_progress: Progress, _endpoint: string): Promise<Worker> {
     throw new Error('CDP connections are only supported by Chromium');
   }
 
-  async launchWithSeleniumHub(progress: Progress, hubUrl: string, options: types.LaunchOptions): Promise<Browser> {
+  async launchWithSeleniumHub(_progress: Progress, _hubUrl: string, _options: types.LaunchOptions): Promise<Browser> {
     throw new Error('Connecting to SELENIUM_REMOTE_URL is only supported by Chromium');
   }
 
   private _validateLaunchOptions(options: types.LaunchOptions): types.LaunchOptions {
     let { headless = true, downloadsPath, proxy } = options;
-    if (debugMode() === 'inspector')
+    if (debugMode() === 'inspector') {
       headless = false;
-    if (downloadsPath && !path.isAbsolute(downloadsPath))
+    }
+    if (downloadsPath && !path.isAbsolute(downloadsPath)) {
       downloadsPath = path.join(process.cwd(), downloadsPath);
-    // Legacy placeholder for "every context sets its own proxy", no longer required.
-    if (proxy?.server === 'per-context' || proxy?.server === 'http://per-context')
+    }
+    /** Legacy placeholder for "every context sets its own proxy", no longer required. */
+    if (proxy?.server === 'per-context' || proxy?.server === 'http://per-context') {
       proxy = undefined;
-    if (options.socksProxyPort)
+    }
+    if (options.socksProxyPort) {
       proxy = { server: `socks5://127.0.0.1:${options.socksProxyPort}` };
+    }
     return { ...options, headless, downloadsPath, proxy };
   }
 
   protected _createUserDataDirArgMisuseError(userDataDirArg: string): Error {
     switch (this.attribution.playwright.options.sdkLanguage) {
       case 'java':
-        return new Error(`Pass userDataDir parameter to 'BrowserType.launchPersistentContext(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`);
+        return new Error(
+          `Pass userDataDir parameter to 'BrowserType.launchPersistentContext(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`
+        );
       case 'python':
-        return new Error(`Pass user_data_dir parameter to 'browser_type.launch_persistent_context(user_data_dir, **kwargs)' instead of specifying '${userDataDirArg}' argument`);
+        return new Error(
+          `Pass user_data_dir parameter to 'browser_type.launch_persistent_context(user_data_dir, **kwargs)' instead of specifying '${userDataDirArg}' argument`
+        );
       case 'csharp':
-        return new Error(`Pass userDataDir parameter to 'BrowserType.LaunchPersistentContextAsync(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`);
+        return new Error(
+          `Pass userDataDir parameter to 'BrowserType.LaunchPersistentContextAsync(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`
+        );
       default:
-        return new Error(`Pass userDataDir parameter to 'browserType.launchPersistentContext(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`);
+        return new Error(
+          `Pass userDataDir parameter to 'browserType.launchPersistentContext(userDataDir, options)' instead of specifying '${userDataDirArg}' argument`
+        );
     }
   }
 
   private _rewriteStartupLog(error: Error): Error {
-    if (!isProtocolError(error))
+    if (!isProtocolError(error)) {
       return error;
-    if (error.logs)
+    }
+    if (error.logs) {
       error.logs = this.doRewriteStartupLog(error.logs);
+    }
     return error;
   }
 
-  async waitForReadyState(options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
+  async waitForReadyState(_options: types.LaunchOptions, _browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
     return {};
   }
 
-  async prepareUserDataDir(options: types.LaunchOptions, userDataDir: string): Promise<void> {
-  }
+  async prepareUserDataDir(_options: types.LaunchOptions, _userDataDir: string): Promise<void> {}
 
-  supportsPipeTransport(options: types.LaunchOptions): boolean {
+  supportsPipeTransport(_options: types.LaunchOptions): boolean {
     return true;
   }
 
@@ -389,10 +450,12 @@ export abstract class BrowserType extends SdkObject {
 
   protected async resolveExecutablePath(options: types.LaunchOptions): Promise<string | undefined> {
     const { executablePath } = options;
-    if (!executablePath)
+    if (!executablePath) {
       return undefined;
-    if (!(await existsAsync(executablePath)))
+    }
+    if (!(await existsAsync(executablePath))) {
       throw new Error(`Failed to launch ${this._name} because executable doesn't exist at ${executablePath}`);
+    }
     return executablePath;
   }
 
@@ -403,32 +466,37 @@ export abstract class BrowserType extends SdkObject {
   abstract attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void;
 }
 
-// Flashwright: Chromium's default arguments disable extensions. A custom executable or another channel,
-// like Chrome, can still get them from policies.
+/**
+ * Flashwright: Chromium's default arguments disable extensions. A custom executable or another channel,
+ * like Chrome, can still get them from policies.
+ */
 function launchesWithoutExtensions(options: types.LaunchOptions): boolean {
-  if (options.executablePath || (options.channel && !options.channel.startsWith('chromium')))
+  if (options.executablePath || (options.channel && !options.channel.startsWith('chromium'))) {
     return false;
-  if (options.ignoreAllDefaultArgs || options.ignoreDefaultArgs?.includes('--disable-extensions'))
+  }
+  if (options.ignoreAllDefaultArgs || options.ignoreDefaultArgs?.includes('--disable-extensions')) {
     return false;
-  return !(options.args ?? []).some(arg => arg.startsWith('--load-extension') || arg.startsWith('--disable-extensions-except') || arg.startsWith('--enable-extensions'));
+  }
+  return !(options.args ?? []).some(
+    arg => arg.startsWith('--load-extension') || arg.startsWith('--disable-extensions-except') || arg.startsWith('--enable-extensions')
+  );
 }
 
 function copyTestHooks(from: object, to: object) {
   for (const [key, value] of Object.entries(from)) {
-    if (key.startsWith('__testHook'))
+    if (key.startsWith('__testHook')) {
       (to as any)[key] = value;
+    }
   }
 }
 
 async function closeOrKillProcess(gracefullyClose: () => Promise<void>, kill: () => Promise<void>, timeout: number): Promise<void> {
   let timer: NodeJS.Timeout;
   try {
-    await Promise.race([
-      gracefullyClose(),
-      new Promise((resolve, reject) => timer = setTimeout(reject, timeout)),
-    ]);
-  } catch (ignored) {
-    await kill().catch(ignored => {}); // Make sure to await actual process exit.
+    await Promise.race([gracefullyClose(), new Promise((_resolve, reject) => (timer = setTimeout(reject, timeout)))]);
+  } catch {
+    /** Make sure to await actual process exit. */
+    await kill().catch(_ignored => {});
   } finally {
     clearTimeout(timer!);
   }

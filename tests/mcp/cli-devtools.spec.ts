@@ -64,9 +64,13 @@ test('requests --static', async ({ cli, server }) => {
 });
 
 test('requests --filter', async ({ cli, server }) => {
-  server.setContent('/', `<script>
+  server.setContent(
+    '/',
+    `<script>
     Promise.all([fetch('/api/users'), fetch('/api/orders'), fetch('/static/image.png')]);
-  </script>`, 'text/html');
+  </script>`,
+    'text/html'
+  );
   await cli('open', server.PREFIX);
 
   const { output } = await cli('requests', '--filter=/api/', '--static');
@@ -84,9 +88,13 @@ test('requests --clear', async ({ cli, server }) => {
 });
 
 test('request shows full request and response details', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');
@@ -115,9 +123,13 @@ test('request shows full request and response details', async ({ cli, server }) 
 });
 
 test('per-part commands extract individual parts', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');
@@ -138,9 +150,13 @@ test('per-part commands extract individual parts', async ({ cli, server }) => {
 });
 
 test('request* and response* commands support --filename', async ({ cli, server }, testInfo) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', body: 'hello' })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');
@@ -173,9 +189,13 @@ test('request* and response* commands support --filename', async ({ cli, server 
 });
 
 test('response-body returns just the body', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api')">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setContent('/api', JSON.stringify({ name: 'John Doe' }), 'application/json');
   await cli('open', server.PREFIX);
   await cli('click', 'e2');
@@ -268,7 +288,7 @@ test('video-start --cursor', async ({ boundBrowser, cli }) => {
   await cli('video-start', 'video.webm', '--cursor');
   await cli('click', 'e2');
 
-  // The cursor travels to the action point, the action title stays out of the video.
+  /** The cursor travels to the action point, the action title stays out of the video. */
   await expect(page.locator('x-pw-action-cursor')).toBeVisible();
   await expect(page.locator('x-pw-title')).toBeHidden();
   await cli('video-stop');
@@ -365,13 +385,15 @@ test('highlight --style', async ({ boundBrowser, cli }) => {
 
   const highlight = page.locator('x-pw-highlight');
   await expect(highlight).toBeVisible();
-  expect(await highlight.evaluate((el: HTMLElement) => ({
-    // Browsers serialize the 'outline' shorthand in different orders, check the longhands.
-    outlineWidth: el.style.outlineWidth,
-    outlineStyle: el.style.outlineStyle,
-    outlineColor: el.style.outlineColor,
-    backgroundColor: el.style.backgroundColor,
-  }))).toEqual({
+  expect(
+    await highlight.evaluate((el: HTMLElement) => ({
+      /** Browsers serialize the 'outline' shorthand in different orders, check the longhands. */
+      outlineWidth: el.style.outlineWidth,
+      outlineStyle: el.style.outlineStyle,
+      outlineColor: el.style.outlineColor,
+      backgroundColor: el.style.backgroundColor,
+    }))
+  ).toEqual({
     outlineWidth: '3px',
     outlineStyle: 'solid',
     outlineColor: 'rgb(255, 0, 0)',

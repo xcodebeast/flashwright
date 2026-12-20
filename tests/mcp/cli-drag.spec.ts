@@ -17,7 +17,9 @@
 import { test, expect } from './cli-fixtures';
 
 test('drag between elements', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
 <!DOCTYPE html>
 <html>
 <body>
@@ -28,7 +30,9 @@ test('drag between elements', async ({ cli, server }) => {
     document.getElementById('target').addEventListener('dragover', e => e.preventDefault());
   </script>
 </body>
-</html>`, 'text/html');
+</html>`,
+    'text/html'
+  );
 
   const { snapshot } = await cli('open', server.PREFIX);
   expect(snapshot).toBeTruthy();
@@ -51,7 +55,9 @@ test('drag between elements', async ({ cli, server }) => {
 });
 
 test('drop files and data onto an element', async ({ cli, server }, testInfo) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
 <!DOCTYPE html>
 <html>
 <body>
@@ -72,7 +78,9 @@ test('drop files and data onto an element', async ({ cli, server }, testInfo) =>
     });
   </script>
 </body>
-</html>`, 'text/html');
+</html>`,
+    'text/html'
+  );
 
   const { snapshot } = await cli('open', server.PREFIX);
   const refLine = snapshot!.split('\n').find(l => l.includes('"dropzone"') && l.includes('[ref='));

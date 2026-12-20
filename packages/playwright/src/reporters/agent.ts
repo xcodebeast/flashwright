@@ -28,9 +28,11 @@ import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
 import type { CommonReporterOptions, TerminalReporterOptions, TestResultOutput } from './base';
 
-// Flashwright: the reporter that agent mode uses in place of list, line and dot. It prints what an
-// agent acts on and nothing else: no line per passing test, no console output from passing tests,
-// each shared error once, then the counts and how to rerun. It also writes the outcome as JSON.
+/**
+ * Flashwright: the reporter that agent mode uses in place of list, line and dot. It prints what an
+ * agent acts on and nothing else: no line per passing test, no console output from passing tests,
+ * each shared error once, then the counts and how to rerun. It also writes the outcome as JSON.
+ */
 
 const kOutputTailLines = 20;
 const kErrorLines = 40;
@@ -42,20 +44,20 @@ export type AgentSummary = {
   outcome: SummaryOutcome;
   status: FullResult['status'];
   durationMs: number;
-  counts: { total: number, passed: number, failed: number, flaky: number, skipped: number, interrupted: number, didNotRun: number };
+  counts: { total: number; passed: number; failed: number; flaky: number; skipped: number; interrupted: number; didNotRun: number };
   failures: {
     title: string;
     project: string;
     location: string;
     status: TestResult['status'];
     attempts: number;
-    errors: { message: string, location?: string }[];
-    attachments: { name: string, contentType: string, path: string }[];
+    errors: { message: string; location?: string }[];
+    attachments: { name: string; contentType: string; path: string }[];
     rerun: string;
   }[];
   failureGroups?: { failureIndices: number[] }[];
-  flaky: { title: string, project: string, location: string, errors: { message: string, location?: string }[] }[];
-  errors: { message: string, location?: string }[];
+  flaky: { title: string; project: string; location: string; errors: { message: string; location?: string }[] }[];
+  errors: { message: string; location?: string }[];
   rerun?: string;
   video?: string;
 };
@@ -65,7 +67,7 @@ class AgentReporter extends TerminalReporter {
   private _errors: TestError[] = [];
 
   constructor(options?: AgentReporterOptions & CommonReporterOptions & TerminalReporterOptions) {
-    // Only the last attempt of a failed test: earlier ones usually repeat the same error.
+    /** Only the last attempt of a failed test: earlier ones usually repeat the same error. */
     super({ screen: plainTerminalScreen, ...options, omitFailures: true, lastResult: true });
     this._outputFile = options?.outputFile ? path.resolve(options.configDir ?? process.cwd(), options.outputFile) : undefined;
   }
@@ -73,29 +75,35 @@ class AgentReporter extends TerminalReporter {
   override onBegin(suite: Suite) {
     super.onBegin(suite);
     const message = this.generateStartingMessage();
-    if (message)
+    if (message) {
       this.writeLine(message);
+    }
   }
 
   override onStdOut(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
     super.onStdOut(chunk, test, result);
-    // Output from a test is printed with its failure; output from outside tests is printed now.
-    if (!result && !this.config.quiet)
+    /** Output from a test is printed with its failure; output from outside tests is printed now. */
+    if (!result && !this.config.quiet) {
       this.screen.stdout.write(chunk);
+    }
   }
 
   override onStdErr(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
     super.onStdErr(chunk, test, result);
-    if (!result && !this.config.quiet)
+    if (!result && !this.config.quiet) {
       this.screen.stderr.write(chunk);
+    }
   }
 
   override onTestEnd(test: TestCase, result: TestResult) {
     super.onTestEnd(test, result);
-    // One line as soon as a test has failed for good, so that a run that is cut short still says
-    // what failed. The details come at the end.
-    if (test.outcome() === 'unexpected' && !this.willRetry(test))
+    /**
+     * One line as soon as a test has failed for good, so that a run that is cut short still says
+     * what failed. The details come at the end.
+     */
+    if (test.outcome() === 'unexpected' && !this.willRetry(test)) {
       this.writeLine(this.screen.colors.red(`  ✘ ${this.formatTestTitle(test)}`));
+    }
   }
 
   override onError(error: TestError): void {
@@ -107,7 +115,7 @@ class AgentReporter extends TerminalReporter {
   override async onEnd(result: FullResult) {
     await super.onEnd(result);
     const summary = this.generateSummary();
-    // Flashwright: use the same suite order as failures[] in the JSON summary.
+    /** Flashwright: use the same suite order as failures[] in the JSON summary. */
     const groups = groupFailures(this.screen, summary.unexpected);
     const repeated = groups.filter(group => group.failureIndices.length > 1);
     groups.forEach(({ location, failureIndices, messages }, index) => {
@@ -122,22 +130,26 @@ class AgentReporter extends TerminalReporter {
       this.writeLine(withoutRules(common).trimEnd());
       failureIndices.forEach((failureIndex, i) => this._printFailure(summary.unexpected[failureIndex], undefined, individual[i]));
     });
-    // Flaky tests passed in the end. Only interrupted tests with errors still need details.
+    /** Flaky tests passed in the end. Only interrupted tests with errors still need details. */
     let index = groups.length;
     for (const test of summary.failuresToPrint) {
-      if (test.outcome() === 'skipped')
+      if (test.outcome() === 'skipped') {
         this._printFailure(test, ++index);
+      }
     }
     this.writeLine('');
     this.writeLine(withoutRules(this.generateSummaryMessage(summary, !!repeated.length)));
-    for (const [file, duration] of this.getSlowTests())
+    for (const [file, duration] of this.getSlowTests()) {
       this.writeLine(`  Slow test file: ${file} (${msToString(duration)})`);
+    }
 
     const json = this._createSummary(result);
-    if (repeated.length)
+    if (repeated.length) {
       json.failureGroups = repeated.map(({ failureIndices }) => ({ failureIndices }));
-    if (json.rerun)
+    }
+    if (json.rerun) {
       this.writeLine(`\n  Rerun the failures: ${json.rerun}`);
+    }
     const file = this._summaryFile();
     if (file) {
       await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -152,32 +164,39 @@ class AgentReporter extends TerminalReporter {
 
   private _printFailure(test: TestCase, index?: number, individualError?: string) {
     const failure = withoutRules(this.formatFailure(test, index, individualError)).trimEnd();
-    if (!failure)
+    if (!failure) {
       return;
+    }
     this.writeLine('');
     this.writeLine(individualError === undefined ? failure : failure.replace(/^(?=.)/gm, '  '));
-    if (test.outcome() === 'unexpected')
+    if (test.outcome() === 'unexpected') {
       this._printOutputTail(test.results[test.results.length - 1]);
+    }
   }
 
   private _printOutputTail(result: TestResult | undefined) {
     const output: TestResultOutput[] = (result as any)?.[kOutputSymbol] || [];
     const text = output.map(o => o.chunk.toString()).join('');
     const lines = stripAnsiEscapes(text).split('\n');
-    if (lines[lines.length - 1] === '')
+    if (lines[lines.length - 1] === '') {
       lines.pop();
-    if (!lines.length)
+    }
+    if (!lines.length) {
       return;
+    }
     const tail = lines.slice(-kOutputTailLines);
-    const label = lines.length > tail.length ? `last ${tail.length} of ${lines.length} lines` : `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+    const label =
+      lines.length > tail.length ? `last ${tail.length} of ${lines.length} lines` : `${lines.length} line${lines.length === 1 ? '' : 's'}`;
     this.writeLine(this.screen.colors.dim(`    Test output (${label}):`));
-    for (const line of tail)
+    for (const line of tail) {
       this.writeLine('    | ' + (line.length > 300 ? line.slice(0, 300) + '...' : line));
+    }
   }
 
   private _summaryFile(): string | undefined {
-    if (this._outputFile)
+    if (this._outputFile) {
       return this._outputFile;
+    }
     const outputDir = this.suite?.suites[0]?.project()?.outputDir ?? this.config.projects[0]?.outputDir;
     return outputDir ? path.join(outputDir, 'summary.json') : undefined;
   }
@@ -192,7 +211,8 @@ class AgentReporter extends TerminalReporter {
     const formatError = (error: TestError) => {
       const lines = stripAnsiEscapes(error.message ?? error.value ?? '').split('\n');
       return {
-        message: lines.length > kErrorLines ? [...lines.slice(0, kErrorLines), `... ${lines.length - kErrorLines} more lines`].join('\n') : lines.join('\n'),
+        message:
+          lines.length > kErrorLines ? [...lines.slice(0, kErrorLines), `... ${lines.length - kErrorLines} more lines`].join('\n') : lines.join('\n'),
         location: error.location ? `${relative(error.location.file)}:${error.location.line}:${error.location.column}` : undefined,
       };
     };
@@ -208,24 +228,30 @@ class AgentReporter extends TerminalReporter {
         status: last?.status ?? 'skipped',
         attempts: test.results.length,
         errors: (last?.errors ?? []).map(formatError),
-        attachments: (last?.attachments ?? []).filter(a => a.path && !a.name.startsWith('_')).map(a => ({ name: a.name, contentType: a.contentType, path: relative(a.path!) })),
+        attachments: (last?.attachments ?? [])
+          .filter(a => a.path && !a.name.startsWith('_'))
+          .map(a => ({ name: a.name, contentType: a.contentType, path: relative(a.path!) })),
         rerun: `${exec} playwright test ${quoteIfNeeded(`${relative(test.location.file)}:${test.location.line}`)}${projectName ? ` --project=${quoteIfNeeded(projectName)}` : ''}`,
       };
     });
 
     let outcome: SummaryOutcome;
-    if (result.status === 'interrupted')
+    if (result.status === 'interrupted') {
       outcome = 'interrupted';
-    else if (result.status === 'timedout')
+    } else if (result.status === 'timedout') {
       outcome = 'timedout';
-    else if (failed.length || (result.status === 'failed' && summary.flaky.length && this.config.failOnFlakyTests))
+    } else if (failed.length || (result.status === 'failed' && summary.flaky.length && this.config.failOnFlakyTests)) {
       outcome = 'failed';
-    else if (this._errors.some(error => !/^(Error: )?No tests found/.test(error.message ?? '')) || (result.status === 'failed' && this.totalTestCount))
+    } else if (
+      this._errors.some(error => !/^(Error: )?No tests found/.test(error.message ?? '')) ||
+      (result.status === 'failed' && this.totalTestCount)
+    ) {
       outcome = 'error';
-    else if (!this.totalTestCount)
+    } else if (!this.totalTestCount) {
       outcome = 'no-tests';
-    else
+    } else {
       outcome = 'passed';
+    }
 
     return {
       version: 1,
@@ -242,7 +268,12 @@ class AgentReporter extends TerminalReporter {
         didNotRun: summary.didNotRun,
       },
       failures,
-      flaky: summary.flaky.map(test => ({ title: title(test), project: project(test), location: location(test), errors: (test.results.find(r => r.errors.length)?.errors ?? []).map(formatError) })),
+      flaky: summary.flaky.map(test => ({
+        title: title(test),
+        project: project(test),
+        location: location(test),
+        errors: (test.results.find(r => r.errors.length)?.errors ?? []).map(formatError),
+      })),
       errors: this._errors.map(formatError),
       rerun: failed.length || summary.interrupted.length || summary.didNotRun ? `${exec} playwright test --last-failed` : undefined,
       video: (this.config as any)._narratedVideoFile ? relative((this.config as any)._narratedVideoFile) : undefined,
@@ -250,7 +281,7 @@ class AgentReporter extends TerminalReporter {
   }
 }
 
-// Terminal reporters draw rules of '─' to fill a 100 column line; an agent pays for every one.
+/** Terminal reporters draw rules of '─' to fill a 100 column line; an agent pays for every one. */
 function withoutRules(text: string): string {
   return text.replace(/ *─{3,}/g, '').replace(/[ \t]+$/gm, '');
 }

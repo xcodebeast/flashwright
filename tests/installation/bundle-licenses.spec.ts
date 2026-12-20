@@ -17,16 +17,18 @@ import fs from 'fs';
 import path from 'path';
 import { test, expect } from './npmTest';
 
-// Lower bounds on the number of inlined npm packages per LICENSE. If a bundle drops below
-// these, something is broken with bundle generation or dependencies were silently removed.
-// Package count per bundle .LICENSE sidecar; `0` marks a non-bundle license
-// (e.g. a vendored binary's third-party license) that has no "Total Packages"
-// summary and is only checked for presence.
+/**
+ * Lower bounds on the number of inlined npm packages per LICENSE. If a bundle drops below
+ * these, something is broken with bundle generation or dependencies were silently removed.
+ * Package count per bundle .LICENSE sidecar; `0` marks a non-bundle license
+ * (e.g. a vendored binary's third-party license) that has no "Total Packages"
+ * summary and is only checked for presence.
+ */
 const EXPECTED: Record<string, Record<string, number>> = {
   'playwright-core': {
     'lib/serverRegistry.js.LICENSE': 2,
     'lib/utilsBundle.js.LICENSE': 75,
-    // Vendored WebP codec (libwebp compiled to WASM), not a bundle sidecar.
+    /** Vendored WebP codec (libwebp compiled to WASM), not a bundle sidecar. */
     'lib/webp_codec.LICENSE': 0,
   },
   'playwright': {
@@ -42,10 +44,11 @@ async function collectLicenses(dir: string): Promise<string[]> {
     const entries = await fs.promises.readdir(d, { withFileTypes: true }).catch(() => []);
     for (const e of entries) {
       const p = path.join(d, e.name);
-      if (e.isDirectory())
+      if (e.isDirectory()) {
         await walk(p);
-      else if (e.name.endsWith('.LICENSE'))
+      } else if (e.name.endsWith('.LICENSE')) {
         result.push(p);
+      }
     }
   };
   await walk(dir);
@@ -64,14 +67,16 @@ for (const [pkg, licenses] of Object.entries(EXPECTED)) {
 
     const libDir = path.join(extractDir, 'package', 'lib');
     const found = await collectLicenses(libDir);
-    const expected = Object.keys(licenses).map(p => path.join(libDir, ...p.slice('lib/'.length).split('/'))).sort();
+    const expected = Object.keys(licenses)
+      .map(p => path.join(libDir, ...p.slice('lib/'.length).split('/')))
+      .sort();
     expect(found, `LICENSE files under ${pkg}/lib do not match the expected set — update EXPECTED`).toEqual(expected);
 
     for (const [relPath, minPackages] of Object.entries(licenses)) {
       const absPath = path.join(extractDir, 'package', relPath);
       const contents = await fs.promises.readFile(absPath, 'utf8');
       if (!minPackages) {
-        // Non-bundle license (no "Total Packages" summary) — just verify it ships.
+        /** Non-bundle license (no "Total Packages" summary) — just verify it ships. */
         expect(contents.trim().length, `${pkg}/${relPath} is empty`).toBeGreaterThan(0);
         continue;
       }

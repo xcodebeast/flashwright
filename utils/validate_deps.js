@@ -46,9 +46,9 @@ function main() {
     const depsDir = path.dirname(depsListPath);
     const depsTruePath = path.join(depsDir, 'DEPS.true');
 
-    // Parse DEPS.list into groups.
+    /** Parse DEPS.list into groups. */
     const declared = parseDepsFile(depsListPath, depsDir);
-    // Parse DEPS.true (actual imports). Missing file means no cross-dir deps.
+    /** Parse DEPS.true (actual imports). Missing file means no cross-dir deps. */
     const actual = fs.existsSync(depsTruePath) ? parseDepsTrue(depsTruePath) : new Map();
 
     validateDirectory(depsDir, declared, actual);
@@ -124,26 +124,28 @@ function parseDepsTrue(filePath) {
  * from a file the entry governs?
  */
 function validateDirectory(depsDir, declared, actual) {
-  // Collect all actual import paths (resolved to absolute) for files governed by each group.
-  // [*] group governs all files; [file.ts] governs only that file.
+  /**
+   * Collect all actual import paths (resolved to absolute) for files governed by each group.
+   * [*] group governs all files; [file.ts] governs only that file.
+   */
   const errors = [];
 
   for (const [group, entries] of declared) {
-    // Skip groups with wildcard — everything is allowed.
+    /** Skip groups with wildcard — everything is allowed. */
     if (entries.some(e => e.resolved === '***' || e.resolved === '**'))
       continue;
 
-    // Determine which files this group governs.
+    /** Determine which files this group governs. */
     /** @type {Set<string>} absolute import paths from governed files */
     const governedImports = new Set();
     if (group === '*') {
-      // All files in the directory.
+      /** All files in the directory. */
       for (const [, imports] of actual) {
         for (const imp of imports)
           governedImports.add(imp);
       }
     } else {
-      // Specific file.
+      /** Specific file. */
       const fileImports = actual.get(group);
       if (fileImports) {
         for (const imp of fileImports)
@@ -186,7 +188,7 @@ function isEntryUsed(entry, governedImports, depsDir) {
       continue;
     }
 
-    // Glob: foo/** matches anything under foo/.
+    /** Glob: foo/** matches anything under foo/. */
     if (resolved.endsWith('**')) {
       const parent = resolved.substring(0, resolved.length - 2);
       if (absImp.startsWith(parent))
@@ -194,21 +196,23 @@ function isEntryUsed(entry, governedImports, depsDir) {
       continue;
     }
 
-    // Directory dep (e.g., ./codegen/ or ../protocol/): matches imports whose
-    // directory is at or under the resolved path.
+    /**
+     * Directory dep (e.g., ./codegen/ or ../protocol/): matches imports whose
+     * directory is at or under the resolved path.
+     */
     if (isDirectory(resolved)) {
       if (absImp.startsWith(resolved + '/') || absImp === resolved)
         return true;
       continue;
     }
 
-    // Exact file match.
+    /** Exact file match. */
     if (absImp === resolved)
       return true;
-    // Match without extension.
+    /** Match without extension. */
     if (absImp === resolved + '.ts' || absImp === resolved + '.tsx' || absImp === resolved + '.d.ts')
       return true;
-    // The dep might point to a directory (with index.ts) that we resolved as a file.
+    /** The dep might point to a directory (with index.ts) that we resolved as a file. */
     const impDir = path.dirname(absImp);
     if (impDir === resolved)
       return true;

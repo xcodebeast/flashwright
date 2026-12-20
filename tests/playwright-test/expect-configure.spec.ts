@@ -29,7 +29,7 @@ test('should configure timeout', async ({ runInlineTest }) => {
           expect(performance.now() - time).toBeLessThan(5000);
         }
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -43,7 +43,7 @@ test('should configure message', async ({ runInlineTest }) => {
       test('custom expect message', async ({page}) => {
         await namedExpect(page.locator('x-foo')).toBeVisible({timeout: 1});
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -61,7 +61,7 @@ test('should prefer local message', async ({ runInlineTest }) => {
       test('custom expect message', async ({page}) => {
         await namedExpect(page.locator('x-foo'), { message: 'overridden' }).toBeVisible({timeout: 1});
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -81,7 +81,7 @@ test('should configure soft', async ({ runInlineTest }) => {
         softExpect(1+1).toBe(3);
         console.log('woof-woof');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('woof-woof');
@@ -97,7 +97,7 @@ test('should chain configure', async ({ runInlineTest }) => {
         await slowAndSoftExpect(page.locator('x-foo')).toBeVisible({timeout: 1});
         console.log('%% woof-woof');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -114,7 +114,7 @@ test('should cancel effect', async ({ runInlineTest }) => {
         normalExpect(1+1).toBe(3);
         console.log('%% woof-woof');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toEqual([]);
@@ -134,7 +134,7 @@ test('should configure soft poll', async ({ runInlineTest }) => {
         expect(Date.now() - startTime).toBeLessThan(5000);
         console.log('%% woof-woof');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toEqual(['woof-woof']);
@@ -148,7 +148,7 @@ test('should configure soft after poll', async ({ runInlineTest }) => {
         await expect.poll(() => true).toBe(true);
         expect.soft(1).toBe(1);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -165,7 +165,7 @@ test('should support expect.soft.poll', async ({ runInlineTest }) => {
         expect(Date.now() - startTime).toBeLessThan(5000);
         console.log('%% reached-end');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toEqual(['reached-end']);
@@ -179,7 +179,7 @@ test('should support expect.soft.poll in passing test', async ({ runInlineTest }
         let probes = 0;
         await expect.soft.poll(() => ++probes).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });

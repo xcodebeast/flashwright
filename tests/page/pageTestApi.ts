@@ -18,11 +18,13 @@ import type { Page, ViewportSize } from 'playwright-core';
 import type { PageScreenshotOptions, ScreenshotMode, VideoMode } from '@playwright/test';
 export { expect } from '@playwright/test';
 
-// Page test does not guarantee an isolated context, just a new page (because Android).
+/** Page test does not guarantee an isolated context, just a new page (because Android). */
 export type PageTestFixtures = {
   page: Page;
-  // Flashwright's options; a few page tests assert Playwright's wait for animations, and some
-  // change the page from a timer in the test while an assertion waits.
+  /**
+   * Flashwright's options; a few page tests assert Playwright's wait for animations, and some
+   * change the page from a timer in the test while an assertion waits.
+   */
   waitForAnimations: boolean;
   failFastWhenIdle: boolean;
 };
@@ -30,9 +32,10 @@ export type PageTestFixtures = {
 export type PageWorkerFixtures = {
   headless: boolean;
   channel: string | undefined;
-  screenshot: ScreenshotMode | { mode: ScreenshotMode } & Pick<PageScreenshotOptions, 'fullPage' | 'omitBackground'>;
-  trace: 'off' | 'on' | 'retain-on-failure' | 'on-first-retry' | 'retain-on-first-failure' | 'on-all-retries' | /** deprecated */ 'retry-with-trace';
-  video: VideoMode | { mode: VideoMode, size: ViewportSize };
+  screenshot: ScreenshotMode | ({ mode: ScreenshotMode } & Pick<PageScreenshotOptions, 'fullPage' | 'omitBackground'>);
+  /** deprecated */
+  trace: 'off' | 'on' | 'retain-on-failure' | 'on-first-retry' | 'retain-on-first-failure' | 'on-all-retries' | 'retry-with-trace';
+  video: VideoMode | { mode: VideoMode; size: ViewportSize };
   browserName: 'chromium' | 'firefox' | 'webkit';
   browserVersion: string;
   browserMajorVersion: number;

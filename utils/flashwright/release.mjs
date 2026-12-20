@@ -1,22 +1,24 @@
 #!/usr/bin/env node
-// Publishes the next Flashwright version of the three npm packages from a clean checkout of main:
-//
-//   1. checks that main is clean and pushed, and that npm is logged in,
-//   2. picks the next version: <upstream version>-flashwright.<n + 1>, from what npm already has,
-//   3. builds from scratch, packs (pack.mjs) and runs bench/consumer-test.mjs on the tarballs,
-//   4. asks for confirmation, then publishes flashwright-core, flashwright and flashwright-test in that
-//      order as `latest`: it stages each one on npm (`npm stage publish`, which npm requires of tokens
-//      that skip two-factor authentication) and approves it (`npm stage approve`), which prints a
-//      link to approve it in the browser,
-//   5. tags the commit v<version>, pushes the tag and creates its GitHub Release.
-//
-// Usage: npm run release -- [--dry-run] [--ci] [--version <version>] [--skip-build] [--skip-check] [--yes] [--otp <code>]
-// --dry-run does everything up to the publish, which it runs with `npm publish --dry-run`.
-// --ci is for .github/workflows/release.yml: npm authenticates with the workflow's OIDC token (trusted
-// publishing), and each package is published directly, with no staging and no approval link.
-// Re-running after a failed publish continues: packages already on npm at that version are skipped,
-// and packages already staged at that version are approved without staging them again.
-// npm logs in with NPM_TOKEN, from the environment or from .env at the repository root, when it is set.
+/**
+ * Publishes the next Flashwright version of the three npm packages from a clean checkout of main:
+ *
+ *   1. checks that main is clean and pushed, and that npm is logged in,
+ *   2. picks the next version: <upstream version>-flashwright.<n + 1>, from what npm already has,
+ *   3. builds from scratch, packs (pack.mjs) and runs bench/consumer-test.mjs on the tarballs,
+ *   4. asks for confirmation, then publishes flashwright-core, flashwright and flashwright-test in that
+ *      order as `latest`: it stages each one on npm (`npm stage publish`, which npm requires of tokens
+ *      that skip two-factor authentication) and approves it (`npm stage approve`), which prints a
+ *      link to approve it in the browser,
+ *   5. tags the commit v<version>, pushes the tag and creates its GitHub Release.
+ *
+ * Usage: bun run release [--dry-run] [--ci] [--version <version>] [--skip-build] [--skip-check] [--yes] [--otp <code>]
+ * --dry-run does everything up to the publish, which it runs with `npm publish --dry-run`.
+ * --ci is for .github/workflows/release.yml: npm authenticates with the workflow's OIDC token (trusted
+ * publishing), and each package is published directly, with no staging and no approval link.
+ * Re-running after a failed publish continues: packages already on npm at that version are skipped,
+ * and packages already staged at that version are approved without staging them again.
+ * npm logs in with NPM_TOKEN, from the environment or from .env at the repository root, when it is set.
+ */
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,14 +53,14 @@ if (read('git', ['status', '--porcelain', '--untracked-files=no']))
 run('git', ['fetch', '--quiet', 'origin', 'main']);
 if (read('git', ['rev-parse', 'HEAD']) !== read('git', ['rev-parse', 'origin/main']))
   fail('main and origin/main differ: push or pull first, so that the published code is on GitHub.');
-// A watch build rewrites lib/ during the release's build, which mixes its unminified bundles into the packages.
+/** A watch build rewrites lib/ during the release's build, which mixes its unminified bundles into the packages. */
 const watchBuilds = () => {
   if (!fs.existsSync('/proc'))
     return [];
   return fs.readdirSync('/proc').filter(pid => /^\d+$/.test(pid)).filter(pid => {
     try {
       const args = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
-      // build.js starts a vite --watch per web package, and they outlive it when it is killed.
+      /** build.js starts a vite --watch per web package, and they outlive it when it is killed. */
       const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
       return args.includes('--watch') && args.some(arg => /(utils\/build\/build\.js|vite\/bin\/vite\.js)$/.test(arg)) && (cwd === root || cwd.startsWith(path.join(root, 'packages') + path.sep));
     } catch {
@@ -68,8 +70,10 @@ const watchBuilds = () => {
 };
 if (!flag('--skip-build') && watchBuilds().length)
   fail(`A watch build is running in this checkout and would mix its outputs into the packages. Stop it first: kill ${watchBuilds().join(' ')}`);
-// npm reads the token from the environment: the config file only names the variable, so the token is
-// not written anywhere. The rest of the user's npm config stays.
+/**
+ * npm reads the token from the environment: the config file only names the variable, so the token is
+ * not written anywhere. The rest of the user's npm config stays.
+ */
 const envFile = path.join(root, '.env');
 if (!process.env.NPM_TOKEN && fs.existsSync(envFile)) {
   const token = /^\s*NPM_TOKEN\s*=\s*['"]?([^'"\s]+)/m.exec(fs.readFileSync(envFile, 'utf8'))?.[1];
@@ -88,7 +92,7 @@ let user;
 try {
   user = read('npm', ['whoami']);
 } catch {
-  // With trusted publishing npm has no login: it exchanges the workflow's OIDC token when it publishes.
+  /** With trusted publishing npm has no login: it exchanges the workflow's OIDC token when it publishes. */
   if (!dryRun && !ci)
     fail('Not logged in to npm: put NPM_TOKEN in .env, or run `npm login`.');
 }
@@ -104,7 +108,7 @@ if (ci) {
   } catch {
     fail(`npm ${read('npm', ['--version'])} cannot stage packages: use the npm of the Node in .tools/, or update npm.`);
   }
-  // npm prints the approval link, and waits for it, only in a terminal.
+  /** npm prints the approval link, and waits for it, only in a terminal. */
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     fail('Run the release in a terminal: npm approves each package with a link it only shows there.');
 }
@@ -133,8 +137,8 @@ console.log(`Version ${version}${user ? `, npm user ${user}` : ''}`);
 
 if (!flag('--skip-build')) {
   step('Building from scratch');
-  run('npm', ['run', 'clean']);
-  run('npm', ['run', 'build']);
+  run('bun', ['run', 'clean']);
+  run('bun', ['run', 'build']);
 }
 
 step('Packing');
@@ -171,7 +175,7 @@ const ask = async question => {
   prompt.close();
   return answer;
 };
-// Without trusted publishing, npm only lets the token stage a package, and a maintainer approves it with a link.
+/** Without trusted publishing, npm only lets the token stage a package, and a maintainer approves it with a link. */
 const stageAndApprove = async name => {
   if (!staged(name))
     run('npm', ['stage', 'publish', tarballs[name], '--tag', 'latest', '--access', 'public']);
@@ -184,7 +188,7 @@ const stageAndApprove = async name => {
   }
   if (item.status !== 'staged')
     fail(`npm did not accept ${name}@${version}: its staged version is ${item.status}. See npm stage view ${item.id}`);
-  // The link lasts a few minutes: when it expires, approving starts again with a new one.
+  /** The link lasts a few minutes: when it expires, approving starts again with a new one. */
   for (let attempt = 1; ; attempt++) {
     try {
       run('npm', ['stage', 'approve', item.id, ...(otp ? ['--otp', otp] : [])]);
@@ -195,10 +199,10 @@ const stageAndApprove = async name => {
     }
   }
 };
-// Each package depends on the one before it at this exact version, so each is published before the next.
+/** Each package depends on the one before it at this exact version, so each is published before the next. */
 for (const name of toPublish) {
   step(`Publishing ${name}@${version}`);
-  // In CI the trusted publisher of each package allows `npm publish`: no approval.
+  /** In CI the trusted publisher of each package allows `npm publish`: no approval. */
   if (ci)
     run('npm', ['publish', tarballs[name], '--tag', 'latest', '--access', 'public']);
   else
@@ -215,7 +219,7 @@ const githubRelease = path.join(root, 'utils/flashwright/github-release.mjs');
 try {
   run(process.execPath, [githubRelease, tag]);
 } catch {
-  // The packages are out and the tag is pushed: this must not read as a failed release.
+  /** The packages are out and the tag is pushed: this must not read as a failed release. */
   console.error(`\nThe GitHub Release was not created. Log in with gh auth login, then run: node utils/flashwright/github-release.mjs ${tag}`);
 }
 

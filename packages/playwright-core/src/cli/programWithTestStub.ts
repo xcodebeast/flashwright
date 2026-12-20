@@ -27,11 +27,11 @@ function printPlaywrightTestError(command: string) {
     try {
       require.resolve(pkg);
       packages.push(pkg);
-    } catch (e) {
-    }
+    } catch {}
   }
-  if (!packages.length)
+  if (!packages.length) {
     packages.push('playwright');
+  }
   const packageManager = getPackageManager();
   if (packageManager === 'yarn') {
     console.error(`Please install @playwright/test package before running "yarn playwright ${command}"`);
@@ -56,9 +56,7 @@ const kExternalPlaywrightTestCommands = [
 
 function addExternalPlaywrightTestCommands(program: Command) {
   for (const [command, description] of kExternalPlaywrightTestCommands) {
-    const playwrightTest = program.command(command)
-        .allowUnknownOption(true)
-        .allowExcessArguments(true);
+    const playwrightTest = program.command(command).allowUnknownOption(true).allowExcessArguments(true);
     playwrightTest.description(`${description} Available in @playwright/test package.`);
     playwrightTest.action(async () => {
       printPlaywrightTestError(command);
@@ -68,6 +66,7 @@ function addExternalPlaywrightTestCommands(program: Command) {
 }
 
 export function decorateProgram(program: Command) {
-  if (!process.env.PW_LANG_NAME)
+  if (!process.env.PW_LANG_NAME) {
     addExternalPlaywrightTestCommands(program);
+  }
 }

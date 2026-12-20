@@ -47,7 +47,6 @@ import type { ExtensionCommandV2, ExtensionEventsV2 } from './protocol';
 import type { CDPMessage } from './browserModel';
 import type { WebSocket } from 'ws';
 
-
 const debugLogger = debug('pw:mcp:relay');
 
 const extensionConnectionTimeout = +(process.env.PWTEST_EXTENSION_CONNECT_TIMEOUT ?? 30_000);
@@ -86,8 +85,9 @@ export class CDPRelayServer {
     this._token = process.env.PLAYWRIGHT_MCP_EXTENSION_TOKEN;
 
     const sendCommand = (method: string, params: any): Promise<any> => {
-      if (!this._extensionConnection)
+      if (!this._extensionConnection) {
         throw new Error('Extension not connected');
+      }
       return this._extensionConnection.send(method as keyof ExtensionCommandV2, params);
     };
     this._handler = new ExtensionProtocolV2(sendCommand);
@@ -98,19 +98,20 @@ export class CDPRelayServer {
 
     void this._extensionConnectionPromise.catch(logUnhandledError);
     this._wsServer = new WSServer({
-      onRequest: (request, response) => {
+      onRequest: (_request, response) => {
         response.statusCode = 404;
         response.end();
       },
       onHeaders: () => {},
       onUpgrade: () => undefined,
       isAllowedPathname: pathname => pathname === this._cdpPath || pathname === this._extensionPath,
-      onConnection: (request, url, ws) => {
+      onConnection: (_request, url, ws) => {
         debugLogger(`New connection to ${url.pathname}`);
-        if (url.pathname === this._cdpPath)
+        if (url.pathname === this._cdpPath) {
           this._handlePlaywrightConnection(ws);
-        else
+        } else {
           this._handleExtensionConnection(ws);
+        }
         return undefined;
       },
     });
@@ -132,7 +133,7 @@ export class CDPRelayServer {
     debugLogger('Establishing extension connection');
     await this._openConnectPageInBrowser(clientName);
     debugLogger('Waiting for incoming extension connection');
-    // Without a token the user has to approve the connection in the browser, which can take arbitrarily long.
+    /** Without a token the user has to approve the connection in the browser, which can take arbitrarily long. */
     const deadline = this._token ? monotonicTime() + extensionConnectionTimeout : 0;
     const { timedOut } = await raceAgainstDeadline(async () => {
       await this._extensionConnectionPromise;
@@ -140,7 +141,9 @@ export class CDPRelayServer {
     }, deadline);
     if (timedOut) {
       const profile = this._profileDirectory ? ` "${this._profileDirectory}"` : '';
-      throw new Error(`Playwright extension did not connect within ${extensionConnectionTimeout / 1000}s after opening the connect page. Make sure the extension is installed in the Chrome profile${profile} and PLAYWRIGHT_MCP_EXTENSION_TOKEN matches its token.`);
+      throw new Error(
+        `Playwright extension did not connect within ${extensionConnectionTimeout / 1000}s after opening the connect page. Make sure the extension is installed in the Chrome profile${profile} and PLAYWRIGHT_MCP_EXTENSION_TOKEN matches its token.`
+      );
     }
     debugLogger('Extension connection established');
   }
@@ -151,34 +154,40 @@ export class CDPRelayServer {
     url.searchParams.set('mcpRelayUrl', mcpRelayEndpoint);
     const client = {
       name: clientName,
-      // Not used anymore.
+      /** Not used anymore. */
       version: undefined,
     };
     url.searchParams.set('client', JSON.stringify(client));
     url.searchParams.set('protocolVersion', this._protocolVersion.toString());
-    if (this._token)
+    if (this._token) {
       url.searchParams.set('token', this._token);
+    }
     const href = url.toString();
 
     const channel = registry.isChromiumAlias(this._browserChannel) ? 'chromium' : this._browserChannel;
     let executablePath = this._executablePath;
     if (!executablePath) {
       const executableInfo = registry.findExecutable(channel);
-      if (!executableInfo)
+      if (!executableInfo) {
         throw new Error(`Unsupported channel: "${this._browserChannel}"`);
+      }
       executablePath = executableInfo.executablePath();
-      if (!executablePath)
+      if (!executablePath) {
         throw new Error(`"${this._browserChannel}" executable not found. Make sure it is installed at a standard location.`);
+      }
     }
 
     const args: string[] = [];
-    // The default profile dir is not passed explicitly, the browser resolves it on its own.
-    if (this._customUserDataDir)
+    /** The default profile dir is not passed explicitly, the browser resolves it on its own. */
+    if (this._customUserDataDir) {
       args.push(`--user-data-dir=${this._customUserDataDir}`);
-    if (this._profileDirectory)
+    }
+    if (this._profileDirectory) {
       args.push(`--profile-directory=${this._profileDirectory}`);
-    if (os.platform() === 'linux' && channel === 'chromium')
+    }
+    if (os.platform() === 'linux' && channel === 'chromium') {
       args.push('--no-sandbox');
+    }
     args.push(href);
     spawn(executablePath, args, {
       windowsHide: true,
@@ -230,13 +239,15 @@ export class CDPRelayServer {
 
   private _closeExtensionConnection(reason: string) {
     this._extensionConnection?.close(reason);
-    if (!this._extensionConnectionPromise.isDone())
+    if (!this._extensionConnectionPromise.isDone()) {
       this._extensionConnectionPromise.reject(new Error(reason));
+    }
   }
 
   private _closeCDPConnection(reason: string) {
-    if (this._cdpConnection?.readyState === ws.OPEN)
+    if (this._cdpConnection?.readyState === ws.OPEN) {
       this._cdpConnection.close(1000, reason);
+    }
   }
 
   private _handleExtensionConnection(ws: WebSocket): void {
@@ -265,7 +276,7 @@ export class CDPRelayServer {
       this._sendToCDPClient({
         id,
         sessionId,
-        error: { message: (e as Error).message }
+        error: { message: (e as Error).message },
       });
     }
   }
@@ -280,12 +291,13 @@ export class CDPRelayServer {
         };
       }
       case 'Browser.setDownloadBehavior': {
-        return { };
+        return {};
       }
     }
     const handled = await this._handler.handleCDPCommand(method, params, sessionId);
-    if (handled)
+    if (handled) {
       return handled.result;
+    }
     return await this._handler.forwardToExtension(method, params, sessionId);
   }
 
@@ -305,7 +317,7 @@ type ExtensionResponse = {
 
 class ExtensionConnection {
   private readonly _ws: WebSocket;
-  private readonly _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: Error) => void, error: Error }>();
+  private readonly _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: Error) => void; error: Error }>();
   private _lastId = 0;
 
   onmessage?: <M extends keyof ExtensionEventsV2>(method: M, params: ExtensionEventsV2[M]['params']) => void;
@@ -319,8 +331,9 @@ class ExtensionConnection {
   }
 
   async send<M extends keyof ExtensionCommandV2>(method: M, params: ExtensionCommandV2[M]['params']): Promise<any> {
-    if (this._ws.readyState !== ws.OPEN)
+    if (this._ws.readyState !== ws.OPEN) {
       throw new Error(`Unexpected WebSocket state: ${this._ws.readyState}`);
+    }
     const id = ++this._lastId;
     this._ws.send(JSON.stringify({ id, method, params }));
     const error = new Error(`Protocol error: ${method}`);
@@ -331,8 +344,9 @@ class ExtensionConnection {
 
   close(message: string) {
     debugLogger('closing extension connection:', message);
-    if (this._ws.readyState === ws.OPEN)
+    if (this._ws.readyState === ws.OPEN) {
       this._ws.close(1000, message);
+    }
   }
 
   private _onMessage(event: websocket.RawData) {
@@ -384,8 +398,9 @@ class ExtensionConnection {
   }
 
   private _dispose() {
-    for (const callback of this._callbacks.values())
+    for (const callback of this._callbacks.values()) {
       callback.reject(new Error('WebSocket closed'));
+    }
     this._callbacks.clear();
   }
 }

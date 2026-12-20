@@ -31,7 +31,21 @@ import { internalScreen } from '../reporters/base';
 import { InternalReporter } from '../reporters/internalReporter';
 import { serializeError } from '../util';
 import { createErrorCollectingReporter, createReporters } from './reporters';
-import { TestRun, createApplyRebaselinesTask, createClearCacheTask, createGlobalSetupTasks, createListFilesTask, createLoadTask, createNarratedVideoCheckTask, createPluginSetupTasks, createPruneSnapshotsTask, createReportBeginTask, createRunTestsTasks, runTasks, runTasksDeferCleanup } from './tasks';
+import {
+  TestRun,
+  createApplyRebaselinesTask,
+  createClearCacheTask,
+  createGlobalSetupTasks,
+  createListFilesTask,
+  createLoadTask,
+  createNarratedVideoCheckTask,
+  createPluginSetupTasks,
+  createPruneSnapshotsTask,
+  createReportBeginTask,
+  createRunTestsTasks,
+  runTasks,
+  runTasksDeferCleanup,
+} from './tasks';
 import { LastRunReporter } from './lastRun';
 import { filterProjects } from './projectUtils';
 
@@ -70,7 +84,7 @@ export type RunTestsParams = {
   maxFailures?: number;
   updateSnapshots?: 'all' | 'changed' | 'missing' | 'none' | 'default';
   updateSourceMethod?: 'overwrite' | 'patch' | '3way';
-  reporters?: string[],
+  reporters?: string[];
   trace?: 'on' | 'off';
   video?: 'on' | 'off';
   projects?: string[];
@@ -95,7 +109,7 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   private _ignoredProjectOutputs = new Set<string>();
   private _watchedTestDependencies = new Set<string>();
 
-  private _testRun: { run: Promise<reporterTypes.FullResult['status']>, stop: ManualPromise<void> } | undefined;
+  private _testRun: { run: Promise<reporterTypes.FullResult['status']>; stop: ManualPromise<void> } | undefined;
   private _queue = Promise.resolve();
   private _globalSetup: { cleanup: () => Promise<any> } | undefined;
   private _plugins: TestRunnerPluginRegistration[] | undefined;
@@ -114,15 +128,13 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     });
   }
 
-  async initialize(params: {
-    watchTestDirs?: boolean;
-  }) {
+  async initialize(params: { watchTestDirs?: boolean }) {
     setPlaywrightTestProcessEnv();
     this._watchTestDirs = !!params.watchTestDirs;
     this._startingEnv = { ...process.env };
   }
 
-  resizeTerminal(params: { cols: number, rows: number }) {
+  resizeTerminal(params: { cols: number; rows: number }) {
     /* eslint-disable no-restricted-properties */
     process.stdout.columns = params.cols;
     process.stdout.rows = params.rows;
@@ -136,8 +148,7 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
       try {
         registry.registry.findExecutable(browserName)!.executablePathOrDie('javascript');
         return true;
-      } catch {
-      }
+      } catch {}
     }
     return false;
   }
@@ -149,33 +160,35 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
 
   async loadConfig() {
     const { config, error } = await this._loadConfig(this._configCLIOverrides);
-    if (config)
+    if (config) {
       return config;
+    }
     throw new Error('Failed to load config: ' + (error ? error.message : 'Unknown error'));
   }
 
-  async runGlobalSetup(userReporters: AnyReporter[]): Promise<{ status: FullResultStatus, env: [string, string | null][] }> {
+  async runGlobalSetup(userReporters: AnyReporter[]): Promise<{ status: FullResultStatus; env: [string, string | null][] }> {
     await this.runGlobalTeardown();
 
     const reporter = new InternalReporter(userReporters);
     const config = await this._loadConfigOrReportError(reporter, this._configCLIOverrides);
-    if (!config)
+    if (!config) {
       return { status: 'failed', env: [] };
+    }
 
-    const { status, cleanup } = await runTasksDeferCleanup(new TestRun(config, reporter), [
-      ...createGlobalSetupTasks(config),
-    ]);
+    const { status, cleanup } = await runTasksDeferCleanup(new TestRun(config, reporter), [...createGlobalSetupTasks(config)]);
 
     const env: [string, string | null][] = [];
     for (const key of new Set([...Object.keys(process.env), ...Object.keys(this._startingEnv)])) {
-      if (this._startingEnv[key] !== process.env[key])
+      if (this._startingEnv[key] !== process.env[key]) {
         env.push([key, process.env[key] ?? null]);
+      }
     }
 
-    if (status !== 'passed')
+    if (status !== 'passed') {
       await cleanup();
-    else
+    } else {
       this._globalSetup = { cleanup };
+    }
     return { status, env };
   }
 
@@ -189,44 +202,47 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   async clearCache(userReporter?: AnyReporter): Promise<{ status: FullResultStatus }> {
     const reporter = new InternalReporter(userReporter ? [userReporter] : []);
     const config = await this._loadConfigOrReportError(reporter);
-    if (!config)
+    if (!config) {
       return { status: 'failed' };
-    const status = await runTasks(new TestRun(config, reporter), [
-      createClearCacheTask(config),
-    ]);
+    }
+    const status = await runTasks(new TestRun(config, reporter), [createClearCacheTask(config)]);
     return { status };
   }
 
   async listFiles(userReporter: AnyReporter, projects?: string[]): Promise<{ status: FullResultStatus }> {
     const reporter = new InternalReporter([userReporter]);
     const config = await this._loadConfigOrReportError(reporter);
-    if (!config)
+    if (!config) {
       return { status: 'failed' };
+    }
 
-    // Non-default projects are listed so that they can be selected by name.
+    /** Non-default projects are listed so that they can be selected by name. */
     const options: TestRunOptions = { projectFilter: projects?.length ? projects : undefined, includeNonDefaultProjects: true };
-    const status = await runTasks(new TestRun(config, reporter, options), [
-      createListFilesTask(),
-      createReportBeginTask(),
-    ]);
+    const status = await runTasks(new TestRun(config, reporter, options), [createListFilesTask(), createReportBeginTask()]);
     return { status };
   }
 
   async listTests(userReporter: AnyReporter, params: ListTestsParams): Promise<{ status: FullResultStatus }> {
     let result: { status: FullResultStatus } | undefined;
-    this._queue = this._queue.then(async () => {
-      const { config, status } = await this._innerListTests(userReporter, params);
-      if (config)
-        await this._updateWatchedDirs(config);
-      result = { status };
-    }).catch(printInternalError);
+    this._queue = this._queue
+      .then(async () => {
+        const { config, status } = await this._innerListTests(userReporter, params);
+        if (config) {
+          await this._updateWatchedDirs(config);
+        }
+        result = { status };
+      })
+      .catch(printInternalError);
     await this._queue;
     return result!;
   }
 
-  private async _innerListTests(userReporter: AnyReporter, params: ListTestsParams): Promise<{
-    status: reporterTypes.FullResult['status'],
-    config?: FullConfigInternal,
+  private async _innerListTests(
+    userReporter: AnyReporter,
+    params: ListTestsParams
+  ): Promise<{
+    status: reporterTypes.FullResult['status'];
+    config?: FullConfigInternal;
   }> {
     const overrides: ipc.ConfigCLIOverrides = {
       ...this._configCLIOverrides,
@@ -235,15 +251,16 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     };
     const reporter = new InternalReporter([userReporter]);
     const config = await this._loadConfigOrReportError(reporter, overrides);
-    if (!config)
+    if (!config) {
       return { status: 'failed' };
+    }
 
     const options: TestRunOptions = {
       locations: params.locations?.length ? params.locations : undefined,
       grep: params.grep,
       grepInvert: params.grepInvert,
       projectFilter: params.projects?.length ? params.projects : undefined,
-      // Non-default projects are listed so that they can be selected by name.
+      /** Non-default projects are listed so that they can be selected by name. */
       includeNonDefaultProjects: true,
       onlyChanged: params.onlyChanged ? 'HEAD' : undefined,
       listMode: true,
@@ -264,8 +281,9 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
       this._ignoredProjectOutputs.add(p.project.outputDir);
     }
 
-    if (this._watchTestDirs)
+    if (this._watchTestDirs) {
       await this._updateWatcher(false);
+    }
   }
 
   private async _updateWatcher(reportPending: boolean) {
@@ -275,7 +293,10 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   async runTests(userReporter: AnyReporter, params: RunTestsParams): Promise<{ status: FullResultStatus }> {
     let result: { status: FullResultStatus } = { status: 'passed' };
     this._queue = this._queue.then(async () => {
-      result = await this._innerRunTests(userReporter, params).catch(e => { printInternalError(e); return { status: 'failed' }; });
+      result = await this._innerRunTests(userReporter, params).catch(e => {
+        printInternalError(e);
+        return { status: 'failed' };
+      });
     });
     await this._queue;
     return result;
@@ -307,8 +328,9 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     };
 
     const config = await this._loadConfigOrReportError(new InternalReporter([userReporter]), overrides);
-    if (!config)
+    if (!config) {
       return { status: 'failed' };
+    }
 
     const options: TestRunOptions = {
       passWithNoTests: true,
@@ -332,7 +354,11 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     }
     const tasks = [
       createApplyRebaselinesTask(),
-      createLoadTask('out-of-process', { filterOnly: true, failOnLoadErrors: !!params.failOnLoadErrors, doNotRunDepsOutsideProjectFilter: params.doNotRunDepsOutsideProjectFilter }),
+      createLoadTask('out-of-process', {
+        filterOnly: true,
+        failOnLoadErrors: !!params.failOnLoadErrors,
+        doNotRunDepsOutsideProjectFilter: params.doNotRunDepsOutsideProjectFilter,
+      }),
       ...createRunTestsTasks(config),
     ];
     const run = runTasks(testRun, tasks, 0, stop).then(async status => {
@@ -352,18 +378,20 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     await this._updateWatcher(true);
   }
 
-  async findRelatedTestFiles(files: string[], userReporter?: AnyReporter): Promise<{ testFiles: string[]; errors?: reporterTypes.TestError[]; }> {
+  async findRelatedTestFiles(files: string[], userReporter?: AnyReporter): Promise<{ testFiles: string[]; errors?: reporterTypes.TestError[] }> {
     const errorReporter = createErrorCollectingReporter(internalScreen);
     const reporter = new InternalReporter(userReporter ? [userReporter, errorReporter] : [errorReporter]);
     const config = await this._loadConfigOrReportError(reporter);
-    if (!config)
+    if (!config) {
       return { errors: errorReporter.errors(), testFiles: [] };
+    }
     const status = await runTasks(new TestRun(config, reporter), [
       ...createPluginSetupTasks(config),
       createLoadTask('out-of-process', { failOnLoadErrors: true, filterOnly: false }),
     ]);
-    if (status !== 'passed')
+    if (status !== 'passed') {
       return { errors: errorReporter.errors(), testFiles: [] };
+    }
     return { testFiles: cc.affectedTestFiles(files) };
   }
 
@@ -380,10 +408,10 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
     await this.runGlobalTeardown();
   }
 
-  private async _loadConfig(overrides?: ipc.ConfigCLIOverrides): Promise<{ config: FullConfigInternal | null, error?: reporterTypes.TestError }> {
+  private async _loadConfig(overrides?: ipc.ConfigCLIOverrides): Promise<{ config: FullConfigInternal | null; error?: reporterTypes.TestError }> {
     try {
       const config = await configLoader.loadConfig(this.configLocation, overrides);
-      // Preserve plugin instances between setup and build.
+      /** Preserve plugin instances between setup and build. */
       if (!this._plugins) {
         webServerPluginsForConfig(config).forEach(p => config.plugins.push({ factory: p }));
         addGitCommitInfoPlugin(config);
@@ -404,9 +432,10 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
 
   private async _loadConfigOrReportError(reporter: InternalReporter, overrides?: ipc.ConfigCLIOverrides): Promise<FullConfigInternal | null> {
     const { config, error } = await this._loadConfig(overrides);
-    if (config)
+    if (config) {
       return config;
-    // Produce dummy config when it has an error.
+    }
+    /** Produce dummy config when it has an error. */
     reporter.onConfigure(baseFullConfig);
     reporter.onError(error!);
     await reporter.onEnd({ status: 'failed' });
@@ -425,7 +454,7 @@ export async function runAllTestsWithConfig(config: FullConfigInternal, options:
 
   addGitCommitInfoPlugin(config);
 
-  // Legacy webServer support.
+  /** Legacy webServer support. */
   webServerPluginsForConfig(config).forEach(p => config.plugins.push({ factory: p }));
 
   const filteredProjects = filterProjects(config.projects, options.projectFilter);
@@ -433,29 +462,35 @@ export async function runAllTestsWithConfig(config: FullConfigInternal, options:
   const lastRun = new LastRunReporter(filteredProjects, options.listMode, options.lastFailedFile);
   if (options.lastFailed) {
     const lastFailedTestIds = await lastRun.filterLastFailed();
-    if (lastFailedTestIds)
+    if (lastFailedTestIds) {
       options = { ...options, lastFailedTestIds };
+    }
   }
 
   const reporter = new InternalReporter([...reporters, lastRun]);
-  const tasks = options.listMode ? [
-    createLoadTask('in-process', { failOnLoadErrors: true, filterOnly: false }),
-    createReportBeginTask(),
-  ] : [
-    createNarratedVideoCheckTask(),
-    createApplyRebaselinesTask(),
-    ...createGlobalSetupTasks(config),
-    createLoadTask('in-process', { filterOnly: true, failOnLoadErrors: true }),
-    ...createRunTestsTasks(config),
-    createPruneSnapshotsTask(),
-  ];
+  const tasks = options.listMode
+    ? [createLoadTask('in-process', { failOnLoadErrors: true, filterOnly: false }), createReportBeginTask()]
+    : [
+        createNarratedVideoCheckTask(),
+        createApplyRebaselinesTask(),
+        ...createGlobalSetupTasks(config),
+        createLoadTask('in-process', { filterOnly: true, failOnLoadErrors: true }),
+        ...createRunTestsTasks(config),
+        createPruneSnapshotsTask(),
+      ];
 
-  const testRun = new TestRun(config, reporter, { ...options, pauseAtEnd: config.configCLIOverrides.pause, pauseOnError: config.configCLIOverrides.pause });
+  const testRun = new TestRun(config, reporter, {
+    ...options,
+    pauseAtEnd: config.configCLIOverrides.pause,
+    pauseOnError: config.configCLIOverrides.pause,
+  });
   const status = await runTasks(testRun, tasks, config.config.globalTimeout);
 
-  // Calling process.exit() might truncate large stdout/stderr output.
-  // See https://github.com/nodejs/node/issues/6456.
-  // See https://github.com/nodejs/node/issues/12921
+  /**
+   * Calling process.exit() might truncate large stdout/stderr output.
+   * See https://github.com/nodejs/node/issues/6456.
+   * See https://github.com/nodejs/node/issues/12921
+   */
   // eslint-disable-next-line no-restricted-properties
   await new Promise<void>(resolve => process.stdout.write('', () => resolve()));
   // eslint-disable-next-line no-restricted-properties

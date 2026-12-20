@@ -25,7 +25,7 @@ const basicTestTree = {
     test('test 1', () => {});
     test('test 2', async () => { await new Promise(() => {}); });
     test('test 3', async () => {});
-  `
+  `,
 };
 
 test('should run tests', async ({ runUITest }) => {
@@ -40,7 +40,7 @@ test('should run tests', async ({ runUITest }) => {
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
   await page.getByPlaceholder('Filter (e.g. text, @tag)').fill('');
 
-  // Only the filtered test was run.
+  /** Only the filtered test was run. */
   await expect.poll(dumpTestTree(page)).toBe(`
     ▼ ◯ a.test.ts
         ◯ test 0

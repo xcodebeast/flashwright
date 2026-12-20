@@ -37,92 +37,109 @@ export class Multiplexer implements ReporterV2 {
   }
 
   onConfigure(config: FullConfig) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onConfigure?.(config));
+    }
   }
 
   async preprocess(params: ReporterPreprocessParams) {
-    // Unlike other reporter callbacks, `preprocess` errors are NOT swallowed —
-    // they propagate so the run aborts before onBegin. Reporters use preprocess
-    // to mutate the corpus; silently dropping a planning error would let
-    // an inconsistent (partial-mutation) state reach the workers.
-    for (const reporter of this._reporters)
+    /**
+     * Unlike other reporter callbacks, `preprocess` errors are NOT swallowed —
+     * they propagate so the run aborts before onBegin. Reporters use preprocess
+     * to mutate the corpus; silently dropping a planning error would let
+     * an inconsistent (partial-mutation) state reach the workers.
+     */
+    for (const reporter of this._reporters) {
       await reporter.preprocess?.(params);
+    }
   }
 
   onBegin(suite: test.Suite) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onBegin?.(suite));
+    }
   }
 
   onTestBegin(test: TestCase, result: TestResult) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onTestBegin?.(test, result));
+    }
   }
 
   onStdOut(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onStdOut?.(chunk, test, result));
+    }
   }
 
   onStdErr(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onStdErr?.(chunk, test, result));
+    }
   }
 
   async onTestPaused(test: TestCase, result: TestResult) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       await this._wrapAsync(() => reporter.onTestPaused?.(test, result));
+    }
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onTestEnd?.(test, result));
+    }
   }
 
   onReportConfigure(params: ReportConfigureParams): void {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onReportConfigure?.(params));
+    }
   }
 
   onReportEnd(params: ReportEndParams): void {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onReportEnd?.(params));
+    }
   }
 
   async onEnd(result: FullResult) {
     for (const reporter of this._reporters) {
       const outResult = await this._wrapAsync(() => reporter.onEnd?.(result));
-      if (outResult?.status)
+      if (outResult?.status) {
         result.status = outResult.status;
+      }
     }
     return result;
   }
 
   async onExit() {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       await this._wrapAsync(() => reporter.onExit?.());
+    }
   }
 
   onError(error: TestError, workerInfo?: WorkerInfo) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onError?.(error, workerInfo), false);
+    }
   }
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onStepBegin?.(test, result, step));
+    }
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-    for (const reporter of this._reporters)
+    for (const reporter of this._reporters) {
       this._wrap(() => reporter.onStepEnd?.(test, result, step));
+    }
   }
 
   printsToStdio(): boolean {
     return this._reporters.some(r => {
       let prints = false;
-      this._wrap(() => prints = r.printsToStdio ? r.printsToStdio() : true, false);
+      this._wrap(() => (prints = r.printsToStdio ? r.printsToStdio() : true), false);
       return prints;
     });
   }
@@ -132,8 +149,9 @@ export class Multiplexer implements ReporterV2 {
       callback();
     } catch (e) {
       this._hasReporterErrors = true;
-      if (redispatch)
+      if (redispatch) {
         this.onError(serializeError(e));
+      }
     }
   }
 

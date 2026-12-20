@@ -36,30 +36,39 @@ it('should accept object handle to primitive types', async ({ page }) => {
 
 it('should accept nested handle', async ({ page }) => {
   const foo = await page.evaluateHandle(() => ({ x: 1, y: 'foo' }));
-  const result = await page.evaluate(({ foo }) => {
-    return foo;
-  }, { foo });
+  const result = await page.evaluate(
+    ({ foo }) => {
+      return foo;
+    },
+    { foo }
+  );
   expect(result).toEqual({ x: 1, y: 'foo' });
 });
 
 it('should accept nested window handle', async ({ page }) => {
   const foo = await page.evaluateHandle(() => window);
-  const result = await page.evaluate(({ foo }) => {
-    return foo === window;
-  }, { foo });
+  const result = await page.evaluate(
+    ({ foo }) => {
+      return foo === window;
+    },
+    { foo }
+  );
   expect(result).toBe(true);
 });
 
 it('should accept multiple nested handles', async ({ page }) => {
   const foo = await page.evaluateHandle(() => ({ x: 1, y: 'foo' }));
   const bar = await page.evaluateHandle(() => 5);
-  const baz = await page.evaluateHandle(() => (['baz']));
-  const result = await page.evaluate(x => {
-    return JSON.stringify(x);
-  }, { a1: { foo }, a2: { bar, arr: [{ baz }] } });
+  const baz = await page.evaluateHandle(() => ['baz']);
+  const result = await page.evaluate(
+    x => {
+      return JSON.stringify(x);
+    },
+    { a1: { foo }, a2: { bar, arr: [{ baz }] } }
+  );
   expect(JSON.parse(result)).toEqual({
     a1: { foo: { x: 1, y: 'foo' } },
-    a2: { bar: 5, arr: [{ baz: ['baz'] }] }
+    a2: { bar: 5, arr: [{ baz: ['baz'] }] },
   });
 });
 
@@ -79,17 +88,23 @@ it('should accept object handle to unserializable value', async ({ page }) => {
 });
 
 it('should pass configurable args', async ({ page }) => {
-  const result = await page.evaluate(arg => {
-    if (arg.foo !== 42)
-      throw new Error('Not a 42');
-    arg.foo = 17;
-    if (arg.foo !== 17)
-      throw new Error('Not 17');
-    delete arg.foo;
-    if (arg.foo === 17)
-      throw new Error('Still 17');
-    return arg;
-  }, { foo: 42 });
+  const result = await page.evaluate(
+    arg => {
+      if (arg.foo !== 42) {
+        throw new Error('Not a 42');
+      }
+      arg.foo = 17;
+      if (arg.foo !== 17) {
+        throw new Error('Not 17');
+      }
+      delete arg.foo;
+      if (arg.foo === 17) {
+        throw new Error('Still 17');
+      }
+      return arg;
+    },
+    { foo: 42 }
+  );
   expect(result).toEqual({});
 });
 

@@ -24,13 +24,13 @@ test.describe.configure({ mode: 'parallel', retries });
 test('should update trace live', async ({ runUITest, server }) => {
   const onePromise = new ManualPromise();
 
-  server.setRoute('/one.html', async (req, res) => {
+  server.setRoute('/one.html', async (_req, res) => {
     await onePromise;
     res.end('<html>One</html>');
   });
 
   const twoPromise = new ManualPromise();
-  server.setRoute('/two.html', async (req, res) => {
+  server.setRoute('/two.html', async (_req, res) => {
     await twoPromise;
     res.end('<html>Two</html>');
   });
@@ -45,76 +45,41 @@ test('should update trace live', async ({ runUITest, server }) => {
     `,
   });
 
-  // Start test.
+  /** Start test. */
   await page.getByText('live test').dblclick();
 
-  // It should halt on loading one.html.
+  /** It should halt on loading one.html. */
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*\/one.html/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*\/one.html/]);
 
-  await expect(
-      listItem.locator(':scope[aria-selected="true"]'),
-      'last action to be selected'
-  ).toHaveText(/Navigate/);
-  await expect(
-      listItem.locator(':scope[aria-selected="true"] .codicon.codicon-loading'),
-      'spinner'
-  ).toBeVisible();
+  await expect(listItem.locator(':scope[aria-selected="true"]'), 'last action to be selected').toHaveText(/Navigate/);
+  await expect(listItem.locator(':scope[aria-selected="true"] .codicon.codicon-loading'), 'spinner').toBeVisible();
 
-  await expect(
-      page.locator('.CodeMirror .source-line-running'),
-      'check source tab',
-  ).toHaveText(/4        await page.goto\('http:\/\/localhost:\d+\/one.html/);
+  await expect(page.locator('.CodeMirror .source-line-running'), 'check source tab').toHaveText(
+    /4        await page.goto\('http:\/\/localhost:\d+\/one.html/
+  );
 
-  // Unlock the navigation step.
+  /** Unlock the navigation step. */
   onePromise.resolve();
 
-  await expect(
-      page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'),
-      'verify snapshot'
-  ).toHaveText('One');
-  await expect(listItem).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*\/one.html/,
-    /Navigate.*\/two.html/
-  ]);
-  await expect(
-      listItem.locator(':scope[aria-selected="true"]'),
-      'last action to be selected'
-  ).toHaveText(/Navigate/);
-  await expect(
-      listItem.locator(':scope[aria-selected="true"] .codicon.codicon-loading'),
-      'spinner'
-  ).toBeVisible();
+  await expect(page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'), 'verify snapshot').toHaveText('One');
+  await expect(listItem).toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*\/one.html/, /Navigate.*\/two.html/]);
+  await expect(listItem.locator(':scope[aria-selected="true"]'), 'last action to be selected').toHaveText(/Navigate/);
+  await expect(listItem.locator(':scope[aria-selected="true"] .codicon.codicon-loading'), 'spinner').toBeVisible();
 
-  await expect(
-      page.locator('.CodeMirror .source-line-running'),
-      'check source tab',
-  ).toHaveText(/5        await page.goto\('http:\/\/localhost:\d+\/two.html/);
+  await expect(page.locator('.CodeMirror .source-line-running'), 'check source tab').toHaveText(
+    /5        await page.goto\('http:\/\/localhost:\d+\/two.html/
+  );
 
-  // Unlock the navigation step.
+  /** Unlock the navigation step. */
   twoPromise.resolve();
 
-  await expect(
-      page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'),
-      'verify snapshot'
-  ).toHaveText('Two');
+  await expect(page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'), 'verify snapshot').toHaveText('Two');
 
-  await expect(listItem).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*\/one.html/,
-    /Navigate.*\/two.html/,
-    /After Hooks[\d.]+m?s/,
-  ]);
+  await expect(listItem).toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*\/one.html/, /Navigate.*\/two.html/, /After Hooks[\d.]+m?s/]);
 });
 
-test('should preserve action list selection upon live trace update', async ({ runUITest, server, createLatch }) => {
+test('should preserve action list selection upon live trace update', async ({ runUITest, server: _server, createLatch }) => {
   const latch = createLatch();
 
   const { page } = await runUITest({
@@ -130,46 +95,28 @@ test('should preserve action list selection upon live trace update', async ({ ru
     `,
   });
 
-  // Start test.
+  /** Start test. */
   await page.getByText('live test').dblclick();
 
-  // It should wait on the latch.
+  /** It should wait on the latch. */
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*about:blank/,
-    /Set content/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*about:blank/, /Set content/]);
 
-  // Manually select page.goto.
+  /** Manually select page.goto. */
   await page.getByTestId('actions-tree').getByText('Navigate').click();
 
-  // Generate more actions and check that we are still on the page.goto action.
+  /** Generate more actions and check that we are still on the page.goto action. */
   latch.open();
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*about:blank/,
-    /Set content/,
-    /Set content/,
-  ]);
-  await expect(
-      listItem.locator(':scope[aria-selected="true"]'),
-      'selected action stays the same'
-  ).toHaveText(/Navigate/);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*about:blank/, /Set content/, /Set content/]);
+  await expect(listItem.locator(':scope[aria-selected="true"]'), 'selected action stays the same').toHaveText(/Navigate/);
 });
 
 test('should update tracing network live', async ({ runUITest, server }) => {
-  server.setRoute('/style.css', async (req, res) => {
+  server.setRoute('/style.css', async (_req, res) => {
     res.end('body { background: red; }');
   });
 
-  server.setRoute('/one.html', async (req, res) => {
+  server.setRoute('/one.html', async (_req, res) => {
     res.end(`
       <head>
         <link rel=stylesheet href="./style.css"></link>
@@ -191,28 +138,23 @@ test('should update tracing network live', async ({ runUITest, server }) => {
     `,
   });
 
-  // Start test.
+  /** Start test. */
   await page.getByText('live test').dblclick();
 
-  // It should wait on the latch.
+  /** It should wait on the latch. */
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*\/one.html/,
-    /Set content/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*\/one.html/, /Set content/]);
 
-  // Once page.setContent is visible, we can be sure that page.goto has all required
-  // resources in the trace. Switch to it and check that everything renders.
+  /**
+   * Once page.setContent is visible, we can be sure that page.goto has all required
+   * resources in the trace. Switch to it and check that everything renders.
+   */
   await page.getByTestId('actions-tree').getByText('NAVIGATE').click();
 
-  await expect(
-      page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'),
-      'verify background'
-  ).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  await expect(page.frameLocator('iframe.snapshot-visible[name=snapshot]').locator('body'), 'verify background').toHaveCSS(
+    'background-color',
+    'rgb(255, 0, 0)'
+  );
 });
 
 test('should show trace w/ multiple contexts', async ({ runUITest, server, createLatch }) => {
@@ -231,23 +173,17 @@ test('should show trace w/ multiple contexts', async ({ runUITest, server, creat
     `,
   });
 
-  // Start test.
+  /** Start test. */
   await page.getByText('live test').dblclick();
 
-  // It should wait on the latch.
+  /** It should wait on the latch. */
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Navigate.*about:blank/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Navigate.*about:blank/]);
 
   latch.open();
 });
 
-test('should show live trace for serial', async ({ runUITest, server, createLatch }) => {
+test('should show live trace for serial', async ({ runUITest, server: _server, createLatch }) => {
   const latch = createLatch();
 
   const { page } = await runUITest({
@@ -281,14 +217,7 @@ test('should show live trace for serial', async ({ runUITest, server, createLatc
   await page.getByTitle('Run all').click();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks[\d.]+m?s/,
-    /Uncheck.*locator/,
-    /Expect "not toBeChecked"/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks[\d.]+m?s/, /Uncheck.*locator/, /Expect "not toBeChecked"/]);
 });
 
 test('should show live trace from hooks', async ({ runUITest, createLatch }) => {
@@ -321,32 +250,9 @@ test('should show live trace from hooks', async ({ runUITest, createLatch }) => 
   await page.getByText('test one').dblclick();
 
   const listItem = page.getByTestId('actions-tree').getByRole('treeitem');
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /beforeAll hook/,
-    /Fixture "browser"/,
-    /Create page/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /beforeAll hook/, /Fixture "browser"/, /Create page/]);
   latch1.open();
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /beforeAll hook/,
-    /beforeEach hook/,
-    /Create page/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /beforeAll hook/, /beforeEach hook/, /Create page/]);
   latch2.open();
-  await expect(
-      listItem,
-      'action list'
-  ).toHaveText([
-    /Before Hooks/,
-    /Set content/,
-    /After Hooks/,
-  ]);
+  await expect(listItem, 'action list').toHaveText([/Before Hooks/, /Set content/, /After Hooks/]);
 });

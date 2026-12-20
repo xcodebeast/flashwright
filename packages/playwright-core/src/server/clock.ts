@@ -37,27 +37,34 @@ export class Clock {
   async fastForward(ticks: number | string) {
     await this._installIfNeeded();
     const ticksMillis = parseTicks(ticks);
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('fastForward', ${Date.now()}, ${ticksMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('fastForward', ${Date.now()}, ${ticksMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.fastForward(${ticksMillis})`);
   }
 
   async install(time: number | string | undefined) {
     await this._installIfNeeded();
     const timeMillis = time !== undefined ? parseTime(time) : Date.now();
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('install', ${Date.now()}, ${timeMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('install', ${Date.now()}, ${timeMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.install(${timeMillis})`);
   }
 
   async pauseAt(ticks: number | string) {
     await this._installIfNeeded();
     const timeMillis = parseTime(ticks);
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('pauseAt', ${Date.now()}, ${timeMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('pauseAt', ${Date.now()}, ${timeMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.pauseAt(${timeMillis})`);
   }
 
   resumeNoReply() {
-    if (!this._initScripts.length)
+    if (!this._initScripts.length) {
       return;
+    }
     const doResume = async () => {
       this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('resume', ${Date.now()})`));
       await this._evaluateInFrames(`globalThis.__pwClock.controller.resume()`);
@@ -74,27 +81,34 @@ export class Clock {
   async setFixedTime(time: string | number) {
     await this._installIfNeeded();
     const timeMillis = parseTime(time);
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('setFixedTime', ${Date.now()}, ${timeMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('setFixedTime', ${Date.now()}, ${timeMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.setFixedTime(${timeMillis})`);
   }
 
   async setSystemTime(time: string | number) {
     await this._installIfNeeded();
     const timeMillis = parseTime(time);
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('setSystemTime', ${Date.now()}, ${timeMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('setSystemTime', ${Date.now()}, ${timeMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.setSystemTime(${timeMillis})`);
   }
 
   async runFor(ticks: number | string) {
     await this._installIfNeeded();
     const ticksMillis = parseTicks(ticks);
-    this._initScripts.push(await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('runFor', ${Date.now()}, ${ticksMillis})`));
+    this._initScripts.push(
+      await this._browserContext.addInitScript(nullProgress, `globalThis.__pwClock.controller.log('runFor', ${Date.now()}, ${ticksMillis})`)
+    );
     await this._evaluateInFrames(`globalThis.__pwClock.controller.runFor(${ticksMillis})`);
   }
 
   private async _installIfNeeded() {
-    if (this._initScripts.length)
+    if (this._initScripts.length) {
       return;
+    }
     const script = `(() => {
       const module = {};
       ${rawClockSource.source}
@@ -118,12 +132,14 @@ export class Clock {
  */
 function parseTicks(value: number | string): number {
   if (typeof value === 'number') {
-    if (!Number.isFinite(value))
+    if (!Number.isFinite(value)) {
       throw new Error(`Invalid ticks: ${value}`);
+    }
     return value;
   }
-  if (!value)
+  if (!value) {
     return 0;
+  }
   const str = value;
 
   const strings = str.split(':');
@@ -133,15 +149,14 @@ function parseTicks(value: number | string): number {
   let parsed;
 
   if (l > 3 || !/^(\d\d:){0,2}\d\d?$/.test(str)) {
-    throw new Error(
-        `Clock only understands numbers, 'mm:ss' and 'hh:mm:ss'`,
-    );
+    throw new Error(`Clock only understands numbers, 'mm:ss' and 'hh:mm:ss'`);
   }
 
   while (i--) {
     parsed = parseInt(strings[i], 10);
-    if (parsed >= 60)
+    if (parsed >= 60) {
       throw new Error(`Invalid time ${str}`);
+    }
     ms += parsed * Math.pow(60, l - i - 1);
   }
 
@@ -149,10 +164,12 @@ function parseTicks(value: number | string): number {
 }
 
 function parseTime(epoch: string | number | undefined): number {
-  if (!epoch)
+  if (!epoch) {
     return 0;
+  }
   const parsed = new Date(epoch);
-  if (!isFinite(parsed.getTime()))
+  if (!isFinite(parsed.getTime())) {
     throw new Error(`Invalid date: ${epoch}`);
+  }
   return typeof epoch === 'number' ? epoch : parsed.getTime();
 }

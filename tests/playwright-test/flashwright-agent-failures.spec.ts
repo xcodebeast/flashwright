@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Flashwright: grouped diagnostics must keep each test's evidence and rerun command.
+/** Flashwright: grouped diagnostics must keep each test's evidence and rerun command. */
 import fs from 'fs';
 
 import { expect, test } from './playwright-test-fixtures';
@@ -28,8 +28,9 @@ test('groups a login outage in a shared beforeEach, including the assertion call
     response.writeHead(503, { 'Content-Type': 'text/html' });
     response.end('<h1>Sign-in temporarily unavailable</h1>');
   });
-  const result = await runInlineTest({
-    'login.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'login.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.use({ failFastWhenIdle: false });
       async function login(page) {
@@ -40,7 +41,10 @@ test('groups a login outage in a shared beforeEach, including the assertion call
       for (let i = 0; i < 3; ++i)
         test('view order ' + i, async () => {});
     `,
-  }, { workers: 1 }, { AI_AGENT: '1' });
+    },
+    { workers: 1 },
+    { AI_AGENT: '1' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(3);
   expect(result.output).toContain('1) 3 tests failed at login.spec.ts:6:');
@@ -54,15 +58,18 @@ test('groups a login outage in a shared beforeEach, including the assertion call
     expect(result.output).toContain('    ' + label);
     expect(result.output.split(label)).toHaveLength(3);
     expect(summary.failures[i]).toMatchObject({
-      title: 'view order ' + i, location: 'login.spec.ts:10:13', errors: [{ message: expect.stringContaining('Call log:') }],
+      title: 'view order ' + i,
+      location: 'login.spec.ts:10:13',
+      errors: [{ message: expect.stringContaining('Call log:') }],
       rerun: 'npx playwright test login.spec.ts:10',
     });
   }
 });
 
 test('keeps each caller, step, retry, trace and output next to the affected test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'orders.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'orders.spec.ts': `
       import { test } from '@playwright/test';
       async function unavailable(info) {
         await info.attach('account', { body: 'account ' + info.title, contentType: 'text/plain' });
@@ -77,7 +84,9 @@ test('keeps each caller, step, retry, trace and output next to the affected test
         await test.step('history', async () => await unavailable(info));
       });
     `,
-  }, { reporter: 'agent', retries: 1, trace: 'on', workers: 1 });
+    },
+    { reporter: 'agent', retries: 1, trace: 'on', workers: 1 }
+  );
   expect(result.failed).toBe(3);
   expect(result.output.match(/Error: Login returned 503/g)).toHaveLength(1);
   expect(result.output).toContain('2) orders.spec.ts:11:11 › search');
@@ -87,7 +96,10 @@ test('keeps each caller, step, retry, trace and output next to the affected test
   expect(summary.version).toBe(1);
   expect(summary.failureGroups).toEqual([{ failureIndices: [0, 2] }]);
   expect(summary.failures.map((f: { title: string }) => f.title)).toEqual(['cart', 'search', 'orders']);
-  for (const [index, title, step, line] of [[0, 'cart', 'checkout', 8], [2, 'orders', 'history', 12]] as const) {
+  for (const [index, title, step, line] of [
+    [0, 'cart', 'checkout', 8],
+    [2, 'orders', 'history', 12],
+  ] as const) {
     const label = `orders.spec.ts:${line}:11 › ${title} › ${step}`;
     expect(result.output).toContain(label);
     const member = result.output.split(label)[1].split(/\n {2,4}(?:\d+\) )?orders\.spec\.ts:/)[0];
@@ -104,8 +116,9 @@ test('keeps each caller, step, retry, trace and output next to the affected test
 });
 
 test('preserves distinct values, error origins, nested causes and messages beyond the JSON limit', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       function fail(message, cause) { throw new Error(message, { cause: new Error(cause) }); }
       for (const status of [401, 503])
@@ -119,7 +132,9 @@ test('preserves distinct values, error origins, nested causes and messages beyon
       test('first origin', () => { throw new Error('unavailable'); });
       test('second origin', () => { throw new Error('unavailable'); });
     `,
-  }, { reporter: 'agent', workers: 2 });
+    },
+    { reporter: 'agent', workers: 2 }
+  );
   expect(result.failed).toBe(10);
   expect(result.output).not.toContain('tests failed at');
   expect(result.output.match(/Received: 3/g)).toHaveLength(2);
@@ -129,12 +144,13 @@ test('preserves distinct values, error origins, nested causes and messages beyon
 });
 
 test('groups across projects by final attempt only and keeps other reporters independent', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default {
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default {
       reporter: [['agent'], ['json', { outputFile: 'other.json' }]],
       projects: [{ name: 'one' }, { name: 'two' }],
     };`,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       for (const name of ['a', 'b', 'flaky']) {
         test(name, async ({}, info) => {
@@ -143,7 +159,9 @@ test('groups across projects by final attempt only and keeps other reporters ind
         });
       }
     `,
-  }, { retries: 1, workers: 2 });
+    },
+    { retries: 1, workers: 2 }
+  );
   expect(result.failed).toBe(4);
   expect(result.flaky).toBe(2);
   expect(result.output).not.toContain('Error: initial');

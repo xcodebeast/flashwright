@@ -22,7 +22,6 @@ import { kNoTimeout } from './timeoutSettings';
 import type * as api from '../../types/types';
 import type * as channels from './channels';
 
-
 export class Dialog extends ChannelOwner<channels.DialogChannel> implements api.Dialog {
   static from(dialog: channels.DialogChannel): Dialog {
     return (dialog as any)._object;
@@ -32,8 +31,10 @@ export class Dialog extends ChannelOwner<channels.DialogChannel> implements api.
 
   constructor(parent: ChannelOwner, type: string, guid: string, initializer: channels.DialogInitializer) {
     super(parent, type, guid, initializer);
-    // Note: dialogs that open early during page initialization block it.
-    // Therefore, we must report the dialog without a page to be able to handle it.
+    /**
+     * Note: dialogs that open early during page initialization block it.
+     * Therefore, we must report the dialog without a page to be able to handle it.
+     */
     this._page = Page.fromNullable(initializer.page);
   }
 
@@ -61,8 +62,9 @@ export class Dialog extends ChannelOwner<channels.DialogChannel> implements api.
     try {
       await this._channel.dismiss({}, kNoTimeout);
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }

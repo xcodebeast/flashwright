@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 
-// Flashwright: test options that turn off what a test does not need.
+/** Flashwright: test options that turn off what a test does not need. */
 
 import fs from 'fs';
 import { test, expect } from './playwright-test-fixtures';
 import { registry } from '../../packages/playwright-core/lib/coreBundle';
 
 test('should apply blockResources from test.use', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       const servePage = async page => {
@@ -47,17 +48,20 @@ test('should apply blockResources from test.use', async ({ runInlineTest }) => {
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should apply locatorPolicy from the config and test.use', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default { use: { locatorPolicy: 'test-id' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test.beforeEach(async ({ page }) => {
@@ -85,14 +89,17 @@ test('should apply locatorPolicy from the config and test.use', async ({ runInli
         expect(error.message).toContain("locatorPolicy 'test-id' only allows getByTestId() locators");
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
 });
 
 test('should mount components with locatorPolicy test-id', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test.use({ baseURL: 'http://gallery.test/', locatorPolicy: 'test-id' });
@@ -116,7 +123,9 @@ test('should mount components with locatorPolicy test-id', async ({ runInlineTes
         expect(error.message).toContain("locatorPolicy 'test-id' only allows getByTestId() locators");
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
@@ -154,7 +163,7 @@ test('should give every test a new context with isolation: strict', async ({ run
         test(name, async ({ context }) => console.log('%%' + context._guid));
     `,
   });
-  // A recycled context is the same browser context in every test of the worker.
+  /** A recycled context is the same browser context in every test of the worker. */
   const recycled = await runInlineTest(files(`{}`));
   expect(recycled.exitCode).toBe(0);
   expect(new Set(recycled.outputLines).size).toBe(1);
@@ -164,7 +173,7 @@ test('should give every test a new context with isolation: strict', async ({ run
 });
 
 test('should not reuse a Firefox tab after a test used the debugger', async ({ runInlineTest }) => {
-  // CI installs only Chromium.
+  /** CI installs only Chromium. */
   const firefox = registry.registry.findExecutable('firefox')!.executablePath();
   test.skip(!firefox || !fs.existsSync(firefox), 'Firefox is not installed');
   const files = (use: string) => ({
@@ -184,12 +193,12 @@ test('should not reuse a Firefox tab after a test used the debugger', async ({ r
       test('three', async ({ context }) => console.log('%%' + context._guid));
     `,
   });
-  // The debugger keeps streaming api calls in its context: the next test gets a new one.
+  /** The debugger keeps streaming api calls in its context: the next test gets a new one. */
   const tabReuse = await runInlineTest(files(`{}`));
   expect(tabReuse.exitCode).toBe(0);
   expect(tabReuse.outputLines[0]).toBe(tabReuse.outputLines[1]);
   expect(tabReuse.outputLines[2]).not.toBe(tabReuse.outputLines[1]);
-  // An explicit reuse keeps the context, as in Playwright.
+  /** An explicit reuse keeps the context, as in Playwright. */
   const explicit = await runInlineTest(files(`{ reuseContext: true }`));
   expect(explicit.exitCode).toBe(0);
   expect(new Set(explicit.outputLines).size).toBe(1);
@@ -208,10 +217,13 @@ test('should reject an unknown isolation', async ({ runInlineTest }) => {
 });
 
 test('should turn off CORS with webSecurity: false', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'secure.spec.ts': crossOriginFetchTest('blocked'),
-    'insecure.spec.ts': crossOriginFetchTest('data', 'test.use({ webSecurity: false });'),
-  }, { workers: 2 });
+  const result = await runInlineTest(
+    {
+      'secure.spec.ts': crossOriginFetchTest('blocked'),
+      'insecure.spec.ts': crossOriginFetchTest('data', 'test.use({ webSecurity: false });'),
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });

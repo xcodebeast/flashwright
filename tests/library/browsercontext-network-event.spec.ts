@@ -24,17 +24,10 @@ it('BrowserContext.Events.Request', async ({ context, server }) => {
   context.on('request', request => requests.push(request));
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/one-style.html">yo</a>');
-  const [page1] = await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a'),
-  ]);
+  const [page1] = await Promise.all([context.waitForEvent('page'), page.click('a')]);
   await page1.waitForLoadState();
   const urls = requests.map(r => r.url());
-  expect(urls).toEqual([
-    server.EMPTY_PAGE,
-    `${server.PREFIX}/one-style.html`,
-    `${server.PREFIX}/one-style.css`
-  ]);
+  expect(urls).toEqual([server.EMPTY_PAGE, `${server.PREFIX}/one-style.html`, `${server.PREFIX}/one-style.css`]);
 });
 
 it('BrowserContext.Events.Response', async ({ context, server }) => {
@@ -43,17 +36,10 @@ it('BrowserContext.Events.Response', async ({ context, server }) => {
   context.on('response', response => responses.push(response));
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a target=_blank rel=noopener href="/one-style.html">yo</a>');
-  const [page1] = await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a'),
-  ]);
+  const [page1] = await Promise.all([context.waitForEvent('page'), page.click('a')]);
   await page1.waitForLoadState();
   const urls = responses.map(r => r.url());
-  expect(urls).toEqual([
-    server.EMPTY_PAGE,
-    `${server.PREFIX}/one-style.html`,
-    `${server.PREFIX}/one-style.css`
-  ]);
+  expect(urls).toEqual([server.EMPTY_PAGE, `${server.PREFIX}/one-style.html`, `${server.PREFIX}/one-style.css`]);
 });
 
 it('BrowserContext.Events.RequestFailed', async ({ context, server }) => {
@@ -72,13 +58,9 @@ it('BrowserContext.Events.RequestFailed', async ({ context, server }) => {
   expect(failedRequests[0].frame()).toBeTruthy();
 });
 
-
 it('BrowserContext.Events.RequestFinished', async ({ context, server }) => {
   const page = await context.newPage();
-  const [response] = await Promise.all([
-    page.goto(server.EMPTY_PAGE),
-    context.waitForEvent('requestfinished')
-  ]);
+  const [response] = await Promise.all([page.goto(server.EMPTY_PAGE), context.waitForEvent('requestfinished')]);
   const request = response!.request();
   expect(request.url()).toBe(server.EMPTY_PAGE);
   expect(await request.response()).toBeTruthy();
@@ -93,18 +75,11 @@ it('should fire events in proper order', async ({ context, server }) => {
   context.on('request', () => events.push('request'));
   context.on('response', () => events.push('response'));
   context.on('requestfinished', () => events.push('requestfinished'));
-  await Promise.all([
-    page.goto(server.EMPTY_PAGE),
-    context.waitForEvent('requestfinished')
-  ]);
-  expect(events).toEqual([
-    'request',
-    'response',
-    'requestfinished',
-  ]);
+  await Promise.all([page.goto(server.EMPTY_PAGE), context.waitForEvent('requestfinished')]);
+  expect(events).toEqual(['request', 'response', 'requestfinished']);
 });
 
-it('should not fire events for favicon or favicon redirects', async ({ context, page, server, browserName, headless, channel }) => {
+it('should not fire events for favicon or favicon redirects', async ({ context, page, server, browserName, headless, channel: _channel }) => {
   it.skip(headless && browserName !== 'firefox', 'headless browsers, except firefox, do not request favicons');
   it.skip(!headless && browserName === 'webkit', 'headed webkit does not have a favicon feature');
   const favicon = `/no-cache/favicon.ico`;
@@ -133,11 +108,7 @@ it('should not fire events for favicon or favicon redirects', async ({ context, 
   context.on('response', res => events.push(res.url()));
   context.on('requestfinished', req => events.push(req.url()));
 
-  await Promise.all([
-    server.waitForRequest(favicon),
-    server.waitForRequest(hashedFaviconUrl),
-    page.goto(server.PREFIX + '/page.html'),
-  ]);
+  await Promise.all([server.waitForRequest(favicon), server.waitForRequest(hashedFaviconUrl), page.goto(server.PREFIX + '/page.html')]);
 
   expect(events).toEqual(expect.arrayContaining([expect.stringContaining(pagePath)]));
   expect(events).toEqual(expect.arrayContaining([expect.stringContaining(imagePath)]));
@@ -147,17 +118,16 @@ it('should not fire events for favicon or favicon redirects', async ({ context, 
 
 it('should reject response.finished if context closes', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/get', (req, res) => {
-    // In Firefox, |fetch| will be hanging until it receives |Content-Type| header
-    // from server.
+  server.setRoute('/get', (_req, res) => {
+    /**
+     * In Firefox, |fetch| will be hanging until it receives |Content-Type| header
+     * from server.
+     */
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.write('hello ');
   });
-  // send request and wait for server response
-  const [pageResponse] = await Promise.all([
-    page.waitForEvent('response'),
-    page.evaluate(() => fetch('./get', { method: 'GET' })),
-  ]);
+  /** send request and wait for server response */
+  const [pageResponse] = await Promise.all([page.waitForEvent('response'), page.evaluate(() => fetch('./get', { method: 'GET' }))]);
 
   const finishPromise = pageResponse.finished().catch(e => e);
   await page.context().close();

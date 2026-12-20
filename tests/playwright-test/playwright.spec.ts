@@ -39,18 +39,19 @@ export class VideoPlayer {
 }
 
 test('should respect screen option', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { viewport: { width: 500, height: 500 }, screen: { width: 1000, height: 1000 } } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page, screen }) => {
         expect(screen).toEqual({ width: 1000, height: 1000 });
         expect(await page.evaluate(() => [window.screen.width, window.screen.height])).toEqual([1000, 1000]);
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect, devices } from '@playwright/test';
       test.use({ ...devices['iPhone 13'] });
       test('pass', async ({ page, screen }) => {
@@ -58,89 +59,97 @@ test('should respect screen option', async ({ runInlineTest }) => {
         expect(await page.evaluate(() => [window.screen.width, window.screen.height])).toEqual([390, 844]);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should respect viewport option', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { viewport: { width: 800, height: 800 } } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         expect(page.viewportSize()).toEqual({ width: 800, height: 800 });
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       test.use({ viewport: { width: 600, height: 600 } });
       test('pass', async ({ page }) => {
         expect(page.viewportSize()).toEqual({ width: 600, height: 600 });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should run in three browsers with --browser', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { viewport: { width: 800, height: 800 } } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ browserName }) => {
         console.log('\\n%%browser=' + browserName);
       });
     `,
-  }, { browser: 'all', workers: 1 });
+    },
+    { browser: 'all', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
-  expect(result.outputLines.sort()).toEqual([
-    'browser=chromium',
-    'browser=firefox',
-    'browser=webkit',
-  ]);
+  expect(result.outputLines.sort()).toEqual(['browser=chromium', 'browser=firefox', 'browser=webkit']);
 });
 
 test('should run in one browser with --browser', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { viewport: { width: 800, height: 800 } } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ browserName }) => {
         console.log('\\n%%browser=' + browserName);
       });
     `,
-  }, { browser: 'webkit', workers: 1 });
+    },
+    { browser: 'webkit', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines.sort()).toEqual([
-    'browser=webkit',
-  ]);
+  expect(result.outputLines.sort()).toEqual(['browser=webkit']);
 });
 
 test('should complain with projects and --browser', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [ {} ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
       });
     `,
-  }, { browser: 'webkit', workers: 1 });
+    },
+    { browser: 'webkit', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -148,70 +157,75 @@ test('should complain with projects and --browser', async ({ runInlineTest }) =>
 });
 
 test('should override any headless option with --headed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'a', use: { headless: true } }
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('example', async ({ page }) => {
         expect(await page.evaluate(() => navigator.userAgent)).not.toContain('Headless');
       });
     `,
-  }, { workers: 1, headed: true });
+    },
+    { workers: 1, headed: true }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
-
 test('should not override use:browserName without projects', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { browserName: 'webkit' } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ browserName }) => {
         console.log('\\n%%browser=' + browserName);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines.sort()).toEqual([
-    'browser=webkit',
-  ]);
+  expect(result.outputLines.sort()).toEqual(['browser=webkit']);
 });
 
 test('should override use:browserName with --browser', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { browserName: 'webkit' } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ browserName }) => {
         console.log('\\n%%browser=' + browserName);
       });
     `,
-  }, { browser: 'firefox', workers: 1 });
+    },
+    { browser: 'firefox', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines.sort()).toEqual([
-    'browser=firefox',
-  ]);
+  expect(result.outputLines.sort()).toEqual(['browser=firefox']);
 });
 
 test('should respect context options in various contexts', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { viewport: { width: 500, height: 500 } } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import fs from 'fs';
       import os from 'os';
       import path from 'path';
@@ -267,18 +281,21 @@ test('should respect context options in various contexts', async ({ runInlineTes
         await browser.close();
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
 });
 
 test('should respect headless in launchPersistent', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { headless: false } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import fs from 'fs';
       import os from 'os';
       import path from 'path';
@@ -294,18 +311,21 @@ test('should respect headless in launchPersistent', async ({ runInlineTest }) =>
         fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should respect headless in modifiers that run before tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { headless: false } };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test.skip(({ browser }) => false);
@@ -314,15 +334,18 @@ test('should respect headless in modifiers that run before tests', async ({ runI
         expect(await page.evaluate(() => navigator.userAgent)).not.toContain('Headless');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should call logger from launchOptions config', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       const log = [];
       test.use({
@@ -342,22 +365,27 @@ test('should call logger from launchOptions config', async ({ runInlineTest }) =
         expect(log.filter(item => item.message.includes('browser.newContext succeeded')).length > 0).toBeTruthy();
       });
       `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should report error and pending operations on timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('timedout', async ({ page }) => {
         await page.setContent('<div>Click me</div>');
         await page.getByText('Missing').click();
       });
     `,
-  }, { workers: 1, timeout: 2000 });
+    },
+    { workers: 1, timeout: 2000 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -367,8 +395,9 @@ test('should report error and pending operations on timeout', async ({ runInline
 });
 
 test('should report error on timeout with shared page', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       let page;
       test.beforeAll(async ({ browser }) => {
@@ -381,18 +410,21 @@ test('should report error on timeout with shared page', async ({ runInlineTest }
         await page.getByText('Missing').click();
       });
     `,
-  }, { workers: 1, timeout: 2000 });
+    },
+    { workers: 1, timeout: 2000 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.output).toContain('waiting for getByText(\'Missing\')');
+  expect(result.output).toContain("waiting for getByText('Missing')");
   expect(result.output).toContain(`11 |         await page.getByText('Missing').click();`);
 });
 
 test('should report error from beforeAll timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async ({ browser }) => {
         const page = await browser.newPage();
@@ -404,7 +436,9 @@ test('should report error from beforeAll timeout', async ({ runInlineTest }) => 
       });
       test('ignored', () => {});
     `,
-  }, { workers: 1, timeout: 2000 });
+    },
+    { workers: 1, timeout: 2000 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -415,8 +449,9 @@ test('should report error from beforeAll timeout', async ({ runInlineTest }) => 
 });
 
 test('should not report waitForEventInfo as pending', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('timedout', async ({ page }) => {
         await page.setContent('<div>Click me</div>');
@@ -424,7 +459,9 @@ test('should not report waitForEventInfo as pending', async ({ runInlineTest }) 
         await page.click('text=Missing');
       });
     `,
-  }, { workers: 1, timeout: 5000 });
+    },
+    { workers: 1, timeout: 5000 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -435,8 +472,9 @@ test('should not report waitForEventInfo as pending', async ({ runInlineTest }) 
 });
 
 test('should throw when using page in beforeAll', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(() => {});
       test.beforeAll(async ({ page }) => {
@@ -444,7 +482,9 @@ test('should throw when using page in beforeAll', async ({ runInlineTest }) => {
       test('ok', async ({ page }) => {
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -454,8 +494,9 @@ test('should throw when using page in beforeAll', async ({ runInlineTest }) => {
 test('should report click error on sigint', async ({ interactWithTestRunner }) => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
-  const testProcess = await interactWithTestRunner({
-    'a.test.ts': `
+  const testProcess = await interactWithTestRunner(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('timedout', async ({ page }) => {
         await page.setContent('<div>Click me</div>');
@@ -465,7 +506,9 @@ test('should report click error on sigint', async ({ interactWithTestRunner }) =
         await promise;
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   await testProcess.waitForOutput('%%SEND-SIGINT%%');
   process.kill(-testProcess.process.pid!, 'SIGINT');
   const { exitCode } = await testProcess.exited;
@@ -479,11 +522,12 @@ test('should report click error on sigint', async ({ interactWithTestRunner }) =
 });
 
 test('should work with video: retain-on-failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: 'retain-on-failure' }, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>PASS</div>');
@@ -496,7 +540,9 @@ test('should work with video: retain-on-failure', async ({ runInlineTest }) => {
         test.expect(1 + 1).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -511,11 +557,12 @@ test('should work with video: retain-on-failure', async ({ runInlineTest }) => {
 });
 
 test('should work with video: on-first-retry', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: 'on-first-retry' }, retries: 1, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>PASS</div>');
@@ -528,7 +575,9 @@ test('should work with video: on-first-retry', async ({ runInlineTest }) => {
         test.expect(1 + 1).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -546,19 +595,23 @@ test('should work with video: on-first-retry', async ({ runInlineTest }) => {
 
   const errorPrompt = expect.objectContaining({ name: 'error-context' });
   expect(result.report.suites[0].specs[1].tests[0].results[0].attachments).toEqual([errorPrompt]);
-  expect(result.report.suites[0].specs[1].tests[0].results[1].attachments).toEqual([{
-    name: 'video',
-    contentType: 'video/webm',
-    path: path.join(dirRetry, videoFailRetry!),
-  }, errorPrompt]);
+  expect(result.report.suites[0].specs[1].tests[0].results[1].attachments).toEqual([
+    {
+      name: 'video',
+      contentType: 'video/webm',
+      path: path.join(dirRetry, videoFailRetry!),
+    },
+    errorPrompt,
+  ]);
 });
 
 test('should work with video: on-all-retries', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: 'on-all-retries' }, retries: 2, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await page.setContent('<div>FAIL</div>');
@@ -566,7 +619,9 @@ test('should work with video: on-all-retries', async ({ runInlineTest }) => {
         test.expect(1 + 1).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -582,11 +637,12 @@ test('should work with video: on-all-retries', async ({ runInlineTest }) => {
 });
 
 test('should work with video: retain-on-first-failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: 'retain-on-first-failure' }, retries: 1, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>PASS</div>');
@@ -599,7 +655,9 @@ test('should work with video: retain-on-first-failure', async ({ runInlineTest }
         test.expect(1 + 1).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -609,21 +667,22 @@ test('should work with video: retain-on-first-failure', async ({ runInlineTest }
   const videoPass = fs.existsSync(dirPass) ? fs.readdirSync(dirPass).find(file => file.endsWith('webm')) : undefined;
   expect(videoPass).toBeFalsy();
 
-  // First run failed, so the video is retained.
+  /** First run failed, so the video is retained. */
   const dirFail = test.info().outputPath('test-results', 'a-fail-chromium');
   expect(fs.readdirSync(dirFail).find(file => file.endsWith('webm'))).toBeTruthy();
 
-  // No video is captured on retries.
+  /** No video is captured on retries. */
   const dirRetry = test.info().outputPath('test-results', 'a-fail-chromium-retry1');
   expect(fs.readdirSync(dirRetry).find(file => file.endsWith('webm'))).toBeFalsy();
 });
 
 test('should show a single test overlay when a step starts right after page creation', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: { mode: 'on', show: { test: { level: 'step' } } } }, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('my test', async ({ page }) => {
         await test.step('first step', async () => {
@@ -632,18 +691,21 @@ test('should show a single test overlay when a step starts right after page crea
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should work with video: retain-on-failure-and-retries', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { video: 'retain-on-failure-and-retries' }, retries: 1, name: 'chromium' };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('flaky', async ({ page }) => {
         await page.setContent('<div>FLAKY</div>');
@@ -651,30 +713,33 @@ test('should work with video: retain-on-failure-and-retries', async ({ runInline
         test.expect(test.info().retry).toBe(1);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
 
-  // First attempt failed, video retained.
+  /** First attempt failed, video retained. */
   const dirFail = test.info().outputPath('test-results', 'a-flaky-chromium');
   expect(fs.readdirSync(dirFail).find(file => file.endsWith('webm'))).toBeTruthy();
 
-  // Retry passed, but all videos are retained once the test was retried.
+  /** Retry passed, but all videos are retained once the test was retried. */
   const dirRetry = test.info().outputPath('test-results', 'a-flaky-chromium-retry1');
   expect(fs.readdirSync(dirRetry).find(file => file.endsWith('webm'))).toBeTruthy();
 });
 
 test('should work with video size', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         use: { video: { mode: 'on', size: { width: 220, height: 110 } } },
         name: 'chromium',
         preserveOutput: 'always',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>PASS</div>');
@@ -682,7 +747,9 @@ test('should work with video size', async ({ runInlineTest }) => {
         test.expect(1 + 1).toBe(2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const folder = test.info().outputPath(`test-results/a-pass-chromium/`);
@@ -693,22 +760,25 @@ test('should work with video size', async ({ runInlineTest }) => {
 });
 
 test('should work with video fps', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         use: { video: { mode: 'on', fps: 60 } },
         name: 'chromium',
         preserveOutput: 'always',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<div>PASS</div>');
         await page.waitForTimeout(1000);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const folder = test.info().outputPath(`test-results/a-pass-chromium/`);
@@ -718,16 +788,17 @@ test('should work with video fps', async ({ runInlineTest }) => {
 });
 
 test('should work with video.path() throwing', async ({ runInlineTest }, testInfo) => {
-  // When running remotely, video.path() is not available, so we must not use it.
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  /** When running remotely, video.path() is not available, so we must not use it. */
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         use: { video: { mode: 'on' } },
         name: 'chromium',
         preserveOutput: 'always',
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         page.video().path = () => { throw new Error('No-no!'); };
@@ -735,7 +806,9 @@ test('should work with video.path() throwing', async ({ runInlineTest }, testInf
         await page.waitForTimeout(3000);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const dir = testInfo.outputPath(`test-results/a-pass-chromium/`);
@@ -744,11 +817,12 @@ test('should work with video.path() throwing', async ({ runInlineTest }, testInf
 });
 
 test('should pass fixture defaults to tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {};
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ acceptDownloads, actionTimeout, headless, javaScriptEnabled, navigationTimeout }) => {
         expect(acceptDownloads).toBe(true);
@@ -758,14 +832,17 @@ test('should pass fixture defaults to tests', async ({ runInlineTest }) => {
         expect(navigationTimeout).toBe(0);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('should not throw with many fixtures set to undefined', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: {
         browserName: undefined,
         headless: undefined,
@@ -802,7 +879,7 @@ test('should not throw with many fixtures set to undefined', async ({ runInlineT
         contextOptions: undefined,
       } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.use({
         browserName: undefined,
@@ -843,7 +920,9 @@ test('should not throw with many fixtures set to undefined', async ({ runInlineT
         await page.setContent('text');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -912,9 +991,10 @@ test('should skip on mobile', async ({ runInlineTest }) => {
 });
 
 test('should use actionTimeout for APIRequestContext', async ({ runInlineTest, server }) => {
-  server.setRoute('/stall', (req, res) => {});
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  server.setRoute('/stall', (_req, _res) => {});
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         use: {
           actionTimeout: 1111,
@@ -922,7 +1002,7 @@ test('should use actionTimeout for APIRequestContext', async ({ runInlineTest, s
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('default APIRequestContext fixture', async ({ request }) => {
         await expect(request.get('/stall')).rejects.toThrow('apiRequestContext.get: Timeout 1111ms exceeded');
@@ -936,14 +1016,17 @@ test('should use actionTimeout for APIRequestContext', async ({ runInlineTest, s
         await expect(apiRequestContextWithOptions.get('/stall')).rejects.toThrow('apiRequestContext.get: Timeout 1111ms exceeded');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
 });
 
 test('should save trace in two APIRequestContexts', async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = {
         timeout: 5000,
         use: {
@@ -951,7 +1034,7 @@ test('should save trace in two APIRequestContexts', async ({ runInlineTest, serv
         }
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, request, BrowserContext, Page, APIRequestContext } from '@playwright/test';
 
       test.describe('Example', () => {
@@ -989,14 +1072,17 @@ test('should save trace in two APIRequestContexts', async ({ runInlineTest, serv
         });
       })
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
-test('should explain a failure when using a dispose APIRequestContext', async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+test('should explain a failure when using a dispose APIRequestContext', async ({ runInlineTest, server: _server }) => {
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test } from '@playwright/test';
 
       let context;
@@ -1009,20 +1095,23 @@ test('should explain a failure when using a dispose APIRequestContext', async ({
         await context.fetch('http://example.com');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.output).toContain(`Recommended fix: use a separate { request } in the test`);
 });
 
 test('should allow dynamic import in evaluate', async ({ runInlineTest, server }) => {
-  server.setRoute('/foo.js', (req, res) => {
+  server.setRoute('/foo.js', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/javascript' }).end(`
       export const foo = 'bar';
     `);
   });
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1034,14 +1123,17 @@ test('should allow dynamic import in evaluate', async ({ runInlineTest, server }
         expect(result).toBe('bar');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('page.pause() should disable test timeout', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1055,15 +1147,19 @@ test('page.pause() should disable test timeout', async ({ runInlineTest }) => {
         console.log('success!');
       });
     `,
-  }, { headed: true });  // This needs to be headed otherwise entire worker is gone.
+    },
+    { headed: true }
+    /** This needs to be headed otherwise entire worker is gone. */
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.output).toContain('success!');
 });
 
 test('window.playwright should be undefined by default', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1071,14 +1167,18 @@ test('window.playwright should be undefined by default', async ({ runInlineTest 
         expect(await page.evaluate(() => window.playwright)).toBeUndefined();
       });
     `,
-  }, {}, {});
+    },
+    {},
+    {}
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('window.playwright should not override existing property', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1086,14 +1186,18 @@ test('window.playwright should not override existing property', async ({ runInli
         expect(await page.evaluate(() => window.playwright)).toBe('foo');
       });
     `,
-  }, {}, { PWDEBUG: 'console' });
+    },
+    {},
+    { PWDEBUG: 'console' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('PWDEBUG=console should opt-in to exposing window.playwright', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1101,15 +1205,19 @@ test('PWDEBUG=console should opt-in to exposing window.playwright', async ({ run
         expect(await page.evaluate(() => window.playwright)).toBeDefined();
       });
     `,
-  }, {}, { PWDEBUG: 'console' });
+    },
+    {},
+    { PWDEBUG: 'console' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
 test('init script should not observe playwright internals', async ({ server, runInlineTest }) => {
   test.skip(!!process.env.PW_CLOCK, 'clock installs globalThis.__pwClock');
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page }) => {
@@ -1125,13 +1233,17 @@ test('init script should not observe playwright internals', async ({ server, run
         expect(await page.evaluate(() => window['check']())).toBe('none');
       });
     `,
-  }, {}, { PWDEBUG: '0' });
+    },
+    {},
+    { PWDEBUG: '0' }
+  );
   expect(result.exitCode).toBe(0);
 });
 
 test('should pause test timeout while on pause', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test', async ({ page, context }) => {
@@ -1144,6 +1256,8 @@ test('should pause test timeout while on pause', async ({ runInlineTest }) => {
         await contentPromise;
       });
     `,
-  }, { timeout: 3000 });
+    },
+    { timeout: 3000 }
+  );
   expect(result.exitCode).toBe(0);
 });

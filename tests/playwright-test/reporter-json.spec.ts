@@ -19,8 +19,9 @@ import * as fs from 'fs';
 import { test, expect, stripAnsi } from './playwright-test-fixtures';
 
 test('should support spec.ok and stats', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('math works!', async ({}) => {
         expect(1 + 1).toBe(2);
@@ -30,8 +31,10 @@ test('should support spec.ok and stats', async ({ runInlineTest }) => {
       });
       test.skip('math skipped', async ({}) => {
       });
-    `
-  }, { });
+    `,
+    },
+    {}
+  );
   expect(result.exitCode).toBe(1);
   expect(result.report.suites[0].specs[0].ok).toBe(true);
   expect(result.report.suites[0].specs[1].ok).toBe(false);
@@ -43,8 +46,9 @@ test('should support spec.ok and stats', async ({ runInlineTest }) => {
 });
 
 test('should not report skipped due to sharding', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('one', async () => {
       });
@@ -52,7 +56,7 @@ test('should not report skipped due to sharding', async ({ runInlineTest }) => {
         test.skip();
       });
     `,
-    'b.test.js': `
+      'b.test.js': `
       import { test, expect } from '@playwright/test';
       test('three', async () => {
       });
@@ -62,7 +66,9 @@ test('should not report skipped due to sharding', async ({ runInlineTest }) => {
       test('five', async () => {
       });
     `,
-  }, { shard: '1/3', reporter: 'json' });
+    },
+    { shard: '1/3', reporter: 'json' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.report.suites.length).toBe(1);
   expect(result.report.suites[0].specs.length).toBe(2);
@@ -71,8 +77,9 @@ test('should not report skipped due to sharding', async ({ runInlineTest }) => {
 });
 
 test('should report projects and stats', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         retries: 2,
         projects: [
@@ -89,13 +96,15 @@ test('should report projects and stats', async ({ runInlineTest }, testInfo) => 
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('math works!', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { });
+    `,
+    },
+    {}
+  );
   expect(result.exitCode).toBe(0);
   const projects = result.report.config.projects;
   const testDir = testInfo.outputDir.split(path.sep).join(path.posix.sep);
@@ -137,7 +146,7 @@ test('should merge specs from all projects when testDir is not cwd', async ({ ru
           expect(1 + 1).toBe(2);
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   const fileSuite = result.report.suites[0];
@@ -167,7 +176,7 @@ test('should show steps', async ({ runInlineTest }) => {
           expect(2 + 2).toBe(5);
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.report.suites.length).toBe(1);
@@ -193,7 +202,7 @@ test('should display tags separately from title', async ({ runInlineTest }) => {
         test.info().annotations.push({ type: 'issue', description: 'issue-link' });
         test.info().annotations.push({ type: 'novalue' });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -207,7 +216,7 @@ test('should have relative always-posix paths', async ({ runInlineTest }) => {
       test('math works!', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.report.config.rootDir.indexOf(path.win32.sep)).toBe(-1);
@@ -216,9 +225,7 @@ test('should have relative always-posix paths', async ({ runInlineTest }) => {
   expect(result.report.suites[0].specs[0].column).toBe(7);
 });
 
-test('should have error position in results', async ({
-  runInlineTest,
-}) => {
+test('should have error position in results', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.js': `
       const { test, expect } = require('@playwright/test');
@@ -234,47 +241,58 @@ test('should have error position in results', async ({
 });
 
 test('should add dot in addition to file json with CI', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { reporter: [['json', { outputFile: 'a.json' }]] };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}) => {
         expect(1).toBe(1);
       });
     `,
-  }, { reporter: '' }, { CI: '1' });
+    },
+    { reporter: '' },
+    { CI: '1' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('·');
   expect(fs.existsSync(testInfo.outputPath('a.json'))).toBeTruthy();
 });
 
 test('should add line in addition to file json without CI', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { reporter: [['json', { outputFile: 'a.json' }]] };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('one', async ({}) => {
         expect(1).toBe(1);
       });
     `,
-  }, { reporter: '' }, { PW_TEST_DEBUG_REPORTERS: '1' });
+    },
+    { reporter: '' },
+    { PW_TEST_DEBUG_REPORTERS: '1' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('[1/1] a.test.js:3:7 › one');
   expect(fs.existsSync(testInfo.outputPath('a.json'))).toBeTruthy();
 });
-test('should have starting time in results', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+test('should have starting time in results', async ({ runInlineTest }, _testInfo) => {
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('math works!', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  },   { reporter: 'json' });
+    `,
+    },
+    { reporter: 'json' }
+  );
   expect(result.exitCode).toBe(0);
   const startTime = result.report.suites[0].specs[0].tests[0].results[0].startTime;
   expect(new Date(startTime).getTime()).toBeGreaterThan(new Date('1/1/2000').getTime());
@@ -282,84 +300,102 @@ test('should have starting time in results', async ({ runInlineTest }, testInfo)
 
 test.describe('report location', () => {
   test('with config should create report relative to config', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      'nested/project/playwright.config.ts': `
+    const result = await runInlineTest(
+      {
+        'nested/project/playwright.config.ts': `
         module.exports = { reporter: [['json', { outputFile: '../my-report/a.json' }]] };
       `,
-      'nested/project/a.test.js': `
+        'nested/project/a.test.js': `
         import { test, expect } from '@playwright/test';
         test('one', async ({}) => {
           expect(1).toBe(1);
         });
       `,
-    }, { reporter: '', config: './nested/project/playwright.config.ts' });
+      },
+      { reporter: '', config: './nested/project/playwright.config.ts' }
+    );
     expect(result.exitCode).toBe(0);
     expect(fs.existsSync(testInfo.outputPath(path.join('nested', 'my-report', 'a.json')))).toBeTruthy();
   });
 
   test('with env var should create relative to cwd', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      'foo/package.json': `{ "name": "foo" }`,
-      // unused config along "search path"
-      'foo/bar/playwright.config.js': `
+    const result = await runInlineTest(
+      {
+        'foo/package.json': `{ "name": "foo" }`,
+        /** unused config along "search path" */
+        'foo/bar/playwright.config.js': `
         module.exports = { projects: [ {} ] };
       `,
-      'foo/bar/baz/tests/a.spec.js': `
+        'foo/bar/baz/tests/a.spec.js': `
         import { test, expect } from '@playwright/test';
         const fs = require('fs');
         test('pass', ({}, testInfo) => {
         });
-      `
-    }, { 'reporter': 'json' }, { 'PLAYWRIGHT_JSON_OUTPUT_NAME': '../my-report.json' }, {
-      cwd: 'foo/bar/baz/tests',
-    });
+      `,
+      },
+      { reporter: 'json' },
+      { PLAYWRIGHT_JSON_OUTPUT_NAME: '../my-report.json' },
+      {
+        cwd: 'foo/bar/baz/tests',
+      }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
     expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.json'))).toBe(true);
   });
 
   test('support PLAYWRIGHT_JSON_OUTPUT_FILE', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      'foo/package.json': `{ "name": "foo" }`,
-      // unused config along "search path"
-      'foo/bar/playwright.config.js': `
+    const result = await runInlineTest(
+      {
+        'foo/package.json': `{ "name": "foo" }`,
+        /** unused config along "search path" */
+        'foo/bar/playwright.config.js': `
         module.exports = { projects: [ {} ] };
       `,
-      'foo/bar/baz/tests/a.spec.js': `
+        'foo/bar/baz/tests/a.spec.js': `
         import { test, expect } from '@playwright/test';
         const fs = require('fs');
         test('pass', ({}, testInfo) => {
         });
-      `
-    }, { 'reporter': 'json' }, { 'PLAYWRIGHT_JSON_OUTPUT_FILE': '../my-report.json' }, {
-      cwd: 'foo/bar/baz/tests',
-    });
+      `,
+      },
+      { reporter: 'json' },
+      { PLAYWRIGHT_JSON_OUTPUT_FILE: '../my-report.json' },
+      {
+        cwd: 'foo/bar/baz/tests',
+      }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
     expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.json'))).toBe(true);
   });
 
   test('support PLAYWRIGHT_JSON_OUTPUT_DIR and PLAYWRIGHT_JSON_OUTPUT_NAME', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      'playwright.config.js': `
+    const result = await runInlineTest(
+      {
+        'playwright.config.js': `
         module.exports = { projects: [ {} ] };
       `,
-      'tests/a.spec.js': `
+        'tests/a.spec.js': `
         import { test, expect } from '@playwright/test';
         const fs = require('fs');
         test('pass', ({}, testInfo) => {
         });
-      `
-    }, { 'reporter': 'json' }, { 'PLAYWRIGHT_JSON_OUTPUT_DIR': 'foo/bar', 'PLAYWRIGHT_JSON_OUTPUT_NAME': 'baz/my-report.json' });
+      `,
+      },
+      { reporter: 'json' },
+      { PLAYWRIGHT_JSON_OUTPUT_DIR: 'foo/bar', PLAYWRIGHT_JSON_OUTPUT_NAME: 'baz/my-report.json' }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
     expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.json'))).toBe(true);
   });
 });
 
-test('should report parallelIndex', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'tests/a.spec.js': `
+test('should report parallelIndex', async ({ runInlineTest }, _testInfo) => {
+  const result = await runInlineTest(
+    {
+      'tests/a.spec.js': `
       import { test, expect } from '@playwright/test';
       const fs = require('fs');
       test.describe.configure({ mode: 'parallel' });
@@ -373,8 +409,10 @@ test('should report parallelIndex', async ({ runInlineTest }, testInfo) => {
       test('test 3 passes!', async ({}) => {
         await new Promise(f => setTimeout(f, 1000));
       });
-    `
-  }, { 'workers': '2', 'reporter': 'json' });
+    `,
+    },
+    { workers: '2', reporter: 'json' }
+  );
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
   expect(result.report.suites[0].specs[0].tests[0].results[0].workerIndex).toBe(0);

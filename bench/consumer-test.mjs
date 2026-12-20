@@ -1,10 +1,12 @@
-// Drop-in check: installs this fork's packed packages into a fresh project in place of
-// @playwright/test and runs the unmodified upstream TodoMVC suite with a TypeScript config, on
-// Node and, when it is installed, on Bun.
-// Usage: node bench/consumer-test.mjs [--npm | --registry]
-// --npm installs the flashwright-* packages that utils/flashwright/pack.mjs made (run it first),
-// under their npm names, the way `npm i -D @playwright/test@npm:flashwright-test@<version>` would.
-// --registry installs the published packages from npm with exactly that command.
+/**
+ * Drop-in check: installs this fork's packed packages into a fresh project in place of
+ * @playwright/test and runs the unmodified upstream TodoMVC suite with a TypeScript config, on
+ * Node and, when it is installed, on Bun.
+ * Usage: node bench/consumer-test.mjs [--npm | --registry]
+ * --npm installs the flashwright-* packages that utils/flashwright/pack.mjs made (run it first),
+ * under their npm names, the way `npm i -D @playwright/test@npm:flashwright-test@<version>` would.
+ * --registry installs the published packages from npm with exactly that command.
+ */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { applicationCorpusDirectory, loadApplicationCorpus, startApplicationServer } from './application-corpus.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-// Outside the repository, like a real project: Bun would otherwise apply the repository's tsconfig paths.
+/** Outside the repository, like a real project: Bun would otherwise apply the repository's tsconfig paths. */
 const work = join(tmpdir(), 'flashwright-consumer');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(join(work, 'packs'), { recursive: true });
@@ -20,7 +22,7 @@ mkdirSync(join(work, 'packs'), { recursive: true });
 const registry = process.argv.includes('--registry');
 const packs = {};
 if (registry) {
-  // Nothing to pack: the project installs from npm below.
+  /** Nothing to pack: the project installs from npm below. */
 } else if (process.argv.includes('--npm')) {
   const { tarballs } = JSON.parse(readFileSync(join(root, 'workbench/npm/tarballs.json'), 'utf8'));
   packs['playwright-core'] = tarballs['flashwright-core'];
@@ -48,7 +50,7 @@ if (registry) {
   execFileSync('npm', ['install', '--no-audit', '--no-fund', '--offline'], { cwd: project, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' } });
 }
 
-// The original upstream example tests import '@playwright/test' and visit the public demo; only the URL changes.
+/** The original upstream example tests import '@playwright/test' and visit the public demo; only the URL changes. */
 cpSync(join(applicationCorpusDirectory('todomvc'), 'tests'), join(project, 'tests'), { recursive: true });
 const fixtures = join(project, 'tests', 'fixtures.ts');
 const corpus = await loadApplicationCorpus(applicationCorpusDirectory('todomvc'));
@@ -80,7 +82,7 @@ export default defineConfig({
 });
 `);
 
-// The app server runs in this process, so the test runs must not block the event loop.
+/** The app server runs in this process, so the test runs must not block the event loop. */
 async function runSuite(command, args) {
   const started = performance.now();
   const child = spawn(command, args, { cwd: project });
@@ -94,7 +96,7 @@ async function runSuite(command, args) {
 }
 
 const nodeStatus = await runSuite('npx', ['playwright', 'test']);
-// Bun runs TypeScript with its own loader, which Node's code paths must leave alone.
+/** Bun runs TypeScript with its own loader, which Node's code paths must leave alone. */
 const hasBun = spawnSync('bun', ['--version']).status === 0;
 const bunStatus = hasBun ? await runSuite('bunx', ['--bun', 'playwright', 'test', '--config=bun.config.ts']) : 0;
 if (!hasBun)

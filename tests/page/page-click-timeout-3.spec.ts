@@ -23,11 +23,15 @@ it('should fail when element jumps during hit testing', async ({ page, mode }) =
   await page.setContent('<button>Click me</button>');
   let clicked = false;
   const handle = await page.$('button');
-  const __testHookBeforeHitTarget = () => page.evaluate(() => {
-    const margin = parseInt(document.querySelector('button').style.marginLeft || '0', 10) + 100;
-    document.querySelector('button').style.marginLeft = margin + 'px';
-  });
-  const promise = handle.click({ timeout: 5000, __testHookBeforeHitTarget } as any).then(() => clicked = true).catch(e => e);
+  const __testHookBeforeHitTarget = () =>
+    page.evaluate(() => {
+      const margin = parseInt(document.querySelector('button').style.marginLeft || '0', 10) + 100;
+      document.querySelector('button').style.marginLeft = margin + 'px';
+    });
+  const promise = handle
+    .click({ timeout: 5000, __testHookBeforeHitTarget } as any)
+    .then(() => (clicked = true))
+    .catch(e => e);
   const error = await promise;
   expect(clicked).toBe(false);
   expect(await page.evaluate('window.clicked')).toBe(undefined);

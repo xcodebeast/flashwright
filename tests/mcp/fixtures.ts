@@ -52,17 +52,16 @@ type CDPServer = {
 };
 
 export type StartClient = (options?: {
-  clientName?: string,
-  args?: string[],
-  omitArgs?: string[],
-  cwd?: string,
-  config?: Config | string,
-  roots?: { name: string, uri: string }[],
-  rootsResponseDelay?: number,
-  env?: NodeJS.ProcessEnv,
-  noTimeoutForTest?: boolean,
-}) => Promise<{ client: Client, stderr: () => string }>;
-
+  clientName?: string;
+  args?: string[];
+  omitArgs?: string[];
+  cwd?: string;
+  config?: Config | string;
+  roots?: { name: string; uri: string }[];
+  rootsResponseDelay?: number;
+  env?: NodeJS.ProcessEnv;
+  noTimeoutForTest?: boolean;
+}) => Promise<{ client: Client; stderr: () => string }>;
 
 type TestFixtures = {
   client: Client;
@@ -76,12 +75,12 @@ type TestFixtures = {
 };
 
 type WorkerFixtures = {
-  _workerServers: { server: TestServer, httpsServer: TestServer };
+  _workerServers: { server: TestServer; httpsServer: TestServer };
 };
 
 export const serverTest = baseTest
-    .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures)
-    .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures);
+  .extend<CommonFixtures, CommonWorkerFixtures>(commonFixtures)
+  .extend<ServerFixtures, ServerWorkerOptions>(serverFixtures);
 
 export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures>({
   mcpArgs: [undefined, { option: true }],
@@ -99,39 +98,51 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
     await use(async options => {
       let args: string[] = mcpArgs ?? [];
 
-      if (mcpHeadless)
+      if (mcpHeadless) {
         args.push('--headless');
-      if (mcpCaps?.length)
+      }
+      if (mcpCaps?.length) {
         args.push(`--caps=${mcpCaps.join(',')}`);
-
-      if (mcpServerType === 'test-mcp') {
-        if (!options?.args?.some(arg => arg.startsWith('--config')))
-          args.push(`--config=${test.info().outputPath()}`);
-      } else {
-        if (mcpBrowser)
-          args.push(`--browser=${mcpBrowser}`);
-        if (options?.config) {
-          const configFile = testInfo.outputPath('config.json');
-          if (typeof options.config === 'object')
-            await fs.promises.writeFile(configFile, JSON.stringify(options.config, null, 2));
-          else if (typeof options.config === 'string')
-            await fs.promises.writeFile(configFile, options.config.trim());
-          args.push(`--config=${path.relative(configDir, configFile)}`);
-        }
-        if (!options?.noTimeoutForTest)
-          args.push('--timeout-action=10000');
       }
 
-      if (options?.args)
-        args.push(...options.args);
-      if (options?.omitArgs)
-        args = args.filter(arg => !options.omitArgs?.includes(arg));
+      if (mcpServerType === 'test-mcp') {
+        if (!options?.args?.some(arg => arg.startsWith('--config'))) {
+          args.push(`--config=${test.info().outputPath()}`);
+        }
+      } else {
+        if (mcpBrowser) {
+          args.push(`--browser=${mcpBrowser}`);
+        }
+        if (options?.config) {
+          const configFile = testInfo.outputPath('config.json');
+          if (typeof options.config === 'object') {
+            await fs.promises.writeFile(configFile, JSON.stringify(options.config, null, 2));
+          } else if (typeof options.config === 'string') {
+            await fs.promises.writeFile(configFile, options.config.trim());
+          }
+          args.push(`--config=${path.relative(configDir, configFile)}`);
+        }
+        if (!options?.noTimeoutForTest) {
+          args.push('--timeout-action=10000');
+        }
+      }
 
-      const client = new Client({ name: options?.clientName ?? 'test', version: '1.0.0' }, options?.roots ? { capabilities: { roots: {} } } : undefined);
+      if (options?.args) {
+        args.push(...options.args);
+      }
+      if (options?.omitArgs) {
+        args = args.filter(arg => !options.omitArgs?.includes(arg));
+      }
+
+      const client = new Client(
+        { name: options?.clientName ?? 'test', version: '1.0.0' },
+        options?.roots ? { capabilities: { roots: {} } } : undefined
+      );
       if (options?.roots) {
-        client.setRequestHandler(ListRootsRequestSchema, async request => {
-          if (options.rootsResponseDelay)
+        client.setRequestHandler(ListRootsRequestSchema, async _request => {
+          if (options.rootsResponseDelay) {
             await new Promise(resolve => setTimeout(resolve, options.rootsResponseDelay));
+          }
           return {
             roots: options.roots,
           };
@@ -139,13 +150,14 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
       }
       const env = inheritAndCleanEnv({
         PW_TMPDIR_FOR_TEST: testInfo.outputPath('tmp'),
-        ...options?.env
+        ...options?.env,
       });
       const { transport, stderr } = await createTransport(mcpServerType, { args, env, cwd: options?.cwd || test.info().outputPath() });
       let stderrBuffer = '';
       stderr?.on('data', data => {
-        if (process.env.PWDEBUGIMPL)
+        if (process.env.PWDEBUGIMPL) {
           process.stderr.write(data);
+        }
         stderrBuffer += data.toString();
       });
       clients.push(client);
@@ -157,7 +169,7 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
     await Promise.all(clients.map(client => client.close()));
   },
 
-  wsEndpoint: async ({ }, use) => {
+  wsEndpoint: async ({}, use) => {
     const browserServer = await chromium.launchServer();
     await use(browserServer.wsEndpoint());
     await browserServer.close();
@@ -178,17 +190,16 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
     await use({
       endpoint: `http://localhost:${port}`,
       start: async () => {
-        if (browserContext && browserContext.browser()?.isConnected())
+        if (browserContext && browserContext.browser()?.isConnected()) {
           throw new Error('CDP server already exists');
+        }
         browserContext = await chromium.launchPersistentContext(testInfo.outputPath('cdp-user-data-dir'), {
           channel: mcpBrowser,
           headless: true,
-          args: [
-            `--remote-debugging-port=${port}`,
-          ],
+          args: [`--remote-debugging-port=${port}`],
         });
         return browserContext;
-      }
+      },
     });
     await browserContext?.close().catch(() => {});
   },
@@ -200,10 +211,14 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
   server: async ({ server }, use) => {
     server.setContent('/favicon.ico', '', 'image/x-icon');
     server.setContent('/', ``, 'text/html');
-    server.setContent('/hello-world', `
+    server.setContent(
+      '/hello-world',
+      `
       <title>Title</title>
       <body>Hello, world!</body>
-    `, 'text/html');
+    `,
+      'text/html'
+    );
     await use(server);
   },
 
@@ -217,9 +232,12 @@ export const test = serverTest.extend<TestFixtures & TestOptions, WorkerFixtures
   mcpServerType: ['mcp', { option: true }],
 });
 
-async function createTransport(mcpServerType: TestOptions['mcpServerType'], options: { args: string[], env: NodeJS.ProcessEnv, cwd: string }): Promise<{
-  transport: Transport,
-  stderr: Stream | null,
+async function createTransport(
+  mcpServerType: TestOptions['mcpServerType'],
+  options: { args: string[]; env: NodeJS.ProcessEnv; cwd: string }
+): Promise<{
+  transport: Transport;
+  stderr: Stream | null;
 }> {
   const profilesDir = test.info().outputPath('ms-playwright');
   const transport = new StdioClientTransport({
@@ -250,8 +268,9 @@ export const expect = baseExpect.extend({
 
     const keys = Object.keys(object);
     for (const key of Object.keys(parsed)) {
-      if (!keys.includes(key))
+      if (!keys.includes(key)) {
         delete parsed[key];
+      }
     }
 
     try {
@@ -259,8 +278,9 @@ export const expect = baseExpect.extend({
         expect(parsed).not.toEqual(expect.objectContaining(object));
       } else {
         expect(parsed).toEqual(expect.objectContaining(object));
-        if (parsed.isError && !object.isError)
+        if (parsed.isError && !object.isError) {
           throw new Error('Response is an error, but expected is not');
+        }
       }
     } catch (e) {
       return {
@@ -276,16 +296,17 @@ export const expect = baseExpect.extend({
 
   toHaveTextResponse(response: Response, value: any) {
     const text = response.content[0].text
-        .replace(/\[id=[^\]]+\]/g, '[id=<ID>]')
-        .replace(/\([\d\.]+m?s\)/g, '(XXms)')
-        .replace(/[✓] /g, 'ok');
+      .replace(/\[id=[^\]]+\]/g, '[id=<ID>]')
+      .replace(/\([\d\.]+m?s\)/g, '(XXms)')
+      .replace(/[✓] /g, 'ok');
 
     const isNot = this.isNot;
     try {
-      if (isNot)
+      if (isNot) {
         expect(text).not.toEqual(value);
-      else
+      } else {
         expect(text).toEqual(value);
+      }
     } catch (e) {
       return {
         pass: isNot,
@@ -321,26 +342,31 @@ export async function writeFiles(files: Files, options?: { update?: boolean }) {
     };
   }
 
-  await Promise.all(Object.keys(files).map(async name => {
-    const fullName = path.join(baseDir, name);
-    if (files[name] === undefined)
-      return;
-    await fs.promises.mkdir(path.dirname(fullName), { recursive: true });
-    await fs.promises.writeFile(fullName, files[name]);
-  }));
+  await Promise.all(
+    Object.keys(files).map(async name => {
+      const fullName = path.join(baseDir, name);
+      if (files[name] === undefined) {
+        return;
+      }
+      await fs.promises.mkdir(path.dirname(fullName), { recursive: true });
+      await fs.promises.writeFile(fullName, files[name]);
+    })
+  );
 
   return baseDir;
 }
 
 export async function prepareDebugTest(startClient: StartClient, testFile?: string, clientArgs?: Parameters<StartClient>[0]) {
   await writeFiles({
-    'a.test.ts': testFile || `
+    'a.test.ts':
+      testFile ||
+      `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await page.setContent('<button>Submit</button>');
         await expect(page.getByRole('button', { name: 'Missing' })).toBeVisible({ timeout: 1000 });
       });
-    `
+    `,
   });
 
   const { client } = await startClient(clientArgs);
@@ -352,10 +378,14 @@ export async function prepareDebugTest(startClient: StartClient, testFile?: stri
 }
 
 export function formatLog(stderr: string) {
-  const lines = stderr.split('\n').filter(l => l.startsWith('pw:mcp:test')).map(l => l.replace(/^pw:mcp:test\s+/, ''));
+  const lines = stderr
+    .split('\n')
+    .filter(l => l.startsWith('pw:mcp:test'))
+    .map(l => l.replace(/^pw:mcp:test\s+/, ''));
   const object = {};
-  for (const line of lines)
+  for (const line of lines) {
     object[line] = (object[line] || 0) + 1;
+  }
   return object;
 }
 

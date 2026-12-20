@@ -60,9 +60,10 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
     let alias = this._pageAliases.get(pageGuid);
     if (!alias) {
       alias = 'page' + (this._pageAliases.size || '');
-      // Outside of the library mode, the first page is a class member, the rest are local variables.
-      if (this._mode !== 'library' && alias === 'page')
+      /** Outside of the library mode, the first page is a class member, the rest are local variables. */
+      if (this._mode !== 'library' && alias === 'page') {
         alias = 'Page';
+      }
       this._pageAliases.set(pageGuid, alias);
     }
     return alias;
@@ -70,23 +71,26 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
 
   generateAction(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string {
     const action = this._generateActionInner(actionInContext, options);
-    if (action)
+    if (action) {
       return action;
+    }
     return '';
   }
 
   _generateActionInner(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string {
     const action = actionInContext.action;
-    // Resolve before the early return, so that pages are named in the order they are opened.
-    const  pageAlias = this._pageAlias(actionInContext.pageGuid);
-    if (this._mode !== 'library' && (action.name === 'openPage' || action.name === 'closePage'))
+    /** Resolve before the early return, so that pages are named in the order they are opened. */
+    const pageAlias = this._pageAlias(actionInContext.pageGuid);
+    if (this._mode !== 'library' && (action.name === 'openPage' || action.name === 'closePage')) {
       return '';
+    }
     const formatter = new CSharpFormatter(this._mode === 'library' ? 0 : 8);
 
     if (action.name === 'openPage') {
       formatter.add(`var ${pageAlias} = await context.NewPageAsync();`);
-      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/')
+      if (action.url && action.url !== 'about:blank' && action.url !== 'chrome://newtab/') {
         formatter.add(`await ${pageAlias}.GotoAsync(${quote(action.url)});`);
+      }
       return formatter.format();
     }
 
@@ -117,11 +121,13 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       lines.push(`});`);
     }
 
-    for (const line of lines)
+    for (const line of lines) {
       formatter.add(line);
+    }
 
-    if (options.generateExpectSignal && signals.expect)
+    if (options.generateExpectSignal && signals.expect) {
       formatter.add(this.generateAction(expectSignalAction(actionInContext, signals.expect), options));
+    }
 
     return formatter.format();
   }
@@ -135,11 +141,13 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
         return `await ${subject}.CloseAsync();`;
       case 'click': {
         let method = 'Click';
-        if (action.clickCount === 2)
+        if (action.clickCount === 2) {
           method = 'DblClick';
+        }
         const options = toClickOptionsForSourceCode(action);
-        if (!Object.entries(options).length)
+        if (!Object.entries(options).length) {
           return `await ${subject}.${this._asLocator(action.selector)}.${method}Async();`;
+        }
         const optionsString = formatObject(options, '    ');
         return `await ${subject}.${this._asLocator(action.selector)}.${method}Async(${optionsString});`;
       }
@@ -184,8 +192,9 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
   }
 
   generateHeader(options: LanguageGeneratorOptions): string {
-    if (this._mode === 'library')
+    if (this._mode === 'library') {
       return this.generateStandaloneHeader(options);
+    }
     return this.generateTestRunnerHeader(options);
   }
 
@@ -201,7 +210,9 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       var context = await browser.NewContextAsync(${formatContextOptions(options.contextOptions, options.deviceName)});`);
     if (options.contextOptions.recordHar) {
       const url = options.contextOptions.recordHar.urlFilter;
-      formatter.add(`      await context.RouteFromHARAsync(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatObject({ url }, '    ')}` : ''});`);
+      formatter.add(
+        `      await context.RouteFromHARAsync(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatObject({ url }, '    ')}` : ''});`
+      );
     }
     formatter.newLine();
     return formatter.format();
@@ -210,10 +221,15 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
   generateTestRunnerHeader(options: LanguageGeneratorOptions): string {
     const formatter = new CSharpFormatter(0);
     const playwrightNamespace = this._mode === 'nunit' ? 'NUnit' : this._mode === 'xunit' ? 'Xunit' : 'MSTest';
-    const classAttributes = this._mode === 'nunit' ? `[Parallelizable(ParallelScope.Self)]
+    const classAttributes =
+      this._mode === 'nunit'
+        ? `[Parallelizable(ParallelScope.Self)]
       [TestFixture]
-      ` : this._mode === 'mstest' ? `[TestClass]
-      ` : '';
+      `
+        : this._mode === 'mstest'
+          ? `[TestClass]
+      `
+          : '';
     formatter.add(`
       using Microsoft.Playwright.${playwrightNamespace};
       using Microsoft.Playwright;${this._mode === 'xunit' ? `\n      using Xunit;` : ''}
@@ -234,32 +250,42 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
     {`);
     if (options.contextOptions.recordHar) {
       const url = options.contextOptions.recordHar.urlFilter;
-      formatter.add(`    await Context.RouteFromHARAsync(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatObject({ url }, '    ')}` : ''});`);
+      formatter.add(
+        `    await Context.RouteFromHARAsync(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatObject({ url }, '    ')}` : ''});`
+      );
     }
     return formatter.format();
   }
 
   generateFooter(saveStorage: string | undefined): string {
     const offset = this._mode === 'library' ? '' : '        ';
-    let storageStateLine = saveStorage ? `\n${offset}await context.StorageStateAsync(new()\n${offset}{\n${offset}    Path = ${quote(saveStorage)}\n${offset}});\n` : '';
-    if (this._mode !== 'library')
+    let storageStateLine = saveStorage
+      ? `\n${offset}await context.StorageStateAsync(new()\n${offset}{\n${offset}    Path = ${quote(saveStorage)}\n${offset}});\n`
+      : '';
+    if (this._mode !== 'library') {
       storageStateLine += `    }\n}\n`;
+    }
     return storageStateLine;
   }
 }
 
 function formatObject(value: any, indent = '    ', name = ''): string {
   if (typeof value === 'string') {
-    if (['colorScheme', 'modifiers', 'button', 'recordHarContent', 'recordHarMode', 'serviceWorkers'].includes(name))
+    if (['colorScheme', 'modifiers', 'button', 'recordHarContent', 'recordHarMode', 'serviceWorkers'].includes(name)) {
       return `${getEnumName(name)}.${toPascal(value)}`;
+    }
     return quote(value);
   }
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return `new[] { ${value.map(o => formatObject(o, indent, name)).join(', ')} }`;
+  }
   if (typeof value === 'object') {
-    const keys = Object.keys(value).filter(key => value[key] !== undefined).sort();
-    if (!keys.length)
+    const keys = Object.keys(value)
+      .filter(key => value[key] !== undefined)
+      .sort();
+    if (!keys.length) {
       return `new()`;
+    }
     const tokens: string[] = [];
     for (const key of keys) {
       const property = getPropertyName(key);
@@ -267,28 +293,38 @@ function formatObject(value: any, indent = '    ', name = ''): string {
     }
     return `new()\n{\n${indent}${tokens.join(`\n${indent}`)}\n${indent}}`;
   }
-  if (name === 'latitude' || name === 'longitude')
+  if (name === 'latitude' || name === 'longitude') {
     return String(value) + 'm';
+  }
 
   return String(value);
 }
 
 function getEnumName(value: string): string {
   switch (value) {
-    case 'modifiers': return 'KeyboardModifier';
-    case 'button': return 'MouseButton';
-    case 'recordHarMode': return 'HarMode';
-    case 'recordHarContent': return 'HarContentPolicy';
-    case 'serviceWorkers': return 'ServiceWorkerPolicy';
-    default: return toPascal(value);
+    case 'modifiers':
+      return 'KeyboardModifier';
+    case 'button':
+      return 'MouseButton';
+    case 'recordHarMode':
+      return 'HarMode';
+    case 'recordHarContent':
+      return 'HarContentPolicy';
+    case 'serviceWorkers':
+      return 'ServiceWorkerPolicy';
+    default:
+      return toPascal(value);
   }
 }
 
 function getPropertyName(key: string): string {
   switch (key) {
-    case 'storageState': return 'StorageStatePath';
-    case 'viewport': return 'ViewportSize';
-    default: return toPascal(key);
+    case 'storageState':
+      return 'StorageStatePath';
+    case 'viewport':
+      return 'ViewportSize';
+    default:
+      return toPascal(key);
   }
 }
 
@@ -298,19 +334,21 @@ function toPascal(value: string): string {
 
 function formatContextOptions(contextOptions: BrowserContextOptions, deviceName: string | undefined): string {
   const options = { ...contextOptions };
-  // recordHAR is replaced with routeFromHAR in the generated code.
+  /** recordHAR is replaced with routeFromHAR in the generated code. */
   delete options.recordHar;
   const device = deviceName && deviceDescriptors[deviceName];
   if (!device) {
-    if (!Object.entries(options).length)
+    if (!Object.entries(options).length) {
       return '';
+    }
     return formatObject(options, '    ');
   }
 
-  // NOTE: If options are the same as in the device, we just use the device.
-  if (!Object.entries(sanitizeDeviceOptions(device, options)).length)
+  /** NOTE: If options are the same as in the device, we just use the device. */
+  if (!Object.entries(sanitizeDeviceOptions(device, options)).length) {
     return `playwright.Devices[${quote(deviceName!)}]`;
-  // NOTE: In csharp there is no easy way to merge options, so we just expand everything.
+  }
+  /** NOTE: In csharp there is no easy way to merge options, so we just expand everything. */
   delete (options as any)['defaultBrowserType'];
   return formatObject(options, '    ');
 }
@@ -326,11 +364,20 @@ class CSharpFormatter {
   }
 
   prepend(text: string) {
-    this._lines = text.trim().split('\n').map(line => line.trim()).concat(this._lines);
+    this._lines = text
+      .trim()
+      .split('\n')
+      .map(line => line.trim())
+      .concat(this._lines);
   }
 
   add(text: string) {
-    this._lines.push(...text.trim().split('\n').map(line => line.trim()));
+    this._lines.push(
+      ...text
+        .trim()
+        .split('\n')
+        .map(line => line.trim())
+    );
   }
 
   newLine() {
@@ -340,23 +387,29 @@ class CSharpFormatter {
   format(): string {
     let spaces = '';
     let previousLine = '';
-    return this._lines.map((line: string) => {
-      if (line === '')
-        return line;
-      if (line.startsWith('}') || line.startsWith(']') || line.includes('});') || line === ');')
-        spaces = spaces.substring(this._baseIndent.length);
+    return this._lines
+      .map((line: string) => {
+        if (line === '') {
+          return line;
+        }
+        if (line.startsWith('}') || line.startsWith(']') || line.includes('});') || line === ');') {
+          spaces = spaces.substring(this._baseIndent.length);
+        }
 
-      const extraSpaces = /^(for|while|if).*\(.*\)$/.test(previousLine) ? this._baseIndent : '';
-      previousLine = line;
+        const extraSpaces = /^(for|while|if).*\(.*\)$/.test(previousLine) ? this._baseIndent : '';
+        previousLine = line;
 
-      line = spaces + extraSpaces + line;
-      if (line.endsWith('{') || line.endsWith('[') || line.endsWith('('))
-        spaces += this._baseIndent;
-      if (line.endsWith('));'))
-        spaces = spaces.substring(this._baseIndent.length);
+        line = spaces + extraSpaces + line;
+        if (line.endsWith('{') || line.endsWith('[') || line.endsWith('(')) {
+          spaces += this._baseIndent;
+        }
+        if (line.endsWith('));')) {
+          spaces = spaces.substring(this._baseIndent.length);
+        }
 
-      return this._baseOffset + line;
-    }).join('\n');
+        return this._baseOffset + line;
+      })
+      .join('\n');
   }
 }
 

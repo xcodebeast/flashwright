@@ -25,15 +25,18 @@ it('context request should pick up proxy credentials', async ({ browserType, ser
   const authPromise = new Promise<string>(resolve => {
     proxyServer.setAuthHandler(req => {
       const header = req.headers['proxy-authorization'];
-      // Browser can issue various unrelated requests over the proxy,
-      // but we are only interested in our own request.
-      if (proxyServer.connectHosts.includes('non-existent.com:80'))
+      /**
+       * Browser can issue various unrelated requests over the proxy,
+       * but we are only interested in our own request.
+       */
+      if (proxyServer.connectHosts.includes('non-existent.com:80')) {
         resolve(header);
+      }
       return !!header;
     });
   });
   const browser = await browserType.launch({
-    proxy: { server: `localhost:${proxyServer.PORT}`, username: 'user', password: 'secret' }
+    proxy: { server: `localhost:${proxyServer.PORT}`, username: 'user', password: 'secret' },
   });
   const context = await browser.newContext();
   const response = await context.request.get('http://non-existent.com/simple.json');
@@ -52,7 +55,7 @@ it('global request should pick up proxy credentials', async ({ playwright, serve
     return !!auth;
   });
   const request = await playwright.request.newContext({
-    proxy: { server: `localhost:${proxyServer.PORT}`, username: 'user', password: 'secret' }
+    proxy: { server: `localhost:${proxyServer.PORT}`, username: 'user', password: 'secret' },
   });
   const response = await request.get('http://non-existent.com/simple.json');
   expect(proxyServer.connectHosts).toContain('non-existent.com:80');
@@ -61,36 +64,38 @@ it('global request should pick up proxy credentials', async ({ playwright, serve
   await request.dispose();
 });
 
-it('should work with context level proxy', async ({ contextFactory, contextOptions, server, proxyServer }) => {
-  server.setRoute('/target.html', async (req, res) => {
+it('should work with context level proxy', async ({ contextFactory, contextOptions: _contextOptions, server, proxyServer }) => {
+  server.setRoute('/target.html', async (_req, res) => {
     res.end('<title>Served by the proxy</title>');
   });
 
   proxyServer.forwardTo(server.PORT, { allowConnectRequests: true });
   const context = await contextFactory({
-    proxy: { server: `localhost:${proxyServer.PORT}` }
+    proxy: { server: `localhost:${proxyServer.PORT}` },
   });
 
-  const [request, response] = await Promise.all([
-    server.waitForRequest('/target.html'),
-    context.request.get(`http://non-existent.com/target.html`)
-  ]);
+  const [request, response] = await Promise.all([server.waitForRequest('/target.html'), context.request.get(`http://non-existent.com/target.html`)]);
   expect(response.status()).toBe(200);
   expect(request.url).toBe('/target.html');
 });
 
 it(`should support proxy.bypass`, async ({ contextFactory, contextOptions, server, proxyServer }) => {
-  server.setRoute('/target.html', async (req, res) => {
+  server.setRoute('/target.html', async (_req, res) => {
     res.end('Served by the proxy');
   });
-  // FYI: using long and weird domain names to avoid ATT DNS hijacking
-  // that resolves everything to some weird search results page.
-  //
-  // @see https://gist.github.com/CollinChaffin/24f6c9652efb3d6d5ef2f5502720ef00
+  /**
+   * FYI: using long and weird domain names to avoid ATT DNS hijacking
+   * that resolves everything to some weird search results page.
+   *
+   * @see https://gist.github.com/CollinChaffin/24f6c9652efb3d6d5ef2f5502720ef00
+   */
   proxyServer.forwardTo(server.PORT, { allowConnectRequests: true });
   const context = await contextFactory({
     ...contextOptions,
-    proxy: { server: `localhost:${proxyServer.PORT}`, bypass: `1.non.existent.domain.for.the.test, 2.non.existent.domain.for.the.test, .another.test` }
+    proxy: {
+      server: `localhost:${proxyServer.PORT}`,
+      bypass: `1.non.existent.domain.for.the.test, 2.non.existent.domain.for.the.test, .another.test`,
+    },
   });
 
   {
@@ -133,70 +138,80 @@ it(`should support proxy.bypass`, async ({ contextFactory, contextOptions, serve
 it('should use socks proxy', async ({ playwright, server, socksPort }) => {
   it.skip(!!process.env.INSIDE_DOCKER, 'connect ECONNREFUSED 127.0.0.1:<port>');
 
-  const request = await playwright.request.newContext({ proxy: {
-    server: `socks5://localhost:${socksPort}`,
-  } });
+  const request = await playwright.request.newContext({
+    proxy: {
+      server: `socks5://localhost:${socksPort}`,
+    },
+  });
   const response = await request.get(server.EMPTY_PAGE);
   expect(await response.text()).toContain('Served by the SOCKS proxy');
 });
 
-it('should send correct ALPN protocol to HTTPS proxy', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37676' } }, async ({ playwright, server, nodeVersion }) => {
-  it.skip(nodeVersion.major < 22, 'ALPNCallback is supported starting from Node 22');
+it(
+  'should send correct ALPN protocol to HTTPS proxy',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37676' } },
+  async ({ playwright, server, nodeVersion }) => {
+    it.skip(nodeVersion.major < 22, 'ALPNCallback is supported starting from Node 22');
 
-  let offeredProtocols: string[];
-  const proxy = https.createServer({
-    ...(await TestServer.certOptions()),
-    ALPNCallback: protocols => {
-      offeredProtocols = protocols.protocols;
-      return protocols[0];
-    },
-  });
-
-  const port = await new Promise<number>(resolve => {
-    proxy.listen(0, () => {
-      const { port } = proxy.address() as any;
-      resolve(port);
+    let offeredProtocols: string[];
+    const proxy = https.createServer({
+      ...(await TestServer.certOptions()),
+      ALPNCallback: protocols => {
+        offeredProtocols = protocols.protocols;
+        return protocols[0];
+      },
     });
-  });
 
-  const request = await playwright.request.newContext({
-    proxy: { server: `https://localhost:${port}` },
-    ignoreHTTPSErrors: true,
-  });
+    const port = await new Promise<number>(resolve => {
+      proxy.listen(0, () => {
+        const { port } = proxy.address() as any;
+        resolve(port);
+      });
+    });
 
-  await expect(request.get(server.EMPTY_PAGE)).rejects.toThrowError();
+    const request = await playwright.request.newContext({
+      proxy: { server: `https://localhost:${port}` },
+      ignoreHTTPSErrors: true,
+    });
 
-  expect(offeredProtocols).toContain('http/1.1');
+    await expect(request.get(server.EMPTY_PAGE)).rejects.toThrowError();
 
-  proxy.close();
-  await request.dispose();
-});
+    expect(offeredProtocols).toContain('http/1.1');
 
-it('should apply proxy.bypass to redirect targets', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42815' } }, async ({ contextFactory, server, proxyServer }) => {
-  const crossProcessHost = new URL(server.CROSS_PROCESS_PREFIX).host;
-  it.skip(crossProcessHost === server.HOST, 'Needs two different host names for the same server');
-
-  proxyServer.forwardTo(server.PORT, { allowConnectRequests: true });
-  server.setRedirect('/redirect-to-cross-process', server.CROSS_PROCESS_PREFIX + '/simple.json');
-  server.setRedirect('/redirect-to-same-origin', server.PREFIX + '/simple.json');
-  const context = await contextFactory({
-    proxy: { server: `localhost:${proxyServer.PORT}`, bypass: server.HOSTNAME }
-  });
-
-  {
-    // Bypassed first hop redirects to a host that must go through the proxy.
-    const response = await context.request.get(server.PREFIX + '/redirect-to-cross-process');
-    expect(response.url()).toBe(server.CROSS_PROCESS_PREFIX + '/simple.json');
-    expect(await response.json()).toEqual({ foo: 'bar' });
-    expect(proxyServer.connectHosts).toEqual([crossProcessHost]);
-    proxyServer.connectHosts = [];
+    proxy.close();
+    await request.dispose();
   }
+);
 
-  {
-    // Proxied first hop redirects to a bypassed host.
-    const response = await context.request.get(server.CROSS_PROCESS_PREFIX + '/redirect-to-same-origin');
-    expect(response.url()).toBe(server.PREFIX + '/simple.json');
-    expect(await response.json()).toEqual({ foo: 'bar' });
-    expect(proxyServer.connectHosts).toEqual([crossProcessHost]);
+it(
+  'should apply proxy.bypass to redirect targets',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42815' } },
+  async ({ contextFactory, server, proxyServer }) => {
+    const crossProcessHost = new URL(server.CROSS_PROCESS_PREFIX).host;
+    it.skip(crossProcessHost === server.HOST, 'Needs two different host names for the same server');
+
+    proxyServer.forwardTo(server.PORT, { allowConnectRequests: true });
+    server.setRedirect('/redirect-to-cross-process', server.CROSS_PROCESS_PREFIX + '/simple.json');
+    server.setRedirect('/redirect-to-same-origin', server.PREFIX + '/simple.json');
+    const context = await contextFactory({
+      proxy: { server: `localhost:${proxyServer.PORT}`, bypass: server.HOSTNAME },
+    });
+
+    {
+      /** Bypassed first hop redirects to a host that must go through the proxy. */
+      const response = await context.request.get(server.PREFIX + '/redirect-to-cross-process');
+      expect(response.url()).toBe(server.CROSS_PROCESS_PREFIX + '/simple.json');
+      expect(await response.json()).toEqual({ foo: 'bar' });
+      expect(proxyServer.connectHosts).toEqual([crossProcessHost]);
+      proxyServer.connectHosts = [];
+    }
+
+    {
+      /** Proxied first hop redirects to a bypassed host. */
+      const response = await context.request.get(server.CROSS_PROCESS_PREFIX + '/redirect-to-same-origin');
+      expect(response.url()).toBe(server.PREFIX + '/simple.json');
+      expect(await response.json()).toEqual({ foo: 'bar' });
+      expect(proxyServer.connectHosts).toEqual([crossProcessHost]);
+    }
   }
-});
+);

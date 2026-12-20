@@ -31,7 +31,7 @@ const _licenseCache = new Map();
  */
 function normalizeRepositoryUrlToGitHub(pkg) {
   let url = typeof pkg.repository === 'object' ? pkg.repository.url : pkg.repository;
-  // Note: this list ensures we do not accidentally miss a repository for some package.
+  /** Note: this list ensures we do not accidentally miss a repository for some package. */
   const knownPackagesWithoutRepository = ['@isaacs/nonrecursive-glob-match'];
   if (url === undefined && knownPackagesWithoutRepository.includes(pkg.name))
     return undefined;
@@ -67,7 +67,7 @@ function readLicenseText(dir) {
         return fs.readFileSync(path.join(dir, file.name), 'utf8').trim();
     }
   }
-  // Note: this list ensures we do not accidentally miss a license for some package.
+  /** Note: this list ensures we do not accidentally miss a license for some package. */
   const knownPackagesWithoutLicense = ['proxy-agent-negotiate'];
   if (!knownPackagesWithoutLicense.some(pkg => dir.endsWith(path.sep + pkg)))
     throw new Error(`Cannot locate license file for ${dir}`);
@@ -101,7 +101,7 @@ function licenseInfoForDir(dir) {
  *  "packages/x/node_modules/@scope/foo/lib/x.js". */
 function packageDirForInput(inputPath) {
   const segments = inputPath.split('/');
-  // Flashwright: the hard forks in vendor/<name>, with their inlined helpers in vendor/<name>/deps/<helper>.
+  /** Flashwright: the hard forks in vendor/<name>, with their inlined helpers in vendor/<name>/deps/<helper>. */
   if (segments[0] === 'vendor' && segments.length > 2) {
     const depsIdx = segments.indexOf('deps', 2);
     const nameIdx = depsIdx === -1 ? 1 : depsIdx + 1;

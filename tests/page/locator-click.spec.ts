@@ -37,7 +37,7 @@ it('should double click the button', async ({ page, server }) => {
   await page.evaluate(() => {
     window['double'] = false;
     const button = document.querySelector('button');
-    button.addEventListener('dblclick', event => {
+    button.addEventListener('dblclick', _event => {
       window['double'] = true;
     });
   });

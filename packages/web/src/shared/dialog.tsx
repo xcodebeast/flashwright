@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import * as React from 'react';
 
@@ -26,7 +26,7 @@ export interface DialogProps {
   minWidth?: number;
   verticalOffset?: number;
   requestClose?: () => void;
-  anchor?: React.RefObject<HTMLElement|null>;
+  anchor?: React.RefObject<HTMLElement | null>;
   dataTestId?: string;
 }
 
@@ -52,16 +52,19 @@ export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
 
   React.useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      if (!dialogRef.current || !(event.target instanceof Node))
+      if (!dialogRef.current || !(event.target instanceof Node)) {
         return;
+      }
 
-      if (!dialogRef.current.contains(event.target))
+      if (!dialogRef.current.contains(event.target)) {
         requestClose?.();
+      }
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape')
+      if (event.key === 'Escape') {
         requestClose?.();
+      }
     };
 
     if (open) {
@@ -90,46 +93,55 @@ export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
   }, []);
 
   React.useLayoutEffect(() => {
-    if (!dialogRef.current)
+    if (!dialogRef.current) {
       return;
+    }
 
     if (open) {
-      if (isModal)
+      if (isModal) {
         dialogRef.current.showModal();
-      else
+      } else {
         dialogRef.current.show();
+      }
     } else {
       dialogRef.current.close();
     }
   }, [open, isModal]);
 
   return (
-    <dialog ref={dialogRef} style={{
-      position: 'fixed',
-      margin: position ? 0 : undefined,
-      zIndex: 110,  // on top of split view resizer
-      top: position?.top,
-      left: position?.left,
-      minWidth: minWidth || 0,
-      ...externalStyle,
-    }} className={className} data-testid={dataTestId}>
+    /** on top of split view resizer */
+    <dialog
+      ref={dialogRef}
+      style={{
+        position: 'fixed',
+        margin: position ? 0 : undefined,
+        zIndex: 110,
+        top: position?.top,
+        left: position?.left,
+        minWidth: minWidth || 0,
+        ...externalStyle,
+      }}
+      className={className}
+      data-testid={dataTestId}
+    >
       {children}
     </dialog>
   );
 };
 
-// Note: there is a copy of this method in highlight.ts. Please fix bugs in both places.
-function dialogPosition(dialogBox: DOMRect, anchorBox: DOMRect, verticalOffset = 4, horizontalOffset = 4): { top: number, left: number } {
+/** Note: there is a copy of this method in highlight.ts. Please fix bugs in both places. */
+function dialogPosition(dialogBox: DOMRect, anchorBox: DOMRect, verticalOffset = 4, horizontalOffset = 4): { top: number; left: number } {
   let left = Math.max(horizontalOffset, anchorBox.left);
-  if (left + dialogBox.width > window.innerWidth - horizontalOffset)
+  if (left + dialogBox.width > window.innerWidth - horizontalOffset) {
     left = window.innerWidth - dialogBox.width - horizontalOffset;
+  }
   let top = Math.max(0, anchorBox.bottom) + verticalOffset;
   if (top + dialogBox.height > window.innerHeight - verticalOffset) {
-    // If can't fit below, either position above...
+    /** If can't fit below, either position above... */
     if (Math.max(0, anchorBox.top) > dialogBox.height + verticalOffset) {
       top = Math.max(0, anchorBox.top) - dialogBox.height - verticalOffset;
     } else {
-      // Or on top in case of large element
+      /** Or on top in case of large element */
       top = window.innerHeight - verticalOffset - dialogBox.height;
     }
   }

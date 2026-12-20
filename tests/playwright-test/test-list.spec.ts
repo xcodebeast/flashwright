@@ -93,12 +93,7 @@ test('--test-list should work', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/test.list' });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
-  expect(result.outputLines).toEqual([
-    'a-test1-p1',
-    'c-test2-p1',
-    'b-test2-p2',
-    'c-test2-p2',
-  ]);
+  expect(result.outputLines).toEqual(['a-test1-p1', 'c-test2-p1', 'b-test2-p2', 'c-test2-p2']);
 });
 
 test('--test-list-invert should work', async ({ runInlineTest }) => {
@@ -125,23 +120,18 @@ test('--test-list applies before --test-list-invert', async ({ runInlineTest }) 
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/test.list', 'test-list-invert': 'ignore.list' });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
-  expect(result.outputLines).toEqual([
-    'c-test2-p1',
-    'b-test2-p2',
-    'c-test2-p2',
-  ]);
+  expect(result.outputLines).toEqual(['c-test2-p1', 'b-test2-p2', 'c-test2-p2']);
 });
 
 test('empty --test-list should work', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'empty.list' });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(0);
-  expect(result.outputLines).toEqual([
-  ]);
+  expect(result.outputLines).toEqual([]);
 });
 
 test('--list output should work for --test-list', async ({ runInlineTest }) => {
-  const listResult = await runInlineTest(varietyWorkspace, { 'list': true });
+  const listResult = await runInlineTest(varietyWorkspace, { list: true });
   expect(listResult.exitCode).toBe(0);
   const lines = listResult.output.split('\n').filter(line => !line.includes('Listing tests') && !line.includes('Total:'));
   await fs.promises.writeFile(test.info().outputPath('generated.list'), lines.join('\n'), 'utf-8');
@@ -172,77 +162,62 @@ test('--list output should work for --test-list', async ({ runInlineTest }) => {
 test('--test-list with file-only entries should run all tests in file', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/fileonly.list' });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(4); // 2 tests × 2 projects
-  expect(result.outputLines).toEqual([
-    'a-test1-p1',
-    'a-test2-p1',
-    'a-test1-p2',
-    'a-test2-p2',
-  ]);
+  /** 2 tests × 2 projects */
+  expect(result.passed).toBe(4);
+  expect(result.outputLines).toEqual(['a-test1-p1', 'a-test2-p1', 'a-test1-p2', 'a-test2-p2']);
 });
 
 test('--test-list with project-scoped file-only entry', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/projectfile.list' });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(2); // 2 tests × 1 project
-  expect(result.outputLines).toEqual([
-    'a-test1-p1',
-    'a-test2-p1',
-  ]);
+  /** 2 tests × 1 project */
+  expect(result.passed).toBe(2);
+  expect(result.outputLines).toEqual(['a-test1-p1', 'a-test2-p1']);
 });
 
 test('--test-list with mixed file-only and full test paths', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/mixed.list' });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(6); // 4 from a.test.ts + 2 from c.spec.ts test2
-  expect(result.outputLines).toEqual([
-    'a-test1-p1',
-    'a-test2-p1',
-    'c-test2-p1',
-    'a-test1-p2',
-    'a-test2-p2',
-    'c-test2-p2',
-  ]);
+  /** 4 from a.test.ts + 2 from c.spec.ts test2 */
+  expect(result.passed).toBe(6);
+  expect(result.outputLines).toEqual(['a-test1-p1', 'a-test2-p1', 'c-test2-p1', 'a-test1-p2', 'a-test2-p2', 'c-test2-p2']);
 });
 
 test('--test-list with group/suite entry should run all tests in that group', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/suite.list' });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(4); // 2 tests in outer × 2 projects
-  expect(result.outputLines).toEqual([
-    'd-test1-p1',
-    'd-test2-p1',
-    'd-test1-p2',
-    'd-test2-p2',
-  ]);
+  /** 2 tests in outer × 2 projects */
+  expect(result.passed).toBe(4);
+  expect(result.outputLines).toEqual(['d-test1-p1', 'd-test2-p1', 'd-test1-p2', 'd-test2-p2']);
 });
 
 test('--test-list with nested group entry should run only tests in that nested group', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/nested-suite.list' });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(2); // 1 test in inner × 2 projects
-  expect(result.outputLines).toEqual([
-    'd-test2-p1',
-    'd-test2-p2',
-  ]);
+  /** 1 test in inner × 2 projects */
+  expect(result.passed).toBe(2);
+  expect(result.outputLines).toEqual(['d-test2-p1', 'd-test2-p2']);
 });
 
 test('--test-list should not load files not in the list', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { testDir: '.' };
     `,
-    'test.list': `
+      'test.list': `
       compiles.test.ts
     `,
-    'compiles.test.ts': `
+      'compiles.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async () => {});
     `,
-    'fails.test.ts': `
+      'fails.test.ts': `
       await await;
     `,
-  }, { 'test-list': 'test.list' });
+    },
+    { 'test-list': 'test.list' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });

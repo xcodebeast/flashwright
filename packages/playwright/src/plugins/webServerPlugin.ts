@@ -33,22 +33,23 @@ import type { ReporterV2 } from '../reporters/reporterV2';
 export type WebServerPluginOptions = {
   command: string;
   url?: string;
-  wait?: { stdout?: RegExp, stderr?: RegExp };
+  wait?: { stdout?: RegExp; stderr?: RegExp };
   ignoreHTTPSErrors?: boolean;
   timeout?: number;
-  gracefulShutdown?: { signal: 'SIGINT' | 'SIGTERM', timeout?: number };
+  gracefulShutdown?: { signal: 'SIGINT' | 'SIGTERM'; timeout?: number };
   reuseExistingServer?: boolean;
   cwd?: string;
-  env?: { [key: string]: string; };
+  env?: { [key: string]: string };
   stdout?: 'pipe' | 'ignore';
   stderr?: 'pipe' | 'ignore';
   name?: string;
 };
 
 const DEFAULT_ENVIRONMENT_VARIABLES = {
-  'BROWSER': 'none', // Disable that create-react-app will open the page in the browser
-  'FORCE_COLOR': '1',
-  'DEBUG_COLORS': '1',
+  /** Disable that create-react-app will open the page in the browser */
+  BROWSER: 'none',
+  FORCE_COLOR: '1',
+  DEBUG_COLORS: '1',
 };
 
 const debugWebServer = debug('pw:webserver');
@@ -69,10 +70,16 @@ export class WebServerPlugin implements TestRunnerPlugin {
     this._checkPortOnly = checkPortOnly;
   }
 
-  public async setup(config: FullConfig, configDir: string, reporter: ReporterV2) {
+  public async setup(_config: FullConfig, configDir: string, reporter: ReporterV2) {
     this._reporter = reporter;
-    if (this._options.url)
-      this._isAvailableCallback = getIsAvailableFunction(this._options.url, this._checkPortOnly, !!this._options.ignoreHTTPSErrors, this._reporter.onStdErr?.bind(this._reporter));
+    if (this._options.url) {
+      this._isAvailableCallback = getIsAvailableFunction(
+        this._options.url,
+        this._checkPortOnly,
+        !!this._options.ignoreHTTPSErrors,
+        this._reporter.onStdErr?.bind(this._reporter)
+      );
+    }
     this._options.cwd = this._options.cwd ? path.resolve(configDir, this._options.cwd) : configDir;
     try {
       await this._startProcess();
@@ -90,20 +97,24 @@ export class WebServerPlugin implements TestRunnerPlugin {
   }
 
   private async _startProcess(): Promise<void> {
-    let processExitedReject = (error: Error) => { };
-    this._processExitedPromise = new Promise((_, reject) => processExitedReject = reject);
+    let processExitedReject = (_error: Error) => {};
+    this._processExitedPromise = new Promise((_, reject) => (processExitedReject = reject));
 
     const isAlreadyAvailable = await this._isAvailableCallback?.();
     if (isAlreadyAvailable) {
       debugWebServer(`WebServer is already available`);
-      if (this._options.reuseExistingServer)
+      if (this._options.reuseExistingServer) {
         return;
+      }
       const port = new URL(this._options.url!).port;
-      throw new Error(`${this._options.url ?? `http://localhost${port ? ':' + port : ''}`} is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.`);
+      throw new Error(
+        `${this._options.url ?? `http://localhost${port ? ':' + port : ''}`} is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.`
+      );
     }
 
-    if (!this._options.command)
+    if (!this._options.command) {
       throw new Error('config.webServer.command cannot be empty');
+    }
 
     debugWebServer(`Starting WebServer process ${this._options.command}...`);
     const { launchedProcess, gracefullyClose } = await launchProcess({
@@ -117,50 +128,58 @@ export class WebServerPlugin implements TestRunnerPlugin {
       stdio: 'stdin',
       shell: true,
       attemptToGracefullyClose: async () => {
-        if (process.platform === 'win32')
+        if (process.platform === 'win32') {
           throw new Error('Graceful shutdown is not supported on Windows');
-        if (!this._options.gracefulShutdown)
+        }
+        if (!this._options.gracefulShutdown) {
           throw new Error('skip graceful shutdown');
+        }
 
         const { signal, timeout = 0 } = this._options.gracefulShutdown;
 
-        // proper usage of SIGINT is to send it to the entire process group, see https://www.cons.org/cracauer/sigint.html
-        // there's no such convention for SIGTERM, so we decide what we want. signaling the process group for consistency.
+        /**
+         * proper usage of SIGINT is to send it to the entire process group, see https://www.cons.org/cracauer/sigint.html
+         * there's no such convention for SIGTERM, so we decide what we want. signaling the process group for consistency.
+         */
         process.kill(-launchedProcess.pid!, signal);
 
         return new Promise<void>((resolve, reject) => {
-          const timer = timeout !== 0
-            ? setTimeout(() => reject(new Error(`process didn't close gracefully within timeout`)), timeout)
-            : undefined;
-          launchedProcess.once('close', (...args) => {
+          const timer = timeout !== 0 ? setTimeout(() => reject(new Error(`process didn't close gracefully within timeout`)), timeout) : undefined;
+          launchedProcess.once('close', (..._args) => {
             clearTimeout(timer);
             resolve();
           });
         });
       },
       log: () => {},
-      onExit: code => processExitedReject(new Error(code ? `Process from config.webServer was not able to start. Exit code: ${code}` : 'Process from config.webServer exited early.')),
+      onExit: code =>
+        processExitedReject(
+          new Error(code ? `Process from config.webServer was not able to start. Exit code: ${code}` : 'Process from config.webServer exited early.')
+        ),
       tempDirectories: [],
     });
     this._killProcess = gracefullyClose;
 
     debugWebServer(`Process started`);
 
-    if (this._options.wait?.stdout || this._options.wait?.stderr)
+    if (this._options.wait?.stdout || this._options.wait?.stderr) {
       this._waitForStdioPromise = new ManualPromise();
+    }
     const stdioWaitCollectors = {
       stdout: this._options.wait?.stdout ? '' : undefined,
       stderr: this._options.wait?.stderr ? '' : undefined,
     };
 
     launchedProcess.stdout!.on('data', data => {
-      if (debugWebServer.enabled || this._options.stdout === 'pipe')
+      if (debugWebServer.enabled || this._options.stdout === 'pipe') {
         this._reporter!.onStdOut?.(prefixOutputLines(data.toString(), this._options.name));
+      }
     });
 
     launchedProcess.stderr!.on('data', data => {
-      if (debugWebServer.enabled || (this._options.stderr === 'pipe' || !this._options.stderr))
+      if (debugWebServer.enabled || this._options.stderr === 'pipe' || !this._options.stderr) {
         this._reporter!.onStdErr?.(prefixOutputLines(data.toString(), this._options.name));
+      }
     });
 
     const resolveStdioPromise = () => {
@@ -171,14 +190,16 @@ export class WebServerPlugin implements TestRunnerPlugin {
 
     for (const stdio of ['stdout', 'stderr'] as const) {
       launchedProcess[stdio]!.on('data', data => {
-        if (!this._options.wait?.[stdio] || stdioWaitCollectors[stdio] === undefined)
+        if (!this._options.wait?.[stdio] || stdioWaitCollectors[stdio] === undefined) {
           return;
+        }
         stdioWaitCollectors[stdio] += stripVTControlCharacters(data.toString());
         this._options.wait[stdio].lastIndex = 0;
         const result = this._options.wait[stdio].exec(stdioWaitCollectors[stdio]);
         if (result) {
-          for (const [key, value] of Object.entries(result.groups || {}))
+          for (const [key, value] of Object.entries(result.groups || {})) {
             process.env[key.toUpperCase()] = value;
+          }
           resolveStdioPromise();
         }
       });
@@ -197,22 +218,26 @@ export class WebServerPlugin implements TestRunnerPlugin {
     const deadline = monotonicTime() + launchTimeout;
 
     const racingPromises = [this._processExitedPromise];
-    if (this._isAvailableCallback)
+    if (this._isAvailableCallback) {
       racingPromises.push(raceAgainstDeadline(() => waitFor(this._isAvailableCallback!, cancellationToken), deadline));
-    if (this._waitForStdioPromise)
+    }
+    if (this._waitForStdioPromise) {
       racingPromises.push(raceAgainstDeadline(() => this._waitForStdioPromise!, deadline));
+    }
 
     const { timedOut } = await Promise.race(racingPromises);
     cancellationToken.canceled = true;
-    if (timedOut)
+    if (timedOut) {
       throw new Error(`Timed out waiting ${launchTimeout}ms from config.webServer.`);
+    }
     debugWebServer(`WebServer available`);
   }
 }
 
 async function isPortUsed(port: number): Promise<boolean> {
-  const innerIsPortUsed = (host: string) => new Promise<boolean>(resolve => {
-    const conn = net
+  const innerIsPortUsed = (host: string) =>
+    new Promise<boolean>(resolve => {
+      const conn = net
         .connect(port, host)
         .on('error', () => {
           resolve(false);
@@ -221,14 +246,15 @@ async function isPortUsed(port: number): Promise<boolean> {
           conn.end();
           resolve(true);
         });
-  });
+    });
   return new Promise<boolean>(resolve => {
     let pending = 2;
     const onResult = (result: boolean) => {
-      if (result)
+      if (result) {
         resolve(true);
-      else if (--pending === 0)
+      } else if (--pending === 0) {
         resolve(false);
+      }
     };
     void innerIsPortUsed('127.0.0.1').then(onResult);
     void innerIsPortUsed('::1').then(onResult);
@@ -236,14 +262,17 @@ async function isPortUsed(port: number): Promise<boolean> {
 }
 
 async function waitFor(waitFn: () => Promise<boolean>, cancellationToken: { canceled: boolean }) {
-  // Flashwright: a server that comes up between two checks is not noticed until the next one, so
-  // check often: each check is one local connection or request, and checks never overlap.
-  // (Playwright waited 100, 250, 500 ms and then a full second between checks.)
+  /**
+   * Flashwright: a server that comes up between two checks is not noticed until the next one, so
+   * check often: each check is one local connection or request, and checks never overlap.
+   * (Playwright waited 100, 250, 500 ms and then a full second between checks.)
+   */
   const logScale = [20, 50, 50];
   while (!cancellationToken.canceled) {
     const connected = await waitFn();
-    if (connected)
+    if (connected) {
       return;
+    }
     const delay = logScale.shift() || 100;
     debugWebServer(`Waiting ${delay}ms`);
     await new Promise(x => setTimeout(x, delay));
@@ -252,8 +281,9 @@ async function waitFor(waitFn: () => Promise<boolean>, cancellationToken: { canc
 
 function getIsAvailableFunction(url: string, checkPortOnly: boolean, ignoreHTTPSErrors: boolean, onStdErr: ReporterV2['onStdErr']) {
   const urlObject = new URL(url);
-  if (!checkPortOnly)
+  if (!checkPortOnly) {
     return () => isURLAvailable(urlObject, ignoreHTTPSErrors, debugWebServer, onStdErr);
+  }
   const port = urlObject.port;
   return () => isPortUsed(+port);
 }
@@ -266,18 +296,20 @@ export const webServerPluginsForConfig = (config: FullConfigInternal): TestRunne
   const shouldSetBaseUrl = !!config.config.webServer;
   const webServerPlugins = [];
   for (const webServerConfig of config.webServers) {
-    if (webServerConfig.port && webServerConfig.url)
+    if (webServerConfig.port && webServerConfig.url) {
       throw new Error(`Either 'port' or 'url' should be specified in config.webServer.`);
+    }
 
     let url: string | undefined;
     if (webServerConfig.port || webServerConfig.url) {
       url = webServerConfig.url || `http://localhost:${webServerConfig.port}`;
 
-      // We only set base url when only the port is given. That's a legacy mode we have regrets about.
-      if (shouldSetBaseUrl && !webServerConfig.url)
+      /** We only set base url when only the port is given. That's a legacy mode we have regrets about. */
+      if (shouldSetBaseUrl && !webServerConfig.url) {
         process.env.PLAYWRIGHT_TEST_BASE_URL = url;
+      }
     }
-    webServerPlugins.push(new WebServerPlugin({ ...webServerConfig,  url }, webServerConfig.port !== undefined));
+    webServerPlugins.push(new WebServerPlugin({ ...webServerConfig, url }, webServerConfig.port !== undefined));
   }
 
   return webServerPlugins;
@@ -286,10 +318,12 @@ export const webServerPluginsForConfig = (config: FullConfigInternal): TestRunne
 function prefixOutputLines(output: string, prefixName: string = 'WebServer'): string {
   const lastIsNewLine = output[output.length - 1] === '\n';
   let lines = output.split('\n');
-  if (lastIsNewLine)
+  if (lastIsNewLine) {
     lines.pop();
+  }
   lines = lines.map(line => colors.dim(`[${prefixName}] `) + line);
-  if (lastIsNewLine)
+  if (lastIsNewLine) {
     lines.push('');
+  }
   return lines.join('\n');
 }

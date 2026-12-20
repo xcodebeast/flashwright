@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -53,9 +53,11 @@ export class Helper {
       try {
         receiver.removeEventListener(eventName, handler, options);
       } catch (e) {
-        // This could fail when window has navigated cross-process
-        // and we remove the listener from WindowProxy.
-        // Nothing we can do here - so ignore the error.
+        /**
+         * This could fail when window has navigated cross-process
+         * and we remove the listener from WindowProxy.
+         * Nothing we can do here - so ignore the error.
+         */
       }
     };
   }
@@ -70,8 +72,10 @@ export class Helper {
   }
 
   on(receiver, eventName, handler, options) {
-    // The toolkit/modules/EventEmitter.jsm dispatches event name as a first argument.
-    // Fire event listeners without it for convenience.
+    /**
+     * The toolkit/modules/EventEmitter.jsm dispatches event name as a first argument.
+     * Fire event listeners without it for convenience.
+     */
     const handlerWrapper = (_, ...args) => handler(...args);
     receiver.on(eventName, handlerWrapper, options);
     return () => receiver.off(eventName, handlerWrapper);
@@ -113,13 +117,17 @@ export class Helper {
       if (Cr[key] === status)
         return key;
     }
-    // Security module. The following is taken from
-    // https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/How_to_check_the_secruity_state_of_an_XMLHTTPRequest_over_SSL
+    /**
+     * Security module. The following is taken from
+     * https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/How_to_check_the_secruity_state_of_an_XMLHTTPRequest_over_SSL
+     */
     if ((status & 0xff0000) === 0x5a0000) {
-      // NSS_SEC errors (happen below the base value because of negative vals)
+      /** NSS_SEC errors (happen below the base value because of negative vals) */
       if ((status & 0xffff) < Math.abs(Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE)) {
-        // The bases are actually negative, so in our positive numeric space, we
-        // need to subtract the base off our value.
+        /**
+         * The bases are actually negative, so in our positive numeric space, we
+         * need to subtract the base off our value.
+         */
         const nssErr = Math.abs(Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE) - (status & 0xffff);
         switch (nssErr) {
           case 11:

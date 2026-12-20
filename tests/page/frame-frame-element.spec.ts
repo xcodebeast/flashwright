@@ -56,7 +56,7 @@ it('should throw when detached', async ({ page, server }) => {
   expect(error.message).toContain('Frame has been detached.');
 });
 
-it('should work inside closed shadow root', async ({ page, server, browserName }) => {
+it('should work inside closed shadow root', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`
     <div id=framecontainer>
@@ -76,7 +76,7 @@ it('should work inside closed shadow root', async ({ page, server, browserName }
   expect(await element.getAttribute('name')).toBe('myframe');
 });
 
-it('should work inside declarative shadow root', async ({ page, server, browserName }) => {
+it('should work inside declarative shadow root', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`
     <div>

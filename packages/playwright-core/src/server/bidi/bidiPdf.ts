@@ -20,7 +20,7 @@ import { assert } from '@isomorphic/assert';
 import type { BidiSession } from './bidiConnection';
 import type * as channels from '../channels';
 
-const PagePaperFormats: { [key: string]: { width: number, height: number }} = {
+const PagePaperFormats: { [key: string]: { width: number; height: number } } = {
   letter: { width: 8.5, height: 11 },
   legal: { width: 8.5, height: 14 },
   tabloid: { width: 11, height: 17 },
@@ -35,22 +35,25 @@ const PagePaperFormats: { [key: string]: { width: number, height: number }} = {
 };
 
 const unitToPixels: { [key: string]: number } = {
-  'px': 1,
-  'in': 96,
-  'cm': 37.8,
-  'mm': 3.78
+  px: 1,
+  in: 96,
+  cm: 37.8,
+  mm: 3.78,
 };
 
 function convertPrintParameterToInches(text: string | undefined): number | undefined {
-  if (text === undefined)
+  if (text === undefined) {
     return undefined;
+  }
   let unit = text.substring(text.length - 2).toLowerCase();
   let valueText = '';
   if (unitToPixels.hasOwnProperty(unit)) {
     valueText = text.substring(0, text.length - 2);
   } else {
-    // In case of unknown unit try to parse the whole parameter as number of pixels.
-    // This is consistent with phantom's paperSize behavior.
+    /**
+     * In case of unknown unit try to parse the whole parameter as number of pixels.
+     * This is consistent with phantom's paperSize behavior.
+     */
     unit = 'px';
     valueText = text;
   }
@@ -68,13 +71,7 @@ export class BidiPDF {
   }
 
   async generate(options: channels.PagePdfParams): Promise<Buffer> {
-    const {
-      scale = 1,
-      printBackground = false,
-      landscape = false,
-      pageRanges = '',
-      margin = {},
-    } = options;
+    const { scale = 1, printBackground = false, landscape = false, pageRanges = '', margin = {} } = options;
 
     let paperWidth = 8.5;
     let paperHeight = 11;
@@ -95,12 +92,12 @@ export class BidiPDF {
         bottom: convertPrintParameterToInches(margin.bottom) || 0,
         left: convertPrintParameterToInches(margin.left) || 0,
         right: convertPrintParameterToInches(margin.right) || 0,
-        top: convertPrintParameterToInches(margin.top) || 0
+        top: convertPrintParameterToInches(margin.top) || 0,
       },
       orientation: landscape ? 'landscape' : 'portrait',
       page: {
         width: paperWidth,
-        height: paperHeight
+        height: paperHeight,
       },
       pageRanges: pageRanges ? pageRanges.split(',').map(r => r.trim()) : undefined,
       scale,

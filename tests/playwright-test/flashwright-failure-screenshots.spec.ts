@@ -19,7 +19,7 @@ import { PNG } from 'playwright-core/lib/utilsBundle';
 
 import { test, expect } from './playwright-test-fixtures';
 
-// A fixture that outlives the context and fails in its teardown, after the context has closed.
+/** A fixture that outlives the context and fails in its teardown, after the context has closed. */
 const failingTeardown = `
   import { test as base, expect } from '@playwright/test';
   export const test = base.extend<{ failAfterContext: void }>({
@@ -34,17 +34,19 @@ const failingTeardown = `
 function isRed(file: string) {
   const png = PNG.sync.read(fs.readFileSync(file));
   for (let i = 0; i < png.data.length; i += 4) {
-    if (png.data[i] < 200 || png.data[i + 1] > 60 || png.data[i + 2] > 60)
+    if (png.data[i] < 200 || png.data[i + 1] > 60 || png.data[i + 2] > 60) {
       return false;
+    }
   }
   return true;
 }
 
 test('a test that fails after its recycled context closed gets the screenshot of its page', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('passes', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; background: rgb(0, 0, 255); }</style>');
@@ -56,7 +58,9 @@ test('a test that fails after its recycled context closed gets the screenshot of
         await page.setContent('<style>body { margin: 0; background: rgb(0, 0, 255); }</style>');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('teardown failed');
@@ -72,62 +76,78 @@ test('a test that fails after its recycled context closed gets the screenshot of
 
 test('a page with an open WebSocket is captured when its recycled context closes', async ({ runInlineTest, server }, testInfo) => {
   server.onceWebSocketConnection(() => {});
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; background: rgb(255, 0, 0); }</style>');
         await page.evaluate(url => new Promise(f => { const ws = new WebSocket(url); ws.onopen = f; (window as any).ws = ws; }), 'ws://localhost:${server.PORT}/ws');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   const file = testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png');
   expect(isRed(file)).toBe(true);
 });
 
 test('a page waiting for its test to fail keeps the frame its transitions had when the context closed', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown.replace(`await use();`, `await use();
-      await new Promise(f => setTimeout(f, 1000));`),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown.replace(
+        `await use();`,
+        `await use();
+      await new Promise(f => setTimeout(f, 1000));`
+      ),
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; background: rgb(255, 0, 0); transition: background 2s linear; } body.blue { background: rgb(0, 0, 255); }</style>');
         await page.evaluate(() => document.body.classList.add('blue'));
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });
 
 test('a page with styles for the scripting media feature is captured with its scripts running', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; background: rgb(255, 0, 0); } @media (scripting: none) { body { background: rgb(0, 0, 255); } }</style>');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });
 
 test('a page waits for its test to fail only for a moment', async ({ runInlineTest }, testInfo) => {
-  // An SVG image that turns blue a moment after it shows, which moves by itself while the page waits.
+  /** An SVG image that turns blue a moment after it shows, which moves by itself while the page waits. */
   const image = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="rgb(255,0,0)"><set attributeName="fill" to="rgb(0,0,255)" begin="0.5s"/></rect></svg>`)}`;
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown.replace(`await use();`, `await use();
-      await new Promise(f => setTimeout(f, 1000));`),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown.replace(
+        `await use();`,
+        `await use();
+      await new Promise(f => setTimeout(f, 1000));`
+      ),
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; }</style><img style="display: block">');
@@ -138,56 +158,68 @@ test('a page waits for its test to fail only for a moment', async ({ runInlineTe
         }), ${JSON.stringify(image)});
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });
 
-test('a page with styles of another origin for the scripting media feature is captured with its scripts running', async ({ runInlineTest, server }, testInfo) => {
-  server.setRoute('/scripting.css', (req, res) => {
+test('a page with styles of another origin for the scripting media feature is captured with its scripts running', async ({
+  runInlineTest,
+  server,
+}, testInfo) => {
+  server.setRoute('/scripting.css', (_req, res) => {
     res.setHeader('content-type', 'text/css');
-    // The name of the feature escaped, as CSS allows.
+    /** The name of the feature escaped, as CSS allows. */
     res.end('body { margin: 0; background: rgb(255, 0, 0); } @media (scr\\69 pting: none) { body { background: rgb(0, 0, 255); } }');
   });
-  server.setRoute('/page.html', (req, res) => {
+  server.setRoute('/page.html', (_req, res) => {
     res.setHeader('content-type', 'text/html');
     res.end(`<link rel=stylesheet href="${server.CROSS_PROCESS_PREFIX}/scripting.css">`);
   });
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.goto('${server.PREFIX}/page.html');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });
 
 test('a page whose close listener closes the browser is still captured', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page, browser }) => {
         page.on('close', () => void browser.close());
         await page.setContent('<style>body { margin: 0; background: rgb(255, 0, 0); }</style>');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });
 
 test('a page with a call in flight is captured before the call gets to settle', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
-    'helper.ts': failingTeardown,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { screenshot: 'only-on-failure', viewport: { width: 200, height: 100 } } };`,
+      'helper.ts': failingTeardown,
+      'a.spec.ts': `
       import { test } from './helper';
       test('fails in teardown', async ({ page }) => {
         await page.setContent('<style>body { margin: 0; background: rgb(255, 0, 0); }</style>');
@@ -195,7 +227,9 @@ test('a page with a call in flight is captured before the call gets to settle', 
         page.evaluate(() => new Promise(f => setTimeout(() => document.body.style.background = 'rgb(0, 0, 255)', 40))).catch(() => {});
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.failed).toBe(1);
   expect(isRed(testInfo.outputPath('test-results', 'a-fails-in-teardown', 'test-failed-1.png'))).toBe(true);
 });

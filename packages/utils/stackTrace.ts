@@ -29,31 +29,36 @@ import { isUnderTest } from './debug';
 export type RawStack = string[];
 
 export type StackFrame = {
-  file: string,
-  line: number,
-  column: number,
-  function?: string,
+  file: string;
+  line: number;
+  column: number;
+  function?: string;
 };
 
-// Flashwright: formats the call sites of stacks captured by captureRawStack(). The test runner
-// installs one that source-maps only transformed test files, instead of letting a global
-// prepareStackTrace map every frame of the stack captured for each API call and step.
+/**
+ * Flashwright: formats the call sites of stacks captured by captureRawStack(). The test runner
+ * installs one that source-maps only transformed test files, instead of letting a global
+ * prepareStackTrace map every frame of the stack captured for each API call and step.
+ */
 let rawStackFormatter: ((error: Error, callSites: NodeJS.CallSite[]) => string) | undefined;
 
 export function setRawStackFormatter(formatter: typeof rawStackFormatter) {
   rawStackFormatter = formatter;
 }
 
-// Flashwright: errors created ahead of time for calls that rarely fail (a pending protocol call,
-// an operation's timeout, a race against a closing scope) only record where the call was made, to
-// debug Playwright itself: a failed API call shows the stack of its caller instead. They keep Node's
-// default depth where internal stack frames are shown (PWDEBUGIMPL, Playwright's own tests) and
-// have no frames elsewhere, since even a shallow stack on every protocol call adds up.
+/**
+ * Flashwright: errors created ahead of time for calls that rarely fail (a pending protocol call,
+ * an operation's timeout, a race against a closing scope) only record where the call was made, to
+ * debug Playwright itself: a failed API call shows the stack of its caller instead. They keep Node's
+ * default depth where internal stack frames are shown (PWDEBUGIMPL, Playwright's own tests) and
+ * have no frames elsewhere, since even a shallow stack on every protocol call adds up.
+ */
 export function withShallowStack<T>(create: () => T): T {
   const stackTraceLimit = Error.stackTraceLimit;
   const limit = showInternalStackFrames() || isUnderTest() ? 10 : 0;
-  if (stackTraceLimit <= limit)
+  if (stackTraceLimit <= limit) {
     return create();
+  }
   Error.stackTraceLimit = limit;
   try {
     return create();
@@ -68,25 +73,30 @@ export type CallSiteFormatter = (error: Error, callSites: NodeJS.CallSite[]) => 
 
 const nodeCallSiteFormatter: CallSiteFormatter = (error, callSites) => [String(error), ...callSites.map(callSite => `    at ${callSite}`)].join('\n');
 
-// Flashwright: formats call sites as captureRawStack() would, for code that formats only some
-// frames of a stack. Undefined when frames can only be formatted with the whole stack: another
-// prepareStackTrace is installed, or Node maps frames with source maps.
+/**
+ * Flashwright: formats call sites as captureRawStack() would, for code that formats only some
+ * frames of a stack. Undefined when frames can only be formatted with the whole stack: another
+ * prepareStackTrace is installed, or Node maps frames with source maps.
+ */
 export function callSiteFormatter(): CallSiteFormatter | undefined {
-  if (rawStackFormatter)
+  if (rawStackFormatter) {
     return rawStackFormatter;
-  if (!Error.prepareStackTrace && !process.sourceMapsEnabled)
+  }
+  if (!Error.prepareStackTrace && !process.sourceMapsEnabled) {
     return nodeCallSiteFormatter;
+  }
 }
 
-// The file parseStackFrame() reads from a formatted call site, or undefined if it drops the frame.
+/** The file parseStackFrame() reads from a formatted call site, or undefined if it drops the frame. */
 export function callSiteFile(error: Error, callSite: NodeJS.CallSite, format: CallSiteFormatter): string | undefined {
   const fileName = callSite.getFileName();
   if (!fileName) {
-    // Native code and eval are rare: parse them as formatted.
+    /** Native code and eval are rare: parse them as formatted. */
     return parseStackFrame(format(error, [callSite]).split('\n')[1] ?? '')?.file || undefined;
   }
-  if (!showInternalStackFrames() && (fileName.startsWith('internal') || fileName.startsWith('node:')))
+  if (!showInternalStackFrames() && (fileName.startsWith('internal') || fileName.startsWith('node:'))) {
     return undefined;
+  }
   return fileURLToPath(fileName);
 }
 
@@ -94,8 +104,9 @@ export function captureRawStack(): RawStack {
   const stackTraceLimit = Error.stackTraceLimit;
   Error.stackTraceLimit = 50;
   const prepareStackTrace = Error.prepareStackTrace;
-  if (rawStackFormatter)
+  if (rawStackFormatter) {
     Error.prepareStackTrace = rawStackFormatter;
+  }
   const error = new Error();
   const stack = error.stack || '';
   Error.prepareStackTrace = prepareStackTrace;
@@ -105,15 +116,18 @@ export function captureRawStack(): RawStack {
 
 export function parseStackFrame(text: string): StackFrame | null {
   const match = text && text.match(re);
-  if (!match)
+  if (!match) {
     return null;
+  }
 
   let fname = match[2];
   let file = match[7];
-  if (!file)
+  if (!file) {
     return null;
-  if (!showInternalStackFrames() && (file.startsWith('internal') || file.startsWith('node:')))
+  }
+  if (!showInternalStackFrames() && (file.startsWith('internal') || file.startsWith('node:'))) {
     return null;
+  }
 
   const line = match[8];
   const column = match[9];
@@ -125,18 +139,22 @@ export function parseStackFrame(text: string): StackFrame | null {
     column: 0,
   };
 
-  if (line)
+  if (line) {
     frame.line = Number(line);
+  }
 
-  if (column)
+  if (column) {
     frame.column = Number(column);
+  }
 
   if (closeParen && file) {
-    // make sure parens are balanced
-    // if we have a file like "asdf) [as foo] (xyz.js", then odds are
-    // that the fname should be += " (asdf) [as foo]" and the file
-    // should be just "xyz.js"
-    // walk backwards from the end to find the last unbalanced (
+    /**
+     * make sure parens are balanced
+     * if we have a file like "asdf) [as foo] (xyz.js", then odds are
+     * that the fname should be += " (asdf) [as foo]" and the file
+     * should be just "xyz.js"
+     * walk backwards from the end to find the last unbalanced (
+     */
     let closes = 0;
     for (let i = file.length - 1; i > 0; i--) {
       if (file.charAt(i) === ')') {
@@ -156,18 +174,21 @@ export function parseStackFrame(text: string): StackFrame | null {
 
   if (fname) {
     const methodMatch = fname.match(methodRe);
-    if (methodMatch)
+    if (methodMatch) {
       fname = methodMatch[1];
+    }
   }
 
   if (file) {
-    if (file.startsWith('file://'))
+    if (file.startsWith('file://')) {
       file = fileURLToPath(file);
+    }
     frame.file = file;
   }
 
-  if (fname)
+  if (fname) {
     frame.function = fname;
+  }
 
   return frame;
 }
@@ -176,27 +197,31 @@ export function rewriteErrorMessage<E extends Error>(e: E, newMessage: string): 
   const lines: string[] = (e.stack?.split('\n') || []).filter(l => l.startsWith('    at '));
   e.message = newMessage;
   const errorTitle = `${e.name}: ${e.message}`;
-  // Flashwright: a stack without frames, as errors made ahead of time often have (see
-  // withShallowStack), gets the new message too.
-  if (lines.length)
+  /**
+   * Flashwright: a stack without frames, as errors made ahead of time often have (see
+   * withShallowStack), gets the new message too.
+   */
+  if (lines.length) {
     e.stack = `${errorTitle}\n${lines.join('\n')}`;
-  else if (e.stack)
+  } else if (e.stack) {
     e.stack = errorTitle;
+  }
   return e;
 }
 
 export function stringifyStackFrames(frames: StackFrame[]): string[] {
   const stackLines: string[] = [];
   for (const frame of frames) {
-    if (frame.function)
+    if (frame.function) {
       stackLines.push(`    at ${frame.function} (${frame.file}:${frame.line}:${frame.column})`);
-    else
+    } else {
       stackLines.push(`    at ${frame.file}:${frame.line}:${frame.column}`);
+    }
   }
   return stackLines;
 }
 
-export function splitErrorMessage(message: string): { name: string, message: string } {
+export function splitErrorMessage(message: string): { name: string; message: string } {
   const separationIdx = message.indexOf(':');
   return {
     name: separationIdx !== -1 ? message.slice(0, separationIdx) : '',
@@ -211,17 +236,20 @@ export function parseErrorStack(stack: string): {
 } {
   const lines = stack.split('\n');
   let firstStackLine = lines.findIndex(line => line.startsWith('    at '));
-  if (firstStackLine === -1)
+  if (firstStackLine === -1) {
     firstStackLine = lines.length;
+  }
   const message = lines.slice(0, firstStackLine).join('\n');
   const stackLines = lines.slice(firstStackLine);
   let location: StackFrame | undefined;
   for (const line of stackLines) {
     const frame = parseStackFrame(line);
-    if (!frame || !frame.file)
+    if (!frame || !frame.file) {
       continue;
-    if (belongsToNodeModules(frame.file))
+    }
+    if (belongsToNodeModules(frame.file)) {
       continue;
+    }
     location = { file: frame.file, column: frame.column || 0, line: frame.line || 0 };
     break;
   }
@@ -233,16 +261,21 @@ function belongsToNodeModules(file: string) {
 }
 
 export function filterStackFile(file: string) {
-  if (_showInternalStackFrames)
+  if (_showInternalStackFrames) {
     return true;
-  if (!!_coreDir && file.startsWith(_coreDir))
+  }
+  if (!!_coreDir && file.startsWith(_coreDir)) {
     return false;
-  if (_boxedStackPrefixes.some(prefix => file.startsWith(prefix)))
+  }
+  if (_boxedStackPrefixes.some(prefix => file.startsWith(prefix))) {
     return false;
-  if (isUnderTest() && file.match(/[/\\]packages[/\\](playwright|playwright-core|utils|isomorphic|injected)[/\\]/))
+  }
+  if (isUnderTest() && file.match(/[/\\]packages[/\\](playwright|playwright-core|utils|isomorphic|injected)[/\\]/)) {
     return false;
-  if (isUnderTest() && file.match(/[/\\]playwright[^/\\]*[/\\]node_modules[/\\]/))
+  }
+  if (isUnderTest() && file.match(/[/\\]playwright[^/\\]*[/\\]node_modules[/\\]/)) {
     return false;
+  }
   return true;
 }
 
@@ -250,22 +283,27 @@ export function filteredStackTrace(rawStack: RawStack): StackFrame[] {
   const frames: StackFrame[] = [];
   for (const line of rawStack) {
     const frame = parseStackFrame(line);
-    if (!frame || !frame.file)
+    if (!frame || !frame.file) {
       continue;
-    if (!filterStackFile(frame.file))
+    }
+    if (!filterStackFile(frame.file)) {
       continue;
+    }
     frames.push(frame);
   }
   return frames;
 }
 
-// Flashwright: filteredStackTrace(captureRawStack()), without formatting and parsing the frames
-// that it drops. The stacks captured for the steps the test runner creates itself have nothing but
-// such frames: Playwright's own.
+/**
+ * Flashwright: filteredStackTrace(captureRawStack()), without formatting and parsing the frames
+ * that it drops. The stacks captured for the steps the test runner creates itself have nothing but
+ * such frames: Playwright's own.
+ */
 export function captureFilteredStackTrace(): StackFrame[] {
   const formatter = rawStackFormatter;
-  if (!formatter)
+  if (!formatter) {
     return filteredStackTrace(captureRawStack());
+  }
   const stackTraceLimit = Error.stackTraceLimit;
   Error.stackTraceLimit = 50;
   const prepareStackTrace = Error.prepareStackTrace;
@@ -282,40 +320,51 @@ export function captureFilteredStackTrace(): StackFrame[] {
   return stack ? filteredStackTrace(stack.split('\n')) : [];
 }
 
-const re = new RegExp('^' +
-  // Sometimes we strip out the '    at' because it's noisy
-  '(?:\\s*at )?' +
-  // $1 = ctor if 'new'
-  '(?:(new) )?' +
-  // $2 = function name (can be literally anything)
-  // May contain method at the end as [as xyz]
-  '(?:(.*?) \\()?' +
-  // (eval at <anonymous> (file.js:1:1),
-  // $3 = eval origin
-  // $4:$5:$6 are eval file/line/col, but not normally reported
-  '(?:eval at ([^ ]+) \\((.+?):(\\d+):(\\d+)\\), )?' +
-  // file:line:col
-  // $7:$8:$9
-  // $10 = 'native' if native
-  '(?:(.+?):(\\d+):(\\d+)|(native))' +
-  // maybe close the paren, then end
-  // if $11 is ), then we only allow balanced parens in the filename
-  // any imbalance is placed on the fname.  This is a heuristic, and
-  // bound to be incorrect in some edge cases.  The bet is that
-  // having weird characters in method names is more common than
-  // having weird characters in filenames, which seems reasonable.
-  '(\\)?)$'
+const re = new RegExp(
+  '^' +
+    /** Sometimes we strip out the '    at' because it's noisy */
+    '(?:\\s*at )?' +
+    /** $1 = ctor if 'new' */
+    '(?:(new) )?' +
+    /**
+     * $2 = function name (can be literally anything)
+     * May contain method at the end as [as xyz]
+     */
+    '(?:(.*?) \\()?' +
+    /**
+     * (eval at <anonymous> (file.js:1:1),
+     * $3 = eval origin
+     * $4:$5:$6 are eval file/line/col, but not normally reported
+     */
+    '(?:eval at ([^ ]+) \\((.+?):(\\d+):(\\d+)\\), )?' +
+    /**
+     * file:line:col
+     * $7:$8:$9
+     * $10 = 'native' if native
+     */
+    '(?:(.+?):(\\d+):(\\d+)|(native))' +
+    /**
+     * maybe close the paren, then end
+     * if $11 is ), then we only allow balanced parens in the filename
+     * any imbalance is placed on the fname.  This is a heuristic, and
+     * bound to be incorrect in some edge cases.  The bet is that
+     * having weird characters in method names is more common than
+     * having weird characters in filenames, which seems reasonable.
+     */
+    '(\\)?)$'
 );
 
 const methodRe = /^(.*?) \[as (.*?)\]$/;
 
 function fileURLToPath(fileUrl: string): string {
-  if (!fileUrl.startsWith('file://'))
+  if (!fileUrl.startsWith('file://')) {
     return fileUrl;
+  }
 
   let filePath = decodeURIComponent(fileUrl.slice(7));
-  if (filePath.startsWith('/') && /^[a-zA-Z]:/.test(filePath.slice(1)))
+  if (filePath.startsWith('/') && /^[a-zA-Z]:/.test(filePath.slice(1))) {
     filePath = filePath.slice(1);
+  }
 
   return filePath.replace(/\//g, path.sep);
 }

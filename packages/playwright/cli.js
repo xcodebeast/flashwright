@@ -15,8 +15,10 @@
  * limitations under the License.
  */
 
-// Flashwright: keep V8's compiled code for Playwright's own modules across runs. Setting the
-// environment variable extends the cache to worker processes.
+/**
+ * Flashwright: keep V8's compiled code for Playwright's own modules across runs. Setting the
+ * environment variable extends the cache to worker processes.
+ */
 const nodeModule = require('module');
 if (nodeModule.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
   const { directory } = nodeModule.enableCompileCache();
@@ -24,12 +26,14 @@ if (nodeModule.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
     process.env.NODE_COMPILE_CACHE = directory;
 }
 
-// Flashwright: runs the command here, or in a runner process that the warm session prepared
-// ahead of time (see session.ts). `cli` commands only forward to a browser session.
+/**
+ * Flashwright: runs the command here, or in a runner process that the warm session prepared
+ * ahead of time (see session.ts). `cli` commands only forward to a browser session.
+ */
 require('./lib/runner/session').runCli(process.argv, {
-  // Compiles Playwright's bundles with code caches that include their lazily compiled functions.
+  /** Compiles Playwright's bundles with code caches that include their lazily compiled functions. */
   installCodeCache: role => require('./lib/codeCache').installCodeCache(role),
-  // Starts the first test workers while the CLI loads.
+  /** Starts the first test workers while the CLI loads. */
   prespawnWorkers: argv => require('./lib/runner/workerStandby').prespawnWorkerForTestCommand(argv),
   retargetWorkers: argv => require('./lib/runner/workerStandby').retargetStandbys(argv),
   loadProgram: () => require('./lib/program').program,

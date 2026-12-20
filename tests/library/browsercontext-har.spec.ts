@@ -25,9 +25,9 @@ it('should context.routeFromHAR, matching the method and following redirects', a
   await context.routeFromHAR(path);
   const page = await context.newPage();
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
-  // HAR contains a POST for the css file that should not be used.
+  /** HAR contains a POST for the css file that should not be used. */
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
 });
 
@@ -36,9 +36,9 @@ it('should page.routeFromHAR, matching the method and following redirects', asyn
   const page = await context.newPage();
   await page.routeFromHAR(path);
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
-  // HAR contains a POST for the css file that should not be used.
+  /** HAR contains a POST for the css file that should not be used. */
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
 });
 
@@ -80,7 +80,7 @@ it('should only handle requests matching url filter', async ({ context, asset })
     });
   });
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
@@ -98,7 +98,7 @@ it('should only context.routeFromHAR requests matching url filter', async ({ con
     });
   });
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
@@ -116,7 +116,7 @@ it('should only page.routeFromHAR requests matching url filter', async ({ contex
     });
   });
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
@@ -139,7 +139,7 @@ it('should apply overrides before routing from har', async ({ context, asset }) 
     });
   });
   await page.goto('http://test.example/');
-  // HAR contains script2.js that sets the value.
+  /** HAR contains script2.js that sets the value. */
   expect(await page.evaluate('window.value')).toBe('foo');
 });
 
@@ -157,9 +157,9 @@ it('newPage should fulfill from har, matching the method and following redirects
   const page = await browser.newPage();
   await page.routeFromHAR(path);
   await page.goto('http://no.playwright/');
-  // HAR contains a redirect for the script that should be followed automatically.
+  /** HAR contains a redirect for the script that should be followed automatically. */
   expect(await page.evaluate('window.value')).toBe('foo');
-  // HAR contains a POST for the css file that should not be used.
+  /** HAR contains a POST for the css file that should not be used. */
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   await page.close();
 });
@@ -168,11 +168,7 @@ it('should change document URL after redirected navigation', async ({ context, a
   const path = asset('har-redirect.har');
   await context.routeFromHAR(path);
   const page = await context.newPage();
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.waitForURL('https://www.theverge.com/'),
-    page.goto('https://theverge.com/')
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.waitForURL('https://www.theverge.com/'), page.goto('https://theverge.com/')]);
   await expect(page).toHaveURL('https://www.theverge.com/');
   expect(response!.request().url()).toBe('https://www.theverge.com/');
   expect(await page.evaluate(() => location.href)).toBe('https://www.theverge.com/');
@@ -184,10 +180,7 @@ it('should change document URL after redirected navigation on click', async ({ s
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<a href="https://theverge.com/">click me</a>`);
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('text=click me'),
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.click('text=click me')]);
   await expect(page).toHaveURL('https://www.theverge.com/');
   expect(response!.request().url()).toBe('https://www.theverge.com/');
   expect(await page.evaluate(() => location.href)).toBe('https://www.theverge.com/');
@@ -206,7 +199,7 @@ it('should goBack to redirected navigation', async ({ context, asset, server }) 
   expect(await page.evaluate(() => location.href)).toBe('https://www.theverge.com/');
 });
 
-it('should goForward to redirected navigation', async ({ context, asset, server, browserName }) => {
+it('should goForward to redirected navigation', async ({ context, asset, server, browserName: _browserName }) => {
   const path = asset('har-redirect.har');
   await context.routeFromHAR(path, { url: /.*theverge.*/ });
   const page = await context.newPage();
@@ -222,7 +215,7 @@ it('should goForward to redirected navigation', async ({ context, asset, server,
   expect(await page.evaluate(() => location.href)).toBe('https://www.theverge.com/');
 });
 
-it('should reload redirected navigation', async ({ context, asset, server }) => {
+it('should reload redirected navigation', async ({ context, asset, server: _server }) => {
   const path = asset('har-redirect.har');
   await context.routeFromHAR(path, { url: /.*theverge.*/ });
   const page = await context.newPage();
@@ -242,55 +235,62 @@ it('should fulfill from har with content in a file', async ({ context, asset }) 
   expect(await page.content()).toBe('<html><head></head><body>Hello, world</body></html>');
 });
 
-it('should round-trip har.zip', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43503' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43669' },
-  ],
-}, async ({ contextFactory, server }, testInfo) => {
-  const harPath = testInfo.outputPath('har.ZIP');
-  const context1 = await contextFactory({ recordHar: { mode: 'minimal', path: harPath } });
-  const page1 = await context1.newPage();
-  await page1.goto(server.PREFIX + '/one-style.html');
-  await context1.close();
+it(
+  'should round-trip har.zip',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43503' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43669' },
+    ],
+  },
+  async ({ contextFactory, server }, testInfo) => {
+    const harPath = testInfo.outputPath('har.ZIP');
+    const context1 = await contextFactory({ recordHar: { mode: 'minimal', path: harPath } });
+    const page1 = await context1.newPage();
+    await page1.goto(server.PREFIX + '/one-style.html');
+    await context1.close();
 
-  const harDir = testInfo.outputPath('har');
-  await extractZip(harPath, { dir: harDir });
-  const { log } = JSON.parse(fs.readFileSync(path.join(harDir, 'har.har'), 'utf-8'));
-  expect(log.entries[0].response.content._file).toEqual(expect.any(String));
+    const harDir = testInfo.outputPath('har');
+    await extractZip(harPath, { dir: harDir });
+    const { log } = JSON.parse(fs.readFileSync(path.join(harDir, 'har.har'), 'utf-8'));
+    expect(log.entries[0].response.content._file).toEqual(expect.any(String));
 
-  const context2 = await contextFactory();
-  await context2.routeFromHAR(harPath, { notFound: 'abort' });
-  const page2 = await context2.newPage();
-  await page2.goto(server.PREFIX + '/one-style.html');
-  expect(await page2.content()).toContain('hello, world!');
-  await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
+    const context2 = await contextFactory();
+    await context2.routeFromHAR(harPath, { notFound: 'abort' });
+    const page2 = await context2.newPage();
+    await page2.goto(server.PREFIX + '/one-style.html');
+    expect(await page2.content()).toContain('hello, world!');
+    await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 
-  const zipFile = new yazl.ZipFile();
-  for (const entry of fs.readdirSync(harDir))
-    zipFile.addFile(path.join(harDir, entry), entry === 'har.har' ? 'Recording.HAR' : entry);
-  zipFile.end();
-  const chunks: Buffer[] = [];
-  for await (const chunk of zipFile.outputStream)
-    chunks.push(chunk as Buffer);
-  const uppercaseHarPath = testInfo.outputPath('uppercase.har.zip');
-  await fs.promises.writeFile(uppercaseHarPath, Buffer.concat(chunks));
+    const zipFile = new yazl.ZipFile();
+    for (const entry of fs.readdirSync(harDir)) {
+      zipFile.addFile(path.join(harDir, entry), entry === 'har.har' ? 'Recording.HAR' : entry);
+    }
+    zipFile.end();
+    const chunks: Buffer[] = [];
+    for await (const chunk of zipFile.outputStream) {
+      chunks.push(chunk as Buffer);
+    }
+    const uppercaseHarPath = testInfo.outputPath('uppercase.har.zip');
+    await fs.promises.writeFile(uppercaseHarPath, Buffer.concat(chunks));
 
-  await context2.unrouteAll({ behavior: 'wait' });
-  await context2.routeFromHAR(uppercaseHarPath, { notFound: 'abort' });
-  await page2.reload();
-  expect(await page2.content()).toContain('hello, world!');
-  await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
-});
+    await context2.unrouteAll({ behavior: 'wait' });
+    await context2.routeFromHAR(uppercaseHarPath, { notFound: 'abort' });
+    await page2.reload();
+    expect(await page2.content()).toContain('hello, world!');
+    await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
+  }
+);
 
 it('should reject a malformed har.zip', async ({ contextFactory }, testInfo) => {
   const zipFile = new yazl.ZipFile();
   zipFile.addBuffer(Buffer.from('{}'), 'aa/x.har');
   zipFile.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of zipFile.outputStream)
+  for await (const chunk of zipFile.outputStream) {
     chunks.push(chunk as Buffer);
-  // yauzl reports '..' in an entry name as an 'error' event while reading entries.
+  }
+  /** yauzl reports '..' in an entry name as an 'error' event while reading entries. */
   const zip = Buffer.from(Buffer.concat(chunks).toString('latin1').replaceAll('aa/x.har', '../x.har'), 'latin1');
   const harPath = testInfo.outputPath('malformed.har.zip');
   await fs.promises.writeFile(harPath, zip);
@@ -379,7 +379,7 @@ it('should record overridden requests to har', async ({ contextFactory, server }
   const context1 = await contextFactory({ recordHar: { mode: 'minimal', path: harPath } });
   const page1 = await context1.newPage();
   await page1.goto(server.EMPTY_PAGE);
-  const fetchFunction = async (arg: { path: string, body: string }) => {
+  const fetchFunction = async (arg: { path: string; body: string }) => {
     const response = await fetch(arg.path, { method: 'POST', body: arg.body });
     return await response.text();
   };
@@ -420,7 +420,7 @@ it('should disambiguate by header', async ({ contextFactory, server }, testInfo)
         foo: 'foo-value',
         bar: 'bar-value',
         baz: bazValue,
-      }
+      },
     });
     return await response.text();
   };
@@ -456,98 +456,109 @@ it('should update har.zip for context', async ({ contextFactory, server }, testI
   await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 });
 
-it('should ignore boundary when matching multipart/form-data body', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' }
-}, async ({ contextFactory, server }, testInfo) => {
-  server.setRoute('/empty.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.end(`
+it(
+  'should ignore boundary when matching multipart/form-data body',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' },
+  },
+  async ({ contextFactory, server }, testInfo) => {
+    server.setRoute('/empty.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`
       <form id="form" action="form.html" enctype="multipart/form-data" method="POST">
       <input id="file" type="file" multiple />
       <button type="submit">Upload</button>
       </form>`);
-  });
-  server.setRoute('/form.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.end('<div>done</div>');
-  });
+    });
+    server.setRoute('/form.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<div>done</div>');
+    });
 
-  const harPath = testInfo.outputPath('har.zip');
-  const context1 = await contextFactory();
-  await context1.routeFromHAR(harPath, { update: true });
-  const page1 = await context1.newPage();
-  await page1.goto(server.PREFIX + '/empty.html');
-  const reqPromise = server.waitForRequest('/form.html');
-  await page1.locator('button').click();
-  await expect(page1.locator('div')).toHaveText('done');
-  const req = await reqPromise;
-  expect((await req.postBody).toString()).toContain('---');
-  await context1.close();
+    const harPath = testInfo.outputPath('har.zip');
+    const context1 = await contextFactory();
+    await context1.routeFromHAR(harPath, { update: true });
+    const page1 = await context1.newPage();
+    await page1.goto(server.PREFIX + '/empty.html');
+    const reqPromise = server.waitForRequest('/form.html');
+    await page1.locator('button').click();
+    await expect(page1.locator('div')).toHaveText('done');
+    const req = await reqPromise;
+    expect((await req.postBody).toString()).toContain('---');
+    await context1.close();
 
-  const context2 = await contextFactory();
-  await context2.routeFromHAR(harPath, { notFound: 'abort' });
-  const page2 = await context2.newPage();
-  await page2.goto(server.PREFIX + '/empty.html');
-  const requestPromise = page2.waitForRequest(/.*form.html/);
-  await page2.locator('button').click();
-  const request = await requestPromise;
-  expect.soft(await request.response()).toBeTruthy();
-  expect(request.failure()).toBe(null);
-  await expect(page2.locator('div')).toHaveText('done');
-});
+    const context2 = await contextFactory();
+    await context2.routeFromHAR(harPath, { notFound: 'abort' });
+    const page2 = await context2.newPage();
+    await page2.goto(server.PREFIX + '/empty.html');
+    const requestPromise = page2.waitForRequest(/.*form.html/);
+    await page2.locator('button').click();
+    const request = await requestPromise;
+    expect.soft(await request.response()).toBeTruthy();
+    expect(request.failure()).toBe(null);
+    await expect(page2.locator('div')).toHaveText('done');
+  }
+);
 
-it('should record single set-cookie headers', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' }
-}, async ({ contextFactory, server }, testInfo) => {
-  server.setRoute('/empty.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.setHeader('set-cookie', ['first=foo']);
-    res.end();
-  });
+it(
+  'should record single set-cookie headers',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' },
+  },
+  async ({ contextFactory, server }, testInfo) => {
+    server.setRoute('/empty.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('set-cookie', ['first=foo']);
+      res.end();
+    });
 
-  const harPath = testInfo.outputPath('har.zip');
-  const context1 = await contextFactory();
-  await context1.routeFromHAR(harPath, { update: true });
-  const page1 = await context1.newPage();
-  await page1.goto(server.EMPTY_PAGE);
-  const cookie1 = await page1.evaluate(() => document.cookie);
-  expect(cookie1).toBe('first=foo');
-  await context1.close();
+    const harPath = testInfo.outputPath('har.zip');
+    const context1 = await contextFactory();
+    await context1.routeFromHAR(harPath, { update: true });
+    const page1 = await context1.newPage();
+    await page1.goto(server.EMPTY_PAGE);
+    const cookie1 = await page1.evaluate(() => document.cookie);
+    expect(cookie1).toBe('first=foo');
+    await context1.close();
 
-  const context2 = await contextFactory();
-  await context2.routeFromHAR(harPath, { notFound: 'abort' });
-  const page2 = await context2.newPage();
-  await page2.goto(server.EMPTY_PAGE);
-  const cookie2 = await page2.evaluate(() => document.cookie);
-  expect(cookie2).toBe('first=foo');
-});
+    const context2 = await contextFactory();
+    await context2.routeFromHAR(harPath, { notFound: 'abort' });
+    const page2 = await context2.newPage();
+    await page2.goto(server.EMPTY_PAGE);
+    const cookie2 = await page2.evaluate(() => document.cookie);
+    expect(cookie2).toBe('first=foo');
+  }
+);
 
-it('should record multiple set-cookie headers', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' }
-}, async ({ contextFactory, server }, testInfo) => {
-  server.setRoute('/empty.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.setHeader('set-cookie', ['first=foo', 'second=bar']);
-    res.end();
-  });
+it(
+  'should record multiple set-cookie headers',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' },
+  },
+  async ({ contextFactory, server }, testInfo) => {
+    server.setRoute('/empty.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('set-cookie', ['first=foo', 'second=bar']);
+      res.end();
+    });
 
-  const harPath = testInfo.outputPath('har.zip');
-  const context1 = await contextFactory();
-  await context1.routeFromHAR(harPath, { update: true });
-  const page1 = await context1.newPage();
-  await page1.goto(server.EMPTY_PAGE);
-  const cookie1 = await page1.evaluate(() => document.cookie);
-  expect(cookie1.split('; ').sort().join('; ')).toBe('first=foo; second=bar');
-  await context1.close();
+    const harPath = testInfo.outputPath('har.zip');
+    const context1 = await contextFactory();
+    await context1.routeFromHAR(harPath, { update: true });
+    const page1 = await context1.newPage();
+    await page1.goto(server.EMPTY_PAGE);
+    const cookie1 = await page1.evaluate(() => document.cookie);
+    expect(cookie1.split('; ').sort().join('; ')).toBe('first=foo; second=bar');
+    await context1.close();
 
-  const context2 = await contextFactory();
-  await context2.routeFromHAR(harPath, { notFound: 'abort' });
-  const page2 = await context2.newPage();
-  await page2.goto(server.EMPTY_PAGE);
-  const cookie2 = await page2.evaluate(() => document.cookie);
-  expect(cookie2.split('; ').sort().join('; ')).toBe('first=foo; second=bar');
-});
-
+    const context2 = await contextFactory();
+    await context2.routeFromHAR(harPath, { notFound: 'abort' });
+    const page2 = await context2.newPage();
+    await page2.goto(server.EMPTY_PAGE);
+    const cookie2 = await page2.evaluate(() => document.cookie);
+    expect(cookie2.split('; ').sort().join('; ')).toBe('first=foo; second=bar');
+  }
+);
 
 it('should update har.zip for page', async ({ contextFactory, server }, testInfo) => {
   const harPath = testInfo.outputPath('har.zip');
@@ -597,12 +608,14 @@ it('should update extracted har.zip for page', async ({ contextFactory, server }
   await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 });
 
-it('page.unrouteAll should stop page.routeFromHAR', async ({ contextFactory, server, asset }, testInfo) => {
+it('page.unrouteAll should stop page.routeFromHAR', async ({ contextFactory, server, asset }, _testInfo) => {
   const harPath = asset('har-fulfill.har');
   const context1 = await contextFactory();
   const page1 = await context1.newPage();
-  // The har file contains requests for another domain, so the router
-  // is expected to abort all requests.
+  /**
+   * The har file contains requests for another domain, so the router
+   * is expected to abort all requests.
+   */
   await page1.routeFromHAR(harPath, { notFound: 'abort' });
   await expect(page1.goto(server.EMPTY_PAGE)).rejects.toThrow();
   await page1.unrouteAll({ behavior: 'wait' });
@@ -610,12 +623,14 @@ it('page.unrouteAll should stop page.routeFromHAR', async ({ contextFactory, ser
   expect(response.ok()).toBeTruthy();
 });
 
-it('context.unrouteAll should stop context.routeFromHAR', async ({ contextFactory, server, asset }, testInfo) => {
+it('context.unrouteAll should stop context.routeFromHAR', async ({ contextFactory, server, asset }, _testInfo) => {
   const harPath = asset('har-fulfill.har');
   const context1 = await contextFactory();
   const page1 = await context1.newPage();
-  // The har file contains requests for another domain, so the router
-  // is expected to abort all requests.
+  /**
+   * The har file contains requests for another domain, so the router
+   * is expected to abort all requests.
+   */
   await context1.routeFromHAR(harPath, { notFound: 'abort' });
   await expect(page1.goto(server.EMPTY_PAGE)).rejects.toThrow();
   await context1.unrouteAll({ behavior: 'wait' });
@@ -627,13 +642,15 @@ it('should ignore aborted requests', async ({ contextFactory, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29311' });
   const path = it.info().outputPath('test.har');
   {
-    server.setRoute('/x', (req, res) => { req.destroy(); });
+    server.setRoute('/x', (req, _res) => {
+      req.destroy();
+    });
     const context1 = await contextFactory();
     await context1.routeFromHAR(path, { update: true });
     const page1 = await context1.newPage();
     await page1.goto(server.EMPTY_PAGE);
     const reqPromise = server.waitForRequest('/x');
-    const evalPromise = page1.evaluate(url => fetch(url).catch(e => 'cancelled'), server.PREFIX + '/x');
+    const evalPromise = page1.evaluate(url => fetch(url).catch(_e => 'cancelled'), server.PREFIX + '/x');
     await reqPromise;
     const req = await evalPromise;
     expect(req).toBe('cancelled');
@@ -641,7 +658,7 @@ it('should ignore aborted requests', async ({ contextFactory, server }) => {
   }
   server.reset();
   {
-    server.setRoute('/x', (req, res) => {
+    server.setRoute('/x', (_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end('test');
     });
@@ -649,7 +666,7 @@ it('should ignore aborted requests', async ({ contextFactory, server }) => {
     await context2.routeFromHAR(path);
     const page2 = await context2.newPage();
     await page2.goto(server.EMPTY_PAGE);
-    const evalPromise = page2.evaluate(url => fetch(url).catch(e => 'cancelled'), server.PREFIX + '/x');
+    const evalPromise = page2.evaluate(url => fetch(url).catch(_e => 'cancelled'), server.PREFIX + '/x');
     const result = await Promise.race([evalPromise, page2.waitForTimeout(1000).then(() => 'timeout')]);
     expect(result).toBe('timeout');
   }

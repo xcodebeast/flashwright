@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-// Flashwright: start worker processes while the CLI is still loading its own code, the config
-// and the test files. A standby worker loads Playwright and launches the default browser in
-// parallel, and is configured later through the usual __init__ message. The number of standbys
-// is remembered from the previous run of the same project. Runs with failing tests replace
-// workers, so once a run (or the previous run) had failures, one spare standby is kept ready
-// while CPUs allow. Keep this module free of heavy imports: it runs before the rest of the CLI
-// loads.
+/**
+ * Flashwright: start worker processes while the CLI is still loading its own code, the config
+ * and the test files. A standby worker loads Playwright and launches the default browser in
+ * parallel, and is configured later through the usual __init__ message. The number of standbys
+ * is remembered from the previous run of the same project. Runs with failing tests replace
+ * workers, so once a run (or the previous run) had failures, one spare standby is kept ready
+ * while CPUs allow. Keep this module free of heavy imports: it runs before the rest of the CLI
+ * loads.
+ */
 
 import child_process from 'child_process';
 import crypto from 'crypto';
@@ -30,12 +32,12 @@ import path from 'path';
 
 import { requestSessionBrowser, sessionStandbyEnv } from './session';
 
-// Flashwright: with gpu: 'auto', some workers' browsers render on the GPU (see gpuRouting.ts).
+/** Flashwright: with gpu: 'auto', some workers' browsers render on the GPU (see gpuRouting.ts). */
 type WorkerKind = 'cpu' | 'gpu';
 
 type Standby = {
   child: child_process.ChildProcess;
-  // The kind of worker whose browser it launched ahead of time.
+  /** The kind of worker whose browser it launched ahead of time. */
   kind?: WorkerKind;
   entryScript: string;
   env: NodeJS.ProcessEnv;
@@ -50,23 +52,31 @@ let restartCount = 0;
 let keepSpare = false;
 let cpus = 1;
 let hadHint = false;
-// The browser that the previous run's tests launched, one per kind of worker, which standbys launch
-// ahead of time, and the ones this run's tests launch (see the worker's speculativeBrowser.ts).
-type Launch = { browserName: string, options: object | null };
+/**
+ * The browser that the previous run's tests launched, one per kind of worker, which standbys launch
+ * ahead of time, and the ones this run's tests launch (see the worker's speculativeBrowser.ts).
+ */
+type Launch = { browserName: string; options: object | null };
 let rememberedLaunches: Partial<Record<WorkerKind, Launch>> = {};
-const launches = new Map<string, { kind: WorkerKind, launch: Launch }>();
-// The kinds of the workers that the previous run started, in order: each standby launches the
-// browser of the worker that will likely take it. And those of this run.
+const launches = new Map<string, { kind: WorkerKind; launch: Launch }>();
+/**
+ * The kinds of the workers that the previous run started, in order: each standby launches the
+ * browser of the worker that will likely take it. And those of this run.
+ */
 let rememberedKinds: WorkerKind[] = [];
 let spawnedStandbys = 0;
 const startedKinds: WorkerKind[] = [];
 const maxRememberedKinds = 64;
-// Workers that share a worker process (config.workersPerProcess): the previous run's until the
-// config is loaded.
+/**
+ * Workers that share a worker process (config.workersPerProcess): the previous run's until the
+ * config is loaded.
+ */
 let workersPerProcess = 1;
 
-// Variables that change how Playwright or Node behave while modules load. A standby worker
-// started with different values cannot be reconfigured after the fact.
+/**
+ * Variables that change how Playwright or Node behave while modules load. A standby worker
+ * started with different values cannot be reconfigured after the fact.
+ */
 const loadTimeEnvPattern = /^(PW|PLAYWRIGHT|DEBUG|NODE|FORCE_COLOR|TS_NODE|TSX)/;
 
 export function workerEntryScript() {
@@ -83,14 +93,16 @@ export function workerEnv(extraEnv: Record<string, string | undefined>): NodeJS.
 }
 
 export function prespawnWorkerForTestCommand(argv: string[]) {
-  if (enabled || argv[2] !== 'test' || process.env.PW_DISABLE_WORKER_STANDBY || process.env.PWDEBUG)
+  if (enabled || argv[2] !== 'test' || process.env.PW_DISABLE_WORKER_STANDBY || process.env.PWDEBUG) {
     return;
+  }
   const interactive = ['--list', '--ui', '--ui-host', '--ui-port', '--debug', '-h', '--help', '--last-failed'];
-  if (argv.some(arg => interactive.includes(arg.split('=')[0])))
+  if (argv.some(arg => interactive.includes(arg.split('=')[0]))) {
     return;
+  }
   enabled = true;
   hintKey = workerCountHintKey(argv);
-  // Workers and their browsers started ahead of time look up their config's hints by this key.
+  /** Workers and their browsers started ahead of time look up their config's hints by this key. */
   process.env.FLASHWRIGHT_CONTEXT_HINT_KEY = hintKey;
   cpus = os.availableParallelism?.() ?? os.cpus().length;
   const hint = readWorkerCountHints()[hintKey];
@@ -98,13 +110,16 @@ export function prespawnWorkerForTestCommand(argv: string[]) {
   rememberedLaunches = { cpu: hint?.launch, gpu: hint?.gpuLaunch };
   rememberedKinds = hint?.kinds ?? [];
   workersPerProcess = hint?.workersPerProcess ?? 1;
-  // A runner that a warm session prepared also starts one for each browser the session holds: the
-  // workers of a process share one.
+  /**
+   * A runner that a warm session prepared also starts one for each browser the session holds: the
+   * workers of a process share one.
+   */
   const sessionBrowsers = Number(process.env.FLASHWRIGHT_SESSION_STANDBYS) || 0;
   const count = Math.max(1, Math.min(Math.max(Math.ceil((hint?.workers || 1) / workersPerProcess), sessionBrowsers), cpus));
   keepSpare = !!hint?.restarts && count < cpus;
-  for (let i = 0; i < count + (keepSpare ? 1 : 0); i++)
+  for (let i = 0; i < count + (keepSpare ? 1 : 0); i++) {
     spawnStandby();
+  }
   process.once('exit', () => {
     discardStandbys();
     writeWorkerCountHint();
@@ -113,20 +128,28 @@ export function prespawnWorkerForTestCommand(argv: string[]) {
 
 function spawnStandby(waitsForNextPhase = false) {
   const entryScript = workerEntryScript();
-  // The test runner marks its process tree with PLAYWRIGHT_TEST before starting workers. A standby
-  // for the next phase of projects knows it will wait, and prepares right away.
-  const env: NodeJS.ProcessEnv = { ...workerEnv({}), PLAYWRIGHT_TEST: '1', FLASHWRIGHT_SPECULATIVE_BROWSER: waitsForNextPhase ? 'next-phase' : '1', ...sessionStandbyEnv() };
+  /**
+   * The test runner marks its process tree with PLAYWRIGHT_TEST before starting workers. A standby
+   * for the next phase of projects knows it will wait, and prepares right away.
+   */
+  const env: NodeJS.ProcessEnv = {
+    ...workerEnv({}),
+    PLAYWRIGHT_TEST: '1',
+    FLASHWRIGHT_SPECULATIVE_BROWSER: waitsForNextPhase ? 'next-phase' : '1',
+    ...sessionStandbyEnv(),
+  };
   const kind = rememberedKinds[spawnedStandbys++] ?? 'cpu';
   const launch = rememberedLaunches[kind] ?? rememberedLaunches.cpu;
-  if (launch)
+  if (launch) {
     env.FLASHWRIGHT_SPECULATIVE_LAUNCH = JSON.stringify(launch);
+  }
   const child = child_process.fork(entryScript, {
     detached: false,
     env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   child.on('error', () => {});
-  // In a warm session, the browser of a previous run may be waiting for it (see session.ts).
+  /** In a warm session, the browser of a previous run may be waiting for it (see session.ts). */
   requestSessionBrowser(child);
   const ready = new Promise<boolean>(resolve => {
     const onMessage = (message: any) => {
@@ -139,57 +162,70 @@ function spawnStandby(waitsForNextPhase = false) {
     child.once('exit', () => resolve(false));
   });
   standbys.push({ child, entryScript, env, ready, kind });
-  // Never keep the runner alive for a standby that was not used.
+  /** Never keep the runner alive for a standby that was not used. */
   child.unref();
   (child as any).channel?.unref?.();
 }
 
-// Called when a worker has to be replaced after a failure. Failures tend to repeat, so from now
-// on one standby is kept ready for the next replacement while tests remain.
+/**
+ * Called when a worker has to be replaced after a failure. Failures tend to repeat, so from now
+ * on one standby is kept ready for the next replacement while tests remain.
+ */
 export function recordWorkerRestart(moreTestsToRun: boolean) {
   restartCount++;
-  if (!moreTestsToRun)
+  if (!moreTestsToRun) {
     return;
+  }
   keepSpare = keepSpare || workerCount < cpus;
-  // The replacement is about to take a standby; fork the next one after it has.
+  /** The replacement is about to take a standby; fork the next one after it has. */
   setImmediate(() => ensureStandbys(1));
 }
 
-// Called while one phase of projects runs: the next phase starts new workers.
+/** Called while one phase of projects runs: the next phase starts new workers. */
 export function ensureStandbys(count: number, forNextPhase = false) {
-  if (!enabled)
+  if (!enabled) {
     return;
-  while (standbys.length < Math.ceil(count / workersPerProcess))
+  }
+  while (standbys.length < Math.ceil(count / workersPerProcess)) {
     spawnStandby(forNextPhase);
+  }
 }
 
-// Called once the config is loaded. Without a hint from a previous run (a first run, or CI), start
-// the configured number of workers now rather than when the first tests are dispatched.
+/**
+ * Called once the config is loaded. Without a hint from a previous run (a first run, or CI), start
+ * the configured number of workers now rather than when the first tests are dispatched.
+ */
 export function ensureStandbysForConfig(configuredWorkers: number, configuredWorkersPerProcess: number) {
   workersPerProcess = configuredWorkersPerProcess;
-  if (enabled && !hadHint)
+  if (enabled && !hadHint) {
     ensureStandbys(Math.min(configuredWorkers, cpus));
+  }
 }
 
-// A runner prepared ahead of time by a warm session learns its actual command late.
+/** A runner prepared ahead of time by a warm session learns its actual command late. */
 export function retargetStandbys(argv: string[]) {
-  if (enabled)
+  if (enabled) {
     hintKey = workerCountHintKey(argv);
+  }
 }
 
-// Remembers how many workers the run starts, for the next run's pre-spawn.
+/** Remembers how many workers the run starts, for the next run's pre-spawn. */
 export function recordWorkerCount(count: number) {
   workerCount = Math.max(workerCount, count);
 }
 
-// Called for every browser that a worker launches; its options are null when they cannot be
-// written down.
+/**
+ * Called for every browser that a worker launches; its options are null when they cannot be
+ * written down.
+ */
 export function recordWorkerLaunch(launch: Launch, kind: WorkerKind) {
   launches.set(JSON.stringify([kind, launch]), { kind, launch });
 }
 
-// For each kind of worker: the one browser this run's workers of that kind launched, none when they
-// launched different ones, and the previous one when they launched none.
+/**
+ * For each kind of worker: the one browser this run's workers of that kind launched, none when they
+ * launched different ones, and the previous one when they launched none.
+ */
 function launchesToRemember(previous: Partial<Record<WorkerKind, Launch>>): Partial<Record<WorkerKind, Launch>> {
   const result: Partial<Record<WorkerKind, Launch>> = {};
   for (const kind of ['cpu', 'gpu'] as const) {
@@ -203,8 +239,10 @@ export function loaderEntryScript() {
   return path.join(__dirname, '..', 'loader', 'loaderProcessEntry.js');
 }
 
-// The process that loads test files in a watch-mode run (see loaderHost.ts). It writes to the
-// runner's own stdout and stderr, like the loader the run would fork.
+/**
+ * The process that loads test files in a watch-mode run (see loaderHost.ts). It writes to the
+ * runner's own stdout and stderr, like the loader the run would fork.
+ */
 let loaderStandby: Standby | undefined;
 
 function spawnLoaderStandby() {
@@ -230,9 +268,10 @@ function spawnLoaderStandby() {
 export async function takeLoaderStandby(entryScript: string, env: NodeJS.ProcessEnv): Promise<child_process.ChildProcess | undefined> {
   const standby = loaderStandby;
   loaderStandby = undefined;
-  if (!standby)
+  if (!standby) {
     return;
-  if (!isCompatible(standby, entryScript, env) || !await standby.ready) {
+  }
+  if (!isCompatible(standby, entryScript, env) || !(await standby.ready)) {
     release(standby.child);
     return;
   }
@@ -241,49 +280,65 @@ export async function takeLoaderStandby(entryScript: string, env: NodeJS.Process
   return standby.child;
 }
 
-// Watch mode runs again in the same process: after a run, start the workers of the next one,
-// with the browser this run's tests launched, and the process that will load its test files, so
-// that a change is tested as fast as a warm run.
+/**
+ * Watch mode runs again in the same process: after a run, start the workers of the next one,
+ * with the browser this run's tests launched, and the process that will load its test files, so
+ * that a change is tested as fast as a warm run.
+ */
 export function refillStandbysForNextRun() {
-  if (!enabled)
+  if (!enabled) {
     return;
-  if (!loaderStandby)
+  }
+  if (!loaderStandby) {
     spawnLoaderStandby();
+  }
   rememberedLaunches = launchesToRemember(rememberedLaunches);
-  if (startedKinds.length)
+  if (startedKinds.length) {
     rememberedKinds = startedKinds.splice(0);
+  }
   spawnedStandbys = 0;
   ensureStandbys(Math.max(1, Math.min(workerCount || 1, cpus)) * workersPerProcess);
 }
 
 export function discardStandbys() {
-  for (const standby of standbys.splice(0))
+  for (const standby of standbys.splice(0)) {
     release(standby.child);
-  if (loaderStandby)
+  }
+  if (loaderStandby) {
     release(loaderStandby.child);
+  }
   loaderStandby = undefined;
 }
 
-// Workers ignore SIGTERM; closing the IPC channel makes them shut down gracefully, browser included.
+/** Workers ignore SIGTERM; closing the IPC channel makes them shut down gracefully, browser included. */
 function release(child: child_process.ChildProcess) {
-  if (child.connected)
+  if (child.connected) {
     child.disconnect();
+  }
 }
 
-// Hands out a standby process if one was started for the same entry script and nothing that
-// matters at module-load time has changed since.
+/**
+ * Hands out a standby process if one was started for the same entry script and nothing that
+ * matters at module-load time has changed since.
+ */
 export async function takeStandby(entryScript: string, env: NodeJS.ProcessEnv, kind: WorkerKind): Promise<child_process.ChildProcess | undefined> {
-  if (startedKinds.length < maxRememberedKinds)
+  if (startedKinds.length < maxRememberedKinds) {
     startedKinds.push(kind);
-  // One whose browser this kind of worker uses, if there is one.
-  const index = Math.max(0, standbys.findIndex(standby => standby.kind === kind));
+  }
+  /** One whose browser this kind of worker uses, if there is one. */
+  const index = Math.max(
+    0,
+    standbys.findIndex(standby => standby.kind === kind)
+  );
   const [standby] = standbys.splice(index, 1);
-  if (!standby)
+  if (!standby) {
     return;
-  // Forking takes milliseconds of this thread; let the adopted worker get its first messages before.
-  if (keepSpare)
+  }
+  /** Forking takes milliseconds of this thread; let the adopted worker get its first messages before. */
+  if (keepSpare) {
     setImmediate(() => ensureStandbys(1));
-  if (!isCompatible(standby, entryScript, env) || !await standby.ready) {
+  }
+  if (!isCompatible(standby, entryScript, env) || !(await standby.ready)) {
     release(standby.child);
     return;
   }
@@ -297,7 +352,7 @@ function isCompatible(standby: Standby, entryScript: string, env: NodeJS.Process
   return standby.entryScript === entryScript && [...keys].every(key => !loadTimeEnvPattern.test(key) || env[key] === standby.env[key]);
 }
 
-// All projects share one small hint file, keeping only the most recently used entries.
+/** All projects share one small hint file, keeping only the most recently used entries. */
 const hintFile = path.join(os.tmpdir(), 'flashwright-worker-hints.json');
 const maxHints = 500;
 
@@ -308,7 +363,10 @@ function workerCountHintKey(argv: string[]) {
   return crypto.createHash('sha1').update([process.cwd(), config, workers].join('\0')).digest('hex').slice(0, 16);
 }
 
-function readWorkerCountHints(): Record<string, { workers: number, restarts?: number, workersPerProcess?: number, launch?: Launch, gpuLaunch?: Launch, kinds?: WorkerKind[], usedAt: number }> {
+function readWorkerCountHints(): Record<
+  string,
+  { workers: number; restarts?: number; workersPerProcess?: number; launch?: Launch; gpuLaunch?: Launch; kinds?: WorkerKind[]; usedAt: number }
+> {
   try {
     return JSON.parse(fs.readFileSync(hintFile, 'utf8'));
   } catch {
@@ -317,20 +375,32 @@ function readWorkerCountHints(): Record<string, { workers: number, restarts?: nu
 }
 
 function writeWorkerCountHint() {
-  if (!workerCount || !hintKey)
+  if (!workerCount || !hintKey) {
     return;
+  }
   try {
     const hints = readWorkerCountHints();
-    // When the tests of a kind of worker launched different browsers, its standbys launch the default.
+    /** When the tests of a kind of worker launched different browsers, its standbys launch the default. */
     const remembered = launchesToRemember({ cpu: hints[hintKey]?.launch, gpu: hints[hintKey]?.gpuLaunch });
     const kinds = startedKinds.length ? startedKinds : rememberedKinds;
-    hints[hintKey] = { workers: workerCount, restarts: restartCount, workersPerProcess, launch: remembered.cpu, gpuLaunch: remembered.gpu, kinds: kinds.length ? kinds : undefined, usedAt: Date.now() };
-    const recent = Object.entries(hints).sort((a, b) => b[1].usedAt - a[1].usedAt).slice(0, maxHints);
-    // Write a sibling file and rename it, so concurrent runs never read a partial file. Only this
-    // user may read it: it holds launch options.
+    hints[hintKey] = {
+      workers: workerCount,
+      restarts: restartCount,
+      workersPerProcess,
+      launch: remembered.cpu,
+      gpuLaunch: remembered.gpu,
+      kinds: kinds.length ? kinds : undefined,
+      usedAt: Date.now(),
+    };
+    const recent = Object.entries(hints)
+      .sort((a, b) => b[1].usedAt - a[1].usedAt)
+      .slice(0, maxHints);
+    /**
+     * Write a sibling file and rename it, so concurrent runs never read a partial file. Only this
+     * user may read it: it holds launch options.
+     */
     const temporary = `${hintFile}.${process.pid}`;
     fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(recent)), { mode: 0o600 });
     fs.renameSync(temporary, hintFile);
-  } catch {
-  }
+  } catch {}
 }

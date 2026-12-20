@@ -23,12 +23,17 @@ it('should work @smoke', async ({ server, contextFactory }) => {
   await context.grantPermissions(['geolocation']);
   await page.goto(server.EMPTY_PAGE);
   await context.setGeolocation({ longitude: 10, latitude: 10 });
-  const geolocation = await page.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
-    resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })));
+  const geolocation = await page.evaluate(
+    () =>
+      new Promise(resolve =>
+        navigator.geolocation.getCurrentPosition(position => {
+          resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        })
+      )
+  );
   expect(geolocation).toEqual({
     latitude: 10,
-    longitude: 10
+    longitude: 10,
   });
 });
 
@@ -52,25 +57,35 @@ it('should isolate contexts', async ({ server, contextFactory, browser }) => {
 
   const context2 = await browser.newContext({
     permissions: ['geolocation'],
-    geolocation: { longitude: 20, latitude: 20 }
+    geolocation: { longitude: 20, latitude: 20 },
   });
   const page2 = await context2.newPage();
   await page2.goto(server.EMPTY_PAGE);
 
-  const geolocation = await page.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
-    resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })));
+  const geolocation = await page.evaluate(
+    () =>
+      new Promise(resolve =>
+        navigator.geolocation.getCurrentPosition(position => {
+          resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        })
+      )
+  );
   expect(geolocation).toEqual({
     latitude: 10,
-    longitude: 10
+    longitude: 10,
   });
 
-  const geolocation2 = await page2.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
-    resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })));
+  const geolocation2 = await page2.evaluate(
+    () =>
+      new Promise(resolve =>
+        navigator.geolocation.getCurrentPosition(position => {
+          resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        })
+      )
+  );
   expect(geolocation2).toEqual({
     latitude: 20,
-    longitude: 20
+    longitude: 20,
   });
 
   await context2.close();
@@ -115,12 +130,17 @@ it('should use context options', async ({ browser, server }) => {
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
-  const geolocation = await page.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
-    resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })));
+  const geolocation = await page.evaluate(
+    () =>
+      new Promise(resolve =>
+        navigator.geolocation.getCurrentPosition(position => {
+          resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        })
+      )
+  );
   expect(geolocation).toEqual({
     latitude: 10,
-    longitude: 10
+    longitude: 10,
   });
   await context.close();
 });
@@ -135,10 +155,13 @@ it('watchPosition should be notified', async ({ server, contextFactory }) => {
 
   await context.setGeolocation({ latitude: 0, longitude: 0 });
   await page.evaluate(() => {
-    navigator.geolocation.watchPosition(pos => {
-      const coords = pos.coords;
-      console.log(`lat=${coords.latitude} lng=${coords.longitude}`);
-    }, err => {});
+    navigator.geolocation.watchPosition(
+      pos => {
+        const coords = pos.coords;
+        console.log(`lat=${coords.latitude} lng=${coords.longitude}`);
+      },
+      _err => {}
+    );
   });
   await Promise.all([
     page.waitForEvent('console', message => message.text().includes('lat=0 lng=10')),
@@ -166,7 +189,7 @@ it('should use context options for popup', async ({ contextFactory, server }) =>
   await context.setGeolocation({ longitude: 10, latitude: 10 });
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(url => window['_popup'] = window.open(url), server.PREFIX + '/geolocation.html'),
+    page.evaluate(url => (window['_popup'] = window.open(url)), server.PREFIX + '/geolocation.html'),
   ]);
   await popup.waitForLoadState();
   const geolocation = await popup.evaluate(() => window['geolocationPromise']);

@@ -14,57 +14,63 @@
  * limitations under the License.
  */
 
-// Wire format passed through the page binding (JSON-only; binary is base64url).
+/** Wire format passed through the page binding (JSON-only; binary is base64url). */
 export type CreateRequest = {
-  type: 'create',
-  origin: string,
-  challenge: string,
-  rp: { id?: string, name: string },
-  user: { id: string, name: string, displayName: string },
-  pubKeyCredParams: { type: string, alg: number }[],
-  excludeCredentials?: { type: string, id: string }[],
-  userVerification?: string,
-  residentKey?: string,
+  type: 'create';
+  origin: string;
+  challenge: string;
+  rp: { id?: string; name: string };
+  user: { id: string; name: string; displayName: string };
+  pubKeyCredParams: { type: string; alg: number }[];
+  excludeCredentials?: { type: string; id: string }[];
+  userVerification?: string;
+  residentKey?: string;
 };
 
 export type GetRequest = {
-  type: 'get',
-  origin: string,
-  challenge: string,
-  rpId: string,
-  allowCredentials?: { type: string, id: string }[],
-  userVerification?: string,
+  type: 'get';
+  origin: string;
+  challenge: string;
+  rpId: string;
+  allowCredentials?: { type: string; id: string }[];
+  userVerification?: string;
 };
 
-export type CreateResponse = {
-  ok: true,
-  id: string,
-  clientDataJSON: string,
-  attestationObject: string,
-  authenticatorData: string,
-  publicKey: string,
-} | { ok: false, name: string, message: string };
+export type CreateResponse =
+  | {
+      ok: true;
+      id: string;
+      clientDataJSON: string;
+      attestationObject: string;
+      authenticatorData: string;
+      publicKey: string;
+    }
+  | { ok: false; name: string; message: string };
 
-export type GetResponse = {
-  ok: true,
-  id: string,
-  clientDataJSON: string,
-  authenticatorData: string,
-  signature: string,
-  userHandle: string | null,
-} | { ok: false, name: string, message: string };
+export type GetResponse =
+  | {
+      ok: true;
+      id: string;
+      clientDataJSON: string;
+      authenticatorData: string;
+      signature: string;
+      userHandle: string | null;
+    }
+  | { ok: false; name: string; message: string };
 
 type GlobalThis = typeof globalThis;
 
 // eslint-disable-next-line no-shadow-restricted-names -- the injected function receives the page global to patch.
 export function inject(globalThis: GlobalThis) {
-  if ((globalThis as any).__pwWebAuthnInstalled)
+  if ((globalThis as any).__pwWebAuthnInstalled) {
     return;
+  }
   (globalThis as any).__pwWebAuthnInstalled = true;
 
   const binding = (globalThis as any).__pwWebAuthnBinding as (payload: any) => Promise<any>;
-  if (!binding || !globalThis.navigator)
+  if (!binding || !globalThis.navigator) {
     return;
+  }
   if (!globalThis.navigator.credentials) {
     Object.defineProperty(globalThis.navigator, 'credentials', {
       value: { create: async () => null, get: async () => null },
@@ -76,19 +82,22 @@ export function inject(globalThis: GlobalThis) {
   function toBase64Url(buf: ArrayBuffer | ArrayBufferView): string {
     const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     let s = '';
-    for (let i = 0; i < bytes.length; i++)
+    for (let i = 0; i < bytes.length; i++) {
       s += String.fromCharCode(bytes[i]);
+    }
     return globalThis.btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
   }
 
   function fromBase64Url(s: string): ArrayBuffer {
     let str = s.replaceAll('-', '+').replaceAll('_', '/');
-    while (str.length % 4)
+    while (str.length % 4) {
       str += '=';
+    }
     const bin = globalThis.atob(str);
     const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++)
+    for (let i = 0; i < bin.length; i++) {
       out[i] = bin.charCodeAt(i);
+    }
     return out.buffer;
   }
 
@@ -97,11 +106,17 @@ export function inject(globalThis: GlobalThis) {
   const AuthAssertionResponseCtor: any = (globalThis as any).AuthenticatorAssertionResponse;
 
   function defineReadonly(target: any, props: Record<string, any>) {
-    for (const k of Object.keys(props))
+    for (const k of Object.keys(props)) {
       Object.defineProperty(target, k, { value: props[k], enumerable: true, configurable: true });
+    }
   }
 
-  function makeAttestationResponse(clientDataJSON: ArrayBuffer, attestationObject: ArrayBuffer, authenticatorData: ArrayBuffer, publicKey: ArrayBuffer) {
+  function makeAttestationResponse(
+    clientDataJSON: ArrayBuffer,
+    attestationObject: ArrayBuffer,
+    authenticatorData: ArrayBuffer,
+    publicKey: ArrayBuffer
+  ) {
     const proto = AuthAttestationResponseCtor?.prototype || Object.prototype;
     const r = Object.create(proto);
     defineReadonly(r, { clientDataJSON, attestationObject });
@@ -112,7 +127,12 @@ export function inject(globalThis: GlobalThis) {
     return r;
   }
 
-  function makeAssertionResponse(clientDataJSON: ArrayBuffer, authenticatorData: ArrayBuffer, signature: ArrayBuffer, userHandle: ArrayBuffer | null) {
+  function makeAssertionResponse(
+    clientDataJSON: ArrayBuffer,
+    authenticatorData: ArrayBuffer,
+    signature: ArrayBuffer,
+    userHandle: ArrayBuffer | null
+  ) {
     const proto = AuthAssertionResponseCtor?.prototype || Object.prototype;
     const r = Object.create(proto);
     defineReadonly(r, { clientDataJSON, authenticatorData, signature, userHandle });
@@ -130,7 +150,7 @@ export function inject(globalThis: GlobalThis) {
       response,
     });
     cred.getClientExtensionResults = () => ({});
-    // https://w3c.github.io/webauthn/#dom-publickeycredential-tojson
+    /** https://w3c.github.io/webauthn/#dom-publickeycredential-tojson */
     cred.toJSON = () => ({
       id,
       rawId: id,
@@ -143,10 +163,12 @@ export function inject(globalThis: GlobalThis) {
   }
 
   function toBuf(x: ArrayBuffer | ArrayBufferView | undefined): ArrayBuffer {
-    if (!x)
+    if (!x) {
       return new ArrayBuffer(0);
-    if (x instanceof ArrayBuffer)
+    }
+    if (x instanceof ArrayBuffer) {
       return x;
+    }
     const v = x as ArrayBufferView;
     const out = new Uint8Array(v.byteLength);
     out.set(new Uint8Array(v.buffer as ArrayBuffer, v.byteOffset, v.byteLength));
@@ -161,9 +183,10 @@ export function inject(globalThis: GlobalThis) {
   const origCreate = globalThis.navigator.credentials.create.bind(globalThis.navigator.credentials);
   const origGet = globalThis.navigator.credentials.get.bind(globalThis.navigator.credentials);
 
-  globalThis.navigator.credentials.create = async function(options?: CredentialCreationOptions): Promise<Credential | null> {
-    if (!options || !(options as any).publicKey)
+  globalThis.navigator.credentials.create = async function (options?: CredentialCreationOptions): Promise<Credential | null> {
+    if (!options || !(options as any).publicKey) {
       return origCreate(options);
+    }
     const pk = (options as any).publicKey;
     const req: CreateRequest = {
       type: 'create',
@@ -181,13 +204,14 @@ export function inject(globalThis: GlobalThis) {
       residentKey: pk.authenticatorSelection?.residentKey,
     };
     const result: CreateResponse = await binding(req);
-    if (!result.ok)
+    if (!result.ok) {
       failure(result.name, result.message);
+    }
     const resp = makeAttestationResponse(
-        fromBase64Url(result.clientDataJSON),
-        fromBase64Url(result.attestationObject),
-        fromBase64Url(result.authenticatorData),
-        fromBase64Url(result.publicKey),
+      fromBase64Url(result.clientDataJSON),
+      fromBase64Url(result.attestationObject),
+      fromBase64Url(result.authenticatorData),
+      fromBase64Url(result.publicKey)
     );
     return makePublicKeyCredential(result.id, resp, () => ({
       clientDataJSON: result.clientDataJSON,
@@ -199,9 +223,10 @@ export function inject(globalThis: GlobalThis) {
     }));
   };
 
-  globalThis.navigator.credentials.get = async function(options?: CredentialRequestOptions): Promise<Credential | null> {
-    if (!options || !(options as any).publicKey)
+  globalThis.navigator.credentials.get = async function (options?: CredentialRequestOptions): Promise<Credential | null> {
+    if (!options || !(options as any).publicKey) {
       return origGet(options);
+    }
     const pk = (options as any).publicKey;
     const req: GetRequest = {
       type: 'get',
@@ -212,13 +237,14 @@ export function inject(globalThis: GlobalThis) {
       userVerification: pk.userVerification,
     };
     const result: GetResponse = await binding(req);
-    if (!result.ok)
+    if (!result.ok) {
       failure(result.name, result.message);
+    }
     const resp = makeAssertionResponse(
-        fromBase64Url(result.clientDataJSON),
-        fromBase64Url(result.authenticatorData),
-        fromBase64Url(result.signature),
-        result.userHandle ? fromBase64Url(result.userHandle) : null,
+      fromBase64Url(result.clientDataJSON),
+      fromBase64Url(result.authenticatorData),
+      fromBase64Url(result.signature),
+      result.userHandle ? fromBase64Url(result.userHandle) : null
     );
     return makePublicKeyCredential(result.id, resp, () => ({
       clientDataJSON: result.clientDataJSON,

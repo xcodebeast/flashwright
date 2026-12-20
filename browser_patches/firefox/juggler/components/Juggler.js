@@ -1,8 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Load SimpleChannel in browser-process global.
+/** Load SimpleChannel in browser-process global. */
 Services.scriptloader.loadSubScript('chrome://juggler/content/SimpleChannel.js');
 
 const {XPCOMUtils} = ChromeUtils.importESModule("resource://gre/modules/XPCOMUtils.sys.mjs");
@@ -18,7 +18,7 @@ const helper = new Helper();
 const Cc = Components.classes;
 const Ci = Components.interfaces;
 
-// Register JSWindowActors that will be instantiated for each frame.
+/** Register JSWindowActors that will be instantiated for each frame. */
 ActorManagerParent.addJSWindowActors({
   JugglerFrame: {
     parent: {
@@ -27,13 +27,15 @@ ActorManagerParent.addJSWindowActors({
     child: {
       esModuleURI: 'chrome://juggler/content/content/JugglerFrameChild.jsm',
       events: {
-        // Normally, we instantiate an actor when a new window is created.
+        /** Normally, we instantiate an actor when a new window is created. */
         DOMWindowCreated: {},
-        // However, for same-origin iframes, the navigation from about:blank
-        // to the URL will share the same window, so we need to also create
-        // an actor for a new document via DOMDocElementInserted.
+        /**
+         * However, for same-origin iframes, the navigation from about:blank
+         * to the URL will share the same window, so we need to also create
+         * an actor for a new document via DOMDocElementInserted.
+         */
         DOMDocElementInserted: {},
-        // Also, listening to DOMContentLoaded.
+        /** Also, listening to DOMContentLoaded. */
         DOMContentLoaded: {},
         DOMWillOpenModalDialog: {},
         DOMModalDialogClosed: {},
@@ -59,14 +61,18 @@ export class Juggler {
   }
 
   handle(cmdLine) {
-    // flag has to be consumed in nsICommandLineHandler:handle
-    // to avoid issues on macos. See Marionette.jsm::handle() for more details.
-    // TODO: remove after Bug 1724251 is fixed.
+    /**
+     * flag has to be consumed in nsICommandLineHandler:handle
+     * to avoid issues on macos. See Marionette.jsm::handle() for more details.
+     * TODO: remove after Bug 1724251 is fixed.
+     */
     cmdLine.handleFlag("juggler-pipe", false);
   }
 
-  // This flow is taken from Remote agent and Marionette.
-  // See https://github.com/mozilla-firefox/firefox/blob/35e22180b0b61413dd8eccf6c00b1c6fac073eee/remote/components/RemoteAgent.sys.mjs#L417
+  /**
+   * This flow is taken from Remote agent and Marionette.
+   * See https://github.com/mozilla-firefox/firefox/blob/35e22180b0b61413dd8eccf6c00b1c6fac073eee/remote/components/RemoteAgent.sys.mjs#L417
+   */
   async observe(subject, topic) {
     switch (topic) {
       case "profile-after-change":
@@ -90,7 +96,7 @@ export class Juggler {
       case "browser-idle-startup-tasks-finished":
         browserStartupFinishedCallback();
         break;
-      // Used to wait until the initial application window has been opened.
+      /** Used to wait until the initial application window has been opened. */
       case "final-ui-startup":
         Services.obs.removeObserver(this, topic);
 
@@ -106,8 +112,10 @@ export class Juggler {
           }
         };
 
-        // Force create hidden window here, otherwise its creation later closes the web socket!
-        // Since https://phabricator.services.mozilla.com/D219834, hiddenDOMWindow is only available on MacOS.
+        /**
+         * Force create hidden window here, otherwise its creation later closes the web socket!
+         * Since https://phabricator.services.mozilla.com/D219834, hiddenDOMWindow is only available on MacOS.
+         */
         if (Services.appShell.hasHiddenWindow) {
           Services.appShell.hiddenDOMWindow;
         }
@@ -127,9 +135,11 @@ export class Juggler {
           },
           send(message) {
             if (pipeStopped) {
-              // We are missing the response to Browser.close,
-              // but everything works fine. Once we actually need it,
-              // we have to stop the pipe after the response is sent.
+              /**
+               * We are missing the response to Browser.close,
+               * but everything works fine. Once we actually need it,
+               * we have to stop the pipe after the response is sent.
+               */
               return;
             }
             pipe.sendMessage(message);
@@ -155,7 +165,7 @@ export class Juggler {
 
 const jugglerInstance = new Juggler();
 
-// This is used by the XPCOM codepath which expects a constructor
+/** This is used by the XPCOM codepath which expects a constructor */
 export var JugglerFactory = function() {
   return jugglerInstance;
 };

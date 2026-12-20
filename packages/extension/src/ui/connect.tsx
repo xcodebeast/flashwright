@@ -23,11 +23,11 @@ type Status =
   | { type: 'connecting'; message: string }
   | { type: 'connected'; message: string }
   | { type: 'error'; message: string }
-  | { type: 'error'; versionMismatch: { extensionVersion: string; } };
+  | { type: 'error'; versionMismatch: { extensionVersion: string } };
 
 const SUPPORTED_PROTOCOL_VERSION = 2;
 
-// Client name comes from the URL and never changes for the lifetime of this page.
+/** Client name comes from the URL and never changes for the lifetime of this page. */
 const clientInfo = (() => {
   try {
     return JSON.parse(new URLSearchParams(window.location.search).get('client') || '{}').name || 'unknown';
@@ -69,7 +69,7 @@ const ConnectApp: React.FC = () => {
 
       setStatus({
         type: 'connecting',
-        message: `"${clientInfo}" is trying to connect to the Playwright Extension.`
+        message: `"${clientInfo}" is trying to connect to the Playwright Extension.`,
       });
 
       const parsedVersion = parseInt(params.get('protocolVersion') ?? '', 10);
@@ -81,7 +81,7 @@ const ConnectApp: React.FC = () => {
           type: 'error',
           versionMismatch: {
             extensionVersion,
-          }
+          },
         });
         return;
       }
@@ -89,8 +89,10 @@ const ConnectApp: React.FC = () => {
         setError('The client uses an unsupported protocol version. Update Playwright MCP or CLI to the latest version.');
         return;
       }
-      // The background only records the relay URL; the WS to the relay opens
-      // once the user clicks Allow.
+      /**
+       * The background only records the relay URL; the WS to the relay opens
+       * once the user clicks Allow.
+       */
       await chrome.runtime.sendMessage({ type: 'connectionRequested', mcpRelayUrl: relayUrl });
 
       const expectedToken = getOrCreateAuthToken();
@@ -104,16 +106,19 @@ const ConnectApp: React.FC = () => {
         return;
       }
 
-      // If this is a browser_navigate command, hide the tab list and show simple allow/reject
-      if (params.get('newTab') === 'true')
+      /** If this is a browser_navigate command, hide the tab list and show simple allow/reject */
+      if (params.get('newTab') === 'true') {
         setShowTabList(false);
-      else
+      } else {
         await loadTabs();
+      }
     };
     void runAsync();
-    // Ping the background every 20s so the MV3 service worker (which holds the
-    // pending connection state) stays above its 30s idle timeout while the
-    // user decides.
+    /**
+     * Ping the background every 20s so the MV3 service worker (which holds the
+     * pending connection state) stays above its 30s idle timeout while the
+     * user decides.
+     */
     const keepalive = setInterval(() => {
       chrome.runtime.sendMessage({ type: 'keepalive' }).catch(() => {});
     }, 20_000);
@@ -122,10 +127,11 @@ const ConnectApp: React.FC = () => {
 
   const loadTabs = useCallback(async () => {
     const response = await chrome.runtime.sendMessage({ type: 'getTabs' });
-    if (response.success)
+    if (response.success) {
       setTabs(response.tabs);
-    else
+    } else {
       setStatus({ type: 'error', message: 'Failed to load tabs: ' + response.error });
+    }
   }, []);
 
   const handleConnectToTab = useCallback(async (tab?: chrome.tabs.Tab) => {
@@ -143,13 +149,13 @@ const ConnectApp: React.FC = () => {
       } else {
         setStatus({
           type: 'error',
-          message: response?.error || `"${clientInfo}" failed to connect.`
+          message: response?.error || `"${clientInfo}" failed to connect.`,
         });
       }
     } catch (e) {
       setStatus({
         type: 'error',
-        message: `"${clientInfo}" failed to connect: ${e}`
+        message: `"${clientInfo}" failed to connect: ${e}`,
       });
     }
   }, []);
@@ -165,22 +171,19 @@ const ConnectApp: React.FC = () => {
 
         {status?.type === 'connecting' && (
           <div className='warning-banner'>
-            <strong>⚠️ Warning:</strong> Allowing this connection exposes the entire browser to the client,
-            including any signed-in sessions, cookies, and content in other tabs and windows.
-            Once approved, the client may also be able to reconnect later without showing this dialog again,
+            <strong>⚠️ Warning:</strong> Allowing this connection exposes the entire browser to the client, including any signed-in sessions, cookies,
+            and content in other tabs and windows. Once approved, the client may also be able to reconnect later without showing this dialog again,
             unless you regenerate the token below and then restart the browser.
           </div>
         )}
 
-        {status?.type === 'connecting' && (
-          <AuthTokenSection />
-        )}
+        {status?.type === 'connecting' && <AuthTokenSection />}
 
         {showTabList && (
           <div>
             <div className='tab-section-title'>
-              You can drag tabs into the Playwright group later to make them accessible to the client.
-              Optionally, select a tab to allow and immediately switch to it:
+              You can drag tabs into the Playwright group later to make them accessible to the client. Optionally, select a tab to allow and
+              immediately switch to it:
             </div>
             <div>
               {tabs.map(tab => (
@@ -207,9 +210,15 @@ const VersionMismatchError: React.FC<{ extensionVersion: string }> = ({ extensio
   const chromeWebStoreUrl = 'https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm';
   return (
     <div>
-      Playwright client trying to connect requires newer extension version (current version: {extensionVersion}).{' '}
-      Update <a href={chromeWebStoreUrl} target='_blank' rel='noopener noreferrer'>Playwright Extension</a> from the Chrome Web Store to the latest version.{' '}
-      See <a href={readmeUrl} target='_blank' rel='noopener noreferrer'>installation instructions</a> for more details.
+      Playwright client trying to connect requires newer extension version (current version: {extensionVersion}). Update{' '}
+      <a href={chromeWebStoreUrl} target='_blank' rel='noopener noreferrer'>
+        Playwright Extension
+      </a>{' '}
+      from the Chrome Web Store to the latest version. See{' '}
+      <a href={readmeUrl} target='_blank' rel='noopener noreferrer'>
+        installation instructions
+      </a>{' '}
+      for more details.
     </div>
   );
 };
@@ -217,18 +226,12 @@ const VersionMismatchError: React.FC<{ extensionVersion: string }> = ({ extensio
 const StatusBanner: React.FC<{ status: Status }> = ({ status }) => {
   return (
     <div className={`status-banner ${status.type}`}>
-      {'versionMismatch' in status ? (
-        <VersionMismatchError
-          extensionVersion={status.versionMismatch.extensionVersion}
-        />
-      ) : (
-        status.message
-      )}
+      {'versionMismatch' in status ? <VersionMismatchError extensionVersion={status.versionMismatch.extensionVersion} /> : status.message}
     </div>
   );
 };
 
-// Initialize the React app
+/** Initialize the React app */
 const container = document.getElementById('root');
 if (container) {
   const root = createRoot(container);

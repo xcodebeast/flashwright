@@ -41,31 +41,34 @@ it('should intercept after a service worker', async ({ page, server, browserName
   await page.goto(server.PREFIX + '/serviceworkers/fetchdummy/sw.html');
   await page.evaluate(() => window['activationPromise']);
 
-  // Sanity check.
+  /** Sanity check. */
   const swResponse = await page.evaluate(() => window['fetchDummy']('foo'));
   expect(swResponse).toBe('responseFromServiceWorker:foo');
 
   await page.route('**/foo', route => {
     const slash = route.request().url().lastIndexOf('/');
-    const name = route.request().url().substring(slash + 1);
+    const name = route
+      .request()
+      .url()
+      .substring(slash + 1);
     void route.fulfill({
       status: 200,
       contentType: 'text/css',
-      body: 'responseFromInterception:' + name
+      body: 'responseFromInterception:' + name,
     });
   });
 
-  // Page route is applied after service worker fetch event.
+  /** Page route is applied after service worker fetch event. */
   const swResponse2 = await page.evaluate(() => window['fetchDummy']('foo'));
   expect(swResponse2).toBe('responseFromServiceWorker:foo');
 
-  // Page route is not applied to service worker initiated fetch.
+  /** Page route is not applied to service worker initiated fetch. */
   const nonInterceptedResponse = await page.evaluate(() => window['fetchDummy']('passthrough'));
   expect(nonInterceptedResponse).toBe('FAILURE: Not Found');
 
-  // Firefox/Juggler does not want to fetch the redirect for some reason.
+  /** Firefox/Juggler does not want to fetch the redirect for some reason. */
   if (browserName !== 'firefox' || isBidi) {
-    // Page route is not applied to service worker initiated fetch with redirect.
+    /** Page route is not applied to service worker initiated fetch with redirect. */
     server.setRedirect('/serviceworkers/fetchdummy/passthrough', '/simple.json');
     const redirectedResponse = await page.evaluate(() => window['fetchDummy']('passthrough'));
     expect(redirectedResponse).toBe('{"foo": "bar"}\n');
@@ -98,14 +101,18 @@ it('should work with glob', async () => {
   expect(globToRegex('asd/**.js').test('/foo.js')).toBeFalsy();
   expect(globToRegex('**/*.js').test('bar_foo.js')).toBeFalsy();
 
-  // range [] is NOT supported
+  /** range [] is NOT supported */
   expect(globToRegex('**/api/v[0-9]').test('http://example.com/api/v[0-9]')).toBeTruthy();
   expect(globToRegex('**/api/v[0-9]').test('http://example.com/api/version')).toBeFalsy();
 
-  // query params
+  /** query params */
   expect(globToRegex('**/api\\?param').test('http://example.com/api?param')).toBeTruthy();
   expect(globToRegex('**/api\\?param').test('http://example.com/api-param')).toBeFalsy();
-  expect(globToRegex('**/three-columns/settings.html\\?**id=settings-**').test('http://mydomain:8080/blah/blah/three-columns/settings.html?id=settings-e3c58efe-02e9-44b0-97ac-dd138100cf7c&blah')).toBeTruthy();
+  expect(
+    globToRegex('**/three-columns/settings.html\\?**id=settings-**').test(
+      'http://mydomain:8080/blah/blah/three-columns/settings.html?id=settings-e3c58efe-02e9-44b0-97ac-dd138100cf7c&blah'
+    )
+  ).toBeTruthy();
 
   expect(globToRegex('\\?')).toEqual(/^\?$/);
   expect(globToRegex('\\')).toEqual(/^\\$/);
@@ -122,20 +129,22 @@ it('should work with glob', async () => {
   expect(urlMatches('http://playwright.dev', 'http://playwright.dev/?x=y', '?x=y')).toBeTruthy();
   expect(urlMatches('http://playwright.dev/foo/', 'http://playwright.dev/foo/bar?x=y', './bar?x=y')).toBeTruthy();
 
-  // '$$', '$&', '$`' and "$'" are special in String.prototype.replace with a string argument.
+  /** '$$', '$&', '$`' and "$'" are special in String.prototype.replace with a string argument. */
   expect(urlMatches(undefined, 'http://playwright.dev/foo$$bar', 'http://playwright.dev/foo$$bar')).toBeTruthy();
   expect(urlMatches(undefined, 'http://playwright.dev/a$&b', 'http://playwright.dev/a$&b')).toBeTruthy();
   expect(urlMatches('http://playwright.dev', 'http://playwright.dev/p$$q', './p$$q')).toBeTruthy();
 
-  // Case insensitive matching
+  /** Case insensitive matching */
   expect(urlMatches(undefined, 'https://playwright.dev/fooBAR', 'HtTpS://pLaYwRiGhT.dEv/fooBAR')).toBeTruthy();
   expect(urlMatches('http://ignored', 'https://playwright.dev/fooBAR', 'HtTpS://pLaYwRiGhT.dEv/fooBAR')).toBeTruthy();
-  // Path and search query are case-sensitive
+  /** Path and search query are case-sensitive */
   expect(urlMatches(undefined, 'https://playwright.dev/foobar', 'https://playwright.dev/fooBAR')).toBeFalsy();
   expect(urlMatches(undefined, 'https://playwright.dev/foobar?a=b', 'https://playwright.dev/foobar?A=B')).toBeFalsy();
 
-  // Literal globs are normalized through new URL(), so explicit default ports,
-  // percent-encoding and IDN hosts match request.url() which is already normalized.
+  /**
+   * Literal globs are normalized through new URL(), so explicit default ports,
+   * percent-encoding and IDN hosts match request.url() which is already normalized.
+   */
   expect(urlMatches(undefined, 'http://example.com/path', 'http://example.com:80/path')).toBeTruthy();
   expect(urlMatches(undefined, 'https://example.com/path', 'https://example.com:443/path')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com:8080/path', 'http://example.com:8080/path')).toBeTruthy();
@@ -147,13 +156,13 @@ it('should work with glob', async () => {
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**?a=b')).toBeTruthy();
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**=b')).toBeTruthy();
 
-  // Custom schema.
+  /** Custom schema. */
   expect(urlMatches(undefined, 'my.custom.protocol://foo', 'my.custom.protocol://**')).toBeTruthy();
   expect(urlMatches(undefined, 'my.p://foo', 'my.{p,y}://**')).toBeFalsy();
   expect(urlMatches(undefined, 'my.p://foo/', 'my.{p,y}://**')).toBeTruthy();
   expect(urlMatches(undefined, 'file:///foo/', 'f*e://**')).toBeTruthy();
 
-  // This is not supported, we treat ? as a query separator.
+  /** This is not supported, we treat ? as a query separator. */
   expect(globToRegex('http://localhost:8080/?imple/path.js').test('http://localhost:8080/Simple/path.js')).toBeFalsy();
   expect(urlMatches(undefined, 'http://playwright.dev/', 'http://playwright.?ev')).toBeFalsy();
   expect(urlMatches(undefined, 'http://playwright./?ev', 'http://playwright.?ev')).toBeTruthy();
@@ -166,7 +175,7 @@ it('should work with glob', async () => {
   expect(urlMatches('http://first.host/', 'http://second.host/foo', '**/foo')).toBeTruthy();
   expect(urlMatches('http://playwright.dev/', 'http://localhost/', '*//localhost/')).toBeTruthy();
 
-  // /**/ should match /.
+  /** /**\/ should match /. */
   expect(urlMatches(undefined, 'https://foo/bar.js', 'https://foo/**/bar.js')).toBeTruthy();
   expect(urlMatches(undefined, 'https://foo/bar.js', 'https://foo/**/**/bar.js')).toBeTruthy();
 
@@ -187,7 +196,7 @@ it('should throw on unbalanced glob braces', async () => {
   expect(() => globToRegexPattern('**/*.png?{')).toThrow(`unmatched '{'`);
   expect(() => globToRegexPattern('https://example.com/{a')).toThrow(`unmatched '{'`);
   expect(() => globToRegexPattern('{{foo}')).toThrow(`nested '{' is not supported`);
-  // Escaped braces remain literal and must not throw.
+  /** Escaped braces remain literal and must not throw. */
   expect(() => globToRegexPattern('\\{foo')).not.toThrow();
   expect(() => globToRegexPattern('foo\\}')).not.toThrow();
 });
@@ -196,7 +205,7 @@ it('should throw on page.route with invalid glob', async ({ page }) => {
   await expect(page.route('http://*/foo{', route => route.continue())).rejects.toThrow(`unmatched '{'`);
 });
 
-it('should intercept by glob', async function({ page, server, isAndroid }) {
+it('should intercept by glob', async function ({ page, server, isAndroid }) {
   it.skip(isAndroid);
 
   await page.goto(server.EMPTY_PAGE);
@@ -210,79 +219,109 @@ it('should intercept by glob', async function({ page, server, isAndroid }) {
   expect(result).toBe('intercepted');
 });
 
-it('should intercept network activity from worker', async function({ page, server, isAndroid }) {
+it('should intercept network activity from worker', async function ({ page, server, isAndroid }) {
   it.skip(isAndroid);
 
   await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/data_for_worker', (req, res) => res.end('failed to intercept'));
+  server.setRoute('/data_for_worker', (_req, res) => res.end('failed to intercept'));
   const url = server.PREFIX + '/data_for_worker';
   await page.route(url, route => {
-    route.fulfill({
-      status: 200,
-      body: 'intercepted',
-    }).catch(e => null);
+    route
+      .fulfill({
+        status: 200,
+        body: 'intercepted',
+      })
+      .catch(_e => null);
   });
   const [msg] = await Promise.all([
     page.waitForEvent('console'),
-    page.evaluate(url => new Worker(URL.createObjectURL(new Blob([`
+    page.evaluate(
+      url =>
+        new Worker(
+          URL.createObjectURL(
+            new Blob(
+              [
+                `
       fetch("${url}").then(response => response.text()).then(console.log);
-    `], { type: 'application/javascript' }))), url),
+    `,
+              ],
+              { type: 'application/javascript' }
+            )
+          )
+        ),
+      url
+    ),
   ]);
   expect(msg.text()).toBe('intercepted');
 });
 
-it('should intercept worker requests when enabled after worker creation', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32355' }
-}, async ({ page, server, isAndroid, browserName, browserMajorVersion }) => {
-  it.skip(isAndroid);
-  it.skip(browserName === 'chromium' && browserMajorVersion < 130, 'fixed in Chromium 130');
+it(
+  'should intercept worker requests when enabled after worker creation',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32355' },
+  },
+  async ({ page, server, isAndroid, browserName, browserMajorVersion }) => {
+    it.skip(isAndroid);
+    it.skip(browserName === 'chromium' && browserMajorVersion < 130, 'fixed in Chromium 130');
 
-  await page.goto(server.EMPTY_PAGE);
-  server.setRoute('/data_for_worker', (req, res) => res.end('failed to intercept'));
-  const url = server.PREFIX + '/data_for_worker';
-  await Promise.all([
-    page.waitForEvent('worker'),
-    page.evaluate(url => {
-      (window as any).w = new Worker(URL.createObjectURL(new Blob([`
+    await page.goto(server.EMPTY_PAGE);
+    server.setRoute('/data_for_worker', (_req, res) => res.end('failed to intercept'));
+    const url = server.PREFIX + '/data_for_worker';
+    await Promise.all([
+      page.waitForEvent('worker'),
+      page.evaluate(url => {
+        (window as any).w = new Worker(
+          URL.createObjectURL(
+            new Blob(
+              [
+                `
         onmessage = function(e) {
           fetch("${url}").then(response => response.text()).then(console.log);
         };
-      `], { type: 'application/javascript' })));
-    }, url),
-  ]);
-  // Install the route **after** the worker has been created.
-  await page.route(url, route => {
-    route.fulfill({
-      status: 200,
-      body: 'intercepted',
-    }).catch(e => null);
-  });
-  const [msg] = await Promise.all([
-    page.waitForEvent('console'),
-    page.evaluate(() => (window as any).w.postMessage(''))
-  ]);
-  expect(msg.text()).toBe('intercepted');
-});
+      `,
+              ],
+              { type: 'application/javascript' }
+            )
+          )
+        );
+      }, url),
+    ]);
+    /** Install the route **after** the worker has been created. */
+    await page.route(url, route => {
+      route
+        .fulfill({
+          status: 200,
+          body: 'intercepted',
+        })
+        .catch(_e => null);
+    });
+    const [msg] = await Promise.all([page.waitForEvent('console'), page.evaluate(() => (window as any).w.postMessage(''))]);
+    expect(msg.text()).toBe('intercepted');
+  }
+);
 
-it('should intercept network activity from worker 2', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31747' }
-}, async ({ page, server, isAndroid }) => {
-  it.skip(isAndroid);
+it(
+  'should intercept network activity from worker 2',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31747' },
+  },
+  async ({ page, server, isAndroid }) => {
+    it.skip(isAndroid);
 
-  const url = server.PREFIX + '/worker/worker.js';
-  await page.route(url, route => {
-    route.fulfill({
-      status: 200,
-      body: 'console.log("intercepted");',
-      contentType: 'application/javascript',
-    }).catch(e => null);
-  });
-  const [msg] = await Promise.all([
-    page.waitForEvent('console'),
-    page.goto(server.PREFIX + '/worker/worker.html'),
-  ]);
-  expect(msg.text()).toBe('intercepted');
-});
+    const url = server.PREFIX + '/worker/worker.js';
+    await page.route(url, route => {
+      route
+        .fulfill({
+          status: 200,
+          body: 'console.log("intercepted");',
+          contentType: 'application/javascript',
+        })
+        .catch(_e => null);
+    });
+    const [msg] = await Promise.all([page.waitForEvent('console'), page.goto(server.PREFIX + '/worker/worker.html')]);
+    expect(msg.text()).toBe('intercepted');
+  }
+);
 
 it('should work with regular expression passed from a different context', async ({ page, server }) => {
   const ctx = vm.createContext();
@@ -316,8 +355,9 @@ it('should intercept every request matching a global regexp', async ({ page, ser
     await route.fulfill({ body: 'intercepted' });
   });
   const url = server.PREFIX + '/intercept-me';
-  for (let i = 0; i < 3; ++i)
+  for (let i = 0; i < 3; ++i) {
     expect(await page.evaluate(u => fetch(u, { cache: 'no-store' }).then(r => r.text()), url)).toBe('intercepted');
+  }
   expect(intercepted).toBe(3);
 });
 
@@ -334,7 +374,7 @@ it('should disable memory cache when intercepting', async ({ page, server }) => 
   await page.route('**/page.html', route => {
     ++interceted;
     void route.fulfill({
-      body: 'success'
+      body: 'success',
     });
   });
   await page.goto(server.PREFIX + '/page.html');
@@ -347,14 +387,16 @@ it('should disable memory cache when intercepting', async ({ page, server }) => 
   expect(interceted).toBe(2);
 });
 
-it('should intercept blob url requests', async function({ page, server, browserName }) {
+it('should intercept blob url requests', async function ({ page, server, browserName }) {
   it.skip(browserName !== 'webkit');
   await page.goto(server.EMPTY_PAGE);
   await page.route('**/*', route => {
-    route.fulfill({
-      status: 200,
-      body: 'intercepted',
-    }).catch(e => null);
+    route
+      .fulfill({
+        status: 200,
+        body: 'intercepted',
+      })
+      .catch(_e => null);
   });
   page.on('console', msg => console.log(msg.text()));
   const response = await page.evaluate(async () => {

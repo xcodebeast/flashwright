@@ -25,7 +25,9 @@ const PACKAGE_BUILDER_SCRIPT = path.join(__dirname, '..', '..', 'utils', 'pack_p
 
 async function globalSetup() {
   await removeFolders([TMP_WORKSPACES]);
-  console.log(`Temporary workspaces will be created in ${TMP_WORKSPACES}. They will not be removed at the end. Set DEBUG=itest to determine which sub-dir a specific test is using.`);
+  console.log(
+    `Temporary workspaces will be created in ${TMP_WORKSPACES}. They will not be removed at the end. Set DEBUG=itest to determine which sub-dir a specific test is using.`
+  );
   await fs.promises.mkdir(TMP_WORKSPACES, { recursive: true });
 
   if (process.env.PWTEST_INSTALLATION_TEST_SKIP_PACKAGE_BUILDS) {
@@ -39,8 +41,9 @@ async function globalSetup() {
     const build = async (buildTarget: string, pkgNameOverride?: string) => {
       const outPath = path.resolve(path.join(outputDir, `${buildTarget}.tgz`));
       const { code, stderr, stdout } = await spawnAsync('node', [PACKAGE_BUILDER_SCRIPT, buildTarget, outPath]);
-      if (!!code)
+      if (!!code) {
         throw new Error(`Failed to build: ${buildTarget}:\n${stderr}\n${stdout}`);
+      }
       console.log('Built:', pkgNameOverride || buildTarget);
       return [pkgNameOverride || buildTarget, outPath];
     };
@@ -60,11 +63,13 @@ async function globalSetup() {
     const buildPlaywrightTestPlugin = async () => {
       const cwd = path.resolve(path.join(__dirname, `playwright-test-plugin`));
       const tscResult = await spawnAsync('npx', ['tsc', '-p', 'tsconfig.json'], { cwd, shell: process.platform === 'win32' });
-      if (tscResult.code)
+      if (tscResult.code) {
         throw new Error(`Failed to build playwright-test-plugin:\n${tscResult.stderr}\n${tscResult.stdout}`);
+      }
       const packResult = await spawnAsync('npm', ['pack'], { cwd, shell: process.platform === 'win32' });
-      if (packResult.code)
+      if (packResult.code) {
         throw new Error(`Failed to build playwright-test-plugin:\n${packResult.stderr}\n${packResult.stdout}`);
+      }
       const tgzName = packResult.stdout.trim();
       const outPath = path.resolve(path.join(outputDir, `playwright-test-plugin.tgz`));
       await fs.promises.rename(path.join(cwd, tgzName), outPath);

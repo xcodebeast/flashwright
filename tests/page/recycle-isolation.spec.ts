@@ -14,16 +14,18 @@
  * limitations under the License.
  */
 
-// Flashwright recycles browser contexts between tests. Each "leaves" test changes state a test
-// can change; the following "sees" test must observe exactly what a brand-new context offers.
-// These pass unchanged with isolation: 'strict', which uses a new context per test.
+/**
+ * Flashwright recycles browser contexts between tests. Each "leaves" test changes state a test
+ * can change; the following "sees" test must observe exactly what a brand-new context offers.
+ * These pass unchanged with isolation: 'strict', which uses a new context per test.
+ */
 
 import { test as it, expect } from './pageTest';
 
 it.describe.configure({ mode: 'default' });
-// Electron runs every test in the same application; there is no per-test context to compare with.
+/** Electron runs every test in the same application; there is no per-test context to compare with. */
 it.skip(({ isElectron }) => isElectron);
-// Chromium recycles contexts, Firefox and WebKit reuse one context and its tab.
+/** Chromium recycles contexts, Firefox and WebKit reuse one context and its tab. */
 it.skip(({ browserName }) => browserName === 'webkit', 'WebKit reuses its context like Firefox, but these checks have not run on it yet');
 
 it('leaves storage, permissions and context settings behind', async ({ page, server }) => {
@@ -40,7 +42,10 @@ it('leaves storage, permissions and context settings behind', async ({ page, ser
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open('previous-db');
       request.onupgradeneeded = () => request.result.createObjectStore('store');
-      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
       request.onerror = () => reject(request.error);
     });
     const cache = await caches.open('previous-cache');
@@ -50,7 +55,7 @@ it('leaves storage, permissions and context settings behind', async ({ page, ser
   await context.grantPermissions(['geolocation'], { origin: server.PREFIX });
   await context.setGeolocation({ latitude: 10, longitude: 10 });
   await context.setExtraHTTPHeaders({ 'x-previous-test': '1' });
-  await context.addInitScript(() => (window as any).previousInitScript = true);
+  await context.addInitScript(() => ((window as any).previousInitScript = true));
   await context.exposeFunction('previousBinding', () => 1);
   await context.route('**/route-from-previous-test', route => route.fulfill({ body: 'routed' }));
   await context.newPage();
@@ -63,30 +68,29 @@ it('sees a fresh context', async ({ page, server, browserName }) => {
   expect(context.serviceWorkers()).toEqual([]);
   expect(page.url()).toBe('about:blank');
   expect(await context.cookies()).toEqual([]);
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
   expect(request.headers['x-previous-test']).toBe(undefined);
   expect(request.headers.cookie).toBe(undefined);
-  expect(await page.evaluate(async () => ({
-    cookie: document.cookie,
-    local: localStorage.length,
-    session: sessionStorage.length,
-    name: window.name,
-    historyLength: history.length,
-    databases: (await indexedDB.databases()).map(db => db.name),
-    caches: await caches.keys(),
-    registrations: (await navigator.serviceWorker.getRegistrations()).length,
-    geolocation: (await navigator.permissions.query({ name: 'geolocation' })).state,
-    initScript: (window as any).previousInitScript,
-    binding: typeof (window as any).previousBinding,
-  }))).toEqual({
+  expect(
+    await page.evaluate(async () => ({
+      cookie: document.cookie,
+      local: localStorage.length,
+      session: sessionStorage.length,
+      name: window.name,
+      historyLength: history.length,
+      databases: (await indexedDB.databases()).map(db => db.name),
+      caches: await caches.keys(),
+      registrations: (await navigator.serviceWorker.getRegistrations()).length,
+      geolocation: (await navigator.permissions.query({ name: 'geolocation' })).state,
+      initScript: (window as any).previousInitScript,
+      binding: typeof (window as any).previousBinding,
+    }))
+  ).toEqual({
     cookie: '',
     local: 0,
     session: 0,
     name: '',
-    // Firefox reuses the tab, whose history keeps the previous tests' entries.
+    /** Firefox reuses the tab, whose history keeps the previous tests' entries. */
     historyLength: browserName === 'firefox' ? expect.any(Number) : 2,
     databases: [],
     caches: [],
@@ -95,7 +99,7 @@ it('sees a fresh context', async ({ page, server, browserName }) => {
     initScript: undefined,
     binding: 'undefined',
   });
-  server.setRoute('/route-from-previous-test', (req, res) => res.end('from server'));
+  server.setRoute('/route-from-previous-test', (_req, res) => res.end('from server'));
   expect(await page.evaluate(() => fetch('/route-from-previous-test').then(r => r.text()))).toBe('from server');
 });
 
@@ -143,13 +147,15 @@ it('gets a working page after beforeunload', async ({ page }) => {
 
 it('leaves a script writing storage', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  page.evaluate(async () => {
-    while (true) {
-      localStorage.setItem('late', 'write');
-      document.cookie = 'late=write';
-      await new Promise(f => setTimeout(f, 0));
-    }
-  }).catch(() => {});
+  page
+    .evaluate(async () => {
+      while (true) {
+        localStorage.setItem('late', 'write');
+        document.cookie = 'late=write';
+        await new Promise(f => setTimeout(f, 0));
+      }
+    })
+    .catch(() => {});
   await page.waitForFunction(() => localStorage.getItem('late') === 'write');
 });
 
@@ -171,10 +177,12 @@ it('leaves timers and page lifecycle handlers writing storage', async ({ page, s
       open.onsuccess = () => open.result.transaction('store', 'readwrite').objectStore('store').put('write', key);
     };
     setInterval(() => write('interval'), 0);
-    for (const type of ['pagehide', 'unload', 'beforeunload'])
+    for (const type of ['pagehide', 'unload', 'beforeunload']) {
       window.addEventListener(type, () => write(type));
-    for (const type of ['visibilitychange', 'freeze'])
+    }
+    for (const type of ['visibilitychange', 'freeze']) {
       document.addEventListener(type, () => write(type));
+    }
   });
   await page.waitForFunction(() => localStorage.getItem('interval') === 'write');
 });

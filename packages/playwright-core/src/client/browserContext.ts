@@ -61,28 +61,30 @@ interface RecorderEventSink {
   signalAdded?(page: Page, signal: actions.Signal, code: string): void;
 }
 
-// Flashwright: marks a newContext()/close() call made by the test runner for a recycled context.
+/** Flashwright: marks a newContext()/close() call made by the test runner for a recycled context. */
 const kRecycleContext = Symbol.for('flashwright.recycleContext');
 
 export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel> implements api.BrowserContext {
   _pages = new Set<Page>();
   _routes: network.RouteHandler[] = [];
   _webSocketRoutes: network.WebSocketRouteHandler[] = [];
-  // Browser is null for browser contexts created outside of normal browser, e.g. android or electron.
+  /** Browser is null for browser contexts created outside of normal browser, e.g. android or electron. */
   _browser: Browser | null = null;
   readonly _bindings = new Map<string, (source: structs.BindingSource, ...args: any[]) => any>();
   _timeoutSettings: TimeoutSettings;
   _ownerPage: Page | undefined;
   _forReuse = false;
-  // Flashwright: the slot of the recycled context's worker (see Browser.newContext).
+  /** Flashwright: the slot of the recycled context's worker (see Browser.newContext). */
   _recycleSlot: string | undefined;
-  // Flashwright: set while a recycled context closes for its test, and what the test runner asks it
-  // to screenshot if the test turns out to have failed (see the server's prepareFailureScreenshots).
+  /**
+   * Flashwright: set while a recycled context closes for its test, and what the test runner asks it
+   * to screenshot if the test turns out to have failed (see the server's prepareFailureScreenshots).
+   */
   _closesForRecycle = false;
   _failureScreenshots: channels.BrowserCloseRecycledContextParams['failureScreenshots'];
-  // Flashwright: see Browser._contextOwner.
+  /** Flashwright: see Browser._contextOwner. */
   _owner: unknown;
-  // Flashwright: how the test using this recycled context first navigated, known once it closed.
+  /** Flashwright: how the test using this recycled context first navigated, known once it closed. */
   _firstNavigation: channels.BrowserCloseRecycledContextResult['firstNavigation'];
   private _closedPromise: Promise<void>;
   readonly _options: channels.BrowserNewContextParams;
@@ -98,7 +100,6 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   private _closeReason: string | undefined;
   private _harRouters: HarRouter[] = [];
   private _onRecorderEventSink: RecorderEventSink | undefined;
-
 
   static from(context: channels.BrowserContextChannel): BrowserContext {
     return (context as any)._object;
@@ -139,8 +140,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       if (worker && this._serviceWorkers.has(worker)) {
         const scope = this._serviceWorkerScope(worker);
         for (const page of this._pages) {
-          if (scope && page.url().startsWith(scope))
+          if (scope && page.url().startsWith(scope)) {
             page.emit(Events.Page.Console, consoleMessage);
+          }
         }
       }
       this.emit(Events.BrowserContext.Console, consoleMessage);
@@ -149,61 +151,73 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       const pageObject = Page.from(page);
       const parsedError = parseError(error);
       this.emit(Events.BrowserContext.WebError, new WebError(pageObject, parsedError, location));
-      if (pageObject)
+      if (pageObject) {
         pageObject.emit(Events.Page.PageError, parsedError);
+      }
     });
     this._channel.on('dialog', ({ dialog }) => {
       const dialogObject = Dialog.from(dialog);
       let hasListeners = this.emit(Events.BrowserContext.Dialog, dialogObject);
       const page = dialogObject.page();
-      if (page)
+      if (page) {
         hasListeners = page.emit(Events.Page.Dialog, dialogObject) || hasListeners;
+      }
       if (!hasListeners) {
-        // Although we do similar handling on the server side, we still need this logic
-        // on the client side due to a possible race condition between two async calls:
-        // a) removing "dialog" listener subscription (client->server)
-        // b) actual "dialog" event (server->client)
-        if (dialogObject.type() === 'beforeunload')
+        /**
+         * Although we do similar handling on the server side, we still need this logic
+         * on the client side due to a possible race condition between two async calls:
+         * a) removing "dialog" listener subscription (client->server)
+         * b) actual "dialog" event (server->client)
+         */
+        if (dialogObject.type() === 'beforeunload') {
           dialog.accept({}, kNoTimeout).catch(() => {});
-        else
+        } else {
           dialog.dismiss({}, kNoTimeout).catch(() => {});
+        }
       }
     });
     this._channel.on('dialogClosed', ({ dialog }) => {
       const dialogObject = Dialog.from(dialog);
       this.emit(Events.BrowserContext.DialogClosed, dialogObject);
       const page = dialogObject.page();
-      if (page)
+      if (page) {
         page.emit(Events.Page.DialogClosed, dialogObject);
+      }
     });
     this._channel.on('request', ({ request, page }) => this._onRequest(network.Request.from(request), Page.fromNullable(page)));
-    this._channel.on('requestFailed', ({ request, failureText, responseEndTiming, page }) => this._onRequestFailed(network.Request.from(request), responseEndTiming, failureText, Page.fromNullable(page)));
+    this._channel.on('requestFailed', ({ request, failureText, responseEndTiming, page }) =>
+      this._onRequestFailed(network.Request.from(request), responseEndTiming, failureText, Page.fromNullable(page))
+    );
     this._channel.on('requestFinished', params => this._onRequestFinished(params));
     this._channel.on('response', ({ response, page }) => this._onResponse(network.Response.from(response), Page.fromNullable(page)));
     this._channel.on('recorderEvent', ({ event, data, page, code }) => {
-      if (event === 'actionAdded')
+      if (event === 'actionAdded') {
         this._onRecorderEventSink?.actionAdded?.(Page.from(page), data as actions.Action, code);
-      else if (event === 'actionUpdated')
+      } else if (event === 'actionUpdated') {
         this._onRecorderEventSink?.actionUpdated?.(Page.from(page), data as actions.Action, code);
-      else if (event === 'signalAdded')
+      } else if (event === 'signalAdded') {
         this._onRecorderEventSink?.signalAdded?.(Page.from(page), data as actions.Signal, code);
+      }
     });
     this._closedPromise = new Promise(f => this.once(Events.BrowserContext.Close, f));
 
-    this._setEventToSubscriptionMapping(new Map<string, channels.BrowserContextUpdateSubscriptionParams['event']>([
-      [Events.BrowserContext.Console, 'console'],
-      [Events.BrowserContext.Dialog, 'dialog'],
-      [Events.BrowserContext.DialogClosed, 'dialogClosed'],
-      [Events.BrowserContext.Request, 'request'],
-      [Events.BrowserContext.Response, 'response'],
-      [Events.BrowserContext.RequestFinished, 'requestFinished'],
-      [Events.BrowserContext.RequestFailed, 'requestFailed'],
-    ]));
+    this._setEventToSubscriptionMapping(
+      new Map<string, channels.BrowserContextUpdateSubscriptionParams['event']>([
+        [Events.BrowserContext.Console, 'console'],
+        [Events.BrowserContext.Dialog, 'dialog'],
+        [Events.BrowserContext.DialogClosed, 'dialogClosed'],
+        [Events.BrowserContext.Request, 'request'],
+        [Events.BrowserContext.Response, 'response'],
+        [Events.BrowserContext.RequestFinished, 'requestFinished'],
+        [Events.BrowserContext.RequestFailed, 'requestFailed'],
+      ])
+    );
   }
 
   async _initializeHarFromOptions(recordHar: BrowserContextOptions['recordHar']) {
-    if (!recordHar)
+    if (!recordHar) {
       return;
+    }
     const defaultContent = /\.zip$/i.test(recordHar.path) ? 'attach' : 'embed';
     await this.tracing._recordIntoHAR(recordHar.path, null, {
       url: recordHar.urlFilter,
@@ -215,28 +229,32 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   private _onPage(page: Page): void {
     this._pages.add(page);
     this.emit(Events.BrowserContext.Page, page);
-    if (page._opener && !page._opener.isClosed())
+    if (page._opener && !page._opener.isClosed()) {
       page._opener.emit(Events.Page.Popup, page);
+    }
   }
 
   private _onRequest(request: network.Request, page: Page | null) {
     this.emit(Events.BrowserContext.Request, request);
-    if (page)
+    if (page) {
       page.emit(Events.Page.Request, request);
+    }
   }
 
   private _onResponse(response: network.Response, page: Page | null) {
     this.emit(Events.BrowserContext.Response, response);
-    if (page)
+    if (page) {
       page.emit(Events.Page.Response, response);
+    }
   }
 
   private _onRequestFailed(request: network.Request, responseEndTiming: number, failureText: string | undefined, page: Page | null) {
     request._failureText = failureText || null;
     request._setResponseEndTiming(responseEndTiming);
     this.emit(Events.BrowserContext.RequestFailed, request);
-    if (page)
+    if (page) {
       page.emit(Events.Page.RequestFailed, request);
+    }
   }
 
   private _onRequestFinished(params: channels.BrowserContextRequestFinishedEvent) {
@@ -246,10 +264,12 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     const page = Page.fromNullable(params.page);
     request._setResponseEndTiming(responseEndTiming);
     this.emit(Events.BrowserContext.RequestFinished, request);
-    if (page)
+    if (page) {
       page.emit(Events.Page.RequestFinished, request);
-    if (response)
+    }
+    if (response) {
       response._finishedPromise.resolve(null);
+    }
   }
 
   async _onRoute(route: network.Route) {
@@ -257,48 +277,60 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     const page = route.request()._safePage();
     const routeHandlers = this._routes;
     for (const routeHandler of routeHandlers.slice()) {
-      // If the page or the context was closed we stall all requests right away.
-      if (page?._closeWasCalled || this.isClosed())
+      /** If the page or the context was closed we stall all requests right away. */
+      if (page?._closeWasCalled || this.isClosed()) {
         return;
-      if (!routeHandler.matches(route.request().url()))
+      }
+      if (!routeHandler.matches(route.request().url())) {
         continue;
+      }
       const index = this._routes.indexOf(routeHandler);
-      if (index === -1)
+      if (index === -1) {
         continue;
-      if (routeHandler.willExpire())
+      }
+      if (routeHandler.willExpire()) {
         this._routes.splice(index, 1);
+      }
       const handled = await routeHandler.handle(route);
-      // unrouteAll() replaces _routes and updates interception after waiting for handlers.
-      if (routeHandlers === this._routes && !this._routes.length)
+      /** unrouteAll() replaces _routes and updates interception after waiting for handlers. */
+      if (routeHandlers === this._routes && !this._routes.length) {
         this._updateInterceptionPatterns({ internal: true }).catch(() => {});
-      if (handled)
+      }
+      if (handled) {
         return;
+      }
     }
-    // If the page is closed or unrouteAll() was called without waiting and interception disabled,
-    // the method will throw an error - silence it.
-    await route._innerContinue(true /* isFallback */).catch(() => {});
+    /**
+     * If the page is closed or unrouteAll() was called without waiting and interception disabled,
+     * the method will throw an error - silence it.
+     */
+    /** isFallback = true */
+    await route._innerContinue(true).catch(() => {});
   }
 
   async _onWebSocketRoute(webSocketRoute: network.WebSocketRoute) {
     const routeHandler = this._webSocketRoutes.find(route => route.matches(webSocketRoute.url()));
-    if (routeHandler)
+    if (routeHandler) {
       await routeHandler.handle(webSocketRoute);
-    else
+    } else {
       webSocketRoute.connectToServer();
+    }
   }
 
   async _onBinding(bindingCall: BindingCall) {
     const func = this._bindings.get(bindingCall._initializer.name);
-    if (!func)
+    if (!func) {
       return;
+    }
     await bindingCall.call(func);
   }
 
   private _serviceWorkerScope(serviceWorker: Worker) {
     try {
       let url = new URL('.', serviceWorker.url()).href;
-      if (!url.endsWith('/'))
+      if (!url.endsWith('/')) {
         url += '/';
+      }
       return url;
     } catch {
       return null;
@@ -326,16 +358,19 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   }
 
   async newPage(): Promise<Page> {
-    if (this._ownerPage)
+    if (this._ownerPage) {
       throw new Error('Please use browser.newContext()');
+    }
     return Page.from((await this._channel.newPage({}, kNoTimeout)).page);
   }
 
   async cookies(urls?: string | string[]): Promise<network.NetworkCookie[]> {
-    if (!urls)
+    if (!urls) {
       urls = [];
-    if (urls && typeof urls === 'string')
+    }
+    if (urls && typeof urls === 'string') {
       urls = [urls];
+    }
     return (await this._channel.cookies({ urls: urls as string[] }, kNoTimeout)).cookies;
   }
 
@@ -355,7 +390,7 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._channel.clearPermissions({}, kNoTimeout);
   }
 
-  async setGeolocation(geolocation: { longitude: number, latitude: number, accuracy?: number } | null): Promise<void> {
+  async setGeolocation(geolocation: { longitude: number; latitude: number; accuracy?: number } | null): Promise<void> {
     await this._channel.setGeolocation({ geolocation: geolocation || undefined }, kNoTimeout);
   }
 
@@ -372,10 +407,11 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._channel.setHTTPCredentials({ httpCredentials: toHttpCredentialsProtocol(httpCredentials || undefined) }, kNoTimeout);
   }
 
-  async addInitScript(script: Function | string | { path?: string, content?: string }, arg?: any, options?: ExposeFunctionsOptions) {
+  async addInitScript(script: Function | string | { path?: string; content?: string }, arg?: any, options?: ExposeFunctionsOptions) {
     assertEvaluateOptions(options);
-    if (options?.exposeFunctions)
+    if (options?.exposeFunctions) {
       return await addInitScriptWithExposedFunctions(this, script, arg);
+    }
     const source = await evaluationScript(script, arg);
     return DisposableObject.from((await this._channel.addInitScript({ source }, kNoTimeout)).disposable);
   }
@@ -387,14 +423,14 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   }
 
   async _exposeCallbackBinding(name: string, callback: Function): Promise<DisposableObject> {
-    this._bindings.set(name, (source, ...args) => callback(...args));
+    this._bindings.set(name, (_source, ...args) => callback(...args));
     const result = await this._channel.exposeBinding({ name, noGlobal: true }, kNoTimeout);
     return DisposableObject.from(result.disposable);
   }
 
   async exposeFunction(name: string, callback: Function): Promise<DisposableObject> {
     const result = await this._channel.exposeBinding({ name }, kNoTimeout);
-    const binding = (source: structs.BindingSource, ...args: any[]) => callback(...args);
+    const binding = (_source: structs.BindingSource, ...args: any[]) => callback(...args);
     this._bindings.set(name, binding);
     return DisposableObject.from(result.disposable);
   }
@@ -410,10 +446,20 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._updateWebSocketInterceptionPatterns({ title: 'Route WebSockets' });
   }
 
-  async routeFromHAR(har: string, options: { url?: string | RegExp, notFound?: 'abort' | 'fallback', update?: boolean, updateContent?: 'attach' | 'embed', updateMode?: 'minimal' | 'full' } = {}): Promise<void> {
+  async routeFromHAR(
+    har: string,
+    options: {
+      url?: string | RegExp;
+      notFound?: 'abort' | 'fallback';
+      update?: boolean;
+      updateContent?: 'attach' | 'embed';
+      updateMode?: 'minimal' | 'full';
+    } = {}
+  ): Promise<void> {
     const localUtils = this._connection.localUtils();
-    if (!localUtils)
+    if (!localUtils) {
       throw new Error('Route from har is not supported in thin clients');
+    }
     if (options.update) {
       await this.tracing._recordIntoHAR(har, null, options);
       return;
@@ -428,7 +474,7 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     this._harRouters = [];
   }
 
-  async unrouteAll(options?: { behavior?: 'wait'|'ignoreErrors'|'default' }): Promise<void> {
+  async unrouteAll(options?: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): Promise<void> {
     await this._unrouteInternal(this._routes, [], options?.behavior);
     this._disposeHarRouters();
   }
@@ -437,15 +483,20 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     const removed = [];
     const remaining = [];
     for (const route of this._routes) {
-      if (urlMatchesEqual(route.url, url) && (!handler || route.handler === handler))
+      if (urlMatchesEqual(route.url, url) && (!handler || route.handler === handler)) {
         removed.push(route);
-      else
+      } else {
         remaining.push(route);
+      }
     }
     await this._unrouteInternal(removed, remaining, 'default');
   }
 
-  private async _unrouteInternal(removed: network.RouteHandler[], remaining: network.RouteHandler[], behavior?: 'wait'|'ignoreErrors'|'default'): Promise<void> {
+  private async _unrouteInternal(
+    removed: network.RouteHandler[],
+    remaining: network.RouteHandler[],
+    behavior?: 'wait' | 'ignoreErrors' | 'default'
+  ): Promise<void> {
     this._routes = remaining;
     if (behavior && behavior !== 'default') {
       const promises = removed.map(routeHandler => routeHandler.stop(behavior));
@@ -470,20 +521,24 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
 
   async waitForEvent(event: string, optionsOrPredicate: WaitForEventOptions = {}): Promise<any> {
     return await this._wrapApiCall(async () => {
-      const timeoutOptions = this._timeoutSettings.timeout(typeof optionsOrPredicate === 'function'  ? {} : optionsOrPredicate);
-      const predicate = typeof optionsOrPredicate === 'function'  ? optionsOrPredicate : optionsOrPredicate.predicate;
+      const timeoutOptions = this._timeoutSettings.timeout(typeof optionsOrPredicate === 'function' ? {} : optionsOrPredicate);
+      const predicate = typeof optionsOrPredicate === 'function' ? optionsOrPredicate : optionsOrPredicate.predicate;
       const waiter = Waiter.createForEvent(this, event);
       waiter.rejectOnTimeout(timeoutOptions, `Timeout ${timeoutOptions.timeout}ms exceeded while waiting for event "${event}"`);
-      if (event !== Events.BrowserContext.Close)
+      if (event !== Events.BrowserContext.Close) {
         waiter.rejectOnEvent(this, Events.BrowserContext.Close, () => new TargetClosedError(this._effectiveCloseReason()));
+      }
       const result = await waiter.waitForEvent(this, event, predicate as any);
       waiter.dispose();
       return result;
     });
   }
 
-  async storageState(options: { path?: string, indexedDB?: boolean, opfs?: boolean, credentials?: boolean } = {}): Promise<StorageState> {
-    const state = await this._channel.storageState({ indexedDB: options.indexedDB, opfs: options.opfs, credentials: options.credentials }, kNoTimeout);
+  async storageState(options: { path?: string; indexedDB?: boolean; opfs?: boolean; credentials?: boolean } = {}): Promise<StorageState> {
+    const state = await this._channel.storageState(
+      { indexedDB: options.indexedDB, opfs: options.opfs, credentials: options.credentials },
+      kNoTimeout
+    );
     if (options.path) {
       await mkdirIfNeeded(options.path);
       await fs.promises.writeFile(options.path, JSON.stringify(state, undefined, 2), 'utf8');
@@ -505,9 +560,10 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   }
 
   async newCDPSession(page: Page | Frame): Promise<api.CDPSession> {
-    // channelOwner.ts's validation messages don't handle the pseudo-union type, so we're explicit here
-    if (!(page instanceof Page) && !(page instanceof Frame))
+    /** channelOwner.ts's validation messages don't handle the pseudo-union type, so we're explicit here */
+    if (!(page instanceof Page) && !(page instanceof Frame)) {
       throw new Error('page: expected Page or Frame');
+    }
     const result = await this._channel.newCDPSession(page instanceof Page ? { page: page._channel } : { frame: page._channel }, kNoTimeout);
     return CDPSession.from(result.session);
   }
@@ -528,8 +584,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   }
 
   async close(options: { reason?: string } = {}): Promise<void> {
-    if (this.isClosed())
+    if (this.isClosed()) {
       return;
+    }
     this._closeReason = options.reason;
     this._closingStatus = 'closing';
     this._closesForRecycle = this._forReuse && !!(options as any)[kRecycleContext];
@@ -537,13 +594,19 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._instrumentation.runBeforeCloseBrowserContext(this);
     const harError = await this.tracing._exportAllHars().catch(e => e);
     if (this._closesForRecycle) {
-      // Flashwright: a recycled context closes for this test while the browser keeps it for the next.
-      // The call goes before the close events, whose listeners may close the browser.
+      /**
+       * Flashwright: a recycled context closes for this test while the browser keeps it for the next.
+       * The call goes before the close events, whose listeners may close the browser.
+       */
       const failureScreenshots = this._failureScreenshots;
       this._failureScreenshots = undefined;
-      const closed = this._browser!._channel.closeRecycledContext({ reason: options.reason ?? '', slot: this._recycleSlot, failureScreenshots }, kNoTimeout);
-      for (const page of this.pages())
+      const closed = this._browser!._channel.closeRecycledContext(
+        { reason: options.reason ?? '', slot: this._recycleSlot, failureScreenshots },
+        kNoTimeout
+      );
+      for (const page of this.pages()) {
         page._onClose();
+      }
       this._onClose();
       const { firstNavigation } = await closed;
       this._firstNavigation = firstNavigation;
@@ -551,8 +614,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       await this._channel.close(options, kNoTimeout);
       await this._closedPromise;
     }
-    if (harError)
+    if (harError) {
       throw harError;
+    }
   }
 
   async _showRecorder(params: channels.BrowserContextShowRecorderParams) {
@@ -575,12 +639,12 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
   async _exposeConsoleApi() {
     await this._channel.exposeConsoleApi({}, kNoTimeout);
   }
-
 }
 
 async function prepareStorageState(storageState: string | SetStorageState): Promise<NonNullable<channels.BrowserNewContextParams['storageState']>> {
-  if (typeof storageState !== 'string')
+  if (typeof storageState !== 'string') {
     return storageState as any;
+  }
   try {
     return JSON.parse(await fs.promises.readFile(storageState, 'utf8'));
   } catch (e) {
@@ -590,8 +654,9 @@ async function prepareStorageState(storageState: string | SetStorageState): Prom
 }
 
 export async function prepareBrowserContextParams(options: BrowserContextOptions): Promise<channels.BrowserNewContextParams> {
-  if (options.extraHTTPHeaders)
+  if (options.extraHTTPHeaders) {
     network.validateHeaders(options.extraHTTPHeaders);
+  }
   const contextParams: channels.BrowserNewContextParams = {
     ...options,
     viewport: options.viewport === null ? undefined : options.viewport,
@@ -607,42 +672,53 @@ export async function prepareBrowserContextParams(options: BrowserContextOptions
     clientCertificates: await toClientCertificatesProtocol(options.clientCertificates),
     httpCredentials: toHttpCredentialsProtocol(options.httpCredentials),
   };
-  if (contextParams.recordVideo && contextParams.recordVideo.dir)
+  if (contextParams.recordVideo && contextParams.recordVideo.dir) {
     contextParams.recordVideo.dir = path.resolve(contextParams.recordVideo.dir);
+  }
   return contextParams;
 }
 
 export function toHttpCredentialsProtocol(credentials?: HttpCredentials | HttpCredentials[]): HttpCredentials[] | undefined {
-  if (!credentials)
+  if (!credentials) {
     return undefined;
+  }
   const list = Array.isArray(credentials) ? credentials : [credentials];
   return list.length ? list : undefined;
 }
 
 function toAcceptDownloadsProtocol(acceptDownloads?: boolean) {
-  if (acceptDownloads === undefined)
+  if (acceptDownloads === undefined) {
     return undefined;
-  if (acceptDownloads)
+  }
+  if (acceptDownloads) {
     return 'accept';
+  }
   return 'deny';
 }
 
-export async function toClientCertificatesProtocol(certs?: BrowserContextOptions['clientCertificates']): Promise<channels.PlaywrightNewRequestParams['clientCertificates']> {
-  if (!certs)
+export async function toClientCertificatesProtocol(
+  certs?: BrowserContextOptions['clientCertificates']
+): Promise<channels.PlaywrightNewRequestParams['clientCertificates']> {
+  if (!certs) {
     return undefined;
+  }
 
   const bufferizeContent = async (value?: Buffer, filePath?: string): Promise<Buffer | undefined> => {
-    if (value)
+    if (value) {
       return value;
-    if (filePath)
+    }
+    if (filePath) {
       return await fs.promises.readFile(filePath);
+    }
   };
 
-  return await Promise.all(certs.map(async cert => ({
-    origin: cert.origin,
-    cert: await bufferizeContent(cert.cert, cert.certPath),
-    key: await bufferizeContent(cert.key, cert.keyPath),
-    pfx: await bufferizeContent(cert.pfx, cert.pfxPath),
-    passphrase: cert.passphrase,
-  })));
+  return await Promise.all(
+    certs.map(async cert => ({
+      origin: cert.origin,
+      cert: await bufferizeContent(cert.cert, cert.certPath),
+      key: await bufferizeContent(cert.key, cert.keyPath),
+      pfx: await bufferizeContent(cert.pfx, cert.pfxPath),
+      passphrase: cert.passphrase,
+    }))
+  );
 }

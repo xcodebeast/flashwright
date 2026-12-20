@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import { SplitView } from '@web/components/splitView';
 import * as React from 'react';
@@ -67,24 +67,41 @@ export type WorkbenchProps = {
 
 export const Workbench: React.FunctionComponent<WorkbenchProps> = props => {
   const partition = traceUriToPartition(props.model?.traceUri);
-  return <TraceModelContext.Provider value={props.model}>
-    <PartitionedWorkbench partition={partition} {...props} />
-  </TraceModelContext.Provider>;
+  return (
+    <TraceModelContext.Provider value={props.model}>
+      <PartitionedWorkbench partition={partition} {...props} />
+    </TraceModelContext.Provider>
+  );
 };
 
 const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition: string }> = props => {
-  const { partition, model, showSourcesFirst, rootDir, fallbackLocation, isLive, hideTimeline, status, inert, onOpenExternally, revealSource, testRunMetadata } = props;
-  // Default annotations come from the test model before the test runs, shown for the empty workbench / trace.
+  const {
+    partition,
+    model,
+    showSourcesFirst,
+    rootDir,
+    fallbackLocation,
+    isLive,
+    hideTimeline,
+    status,
+    inert,
+    onOpenExternally,
+    revealSource,
+    testRunMetadata,
+  } = props;
+  /** Default annotations come from the test model before the test runs, shown for the empty workbench / trace. */
   const annotations = model?.annotations ?? props.defaultAnnotations;
 
-  // UI settings, shared for all models.
-  const [selectedNavigatorTab, setSelectedNavigatorTab] = useSetting<string>('navigatorTab',  'actions');
+  /** UI settings, shared for all models. */
+  const [selectedNavigatorTab, setSelectedNavigatorTab] = useSetting<string>('navigatorTab', 'actions');
   const [selectedPropertiesTab, setSelectedPropertiesTab] = useSetting<string>('propertiesTab', showSourcesFirst ? 'source' : 'call');
   const [sidebarLocation, setSidebarLocation] = useSetting<'bottom' | 'right'>('propertiesSidebarLocation', 'bottom');
   const [actionsFilter] = useSetting<ActionGroup[]>('actionsFilter', []);
 
-  // Per-model settings, should be primitive non-retaining types.
-  // These will be turned into per-model state in the following patches.
+  /**
+   * Per-model settings, should be primitive non-retaining types.
+   * These will be turned into per-model state in the following patches.
+   */
   const [selectedCallId, setSelectedCallId] = usePartitionedState<string | undefined>('selectedCallId');
   const [selectedTime, setSelectedTime] = usePartitionedState<Boundaries | undefined>('selectedTime');
   const [highlightedCallId, setHighlightedCallId] = usePartitionedState<string | undefined>('highlightedCallId');
@@ -95,15 +112,18 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
 
   togglePartition(partition);
 
-  // Transient state
+  /** Transient state */
   const [highlightedElement, setHighlightedElement] = React.useState<HighlightedElement>({ lastEdited: 'none' });
   const [isInspecting, setIsInspectingState] = React.useState(false);
   const [highlightedTime, setHighlightedTime] = React.useState<Boundaries | undefined>(undefined);
 
-  const setSelectedAction = React.useCallback((action: ActionEntry | undefined) => {
-    setSelectedCallId(action?.callId);
-    setRevealedErrorKey(undefined);
-  }, [setSelectedCallId, setRevealedErrorKey]);
+  const setSelectedAction = React.useCallback(
+    (action: ActionEntry | undefined) => {
+      setSelectedCallId(action?.callId);
+      setRevealedErrorKey(undefined);
+    },
+    [setSelectedCallId, setRevealedErrorKey]
+  );
 
   const actions = React.useMemo(() => model?.filteredActions(actionsFilter), [model, actionsFilter]);
   const hiddenActionsCount = (model?.actions.length ?? 0) - (actions?.length ?? 0);
@@ -112,9 +132,12 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
     return actions?.find(a => a.callId === highlightedCallId);
   }, [actions, highlightedCallId]);
 
-  const setHighlightedAction = React.useCallback((highlightedAction: ActionEntry | undefined) => {
-    setHighlightedCallId(highlightedAction?.callId);
-  }, [setHighlightedCallId]);
+  const setHighlightedAction = React.useCallback(
+    (highlightedAction: ActionEntry | undefined) => {
+      setHighlightedCallId(highlightedAction?.callId);
+    },
+    [setHighlightedCallId]
+  );
 
   const sources = React.useMemo(() => model?.sources || new Map<string, SourceModel>(), [model]);
 
@@ -126,16 +149,18 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
   const selectedAction = React.useMemo(() => {
     if (selectedCallId) {
       const action = actions?.find(a => a.callId === selectedCallId);
-      if (action)
+      if (action) {
         return action;
+      }
     }
 
     const failedAction = model?.failedAction();
-    if (failedAction)
+    if (failedAction) {
       return failedAction;
+    }
 
     if (actions?.length) {
-      // Select the last non-after hooks item.
+      /** Select the last non-after hooks item. */
       let index = actions.length - 1;
       for (let i = 0; i < actions.length; ++i) {
         if (actions[i].title === 'After Hooks' && i) {
@@ -151,10 +176,13 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
     return highlightedAction || selectedAction;
   }, [selectedAction, highlightedAction]);
 
-  const onActionSelected = React.useCallback((action: ActionEntry) => {
-    setSelectedAction(action);
-    setHighlightedAction(undefined);
-  }, [setSelectedAction, setHighlightedAction]);
+  const onActionSelected = React.useCallback(
+    (action: ActionEntry) => {
+      setSelectedAction(action);
+      setHighlightedAction(undefined);
+    },
+    [setSelectedAction, setHighlightedAction]
+  );
 
   const { boundaries } = React.useMemo(() => {
     const boundaries = { minimum: model?.startTime || 0, maximum: model?.endTime || 30000 };
@@ -162,7 +190,7 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
       boundaries.minimum = 0;
       boundaries.maximum = 30000;
     }
-    // Leave some nice free space on the right hand side.
+    /** Leave some nice free space on the right hand side. */
     boundaries.maximum += (boundaries.maximum - boundaries.minimum) / 20;
     return { boundaries };
   }, [model]);
@@ -170,34 +198,50 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
   const playback = usePlayback(actions || [], selectedAction, onActionSelected, selectedTime, boundaries);
   const { showSelectedAction } = playback;
 
-  const selectPropertiesTab = React.useCallback((tab: string) => {
-    setSelectedPropertiesTab(tab);
-    if (tab !== 'inspector')
-      setIsInspectingState(false);
-  }, [setSelectedPropertiesTab]);
+  const selectPropertiesTab = React.useCallback(
+    (tab: string) => {
+      setSelectedPropertiesTab(tab);
+      if (tab !== 'inspector') {
+        setIsInspectingState(false);
+      }
+    },
+    [setSelectedPropertiesTab]
+  );
 
-  const setIsInspecting = React.useCallback((value: boolean) => {
-    if (!isInspecting && value)
+  const setIsInspecting = React.useCallback(
+    (value: boolean) => {
+      if (!isInspecting && value) {
+        selectPropertiesTab('inspector');
+      }
+      /** Inspecting works against the DOM snapshot, not the screencast frame. */
+      if (value) {
+        showSelectedAction();
+      }
+      setIsInspectingState(value);
+    },
+    [setIsInspectingState, selectPropertiesTab, isInspecting, showSelectedAction]
+  );
+
+  const elementPicked = React.useCallback(
+    (element: HighlightedElement) => {
+      setHighlightedElement(element);
       selectPropertiesTab('inspector');
-    // Inspecting works against the DOM snapshot, not the screencast frame.
-    if (value)
-      showSelectedAction();
-    setIsInspectingState(value);
-  }, [setIsInspectingState, selectPropertiesTab, isInspecting, showSelectedAction]);
+    },
+    [selectPropertiesTab]
+  );
 
-  const elementPicked = React.useCallback((element: HighlightedElement) => {
-    setHighlightedElement(element);
-    selectPropertiesTab('inspector');
-  }, [selectPropertiesTab]);
-
-  const revealActionAttachment = React.useCallback((callId: string) => {
-    selectPropertiesTab('attachments');
-    setRevealedAttachmentCallId({ callId });
-  }, [selectPropertiesTab, setRevealedAttachmentCallId]);
+  const revealActionAttachment = React.useCallback(
+    (callId: string) => {
+      selectPropertiesTab('attachments');
+      setRevealedAttachmentCallId({ callId });
+    },
+    [selectPropertiesTab, setRevealedAttachmentCallId]
+  );
 
   React.useEffect(() => {
-    if (revealSource)
+    if (revealSource) {
       selectPropertiesTab('source');
+    }
   }, [revealSource, selectPropertiesTab]);
 
   const consoleModel = useConsoleTabModel(model, selectedTime);
@@ -205,8 +249,9 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
   const errorsModel = useErrorsTabModel(model);
 
   const revealedStack = React.useMemo(() => {
-    if (revealedErrorKey !== undefined)
+    if (revealedErrorKey !== undefined) {
       return errorsModel.errors.get(revealedErrorKey)?.stack;
+    }
     return activeAction?.stack;
   }, [activeAction, revealedErrorKey, errorsModel]);
 
@@ -215,97 +260,114 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
   const inspectorTab: TabbedPaneTabModel = {
     id: 'inspector',
     title: 'Locator',
-    render: () => <InspectorTab
-      sdkLanguage={sdkLanguage}
-      isInspecting={isInspecting}
-      setIsInspecting={setIsInspecting}
-      highlightedElement={highlightedElement}
-      setHighlightedElement={setHighlightedElement} />,
+    render: () => (
+      <InspectorTab
+        sdkLanguage={sdkLanguage}
+        isInspecting={isInspecting}
+        setIsInspecting={setIsInspecting}
+        highlightedElement={highlightedElement}
+        setHighlightedElement={setHighlightedElement}
+      />
+    ),
   };
   const callTab: TabbedPaneTabModel = {
     id: 'call',
     title: 'Call',
-    render: () => <CallTab action={activeAction} startTimeOffset={model?.startTime ?? 0} sdkLanguage={sdkLanguage} />
+    render: () => <CallTab action={activeAction} startTimeOffset={model?.startTime ?? 0} sdkLanguage={sdkLanguage} />,
   };
   const logTab: TabbedPaneTabModel = {
     id: 'log',
     title: 'Log',
-    render: () => <LogTab action={activeAction} isLive={isLive} />
+    render: () => <LogTab action={activeAction} isLive={isLive} />,
   };
   const errorsTab: TabbedPaneTabModel = {
     id: 'errors',
     title: 'Errors',
     errorCount: errorsModel.errors.size,
-    render: () => <ErrorsTab errorsModel={errorsModel} testRunMetadata={testRunMetadata} sdkLanguage={sdkLanguage} revealInSource={error => {
-      if (error.action)
-        playback.selectAction(error.action);
-      else
-        setRevealedErrorKey(error.message);
-      selectPropertiesTab('source');
-    }} wallTime={model?.wallTime ?? 0} />
+    render: () => (
+      <ErrorsTab
+        errorsModel={errorsModel}
+        testRunMetadata={testRunMetadata}
+        sdkLanguage={sdkLanguage}
+        revealInSource={error => {
+          if (error.action) {
+            playback.selectAction(error.action);
+          } else {
+            setRevealedErrorKey(error.message);
+          }
+          selectPropertiesTab('source');
+        }}
+        wallTime={model?.wallTime ?? 0}
+      />
+    ),
   };
 
-  // Fallback location w/o action stands for file / test.
-  // Render error count on Source tab for that case.
+  /**
+   * Fallback location w/o action stands for file / test.
+   * Render error count on Source tab for that case.
+   */
   let fallbackSourceErrorCount: number | undefined = undefined;
-  if (!selectedAction && fallbackLocation)
+  if (!selectedAction && fallbackLocation) {
     fallbackSourceErrorCount = fallbackLocation.source?.errors.length;
+  }
 
   const sourceTab: TabbedPaneTabModel = {
     id: 'source',
     title: 'Source',
     errorCount: fallbackSourceErrorCount,
-    render: () => <SourceTab
-      stack={revealedStack}
-      sources={sources}
-      rootDir={rootDir}
-      stackFrameLocation={sidebarLocation === 'bottom' ? 'right' : 'bottom'}
-      fallbackLocation={fallbackLocation}
-      onOpenExternally={onOpenExternally}
-    />
+    render: () => (
+      <SourceTab
+        stack={revealedStack}
+        sources={sources}
+        rootDir={rootDir}
+        stackFrameLocation={sidebarLocation === 'bottom' ? 'right' : 'bottom'}
+        fallbackLocation={fallbackLocation}
+        onOpenExternally={onOpenExternally}
+      />
+    ),
   };
   const consoleTab: TabbedPaneTabModel = {
     id: 'console',
     title: 'Console',
     count: consoleModel.entries.length,
-    render: () => <ConsoleTab
-      consoleModel={consoleModel}
-      boundaries={boundaries}
-      selectedTime={selectedTime}
-      onEntryHovered={setHighlightedTime}
-      onAccepted={m => setSelectedTime({ minimum: m.timestamp, maximum: m.timestamp })}
-    />
+    render: () => (
+      <ConsoleTab
+        consoleModel={consoleModel}
+        boundaries={boundaries}
+        selectedTime={selectedTime}
+        onEntryHovered={setHighlightedTime}
+        onAccepted={m => setSelectedTime({ minimum: m.timestamp, maximum: m.timestamp })}
+      />
+    ),
   };
   const networkTab: TabbedPaneTabModel = {
     id: 'network',
     title: 'Network',
     count: networkModel.resources.length,
-    render: () => <NetworkTab boundaries={boundaries} networkModel={networkModel} onResourceHovered={setHighlightedTime} sdkLanguage={model?.sdkLanguage ?? 'javascript'} />
+    render: () => (
+      <NetworkTab
+        boundaries={boundaries}
+        networkModel={networkModel}
+        onResourceHovered={setHighlightedTime}
+        sdkLanguage={model?.sdkLanguage ?? 'javascript'}
+      />
+    ),
   };
   const attachmentsTab: TabbedPaneTabModel = {
     id: 'attachments',
     title: 'Attachments',
     count: model?.visibleAttachments.length,
-    render: () => <AttachmentsTab revealedAttachmentCallId={revealedAttachmentCallId} />
+    render: () => <AttachmentsTab revealedAttachmentCallId={revealedAttachmentCallId} />,
   };
 
-  const tabs: TabbedPaneTabModel[] = [
-    inspectorTab,
-    callTab,
-    logTab,
-    errorsTab,
-    consoleTab,
-    networkTab,
-    sourceTab,
-    attachmentsTab,
-  ];
+  const tabs: TabbedPaneTabModel[] = [inspectorTab, callTab, logTab, errorsTab, consoleTab, networkTab, sourceTab, attachmentsTab];
 
   if (annotations !== undefined) {
     const annotationsTab: TabbedPaneTabModel = {
       id: 'annotations',
       title: 'Annotations',
       count: annotations.length,
-      render: () => <AnnotationsTab annotations={annotations} />
+      render: () => <AnnotationsTab annotations={annotations} />,
     };
     tabs.push(annotationsTab);
   }
@@ -316,156 +378,193 @@ const PartitionedWorkbench: React.FunctionComponent<WorkbenchProps & { partition
     tabs.splice(1, 0, sourceTab);
   }
 
-
   let time: number = 0;
-  if (!isLive && model && model.endTime >= 0)
+  if (!isLive && model && model.endTime >= 0) {
     time = model.endTime - model.startTime;
-  else if (model && model.wallTime)
+  } else if (model && model.wallTime) {
     time = Date.now() - model.wallTime;
+  }
 
   const actionsTab: TabbedPaneTabModel = {
     id: 'actions',
     title: 'Actions',
-    component: <div className='vbox'>
-      {status && <div className='workbench-run-status' data-testid='workbench-run-status'>
-        <span className={clsx('codicon', testStatusIcon(status))}></span>
-        <div>{testStatusText(status)}</div>
-        <div className='spacer'></div>
-        <div className='workbench-run-duration'>{time ? msToString(time) : ''}</div>
-      </div>}
-      <div className='workbench-action-filter'>
-        <input
-          type='search'
-          placeholder='Filter actions'
-          aria-label='Filter actions'
-          spellCheck={false}
-          value={actionFilterText}
-          onChange={e => setActionFilterText(e.target.value)}
+    component: (
+      <div className='vbox'>
+        {status && (
+          <div className='workbench-run-status' data-testid='workbench-run-status'>
+            <span className={clsx('codicon', testStatusIcon(status))}></span>
+            <div>{testStatusText(status)}</div>
+            <div className='spacer'></div>
+            <div className='workbench-run-duration'>{time ? msToString(time) : ''}</div>
+          </div>
+        )}
+        <div className='workbench-action-filter'>
+          <input
+            type='search'
+            placeholder='Filter actions'
+            aria-label='Filter actions'
+            spellCheck={false}
+            value={actionFilterText}
+            onChange={e => setActionFilterText(e.target.value)}
+          />
+        </div>
+        <ActionList
+          sdkLanguage={sdkLanguage}
+          actions={actions || []}
+          selectedAction={model ? selectedAction : undefined}
+          selectedTime={selectedTime}
+          setSelectedTime={setSelectedTime}
+          treeState={treeState}
+          setTreeState={setTreeState}
+          onSelected={playback.selectAction}
+          onHighlighted={setHighlightedAction}
+          revealActionAttachment={revealActionAttachment}
+          revealConsole={() => selectPropertiesTab('console')}
+          isLive={isLive}
+          actionFilterText={actionFilterText}
         />
       </div>
-      <ActionList
-        sdkLanguage={sdkLanguage}
-        actions={actions || []}
-        selectedAction={model ? selectedAction : undefined}
-        selectedTime={selectedTime}
-        setSelectedTime={setSelectedTime}
-        treeState={treeState}
-        setTreeState={setTreeState}
-        onSelected={playback.selectAction}
-        onHighlighted={setHighlightedAction}
-        revealActionAttachment={revealActionAttachment}
-        revealConsole={() => selectPropertiesTab('console')}
-        isLive={isLive}
-        actionFilterText={actionFilterText}
-      />
-    </div>
+    ),
   };
   const metadataTab: TabbedPaneTabModel = {
     id: 'metadata',
     title: 'Metadata',
-    component: <MetadataView model={model}/>
+    component: <MetadataView model={model} />,
   };
 
-  const actionsFilterWithCount = selectedNavigatorTab === 'actions' && <ActionsFilterButton counters={model?.actionCounters} hiddenActionsCount={hiddenActionsCount} />;
+  const actionsFilterWithCount = selectedNavigatorTab === 'actions' && (
+    <ActionsFilterButton counters={model?.actionCounters} hiddenActionsCount={hiddenActionsCount} />
+  );
 
-  return <div className='vbox workbench' {...(inert ? { inert: true } : {})}>
-    {!hideTimeline && <Timeline
-      model={model}
-      boundaries={boundaries}
-      onSelected={playback.selectAction}
-      selectedTime={selectedTime}
-      setSelectedTime={setSelectedTime}
-      highlightedTime={highlightedTime}
-      scrubber={<PlaybackScrubber playback={playback} />}
-    />}
-    <SplitView
-      sidebarSize={250}
-      orientation={sidebarLocation === 'bottom' ? 'vertical' : 'horizontal'} settingName='propertiesSidebar'
-      main={<SplitView
-        sidebarSize={250}
-        orientation='horizontal'
-        sidebarIsFirst
-        settingName='actionListSidebar'
-        main={<SnapshotTabsView
-          action={activeAction}
+  return (
+    <div className='vbox workbench' {...(inert ? { inert: true } : {})}>
+      {!hideTimeline && (
+        <Timeline
           model={model}
-          sdkLanguage={sdkLanguage}
-          testIdAttributeName={model?.testIdAttributeName || 'data-testid'}
-          isInspecting={isInspecting}
-          setIsInspecting={setIsInspecting}
-          highlightedElement={highlightedElement}
-          setHighlightedElement={elementPicked}
-          screencastTime={highlightedAction ? undefined : playback.screencastTime}
-          playback={playback} />}
-        sidebar={
-          <TabbedPane
-            tabs={[actionsTab, metadataTab]}
-            rightToolbar={[actionsFilterWithCount]}
-            selectedTab={selectedNavigatorTab}
-            setSelectedTab={setSelectedNavigatorTab}
+          boundaries={boundaries}
+          onSelected={playback.selectAction}
+          selectedTime={selectedTime}
+          setSelectedTime={setSelectedTime}
+          highlightedTime={highlightedTime}
+          scrubber={<PlaybackScrubber playback={playback} />}
+        />
+      )}
+      <SplitView
+        sidebarSize={250}
+        orientation={sidebarLocation === 'bottom' ? 'vertical' : 'horizontal'}
+        settingName='propertiesSidebar'
+        main={
+          <SplitView
+            sidebarSize={250}
+            orientation='horizontal'
+            sidebarIsFirst
+            settingName='actionListSidebar'
+            main={
+              <SnapshotTabsView
+                action={activeAction}
+                model={model}
+                sdkLanguage={sdkLanguage}
+                testIdAttributeName={model?.testIdAttributeName || 'data-testid'}
+                isInspecting={isInspecting}
+                setIsInspecting={setIsInspecting}
+                highlightedElement={highlightedElement}
+                setHighlightedElement={elementPicked}
+                screencastTime={highlightedAction ? undefined : playback.screencastTime}
+                playback={playback}
+              />
+            }
+            sidebar={
+              <TabbedPane
+                tabs={[actionsTab, metadataTab]}
+                rightToolbar={[actionsFilterWithCount]}
+                selectedTab={selectedNavigatorTab}
+                setSelectedTab={setSelectedNavigatorTab}
+              />
+            }
           />
         }
-      />}
-      sidebar={<TabbedPane
-        tabs={tabs}
-        selectedTab={selectedPropertiesTab}
-        setSelectedTab={selectPropertiesTab}
-        rightToolbar={[
-          sidebarLocation === 'bottom' ?
-            <ToolbarButton title='Dock to right' icon='layout-sidebar-right-off' onClick={() => {
-              setSidebarLocation('right');
-            }} /> :
-            <ToolbarButton title='Dock to bottom' icon='layout-panel-off' onClick={() => {
-              setSidebarLocation('bottom');
-            }} />
-        ]}
-        mode={sidebarLocation === 'bottom' ? 'default' : 'select'}
-      />}
-    />
-  </div>;
+        sidebar={
+          <TabbedPane
+            tabs={tabs}
+            selectedTab={selectedPropertiesTab}
+            setSelectedTab={selectPropertiesTab}
+            rightToolbar={[
+              sidebarLocation === 'bottom' ? (
+                <ToolbarButton
+                  title='Dock to right'
+                  icon='layout-sidebar-right-off'
+                  onClick={() => {
+                    setSidebarLocation('right');
+                  }}
+                />
+              ) : (
+                <ToolbarButton
+                  title='Dock to bottom'
+                  icon='layout-panel-off'
+                  onClick={() => {
+                    setSidebarLocation('bottom');
+                  }}
+                />
+              ),
+            ]}
+            mode={sidebarLocation === 'bottom' ? 'default' : 'select'}
+          />
+        }
+      />
+    </div>
+  );
 };
 
 const ActionsFilterButton: React.FC<{ counters?: Map<string, number>; hiddenActionsCount: number }> = ({ counters, hiddenActionsCount }) => {
   const [actionsFilter, setActionsFilter] = useSetting<ActionGroup[]>('actionsFilter', []);
 
   const iconRef = React.useRef<HTMLButtonElement>(null);
-  const buttonChildren = <>
-    {hiddenActionsCount > 0 && <span className='workbench-actions-hidden-count' title={hiddenActionsCount + ' actions hidden by filters'}>{hiddenActionsCount} hidden</span>}
-    <span ref={iconRef} className='codicon codicon-filter'></span>
-  </>;
+  const buttonChildren = (
+    <>
+      {hiddenActionsCount > 0 && (
+        <span className='workbench-actions-hidden-count' title={hiddenActionsCount + ' actions hidden by filters'}>
+          {hiddenActionsCount} hidden
+        </span>
+      )}
+      <span ref={iconRef} className='codicon codicon-filter'></span>
+    </>
+  );
 
-  return <DialogToolbarButton title='Filter actions' dialogDataTestId='actions-filter-dialog' buttonChildren={buttonChildren} anchorRef={iconRef} >
-    <SettingsView
-      settings={[
-        {
-          type: 'check',
-          value: actionsFilter.includes('getter'),
-          set: value => setActionsFilter(value ? [...actionsFilter, 'getter'] : actionsFilter.filter(a => a !== 'getter')),
-          name: 'Getters',
-          count: counters?.get('getter'),
-        },
-        {
-          type: 'check',
-          value: actionsFilter.includes('route'),
-          set: value => setActionsFilter(value ? [...actionsFilter, 'route'] : actionsFilter.filter(a => a !== 'route')),
-          name: 'Network routes',
-          count: counters?.get('route'),
-        },
-        {
-          type: 'check',
-          value: actionsFilter.includes('configuration'),
-          set: value => setActionsFilter(value ? [...actionsFilter, 'configuration'] : actionsFilter.filter(a => a !== 'configuration')),
-          name: 'Configuration',
-          count: counters?.get('configuration'),
-        },
-      ]}
-    />
-  </DialogToolbarButton>;
+  return (
+    <DialogToolbarButton title='Filter actions' dialogDataTestId='actions-filter-dialog' buttonChildren={buttonChildren} anchorRef={iconRef}>
+      <SettingsView
+        settings={[
+          {
+            type: 'check',
+            value: actionsFilter.includes('getter'),
+            set: value => setActionsFilter(value ? [...actionsFilter, 'getter'] : actionsFilter.filter(a => a !== 'getter')),
+            name: 'Getters',
+            count: counters?.get('getter'),
+          },
+          {
+            type: 'check',
+            value: actionsFilter.includes('route'),
+            set: value => setActionsFilter(value ? [...actionsFilter, 'route'] : actionsFilter.filter(a => a !== 'route')),
+            name: 'Network routes',
+            count: counters?.get('route'),
+          },
+          {
+            type: 'check',
+            value: actionsFilter.includes('configuration'),
+            set: value => setActionsFilter(value ? [...actionsFilter, 'configuration'] : actionsFilter.filter(a => a !== 'configuration')),
+            name: 'Configuration',
+            count: counters?.get('configuration'),
+          },
+        ]}
+      />
+    </DialogToolbarButton>
+  );
 };
 
 function traceUriToPartition(traceUri: string | undefined): string {
-  if (!traceUri)
+  if (!traceUri) {
     return 'default';
+  }
   const url = new URL(traceUri, 'http://localhost');
   url.searchParams.delete('timestamp');
   return url.toString();

@@ -20,7 +20,7 @@ import path from 'path';
 
 test.describe.configure({ mode: 'parallel' });
 
-test('should match snapshot with name', async ({ runInlineTest }, testInfo) => {
+test('should match snapshot with name', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'a.spec.ts-snapshots/test.aria.yml': `
       - heading "hello world"
@@ -31,7 +31,7 @@ test('should match snapshot with name', async ({ runInlineTest }, testInfo) => {
         await page.setContent(\`<h1>hello world</h1>\`);
         await expect(page).toMatchAriaSnapshot({ name: 'test.aria.yml' });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -47,7 +47,7 @@ test('should generate multiple missing', async ({ runInlineTest }, testInfo) => 
         await page.setContent(\`<h1>hello world 2</h1>\`);
         await expect(page).toMatchAriaSnapshot({ name: 'test-2.aria.yml' });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -60,8 +60,9 @@ test('should generate multiple missing', async ({ runInlineTest }, testInfo) => 
 });
 
 test('should pass when generating multiple missing with update-snapshots=missing', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello world</h1>\`);
@@ -69,8 +70,10 @@ test('should pass when generating multiple missing with update-snapshots=missing
         await page.setContent(\`<h1>hello world 2</h1>\`);
         await expect(page).toMatchAriaSnapshot({ name: 'test-2.aria.yml' });
       });
-    `
-  }, { 'update-snapshots': 'missing' });
+    `,
+    },
+    { 'update-snapshots': 'missing' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -83,14 +86,15 @@ test('should pass when generating multiple missing with update-snapshots=missing
 });
 
 test('should rebaseline all', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts-snapshots/test-1.aria.yml': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts-snapshots/test-1.aria.yml': `
       - heading "foo"
     `,
-    'a.spec.ts-snapshots/test-2.aria.yml': `
+      'a.spec.ts-snapshots/test-2.aria.yml': `
       - heading "bar"
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello world</h1>\`);
@@ -98,8 +102,10 @@ test('should rebaseline all', async ({ runInlineTest }, testInfo) => {
         await page.setContent(\`<h1>hello world 2</h1>\`);
         await expect(page).toMatchAriaSnapshot({ name: 'test-2.aria.yml' });
       });
-    `
-  }, { 'update-snapshots': 'all' });
+    `,
+    },
+    { 'update-snapshots': 'all' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain(`A snapshot is generated at a.spec.ts-snapshots${path.sep}test-1.aria.yml`);
@@ -111,18 +117,21 @@ test('should rebaseline all', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should not rebaseline matching', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts-snapshots/test.aria.yml': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts-snapshots/test.aria.yml': `
       - heading "hello world"
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello world</h1>\`);
         await expect(page).toMatchAriaSnapshot({ name: 'test.aria.yml' });
       });
-    `
-  }, { 'update-snapshots': 'changed' });
+    `,
+    },
+    { 'update-snapshots': 'changed' }
+  );
 
   expect(result.exitCode).toBe(0);
   const snapshot1 = await fs.promises.readFile(testInfo.outputPath('a.spec.ts-snapshots/test.aria.yml'), 'utf8');
@@ -139,7 +148,7 @@ test('should generate snapshot name', async ({ runInlineTest }, testInfo) => {
         await page.setContent(\`<h1>hello world 2</h1>\`);
         await expect(page).toMatchAriaSnapshot();
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -152,18 +161,21 @@ test('should generate snapshot name', async ({ runInlineTest }, testInfo) => {
 });
 
 test('backwards compat with .yml extension', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts-snapshots/test-1.yml': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts-snapshots/test-1.yml': `
       - heading "hello old world"
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello new world</h1>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot();
       });
-    `
-  }, { 'update-snapshots': 'changed' });
+    `,
+    },
+    { 'update-snapshots': 'changed' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain(`A snapshot is generated at a.spec.ts-snapshots${path.sep}test-1.yml.`);
@@ -200,7 +212,7 @@ for (const updateSnapshots of ['all', 'changed', 'missing', 'none', 'default']) 
   });
 }
 
-test('should respect timeout', async ({ runInlineTest }, testInfo) => {
+test('should respect timeout', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -218,7 +230,7 @@ test('should respect timeout', async ({ runInlineTest }, testInfo) => {
   expect(result.output).toContain('Timeout:  1ms');
 });
 
-test('should respect config.snapshotPathTemplate', async ({ runInlineTest }, testInfo) => {
+test('should respect config.snapshotPathTemplate', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       export default {
@@ -239,13 +251,13 @@ test('should respect config.snapshotPathTemplate', async ({ runInlineTest }, tes
         await page.setContent(\`<h1>hello world</h1>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot({ name: 'my_test.aria.yml' });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
 
-test('should respect config.expect.toMatchAriaSnapshot.pathTemplate', async ({ runInlineTest }, testInfo) => {
+test('should respect config.expect.toMatchAriaSnapshot.pathTemplate', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       export default {
@@ -269,7 +281,7 @@ test('should respect config.expect.toMatchAriaSnapshot.pathTemplate', async ({ r
         await page.setContent(\`<h1>hello world</h1>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot({ name: 'test.aria.yml' });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -294,7 +306,7 @@ test('should fail with config.expect.toMatchAriaSnapshot.children=equal when roo
           - heading "Title" [level=1]
         \`, { timeout: 1000 });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -324,7 +336,7 @@ test('should respect config.expect.toMatchAriaSnapshot.children=equal with file 
         await page.setContent(\`<ul><li>One</li><li>Two</li><li>Three</li></ul>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot({ name: 'test.aria.yml' });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -352,7 +364,7 @@ test('should respect config.expect.toMatchAriaSnapshot.children=deep-equal', asy
                 - listitem: "1.1"
         \`, { timeout: 1000 });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -381,7 +393,7 @@ test('inline /children property should override global children config', async (
             - listitem: "Three"
         \`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -417,7 +429,7 @@ test('should respect project-level expect.toMatchAriaSnapshot.children=equal', a
           - heading "Title" [level=1]
         \`, { timeout: 1000 });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -425,7 +437,6 @@ test('should respect project-level expect.toMatchAriaSnapshot.children=equal', a
   expect(result.failed).toBe(1);
   expect(result.output).toContain('+ - paragraph: Paragraph');
 });
-
 
 test('top-level equal should overwrite deep-equal children config', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -448,7 +459,7 @@ test('top-level equal should overwrite deep-equal children config', async ({ run
             - listitem: "One"
         \`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -473,7 +484,7 @@ test('expect(page).toMatchAriaSnapshot should respect config.expect.toMatchAriaS
           - heading "Title" [level=1]
         \`, { timeout: 1000 });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);

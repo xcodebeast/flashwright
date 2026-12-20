@@ -31,7 +31,7 @@ import type { ApiCall, DebuggerSource, SubmittedAnnotationFrame, Tab } from '@da
 import type { BrowserDescriptor } from '../../serverRegistry';
 import type { SessionProvider } from './sessionProvider';
 
-// Incremental API-call payload emitted by the (private) Debugger.apiCallsUpdated event.
+/** Incremental API-call payload emitted by the (private) Debugger.apiCallsUpdated event. */
 type ApiCallDelta = {
   id: string;
   title: string;
@@ -43,12 +43,15 @@ type ApiCallDelta = {
 };
 
 function languageForFile(file: string): DebuggerSource['language'] {
-  if (file.endsWith('.py'))
+  if (file.endsWith('.py')) {
     return 'python';
-  if (file.endsWith('.java'))
+  }
+  if (file.endsWith('.java')) {
     return 'java';
-  if (file.endsWith('.cs'))
+  }
+  if (file.endsWith('.cs')) {
     return 'csharp';
+  }
   return 'javascript';
 }
 
@@ -57,9 +60,7 @@ function wrapInternal<R>(target: api.BrowserContext | api.Page, func: () => Prom
   return (target as any)._wrapApiCall(func, { internal: true });
 }
 
-export type AnnotateResult =
-  | { type: 'submitted', frames: SubmittedAnnotationFrame[], feedback: string }
-  | { type: 'cancelled' };
+export type AnnotateResult = { type: 'submitted'; frames: SubmittedAnnotationFrame[]; feedback: string } | { type: 'cancelled' };
 
 export class DashboardConnection implements Transport {
   sendEvent?: (method: string, params: any) => void;
@@ -100,15 +101,18 @@ export class DashboardConnection implements Transport {
       if (contextDebugger) {
         contextDebugger.dispose();
         this._contextDebuggers.delete(context);
-        if (this._activeContextDebugger === contextDebugger)
+        if (this._activeContextDebugger === contextDebugger) {
           this._activeContextDebugger = undefined;
+        }
       }
       if (this._attachedPage?.page.context() === context) {
         this._attachedPage.dispose();
         this._attachedPage = undefined;
       }
     });
-    this._provider.on(SessionProviderEvent.AttachRequested, page => { void this._switchAttachedTo(page); });
+    this._provider.on(SessionProviderEvent.AttachRequested, page => {
+      void this._switchAttachedTo(page);
+    });
     this._provider.start();
     this._onconnected?.();
   }
@@ -117,17 +121,19 @@ export class DashboardConnection implements Transport {
     this._provider.dispose();
     this._attachedPage?.dispose();
     this._attachedPage = undefined;
-    for (const contextDebugger of this._contextDebuggers.values())
+    for (const contextDebugger of this._contextDebuggers.values()) {
       contextDebugger.dispose();
+    }
     this._contextDebuggers.clear();
     this._activeContextDebugger = undefined;
     this._pendingReveal = undefined;
     this._resolvePendingAnnotate({ type: 'cancelled' });
     for (const stream of this._streams.values()) {
-      void stream.handle.close()
-          .catch(() => {})
-          .then(() => fs.promises.unlink(stream.path))
-          .catch(() => {});
+      void stream.handle
+        .close()
+        .catch(() => {})
+        .then(() => fs.promises.unlink(stream.path))
+        .catch(() => {});
     }
     this._streams.clear();
     void fs.promises.rm(this._recordingDir, { recursive: true, force: true }).catch(() => {});
@@ -137,28 +143,33 @@ export class DashboardConnection implements Transport {
   async dispatch(method: string, params: any): Promise<any> {
     // eslint-disable-next-line no-restricted-syntax
     const handler = (this as any)[method];
-    if (typeof handler === 'function')
+    if (typeof handler === 'function') {
       return handler.call(this, params);
+    }
     const attached = this._attachedPage;
-    if (!attached)
+    if (!attached) {
       return;
+    }
     // eslint-disable-next-line no-restricted-syntax
     const onAtt = (attached as any)[method];
-    if (typeof onAtt === 'function')
+    if (typeof onAtt === 'function') {
       return onAtt.call(attached, params);
+    }
   }
 
   async selectTab(params: { browser: string; context: string; page: string }) {
     const page = this._provider.findPage(params);
-    if (page)
+    if (page) {
       await this._switchAttachedTo(page);
+    }
     this._pushTabs();
   }
 
   async newTab(params: { browser: string; context: string }) {
     const context = this._provider.findContext(params);
-    if (!context)
+    if (!context) {
       return;
+    }
     const page = await wrapInternal(context, () => context.newPage());
     await this._switchAttachedTo(page);
     this._pushTabs();
@@ -166,8 +177,9 @@ export class DashboardConnection implements Transport {
 
   async closeTab(params: { browser: string; context: string; page: string }) {
     const page = this._provider.findPage(params);
-    if (page)
+    if (page) {
       await wrapInternal(page, () => page.close({ reason: 'Closed in Dashboard' }));
+    }
   }
 
   async closeSession(params: { browser: string }) {
@@ -175,8 +187,9 @@ export class DashboardConnection implements Transport {
   }
 
   async setVisible(params: { visible: boolean }) {
-    if (this._visible === params.visible)
+    if (this._visible === params.visible) {
       return;
+    }
     this._visible = params.visible;
     await this._attachedPage?.setScreencastActive(params.visible);
   }
@@ -209,25 +222,29 @@ export class DashboardConnection implements Transport {
 
   private async _tryRevealPending() {
     const pending = this._pendingReveal;
-    if (!pending)
+    if (!pending) {
       return;
+    }
     const allPages = this._provider.contextEntries().flatMap(e => e.context.pages().map(page => ({ entry: e, page })));
     let page: api.Page | undefined;
     if (pending.pageId !== undefined) {
       page = allPages.find(({ page: p }) => pageId(p) === pending.pageId)?.page;
     } else if (pending.sessionName !== undefined) {
-      page = allPages.find(({ entry }) =>
-        entry.descriptor.title === pending.sessionName
-          && (pending.workspaceDir === undefined || entry.descriptor.workspaceDir === pending.workspaceDir))?.page;
+      page = allPages.find(
+        ({ entry }) =>
+          entry.descriptor.title === pending.sessionName &&
+          (pending.workspaceDir === undefined || entry.descriptor.workspaceDir === pending.workspaceDir)
+      )?.page;
     }
-    if (!page)
+    if (!page) {
       return;
+    }
     this._pendingReveal = undefined;
     try {
       await this._switchAttachedTo(page);
       this._pushTabs();
     } catch {
-      // Best-effort: a failed reveal leaves the dashboard on its current page.
+      /** Best-effort: a failed reveal leaves the dashboard on its current page. */
     }
   }
 
@@ -255,8 +272,9 @@ export class DashboardConnection implements Transport {
 
   async readStream(params: { streamId: string }): Promise<{ data: string; eof: boolean }> {
     const stream = this._streams.get(params.streamId);
-    if (!stream)
+    if (!stream) {
       throw new Error(`Unknown stream: ${params.streamId}`);
+    }
     const buffer = Buffer.alloc(256 * 1024);
     const { bytesRead } = await stream.handle.read(buffer, 0, buffer.length);
     if (bytesRead === 0) {
@@ -302,11 +320,12 @@ export class DashboardConnection implements Transport {
         resolve({ type: 'cancelled' });
         return;
       }
-      // Latest emitAnnotate supersedes any in-flight one on the same connection.
+      /** Latest emitAnnotate supersedes any in-flight one on the same connection. */
       this._resolvePendingAnnotate({ type: 'cancelled' });
       const onAbort = () => {
-        if (this._pendingAnnotate !== pending)
+        if (this._pendingAnnotate !== pending) {
           return;
+        }
         this._pendingAnnotate = undefined;
         pending.dispose();
         this.sendEvent?.('cancelAnnotate', {});
@@ -323,9 +342,10 @@ export class DashboardConnection implements Transport {
   }
 
   private _tryFireAnnotate() {
-    // Defer until a page is attached so the client can fetch a screenshot.
-    if (!this._pendingAnnotate || !this._attachedPage)
+    /** Defer until a page is attached so the client can fetch a screenshot. */
+    if (!this._pendingAnnotate || !this._attachedPage) {
       return;
+    }
     this.sendEvent?.('annotate', {});
   }
 
@@ -337,22 +357,24 @@ export class DashboardConnection implements Transport {
 
   artifactsDirFor(context: api.BrowserContext): string {
     for (const entry of this._provider.contextEntries()) {
-      if (entry.context === context)
+      if (entry.context === context) {
         return entry.descriptor.browser.launchOptions.artifactsDir ?? this._recordingDir;
+      }
     }
     return this._recordingDir;
   }
 
   _pushTabs() {
-    if (this._pushTabsScheduled)
+    if (this._pushTabsScheduled) {
       return;
+    }
     this._pushTabsScheduled = true;
     queueMicrotask(async () => {
       this._pushTabsScheduled = false;
       try {
         this.emitTabs(await this._aggregateTabs());
       } catch {
-        // best-effort
+        /** best-effort */
       }
     });
   }
@@ -363,7 +385,7 @@ export class DashboardConnection implements Transport {
         const sessions = await this._provider.sessions();
         this.emitSessions(sessions);
       } catch {
-        // best-effort
+        /** best-effort */
       }
     })();
   }
@@ -373,31 +395,35 @@ export class DashboardConnection implements Transport {
     const tasks: Promise<Tab>[] = [];
     for (const { browser, context } of this._provider.contextEntries()) {
       for (const page of context.pages()) {
-        tasks.push((async () => ({
-          browser: browserId(browser),
-          context: contextId(context),
-          page: pageId(page),
-          title: await wrapInternal(page, () => page.title()).catch(() => ''),
-          url: page.url(),
-          selected: page === attachedPage,
-          faviconUrl: await faviconUrl(page),
-        }))());
+        tasks.push(
+          (async () => ({
+            browser: browserId(browser),
+            context: contextId(context),
+            page: pageId(page),
+            title: await wrapInternal(page, () => page.title()).catch(() => ''),
+            url: page.url(),
+            selected: page === attachedPage,
+            faviconUrl: await faviconUrl(page),
+          }))()
+        );
       }
     }
     return await Promise.all(tasks);
   }
 
   private async _switchAttachedTo(page: api.Page) {
-    if (this._attachedPage?.page === page)
+    if (this._attachedPage?.page === page) {
       return;
+    }
     this._attachedPage?.dispose();
     const attached = new AttachedPage(this, page);
     this._attachedPage = attached;
     try {
       await attached.init();
     } catch (e) {
-      if (this._attachedPage === attached)
+      if (this._attachedPage === attached) {
         this._attachedPage = undefined;
+      }
       attached.dispose();
       throw e;
     }
@@ -425,8 +451,9 @@ export class DashboardConnection implements Transport {
     this._attachedPage?.dispose();
     this._attachedPage = undefined;
     const next = context.pages()[0];
-    if (next)
+    if (next) {
       void this._switchAttachedTo(next);
+    }
     this._pushTabs();
   }
 }
@@ -444,13 +471,14 @@ class ContextDebugger {
     this._owner = owner;
     this._context = context;
     this._listeners.push(
-        eventsHelper.addEventListener(this._context.debugger, 'apicallsupdated', (apiCalls: ApiCallDelta[]) => this._onApiCallsUpdated(apiCalls)),
-        eventsHelper.addEventListener(this._context.debugger, 'pausedstatechanged', () => this._onPausedStateChanged()),
+      eventsHelper.addEventListener(this._context.debugger, 'apicallsupdated', (apiCalls: ApiCallDelta[]) => this._onApiCallsUpdated(apiCalls)),
+      eventsHelper.addEventListener(this._context.debugger, 'pausedstatechanged', () => this._onPausedStateChanged())
     );
     // eslint-disable-next-line no-restricted-syntax
     const dbg = this._context.debugger as any;
-    if (typeof dbg._enable === 'function')
+    if (typeof dbg._enable === 'function') {
       void dbg._enable().catch(() => {});
+    }
   }
 
   dispose() {
@@ -501,15 +529,17 @@ class ContextDebugger {
         error: delta.error,
       });
     }
-    if (!this._isActive())
+    if (!this._isActive()) {
       return;
+    }
     this._owner.emitApiCalls(this.apiCalls());
     this._updateSource();
   }
 
   private _onPausedStateChanged() {
-    if (!this._isActive())
+    if (!this._isActive()) {
       return;
+    }
     this._owner.emitDebuggerPaused(this.paused());
     this._updateSource();
   }
@@ -554,8 +584,9 @@ class ContextDebugger {
         return;
       }
     }
-    if (force)
+    if (force) {
       this._owner.emitDebuggerSource(this._source);
+    }
   }
 
   private _readSource(file: string): string | undefined {
@@ -585,17 +616,20 @@ class AttachedPage {
     this._page = page;
   }
 
-  get page(): api.Page { return this._page; }
+  get page(): api.Page {
+    return this._page;
+  }
 
   async init() {
     this._listeners.push(
-        eventsHelper.addEventListener(this._page, 'close', () => {
-          this._owner._handleAttachedPageClose(this._page.context());
-        }),
-        eventsHelper.addEventListener(this._page, 'framenavigated', (frame: api.Frame) => {
-          if (frame === this._page.mainFrame())
-            this._owner._pushTabs();
-        }),
+      eventsHelper.addEventListener(this._page, 'close', () => {
+        this._owner._handleAttachedPageClose(this._page.context());
+      }),
+      eventsHelper.addEventListener(this._page, 'framenavigated', (frame: api.Frame) => {
+        if (frame === this._page.mainFrame()) {
+          this._owner._pushTabs();
+        }
+      })
     );
     this._owner._pushTabs();
     if (this._owner.visible()) {
@@ -608,8 +642,9 @@ class AttachedPage {
     this._disposed = true;
     this._listeners.forEach(d => d.dispose());
     this._listeners = [];
-    if (this._screencastRunning)
+    if (this._screencastRunning) {
       wrapInternal(this._page, () => this._page.screencast.stop()).catch(() => {});
+    }
     this._screencastRunning = false;
     this._recordingPath = null;
   }
@@ -625,8 +660,9 @@ class AttachedPage {
   }
 
   async navigate(params: { url: string }) {
-    if (!params.url)
+    if (!params.url) {
       return;
+    }
     await wrapInternal(this._page, () => this._page.goto(params.url));
   }
 
@@ -671,17 +707,20 @@ class AttachedPage {
   async startRecording() {
     const artifactsDir = this._owner.artifactsDirFor(this._page.context());
     this._recordingPath = path.join(artifactsDir, `recording-${Date.now()}.webm`);
-    if (this._screencastRunning)
+    if (this._screencastRunning) {
       await this._restartScreencast(this._page);
+    }
   }
 
   async stopRecording(): Promise<{ streamId: string }> {
     const p = this._recordingPath;
-    if (!p)
+    if (!p) {
       throw new Error('No recording in progress');
+    }
     this._recordingPath = null;
-    if (this._screencastRunning)
+    if (this._screencastRunning) {
       await this._restartScreencast(this._page);
+    }
     const handle = await fs.promises.open(p, 'r');
     const streamId = crypto.randomUUID();
     this._owner._streams.set(streamId, { handle, path: p });
@@ -701,24 +740,30 @@ class AttachedPage {
   }
 
   private async _viewportSize(): Promise<{ width: number; height: number }> {
-    // Pages whose context was created with `viewport: null` (e.g. headed `playwright-cli open --headed`)
-    // have no fixed viewport, so `viewportSize()` returns null. Fall back to the live window size.
+    /**
+     * Pages whose context was created with `viewport: null` (e.g. headed `playwright-cli open --headed`)
+     * have no fixed viewport, so `viewportSize()` returns null. Fall back to the live window size.
+     */
     const vp = this._page.viewportSize();
-    if (vp)
+    if (vp) {
       return vp;
+    }
     return await wrapInternal(this._page, () => this._page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
   }
 
   private async _startScreencast(page: api.Page) {
-    await wrapInternal(page, () => page.screencast.start({
-      onFrame: ({ data, viewportWidth, viewportHeight }) => {
-        if (this._disposed)
-          return;
-        this._owner.emitFrame(data.toString('base64'), viewportWidth, viewportHeight);
-      },
-      size: { width: 1280, height: 800 },
-      ...(this._recordingPath ? { path: this._recordingPath } : {}),
-    }));
+    await wrapInternal(page, () =>
+      page.screencast.start({
+        onFrame: ({ data, viewportWidth, viewportHeight }) => {
+          if (this._disposed) {
+            return;
+          }
+          this._owner.emitFrame(data.toString('base64'), viewportWidth, viewportHeight);
+        },
+        size: { width: 1280, height: 800 },
+        ...(this._recordingPath ? { path: this._recordingPath } : {}),
+      })
+    );
   }
 
   private async _restartScreencast(page: api.Page) {
@@ -743,20 +788,24 @@ function contextId(c: api.BrowserContext): string {
 }
 
 async function faviconUrl(page: api.Page): Promise<string | undefined> {
-  const url = wrapInternal(page, () => page.evaluate(async () => {
-    const response = await fetch(document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href ?? '/favicon.ico');
-    if (!response.ok)
-      return undefined;
-    const blob = await response.blob();
-    if (!blob.type.startsWith('image/'))
-      return undefined;
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  })).catch(() => undefined);
+  const url = wrapInternal(page, () =>
+    page.evaluate(async () => {
+      const response = await fetch(document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href ?? '/favicon.ico');
+      if (!response.ok) {
+        return undefined;
+      }
+      const blob = await response.blob();
+      if (!blob.type.startsWith('image/')) {
+        return undefined;
+      }
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    })
+  ).catch(() => undefined);
   const timeout = new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 3000));
   return await Promise.race([url, timeout]);
 }

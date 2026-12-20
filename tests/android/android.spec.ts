@@ -17,10 +17,10 @@
 import net from 'net';
 import { androidTest as test, expect } from './androidTest';
 
-// Force a separate worker to avoid messing up with `androidDevice` fixture.
+/** Force a separate worker to avoid messing up with `androidDevice` fixture. */
 test.use({ launchOptions: [async ({ launchOptions }, use) => use(launchOptions), { scope: 'worker' }] });
 
-test('androidDevice.close', async function({ playwright }) {
+test('androidDevice.close', async function ({ playwright }) {
   const devices = await playwright._android.devices();
   expect(devices.length).toBe(1);
   const device = devices[0];
@@ -31,7 +31,7 @@ test('androidDevice.close', async function({ playwright }) {
   expect(events).toEqual(['close']);
 });
 
-test('should be able to use a custom port', async function({ playwright }) {
+test('should be able to use a custom port', async function ({ playwright }) {
   const proxyPort = 5038;
   let countOfIncomingConnections = 0;
   let countOfConnections = 0;

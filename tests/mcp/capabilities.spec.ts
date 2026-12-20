@@ -18,33 +18,35 @@ import { test, expect } from './fixtures';
 
 test('test snapshot tool list', async ({ client }) => {
   const { tools } = await client.listTools();
-  expect(new Set(tools.map(t => t.name))).toEqual(new Set([
-    'browser_click',
-    'browser_console_messages',
-    'browser_drag',
-    'browser_drop',
-    'browser_evaluate',
-    'browser_file_upload',
-    'browser_fill_form',
-    'browser_find',
-    'browser_handle_dialog',
-    'browser_hover',
-    'browser_select_option',
-    'browser_type',
-    'browser_close',
-    'browser_emulate_media',
-    'browser_navigate_back',
-    'browser_navigate',
-    'browser_network_request',
-    'browser_network_requests',
-    'browser_press_key',
-    'browser_resize',
-    'browser_run_code_unsafe',
-    'browser_snapshot',
-    'browser_tabs',
-    'browser_take_screenshot',
-    'browser_wait_for',
-  ]));
+  expect(new Set(tools.map(t => t.name))).toEqual(
+    new Set([
+      'browser_click',
+      'browser_console_messages',
+      'browser_drag',
+      'browser_drop',
+      'browser_evaluate',
+      'browser_file_upload',
+      'browser_fill_form',
+      'browser_find',
+      'browser_handle_dialog',
+      'browser_hover',
+      'browser_select_option',
+      'browser_type',
+      'browser_close',
+      'browser_emulate_media',
+      'browser_navigate_back',
+      'browser_navigate',
+      'browser_network_request',
+      'browser_network_requests',
+      'browser_press_key',
+      'browser_resize',
+      'browser_run_code_unsafe',
+      'browser_snapshot',
+      'browser_tabs',
+      'browser_take_screenshot',
+      'browser_wait_for',
+    ])
+  );
 });
 
 test('test capabilities (pdf)', async ({ startClient }) => {

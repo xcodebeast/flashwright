@@ -46,12 +46,15 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
     shardWeights: resolveShardWeightsOption(),
   };
 
-  // Evaluate project filters against config before starting execution. This enables a consistent error message across run modes
+  /** Evaluate project filters against config before starting execution. This enables a consistent error message across run modes */
   projectUtils.filterProjects(config.projects, options.projectFilter);
 
   if (opts.ui || opts.uiHost || opts.uiPort) {
-    if (opts.onlyChanged)
-      throw new Error(`--only-changed is not supported in UI mode. If you'd like that to change, see https://github.com/microsoft/playwright/issues/15075 for more details.`);
+    if (opts.onlyChanged) {
+      throw new Error(
+        `--only-changed is not supported in UI mode. If you'd like that to change, see https://github.com/microsoft/playwright/issues/15075 for more details.`
+      );
+    }
 
     const status = await testServer.runUIMode(opts.config, cliOverrides, {
       host: opts.uiHost,
@@ -62,47 +65,47 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
       project: opts.project || undefined,
       reporter: Array.isArray(opts.reporter) ? opts.reporter : opts.reporter ? [opts.reporter] : undefined,
     });
-    const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
+    const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
     gracefullyProcessExitDoNotHang(exitCode);
     return;
   }
 
-  // Flashwright: --watch is the terminal watch mode that Playwright has behind PWTEST_WATCH.
+  /** Flashwright: --watch is the terminal watch mode that Playwright has behind PWTEST_WATCH. */
   if (process.env.PWTEST_WATCH || opts.watch) {
-    if (opts.onlyChanged)
-      throw new Error(`--only-changed is not supported in watch mode. If you'd like that to change, file an issue and let us know about your usecase for it.`);
+    if (opts.onlyChanged) {
+      throw new Error(
+        `--only-changed is not supported in watch mode. If you'd like that to change, file an issue and let us know about your usecase for it.`
+      );
+    }
 
-    const status = await watchMode.runWatchModeLoop(
-        configLoader.resolveConfigLocation(opts.config),
-        {
-          projects: opts.project,
-          files: args,
-          grep: opts.grep
-        }
-    );
-    const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
+    const status = await watchMode.runWatchModeLoop(configLoader.resolveConfigLocation(opts.config), {
+      projects: opts.project,
+      files: args,
+      grep: opts.grep,
+    });
+    const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
     gracefullyProcessExitDoNotHang(exitCode);
     return;
   }
 
   const status = await testRunner.runAllTestsWithConfig(config, options);
-  const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
-  // Flashwright: in a warm session, the workers' browsers go to the session before this exits.
+  const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
+  /** Flashwright: in a warm session, the workers' browsers go to the session before this exits. */
   gracefullyProcessExitDoNotHang(exitCode, () => flushSessionBrowsers(exitCode));
 }
 
 export async function runTestServerAction(opts: { [key: string]: any }) {
   const host = opts.host;
   const port = opts.port ? +opts.port : undefined;
-  const status = await testServer.runTestServer(opts.config, { }, { host, port });
-  const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
+  const status = await testServer.runTestServer(opts.config, {}, { host, port });
+  const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
   gracefullyProcessExitDoNotHang(exitCode);
 }
 
 export async function clearCache(opts: { [key: string]: any }) {
   const runner = new testRunner.TestRunner(configLoader.resolveConfigLocation(opts.config), {});
   const { status } = await runner.clearCache(runnerReporters.createErrorCollectingReporter(base.terminalScreen));
-  const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
+  const exitCode = status === 'interrupted' ? 130 : status === 'passed' ? 0 : 1;
   gracefullyProcessExitDoNotHang(exitCode);
 }
 
@@ -118,7 +121,7 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
     forbidOnly: options.forbidOnly ? true : undefined,
     fullyParallel: options.fullyParallel ? true : undefined,
     globalTimeout: options.globalTimeout ? parseInt(options.globalTimeout, 10) : undefined,
-    maxFailures: options.x ? 1 : (options.maxFailures ? parseInt(options.maxFailures, 10) : undefined),
+    maxFailures: options.x ? 1 : options.maxFailures ? parseInt(options.maxFailures, 10) : undefined,
     narratedVideo: {
       mode: options.demo ? 'demo' : options.video ? 'on' : undefined,
       zoom: options.videoZoom === false ? false : undefined,
@@ -149,8 +152,9 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
 
   if (options.browser) {
     const browserOpt = options.browser.toLowerCase();
-    if (!['all', 'chromium', 'firefox', 'webkit'].includes(browserOpt))
+    if (!['all', 'chromium', 'firefox', 'webkit'].includes(browserOpt)) {
       throw new Error(`Unsupported browser "${options.browser}", must be one of "all", "chromium", "firefox" or "webkit"`);
+    }
     const browserNames = browserOpt === 'all' ? ['chromium', 'firefox', 'webkit'] : [browserOpt];
     overrides.projects = browserNames.map(browserName => {
       return {
@@ -160,62 +164,65 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
     });
   }
 
-  if (options.headed)
+  if (options.headed) {
     overrides.use.headless = false;
+  }
   if (options.debug === 'inspector') {
     overrides.use.headless = false;
     process.env.PWDEBUG = '1';
   }
-  if (overrides.tsconfig && !fs.existsSync(overrides.tsconfig))
+  if (overrides.tsconfig && !fs.existsSync(overrides.tsconfig)) {
     throw new Error(`--tsconfig "${options.tsconfig}" does not exist`);
+  }
 
   return overrides;
 }
 
 function resolveReporterOption(reporter?: string): ReporterDescription[] | undefined {
-  if (!reporter || !reporter.length)
+  if (!reporter || !reporter.length) {
     return undefined;
+  }
   return reporter.split(',').map((r: string) => [resolveReporter(r)]);
 }
 
 function resolveShuffleOption(shuffle?: string | boolean): string | undefined {
-  if (!shuffle)
+  if (!shuffle) {
     return undefined;
-  if (shuffle === true)
+  }
+  if (shuffle === true) {
     return String(Math.floor(Math.random() * 1e9));
+  }
   return shuffle;
 }
 
 function parseWorkersPerProcess(value: string): number {
   const count = Number(value);
-  if (!Number.isInteger(count) || count < 1)
+  if (!Number.isInteger(count) || count < 1) {
     throw new Error(`--workers-per-process "${value}" must be a positive integer`);
+  }
   return count;
 }
 
 function resolveShardOption(shard?: string): ipc.ConfigCLIOverrides['shard'] {
-  if (!shard)
+  if (!shard) {
     return undefined;
+  }
 
   const shardPair = shard.split('/');
 
   if (shardPair.length !== 2) {
-    throw new Error(
-        `--shard "${shard}", expected format is "current/all", 1-based, for example "3/5".`,
-    );
+    throw new Error(`--shard "${shard}", expected format is "current/all", 1-based, for example "3/5".`);
   }
 
   const current = parseInt(shardPair[0], 10);
   const total = parseInt(shardPair[1], 10);
 
-  if (isNaN(total) || total < 1)
+  if (isNaN(total) || total < 1) {
     throw new Error(`--shard "${shard}" total must be a positive number`);
-
+  }
 
   if (isNaN(current) || current < 1 || current > total) {
-    throw new Error(
-        `--shard "${shard}" current must be a positive number, not greater than shard total`,
-    );
+    throw new Error(`--shard "${shard}" current must be a positive number, not greater than shard total`);
   }
 
   return { current, total };
@@ -223,22 +230,26 @@ function resolveShardOption(shard?: string): ipc.ConfigCLIOverrides['shard'] {
 
 function resolveShardWeightsOption(): TestRunOptions['shardWeights'] {
   const shardWeights = process.env.PWTEST_SHARD_WEIGHTS;
-  if (!shardWeights)
+  if (!shardWeights) {
     return undefined;
+  }
 
   return shardWeights.split(':').map(w => {
     const weight = parseInt(w, 10);
-    if (isNaN(weight) || weight < 0)
+    if (isNaN(weight) || weight < 0) {
       throw new Error(`PWTEST_SHARD_WEIGHTS="${shardWeights}" weights must be non-negative numbers`);
+    }
     return weight;
   });
 }
 
 function resolveReporter(id: string) {
-  if (builtInReporters.includes(id as any))
+  if (builtInReporters.includes(id as any)) {
     return id;
+  }
   const localPath = path.resolve(process.cwd(), id);
-  if (fs.existsSync(localPath))
+  if (fs.existsSync(localPath)) {
     return localPath;
+  }
   return require.resolve(id, { paths: [process.cwd()] });
 }

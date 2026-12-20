@@ -57,44 +57,60 @@ export class WebMCP {
     const tools = await this.tools(progress);
     if (!tools.some(tool => tool.name === name)) {
       const available = tools.map(tool => tool.name);
-      throw new Error(`No WebMCP tool named "${name}".` +
-        (available.length ? ` Available tools: ${available.join(', ')}.` : ' The frame does not register any WebMCP tools.'));
+      throw new Error(
+        `No WebMCP tool named "${name}".` +
+          (available.length ? ` Available tools: ${available.join(', ')}.` : ' The frame does not register any WebMCP tools.')
+      );
     }
-    // Firefox denies the page access to objects created in the utility world, so the input is passed in the main world.
+    /** Firefox denies the page access to objects created in the utility world, so the input is passed in the main world. */
     const world = this._frame._page.browserContext._browser.options.browserType === 'firefox' ? 'main' : 'utility';
-    return await this._frame.evaluateExpression(progress, `params => ${kScriptSource}.callTool(params.name, params.input)`, { isFunction: true, world }, { name, input: input ?? {} });
+    return await this._frame.evaluateExpression(
+      progress,
+      `params => ${kScriptSource}.callTool(params.name, params.input)`,
+      { isFunction: true, world },
+      { name, input: input ?? {} }
+    );
   }
 }
 
 function assertBrowserSupport(page: Page) {
   const { name, browserType, browserProcess, originalLaunchOptions } = page.browserContext._browser.options;
-  if (browserType === 'webkit')
+  if (browserType === 'webkit') {
     throw new Error('WebMCP is not supported in WebKit.');
-  // Only a browser launched by Playwright knows its launch options.
-  if (!browserProcess.process || (name !== 'chromium' && name !== 'firefox'))
+  }
+  /** Only a browser launched by Playwright knows its launch options. */
+  if (!browserProcess.process || (name !== 'chromium' && name !== 'firefox')) {
     return;
+  }
   if (browserType === 'chromium') {
     const features = (originalLaunchOptions.args ?? [])
-        .filter(arg => arg.startsWith('--enable-features='))
-        .flatMap(arg => arg.substring('--enable-features='.length).split(','));
-    if (!features.includes('WebMCP'))
+      .filter(arg => arg.startsWith('--enable-features='))
+      .flatMap(arg => arg.substring('--enable-features='.length).split(','));
+    if (!features.includes('WebMCP')) {
       throw new Error('WebMCP is not enabled. Launch the browser with the "--enable-features=WebMCP" argument.');
+    }
   } else {
-    // The testing preference gates getTools() and invokeTool().
+    /** The testing preference gates getTools() and invokeTool(). */
     const prefs = originalLaunchOptions.firefoxUserPrefs;
-    if (prefs?.['dom.modelcontext.enabled'] !== true || prefs?.['dom.modelcontext.testing.enabled'] !== true)
-      throw new Error('WebMCP is not enabled. Launch the browser with the "dom.modelcontext.enabled" and "dom.modelcontext.testing.enabled" preferences set to true.');
+    if (prefs?.['dom.modelcontext.enabled'] !== true || prefs?.['dom.modelcontext.testing.enabled'] !== true) {
+      throw new Error(
+        'WebMCP is not enabled. Launch the browser with the "dom.modelcontext.enabled" and "dom.modelcontext.testing.enabled" preferences set to true.'
+      );
+    }
   }
 }
 
 function normalizeTool(tool: WebMCPToolDescription): WebMCPToolInfo {
   const annotations: WebMCPToolAnnotations = {};
-  if (tool.annotations?.readOnly)
+  if (tool.annotations?.readOnly) {
     annotations.readOnly = true;
-  if (tool.annotations?.untrustedContent)
+  }
+  if (tool.annotations?.untrustedContent) {
     annotations.untrustedContent = true;
-  if (tool.annotations?.consequential)
+  }
+  if (tool.annotations?.consequential) {
     annotations.consequential = true;
+  }
   return {
     name: tool.name,
     description: tool.description,

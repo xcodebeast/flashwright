@@ -35,7 +35,7 @@ import type * as types from '../types';
 import type { RecentLogsCollector } from '@utils/debugLogger';
 import type * as channels from '../channels';
 
-// Must be kept in sync with bin/install_webkit_wsl.ps1 that provisions the distribution.
+/** Must be kept in sync with bin/install_webkit_wsl.ps1 that provisions the distribution. */
 const kWSLDistribution = 'playwright';
 const kWSLUser = 'pwuser';
 const kWSLHome = '/home/pwuser';
@@ -56,8 +56,9 @@ export class WebKit extends BrowserType {
   override amendEnvironment(env: NodeJS.ProcessEnv, userDataDir: string, isPersistent: boolean, options: types.LaunchOptions): NodeJS.ProcessEnv {
     return {
       ...env,
-      // Cookie jar is only used by the Windows port of WebKit.
-      CURL_COOKIE_JAR_PATH: process.platform === 'win32' && options.channel !== 'webkit-wsl' && isPersistent ? path.join(userDataDir, 'cookiejar.db') : undefined,
+      /** Cookie jar is only used by the Windows port of WebKit. */
+      CURL_COOKIE_JAR_PATH:
+        process.platform === 'win32' && options.channel !== 'webkit-wsl' && isPersistent ? path.join(userDataDir, 'cookiejar.db') : undefined,
     };
   }
 
@@ -66,88 +67,100 @@ export class WebKit extends BrowserType {
   }
 
   override async resolveExecutablePath(options: types.LaunchOptions): Promise<string | undefined> {
-    if (options.channel !== 'webkit-wsl')
+    if (options.channel !== 'webkit-wsl') {
       return super.resolveExecutablePath(options);
-    // executablePath points inside the WSL distribution and is consumed in defaultArgs; the
-    // host command is wsl.exe from the registry.
-    if (options.executablePath && !await wslPathExists(options.executablePath))
+    }
+    /**
+     * executablePath points inside the WSL distribution and is consumed in defaultArgs; the
+     * host command is wsl.exe from the registry.
+     */
+    if (options.executablePath && !(await wslPathExists(options.executablePath))) {
       throw new Error(`Failed to launch webkit because executable doesn't exist at ${options.executablePath}`);
+    }
     return undefined;
   }
 
   override async waitForReadyState(options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
-    if (options.channel !== 'webkit-wsl')
+    if (options.channel !== 'webkit-wsl') {
       return {};
+    }
     const result = new ManualPromise<{ wsEndpoint?: string }>();
     browserLogsCollector.onMessage(message => {
       const match = message.match(/Playwright listening on (ws:\/\/\S+)/);
-      if (match)
+      if (match) {
         result.resolve({ wsEndpoint: match[1] });
+      }
     });
     return result;
   }
 
   override doRewriteStartupLog(logs: string): string {
-    if (logs.includes('Failed to open display') || logs.includes('cannot open display'))
+    if (logs.includes('Failed to open display') || logs.includes('cannot open display')) {
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);
+    }
     return logs;
   }
 
   override attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void {
-    // Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId.
+    /** Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId. */
     transport.send({ method: 'Playwright.close', params: {}, id: kBrowserCloseMessageId });
   }
 
   override async defaultArgs(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string): Promise<string[]> {
     const { args = [], headless } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('--user-data-dir'));
-    if (userDataDirArg)
+    if (userDataDirArg) {
       throw this._createUserDataDirArgMisuseError('--user-data-dir');
-    if (args.find(arg => !arg.startsWith('-')))
+    }
+    if (args.find(arg => !arg.startsWith('-'))) {
       throw new Error('Arguments can not specify page to be opened');
+    }
     const isWSL = options.channel === 'webkit-wsl';
     const webkitArguments = [isWSL ? '--remote-debugging-port=0' : '--inspector-pipe'];
 
     if (isWSL) {
       const wslExecutablePath = options.executablePath || registry.findExecutable('webkit-wsl')!.wslExecutablePath!;
-      webkitArguments.unshift(
-          '-d', kWSLDistribution,
-          '-u', kWSLUser,
-          '--cd', kWSLHome,
-          '--',
-          wslExecutablePath,
-      );
+      webkitArguments.unshift('-d', kWSLDistribution, '-u', kWSLUser, '--cd', kWSLHome, '--', wslExecutablePath);
     }
 
-    if (process.platform === 'win32' && !isWSL)
+    if (process.platform === 'win32' && !isWSL) {
       webkitArguments.push('--disable-accelerated-compositing');
-    if (headless)
+    }
+    if (headless) {
       webkitArguments.push('--headless');
-    if (isPersistent)
+    }
+    if (isPersistent) {
       webkitArguments.push(`--user-data-dir=${isWSL ? await translatePathToWSL(userDataDir) : userDataDir}`);
-    else
+    } else {
       webkitArguments.push(`--no-startup-window`);
+    }
     const proxy = options.proxyOverride || options.proxy;
     if (proxy) {
       if (process.platform === 'darwin') {
         webkitArguments.push(`--proxy=${proxy.server}`);
-        if (proxy.bypass)
+        if (proxy.bypass) {
           webkitArguments.push(`--proxy-bypass-list=${proxy.bypass}`);
+        }
       } else if (process.platform === 'linux' || isWSL) {
         webkitArguments.push(`--proxy=${proxy.server}`);
-        if (proxy.bypass)
+        if (proxy.bypass) {
           webkitArguments.push(...proxy.bypass.split(',').map(t => `--ignore-host=${t}`));
+        }
       } else if (process.platform === 'win32') {
-        // Enable socks5 hostname resolution on Windows. Workaround can be removed once fixed upstream.
-        // See https://github.com/microsoft/playwright/issues/20451
+        /**
+         * Enable socks5 hostname resolution on Windows. Workaround can be removed once fixed upstream.
+         * See https://github.com/microsoft/playwright/issues/20451
+         */
         webkitArguments.push(`--curl-proxy=${proxy.server.replace(/^socks5:\/\//, 'socks5h://')}`);
-        if (proxy.bypass)
+        if (proxy.bypass) {
           webkitArguments.push(`--curl-noproxy=${proxy.bypass}`);
+        }
       }
     }
     webkitArguments.push(...args);
-    if (isPersistent)
+    if (isPersistent) {
       webkitArguments.push('about:blank');
+    }
     return webkitArguments;
   }
 }

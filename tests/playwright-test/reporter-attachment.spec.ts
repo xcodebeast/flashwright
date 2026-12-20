@@ -18,8 +18,9 @@ import path from 'path';
 import { test, expect } from './playwright-test-fixtures';
 
 test('render text attachment', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}, testInfo) => {
         testInfo.attachments.push({
@@ -30,7 +31,9 @@ test('render text attachment', async ({ runInlineTest }) => {
         expect(1).toBe(0);
       });
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   const text = result.output;
   expect(text).toContain('    attachment #1: attachment (text/plain) ─────────────────────────────────────────────────────────');
   expect(text).toContain('    Hello world');
@@ -39,8 +42,9 @@ test('render text attachment', async ({ runInlineTest }) => {
 });
 
 test('render screenshot attachment', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}, testInfo) => {
         testInfo.attachments.push({
@@ -51,7 +55,9 @@ test('render screenshot attachment', async ({ runInlineTest }) => {
         expect(1).toBe(0);
       });
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   const text = result.output.replace(/\\/g, '/');
   expect(text).toContain('    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────');
   expect(text).toContain('    test-results/a-one/some/path.png');
@@ -60,8 +66,9 @@ test('render screenshot attachment', async ({ runInlineTest }) => {
 });
 
 test('render trace attachment', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('one', async ({}, testInfo) => {
         testInfo.attachments.push({
@@ -72,7 +79,9 @@ test('render trace attachment', async ({ runInlineTest }) => {
         expect(1).toBe(0);
       });
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   const text = result.output.replace(/\\/g, '/');
   expect(text).toContain('    attachment #1: trace (application/zip) ─────────────────────────────────────────────────────────');
   expect(text).toContain('    test-results/a-one/my dir with space/trace.zip');
@@ -82,8 +91,9 @@ test('render trace attachment', async ({ runInlineTest }) => {
 });
 
 test(`testInfo.attach errors`, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail1', async ({}, testInfo) => {
         await testInfo.attach('name', { path: 'foo.txt' });
@@ -95,7 +105,9 @@ test(`testInfo.attach errors`, async ({ runInlineTest }) => {
         await testInfo.attach('name', {});
       });
     `,
-  }, { reporter: 'line', workers: 1 });
+    },
+    { reporter: 'line', workers: 1 }
+  );
   const text = result.output.replace(/\\/g, '/');
   expect(text).toMatch(/Error: ENOENT: no such file or directory, copyfile '.*foo.txt.*'/);
   expect(text).toContain(`Exactly one of "path" and "body" must be specified`);
@@ -105,21 +117,25 @@ test(`testInfo.attach errors`, async ({ runInlineTest }) => {
 });
 
 test(`testInfo.attach errors with empty path`, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({}, testInfo) => {
         await testInfo.attach('name', { path: '' });
       });
     `,
-  }, { reporter: 'line', workers: 1 });
+    },
+    { reporter: 'line', workers: 1 }
+  );
   expect(result.output).toMatch(/Error: ENOENT: no such file or directory, copyfile ''/);
   expect(result.exitCode).toBe(1);
 });
 
 test(`testInfo.attach error in fixture`, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({}, use, testInfo) => {
@@ -130,7 +146,9 @@ test(`testInfo.attach error in fixture`, async ({ runInlineTest }) => {
       test('fail1', async ({ fixture }) => {
       });
     `,
-  }, { reporter: 'line', workers: 1 });
+    },
+    { reporter: 'line', workers: 1 }
+  );
   const text = result.output.replace(/\\/g, '/');
   expect(text).toMatch(/Error: ENOENT: no such file or directory, copyfile '.*foo.txt.*'/);
   expect(result.exitCode).toBe(1);
@@ -301,8 +319,9 @@ test(`testInfo.attach throw if name is not string`, async ({ runInlineTest }) =>
 });
 
 test('render text attachment with multiple lines', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('one', async ({}, testInfo) => {
         testInfo.attachments.push({
@@ -313,7 +332,9 @@ test('render text attachment with multiple lines', async ({ runInlineTest }) => 
         expect(1).toBe(0);
       });
     `,
-  }, { reporter: 'line' });
+    },
+    { reporter: 'line' }
+  );
   const text = result.output;
   expect(text).toContain('    attachment #1: attachment (text/plain) ─────────────────────────────────────────────────────────');
   expect(text).toContain('    First line');
@@ -323,9 +344,18 @@ test('render text attachment with multiple lines', async ({ runInlineTest }) => 
   expect(result.exitCode).toBe(1);
 });
 
-test('attaching inside boxed fixture should not log error', { annotation: [{ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37147' }, { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37747' }] }, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+test(
+  'attaching inside boxed fixture should not log error',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37147' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37747' },
+    ],
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'a.test.ts': `
       import { test as base } from '@playwright/test';
 
       const test = base.extend<{ myFixture: void }>({
@@ -347,7 +377,11 @@ test('attaching inside boxed fixture should not log error', { annotation: [{ typ
         expect(1).toBe(0);
       });
     `,
-  }, { reporter: 'line' }, {});
-  expect(result.output).not.toContain('step id not found');
-  expect(result.exitCode).toBe(1);
-});
+      },
+      { reporter: 'line' },
+      {}
+    );
+    expect(result.output).not.toContain('step id not found');
+    expect(result.exitCode).toBe(1);
+  }
+);

@@ -34,15 +34,15 @@ import type { TestError, TestResult, TestStep } from '../../types/testReporter';
 export type EnvByProjectId = Map<string, Record<string, string | undefined>>;
 
 export class Dispatcher {
-  // Worker slot is claimed when it has jobDispatcher assigned.
-  private _workerSlots: { worker?: WorkerHost, jobDispatcher?: JobDispatcher }[] = [];
+  /** Worker slot is claimed when it has jobDispatcher assigned. */
+  private _workerSlots: { worker?: WorkerHost; jobDispatcher?: JobDispatcher }[] = [];
   private _queue: TestGroup[] = [];
   private _isolatedJobs = new Set<TestGroup>();
   private _workerLimitPerProjectId = new Map<string, number>();
   private _queuedOrRunningHashCount = new Map<string, number>();
   private _finished = new ManualPromise<void>();
   private _isStopped = true;
-  // Teardown phases keep running after maxFailures, so that cleanup is not skipped.
+  /** Teardown phases keep running after maxFailures, so that cleanup is not skipped. */
   private _ignoreMaxFailures: boolean;
 
   private _testRun: TestRun;
@@ -54,82 +54,92 @@ export class Dispatcher {
     this._testRun = testRun;
     this._ignoreMaxFailures = !!options.ignoreMaxFailures;
     for (const project of testRun.config.projects) {
-      if (project.workers)
+      if (project.workers) {
         this._workerLimitPerProjectId.set(project.id, project.workers);
+      }
     }
   }
 
   private _heldLocks(): Set<string> {
     const heldLocks = new Set<string>();
     for (const slot of this._workerSlots) {
-      for (const lock of slot.jobDispatcher?.job.locks || [])
+      for (const lock of slot.jobDispatcher?.job.locks || []) {
         heldLocks.add(lock);
+      }
     }
     return heldLocks;
   }
 
   private _findFirstJobToRun() {
     const heldLocks = this._heldLocks();
-    // Always pick the first job that can be run while respecting the project worker limit.
+    /** Always pick the first job that can be run while respecting the project worker limit. */
     for (let index = 0; index < this._queue.length; index++) {
       const job = this._queue[index];
-      // Isolated retries only run one at a time, after all other jobs have finished.
-      if (this._isolatedJobs.has(job) && this._workerSlots.some(w => !!w.jobDispatcher))
+      /** Isolated retries only run one at a time, after all other jobs have finished. */
+      if (this._isolatedJobs.has(job) && this._workerSlots.some(w => !!w.jobDispatcher)) {
         continue;
-      if (job.locks.some(lock => heldLocks.has(lock)))
+      }
+      if (job.locks.some(lock => heldLocks.has(lock))) {
         continue;
+      }
       const projectIdWorkerLimit = this._workerLimitPerProjectId.get(job.projectId);
-      if (!projectIdWorkerLimit)
+      if (!projectIdWorkerLimit) {
         return index;
+      }
       const runningWorkersWithSameProjectId = this._workerSlots.filter(w => w.jobDispatcher?.job.projectId === job.projectId).length;
-      if (runningWorkersWithSameProjectId < projectIdWorkerLimit)
+      if (runningWorkersWithSameProjectId < projectIdWorkerLimit) {
         return index;
+      }
     }
     return -1;
   }
 
   private _scheduleJobs() {
-    // Finishing a job releases its locks, which may unblock multiple queued jobs.
+    /** Finishing a job releases its locks, which may unblock multiple queued jobs. */
     while (this._scheduleJob()) {}
   }
 
   private _scheduleJob(): boolean {
-    // NOTE: keep this method synchronous for easier reasoning.
+    /** NOTE: keep this method synchronous for easier reasoning. */
 
-    // 0. No more running jobs after stop, no scheduling without a free worker.
-    if (this._isStopped || !this._workerSlots.some(w => !w.jobDispatcher))
-      return false;
-
-    // 1. Find a job to run.
-    const jobIndex = this._findFirstJobToRun();
-    if (jobIndex === -1)
-      return false;
-    const job = this._queue[jobIndex];
-
-    // 2. Find a worker with the same hash, or just some free worker.
-    let workerIndex = this._workerSlots.findIndex(w => !w.jobDispatcher && w.worker && w.worker.hash() === job.workerHash && !w.worker.didSendStop());
-    if (workerIndex === -1)
-      workerIndex = this._workerSlots.findIndex(w => !w.jobDispatcher);
-    if (workerIndex === -1) {
-      // No workers available, bail out.
+    /** 0. No more running jobs after stop, no scheduling without a free worker. */
+    if (this._isStopped || !this._workerSlots.some(w => !w.jobDispatcher)) {
       return false;
     }
 
-    // 3. Claim both the job and the worker slot.
+    /** 1. Find a job to run. */
+    const jobIndex = this._findFirstJobToRun();
+    if (jobIndex === -1) {
+      return false;
+    }
+    const job = this._queue[jobIndex];
+
+    /** 2. Find a worker with the same hash, or just some free worker. */
+    let workerIndex = this._workerSlots.findIndex(w => !w.jobDispatcher && w.worker && w.worker.hash() === job.workerHash && !w.worker.didSendStop());
+    if (workerIndex === -1) {
+      workerIndex = this._workerSlots.findIndex(w => !w.jobDispatcher);
+    }
+    if (workerIndex === -1) {
+      /** No workers available, bail out. */
+      return false;
+    }
+
+    /** 3. Claim both the job and the worker slot. */
     this._queue.splice(jobIndex, 1);
     const jobDispatcher = new JobDispatcher(job, this._testRun, this._ignoreMaxFailures ? undefined : () => this.stop().catch(() => {}));
-    // Flashwright: the next job this worker can run, for preloadPages. With one worker it is the
-    // next one it runs.
+    /**
+     * Flashwright: the next job this worker can run, for preloadPages. With one worker it is the
+     * next one it runs.
+     */
     jobDispatcher.nextTestId = this._queue.find(next => next.workerHash === job.workerHash)?.tests[0]?.id;
     this._workerSlots[workerIndex].jobDispatcher = jobDispatcher;
 
-    // 4. Run the job. This is the only async operation.
+    /** 4. Run the job. This is the only async operation. */
     void this._runJobInWorker(workerIndex, jobDispatcher).then(() => {
-
-      // 5. Release the worker slot.
+      /** 5. Release the worker slot. */
       this._workerSlots[workerIndex].jobDispatcher = undefined;
 
-      // 6. Check whether we are done or should schedule other jobs.
+      /** 6. Check whether we are done or should schedule other jobs. */
       this._checkFinished();
       this._scheduleJobs();
     });
@@ -139,50 +149,58 @@ export class Dispatcher {
   private async _runJobInWorker(index: number, jobDispatcher: JobDispatcher) {
     const job = jobDispatcher.job;
 
-    // 0. Perhaps skip the whole job?
-    if (jobDispatcher.skipWholeJob())
+    /** 0. Perhaps skip the whole job? */
+    if (jobDispatcher.skipWholeJob()) {
       return;
+    }
 
     let worker = this._workerSlots[index].worker;
 
-    // 1. Restart the worker if it has the wrong hash or is being stopped already.
+    /** 1. Restart the worker if it has the wrong hash or is being stopped already. */
     if (worker && (worker.hash() !== job.workerHash || worker.didSendStop())) {
       await worker.stop();
       worker = undefined;
-      if (this._isStopped) // Check stopped signal after async hop.
+      /** Check stopped signal after async hop. */
+      if (this._isStopped) {
         return;
+      }
     }
 
-    // 2. Start the worker if it is down.
+    /** 2. Start the worker if it is down. */
     let startError;
     if (!worker) {
       worker = this._createWorker(job, index, ipc.serializeConfig(this._testRun.config, true));
       this._workerSlots[index].worker = worker;
-      worker.on('exit', () => this._workerSlots[index].worker = undefined);
+      worker.on('exit', () => (this._workerSlots[index].worker = undefined));
       startError = await worker.start();
-      if (this._isStopped) // Check stopped signal after async hop.
+      /** Check stopped signal after async hop. */
+      if (this._isStopped) {
         return;
+      }
     }
 
-    // 3. Finally, run some tests in the worker! Or fail all of them because of startup error...
-    if (startError)
+    /** 3. Finally, run some tests in the worker! Or fail all of them because of startup error... */
+    if (startError) {
       jobDispatcher.onExit(startError);
-    else
+    } else {
       jobDispatcher.runInWorker(worker);
+    }
     const result = await jobDispatcher.jobResult;
     this._updateCounterForWorkerHash(job.workerHash, -1);
 
-    // 4. When worker encounters error, we stop it and create a new one.
-    //    We also do not keep the worker alive if it cannot serve any more jobs.
+    /**
+     * 4. When worker encounters error, we stop it and create a new one.
+     *    We also do not keep the worker alive if it cannot serve any more jobs.
+     */
     if (result.didFail) {
       void worker.stop({ didFail: true });
-      // Flashwright: a failure means a replacement worker; have the next one ready in advance.
+      /** Flashwright: a failure means a replacement worker; have the next one ready in advance. */
       recordWorkerRestart(!!result.remainingJob || !!this._queue.length);
     } else if (this._isWorkerRedundant(worker)) {
       void worker.stop();
     }
 
-    // 5. Possibly queue new jobs with leftover tests and/or retries.
+    /** 5. Possibly queue new jobs with leftover tests and/or retries. */
     if (!this._isStopped) {
       if (result.remainingJob) {
         this._queue.unshift(result.remainingJob);
@@ -197,16 +215,19 @@ export class Dispatcher {
   }
 
   private _checkFinished() {
-    if (this._finished.isDone())
+    if (this._finished.isDone()) {
       return;
+    }
 
-    // Check that we have no more work to do.
-    if (this._queue.length && !this._isStopped)
+    /** Check that we have no more work to do. */
+    if (this._queue.length && !this._isStopped) {
       return;
+    }
 
-    // Make sure all workers have finished the current job.
-    if (this._workerSlots.some(w => !!w.jobDispatcher))
+    /** Make sure all workers have finished the current job. */
+    if (this._workerSlots.some(w => !!w.jobDispatcher)) {
       return;
+    }
 
     this._finished.resolve();
   }
@@ -214,8 +235,9 @@ export class Dispatcher {
   private _isWorkerRedundant(worker: WorkerHost) {
     let workersWithSameHash = 0;
     for (const slot of this._workerSlots) {
-      if (slot.worker && !slot.worker.didSendStop() && slot.worker.hash() === worker.hash())
+      if (slot.worker && !slot.worker.didSendStop() && slot.worker.hash() === worker.hash()) {
         workersWithSameHash++;
+      }
     }
     return workersWithSameHash > this._queuedOrRunningHashCount.get(worker.hash())!;
   }
@@ -227,21 +249,26 @@ export class Dispatcher {
   async run(testGroups: TestGroup[], extraEnvByProjectId: EnvByProjectId) {
     this._extraEnvByProjectId = extraEnvByProjectId;
     this._queue = testGroups;
-    for (const group of testGroups)
+    for (const group of testGroups) {
       this._updateCounterForWorkerHash(group.workerHash, +1);
+    }
     this._isStopped = false;
     this._workerSlots = [];
-    // 0. Stop right away if we have reached max failures.
-    if (!this._ignoreMaxFailures && this._testRun.hasReachedMaxFailures())
+    /** 0. Stop right away if we have reached max failures. */
+    if (!this._ignoreMaxFailures && this._testRun.hasReachedMaxFailures()) {
       void this.stop();
-    // 1. Allocate workers.
-    for (let i = 0; i < this._testRun.config.config.workers; i++)
+    }
+    /** 1. Allocate workers. */
+    for (let i = 0; i < this._testRun.config.config.workers; i++) {
       this._workerSlots.push({});
-    // 2. Schedule enough jobs.
+    }
+    /** 2. Schedule enough jobs. */
     this._scheduleJobs();
     this._checkFinished();
-    // 3. More jobs are scheduled when the worker becomes free.
-    // 4. Wait for all jobs to finish.
+    /**
+     * 3. More jobs are scheduled when the worker becomes free.
+     * 4. Wait for all jobs to finish.
+     */
     await this._finished;
   }
 
@@ -260,14 +287,17 @@ export class Dispatcher {
     const handleOutput = (params: ipc.TestOutputPayload) => {
       const chunk = chunkFromParams(params);
       if (worker.didFail()) {
-        // Note: we keep reading stdio from workers that are currently stopping after failure,
-        // to debug teardown issues. However, we avoid spoiling the test result from
-        // the next retry.
+        /**
+         * Note: we keep reading stdio from workers that are currently stopping after failure,
+         * to debug teardown issues. However, we avoid spoiling the test result from
+         * the next retry.
+         */
         return { chunk };
       }
       const currentlyRunning = this._workerSlots[parallelIndex].jobDispatcher?.currentlyRunning();
-      if (!currentlyRunning)
+      if (!currentlyRunning) {
         return { chunk };
+      }
       return { chunk, test: currentlyRunning.test, result: currentlyRunning.result };
     };
     worker.on('stdOut', (params: ipc.TestOutputPayload) => {
@@ -288,8 +318,9 @@ export class Dispatcher {
         workerIndex: worker.workerIndex,
         parallelIndex: worker.parallelIndex,
       };
-      for (const error of params.fatalErrors)
+      for (const error of params.fatalErrors) {
         this._testRun.reporter.onError?.(error, workerInfo);
+      }
     });
     worker.on('processError', (error: TestError) => {
       this._testRun.hasWorkerErrors = true;
@@ -307,8 +338,9 @@ export class Dispatcher {
   }
 
   async stop(options?: { detachTeardown?: boolean }) {
-    if (this._isStopped)
+    if (this._isStopped) {
       return;
+    }
     this._isStopped = true;
     await Promise.all(this._workerSlots.map(({ worker }) => worker?.stop(options)));
     this._checkFinished();
@@ -316,21 +348,21 @@ export class Dispatcher {
 }
 
 class JobDispatcher {
-  jobResult = new ManualPromise<{ remainingJob?: TestGroup, isolatedRetriesJob?: TestGroup, didFail: boolean }>();
+  jobResult = new ManualPromise<{ remainingJob?: TestGroup; isolatedRetriesJob?: TestGroup; didFail: boolean }>();
 
   readonly job: TestGroup;
   nextTestId: string | undefined;
   private _testRun: TestRun;
-  // Missing callback means that maxFailures should be ignored, e.g. in teardown phases.
+  /** Missing callback means that maxFailures should be ignored, e.g. in teardown phases. */
   private _onMaxFailuresReached?: () => void;
   private _listeners: RegisteredListener[] = [];
   private _failedTests = new Set<testNs.TestCase>();
-  private _failedWithNonRetriableError = new Set<testNs.TestCase|testNs.Suite>();
+  private _failedWithNonRetriableError = new Set<testNs.TestCase | testNs.Suite>();
   private _remainingByTestId = new Map<string, testNs.TestCase>();
-  private _dataByTestId = new Map<string, { test: testNs.TestCase, result: TestResult, steps: Map<string, TestStep> }>();
+  private _dataByTestId = new Map<string, { test: testNs.TestCase; result: TestResult; steps: Map<string, TestStep> }>();
   private _parallelIndex = 0;
   private _workerIndex = 0;
-  private _currentlyRunning: { test: testNs.TestCase, result: TestResult } | undefined;
+  private _currentlyRunning: { test: testNs.TestCase; result: TestResult } | undefined;
 
   constructor(job: TestGroup, testRun: TestRun, onMaxFailuresReached?: () => void) {
     this.job = job;
@@ -346,7 +378,7 @@ class JobDispatcher {
   private _onTestBegin(params: ipc.TestBeginPayload) {
     const test = this._remainingByTestId.get(params.testId);
     if (!test) {
-      // TODO: this should never be the case, report an internal error?
+      /** TODO: this should never be the case, report an internal error? */
       return;
     }
     const result = test._appendTestResult();
@@ -360,39 +392,45 @@ class JobDispatcher {
 
   private _onTestEnd(params: ipc.TestEndPayload) {
     if (this._isStoppedByMaxFailures()) {
-      // Do not show more than one error to avoid confusion, but report
-      // as interrupted to indicate that we did actually start the test.
+      /**
+       * Do not show more than one error to avoid confusion, but report
+       * as interrupted to indicate that we did actually start the test.
+       */
       params.status = 'interrupted';
       params.errors = [];
     }
     const data = this._dataByTestId.get(params.testId);
     if (!data) {
-      // TODO: this should never be the case, report an internal error?
+      /** TODO: this should never be the case, report an internal error? */
       return;
     }
     this._dataByTestId.delete(params.testId);
     this._remainingByTestId.delete(params.testId);
     params.usedSnapshotPaths?.forEach(file => this._testRun.usedSnapshotPaths.add(file));
-    // The last attempt of a test decides: a retry that matched leaves nothing to accept.
+    /** The last attempt of a test decides: a retry that matched leaves nothing to accept. */
     this._testRun.snapshotsToAccept.set(params.testId, params.snapshotsToAccept ?? []);
-    if (params.narratedVideoRecording)
+    if (params.narratedVideoRecording) {
       this._testRun.narratedVideoRecordings.set(params.testId, params.narratedVideoRecording);
-    else
+    } else {
       this._testRun.narratedVideoRecordings.delete(params.testId);
+    }
     const { result, test } = data;
     result.duration = params.duration;
     result.errors = params.errors;
     result.error = result.errors[0];
     result.status = params.status;
     result.annotations = params.annotations;
-    test.annotations = [...params.annotations]; // last test result wins
+    /** last test result wins */
+    test.annotations = [...params.annotations];
     test.expectedStatus = params.expectedStatus;
     test.timeout = params.timeout;
     const isFailure = result.status !== 'skipped' && result.status !== test.expectedStatus;
-    if (isFailure)
+    if (isFailure) {
       this._failedTests.add(test);
-    if (params.hasNonRetriableError)
+    }
+    if (params.hasNonRetriableError) {
       this._addNonretriableTestAndSerialModeParents(test);
+    }
     this._reportTestEnd(test, result);
     this._currentlyRunning = undefined;
   }
@@ -400,15 +438,16 @@ class JobDispatcher {
   private _addNonretriableTestAndSerialModeParents(test: testNs.TestCase) {
     this._failedWithNonRetriableError.add(test);
     for (let parent: testNs.Suite | undefined = test.parent; parent; parent = parent.parent) {
-      if (parent._parallelMode === 'serial')
+      if (parent._parallelMode === 'serial') {
         this._failedWithNonRetriableError.add(parent);
+      }
     }
   }
 
   private _onStepBegin(params: ipc.StepBeginPayload) {
     const data = this._dataByTestId.get(params.testId);
     if (!data) {
-      // The test has finished, but steps are still coming. Just ignore them.
+      /** The test has finished, but steps are still coming. Just ignore them. */
       return;
     }
     const { result, steps, test } = data;
@@ -438,7 +477,7 @@ class JobDispatcher {
   private _onStepEnd(params: ipc.StepEndPayload) {
     const data = this._dataByTestId.get(params.testId);
     if (!data) {
-      // The test has finished, but steps are still coming. Just ignore them.
+      /** The test has finished, but steps are still coming. Just ignore them. */
       return;
     }
     const { result, steps, test } = data;
@@ -448,10 +487,12 @@ class JobDispatcher {
       return;
     }
     step.duration = params.wallTime - step.startTime.getTime();
-    if (params.error)
+    if (params.error) {
       step.error = params.error;
-    if (params.suggestedRebaseline)
+    }
+    if (params.suggestedRebaseline) {
       addSuggestedRebaseline(step.location!, params.suggestedRebaseline);
+    }
     step.annotations = params.annotations;
     steps.delete(params.stepId);
     this._testRun.reporter.onStepEnd?.(test, result, step);
@@ -460,28 +501,29 @@ class JobDispatcher {
   private _onAttach(params: ipc.AttachmentPayload) {
     const data = this._dataByTestId.get(params.testId)!;
     if (!data) {
-      // The test has finished, but attachments are still coming. Just ignore them.
+      /** The test has finished, but attachments are still coming. Just ignore them. */
       return;
     }
     const attachment = {
       name: params.name,
       path: params.path,
       contentType: params.contentType,
-      body: params.body !== undefined ? Buffer.from(params.body, 'base64') : undefined
+      body: params.body !== undefined ? Buffer.from(params.body, 'base64') : undefined,
     };
     data.result.attachments.push(attachment);
     if (params.stepId) {
       const step = data.steps.get(params.stepId);
-      if (step)
+      if (step) {
         step.attachments.push(attachment);
-      else
+      } else {
         this._testRun.reporter.onStdErr?.('Internal error: step id not found: ' + params.stepId);
+      }
     }
   }
 
   private _failTestWithErrors(test: testNs.TestCase, errors: TestError[]) {
     const runData = this._dataByTestId.get(test.id);
-    // There might be a single test that has started but has not finished yet.
+    /** There might be a single test that has started but has not finished yet. */
     let result: TestResult;
     if (runData) {
       result = runData.result;
@@ -498,29 +540,44 @@ class JobDispatcher {
 
   private _massSkipTestsFromRemaining(testIds: Set<string>, errors: TestError[]) {
     for (const test of this._remainingByTestId.values()) {
-      if (!testIds.has(test.id))
+      if (!testIds.has(test.id)) {
         continue;
+      }
       if (!this._isStoppedByMaxFailures()) {
         this._failTestWithErrors(test, errors);
-        errors = []; // Only report errors for the first test.
+        /** Only report errors for the first test. */
+        errors = [];
       }
       this._remainingByTestId.delete(test.id);
     }
     if (errors.length) {
-      // We had fatal errors after all tests have passed - most likely in some teardown.
-      // Let's just fail the test run.
+      /**
+       * We had fatal errors after all tests have passed - most likely in some teardown.
+       * Let's just fail the test run.
+       */
       this._testRun.hasWorkerErrors = true;
-      for (const error of errors)
+      for (const error of errors) {
         this._testRun.reporter.onError?.(error);
+      }
     }
   }
 
   private _onDone(params: ipc.DonePayload & { unexpectedExitError?: TestError }) {
-    // We won't file remaining if:
-    // - there are no remaining
-    // - we are here not because something failed
-    // - no unrecoverable worker error
-    if (!this._remainingByTestId.size && !this._failedTests.size && !params.fatalErrors.length && !params.skipTestsDueToSetupFailure.length && !params.fatalUnknownTestIds && !params.unexpectedExitError && !params.stoppedDueToUnhandledErrorInTestFail) {
+    /**
+     * We won't file remaining if:
+     * - there are no remaining
+     * - we are here not because something failed
+     * - no unrecoverable worker error
+     */
+    if (
+      !this._remainingByTestId.size &&
+      !this._failedTests.size &&
+      !params.fatalErrors.length &&
+      !params.skipTestsDueToSetupFailure.length &&
+      !params.fatalUnknownTestIds &&
+      !params.unexpectedExitError &&
+      !params.stoppedDueToUnhandledErrorInTestFail
+    ) {
       this._finished({ didFail: false });
       return;
     }
@@ -534,56 +591,69 @@ class JobDispatcher {
     }
 
     if (params.fatalErrors.length) {
-      // In case of fatal errors, report first remaining test as failing with these errors,
-      // and all others as skipped.
+      /**
+       * In case of fatal errors, report first remaining test as failing with these errors,
+       * and all others as skipped.
+       */
       this._massSkipTestsFromRemaining(new Set(this._remainingByTestId.keys()), params.fatalErrors);
     }
-    // Handle tests that should be skipped because of the setup failure.
+    /** Handle tests that should be skipped because of the setup failure. */
     this._massSkipTestsFromRemaining(new Set(params.skipTestsDueToSetupFailure), []);
 
     if (params.unexpectedExitError) {
-      // When worker exits during a test, we blame the test itself.
-      //
-      // The most common situation when worker exits while not running a test is:
-      //   worker failed to require the test file (at the start) because of an exception in one of imports.
-      // In this case, "skip" all remaining tests, to avoid running into the same exception over and over.
-      if (this._currentlyRunning)
+      /**
+       * When worker exits during a test, we blame the test itself.
+       *
+       * The most common situation when worker exits while not running a test is:
+       *   worker failed to require the test file (at the start) because of an exception in one of imports.
+       * In this case, "skip" all remaining tests, to avoid running into the same exception over and over.
+       */
+      if (this._currentlyRunning) {
         this._massSkipTestsFromRemaining(new Set([this._currentlyRunning.test.id]), [params.unexpectedExitError]);
-      else
+      } else {
         this._massSkipTestsFromRemaining(new Set(this._remainingByTestId.keys()), [params.unexpectedExitError]);
+      }
     }
 
     const retryCandidates = new Set<testNs.TestCase>();
     const serialSuitesWithFailures = new Set<testNs.Suite>();
 
     for (const failedTest of this._failedTests) {
-      if (this._failedWithNonRetriableError.has(failedTest))
+      if (this._failedWithNonRetriableError.has(failedTest)) {
         continue;
+      }
       retryCandidates.add(failedTest);
 
       let outermostSerialSuite: testNs.Suite | undefined;
       for (let parent: testNs.Suite | undefined = failedTest.parent; parent; parent = parent.parent) {
-        if (parent._parallelMode ===  'serial')
+        if (parent._parallelMode === 'serial') {
           outermostSerialSuite = parent;
+        }
       }
-      if (outermostSerialSuite && !this._failedWithNonRetriableError.has(outermostSerialSuite))
+      if (outermostSerialSuite && !this._failedWithNonRetriableError.has(outermostSerialSuite)) {
         serialSuitesWithFailures.add(outermostSerialSuite);
+      }
     }
 
-    // If we have failed tests that belong to a serial suite,
-    // we should skip all future tests from the same serial suite.
+    /**
+     * If we have failed tests that belong to a serial suite,
+     * we should skip all future tests from the same serial suite.
+     */
     const testsBelongingToSomeSerialSuiteWithFailures = [...this._remainingByTestId.values()].filter(test => {
       let parent: testNs.Suite | undefined = test.parent;
-      while (parent && !serialSuitesWithFailures.has(parent))
+      while (parent && !serialSuitesWithFailures.has(parent)) {
         parent = parent.parent;
+      }
       return !!parent;
     });
     this._massSkipTestsFromRemaining(new Set(testsBelongingToSomeSerialSuiteWithFailures.map(test => test.id)), []);
 
     for (const serialSuite of serialSuitesWithFailures) {
-      // Add all tests from failed serial suites for possible retry.
-      // These will only be retried together, because they have the same
-      // "retries" setting and the same number of previous runs.
+      /**
+       * Add all tests from failed serial suites for possible retry.
+       * These will only be retried together, because they have the same
+       * "retries" setting and the same number of previous runs.
+       */
       serialSuite.allTests().forEach(test => retryCandidates.add(test));
     }
 
@@ -591,28 +661,31 @@ class JobDispatcher {
     const isolatedRetries: testNs.TestCase[] = [];
     for (const test of retryCandidates) {
       if (test.results.length < test.retries + 1) {
-        // Immediate retries run together with the remaining tests, in a single job.
-        if (this._testRun.config.retryStrategy === 'immediate')
+        /** Immediate retries run together with the remaining tests, in a single job. */
+        if (this._testRun.config.retryStrategy === 'immediate') {
           remaining.push(test);
-        else
+        } else {
           isolatedRetries.push(test);
+        }
       }
     }
 
-    // This job is over, we will schedule new jobs for the remaining tests and isolated retries.
+    /** This job is over, we will schedule new jobs for the remaining tests and isolated retries. */
     const remainingJob = remaining.length ? { ...this.job, tests: remaining } : undefined;
     const isolatedRetriesJob = isolatedRetries.length ? { ...this.job, tests: isolatedRetries } : undefined;
     this._finished({ didFail: true, remainingJob, isolatedRetriesJob });
   }
 
   onExit(data: ProcessExitData) {
-    const unexpectedExitError: TestError | undefined = data.unexpectedly ? {
-      message: `Error: worker process exited unexpectedly (code=${data.code}, signal=${data.signal})`
-    } : undefined;
+    const unexpectedExitError: TestError | undefined = data.unexpectedly
+      ? {
+          message: `Error: worker process exited unexpectedly (code=${data.code}, signal=${data.signal})`,
+        }
+      : undefined;
     this._onDone({ skipTestsDueToSetupFailure: [], fatalErrors: [], unexpectedExitError });
   }
 
-  private _finished(result: { remainingJob?: TestGroup, isolatedRetriesJob?: TestGroup, didFail: boolean }) {
+  private _finished(result: { remainingJob?: TestGroup; isolatedRetriesJob?: TestGroup; didFail: boolean }) {
     eventsHelper.removeEventListeners(this._listeners);
     this.jobResult.resolve(result);
   }
@@ -644,18 +717,21 @@ class JobDispatcher {
 
   private _onTestPaused(worker: WorkerHost, params: ipc.TestPausedPayload) {
     const data = this._dataByTestId.get(params.testId);
-    if (!data)
+    if (!data) {
       return;
+    }
 
     const { result, test } = data;
 
     const sendMessage = async (message: { request: any }) => {
       try {
-        if (this.jobResult.isDone())
+        if (this.jobResult.isDone()) {
           throw new Error('Test has already stopped');
+        }
         const response = await worker.sendCustomMessage({ testId: test.id, request: message.request });
-        if (response.error)
+        if (response.error) {
           addLocationAndSnippetToError(this._testRun.config.config, response.error);
+        }
         return response;
       } catch (e) {
         const error = serializeError(e);
@@ -675,20 +751,22 @@ class JobDispatcher {
   }
 
   skipWholeJob(): boolean {
-    // If all the tests in a group are skipped, we report them immediately
-    // without sending anything to a worker. This avoids creating unnecessary worker processes.
-    //
-    // However, if there is at least one non-skipped test in a group, we'll send
-    // the whole group to the worker process and report tests in the natural order,
-    // with skipped tests mixed in-between non-skipped. This makes
-    // for a better reporter experience.
+    /**
+     * If all the tests in a group are skipped, we report them immediately
+     * without sending anything to a worker. This avoids creating unnecessary worker processes.
+     *
+     * However, if there is at least one non-skipped test in a group, we'll send
+     * the whole group to the worker process and report tests in the natural order,
+     * with skipped tests mixed in-between non-skipped. This makes
+     * for a better reporter experience.
+     */
     const allTestsSkipped = this.job.tests.every(test => test.expectedStatus === 'skipped');
     if (allTestsSkipped && !this._isStoppedByMaxFailures()) {
       for (const test of this.job.tests) {
         const result = test._appendTestResult();
         this._testRun.reporter.onTestBegin?.(test, result);
         result.status = 'skipped';
-        // This must mirror _onTestEnd() above
+        /** This must mirror _onTestEnd() above */
         result.annotations = [...test.annotations];
         this._reportTestEnd(test, result);
       }
@@ -704,18 +782,22 @@ class JobDispatcher {
   private _reportTestEnd(test: testNs.TestCase, result: TestResult) {
     this._testRun.reporter.onTestEnd?.(test, result);
     const hadMaxFailures = this._isStoppedByMaxFailures();
-    // Test is considered failing after the last retry.
-    if (test.outcome() === 'unexpected' && test.results.length > test.retries)
+    /** Test is considered failing after the last retry. */
+    if (test.outcome() === 'unexpected' && test.results.length > test.retries) {
       ++this._testRun.failedTestCount;
+    }
     if (!hadMaxFailures && this._isStoppedByMaxFailures()) {
       this._onMaxFailuresReached?.();
-      this._testRun.reporter.onError?.({ message: colors.red(`Testing stopped early after ${this._testRun.config.config.maxFailures} maximum allowed failures.`) });
+      this._testRun.reporter.onError?.({
+        message: colors.red(`Testing stopped early after ${this._testRun.config.config.maxFailures} maximum allowed failures.`),
+      });
     }
   }
 }
 
 function chunkFromParams(params: ipc.TestOutputPayload): string | Buffer {
-  if (typeof params.text === 'string')
+  if (typeof params.text === 'string') {
     return params.text;
+  }
   return Buffer.from(params.buffer!, 'base64');
 }

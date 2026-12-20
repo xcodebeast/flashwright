@@ -20,7 +20,7 @@ test('clipboard write without permission dialog', async ({ startClient, server, 
   test.skip(mcpBrowser === 'firefox', 'No such permissions (requires flag) in Firefox');
   const permissions = mcpBrowser === 'webkit' ? 'clipboard-read' : 'clipboard-read,clipboard-write';
   const { client } = await startClient({
-    args: [`--grant-permissions=${permissions}`]
+    args: [`--grant-permissions=${permissions}`],
   });
   await client.callTool({
     name: 'browser_navigate',
@@ -37,8 +37,10 @@ test('clipboard write without permission dialog', async ({ startClient, server, 
   expect(writeResult).toHaveResponse({
     result: '"Write successful"',
   });
-  // Chromium 153+ only allows reading the clipboard once the page has been
-  // activated by a real input event, so interact with it first.
+  /**
+   * Chromium 153+ only allows reading the clipboard once the page has been
+   * activated by a real input event, so interact with it first.
+   */
   await client.callTool({
     name: 'browser_press_key',
     arguments: { key: 'a' },

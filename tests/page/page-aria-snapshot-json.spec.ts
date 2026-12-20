@@ -16,17 +16,20 @@
 
 import { test as it, expect } from './pageTest';
 
-type NodeJSON = { role: string, name?: string, ref?: string, children?: (NodeJSON | string)[] } & Record<string, any>;
+type NodeJSON = { role: string; name?: string; ref?: string; children?: (NodeJSON | string)[] } & Record<string, any>;
 
 function findNode(nodes: (NodeJSON | string)[], predicate: (node: NodeJSON) => boolean): NodeJSON | undefined {
   for (const node of nodes) {
-    if (typeof node === 'string')
+    if (typeof node === 'string') {
       continue;
-    if (predicate(node))
+    }
+    if (predicate(node)) {
       return node;
+    }
     const result = findNode(node.children || [], predicate);
-    if (result)
+    if (result) {
       return result;
+    }
   }
   return undefined;
 }
@@ -79,11 +82,7 @@ it('should snapshot text fragments in children', async ({ page }) => {
   expect(await page.ariaSnapshotJSON()).toEqual([
     {
       role: 'paragraph',
-      children: [
-        'Hello',
-        { role: 'link', name: 'world', url: '/link' },
-        'again',
-      ],
+      children: ['Hello', { role: 'link', name: 'world', url: '/link' }, 'again'],
     },
   ]);
 });
@@ -118,7 +117,7 @@ it('should generate refs in ai mode', async ({ page }) => {
 
 it('should mark clickable elements with cursor in ai mode', async ({ page }) => {
   await page.setContent(`<button style="cursor: pointer">One</button>`);
-  const json = await page.ariaSnapshotJSON({ mode: 'ai' }) as NodeJSON[];
+  const json = (await page.ariaSnapshotJSON({ mode: 'ai' })) as NodeJSON[];
   const button = findNode(json, node => node.role === 'button');
   expect(button?.cursor).toBe('pointer');
 });
@@ -128,7 +127,7 @@ it('should snapshot iframes in ai mode', async ({ page }) => {
     <h1>Hello</h1>
     <iframe srcdoc="<button>In frame</button>"></iframe>
   `);
-  const json = await page.ariaSnapshotJSON({ mode: 'ai' }) as NodeJSON[];
+  const json = (await page.ariaSnapshotJSON({ mode: 'ai' })) as NodeJSON[];
   const iframe = findNode(json, node => node.role === 'iframe');
   expect(iframe?.ref).toBeTruthy();
   const button = findNode(iframe!.children!, node => node.role === 'button');
@@ -141,16 +140,14 @@ it('should limit depth', async ({ page }) => {
   expect(await page.ariaSnapshotJSON({ depth: 1 })).toEqual([
     {
       role: 'list',
-      children: [
-        { role: 'listitem' },
-      ],
+      children: [{ role: 'listitem' }],
     },
   ]);
 });
 
 it('should include boxes when requested', async ({ page }) => {
   await page.setContent(`<button>One</button>`);
-  const json = await page.ariaSnapshotJSON({ boxes: true }) as NodeJSON[];
+  const json = (await page.ariaSnapshotJSON({ boxes: true })) as NodeJSON[];
   const button = findNode(json, node => node.role === 'button');
   expect(button?.box).toEqual({
     x: expect.any(Number),

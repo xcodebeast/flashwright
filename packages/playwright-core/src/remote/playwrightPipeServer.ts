@@ -38,12 +38,11 @@ export class PlaywrightPipeServer {
   }
 
   async listen(pipeName: string) {
-    // Clean up stale socket file on Unix (not needed for Windows named pipes).
+    /** Clean up stale socket file on Unix (not needed for Windows named pipes). */
     if (!pipeName.startsWith('\\\\.\\pipe\\')) {
       try {
         fs.unlinkSync(pipeName);
-      } catch {
-      }
+      } catch {}
     }
 
     this._server = net.createServer(socket => {
@@ -51,12 +50,12 @@ export class PlaywrightPipeServer {
       debugLogger.log('server', `[${id}] pipe client connected`);
       const transport = new SocketServerTransport(socket);
       const connection = new PlaywrightConnection(
-          new Semaphore(1),
-          transport,
-          false,
-          this._browser.attribution.playwright,
-          () => this._initPreLaunchedBrowserMode(id),
-          id,
+        new Semaphore(1),
+        transport,
+        false,
+        this._browser.attribution.playwright,
+        () => this._initPreLaunchedBrowserMode(id),
+        id
       );
       this._connections.add(connection);
       transport.on('close', () => this._connections.delete(connection));
@@ -81,11 +80,13 @@ export class PlaywrightPipeServer {
   }
 
   async close() {
-    if (!this._server)
+    if (!this._server) {
       return;
+    }
     debugLogger.log('server', 'closing pipe server');
-    for (const connection of this._connections)
+    for (const connection of this._connections) {
       await connection.close({ code: 1001, reason: 'Server closing' });
+    }
     this._connections.clear();
     await new Promise<void>(f => this._server!.close(() => f()));
     this._server = undefined;

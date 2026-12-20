@@ -43,7 +43,7 @@ export class GeneratorJournal {
   private _rootPath: string;
   private _plan: string;
   private _seed: SeedFile;
-  private _steps: { title: string, code: string }[];
+  private _steps: { title: string; code: string }[];
 
   constructor(rootPath: string, plan: string, seed: SeedFile) {
     this._rootPath = rootPath;
@@ -53,8 +53,9 @@ export class GeneratorJournal {
   }
 
   logStep(title: string | undefined, code: string) {
-    if (title)
+    if (title) {
       this._steps.push({ title, code });
+    }
   }
 
   journal() {
@@ -66,10 +67,16 @@ export class GeneratorJournal {
     result.push(this._seed.content);
     result.push('```');
     result.push(`# Steps`);
-    result.push(this._steps.map(step => `### ${step.title}
+    result.push(
+      this._steps
+        .map(
+          step => `### ${step.title}
 \`\`\`ts
 ${step.code}
-\`\`\``).join('\n\n'));
+\`\`\``
+        )
+        .join('\n\n')
+    );
     result.push(bestPracticesMarkdown);
     return result.join('\n\n');
   }
@@ -82,7 +89,7 @@ type TestRunnerAndScreen = {
   releaseStdio: () => void;
   output: string[];
   waitForTestPaused: () => Promise<void>;
-  sendMessageToPausedTest?: (params: { request: BrowserMCPRequest }) => Promise<{ response: BrowserMCPResponse, error?: any }>;
+  sendMessageToPausedTest?: (params: { request: BrowserMCPRequest }) => Promise<{ response: BrowserMCPResponse; error?: any }>;
 };
 
 export class TestContext {
@@ -94,21 +101,25 @@ export class TestContext {
   readonly rootPath: string;
   generatorJournal: GeneratorJournal | undefined;
 
-  constructor(clientInfo: tools.ClientInfo, configPath: string | undefined, options?: { muteConsole?: boolean, headless?: boolean }) {
+  constructor(clientInfo: tools.ClientInfo, configPath: string | undefined, options?: { muteConsole?: boolean; headless?: boolean }) {
     this._clientInfo = clientInfo;
 
     this._configLocation = configLoader.resolveConfigLocation(configPath || clientInfo.cwd);
     this.rootPath = clientInfo.cwd || this._configLocation.configDir;
 
-    if (options?.headless !== undefined)
+    if (options?.headless !== undefined) {
       this.computedHeaded = !options.headless;
-    else
+    } else {
       this.computedHeaded = !process.env.CI && !(os.platform() === 'linux' && !process.env.DISPLAY);
+    }
   }
 
   private async _enqueue<T>(fn: () => Promise<T>): Promise<T> {
     const next = this._testOpQueue.then(fn);
-    this._testOpQueue = next.then(() => {}, () => {});
+    this._testOpQueue = next.then(
+      () => {},
+      () => {}
+    );
     return await next;
   }
 
@@ -117,8 +128,9 @@ export class TestContext {
   }
 
   private async _cleanupTestRunner() {
-    if (!this._testRunnerAndScreen)
+    if (!this._testRunnerAndScreen) {
       return;
+    }
     await this._testRunnerAndScreen.testRunner.stopTests();
     this._testRunnerAndScreen.claimStdio();
     try {
@@ -170,8 +182,9 @@ export class TestContext {
           break;
         }
       }
-      if (!resolvedSeedFile)
+      if (!resolvedSeedFile) {
         throw new Error('seed test not found.');
+      }
       seedFile = resolvedSeedFile;
     }
 
@@ -183,29 +196,43 @@ export class TestContext {
     };
   }
 
-  async runSeedTest(seedFile: string, projectName: string, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused' }> {
-    const result = await this.runTestsWithGlobalSetupAndPossiblePause({
-      headed: this.computedHeaded,
-      locations: ['/' + escapeRegExp(seedFile) + '/'],
-      projects: [projectName],
-      timeout: 0,
-      workers: 1,
-      pauseAtEnd: true,
-      disableConfigReporters: true,
-      failOnLoadErrors: true,
-    }, signal);
-    if (result.status === 'passed')
+  async runSeedTest(
+    seedFile: string,
+    projectName: string,
+    signal?: AbortSignal
+  ): Promise<{ output: string; status: testRunner.FullResultStatus | 'paused' }> {
+    const result = await this.runTestsWithGlobalSetupAndPossiblePause(
+      {
+        headed: this.computedHeaded,
+        locations: ['/' + escapeRegExp(seedFile) + '/'],
+        projects: [projectName],
+        timeout: 0,
+        workers: 1,
+        pauseAtEnd: true,
+        disableConfigReporters: true,
+        failOnLoadErrors: true,
+      },
+      signal
+    );
+    if (result.status === 'passed') {
       result.output += '\nError: seed test not found.';
-    else if (result.status !== 'paused')
+    } else if (result.status !== 'paused') {
       result.output += '\nError while running the seed test.';
+    }
     return result;
   }
 
-  async runTestsWithGlobalSetupAndPossiblePause(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused' }> {
+  async runTestsWithGlobalSetupAndPossiblePause(
+    params: testRunner.RunTestsParams,
+    signal?: AbortSignal
+  ): Promise<{ output: string; status: testRunner.FullResultStatus | 'paused' }> {
     return this._enqueue(() => this._runTestsImpl(params, signal));
   }
 
-  private async _runTestsImpl(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused' }> {
+  private async _runTestsImpl(
+    params: testRunner.RunTestsParams,
+    signal?: AbortSignal
+  ): Promise<{ output: string; status: testRunner.FullResultStatus | 'paused' }> {
     const configDir = this._configLocation.configDir;
     const testRunnerAndScreen = await this.createTestRunner();
     const { testRunner: runner, screen, claimStdio, releaseStdio } = testRunnerAndScreen;
@@ -214,8 +241,9 @@ export class TestContext {
     try {
       const setupReporter = new MCPListReporter({ configDir, screen, includeTestId: true });
       const { status } = await runner.runGlobalSetup([setupReporter]);
-      if (status !== 'passed')
+      if (status !== 'passed') {
         return { output: testRunnerAndScreen.output.join('\n'), status };
+      }
     } finally {
       releaseStdio();
     }
@@ -226,17 +254,16 @@ export class TestContext {
       claimStdio();
       try {
         const result = await runner.runGlobalTeardown();
-        if (status === 'passed')
+        if (status === 'passed') {
           status = result.status;
+        }
       } finally {
         releaseStdio();
       }
     };
 
     const abort = signal ? signalToPromise(signal) : undefined;
-    const abortPromise = abort
-      ? abort.promise.then(() => 'interrupted' as const)
-      : new Promise<never>(() => {});
+    const abortPromise = abort ? abort.promise.then(() => 'interrupted' as const) : new Promise<never>(() => {});
 
     try {
       const reporter = new MCPListReporter({ configDir, screen, includeTestId: true });
@@ -254,8 +281,9 @@ export class TestContext {
 
       if (status === 'paused') {
         const response = await testRunnerAndScreen.sendMessageToPausedTest!({ request: { initialize: { clientInfo: this._clientInfo } } });
-        if (response.error)
+        if (response.error) {
           throw new Error(response.error.message);
+        }
         testRunnerAndScreen.output.push(response.response.initialize!.pausedMessage);
         return { output: testRunnerAndScreen.output.join('\n'), status };
       }
@@ -278,15 +306,18 @@ export class TestContext {
 
   async sendMessageToPausedTest(request: BrowserMCPRequest): Promise<BrowserMCPResponse> {
     const sendMessage = this._testRunnerAndScreen?.sendMessageToPausedTest;
-    if (!sendMessage)
+    if (!sendMessage) {
       throw new Error('Must setup test before interacting with the page');
+    }
     const result = await sendMessage({ request });
-    if (result.error)
+    if (result.error) {
       throw new Error(result.error.message);
+    }
     if (typeof request?.callTool?.arguments?.['intent'] === 'string') {
       const response = tools.parseResponse(result.response.callTool!);
-      if (response && !response.isError && response.code)
+      if (response && !response.isError && response.code) {
         this.generatorJournal?.logStep(request.callTool.arguments['intent'], response.code);
+      }
     }
     return result.response;
   }
@@ -344,7 +375,7 @@ const bestPracticesMarkdown = `
 
 class MCPListReporter extends ListReporter {
   override async onTestPaused() {
-    // ListReporter waits for user input to resume, we don't want that in MCP.
+    /** ListReporter waits for user input to resume, we don't want that in MCP. */
     await new Promise<void>(() => {});
   }
 }

@@ -85,18 +85,20 @@ test('list after open returns one browser entry', async ({ cli, server, mcpBrows
   await cli('open', server.HELLO_WORLD);
   const { output } = await cli('--json', 'list');
   expect(JSON.parse(output)).toEqual({
-    browsers: [{
-      name: 'default',
-      workspace: expect.any(String),
-      status: 'open',
-      browserType: mcpBrowserNormalized,
-      userDataDir: null,
-      headed: false,
-      persistent: false,
-      attached: false,
-      compatible: true,
-      version: expect.any(String),
-    }],
+    browsers: [
+      {
+        name: 'default',
+        workspace: expect.any(String),
+        status: 'open',
+        browserType: mcpBrowserNormalized,
+        userDataDir: null,
+        headed: false,
+        persistent: false,
+        attached: false,
+        compatible: true,
+        version: expect.any(String),
+      },
+    ],
   });
 });
 
@@ -124,10 +126,7 @@ test('tab-new creates a new tab and returns tab list', async ({ cli, server }) =
   await cli('open', server.HELLO_WORLD);
   const { output } = await cli('--json', 'tab-new');
   const parsed = JSON.parse(output);
-  expect(parsed.result.split('\n')).toEqual([
-    `- 0: [Title](${server.HELLO_WORLD})`,
-    '- 1: (current) [](about:blank)',
-  ]);
+  expect(parsed.result.split('\n')).toEqual([`- 0: [Title](${server.HELLO_WORLD})`, '- 1: (current) [](about:blank)']);
 });
 
 test('tab-list lists all tabs', async ({ cli, server }) => {
@@ -135,10 +134,7 @@ test('tab-list lists all tabs', async ({ cli, server }) => {
   await cli('tab-new');
   const { output } = await cli('--json', 'tab-list');
   const parsed = JSON.parse(output);
-  expect(parsed.result.split('\n')).toEqual([
-    `- 0: [Title](${server.HELLO_WORLD})`,
-    '- 1: (current) [](about:blank)',
-  ]);
+  expect(parsed.result.split('\n')).toEqual([`- 0: [Title](${server.HELLO_WORLD})`, '- 1: (current) [](about:blank)']);
 });
 
 test('tab-close closes a tab and returns remaining tabs', async ({ cli, server }) => {
@@ -146,9 +142,7 @@ test('tab-close closes a tab and returns remaining tabs', async ({ cli, server }
   await cli('tab-new');
   const { output } = await cli('--json', 'tab-close');
   const parsed = JSON.parse(output);
-  expect(parsed.result.split('\n')).toEqual([
-    `- 0: (current) [Title](${server.HELLO_WORLD})`,
-  ]);
+  expect(parsed.result.split('\n')).toEqual([`- 0: (current) [Title](${server.HELLO_WORLD})`]);
 });
 
 test('snapshot returns structured inline snapshot', async ({ cli, server }) => {
@@ -156,16 +150,18 @@ test('snapshot returns structured inline snapshot', async ({ cli, server }) => {
   await cli('open', server.PREFIX);
   const { output } = await cli('--json', 'snapshot');
   const parsed = JSON.parse(output);
-  expect(parsed.snapshot).toEqual([
-    { role: 'heading', name: 'Hi', level: 1, ref: expect.stringMatching(/^e\d+$/) },
-  ]);
+  expect(parsed.snapshot).toEqual([{ role: 'heading', name: 'Hi', level: 1, ref: expect.stringMatching(/^e\d+$/) }]);
 });
 
 test('snapshot returns structured children and flags', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <a style="cursor: pointer" href="https://example.com/">Link</a>
     <button disabled>Click</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await cli('open', server.PREFIX);
   const { output } = await cli('--json', 'snapshot');
   const parsed = JSON.parse(output);
@@ -218,9 +214,13 @@ test('requests returns numbered list as JSON result', async ({ cli, server }) =>
 });
 
 test('request and per-part commands return JSON result', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');

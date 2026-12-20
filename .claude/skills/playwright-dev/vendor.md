@@ -120,12 +120,12 @@ inlined into `utilsBundle` (i.e., loaded through `require('./utilsBundle').<key>
      (including subpaths like `'@babel/core'` or `'colors/safe'`).
 
 4. **Update DEPS.list.** The file or its enclosing folder's `DEPS.list`
-   must authorize `node_modules/<pkg>` — otherwise `npm run flint`'s
+   must authorize `node_modules/<pkg>` — otherwise `bun run flint`'s
    `check_deps` step complains about the disallowed external dependency.
    If the DEPS.list authorizes it, the package.json-dependencies check
    also gets skipped for that file.
 
-5. **Run `npm run flint`.** It runs `check_deps`, `tsc`, `eslint`, and
+5. **Run `bun run flint`.** It runs `check_deps`, `tsc`, `bun lint`, and
    `doc` in parallel. A missing mapping typically surfaces as `node_modules/`
    references leaking into `coreBundle.js` — the build fails hard via
    `assertCoreBundleHasNoNodeModules()`.
@@ -226,7 +226,7 @@ imports to the sibling bundle at consumer output level:
 ## Quick Reference
 
 - To add a new vendored npm dep: root `package.json` → `utilsBundle.ts`
-  export → `utilsBundleMapping.js` entry → DEPS.list → `npm run flint`.
+  export → `utilsBundleMapping.js` entry → DEPS.list → `bun run flint`.
 - To add a new in-tree third-party helper: drop the `.ts` file under
   `packages/utils/third_party/`, re-export from `packages/utils/index.ts`,
   and use `@utils/third_party/<name>` at call sites.

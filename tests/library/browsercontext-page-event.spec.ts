@@ -20,10 +20,7 @@ import { browserTest as it, expect } from '../config/browserTest';
 it('should have url', async ({ browser, server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const [otherPage] = await Promise.all([
-    context.waitForEvent('page'),
-    page.evaluate(url => window.open(url), server.EMPTY_PAGE)
-  ]);
+  const [otherPage] = await Promise.all([context.waitForEvent('page'), page.evaluate(url => window.open(url), server.EMPTY_PAGE)]);
   expect(otherPage.url()).toBe(server.EMPTY_PAGE);
   await context.close();
 });
@@ -31,34 +28,25 @@ it('should have url', async ({ browser, server }) => {
 it('should have url after domcontentloaded', async ({ browser, server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const [otherPage] = await Promise.all([
-    context.waitForEvent('page'),
-    page.evaluate(url => window.open(url), server.EMPTY_PAGE)
-  ]);
+  const [otherPage] = await Promise.all([context.waitForEvent('page'), page.evaluate(url => window.open(url), server.EMPTY_PAGE)]);
   await otherPage.waitForLoadState('domcontentloaded');
   expect(otherPage.url()).toBe(server.EMPTY_PAGE);
   await context.close();
 });
 
-it('should have about:blank url with domcontentloaded', async ({ browser, server }) => {
+it('should have about:blank url with domcontentloaded', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const [otherPage] = await Promise.all([
-    context.waitForEvent('page'),
-    page.evaluate(url => window.open(url), 'about:blank')
-  ]);
+  const [otherPage] = await Promise.all([context.waitForEvent('page'), page.evaluate(url => window.open(url), 'about:blank')]);
   await otherPage.waitForLoadState('domcontentloaded');
   expect(otherPage.url()).toBe('about:blank');
   await context.close();
 });
 
-it('should have about:blank for empty url with domcontentloaded', async ({ browser, server }) => {
+it('should have about:blank for empty url with domcontentloaded', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const [otherPage] = await Promise.all([
-    context.waitForEvent('page'),
-    page.evaluate(() => window.open())
-  ]);
+  const [otherPage] = await Promise.all([context.waitForEvent('page'), page.evaluate(() => window.open())]);
   await otherPage.waitForLoadState('domcontentloaded');
   expect(otherPage.url()).toBe('about:blank');
   await context.close();
@@ -71,7 +59,7 @@ it('should report when a new page is created and closed', async ({ browser, serv
     context.waitForEvent('page'),
     page.evaluate(url => window.open(url), server.CROSS_PROCESS_PREFIX + '/empty.html'),
   ]);
-  // The url is about:blank in FF when 'page' event is fired.
+  /** The url is about:blank in FF when 'page' event is fired. */
   expect(otherPage.url()).toContain(server.CROSS_PROCESS_PREFIX);
   expect(await otherPage.evaluate(() => ['Hello', 'world'].join(' '))).toBe('Hello world');
   expect(await otherPage.$('body')).toBeTruthy();
@@ -81,7 +69,7 @@ it('should report when a new page is created and closed', async ({ browser, serv
   expect(allPages).toContain(otherPage);
 
   let closeEventReceived;
-  otherPage.once('close', () => closeEventReceived = true);
+  otherPage.once('close', () => (closeEventReceived = true));
   await otherPage.close();
   expect(closeEventReceived).toBeTruthy();
 
@@ -91,7 +79,7 @@ it('should report when a new page is created and closed', async ({ browser, serv
   await context.close();
 });
 
-it('should report initialized pages', async ({ browser, server }) => {
+it('should report initialized pages', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const pagePromise = context.waitForEvent('page');
   void context.newPage();
@@ -110,19 +98,19 @@ it('should not crash while redirecting of original request was missed', async ({
   const context = await browser.newContext();
   const page = await context.newPage();
   let serverResponse = null;
-  server.setRoute('/one-style.css', (req, res) => serverResponse = res);
-  // Open a new page. Use window.open to connect to the page later.
+  server.setRoute('/one-style.css', (_req, res) => (serverResponse = res));
+  /** Open a new page. Use window.open to connect to the page later. */
   const [newPage] = await Promise.all([
     context.waitForEvent('page'),
     page.evaluate(url => window.open(url), server.PREFIX + '/one-style.html'),
-    server.waitForRequest('/one-style.css')
+    server.waitForRequest('/one-style.css'),
   ]);
-  // Issue a redirect.
+  /** Issue a redirect. */
   serverResponse.writeHead(302, { location: '/injectedstyle.css' });
   serverResponse.end();
   await newPage.waitForLoadState('domcontentloaded');
   expect(newPage.url()).toBe(server.PREFIX + '/one-style.html');
-  // Cleanup.
+  /** Cleanup. */
   await context.close();
 });
 
@@ -130,17 +118,14 @@ it('should have an opener', async ({ browser, server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    context.waitForEvent('page'),
-    page.goto(server.PREFIX + '/popup/window-open.html')
-  ]);
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.goto(server.PREFIX + '/popup/window-open.html')]);
   expect(popup.url()).toBe(server.PREFIX + '/popup/popup.html');
   expect(await popup.opener()).toBe(page);
   expect(await page.opener()).toBe(null);
   await context.close();
 });
 
-it('should fire page lifecycle events', async function({ browser, server }) {
+it('should fire page lifecycle events', async function ({ browser, server }) {
   const context = await browser.newContext();
   const events = [];
   context.on('page', async page => {
@@ -150,22 +135,16 @@ it('should fire page lifecycle events', async function({ browser, server }) {
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.close();
-  expect(events).toEqual([
-    'CREATED: about:blank',
-    `DESTROYED: ${server.EMPTY_PAGE}`
-  ]);
+  expect(events).toEqual(['CREATED: about:blank', `DESTROYED: ${server.EMPTY_PAGE}`]);
   await context.close();
 });
 
-it('should work with Shift-clicking', async ({ browser, server, browserName }) => {
+it('should work with Shift-clicking', async ({ browser, server, browserName: _browserName }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a', { modifiers: ['Shift'] }),
-  ]);
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.click('a', { modifiers: ['Shift'] })]);
   expect(await popup.opener()).toBe(null);
   await context.close();
 });
@@ -175,10 +154,7 @@ it('should work with Ctrl-clicking', async ({ browser, server, browserName }) =>
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<a href="/one-style.html">yo</a>');
-  const [popup] = await Promise.all([
-    context.waitForEvent('page'),
-    page.click('a', { modifiers: ['ControlOrMeta'] }),
-  ]);
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.click('a', { modifiers: ['ControlOrMeta'] })]);
   expect(await popup.opener()).toBe(browserName === 'firefox' ? page : null);
   await context.close();
 });

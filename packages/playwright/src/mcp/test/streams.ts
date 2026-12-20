@@ -28,12 +28,14 @@ export class StringWriteStream extends Writable {
     this._prefix = stdio === 'stdout' ? '' : '[err] ';
   }
 
-  override _write(chunk: any, encoding: any, callback: any) {
+  override _write(chunk: any, _encoding: any, callback: any) {
     let text = stripAnsiEscapes(chunk.toString());
-    if (text.endsWith('\n'))
+    if (text.endsWith('\n')) {
       text = text.slice(0, -1);
-    if (text)
+    }
+    if (text) {
       this._output.push(this._prefix + text);
+    }
     callback();
   }
 }

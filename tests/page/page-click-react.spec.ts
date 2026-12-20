@@ -21,7 +21,7 @@ declare const renderComponent;
 declare const e;
 declare const MyButton;
 
-it('should timeout when click opens alert', async ({ page, server }) => {
+it('should timeout when click opens alert', async ({ page, server: _server }) => {
   const dialogPromise = page.waitForEvent('dialog');
   await page.setContent(`<div onclick='window.alert(123)'>Click me</div>`);
   const error = await page.click('div', { timeout: 3000 }).catch(e => e);

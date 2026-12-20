@@ -16,16 +16,20 @@
 
 import { test, expect } from './cli-fixtures';
 
-test('attach --endpoint keeps the default session', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41154' } }, async ({ wsEndpoint, cli, server }) => {
-  const { exitCode, error } = await cli('attach', `--endpoint=${wsEndpoint}`);
-  expect(error).not.toContain('no target specified');
-  expect(exitCode).toBe(0);
+test(
+  'attach --endpoint keeps the default session',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41154' } },
+  async ({ wsEndpoint, cli, server }) => {
+    const { exitCode, error } = await cli('attach', `--endpoint=${wsEndpoint}`);
+    expect(error).not.toContain('no target specified');
+    expect(exitCode).toBe(0);
 
-  const { output: listOutput } = await cli('list');
-  expect(listOutput).toContain('- default:');
-  expect(listOutput).toContain('(attached)');
+    const { output: listOutput } = await cli('list');
+    expect(listOutput).toContain('- default:');
+    expect(listOutput).toContain('(attached)');
 
-  await cli('goto', server.HELLO_WORLD);
-  const { inlineSnapshot } = await cli('snapshot');
-  expect(inlineSnapshot).toContain('Hello, world!');
-});
+    await cli('goto', server.HELLO_WORLD);
+    const { inlineSnapshot } = await cli('snapshot');
+    expect(inlineSnapshot).toContain('Hello, world!');
+  }
+);

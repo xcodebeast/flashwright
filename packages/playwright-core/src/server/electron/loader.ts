@@ -17,9 +17,11 @@
 import { app } from 'electron';
 import { chromiumSwitches } from '../chromium/chromiumSwitches';
 
-// Always pass user arguments first, see https://github.com/microsoft/playwright/issues/16614 and
-// https://github.com/microsoft/playwright/issues/29198.
-// [Electron, -r, loader.js[, --no-sandbox>], --inspect=0, --remote-debugging-port=0, ...args]
+/**
+ * Always pass user arguments first, see https://github.com/microsoft/playwright/issues/16614 and
+ * https://github.com/microsoft/playwright/issues/29198.
+ * [Electron, -r, loader.js[, --no-sandbox>], --inspect=0, --remote-debugging-port=0, ...args]
+ */
 process.argv.splice(1, process.argv.indexOf('--remote-debugging-port=0'));
 
 for (const arg of chromiumSwitches()) {
@@ -27,7 +29,7 @@ for (const arg of chromiumSwitches()) {
   app.commandLine.appendSwitch(match[1], match[2]);
 }
 
-// Defer ready event.
+/** Defer ready event. */
 const originalWhenReady = app.whenReady();
 const originalEmit = app.emit.bind(app);
 let readyEventArgs: any[];
@@ -41,12 +43,12 @@ app.emit = (event: string | symbol, ...args: any[]): boolean => {
 
 let isReady = false;
 let whenReadyCallback: (event: any) => any;
-const whenReadyPromise = new Promise<void>(f => whenReadyCallback = f);
+const whenReadyPromise = new Promise<void>(f => (whenReadyCallback = f));
 app.isReady = () => isReady;
 app.whenReady = () => whenReadyPromise;
 
 (globalThis as any).__playwright_run = async () => {
-  // Wait for app to be ready to avoid browser initialization races.
+  /** Wait for app to be ready to avoid browser initialization races. */
   const event = await originalWhenReady;
   isReady = true;
   whenReadyCallback(event);

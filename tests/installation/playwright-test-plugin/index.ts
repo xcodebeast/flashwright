@@ -45,5 +45,5 @@ export const expect = expectBase.extend({
       actual: matcherResult?.actual,
       log: matcherResult?.log,
     };
-  }
+  },
 });

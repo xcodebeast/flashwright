@@ -21,9 +21,10 @@ export function bundle(): Plugin {
     name: 'playwright-bundle',
     transformIndexHtml: {
       handler(html, ctx) {
-        if (!ctx || !ctx.bundle)
+        if (!ctx || !ctx.bundle) {
           return html;
-        // Strip the license comment block.
+        }
+        /** Strip the license comment block. */
         return html.replace(/(?=<!--)([\s\S]*?)-->/, '');
       },
     },

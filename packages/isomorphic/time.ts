@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-// Hopefully, this file is never used in injected sources,
-// because it does not use `builtins.performance`,
-// and can break when clock emulation is engaged.
+/**
+ * Hopefully, this file is never used in injected sources,
+ * because it does not use `builtins.performance`,
+ * and can break when clock emulation is engaged.
+ */
 
 /* eslint-disable no-restricted-globals */
 
@@ -37,4 +39,5 @@ export function monotonicTime(): number {
 }
 
 export const DEFAULT_PLAYWRIGHT_TIMEOUT = 30_000;
-export const DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT = 3 * 60 * 1000; // 3 minutes
+/** 3 minutes */
+export const DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT = 3 * 60 * 1000;

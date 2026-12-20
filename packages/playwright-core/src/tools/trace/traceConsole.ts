@@ -18,7 +18,7 @@
 
 import { loadTrace, formatTimestamp } from './traceUtils';
 
-export async function traceConsole(options: { grep?: string, errorsOnly?: boolean, warnings?: boolean, browser?: boolean, stdio?: boolean }) {
+export async function traceConsole(options: { grep?: string; errorsOnly?: boolean; warnings?: boolean; browser?: boolean; stdio?: boolean }) {
   const trace = await loadTrace();
   const model = trace.model;
 
@@ -34,13 +34,16 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
 
   for (const event of model.events) {
     if (event.type === 'console') {
-      if (options.stdio)
+      if (options.stdio) {
         continue;
+      }
       const level = event.messageType;
-      if (options.errorsOnly && level !== 'error')
+      if (options.errorsOnly && level !== 'error') {
         continue;
-      if (options.warnings && level !== 'error' && level !== 'warning')
+      }
+      if (options.warnings && level !== 'error' && level !== 'warning') {
         continue;
+      }
       const url = event.location.url;
       const filename = url ? url.substring(url.lastIndexOf('/') + 1) : '<anonymous>';
       items.push({
@@ -52,8 +55,9 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
       });
     }
     if (event.type === 'event' && event.method === 'pageError') {
-      if (options.stdio)
+      if (options.stdio) {
         continue;
+      }
       const error = event.params.error;
       items.push({
         type: 'browser',
@@ -65,19 +69,25 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
   }
 
   for (const event of model.stdio) {
-    if (options.browser)
+    if (options.browser) {
       continue;
-    if (options.errorsOnly && event.type !== 'stderr')
+    }
+    if (options.errorsOnly && event.type !== 'stderr') {
       continue;
-    if (options.warnings && event.type !== 'stderr')
+    }
+    if (options.warnings && event.type !== 'stderr') {
       continue;
+    }
     let text = '';
-    if (event.text)
+    if (event.text) {
       text = event.text.trim();
-    if (event.base64)
+    }
+    if (event.base64) {
       text = Buffer.from(event.base64, 'base64').toString('utf-8').trim();
-    if (!text)
+    }
+    if (!text) {
       continue;
+    }
     items.push({
       type: event.type as 'stdout' | 'stderr',
       level: event.type === 'stderr' ? 'error' : 'info',

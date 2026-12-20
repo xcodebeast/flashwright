@@ -53,11 +53,11 @@ export class FFPage implements PageDelegate {
   readonly _opener: FFPage | null;
   private readonly _contextIdToContext: Map<string, dom.FrameExecutionContext>;
   private _eventListeners: RegisteredListener[];
-  private _workers = new Map<string, { frameId: string, session: FFSession }>();
-  private _initScripts: { initScript: InitScript, worldName?: string }[] = [];
-  private _webSocketRequests = new Map<string, { url: string, headers: types.HeadersArray }>();
-  private _webSocketResponses = new Map<string, { status: number, statusText: string, headers: types.HeadersArray }>();
-  // FIXME: remove this once Firefox is on wall clock.
+  private _workers = new Map<string, { frameId: string; session: FFSession }>();
+  private _initScripts: { initScript: InitScript; worldName?: string }[] = [];
+  private _webSocketRequests = new Map<string, { url: string; headers: types.HeadersArray }>();
+  private _webSocketResponses = new Map<string, { status: number; statusText: string; headers: types.HeadersArray }>();
+  /** FIXME: remove this once Firefox is on wall clock. */
   private _screencastClockOffset = 0;
 
   constructor(session: FFSession, browserContext: FFBrowserContext, opener: FFPage | null) {
@@ -72,7 +72,7 @@ export class FFPage implements PageDelegate {
     this.rawMouse.setPage(this._page);
     this._networkManager = new FFNetworkManager(session, this);
     this._page.on(Page.Events.FrameDetached, frame => this._removeContextsForFrame(frame));
-    // TODO: remove Page.willOpenNewWindowAsynchronously from the protocol.
+    /** TODO: remove Page.willOpenNewWindowAsynchronously from the protocol. */
     this._eventListeners = [
       eventsHelper.addEventListener(this._session, 'Page.eventFired', this._onEventFired.bind(this)),
       eventsHelper.addEventListener(this._session, 'Page.frameAttached', this._onFrameAttached.bind(this)),
@@ -102,25 +102,31 @@ export class FFPage implements PageDelegate {
       eventsHelper.addEventListener(this._session, 'Page.webSocketFrameReceived', this._onWebSocketFrameReceived.bind(this)),
       eventsHelper.addEventListener(this._session, 'Page.webSocketFrameSent', this._onWebSocketFrameSent.bind(this)),
       eventsHelper.addEventListener(this._session, 'Page.screencastFrame', this._onScreencastFrame.bind(this)),
-
     ];
 
     const promises: Promise<any>[] = [];
-    if (!this._page.isStorageStatePage)
+    if (!this._page.isStorageStatePage) {
       startAutomaticVideoRecording(this._page);
+    }
     promises.push(new Promise(f => this._session.once('Page.ready', f)));
-    Promise.all(promises).then(() => this._reportAsNew(), error => this._reportAsNew(error));
+    Promise.all(promises).then(
+      () => this._reportAsNew(),
+      error => this._reportAsNew(error)
+    );
 
-    // Ideally, we somehow ensure that utility world is created before Page.ready arrives, but currently it is racy.
-    // Even worse, sometimes this protocol call never returns, for example when popup opens a dialog synchronously.
-    // Therefore, we can end up with an initialized page without utility world, although very unlikely.
+    /**
+     * Ideally, we somehow ensure that utility world is created before Page.ready arrives, but currently it is racy.
+     * Even worse, sometimes this protocol call never returns, for example when popup opens a dialog synchronously.
+     * Therefore, we can end up with an initialized page without utility world, although very unlikely.
+     */
     this.addInitScript(new InitScript(this._page, ''), UTILITY_WORLD_NAME).catch(e => this._reportAsNew(e));
   }
 
   _reportAsNew(error?: Error) {
-    // Same error may be reported twice: channel disconnected and session.send fails.
-    if (this._reportedAsNew)
+    /** Same error may be reported twice: channel disconnected and session.send fails. */
+    if (this._reportedAsNew) {
       return;
+    }
     this._reportedAsNew = true;
     this._page.reportAsNew(this._opener?._page, error);
   }
@@ -140,7 +146,7 @@ export class FFPage implements PageDelegate {
   _onWebSocketRequestFinished(requestId: string) {
     const response = this._webSocketResponses.get(requestId);
     assert(response);
-    // If the request does not succeed then the WebSocket will never open, so pretend that it did.
+    /** If the request does not succeed then the WebSocket will never open, so pretend that it did. */
     if (response.status >= 400) {
       const request = this._webSocketRequests.get(requestId);
       assert(request);
@@ -175,8 +181,9 @@ export class FFPage implements PageDelegate {
   }
 
   _onWebSocketClosed(event: Protocol.Page.webSocketClosedPayload) {
-    if (event.error)
+    if (event.error) {
       this._page.frameManager.webSocketError(webSocketId(event.frameId, event.wsid), event.error);
+    }
     this._page.frameManager.webSocketClosed(webSocketId(event.frameId, event.wsid));
   }
 
@@ -191,46 +198,53 @@ export class FFPage implements PageDelegate {
   _onExecutionContextCreated(payload: Protocol.Runtime.executionContextCreatedPayload) {
     const { executionContextId, auxData } = payload;
     const frame = this._page.frameManager.frame(auxData.frameId!);
-    if (!frame)
+    if (!frame) {
       return;
+    }
     const delegate = new FFExecutionContext(this._session, executionContextId);
-    let worldName: types.World|null = null;
-    if (auxData.name === UTILITY_WORLD_NAME)
+    let worldName: types.World | null = null;
+    if (auxData.name === UTILITY_WORLD_NAME) {
       worldName = 'utility';
-    else if (!auxData.name)
+    } else if (!auxData.name) {
       worldName = 'main';
+    }
     const context = new dom.FrameExecutionContext(delegate, frame, worldName);
-    if (worldName)
+    if (worldName) {
       frame.contextCreated(worldName, context);
+    }
     this._contextIdToContext.set(executionContextId, context);
   }
 
   _onExecutionContextDestroyed(payload: Protocol.Runtime.executionContextDestroyedPayload) {
     const { executionContextId } = payload;
     const context = this._contextIdToContext.get(executionContextId);
-    if (!context)
+    if (!context) {
       return;
+    }
     this._contextIdToContext.delete(executionContextId);
     context.frame.contextDestroyed(context);
   }
 
   _onExecutionContextsCleared() {
-    for (const executionContextId of Array.from(this._contextIdToContext.keys()))
+    for (const executionContextId of Array.from(this._contextIdToContext.keys())) {
       this._onExecutionContextDestroyed({ executionContextId });
+    }
   }
 
   private _removeContextsForFrame(frame: frames.Frame) {
     for (const [contextId, context] of this._contextIdToContext) {
-      if (context.frame === frame)
+      if (context.frame === frame) {
         this._contextIdToContext.delete(contextId);
+      }
     }
   }
 
   _onLinkClicked(phase: 'before' | 'after') {
-    if (phase === 'before')
+    if (phase === 'before') {
       this._page.frameManager.frameWillPotentiallyRequestNavigation();
-    else
+    } else {
       this._page.frameManager.frameDidPotentiallyRequestNavigation();
+    }
   }
 
   _onNavigationStarted(params: Protocol.Page.navigationStartedPayload) {
@@ -243,8 +257,9 @@ export class FFPage implements PageDelegate {
 
   _onNavigationCommitted(params: Protocol.Page.navigationCommittedPayload) {
     for (const [workerId, worker] of this._workers) {
-      if (worker.frameId === params.frameId)
+      if (worker.frameId === params.frameId) {
         this._onWorkerDestroyed({ workerId });
+      }
     }
     this._page.frameManager.frameCommittedNewDocumentNavigation(params.frameId, params.url, params.name || '', params.navigationId || '', false);
   }
@@ -263,16 +278,25 @@ export class FFPage implements PageDelegate {
 
   _onEventFired(payload: Protocol.Page.eventFiredPayload) {
     const { frameId, name } = payload;
-    if (name === 'load')
+    if (name === 'load') {
       this._page.frameManager.frameLifecycleEvent(frameId, 'load');
-    if (name === 'DOMContentLoaded')
+    }
+    if (name === 'DOMContentLoaded') {
       this._page.frameManager.frameLifecycleEvent(frameId, 'domcontentloaded');
+    }
   }
 
   _onUncaughtError(params: Protocol.Page.uncaughtErrorPayload) {
     const { name, message } = splitErrorMessage(params.message);
     const error = new Error(message);
-    error.stack = params.message + '\n' + params.stack.split('\n').filter(Boolean).map(a => a.replace(/([^@]*)@(.*)/, '    at $1 ($2)')).join('\n');
+    error.stack =
+      params.message +
+      '\n' +
+      params.stack
+        .split('\n')
+        .filter(Boolean)
+        .map(a => a.replace(/([^@]*)@(.*)/, '    at $1 ($2)'))
+        .join('\n');
     error.name = name;
     this._page.addPageError(error, params.location);
   }
@@ -280,22 +304,33 @@ export class FFPage implements PageDelegate {
   _onConsole(payload: Protocol.Runtime.consolePayload) {
     const { type, args, executionContextId, location } = payload;
     const context = this._contextIdToContext.get(executionContextId);
-    if (!context)
+    if (!context) {
       return;
+    }
     const timestamp = Date.now();
-    // Juggler reports 'warn' for some internal messages generated by the browser.
-    this._page.addConsoleMessage(null, type === 'warn' ? 'warning' : type, args.map(arg => createHandle(context, arg)), location, undefined, timestamp);
+    /** Juggler reports 'warn' for some internal messages generated by the browser. */
+    this._page.addConsoleMessage(
+      null,
+      type === 'warn' ? 'warning' : type,
+      args.map(arg => createHandle(context, arg)),
+      location,
+      undefined,
+      timestamp
+    );
   }
 
   _onDialogOpened(params: Protocol.Page.dialogOpenedPayload) {
-    this._page.browserContext.dialogManager.dialogDidOpen(new dialog.Dialog(
+    this._page.browserContext.dialogManager.dialogDidOpen(
+      new dialog.Dialog(
         this._page,
         params.type,
         params.message,
         async (accept: boolean, promptText?: string) => {
           await this._session.sendMayFail('Page.handleDialog', { dialogId: params.dialogId, accept, promptText });
         },
-        params.defaultValue));
+        params.defaultValue
+      )
+    );
   }
 
   _onDialogClosed() {
@@ -306,16 +341,18 @@ export class FFPage implements PageDelegate {
     const pageOrError = await this._page.waitForInitializedOrError();
     if (!(pageOrError instanceof Error)) {
       const context = this._contextIdToContext.get(event.executionContextId);
-      if (context)
+      if (context) {
         await this._page.onBindingCalled(event.payload, context);
+      }
     }
   }
 
   async _onFileChooserOpened(payload: Protocol.Page.fileChooserOpenedPayload) {
     const { executionContextId, element } = payload;
     const context = this._contextIdToContext.get(executionContextId);
-    if (!context)
+    if (!context) {
       return;
+    }
     const handle = createHandle(context, element).asElement()!;
     await this._page._onFileChooserOpened(handle);
   }
@@ -324,13 +361,15 @@ export class FFPage implements PageDelegate {
     const workerId = event.workerId;
     const worker = new Worker(this._page, event.url);
     const workerSession = new FFSession(this._session._connection, workerId, (message: any) => {
-      this._session.send('Page.sendMessageToWorker', {
-        frameId: event.frameId,
-        workerId: workerId,
-        message: JSON.stringify(message)
-      }).catch(e => {
-        workerSession.dispatchMessage({ id: message.id, method: '', params: {}, error: { message: e.message, data: undefined } });
-      });
+      this._session
+        .send('Page.sendMessageToWorker', {
+          frameId: event.frameId,
+          workerId: workerId,
+          message: JSON.stringify(message),
+        })
+        .catch(e => {
+          workerSession.dispatchMessage({ id: message.id, method: '', params: {}, error: { message: e.message, data: undefined } });
+        });
     });
     this._workers.set(workerId, { session: workerSession, frameId: event.frameId });
     this._page.addWorker(workerId, worker);
@@ -341,16 +380,24 @@ export class FFPage implements PageDelegate {
     workerSession.on('Runtime.console', event => {
       const { type, args, location } = event;
       const context = worker.existingExecutionContext!;
-      this._page.addConsoleMessage(worker, type, args.map(arg => createHandle(context, arg)), location, undefined, Date.now());
+      this._page.addConsoleMessage(
+        worker,
+        type,
+        args.map(arg => createHandle(context, arg)),
+        location,
+        undefined,
+        Date.now()
+      );
     });
-    // Note: we receive worker exceptions directly from the page.
+    /** Note: we receive worker exceptions directly from the page. */
   }
 
   _onWorkerDestroyed(event: Protocol.Page.workerDestroyedPayload) {
     const workerId = event.workerId;
     const worker = this._workers.get(workerId);
-    if (!worker)
+    if (!worker) {
       return;
+    }
     worker.session.dispose();
     this._workers.delete(workerId);
     this._page.removeWorker(workerId);
@@ -358,16 +405,16 @@ export class FFPage implements PageDelegate {
 
   async _onDispatchMessageFromWorker(event: Protocol.Page.dispatchMessageFromWorkerPayload) {
     const worker = this._workers.get(event.workerId);
-    if (!worker)
+    if (!worker) {
       return;
+    }
     worker.session.dispatchMessage(JSON.parse(event.message));
   }
 
-  async _onCrashed(event: Protocol.Page.crashedPayload) {
+  async _onCrashed(_event: Protocol.Page.crashedPayload) {
     this._session.markAsCrashed();
     this._page._didCrash();
   }
-
 
   didClose() {
     this._reportAsNew(new TargetClosedError(this._page.closeReason()));
@@ -406,7 +453,7 @@ export class FFPage implements PageDelegate {
     const forcedColors = emulatedMedia.forcedColors === 'no-override' ? undefined : emulatedMedia.forcedColors;
     const contrast = emulatedMedia.contrast === 'no-override' ? undefined : emulatedMedia.contrast;
     await this._session.send('Page.setEmulatedMedia', {
-      // Empty string means reset.
+      /** Empty string means reset. */
       type: emulatedMedia.media === 'no-override' ? '' : emulatedMedia.media,
       colorScheme,
       reducedMotion,
@@ -421,7 +468,8 @@ export class FFPage implements PageDelegate {
 
   async updateFileChooserInterception() {
     const enabled = this._page.fileChooserIntercepted();
-    await this._session.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {}); // target can be closed.
+    /** target can be closed. */
+    await this._session.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {});
   }
 
   async reload(): Promise<void> {
@@ -454,19 +502,30 @@ export class FFPage implements PageDelegate {
   }
 
   private async _updateInitScripts() {
-    await this._session.send('Page.setInitScripts', { scripts: this._initScripts.map(s => ({ script: s.initScript.source, worldName: s.worldName })) });
+    await this._session.send('Page.setInitScripts', {
+      scripts: this._initScripts.map(s => ({ script: s.initScript.source, worldName: s.worldName })),
+    });
   }
 
   async closePage(runBeforeUnload: boolean): Promise<void> {
     await this._session.sendEvenAfterCrash('Page.close', { runBeforeUnload });
   }
 
-  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number; }): Promise<void> {
-    if (color)
+  async setBackgroundColor(color?: { r: number; g: number; b: number; a: number }): Promise<void> {
+    if (color) {
       throw new Error('Not implemented');
+    }
   }
 
-  async takeScreenshot(progress: Progress, format: 'png' | 'jpeg' | 'webp', documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device'): Promise<Buffer> {
+  async takeScreenshot(
+    progress: Progress,
+    format: 'png' | 'jpeg' | 'webp',
+    documentRect: types.Rect | undefined,
+    viewportRect: types.Rect | undefined,
+    quality: number | undefined,
+    _fitsViewport: boolean,
+    scale: 'css' | 'device'
+  ): Promise<Buffer> {
     if (!documentRect) {
       const scrollOffset = await this._page.mainFrame().waitForFunctionValueInUtility(progress, () => ({ x: window.scrollX, y: window.scrollY }));
       documentRect = {
@@ -476,12 +535,14 @@ export class FFPage implements PageDelegate {
         height: viewportRect!.height,
       };
     }
-    const { data } = await progress.race(this._session.send('Page.screenshot', {
-      mimeType: ('image/' + format) as ('image/png' | 'image/jpeg' | 'image/webp'),
-      clip: documentRect,
-      quality,
-      omitDeviceScaleFactor: scale === 'css',
-    }));
+    const { data } = await progress.race(
+      this._session.send('Page.screenshot', {
+        mimeType: ('image/' + format) as 'image/png' | 'image/jpeg' | 'image/webp',
+        clip: documentRect,
+        quality,
+        omitDeviceScaleFactor: scale === 'css',
+      })
+    );
     return Buffer.from(data, 'base64');
   }
 
@@ -490,23 +551,25 @@ export class FFPage implements PageDelegate {
       frameId: handle._context.frame._id,
       objectId: handle._objectId,
     });
-    if (!contentFrameId)
+    if (!contentFrameId) {
       return null;
+    }
     return this._page.frameManager.frame(contentFrameId);
   }
 
   async getOwnerFrame(handle: dom.ElementHandle): Promise<string | null> {
     const { ownerFrameId } = await this._session.send('Page.describeNode', {
       frameId: handle._context.frame._id,
-      objectId: handle._objectId
+      objectId: handle._objectId,
     });
     return ownerFrameId || null;
   }
 
   async getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
     const quads = await this.getContentQuads(handle);
-    if (!quads || !quads.length)
+    if (!quads || !quads.length) {
       return null;
+    }
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -523,20 +586,25 @@ export class FFPage implements PageDelegate {
   }
 
   async scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {
-    return await this._session.send('Page.scrollIntoViewIfNeeded', {
-      frameId: handle._context.frame._id,
-      objectId: handle._objectId,
-      rect,
-    }).then(() => 'done' as const).catch(e => {
-      if (e instanceof Error && e.message.includes('Node is detached from document'))
-        return 'error:notconnected';
-      if (e instanceof Error && e.message.includes('Node does not have a layout object'))
-        return 'error:notvisible';
-      throw e;
-    });
+    return await this._session
+      .send('Page.scrollIntoViewIfNeeded', {
+        frameId: handle._context.frame._id,
+        objectId: handle._objectId,
+        rect,
+      })
+      .then(() => 'done' as const)
+      .catch(e => {
+        if (e instanceof Error && e.message.includes('Node is detached from document')) {
+          return 'error:notconnected';
+        }
+        if (e instanceof Error && e.message.includes('Node does not have a layout object')) {
+          return 'error:notvisible';
+        }
+        throw e;
+      });
   }
 
-  startScreencast(options: { width: number, height: number, quality: number }) {
+  startScreencast(options: { width: number; height: number; quality: number }) {
     this._session.sendMayFail('Page.startScreencast', { width: options.width, height: options.height, quality: options.quality });
   }
 
@@ -546,17 +614,20 @@ export class FFPage implements PageDelegate {
 
   private _onScreencastFrame(event: Protocol.Page.screencastFramePayload) {
     const buffer = Buffer.from(event.data, 'base64');
-    // event.timestamp is monotonic seconds, anchor it to the wall clock at the first frame.
-    if (!this._screencastClockOffset)
+    /** event.timestamp is monotonic seconds, anchor it to the wall clock at the first frame. */
+    if (!this._screencastClockOffset) {
       this._screencastClockOffset = Date.now() - event.timestamp * 1000;
-    void this._page.screencast.onScreencastFrame({
-      buffer,
-      frameSwapWallTime: event.timestamp * 1000 + this._screencastClockOffset,
-      viewportWidth: event.deviceWidth,
-      viewportHeight: event.deviceHeight,
-    }).then(() => {
-      this._session.sendMayFail('Page.screencastFrameAck');
-    });
+    }
+    void this._page.screencast
+      .onScreencastFrame({
+        buffer,
+        frameSwapWallTime: event.timestamp * 1000 + this._screencastClockOffset,
+        viewportWidth: event.deviceWidth,
+        viewportHeight: event.deviceHeight,
+      })
+      .then(() => {
+        this._session.sendMayFail('Page.screencastFrameAck');
+      });
   }
 
   rafCountForStablePosition(): number {
@@ -568,52 +639,59 @@ export class FFPage implements PageDelegate {
       frameId: handle._context.frame._id,
       objectId: handle._objectId,
     });
-    if (!result)
+    if (!result) {
       return null;
+    }
     return result.quads.map(quad => [quad.p1, quad.p2, quad.p3, quad.p4]);
   }
 
   async setInputFilePaths(progress: Progress, handle: dom.ElementHandle<HTMLInputElement>, files: string[]): Promise<void> {
-    await progress.race(this._session.send('Page.setFileInputFiles', {
-      frameId: handle._context.frame._id,
-      objectId: handle._objectId,
-      files
-    }));
+    await progress.race(
+      this._session.send('Page.setFileInputFiles', {
+        frameId: handle._context.frame._id,
+        objectId: handle._objectId,
+        files,
+      })
+    );
   }
 
   async adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
     const result = await this._session.send('Page.adoptNode', {
       frameId: handle._context.frame._id,
       objectId: handle._objectId,
-      executionContextId: (to.delegate as FFExecutionContext)._executionContextId
+      executionContextId: (to.delegate as FFExecutionContext)._executionContextId,
     });
-    if (!result.remoteObject)
+    if (!result.remoteObject) {
       throw new Error(dom.kUnableToAdoptErrorMessage);
+    }
     return createHandle(to, result.remoteObject) as dom.ElementHandle<T>;
   }
 
-  async inputActionEpilogue(): Promise<void> {
-  }
+  async inputActionEpilogue(): Promise<void> {}
 
   async resetForReuse(progress: Progress): Promise<void> {
-    // Firefox sometimes keeps the last mouse position in the page,
-    // which affects things like hovered state.
-    // See https://github.com/microsoft/playwright/issues/22432.
-    // Move mouse to (-1, -1) to avoid anything being hovered.
+    /**
+     * Firefox sometimes keeps the last mouse position in the page,
+     * which affects things like hovered state.
+     * See https://github.com/microsoft/playwright/issues/22432.
+     * Move mouse to (-1, -1) to avoid anything being hovered.
+     */
     await this.rawMouse.move(progress, -1, -1, 'none', new Set(), new Set(), false);
   }
 
   async getFrameElement(frame: frames.Frame): Promise<dom.ElementHandle> {
     const parent = frame.parentFrame();
-    if (!parent)
+    if (!parent) {
       throw new Error('Frame has been detached.');
+    }
     const context = await parent.mainContext();
     const result = await this._session.send('Page.adoptNode', {
       frameId: frame._id,
-      executionContextId: (context.delegate as FFExecutionContext)._executionContextId
+      executionContextId: (context.delegate as FFExecutionContext)._executionContextId,
     });
-    if (!result.remoteObject)
+    if (!result.remoteObject) {
       throw new Error('Frame has been detached.');
+    }
     return createHandle(context, result.remoteObject) as dom.ElementHandle;
   }
 
@@ -621,8 +699,7 @@ export class FFPage implements PageDelegate {
     return false;
   }
 
-  async setDockTile(image: Buffer): Promise<void> {
-  }
+  async setDockTile(_image: Buffer): Promise<void> {}
 }
 
 function webSocketId(frameId: string, wsid: string): string {

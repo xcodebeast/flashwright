@@ -31,12 +31,10 @@ for (const mode of ['isolated', 'persistent']) {
               dir: videosDir,
               size: { width: 800, height: 600 },
             },
-          }
-        }
+          },
+        },
       },
-      args: [
-        ...(mode === 'isolated' ? ['--isolated'] : []),
-      ],
+      args: [...(mode === 'isolated' ? ['--isolated'] : [])],
     });
 
     await navigateToTestPage(client, server);
@@ -46,103 +44,125 @@ for (const mode of ['isolated', 'persistent']) {
 }
 
 async function navigateToTestPage(client: Client, server: any) {
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 }
 
 async function closeBrowser(client: Client) {
-  expect(await client.callTool({
-    name: 'browser_close',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_close',
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.close()`),
   });
 }
 
-test('reports missing ffmpeg, not missing browser, when recordVideo is enabled', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40862' },
-}, async ({ startClient, server, mcpBrowser }, testInfo) => {
-  test.skip(mcpBrowser !== 'chrome' && mcpBrowser !== 'msedge', 'Channel browsers use system-installed binaries; bundled browsers would also be missing under an empty PLAYWRIGHT_BROWSERS_PATH');
+test(
+  'reports missing ffmpeg, not missing browser, when recordVideo is enabled',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40862' },
+  },
+  async ({ startClient, server, mcpBrowser }, testInfo) => {
+    test.skip(
+      mcpBrowser !== 'chrome' && mcpBrowser !== 'msedge',
+      'Channel browsers use system-installed binaries; bundled browsers would also be missing under an empty PLAYWRIGHT_BROWSERS_PATH'
+    );
 
-  const emptyBrowsersPath = testInfo.outputPath('empty-browsers');
-  await fs.promises.mkdir(emptyBrowsersPath, { recursive: true });
+    const emptyBrowsersPath = testInfo.outputPath('empty-browsers');
+    await fs.promises.mkdir(emptyBrowsersPath, { recursive: true });
 
-  const { client } = await startClient({
-    env: { PLAYWRIGHT_BROWSERS_PATH: emptyBrowsersPath },
-    config: {
-      browser: {
-        contextOptions: {
-          recordVideo: { dir: testInfo.outputPath('videos') },
+    const { client } = await startClient({
+      env: { PLAYWRIGHT_BROWSERS_PATH: emptyBrowsersPath },
+      config: {
+        browser: {
+          contextOptions: {
+            recordVideo: { dir: testInfo.outputPath('videos') },
+          },
         },
       },
-    },
-  });
+    });
 
-  const response = await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  });
-  expect.soft(response).toHaveResponse({
-    isError: true,
-    error: expect.stringContaining('FFmpeg is not installed'),
-  });
-  expect.soft(response).toHaveResponse({
-    isError: true,
-    error: expect.not.stringContaining(`Browser "${mcpBrowser}" is not installed`),
-  });
-});
+    const response = await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    });
+    expect.soft(response).toHaveResponse({
+      isError: true,
+      error: expect.stringContaining('FFmpeg is not installed'),
+    });
+    expect.soft(response).toHaveResponse({
+      isError: true,
+      error: expect.not.stringContaining(`Browser "${mcpBrowser}" is not installed`),
+    });
+  }
+);
 
 test.describe('action overlays', () => {
   test.use({ mcpArgs: ['--caps=devtools'] });
 
   test('browser_video_show_actions and browser_video_hide_actions', async ({ client, server }) => {
-    expect(await client.callTool({
-      name: 'browser_navigate',
-      arguments: { url: server.HELLO_WORLD },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.HELLO_WORLD },
+      })
+    ).toHaveResponse({
       code: expect.stringContaining(`page.goto('http://localhost`),
     });
 
-    expect(await client.callTool({
-      name: 'browser_video_show_actions',
-      arguments: { duration: 200, position: 'bottom-right' },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_video_show_actions',
+        arguments: { duration: 200, position: 'bottom-right' },
+      })
+    ).toHaveResponse({
       result: 'Action annotations enabled.',
     });
 
-    expect(await client.callTool({
-      name: 'browser_video_hide_actions',
-      arguments: {},
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_video_hide_actions',
+        arguments: {},
+      })
+    ).toHaveResponse({
       result: 'Action annotations disabled.',
     });
   });
 
   test('browser_video_show_actions rejects invalid position', async ({ client, server }) => {
-    expect(await client.callTool({
-      name: 'browser_navigate',
-      arguments: { url: server.HELLO_WORLD },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.HELLO_WORLD },
+      })
+    ).toHaveResponse({
       code: expect.stringContaining(`page.goto('http://localhost`),
     });
 
-    expect(await client.callTool({
-      name: 'browser_video_show_actions',
-      arguments: { position: 'middle' },
-    })).toHaveResponse({
+    expect(
+      await client.callTool({
+        name: 'browser_video_show_actions',
+        arguments: { position: 'middle' },
+      })
+    ).toHaveResponse({
       isError: true,
     });
   });
 });
 
 async function produceFrames(client: Client) {
-  expect(await client.callTool({
-    name: 'browser_evaluate',
-    arguments: {
-      function: `async () => {
+  expect(
+    await client.callTool({
+      name: 'browser_evaluate',
+      arguments: {
+        function: `async () => {
         async function rafraf(count) {
           for (let i = 0; i < count; i++)
             await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
@@ -155,8 +175,9 @@ async function produceFrames(client: Client) {
         await rafraf(30);
         return 'ok';
       }`,
-    },
-  })).toHaveResponse({
+      },
+    })
+  ).toHaveResponse({
     result: '"ok"',
   });
 }

@@ -21,8 +21,11 @@ it('should avoid side effects after timeout', async ({ page, server, mode }) => 
   it.skip(mode !== 'default');
 
   await page.goto(server.PREFIX + '/input/button.html');
-  const error = await page.click('button', { timeout: 2000, __testHookBeforePointerAction: () => new Promise(f => setTimeout(f, 2500)) } as any).catch(e => e);
-  await page.waitForTimeout(5000);  // Give it some time to click after the test hook is done waiting.
+  const error = await page
+    .click('button', { timeout: 2000, __testHookBeforePointerAction: () => new Promise(f => setTimeout(f, 2500)) } as any)
+    .catch(e => e);
+  /** Give it some time to click after the test hook is done waiting. */
+  await page.waitForTimeout(5000);
   expect(await page.evaluate('result')).toBe('Was not clicked');
   expect(error.message).toContain('page.click: Timeout 2000ms exceeded.');
 });

@@ -25,16 +25,20 @@ test('browser_storage_state unavailable', async ({ startClient, server }) => {
     arguments: { url: server.HELLO_WORLD },
   });
 
-  expect(await client.callTool({
-    name: 'browser_storage_state',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_storage_state',
+    })
+  ).toHaveResponse({
     error: 'Tool "browser_storage_state" not found',
     isError: true,
   });
 
-  expect(await client.callTool({
-    name: 'browser_set_storage_state',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_set_storage_state',
+    })
+  ).toHaveResponse({
     error: 'Tool "browser_set_storage_state" not found',
     isError: true,
   });
@@ -47,7 +51,7 @@ test('browser_storage_state saves storage state to file', async ({ startClient, 
     config: { outputDir, capabilities: ['storage'] },
   });
 
-  // Navigate and set some cookies
+  /** Navigate and set some cookies */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
@@ -58,7 +62,7 @@ test('browser_storage_state saves storage state to file', async ({ startClient, 
     arguments: { function: '() => { document.cookie = "testCookie=testValue"; localStorage.setItem("testKey", "testValue"); }' },
   });
 
-  // Save storage state
+  /** Save storage state */
   const result = await client.callTool({
     name: 'browser_storage_state',
     arguments: {},
@@ -69,16 +73,18 @@ test('browser_storage_state saves storage state to file', async ({ startClient, 
     code: expect.stringContaining('page.context().storageState'),
   });
 
-  // Verify the file was created and contains the cookie
+  /** Verify the file was created and contains the cookie */
   const files = await fs.promises.readdir(outputDir);
   const storageStateFile = files.find(f => f.startsWith('storage-state-'));
   expect(storageStateFile).toBeDefined();
 
   const content = JSON.parse(await fs.promises.readFile(path.join(outputDir, storageStateFile!), 'utf-8'));
-  expect(content.cookies).toContainEqual(expect.objectContaining({
-    name: 'testCookie',
-    value: 'testValue',
-  }));
+  expect(content.cookies).toContainEqual(
+    expect.objectContaining({
+      name: 'testCookie',
+      value: 'testValue',
+    })
+  );
 });
 
 test('browser_storage_state saves to custom filename', async ({ startClient, server }, testInfo) => {
@@ -104,25 +110,31 @@ test('browser_storage_state saves to custom filename', async ({ startClient, ser
   expect(await fs.promises.stat(stateFile).catch(() => null)).not.toBeNull();
 });
 
-test('browser_set_storage_state restores storage state from file', async ({ startClient, server, mcpBrowser }, testInfo) => {
+test('browser_set_storage_state restores storage state from file', async ({ startClient, server, mcpBrowser: _mcpBrowser }, testInfo) => {
   const outputDir = testInfo.outputPath('output');
   await fs.promises.mkdir(outputDir, { recursive: true });
 
-  // Create a storage state file
+  /** Create a storage state file */
   const storageState = {
-    cookies: [{
-      name: 'restoredCookie',
-      value: 'restoredValue',
-      domain: 'localhost',
-      path: '/',
-    }],
-    origins: [{
-      origin: server.PREFIX,
-      localStorage: [{
-        name: 'restoredKey',
+    cookies: [
+      {
+        name: 'restoredCookie',
         value: 'restoredValue',
-      }],
-    }],
+        domain: 'localhost',
+        path: '/',
+      },
+    ],
+    origins: [
+      {
+        origin: server.PREFIX,
+        localStorage: [
+          {
+            name: 'restoredKey',
+            value: 'restoredValue',
+          },
+        ],
+      },
+    ],
   };
 
   const stateFile = path.join(outputDir, 'state.json');
@@ -137,7 +149,7 @@ test('browser_set_storage_state restores storage state from file', async ({ star
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  // Restore storage state
+  /** Restore storage state */
   const result = await client.callTool({
     name: 'browser_set_storage_state',
     arguments: { filename: stateFile },
@@ -148,7 +160,7 @@ test('browser_set_storage_state restores storage state from file', async ({ star
     code: expect.stringContaining('page.context().setStorageState'),
   });
 
-  // Verify the cookie was restored
+  /** Verify the cookie was restored */
   const cookieResult = await client.callTool({
     name: 'browser_evaluate',
     arguments: { function: '() => document.cookie' },
@@ -158,7 +170,7 @@ test('browser_set_storage_state restores storage state from file', async ({ star
     result: expect.stringContaining('restoredCookie=restoredValue'),
   });
 
-  // Verify localStorage was restored
+  /** Verify localStorage was restored */
   const localStorageResult = await client.callTool({
     name: 'browser_evaluate',
     arguments: { function: '() => localStorage.getItem("restoredKey")' },
@@ -172,12 +184,14 @@ test('browser_set_storage_state restores storage state from file', async ({ star
 test('--storage-state option works with remote endpoint in config', async ({ startClient, server, wsEndpoint }, testInfo) => {
   const stateFile = testInfo.outputPath('state.json');
   const storageState = {
-    cookies: [{
-      name: 'remoteCookie',
-      value: 'remoteValue',
-      domain: 'localhost',
-      path: '/',
-    }],
+    cookies: [
+      {
+        name: 'remoteCookie',
+        value: 'remoteValue',
+        domain: 'localhost',
+        path: '/',
+      },
+    ],
     origins: [],
   };
   await fs.promises.writeFile(stateFile, JSON.stringify(storageState));
@@ -202,12 +216,12 @@ test('--storage-state option works with remote endpoint in config', async ({ sta
   });
 });
 
-test('browser_storage_state and browser_set_storage_state roundtrip', async ({ startClient, server, mcpBrowser }, testInfo) => {
+test('browser_storage_state and browser_set_storage_state roundtrip', async ({ startClient, server, mcpBrowser: _mcpBrowser }, testInfo) => {
   const { client } = await startClient({
     config: { capabilities: ['storage'] },
   });
 
-  // Navigate and set data
+  /** Navigate and set data */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
@@ -218,19 +232,19 @@ test('browser_storage_state and browser_set_storage_state roundtrip', async ({ s
     arguments: { function: '() => { document.cookie = "roundtripCookie=roundtripValue"; localStorage.setItem("roundtripKey", "roundtripValue"); }' },
   });
 
-  // Save storage state
+  /** Save storage state */
   await client.callTool({
     name: 'browser_storage_state',
     arguments: { filename: 'roundtrip-state.json' },
   });
 
-  // Clear storage
+  /** Clear storage */
   await client.callTool({
     name: 'browser_evaluate',
     arguments: { function: '() => { document.cookie = "roundtripCookie=; expires=Thu, 01 Jan 1970 00:00:00 GMT"; localStorage.clear(); }' },
   });
 
-  // Verify storage is cleared
+  /** Verify storage is cleared */
   const clearedResult = await client.callTool({
     name: 'browser_evaluate',
     arguments: { function: '() => document.cookie + "|" + localStorage.getItem("roundtripKey")' },
@@ -240,19 +254,19 @@ test('browser_storage_state and browser_set_storage_state roundtrip', async ({ s
     result: expect.stringContaining('|null'),
   });
 
-  // Restore storage state
+  /** Restore storage state */
   await client.callTool({
     name: 'browser_set_storage_state',
     arguments: { filename: testInfo.outputPath('roundtrip-state.json') },
   });
 
-  // Reload to pick up cookies
+  /** Reload to pick up cookies */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  // Verify storage was restored
+  /** Verify storage was restored */
   const restoredResult = await client.callTool({
     name: 'browser_evaluate',
     arguments: { function: '() => document.cookie + "|" + localStorage.getItem("roundtripKey")' },

@@ -27,7 +27,7 @@ export class PipeTransport implements ConnectionTransport {
   private _pendingBuffers: Buffer[] = [];
   private _pendingLength = 0;
   private _closed = false;
-  // Flashwright: Chromium's protocol as CBOR (--remote-debugging-pipe=cbor), see cborCodec.ts.
+  /** Flashwright: Chromium's protocol as CBOR (--remote-debugging-pipe=cbor), see cborCodec.ts. */
   readonly cbor: boolean;
   private _onclose?: (reason?: string) => void;
 
@@ -37,11 +37,12 @@ export class PipeTransport implements ConnectionTransport {
     this._pipeRead = pipeRead;
     this._pipeWrite = pipeWrite;
     this.cbor = cbor;
-    pipeRead.on('data', buffer => cbor ? this._dispatchCBOR(buffer) : this._dispatch(buffer));
+    pipeRead.on('data', buffer => (cbor ? this._dispatchCBOR(buffer) : this._dispatch(buffer)));
     pipeRead.on('close', () => {
       this._closed = true;
-      if (this._onclose)
+      if (this._onclose) {
         this._onclose.call(null);
+      }
     });
     pipeRead.on('error', e => debugLogger.log('error', e));
     pipeWrite.on('error', e => debugLogger.log('error', e));
@@ -54,14 +55,16 @@ export class PipeTransport implements ConnectionTransport {
 
   set onclose(onclose: undefined | ((reason?: string) => void)) {
     this._onclose = onclose;
-    if (onclose && !this._pipeRead.readable)
+    if (onclose && !this._pipeRead.readable) {
       onclose();
+    }
   }
 
   send(message: ProtocolRequest) {
-    if (this._closed)
+    if (this._closed) {
       throw new Error('Pipe has been closed');
-    // Flashwright: one write per message instead of two.
+    }
+    /** Flashwright: one write per message instead of two. */
     this._pipeWrite.write(this.cbor ? encodeCBORMessage(message) : JSON.stringify(message) + '\0');
   }
 
@@ -69,12 +72,15 @@ export class PipeTransport implements ConnectionTransport {
     throw new Error('unimplemented');
   }
 
-  // Flashwright: stops reading and gives the pipes to another owner, who continues the stream of
-  // messages (see browserHandoff.ts). Only possible between two messages: returns undefined when
-  // part of one has already been read.
-  release(): { write: NodeJS.WritableStream, read: NodeJS.ReadableStream, cbor: boolean } | undefined {
-    if (this._closed || this._pendingBuffers.some(buffer => buffer.length))
+  /**
+   * Flashwright: stops reading and gives the pipes to another owner, who continues the stream of
+   * messages (see browserHandoff.ts). Only possible between two messages: returns undefined when
+   * part of one has already been read.
+   */
+  release(): { write: NodeJS.WritableStream; read: NodeJS.ReadableStream; cbor: boolean } | undefined {
+    if (this._closed || this._pendingBuffers.some(buffer => buffer.length)) {
       return;
+    }
     this._closed = true;
     this._pipeRead.removeAllListeners('data');
     this._pipeRead.removeAllListeners('close');
@@ -87,19 +93,23 @@ export class PipeTransport implements ConnectionTransport {
     this._pendingLength += buffer.length;
     while (true) {
       let head = this._pendingBuffers[0];
-      if (this._pendingLength < 7)
+      if (this._pendingLength < 7) {
         return;
-      if (head.length < 7)
-        this._pendingBuffers = [head = Buffer.concat(this._pendingBuffers, this._pendingLength)];
+      }
+      if (head.length < 7) {
+        this._pendingBuffers = [(head = Buffer.concat(this._pendingBuffers, this._pendingLength))];
+      }
       const size = cborMessageSize(head)!;
-      if (this._pendingLength < size)
+      if (this._pendingLength < size) {
         return;
-      // A message that came in several chunks is joined once, when its last chunk has arrived.
+      }
+      /** A message that came in several chunks is joined once, when its last chunk has arrived. */
       const all = this._pendingBuffers.length === 1 ? head : Buffer.concat(this._pendingBuffers, this._pendingLength);
       const message = all.subarray(0, size);
       setImmediate(() => {
-        if (this.onmessage)
+        if (this.onmessage) {
           this.onmessage.call(null, decodeCBORMessage(message));
+        }
       });
       const rest = all.subarray(size);
       this._pendingBuffers = rest.length ? [rest] : [];
@@ -116,8 +126,9 @@ export class PipeTransport implements ConnectionTransport {
     this._pendingBuffers.push(buffer.slice(0, end));
     const message = Buffer.concat(this._pendingBuffers).toString();
     setImmediate(() => {
-      if (this.onmessage)
+      if (this.onmessage) {
         this.onmessage.call(null, JSON.parse(message));
+      }
     });
 
     let start = end + 1;
@@ -125,8 +136,9 @@ export class PipeTransport implements ConnectionTransport {
     while (end !== -1) {
       const message = buffer.toString(undefined, start, end);
       setImmediate(() => {
-        if (this.onmessage)
+        if (this.onmessage) {
           this.onmessage.call(null, JSON.parse(message));
+        }
       });
       start = end + 1;
       end = buffer.indexOf('\0', start);

@@ -118,7 +118,7 @@ test('should stop on first failure', async ({ runUITest }) => {
   await page.getByLabel('Stop on first failure').check();
 
   await page.getByTitle('Run all').click();
-  // After test 2 fails, the runner stops dispatching: tests 3 and 4 never start.
+  /** After test 2 fails, the runner stops dispatching: tests 3 and 4 never start. */
   await expect(page.getByTestId('status-line')).toHaveText('2/4 (50%) — 1 passed, 1 failed');
 });
 
@@ -222,7 +222,7 @@ test('should run by project', async ({ runUITest }) => {
           { name: 'bar' },
         ],
       });
-    `
+    `,
   });
 
   await page.getByTitle('Run all').click();
@@ -652,7 +652,6 @@ test('should show proper total when using deps', async ({ runUITest }) => {
     `,
   });
 
-
   await page.getByText('Status:').click();
   await page.getByRole('checkbox', { name: 'setup' }).setChecked(true);
   await page.getByRole('checkbox', { name: 'chromium' }).setChecked(true);
@@ -702,17 +701,21 @@ test('should show proper total when using deps', async ({ runUITest }) => {
   await expect(page.getByTestId('status-line')).toHaveText('2/2 (100%) — 2 passed');
 });
 
-test('should respect --tsconfig option', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32797' }
-}, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'playwright.config.ts': `
+test(
+  'should respect --tsconfig option',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32797' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest(
+      {
+        'playwright.config.ts': `
       import { foo } from '~/foo';
       export default {
         testDir: './tests' + foo,
       };
     `,
-    'tsconfig.json': `{
+        'tsconfig.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -720,7 +723,7 @@ test('should respect --tsconfig option', {
         },
       },
     }`,
-    'tsconfig.special.json': `{
+        'tsconfig.special.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -728,10 +731,10 @@ test('should respect --tsconfig option', {
         },
       },
     }`,
-    'mapped-from-root/foo.ts': `
+        'mapped-from-root/foo.ts': `
       export const foo = 42;
     `,
-    'tests42/tsconfig.json': `{
+        'tests42/tsconfig.json': `{
       "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -739,84 +742,94 @@ test('should respect --tsconfig option', {
         },
       },
     }`,
-    'tests42/a.test.ts': `
+        'tests42/a.test.ts': `
       import { foo } from '~/foo';
       import { test, expect } from '@playwright/test';
       test('test', ({}) => {
         expect(foo).toBe(42);
       });
     `,
-    'should-be-ignored/foo.ts': `
+        'should-be-ignored/foo.ts': `
       export const foo = 43;
     `,
-  }, undefined, { additionalArgs: ['--tsconfig=tsconfig.special.json'] });
+      },
+      undefined,
+      { additionalArgs: ['--tsconfig=tsconfig.special.json'] }
+    );
 
-  await page.getByTitle('Run all').click();
+    await page.getByTitle('Run all').click();
 
-  await expect.poll(dumpTestTree(page)).toBe(`
+    await expect.poll(dumpTestTree(page)).toBe(`
     ▼ ✅ a.test.ts
         ✅ test
   `);
 
-  await expect(page).toMatchAriaSnapshot(`
+    await expect(page).toMatchAriaSnapshot(`
     - tree:
       - treeitem "[icon-check] a.test.ts" [expanded]:
         - group:
           - treeitem ${/\[icon-check\] test/}
   `);
 
-  await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
-});
+    await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
+  }
+);
 
-test('should respect --ignore-snapshots option', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32868' }
-}, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'a.test.ts': `
+test(
+  'should respect --ignore-snapshots option',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32868' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest(
+      {
+        'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('snapshot', () => {
         expect('foo').toMatchSnapshot(); // fails because no snapshot is present
       });
     `,
-  }, undefined, { additionalArgs: ['--ignore-snapshots'] });
+      },
+      undefined,
+      { additionalArgs: ['--ignore-snapshots'] }
+    );
 
-  await page.getByTitle('Run all').click();
+    await page.getByTitle('Run all').click();
 
-  await expect.poll(dumpTestTree(page)).toBe(`
+    await expect.poll(dumpTestTree(page)).toBe(`
     ▼ ✅ a.test.ts
         ✅ snapshot
   `);
 
-  await expect(page).toMatchAriaSnapshot(`
+    await expect(page).toMatchAriaSnapshot(`
     - tree:
       - treeitem "[icon-check] a.test.ts" [expanded]:
         - group:
           - treeitem ${/\[icon-check\] snapshot/}
   `);
-});
+  }
+);
 
-test('should not leak websocket connections', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33641' }
-}, async ({ runUITest }) => {
-  const { page } = await runUITest({
-    'a.test.ts': `
+test(
+  'should not leak websocket connections',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33641' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest({
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async () => {});
     `,
-  });
+    });
 
-  const [ws1] = await Promise.all([
-    page.waitForEvent('websocket', w => !w.url().includes('hmr')),
-    page.getByTitle('Reload').click(),
-  ]);
+    const [ws1] = await Promise.all([page.waitForEvent('websocket', w => !w.url().includes('hmr')), page.getByTitle('Reload').click()]);
 
-  await Promise.all([
-    page.waitForEvent('websocket', w => !w.url().includes('hmr')),
-    page.getByTitle('Reload').click(),
-  ]);
+    await Promise.all([page.waitForEvent('websocket', w => !w.url().includes('hmr')), page.getByTitle('Reload').click()]);
 
-  await expect.poll(() => ws1.isClosed()).toBe(true);
-});
+    await expect.poll(() => ws1.isClosed()).toBe(true);
+  }
+);
 
 test('should run test defined outside of .spec.ts file', async ({ runUITest }) => {
   const { page } = await runUITest({

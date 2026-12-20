@@ -19,8 +19,10 @@ import { test as it, expect } from './pageTest';
 import type { Route } from 'playwright-core';
 
 it('should draw many screenshot masks in one layout pass', async ({ page, browserName, isBidi, isAndroid, isElectron }) => {
-  await page.setContent('<style>div {display:inline-block;width:20px;height:20px;background:black}</style>' +
-    Array.from({ length: 200 }, (_, i) => `<div id="r${i}"></div>`).join(''));
+  await page.setContent(
+    '<style>div {display:inline-block;width:20px;height:20px;background:black}</style>' +
+      Array.from({ length: 200 }, (_, i) => `<div id="r${i}"></div>`).join('')
+  );
   const clean = await page.screenshot();
   const expected = await page.screenshot({ mask: [page.locator('div')] });
   expect(expected.equals(clean)).toBe(false);
@@ -35,8 +37,8 @@ it('should draw many screenshot masks in one layout pass', async ({ page, browse
   const mask = Array.from({ length: 200 }, (_, i) => page.locator('#r' + i));
   const actual = await page.screenshot({ mask });
   if (session) {
-    // Allow for the browser's own capture and cleanup layouts.
-    expect(await layouts() - before).toBeLessThan(10);
+    /** Allow for the browser's own capture and cleanup layouts. */
+    expect((await layouts()) - before).toBeLessThan(10);
     await session.detach();
   }
   expect(actual.equals(expected)).toBe(true);
@@ -80,7 +82,7 @@ it('should leave no masks behind in a frame with a stalled navigation', async ({
   const clean = await page.screenshot();
   const expected = await page.screenshot({ mask: [page.locator('div, p')] });
   let onRoute: (route: Route) => void;
-  const blocked = new Promise<Route>(resolve => onRoute = resolve);
+  const blocked = new Promise<Route>(resolve => (onRoute = resolve));
   await page.route('**/hang', onRoute);
   await page.evaluate(() => {
     const frame = document.querySelector('iframe');

@@ -19,7 +19,7 @@ import path from 'path';
 
 import debug from 'debug';
 
-import { outputFile  } from './context';
+import { outputFile } from './context';
 import { parseResponse } from './response';
 
 import type { ContextConfig } from './context';
@@ -47,13 +47,7 @@ export class SessionLog {
   logResponse(toolName: string, toolArgs: Record<string, any>, responseObject: any) {
     const parsed = { ...parseResponse(responseObject, this._cwd), text: undefined };
     const lines: string[] = [''];
-    lines.push(
-        `### Tool call: ${toolName}`,
-        `- Args`,
-        '```json',
-        JSON.stringify(toolArgs, null, 2),
-        '```',
-    );
+    lines.push(`### Tool call: ${toolName}`, `- Args`, '```json', JSON.stringify(toolArgs, null, 2), '```');
     if (parsed) {
       lines.push(`- Result`);
       lines.push('```json');
@@ -62,6 +56,8 @@ export class SessionLog {
     }
 
     lines.push('');
-    this._sessionFileQueue = this._sessionFileQueue.then(() => fs.promises.appendFile(this._file, lines.join('\n'))).catch(e => debug('pw:tools:error')(e));
+    this._sessionFileQueue = this._sessionFileQueue
+      .then(() => fs.promises.appendFile(this._file, lines.join('\n')))
+      .catch(e => debug('pw:tools:error')(e));
   }
 }

@@ -37,7 +37,7 @@ export class TraceVersionError extends Error {
 
 const latestVersion: trace.VERSION = 10;
 
-// Ensures distinct api request refs across contexts of the same trace.
+/** Ensures distinct api request refs across contexts of the same trace. */
 let lastApiRequestRefOrdinal = 0;
 
 export class TraceModernizer {
@@ -47,7 +47,10 @@ export class TraceModernizer {
   private _version: number | undefined;
   private _pageEntries = new Map<string, PageEntry>();
   private _jsHandles = new Map<string, { preview: string }>();
-  private _consoleObjects = new Map<string, { type: string, text: string, location: { url: string, lineNumber: number, columnNumber: number }, args?: { preview: string, value: string }[] }>();
+  private _consoleObjects = new Map<
+    string,
+    { type: string; text: string; location: { url: string; lineNumber: number; columnNumber: number }; args?: { preview: string; value: string }[] }
+  >();
   private _apiRequestRef: string | undefined;
   private _snapshotPhases = new Map<string, trace.ActionPhase>();
   private _legacyCallIdToStepId = new Map<string, string>();
@@ -58,20 +61,22 @@ export class TraceModernizer {
   }
 
   appendTrace(trace: string) {
-    for (const line of trace.split('\n'))
+    for (const line of trace.split('\n')) {
       this._appendEvent(line);
+    }
   }
 
   appendStacks(stacks: string) {
     const data = JSON.parse(stacks);
     const normalized: SerializedStack[] = data.stacks.map(([id, ...rest]: any) => {
-      // Transform legacy numeric call ids into string ids.
+      /** Transform legacy numeric call ids into string ids. */
       const callId = typeof id === 'number' ? legacyCallId(id) : id;
       return [this._legacyCallIdToStepId.get(callId) ?? callId, ...rest];
     });
     const callMetadata = parseClientSideCallMetadata({ files: data.files, stacks: normalized });
-    for (const action of this._actionMap.values())
+    for (const action of this._actionMap.values()) {
       action.stack = action.stack || callMetadata.get(action.callId);
+    }
   }
 
   actions(): ActionEntry[] {
@@ -79,8 +84,9 @@ export class TraceModernizer {
   }
 
   private _collectSnapshotPhase(snapshotName: string | undefined, phase: trace.ActionPhase) {
-    if (snapshotName)
+    if (snapshotName) {
       this._snapshotPhases.set(snapshotName, phase);
+    }
   }
 
   private _pageEntry(pageId: string): PageEntry {
@@ -97,19 +103,24 @@ export class TraceModernizer {
   }
 
   private _appendEvent(line: string) {
-    if (!line)
+    if (!line) {
       return;
+    }
     const events = this._modernize(JSON.parse(line));
-    for (const event of events)
+    for (const event of events) {
       this._innerAppendEvent(event);
+    }
   }
 
   private _innerAppendEvent(event: trace.TraceEvent) {
     const contextEntry = this._contextEntry;
     switch (event.type) {
       case 'context-options': {
-        if (event.version > latestVersion)
-          throw new TraceVersionError('The trace was created by a newer version of Playwright and is not supported by this version of the viewer. Please use latest Playwright to open the trace.');
+        if (event.version > latestVersion) {
+          throw new TraceVersionError(
+            'The trace was created by a newer version of Playwright and is not supported by this version of the viewer. Please use latest Playwright to open the trace.'
+          );
+        }
         this._version = event.version;
         contextEntry.origin = event.origin;
         contextEntry.browserName = event.browserName;
@@ -155,9 +166,10 @@ export class TraceModernizer {
       }
       case 'log': {
         const existing = this._actionMap.get(event.callId);
-        // We have some corrupted traces out there, tolerate them.
-        if (!existing)
+        /** We have some corrupted traces out there, tolerate them. */
+        if (!existing) {
           return;
+        }
         existing.log.push({
           time: event.time,
           message: event.message,
@@ -171,8 +183,9 @@ export class TraceModernizer {
         existing!.error = event.error;
         existing!.attachments = event.attachments;
         existing!.annotations = event.annotations;
-        if (event.point)
+        if (event.point) {
           existing!.point = event.point;
+        }
         break;
       }
       case 'action': {
@@ -180,9 +193,10 @@ export class TraceModernizer {
         break;
       }
       case 'event': {
-        // Make sure there is a page entry for each page.
-        if ((event.method === 'page' || event.method === 'pageClosed') && event.params?.pageId)
+        /** Make sure there is a page entry for each page. */
+        if ((event.method === 'page' || event.method === 'pageClosed') && event.params?.pageId) {
           this._pageEntry(event.params.pageId);
+        }
         contextEntry.events.push(event);
         break;
       }
@@ -209,19 +223,25 @@ export class TraceModernizer {
       case 'frame-snapshot': {
         const snapshot = event.snapshot;
         this._snapshotStorage.addFrameSnapshot(snapshot, this._pageEntry(snapshot.pageId).screencastFrames);
-        if (snapshot.isMainFrame && snapshot.phase)
+        if (snapshot.isMainFrame && snapshot.phase) {
           contextEntry.domSnapshots.push({ callId: snapshot.callId, phase: snapshot.phase });
+        }
         break;
       }
     }
-    // Make sure there is a page entry for each page, even without screencast frames,
-    // to show in the metadata view.
-    if (('pageId' in event) && event.pageId)
+    /**
+     * Make sure there is a page entry for each page, even without screencast frames,
+     * to show in the metadata view.
+     */
+    if ('pageId' in event && event.pageId) {
       this._pageEntry(event.pageId);
-    if (event.type === 'action' || event.type === 'before')
+    }
+    if (event.type === 'action' || event.type === 'before') {
       contextEntry.startTime = Math.min(contextEntry.startTime, event.startTime);
-    if (event.type === 'action' || event.type === 'after')
+    }
+    if (event.type === 'action' || event.type === 'after') {
       contextEntry.endTime = Math.max(contextEntry.endTime, event.endTime);
+    }
     if (event.type === 'event') {
       contextEntry.startTime = Math.min(contextEntry.startTime, event.time);
       contextEntry.endTime = Math.max(contextEntry.endTime, event.time);
@@ -237,30 +257,36 @@ export class TraceModernizer {
   }
 
   private _modernize(event: any): trace.TraceEvent[] {
-    // First record does not have this._version, but should have a version in the event entry itself.
-    // Test traces before 7 (including 6) did not have version in the first entry, run the modernizer for 6=>*.
+    /**
+     * First record does not have this._version, but should have a version in the event entry itself.
+     * Test traces before 7 (including 6) did not have version in the first entry, run the modernizer for 6=>*.
+     */
     let version = this._version ?? event.version ?? 6;
     let events = [event];
-    for (; version < latestVersion; ++version)
+    for (; version < latestVersion; ++version) {
       events = (this as any)[`_modernize_${version}_to_${version + 1}`].call(this, events);
+    }
     return events;
   }
 
   _modernize_0_to_1(events: any[]): any[] {
     for (const event of events) {
-      if (event.type !== 'action')
+      if (event.type !== 'action') {
         continue;
-      if (typeof event.metadata.error === 'string')
+      }
+      if (typeof event.metadata.error === 'string') {
         event.metadata.error = { error: { name: 'Error', message: event.metadata.error } };
+      }
     }
     return events;
   }
 
   _modernize_1_to_2(events: any[]): any[] {
     for (const event of events) {
-      if (event.type !== 'frame-snapshot' || !event.snapshot.isMainFrame)
+      if (event.type !== 'frame-snapshot' || !event.snapshot.isMainFrame) {
         continue;
-      // Old versions had completely wrong viewport.
+      }
+      /** Old versions had completely wrong viewport. */
       event.snapshot.viewport = this._contextEntry.options?.viewport || { width: 1280, height: 720 };
     }
     return events;
@@ -268,9 +294,10 @@ export class TraceModernizer {
 
   _modernize_2_to_3(events: any[]): any[] {
     for (const event of events) {
-      if (event.type !== 'resource-snapshot' || event.snapshot.request)
+      if (event.type !== 'resource-snapshot' || event.snapshot.request) {
         continue;
-      // Migrate from old ResourceSnapshot to new har entry format.
+      }
+      /** Migrate from old ResourceSnapshot to new har entry format. */
       const resource = event.snapshot;
       event.snapshot = {
         _frameref: resource.frameId,
@@ -298,23 +325,23 @@ export class TraceModernizer {
     const result: traceV4.TraceEvent[] = [];
     for (const event of events) {
       const e = this._modernize_event_3_to_4(event);
-      if (e)
+      if (e) {
         result.push(e);
+      }
     }
     return result;
   }
 
   _modernize_event_3_to_4(event: traceV3.TraceEvent): traceV4.TraceEvent | null {
     if (event.type !== 'action' && event.type !== 'event') {
-      return event as traceV3.ContextCreatedTraceEvent |
-        traceV3.ScreencastFrameTraceEvent |
-        traceV3.ResourceSnapshotTraceEvent |
-        traceV3.FrameSnapshotTraceEvent;
+      return event as
+        traceV3.ContextCreatedTraceEvent | traceV3.ScreencastFrameTraceEvent | traceV3.ResourceSnapshotTraceEvent | traceV3.FrameSnapshotTraceEvent;
     }
 
     const metadata = event.metadata;
-    if (metadata.internal || metadata.method.startsWith('tracing'))
+    if (metadata.internal || metadata.method.startsWith('tracing')) {
       return null;
+    }
 
     if (event.type === 'event') {
       if (metadata.method === '__create__' && metadata.type === 'ConsoleMessage') {
@@ -361,22 +388,27 @@ export class TraceModernizer {
     const result: traceV5.TraceEvent[] = [];
     for (const event of events) {
       const e = this._modernize_event_4_to_5(event);
-      if (e)
+      if (e) {
         result.push(e);
+      }
     }
     return result;
   }
 
   _modernize_event_4_to_5(event: traceV4.TraceEvent): traceV5.TraceEvent | null {
-    if (event.type === 'event' && event.method === '__create__' && event.class === 'JSHandle')
+    if (event.type === 'event' && event.method === '__create__' && event.class === 'JSHandle') {
       this._jsHandles.set(event.params.guid, event.params.initializer);
+    }
     if (event.type === 'object') {
-      // We do not expect any other 'object' events.
-      if (event.class !== 'ConsoleMessage')
+      /** We do not expect any other 'object' events. */
+      if (event.class !== 'ConsoleMessage') {
         return null;
-      // Older traces might have `args` inherited from the protocol initializer - guid of JSHandle,
-      // but might also have modern `args` with preview and value.
-      const args: { preview: string, value: string }[] = (event.initializer as any).args?.map((arg: any) => {
+      }
+      /**
+       * Older traces might have `args` inherited from the protocol initializer - guid of JSHandle,
+       * but might also have modern `args` with preview and value.
+       */
+      const args: { preview: string; value: string }[] = (event.initializer as any).args?.map((arg: any) => {
         if (arg.guid) {
           const handle = this._jsHandles.get(arg.guid);
           return { preview: handle?.preview || '', value: '' };
@@ -393,8 +425,9 @@ export class TraceModernizer {
     }
     if (event.type === 'event' && event.method === 'console') {
       const consoleMessage = this._consoleObjects.get(event.params.message?.guid || '');
-      if (!consoleMessage)
+      if (!consoleMessage) {
         return null;
+      }
       return {
         type: 'console',
         time: event.time,
@@ -412,8 +445,9 @@ export class TraceModernizer {
     const result: traceV6.TraceEvent[] = [];
     for (const event of events) {
       result.push(event);
-      if (event.type !== 'after' || !event.log.length)
+      if (event.type !== 'after' || !event.log.length) {
         continue;
+      }
       for (const log of event.log) {
         result.push({
           type: 'log',
@@ -486,7 +520,7 @@ export class TraceModernizer {
 
   _modernize_8_to_9(events: traceV8.TraceEvent[]): traceV9.TraceEvent[] {
     for (const event of events) {
-      // Actions used to point at their snapshots by name, now snapshots know their own phase.
+      /** Actions used to point at their snapshots by name, now snapshots know their own phase. */
       if (event.type === 'before' || event.type === 'input' || event.type === 'after' || event.type === 'action') {
         const action = event as traceV8.ActionTraceEvent;
         this._collectSnapshotPhase(action.beforeSnapshot, 'before');
@@ -497,7 +531,7 @@ export class TraceModernizer {
         delete action.afterSnapshot;
       }
 
-      // Blobs used to be referenced by a bare sha1-style name, now they use a trace-relative path.
+      /** Blobs used to be referenced by a bare sha1-style name, now they use a trace-relative path. */
       if (event.type === 'after' || event.type === 'action') {
         for (const attachment of event.attachments || []) {
           if (attachment.sha1) {
@@ -512,8 +546,9 @@ export class TraceModernizer {
       }
 
       if (event.type === 'frame-snapshot') {
-        if (event.snapshot.snapshotName)
+        if (event.snapshot.snapshotName) {
           (event.snapshot as traceV9.FrameSnapshot).phase = this._snapshotPhases.get(event.snapshot.snapshotName);
+        }
         for (const override of event.snapshot.resourceOverrides || []) {
           if (override.sha1) {
             (override as traceV9.ResourceOverride).file = 'resources/' + override.sha1;
@@ -533,10 +568,11 @@ export class TraceModernizer {
           content._file = 'resources/' + content._sha1;
           delete content._sha1;
         }
-        // Older hars marked api requests with a boolean instead of referencing their api request context.
+        /** Older hars marked api requests with a boolean instead of referencing their api request context. */
         if (event.snapshot._apiRequest) {
-          if (!this._apiRequestRef)
-            this._apiRequestRef = 'api-request-context@' + (++lastApiRequestRefOrdinal);
+          if (!this._apiRequestRef) {
+            this._apiRequestRef = 'api-request-context@' + ++lastApiRequestRefOrdinal;
+          }
           (event as traceV9.ResourceSnapshotTraceEvent).snapshot._apiRequestRef = this._apiRequestRef;
           delete event.snapshot._apiRequest;
         }
@@ -547,20 +583,26 @@ export class TraceModernizer {
 
   _modernize_9_to_10(events: traceV9.TraceEvent[]): trace.TraceEvent[] {
     for (const event of events) {
-      // The library and the test runner used to mint their own id for the same call and reconcile
-      // them through a `stepId` side-channel. Now they share a single id - adopt the step id as the
-      // call id, remembering the mapping for the ids that `appendStacks` will see.
+      /**
+       * The library and the test runner used to mint their own id for the same call and reconcile
+       * them through a `stepId` side-channel. Now they share a single id - adopt the step id as the
+       * call id, remembering the mapping for the ids that `appendStacks` will see.
+       */
       if (event.type === 'before' || event.type === 'action') {
-        if (event.stepId && event.stepId !== event.callId)
+        if (event.stepId && event.stepId !== event.callId) {
           this._legacyCallIdToStepId.set(event.callId, event.stepId);
+        }
         delete event.stepId;
-        if (event.parentId)
+        if (event.parentId) {
           event.parentId = this._legacyCallIdToStepId.get(event.parentId) ?? event.parentId;
+        }
       }
-      if (event.type === 'before' || event.type === 'input' || event.type === 'after' || event.type === 'action' || event.type === 'log')
+      if (event.type === 'before' || event.type === 'input' || event.type === 'after' || event.type === 'action' || event.type === 'log') {
         event.callId = this._legacyCallIdToStepId.get(event.callId) ?? event.callId;
-      if (event.type === 'frame-snapshot')
+      }
+      if (event.type === 'frame-snapshot') {
         event.snapshot.callId = this._legacyCallIdToStepId.get(event.snapshot.callId) ?? event.snapshot.callId;
+      }
     }
     return events as trace.TraceEvent[];
   }

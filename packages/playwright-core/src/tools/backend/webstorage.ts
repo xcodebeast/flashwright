@@ -29,13 +29,14 @@ const localStorageList = defineTabTool({
     type: 'readOnly',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     const items = await tab.page.localStorage.items();
 
-    if (items.length === 0)
+    if (items.length === 0) {
       response.addTextResult('No localStorage items found');
-    else
+    } else {
       response.addTextResult(items.map(item => `${item.name}=${item.value}`).join('\n'));
+    }
     response.addCode(`await page.localStorage.items();`);
   },
 });
@@ -56,10 +57,11 @@ const localStorageGet = defineTabTool({
   handle: async (tab, params, response) => {
     const value = await tab.page.localStorage.getItem(params.key);
 
-    if (value === null)
+    if (value === null) {
       response.addTextResult(`localStorage key '${params.key}' not found`);
-    else
+    } else {
       response.addTextResult(`${params.key}=${value}`);
+    }
     response.addCode(`await page.localStorage.getItem(${escapeWithQuotes(params.key)});`);
   },
 });
@@ -114,13 +116,13 @@ const localStorageClear = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     await tab.page.localStorage.clear();
     response.addCode(`await page.localStorage.clear();`);
   },
 });
 
-// SessionStorage
+/** SessionStorage */
 
 const sessionStorageList = defineTabTool({
   capability: 'storage',
@@ -133,13 +135,14 @@ const sessionStorageList = defineTabTool({
     type: 'readOnly',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     const items = await tab.page.sessionStorage.items();
 
-    if (items.length === 0)
+    if (items.length === 0) {
       response.addTextResult('No sessionStorage items found');
-    else
+    } else {
       response.addTextResult(items.map(item => `${item.name}=${item.value}`).join('\n'));
+    }
     response.addCode(`await page.sessionStorage.items();`);
   },
 });
@@ -160,10 +163,11 @@ const sessionStorageGet = defineTabTool({
   handle: async (tab, params, response) => {
     const value = await tab.page.sessionStorage.getItem(params.key);
 
-    if (value === null)
+    if (value === null) {
       response.addTextResult(`sessionStorage key '${params.key}' not found`);
-    else
+    } else {
       response.addTextResult(`${params.key}=${value}`);
+    }
     response.addCode(`await page.sessionStorage.getItem(${escapeWithQuotes(params.key)});`);
   },
 });
@@ -218,7 +222,7 @@ const sessionStorageClear = defineTabTool({
     type: 'action',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, _params, response) => {
     await tab.page.sessionStorage.clear();
     response.addCode(`await page.sessionStorage.clear();`);
   },

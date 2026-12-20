@@ -17,22 +17,30 @@
 import * as React from 'react';
 import { AutoChip, Chip } from './chip';
 
-export const Auto = ({ header }: { header?: string }) =>
-  <AutoChip header={header ?? 'title'}>Chip body</AutoChip>;
+export const Auto = ({ header }: { header?: string }) => <AutoChip header={header ?? 'title'}>Chip body</AutoChip>;
 
-export const AutoCollapsed = () =>
-  <AutoChip header='Title' initialExpanded={false}>Body</AutoChip>;
+export const AutoCollapsed = () => (
+  <AutoChip header='Title' initialExpanded={false}>
+    Body
+  </AutoChip>
+);
 
 export const Stateful = () => {
   const [expanded, setExpanded] = React.useState(false);
-  return <>
-    <Chip header='Title' expanded={expanded} setExpanded={setExpanded}></Chip>
-    <form hidden><input data-testid='expanded' readOnly value={String(expanded)} /></form>
-  </>;
+  return (
+    <>
+      <Chip header='Title' expanded={expanded} setExpanded={setExpanded}></Chip>
+      <form hidden>
+        <input data-testid='expanded' readOnly value={String(expanded)} />
+      </form>
+    </>
+  );
 };
 
-export const WithBody = () =>
-  <AutoChip header='Title' body={() => 'Body from render prop'}>Chip children</AutoChip>;
+export const WithBody = () => (
+  <AutoChip header='Title' body={() => 'Body from render prop'}>
+    Chip children
+  </AutoChip>
+);
 
-export const NotExpandable = () =>
-  <Chip header='Title'>Body</Chip>;
+export const NotExpandable = () => <Chip header='Title'>Body</Chip>;

@@ -19,7 +19,7 @@ import { assert } from '@isomorphic/assert';
 import { Browser } from '../browser';
 import { BrowserContext, verifyGeolocation } from '../browserContext';
 import * as network from '../network';
-import { ConnectionEvents, FFConnection  } from './ffConnection';
+import { ConnectionEvents, FFConnection } from './ffConnection';
 import { FFPage } from './ffPage';
 import { PageBinding } from '../page';
 
@@ -44,11 +44,13 @@ export class FFBrowser extends Browser {
   static async connect(parent: SdkObject, transport: ConnectionTransport, options: BrowserOptions): Promise<FFBrowser> {
     const connection = new FFConnection(transport, options.protocolLogger, options.browserLogsCollector);
     const browser = new FFBrowser(parent, connection, options);
-    if ((options as any).__testHookOnConnectToBrowser)
+    if ((options as any).__testHookOnConnectToBrowser) {
       await (options as any).__testHookOnConnectToBrowser();
+    }
     let firefoxUserPrefs = options.originalLaunchOptions.firefoxUserPrefs ?? {};
-    if (Object.keys(kBandaidFirefoxUserPrefs).length)
+    if (Object.keys(kBandaidFirefoxUserPrefs).length) {
       firefoxUserPrefs = { ...kBandaidFirefoxUserPrefs, ...firefoxUserPrefs };
+    }
     const promises: Promise<any>[] = [
       browser.session.send('Browser.enable', {
         attachToDefaultContext: !!options.persistent,
@@ -61,8 +63,9 @@ export class FFBrowser extends Browser {
       promises.push(browser._defaultContext.initialize());
     }
     const proxy = options.originalLaunchOptions.proxyOverride || options.proxy;
-    if (proxy)
+    if (proxy) {
       promises.push(browser.session.send('Browser.setBrowserProxy', toJugglerProxyOptions(proxy)));
+    }
     await Promise.all(promises);
     return browser;
   }
@@ -119,7 +122,7 @@ export class FFBrowser extends Browser {
   _onAttachedToTarget(payload: Protocol.Browser.attachedToTargetPayload) {
     const { targetId, browserContextId, openerId, type } = payload.targetInfo;
     assert(type === 'page');
-    const context = browserContextId ? this._contexts.get(browserContextId)! : this._defaultContext as FFBrowserContext;
+    const context = browserContextId ? this._contexts.get(browserContextId)! : (this._defaultContext as FFBrowserContext);
     assert(context, `Unknown context id:${browserContextId}, _defaultContext: ${this._defaultContext}`);
     const session = this._connection.createSession(payload.sessionId);
     const opener = openerId ? this._ffPages.get(openerId)! : null;
@@ -129,23 +132,28 @@ export class FFBrowser extends Browser {
 
   _onDownloadCreated(payload: Protocol.Browser.downloadCreatedPayload) {
     const ffPage = this._ffPages.get(payload.pageTargetId);
-    if (!ffPage)
+    if (!ffPage) {
       return;
+    }
 
-    // Abort the navigation that turned into download.
+    /** Abort the navigation that turned into download. */
     ffPage._page.frameManager.frameAbortedNavigation(payload.frameId, 'Download is starting');
 
     let originPage = ffPage._page.initializedOrUndefined();
-    // If it's a new window download, report it on the opener page.
+    /** If it's a new window download, report it on the opener page. */
     if (!originPage) {
-      // Resume the page creation with an error. The page will automatically close right
-      // after the download begins.
+      /**
+       * Resume the page creation with an error. The page will automatically close right
+       * after the download begins.
+       */
       ffPage._reportAsNew(new Error('Starting new page download'));
-      if (ffPage._opener)
+      if (ffPage._opener) {
         originPage = ffPage._opener._page.initializedOrUndefined();
+      }
     }
-    if (!originPage)
+    if (!originPage) {
       return;
+    }
     this.downloadCreated(originPage, payload.uuid, payload.url, payload.suggestedFileName);
   }
 
@@ -155,8 +163,9 @@ export class FFBrowser extends Browser {
   }
 
   _onDisconnect() {
-    for (const ffPage of this._ffPages.values())
+    for (const ffPage of this._ffPages.values()) {
       ffPage.didClose();
+    }
     this._ffPages.clear();
     this.didClose();
   }
@@ -172,57 +181,73 @@ export class FFBrowserContext extends BrowserContext {
   override async initialize() {
     assert(!this._ffPages().length);
     const browserContextId = this._browserContextId;
-    const promises: Promise<any>[] = [
-      super.initialize(),
-      this._updateInitScripts(),
-    ];
+    const promises: Promise<any>[] = [super.initialize(), this._updateInitScripts()];
     if (this._options.acceptDownloads !== 'internal-browser-default') {
-      promises.push(this._browser.session.send('Browser.setDownloadOptions', {
-        browserContextId,
-        downloadOptions: {
-          behavior: this._options.acceptDownloads === 'accept' ? 'saveToDisk' : 'cancel',
-          downloadsDir: this._browser.options.downloadsPath,
-          // TODO(time:12/2026): remove.
-          legacyInterceptor: !!process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS,
-        },
-      }));
+      promises.push(
+        this._browser.session.send('Browser.setDownloadOptions', {
+          browserContextId,
+          downloadOptions: {
+            behavior: this._options.acceptDownloads === 'accept' ? 'saveToDisk' : 'cancel',
+            downloadsDir: this._browser.options.downloadsPath,
+            /** TODO(time:12/2026): remove. */
+            legacyInterceptor: !!process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS,
+          },
+        })
+      );
     }
     promises.push(this.doUpdateDefaultViewport());
-    if (this._options.hasTouch)
+    if (this._options.hasTouch) {
       promises.push(this._browser.session.send('Browser.setTouchOverride', { browserContextId, hasTouch: true }));
-    if (this._options.userAgent)
+    }
+    if (this._options.userAgent) {
       promises.push(this._browser.session.send('Browser.setUserAgentOverride', { browserContextId, userAgent: this._options.userAgent }));
-    if (this._options.bypassCSP)
+    }
+    if (this._options.bypassCSP) {
       promises.push(this._browser.session.send('Browser.setBypassCSP', { browserContextId, bypassCSP: true }));
-    if (this._options.ignoreHTTPSErrors || this._options.internalIgnoreHTTPSErrors)
+    }
+    if (this._options.ignoreHTTPSErrors || this._options.internalIgnoreHTTPSErrors) {
       promises.push(this._browser.session.send('Browser.setIgnoreHTTPSErrors', { browserContextId, ignoreHTTPSErrors: true }));
-    if (this._options.javaScriptEnabled === false)
+    }
+    if (this._options.javaScriptEnabled === false) {
       promises.push(this._browser.session.send('Browser.setJavaScriptDisabled', { browserContextId, javaScriptDisabled: true }));
-    // TODO(time:12/2026): remove.
-    // https://github.com/microsoft/playwright/issues/43544
-    if (process.env.PLAYWRIGHT_FIREFOX_UTILITY_PRINCIPAL)
+    }
+    /**
+     * TODO(time:12/2026): remove.
+     * https://github.com/microsoft/playwright/issues/43544
+     */
+    if (process.env.PLAYWRIGHT_FIREFOX_UTILITY_PRINCIPAL) {
       promises.push(this._browser.session.send('Browser.setIsolatedWorldExtendedPrincipal', { browserContextId, extendedPrincipal: true }));
-    if (this._options.blockResources?.length)
+    }
+    if (this._options.blockResources?.length) {
       promises.push(this._browser.session.send('Browser.setRequestInterception', { browserContextId, enabled: true }));
-    if (this._options.locale)
+    }
+    if (this._options.locale) {
       promises.push(this._browser.session.send('Browser.setLocaleOverride', { browserContextId, locale: this._options.locale }));
-    if (this._options.timezoneId)
+    }
+    if (this._options.timezoneId) {
       promises.push(this._browser.session.send('Browser.setTimezoneOverride', { browserContextId, timezoneId: this._options.timezoneId }));
-    if (this._options.extraHTTPHeaders || this._options.locale)
+    }
+    if (this._options.extraHTTPHeaders || this._options.locale) {
       promises.push(this.doUpdateExtraHTTPHeaders());
-    if (this._options.httpCredentials)
+    }
+    if (this._options.httpCredentials) {
       promises.push(this.innerSetHTTPCredentials(this._options.httpCredentials));
-    if (this._options.geolocation)
+    }
+    if (this._options.geolocation) {
       promises.push(this.setGeolocation(this._options.geolocation));
-    if (this._options.offline)
+    }
+    if (this._options.offline) {
       promises.push(this.doUpdateOffline());
+    }
     promises.push(this.doUpdateDefaultEmulatedMedia());
     const proxy = this._options.proxyOverride || this._options.proxy;
     if (proxy) {
-      promises.push(this._browser.session.send('Browser.setContextProxy', {
-        browserContextId: this._browserContextId,
-        ...toJugglerProxyOptions(proxy)
-      }));
+      promises.push(
+        this._browser.session.send('Browser.setContextProxy', {
+          browserContextId: this._browserContextId,
+          ...toJugglerProxyOptions(proxy),
+        })
+      );
     }
 
     await Promise.all(promises);
@@ -237,31 +262,37 @@ export class FFBrowserContext extends BrowserContext {
   }
 
   override async doCreateNewPage(): Promise<Page> {
-    const { targetId } = await this._browser.session.send('Browser.newPage', {
-      browserContextId: this._browserContextId
-    }).catch(e =>  {
-      if (e.message.includes('Failed to override timezone'))
-        throw new Error(`Invalid timezone ID: ${this._options.timezoneId}`);
-      throw e;
-    });
+    const { targetId } = await this._browser.session
+      .send('Browser.newPage', {
+        browserContextId: this._browserContextId,
+      })
+      .catch(e => {
+        if (e.message.includes('Failed to override timezone')) {
+          throw new Error(`Invalid timezone ID: ${this._options.timezoneId}`);
+        }
+        throw e;
+      });
     return this._browser._ffPages.get(targetId)!._page;
   }
 
   async doGetCookies(urls: string[]): Promise<channels.NetworkCookie[]> {
     const { cookies } = await this._browser.session.send('Browser.getCookies', { browserContextId: this._browserContextId });
-    return network.filterCookies(cookies.map(c => {
-      const { name, value, domain, path, expires, httpOnly, secure, sameSite } = c;
-      return {
-        name,
-        value,
-        domain,
-        path,
-        expires,
-        httpOnly,
-        secure,
-        sameSite,
-      };
-    }), urls);
+    return network.filterCookies(
+      cookies.map(c => {
+        const { name, value, domain, path, expires, httpOnly, secure, sameSite } = c;
+        return {
+          name,
+          value,
+          domain,
+          path,
+          expires,
+          httpOnly,
+          secure,
+          sameSite,
+        };
+      }),
+      urls
+    );
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]) {
@@ -276,7 +307,7 @@ export class FFBrowserContext extends BrowserContext {
         expires: expires === -1 ? undefined : expires,
         httpOnly,
         secure,
-        sameSite
+        sameSite,
       };
     });
     await this._browser.session.send('Browser.setCookies', { browserContextId: this._browserContextId, cookies: cc });
@@ -287,7 +318,10 @@ export class FFBrowserContext extends BrowserContext {
   }
 
   protected override async doSetScriptsDisabledForReset(disabled: boolean): Promise<void> {
-    await this._browser.session.send('Browser.setJavaScriptDisabled', { browserContextId: this._browserContextId, javaScriptDisabled: disabled || this._options.javaScriptEnabled === false });
+    await this._browser.session.send('Browser.setJavaScriptDisabled', {
+      browserContextId: this._browserContextId,
+      javaScriptDisabled: disabled || this._options.javaScriptEnabled === false,
+    });
   }
 
   async doGrantPermissions(origin: string, permissions: string[]) {
@@ -301,8 +335,9 @@ export class FFBrowserContext extends BrowserContext {
     ]);
     const filtered = permissions.flatMap(permission => {
       const protocolPermissions = webPermissionToProtocol.get(permission);
-      if (!protocolPermissions)
+      if (!protocolPermissions) {
         throw new Error('Unknown permission: ' + permission);
+      }
       return protocolPermissions;
     });
     await this._browser.session.send('Browser.grantPermissions', { origin: origin, browserContextId: this._browserContextId, permissions: filtered });
@@ -315,11 +350,17 @@ export class FFBrowserContext extends BrowserContext {
   async setGeolocation(geolocation?: types.Geolocation): Promise<void> {
     verifyGeolocation(geolocation);
     this._options.geolocation = geolocation;
-    await this._browser.session.send('Browser.setGeolocationOverride', { browserContextId: this._browserContextId, geolocation: geolocation || null });
+    await this._browser.session.send('Browser.setGeolocationOverride', {
+      browserContextId: this._browserContextId,
+      geolocation: geolocation || null,
+    });
   }
 
   async doUpdateExtraHTTPHeaders(): Promise<void> {
-    await this._browser.session.send('Browser.setExtraHTTPHeaders', { browserContextId: this._browserContextId, headers: this._options.extraHTTPHeaders || [] });
+    await this._browser.session.send('Browser.setExtraHTTPHeaders', {
+      browserContextId: this._browserContextId,
+      headers: this._options.extraHTTPHeaders || [],
+    });
   }
 
   async setUserAgent(userAgent: string | undefined): Promise<void> {
@@ -327,7 +368,10 @@ export class FFBrowserContext extends BrowserContext {
   }
 
   async doUpdateOffline(): Promise<void> {
-    await this._browser.session.send('Browser.setOnlineOverride', { browserContextId: this._browserContextId, override: this._options.offline ? 'offline' : 'online' });
+    await this._browser.session.send('Browser.setOnlineOverride', {
+      browserContextId: this._browserContextId,
+      override: this._options.offline ? 'offline' : 'online',
+    });
   }
 
   async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> {
@@ -336,32 +380,43 @@ export class FFBrowserContext extends BrowserContext {
     await this._browser.session.send('Browser.setHTTPCredentials', { browserContextId: this._browserContextId, credentials });
   }
 
-  async doAddInitScript(initScript: InitScript) {
+  async doAddInitScript(_initScript: InitScript) {
     await this._updateInitScripts();
   }
 
-  async doRemoveInitScripts(initScripts: InitScript[]) {
+  async doRemoveInitScripts(_initScripts: InitScript[]) {
     await this._updateInitScripts();
   }
 
   private async _updateInitScripts() {
     const bindingScripts = [...this._pageBindings.values()].map(binding => binding.initScript.source);
-    if (this.bindingsInitScript)
+    if (this.bindingsInitScript) {
       bindingScripts.unshift(this.bindingsInitScript.source);
+    }
     const initScripts = this.initScripts.map(script => script.source);
-    await this._browser.session.send('Browser.setInitScripts', { browserContextId: this._browserContextId, scripts: [...bindingScripts, ...initScripts].map(script => ({ script })) });
+    await this._browser.session.send('Browser.setInitScripts', {
+      browserContextId: this._browserContextId,
+      scripts: [...bindingScripts, ...initScripts].map(script => ({ script })),
+    });
   }
 
   async doUpdateRequestInterception(): Promise<void> {
     await Promise.all([
-      this._browser.session.send('Browser.setRequestInterception', { browserContextId: this._browserContextId, enabled: this.requestInterceptors.length > 0 || !!this._options.blockResources?.length }),
-      this._browser.session.send('Browser.setCacheDisabled', { browserContextId: this._browserContextId, cacheDisabled: this.requestInterceptors.length > 0 }),
+      this._browser.session.send('Browser.setRequestInterception', {
+        browserContextId: this._browserContextId,
+        enabled: this.requestInterceptors.length > 0 || !!this._options.blockResources?.length,
+      }),
+      this._browser.session.send('Browser.setCacheDisabled', {
+        browserContextId: this._browserContextId,
+        cacheDisabled: this.requestInterceptors.length > 0,
+      }),
     ]);
   }
 
   override async doUpdateDefaultViewport() {
-    if (!this._options.viewport)
+    if (!this._options.viewport) {
       return;
+    }
     const viewport = {
       viewportSize: { width: this._options.viewport.width, height: this._options.viewport.height },
       screenSize: this._options.screen,
@@ -375,25 +430,25 @@ export class FFBrowserContext extends BrowserContext {
     if (this._options.colorScheme !== 'no-override') {
       await this._browser.session.send('Browser.setColorScheme', {
         browserContextId: this._browserContextId,
-        colorScheme: this._options.colorScheme !== undefined  ? this._options.colorScheme : 'light',
+        colorScheme: this._options.colorScheme !== undefined ? this._options.colorScheme : 'light',
       });
     }
     if (this._options.reducedMotion !== 'no-override') {
       await this._browser.session.send('Browser.setReducedMotion', {
         browserContextId: this._browserContextId,
-        reducedMotion: this._options.reducedMotion !== undefined  ? this._options.reducedMotion : 'no-preference',
+        reducedMotion: this._options.reducedMotion !== undefined ? this._options.reducedMotion : 'no-preference',
       });
     }
     if (this._options.forcedColors !== 'no-override') {
       await this._browser.session.send('Browser.setForcedColors', {
         browserContextId: this._browserContextId,
-        forcedColors: this._options.forcedColors !== undefined  ? this._options.forcedColors : 'none',
+        forcedColors: this._options.forcedColors !== undefined ? this._options.forcedColors : 'none',
       });
     }
     if (this._options.contrast !== 'no-override') {
       await this._browser.session.send('Browser.setContrast', {
         browserContextId: this._browserContextId,
-        contrast: this._options.contrast !== undefined  ? this._options.contrast : 'no-preference',
+        contrast: this._options.contrast !== undefined ? this._options.contrast : 'no-preference',
       });
     }
   }
@@ -403,13 +458,13 @@ export class FFBrowserContext extends BrowserContext {
   }
 
   override async clearCache(): Promise<void> {
-    // Clearing only the context cache does not work: https://bugzilla.mozilla.org/show_bug.cgi?id=1819147
+    /** Clearing only the context cache does not work: https://bugzilla.mozilla.org/show_bug.cgi?id=1819147 */
     await this._browser.session.send('Browser.clearCache');
   }
 
-  async doClose(reason: string | undefined): Promise<void | 'close-browser'> {
+  async doClose(_reason: string | undefined): Promise<void | 'close-browser'> {
     if (!this._browserContextId) {
-      // Closing persistent context should close the browser.
+      /** Closing persistent context should close the browser. */
       return 'close-browser';
     } else {
       await this._browser.session.send('Browser.removeBrowserContext', { browserContextId: this._browserContextId });
@@ -426,17 +481,19 @@ function toJugglerProxyOptions(proxy: types.ProxySettings) {
   const proxyServer = new URL(proxy.server);
   let port = parseInt(proxyServer.port, 10);
   let type: 'http' | 'https' | 'socks' | 'socks4' = 'http';
-  if (proxyServer.protocol === 'socks5:')
+  if (proxyServer.protocol === 'socks5:') {
     type = 'socks';
-  else if (proxyServer.protocol === 'socks4:')
+  } else if (proxyServer.protocol === 'socks4:') {
     type = 'socks4';
-  else if (proxyServer.protocol === 'https:')
+  } else if (proxyServer.protocol === 'https:') {
     type = 'https';
+  }
   if (proxyServer.port === '') {
-    if (proxyServer.protocol === 'http:')
+    if (proxyServer.protocol === 'http:') {
       port = 80;
-    else if (proxyServer.protocol === 'https:')
+    } else if (proxyServer.protocol === 'https:') {
       port = 443;
+    }
   }
   return {
     type,
@@ -444,11 +501,12 @@ function toJugglerProxyOptions(proxy: types.ProxySettings) {
     host: proxyServer.hostname,
     port,
     username: proxy.username,
-    password: proxy.password
+    password: proxy.password,
   };
 }
 
-// Prefs for quick fixes that didn't make it to the build.
-// Should all be moved to `playwright.cfg`.
-const kBandaidFirefoxUserPrefs = {
-};
+/**
+ * Prefs for quick fixes that didn't make it to the build.
+ * Should all be moved to `playwright.cfg`.
+ */
+const kBandaidFirefoxUserPrefs = {};

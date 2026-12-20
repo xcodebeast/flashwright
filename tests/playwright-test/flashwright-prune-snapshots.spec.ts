@@ -60,12 +60,12 @@ test('--prune-snapshots deletes the snapshots no test used', async ({ runInlineT
   expect(exists(`a.spec.ts-snapshots/stale-${platform}.txt`)).toBe(false);
   expect(exists('a.spec.ts-snapshots/gone.aria.yml')).toBe(false);
   expect(exists('deleted.spec.ts-snapshots')).toBe(false);
-  // Another platform's snapshots and files that are not snapshots stay.
+  /** Another platform's snapshots and files that are not snapshots stay. */
   expect(exists(`a.spec.ts-snapshots/used-${otherPlatform}.txt`)).toBe(true);
   expect(exists(`a.spec.ts-snapshots/shot-chromium-${otherPlatform}.png`)).toBe(true);
   expect(exists('a.spec.ts-snapshots/notes.md')).toBe(true);
   expect(exists('assets/picture.png')).toBe(true);
-  // A file with a skipped test keeps all its snapshots.
+  /** A file with a skipped test keeps all its snapshots. */
   expect(exists(`b.spec.ts-snapshots/skipped-${platform}.txt`)).toBe(true);
   expect(exists(`b.spec.ts-snapshots/stale-${platform}.txt`)).toBe(true);
 });
@@ -74,16 +74,19 @@ test('--prune-snapshots needs a complete run that passes', async ({ runInlineTes
   const filtered = await runInlineTest(files, { 'prune-snapshots': true, 'grep': 'a' });
   expect(filtered.output).toContain('Snapshots were not pruned: the run selected some of the tests.');
 
-  const failing = await runInlineTest({
-    ...files,
-    'a.spec.ts': `
+  const failing = await runInlineTest(
+    {
+      ...files,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async () => {
         expect(1).toBe(2);
         expect('hello').toMatchSnapshot('used.txt');
       });
     `,
-  }, { 'prune-snapshots': true });
+    },
+    { 'prune-snapshots': true }
+  );
   expect(failing.exitCode).toBe(1);
   expect(failing.output).toContain('Snapshots were not pruned: some tests failed.');
   expect(fs.existsSync(test.info().outputPath(`a.spec.ts-snapshots/used-${platform}.txt`))).toBe(true);
@@ -91,18 +94,21 @@ test('--prune-snapshots needs a complete run that passes', async ({ runInlineTes
 });
 
 test('--prune-snapshots follows a custom template', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { snapshotPathTemplate: '__snapshots__/{testFilePath}/{arg}{ext}' };`,
-    'tests/a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { snapshotPathTemplate: '__snapshots__/{testFilePath}/{arg}{ext}' };`,
+      'tests/a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async () => {
         expect('hello').toMatchSnapshot('used.txt');
       });
     `,
-    '__snapshots__/tests/a.spec.ts/used.txt': 'hello',
-    '__snapshots__/tests/a.spec.ts/stale.txt': 'old',
-    'tests/a.spec.ts-snapshots/unrelated-linux.txt': 'kept',
-  }, { 'prune-snapshots': true });
+      '__snapshots__/tests/a.spec.ts/used.txt': 'hello',
+      '__snapshots__/tests/a.spec.ts/stale.txt': 'old',
+      'tests/a.spec.ts-snapshots/unrelated-linux.txt': 'kept',
+    },
+    { 'prune-snapshots': true }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('Pruned 1 stale snapshot:');
   expect(fs.existsSync(test.info().outputPath('__snapshots__/tests/a.spec.ts/used.txt'))).toBe(true);
@@ -111,16 +117,19 @@ test('--prune-snapshots follows a custom template', async ({ runInlineTest }) =>
 });
 
 test('--prune-snapshots keeps the screenshots of each project', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { projects: [{ name: 'chromium' }] };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { projects: [{ name: 'chromium' }] };`,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async ({ page }) => {
         await page.setContent('<div style="width: 20px; height: 20px; background: red"></div>');
         await expect(page.locator('div')).toHaveScreenshot('box.png');
       });
     `,
-  }, { 'update-snapshots': 'all' });
+    },
+    { 'update-snapshots': 'all' }
+  );
   expect(result.exitCode).toBe(0);
   const dir = test.info().outputPath('a.spec.ts-snapshots');
   expect(fs.readdirSync(dir)).toEqual([`box-chromium-${platform}.png`]);

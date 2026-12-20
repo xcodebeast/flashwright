@@ -1,5 +1,7 @@
-// Writes every framework's port of the scenarios into bench/competitors/<framework>/.
-// Usage: node bench/competitors/generate.mjs [framework,...]
+/**
+ * Writes every framework's port of the scenarios into bench/competitors/<framework>/.
+ * Usage: node bench/competitors/generate.mjs [framework,...]
+ */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { scenarios } from './scenarios.mjs';
@@ -10,8 +12,10 @@ export async function loadAdapter(framework) {
   return (await import(`./${framework}/adapter.mjs`)).default;
 }
 
-// LAYOUT=files (default) keeps Playwright's example layout, one test per file; LAYOUT=grouped
-// puts each feature's tests in one file (7 files), as most hand-written suites do.
+/**
+ * LAYOUT=files (default) keeps Playwright's example layout, one test per file; LAYOUT=grouped
+ * puts each feature's tests in one file (7 files), as most hand-written suites do.
+ */
 export const layout = process.env.LAYOUT ?? 'files';
 const layoutScenarios = layout === 'grouped' ? scenarios.map(scenario => ({ ...scenario, file: scenario.file.split('/')[0] })) : scenarios;
 

@@ -38,11 +38,11 @@ async function postReportComment({ github, context, core, reportFile, prNumber, 
 }
 
 function workflowRunName(context) {
-  // When used via 'workflow_run' event.
+  /** When used via 'workflow_run' event. */
   const name = context.payload.workflow_run?.name;
   if (name)
     return name;
-  // When used via 'pull_request'/'push' event.
+  /** When used via 'pull_request'/'push' event. */
   return process.env.GITHUB_WORKFLOW;
 }
 

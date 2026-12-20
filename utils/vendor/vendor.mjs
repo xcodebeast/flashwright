@@ -15,16 +15,18 @@
  * limitations under the License.
  */
 
-// Flashwright: writes the hard forks in vendor/ from their upstream npm packages.
-//
-//   node utils/vendor/vendor.mjs            # every recipe
-//   node utils/vendor/vendor.mjs zod open   # some of them
-//
-// For each recipe in recipes.mjs it downloads the pinned upstream tarball, applies the
-// recipe's patches (each must match exactly once), then copies only the files reachable
-// from the recipe's entry points, with the package's license. Helper packages listed in
-// `inline` are fetched the same way into deps/<name>, and imports of them are rewritten to
-// relative paths. To update a fork, change its versions in recipes.mjs and run this again.
+/**
+ * Flashwright: writes the hard forks in vendor/ from their upstream npm packages.
+ *
+ *   node utils/vendor/vendor.mjs            # every recipe
+ *   node utils/vendor/vendor.mjs zod open   # some of them
+ *
+ * For each recipe in recipes.mjs it downloads the pinned upstream tarball, applies the
+ * recipe's patches (each must match exactly once), then copies only the files reachable
+ * from the recipe's entry points, with the package's license. Helper packages listed in
+ * `inline` are fetched the same way into deps/<name>, and imports of them are rewritten to
+ * relative paths. To update a fork, change its versions in recipes.mjs and run this again.
+ */
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,7 +63,7 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-// vendor/aliases.json: what the build resolves to the forks.
+/** vendor/aliases.json: what the build resolves to the forks. */
 function writeAliases() {
   const aliases = {};
   for (const [name, recipe] of Object.entries(recipes)) {
@@ -94,7 +96,7 @@ function vendorRecipe(name, recipe) {
   return summary;
 }
 
-// Copies one package (the recipe's own, or one of its inlined helpers) into outDir.
+/** Copies one package (the recipe's own, or one of its inlined helpers) into outDir. */
 function writePackage({ spec, outDir, depsDir, recipe, summary, isRoot }) {
   const sourceDir = unpack(spec);
   const pkg = JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8'));
@@ -222,8 +224,10 @@ function resolveRelative(sourceDir, from, specifier, isTypes) {
   throw new Error(`Cannot resolve ${specifier} from ${from}`);
 }
 
-// Imports in comments (usage examples) are not followed. Line comments are recognized only where
-// `//` does not follow a colon or a quote, so that URLs in strings are not taken for comments.
+/**
+ * Imports in comments (usage examples) are not followed. Line comments are recognized only where
+ * `//` does not follow a colon or a quote, so that URLs in strings are not taken for comments.
+ */
 function commentRanges(text) {
   const ranges = [];
   for (const match of text.matchAll(/\/\*[\s\S]*?\*\/|(?<![:'"\\])\/\/[^\n]*/g))

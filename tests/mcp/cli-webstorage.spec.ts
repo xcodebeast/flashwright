@@ -32,10 +32,10 @@ test('localstorage-set and localstorage-get', async ({ cli, server }, testInfo) 
 
   await cli('open', server.EMPTY_PAGE);
 
-  // Set an item
+  /** Set an item */
   await cli('localstorage-set', 'testKey', 'testValue');
 
-  // Get the item
+  /** Get the item */
   const { output: getOutput } = await cli('localstorage-get', 'testKey');
   expect(getOutput).toContain('testKey=testValue');
 });
@@ -60,10 +60,10 @@ test('localstorage-delete removes item', async ({ cli, server }, testInfo) => {
   await cli('open', server.EMPTY_PAGE);
   await cli('localstorage-set', 'testKey', 'testValue');
 
-  // Delete the item
+  /** Delete the item */
   await cli('localstorage-delete', 'testKey');
 
-  // Verify it's gone
+  /** Verify it's gone */
   const { output: getOutput } = await cli('localstorage-get', 'testKey');
   expect(getOutput).toContain('not found');
 });
@@ -76,10 +76,10 @@ test('localstorage-clear removes all items', async ({ cli, server }, testInfo) =
   await cli('localstorage-set', 'key1', 'value1');
   await cli('localstorage-set', 'key2', 'value2');
 
-  // Clear all items
+  /** Clear all items */
   await cli('localstorage-clear');
 
-  // Verify they're gone
+  /** Verify they're gone */
   const { output: listOutput } = await cli('localstorage-list');
   expect(listOutput).toContain('No localStorage items found');
 });
@@ -99,10 +99,10 @@ test('sessionstorage-set and sessionstorage-get', async ({ cli, server }, testIn
 
   await cli('open', server.EMPTY_PAGE);
 
-  // Set an item
+  /** Set an item */
   await cli('sessionstorage-set', 'testKey', 'testValue');
 
-  // Get the item
+  /** Get the item */
   const { output: getOutput } = await cli('sessionstorage-get', 'testKey');
   expect(getOutput).toContain('testKey=testValue');
 });
@@ -127,10 +127,10 @@ test('sessionstorage-delete removes item', async ({ cli, server }, testInfo) => 
   await cli('open', server.EMPTY_PAGE);
   await cli('sessionstorage-set', 'testKey', 'testValue');
 
-  // Delete the item
+  /** Delete the item */
   await cli('sessionstorage-delete', 'testKey');
 
-  // Verify it's gone
+  /** Verify it's gone */
   const { output: getOutput } = await cli('sessionstorage-get', 'testKey');
   expect(getOutput).toContain('not found');
 });
@@ -143,10 +143,10 @@ test('sessionstorage-clear removes all items', async ({ cli, server }, testInfo)
   await cli('sessionstorage-set', 'key1', 'value1');
   await cli('sessionstorage-set', 'key2', 'value2');
 
-  // Clear all items
+  /** Clear all items */
   await cli('sessionstorage-clear');
 
-  // Verify they're gone
+  /** Verify they're gone */
   const { output: listOutput } = await cli('sessionstorage-list');
   expect(listOutput).toContain('No sessionStorage items found');
 });

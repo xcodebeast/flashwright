@@ -37,8 +37,9 @@ export class DisposableObject<T extends channels.DisposableChannel = channels.Di
     try {
       await this._channel.dispose({}, kNoTimeout);
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }
@@ -56,15 +57,17 @@ export class DisposableStub implements Disposable {
   }
 
   async dispose() {
-    if (!this._dispose)
+    if (!this._dispose) {
       return;
+    }
     try {
       const dispose = this._dispose;
       this._dispose = undefined;
       await dispose();
     } catch (e) {
-      if (isTargetClosedError(e))
+      if (isTargetClosedError(e)) {
         return;
+      }
       throw e;
     }
   }

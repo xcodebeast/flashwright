@@ -34,8 +34,9 @@ export async function traceScreenshot(actionId: string, options: { output?: stri
   for (const phase of kActionPhases) {
     const renderer = storage.snapshotForCall(callId, phase);
     file = renderer?.closestScreenshot();
-    if (file)
+    if (file) {
       break;
+    }
   }
 
   if (!file) {

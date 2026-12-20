@@ -27,62 +27,74 @@ import type { FullConfigInternal } from './config';
 
 export const defaultTimeout = 30000;
 
-// To allow multiple loaders in the same process without clearing require cache,
-// we make these maps global.
+/**
+ * To allow multiple loaders in the same process without clearing require cache,
+ * we make these maps global.
+ */
 const cachedFileSuites = new Map<string, Suite>();
 
-// Flashwright: lanes of a worker process (see config.workersPerProcess) load their files one at a time:
-// a file's tests go to the suite of the file being loaded.
+/**
+ * Flashwright: lanes of a worker process (see config.workersPerProcess) load their files one at a time:
+ * a file's tests go to the suite of the file being loaded.
+ */
 let lastLoad: Promise<unknown> = Promise.resolve();
 
 export async function loadTestFile(file: string, config: FullConfigInternal, testErrors?: TestError[]): Promise<Suite> {
-  if (!isWorkerProcess() || cachedFileSuites.has(file))
+  if (!isWorkerProcess() || cachedFileSuites.has(file)) {
     return await loadTestFileOnce(file, config, testErrors);
+  }
   const load = lastLoad.catch(() => {}).then(() => loadTestFileOnce(file, config, testErrors));
   lastLoad = load;
   return await load;
 }
 
 async function loadTestFileOnce(file: string, config: FullConfigInternal, testErrors?: TestError[]): Promise<Suite> {
-  if (cachedFileSuites.has(file))
+  if (cachedFileSuites.has(file)) {
     return cachedFileSuites.get(file)!;
+  }
   const suite = new Suite(path.relative(config.config.rootDir, file) || path.basename(file), 'file');
   suite._requireFile = file;
   suite.location = { file, line: 0, column: 0 };
   suite._tags = [...config.config.tags];
 
   setCurrentlyLoadingFileSuite(suite);
-  if (!isWorkerProcess())
+  if (!isWorkerProcess()) {
     await startCollectingFileDeps();
+  }
   try {
     await requireOrImport(file);
     cachedFileSuites.set(file, suite);
   } catch (e) {
-    if (!testErrors)
+    if (!testErrors) {
       throw e;
+    }
     testErrors.push(serializeLoadError(file, e));
   } finally {
     setCurrentlyLoadingFileSuite(undefined);
-    if (!isWorkerProcess())
+    if (!isWorkerProcess()) {
       await stopCollectingFileDeps(file);
+    }
   }
 
   {
-    // Test locations that we discover potentially have different file name.
-    // This could be due to either
-    //   a) use of source maps or due to
-    //   b) require of one file from another.
-    // Try fixing (a) w/o regressing (b).
+    /**
+     * Test locations that we discover potentially have different file name.
+     * This could be due to either
+     *   a) use of source maps or due to
+     *   b) require of one file from another.
+     * Try fixing (a) w/o regressing (b).
+     */
 
     const files = new Set<string>();
     suite.allTests().map(t => files.add(t.location.file));
     if (files.size === 1) {
-      // All tests point to one file.
+      /** All tests point to one file. */
       const mappedFile = files.values().next().value!;
       if (suite.location.file !== mappedFile) {
-        // The file is different, check for a likely source map case.
-        if (path.extname(mappedFile) !== path.extname(suite.location.file))
+        /** The file is different, check for a likely source map case. */
+        if (path.extname(mappedFile) !== path.extname(suite.location.file)) {
           suite.location.file = mappedFile;
+        }
       }
     }
   }
@@ -93,13 +105,15 @@ async function loadTestFileOnce(file: string, config: FullConfigInternal, testEr
 function serializeLoadError(file: string, error: Error | any): TestError {
   if (error instanceof Error) {
     const result: TestError = filterStackTrace(error);
-    // Babel parse errors have location.
+    /** Babel parse errors have location. */
     const loc = (error as any).loc;
-    result.location = loc ? {
-      file,
-      line: loc.line || 0,
-      column: loc.column || 0,
-    } : undefined;
+    result.location = loc
+      ? {
+          file,
+          line: loc.line || 0,
+          column: loc.column || 0,
+        }
+      : undefined;
     return result;
   }
   return { value: util.inspect(error) };

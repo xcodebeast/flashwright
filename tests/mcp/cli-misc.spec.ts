@@ -27,7 +27,7 @@ test('daemon shuts down on browser launch failure', async ({ cli, server }) => {
   expect(second.output).toContain('Page URL');
 });
 
-test('install-browser', async ({ cli, server, mcpBrowser }) => {
+test('install-browser', async ({ cli, server: _server, mcpBrowser }) => {
   test.skip(mcpBrowser !== 'chromium', 'Test only chromium');
   const { output } = await cli('install-browser', '--list');
   expect(output).toMatch(/chromium-\d+/);
@@ -119,14 +119,15 @@ test('install -g without --skills errors', async ({ cli }) => {
 
 test('install handles browser detection', async ({ cli }) => {
   const { output } = await cli('install');
-  // Verify that one of the browser detection outcomes occurred
+  /** Verify that one of the browser detection outcomes occurred */
   const foundMatch = output.match(/Found ((?:chrome|msedge)[\w-]*), will use it as the default browser\./m);
-  if (foundMatch?.[1] !== 'chrome')
+  if (foundMatch?.[1] !== 'chrome') {
     expect(output).toContain(`Created default config for ${foundMatch?.[1] ?? 'chromium'}.`);
+  }
 });
 
 test('open with very long session name (issue 40878)', async ({ cli, server }) => {
-  // Long session names push the unix socket path past sun_path's 104-byte limit on macOS.
+  /** Long session names push the unix socket path past sun_path's 104-byte limit on macOS. */
   const longSessionName = 'awesome-coding-agent-orchestrators-with-an-overlong-suffix-for-testing';
   const result = await cli(`-s=${longSessionName}`, 'open', server.PREFIX);
   expect(result.error).toBe('');

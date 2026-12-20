@@ -30,7 +30,6 @@ import type { ConnectionTransport } from '../transport';
 import type * as types from '../types';
 import type { RecentLogsCollector } from '@utils/debugLogger';
 
-
 export class BidiFirefox extends BrowserType {
   constructor(parent: SdkObject) {
     super(parent, 'firefox');
@@ -45,29 +44,41 @@ export class BidiFirefox extends BrowserType {
   }
 
   override doRewriteStartupLog(logs: string): string {
-    if (logs.includes(`as root in a regular user's session is not supported.`))
-      logs = '\n' + wrapInASCIIBox(`Firefox is unable to launch if the $HOME folder isn't owned by the current user.\nWorkaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ? ' in your GitHub Actions workflow file' : ''} when running Playwright.`, 1);
-    if (logs.includes('no DISPLAY environment variable specified'))
+    if (logs.includes(`as root in a regular user's session is not supported.`)) {
+      logs =
+        '\n' +
+        wrapInASCIIBox(
+          `Firefox is unable to launch if the $HOME folder isn't owned by the current user.\nWorkaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ? ' in your GitHub Actions workflow file' : ''} when running Playwright.`,
+          1
+        );
+    }
+    if (logs.includes('no DISPLAY environment variable specified')) {
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);
+    }
     return logs;
   }
 
   override amendEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-    if (!path.isAbsolute(os.homedir()))
-      throw new Error(`Cannot launch Firefox with relative home directory. Did you set ${os.platform() === 'win32' ? 'USERPROFILE' : 'HOME'} to a relative path?`);
+    if (!path.isAbsolute(os.homedir())) {
+      throw new Error(
+        `Cannot launch Firefox with relative home directory. Did you set ${os.platform() === 'win32' ? 'USERPROFILE' : 'HOME'} to a relative path?`
+      );
+    }
 
     env = {
-      'MOZ_DISABLE_SAFE_MODE_KEY': '1',
+      MOZ_DISABLE_SAFE_MODE_KEY: '1',
       ...env,
-      'MOZ_CRASHREPORTER': '1',
-      'MOZ_CRASHREPORTER_NO_REPORT': '1',
-      'MOZ_CRASHREPORTER_SHUTDOWN': '1',
+      MOZ_CRASHREPORTER: '1',
+      MOZ_CRASHREPORTER_NO_REPORT: '1',
+      MOZ_CRASHREPORTER_SHUTDOWN: '1',
     };
 
     if (os.platform() === 'linux') {
-      // Always remove SNAP_NAME and SNAP_INSTANCE_NAME env variables since they
-      // confuse Firefox: in our case, builds never come from SNAP.
-      // See https://github.com/microsoft/playwright/issues/20555
+      /**
+       * Always remove SNAP_NAME and SNAP_INSTANCE_NAME env variables since they
+       * confuse Firefox: in our case, builds never come from SNAP.
+       * See https://github.com/microsoft/playwright/issues/20555
+       */
       return { ...env, SNAP_NAME: undefined, SNAP_INSTANCE_NAME: undefined };
     }
     return env;
@@ -78,15 +89,18 @@ export class BidiFirefox extends BrowserType {
   }
 
   private async _attemptToGracefullyCloseBrowser(transport: ConnectionTransport): Promise<void> {
-    // Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId.
+    /** Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId. */
     if (!transport.onmessage) {
-      // browser.close does not work without an active session. If there is no connection
-      // created with the transport, make sure to create a new session first.
+      /**
+       * browser.close does not work without an active session. If there is no connection
+       * created with the transport, make sure to create a new session first.
+       */
       transport.send({ method: 'session.new', params: { capabilities: {} }, id: kShutdownSessionNewMessageId });
       await new Promise(resolve => {
         transport.onmessage = message => {
-          if (message.id === kShutdownSessionNewMessageId)
+          if (message.id === kShutdownSessionNewMessageId) {
             resolve(true);
+          }
         };
       });
     }
@@ -104,29 +118,33 @@ export class BidiFirefox extends BrowserType {
     });
   }
 
-  override async defaultArgs(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string) {
+  override async defaultArgs(options: types.LaunchOptions, _isPersistent: boolean, userDataDir: string) {
     const { args = [], headless } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('-profile') || arg.startsWith('--profile'));
-    if (userDataDirArg)
+    if (userDataDirArg) {
       throw this._createUserDataDirArgMisuseError('--profile');
-    if (args.find(arg => !arg.startsWith('-')))
+    }
+    if (args.find(arg => !arg.startsWith('-'))) {
       throw new Error('Arguments can not specify page to be opened');
+    }
     const firefoxArguments = ['--remote-debugging-port=0'];
-    if (headless)
+    if (headless) {
       firefoxArguments.push('--headless');
-    else
+    } else {
       firefoxArguments.push('--foreground');
+    }
     firefoxArguments.push(`--profile`, userDataDir);
     firefoxArguments.push(...args);
     return firefoxArguments;
   }
 
-  override async waitForReadyState(options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
+  override async waitForReadyState(_options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
     const result = new ManualPromise<{ wsEndpoint?: string }>();
     browserLogsCollector.onMessage(message => {
       const match = message.match(/WebDriver BiDi listening on (ws:\/\/.*)$/);
-      if (match)
+      if (match) {
         result.resolve({ wsEndpoint: match[1] + '/session' });
+      }
     });
     return result;
   }

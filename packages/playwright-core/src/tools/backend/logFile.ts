@@ -61,19 +61,19 @@ export class LogFile {
 
   async take(relativeTo?: string): Promise<string | undefined> {
     const logChunk = await this._take();
-    if (!logChunk)
+    if (!logChunk) {
       return undefined;
+    }
     const logFilePath = relativeTo ? path.relative(relativeTo, logChunk.file) : logChunk.file;
-    const lineRange = logChunk.fromLine === logChunk.toLine
-      ? `#L${logChunk.fromLine}`
-      : `#L${logChunk.fromLine}-L${logChunk.toLine}`;
+    const lineRange = logChunk.fromLine === logChunk.toLine ? `#L${logChunk.fromLine}` : `#L${logChunk.fromLine}-L${logChunk.toLine}`;
     return `${logFilePath}${lineRange}`;
   }
 
   private async _take(): Promise<LogChunk | undefined> {
     await this._writeChain;
-    if (!this._file || this._entries === this._lastEntries)
+    if (!this._file || this._entries === this._lastEntries) {
       return undefined;
+    }
     const chunk: LogChunk = {
       type: this._title.toLowerCase(),
       file: this._file,
@@ -87,8 +87,9 @@ export class LogFile {
   }
 
   private async _write(wallTime: number, text: string) {
-    if (this._stopped)
+    if (this._stopped) {
       return;
+    }
     this._file ??= await this._context.outputFile({ prefix: this._filePrefix, ext: 'log', date: new Date(this._startTime) }, { origin: 'code' });
     const relativeTime = Math.round(wallTime - this._startTime);
     const logLine = `[${String(relativeTime).padStart(8, ' ')}ms] ${this._context.redactSecrets(text)}\n`;

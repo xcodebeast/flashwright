@@ -48,7 +48,7 @@ export class TestServer {
   private _startTime: Date;
   private _cachedPathPrefix: string | null;
   private _routes = new Map<string, (arg0: IncomingMessageWithBody, arg1: http.ServerResponse) => any>();
-  private _auths = new Map<string, { username: string; password: string; }>();
+  private _auths = new Map<string, { username: string; password: string }>();
   private _csp = new Map<string, string>();
   private _extraHeaders = new Map<string, object>();
   private _gzipRoutes = new Set<string>();
@@ -83,16 +83,17 @@ export class TestServer {
   }
 
   constructor(dirPath: string, port: number, loopback?: string, sslOptions?: object) {
-    if (sslOptions)
+    if (sslOptions) {
       this._server = createHttpsServer(sslOptions, this._onRequest.bind(this));
-    else
+    } else {
       this._server = createHttpServer(this._onRequest.bind(this));
+    }
     this._server.on('connection', socket => this._onSocket(socket));
     this._wsServer = new WebSocketServer({ noServer: true });
     this._server.on('upgrade', async (request, socket, head) => {
       const doUpgrade = () => {
         this._wsServer.handleUpgrade(request, socket, head, ws => {
-          // Next emit is only for our internal 'connection' listeners.
+          /** Next emit is only for our internal 'connection' listeners. */
           this._wsServer.emit('connection', ws, request);
         });
       };
@@ -106,8 +107,9 @@ export class TestServer {
         socket.destroy();
         return;
       }
-      if (pathname === '/ws-slow')
+      if (pathname === '/ws-slow') {
         await new Promise(f => setTimeout(f, 2000));
+      }
       if (!['/ws', '/ws-slow'].includes(pathname)) {
         socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
         socket.destroy();
@@ -139,13 +141,16 @@ export class TestServer {
   }
 
   _onSocket(socket: net.Socket) {
-    // ECONNRESET and HPE_INVALID_EOF_STATE are legit errors given
-    // that tab closing aborts outgoing connections to the server.
-    // HPE_INVALID_METHOD is a legit error when a client (e.g. Chromium which
-    // makes https requests to http sites) makes a https connection to a http server.
+    /**
+     * ECONNRESET and HPE_INVALID_EOF_STATE are legit errors given
+     * that tab closing aborts outgoing connections to the server.
+     * HPE_INVALID_METHOD is a legit error when a client (e.g. Chromium which
+     * makes https requests to http sites) makes a https connection to a http server.
+     */
     socket.on('error', error => {
-      if (!['ECONNRESET', 'HPE_INVALID_EOF_STATE', 'HPE_INVALID_METHOD'].includes((error as any).code))
+      if (!['ECONNRESET', 'HPE_INVALID_EOF_STATE', 'HPE_INVALID_METHOD'].includes((error as any).code)) {
         throw error;
+      }
     });
   }
 
@@ -176,7 +181,7 @@ export class TestServer {
   }
 
   setContent(path: string, content: string, mimeType: string) {
-    this.setRoute(path, (req, res) => {
+    this.setRoute(path, (_req, res) => {
       res.writeHead(200, { 'Content-Type': mimeType });
       res.end(mimeType === 'text/html' ? `<!DOCTYPE html>${content}` : content);
     });
@@ -196,8 +201,9 @@ export class TestServer {
 
   waitForRequest(path: string): Promise<IncomingMessageWithBody> {
     let promise = this._requestSubscribers.get(path);
-    if (promise)
+    if (promise) {
       return promise;
+    }
     let fulfill;
     let reject;
     promise = new Promise((f, r) => {
@@ -220,17 +226,19 @@ export class TestServer {
     this._upgradeCallback = undefined;
     this._wsServer.removeAllListeners('connection');
     this._server.closeAllConnections();
-    for (const subscriber of this._requestSubscribers.values())
+    for (const subscriber of this._requestSubscribers.values()) {
       subscriber[rejectSymbol].call(null);
+    }
     this._requestSubscribers.clear();
   }
 
   _onRequest(request: http.IncomingMessage, response: http.ServerResponse) {
     request.on('error', error => {
-      if ((error as any).code === 'ECONNRESET')
+      if ((error as any).code === 'ECONNRESET') {
         response.end();
-      else
+      } else {
         throw error;
+      }
     });
     (request as any).postBody = new Promise(resolve => {
       const chunks: Buffer[] = [];
@@ -254,16 +262,17 @@ export class TestServer {
         return;
       }
     }
-    // Notify request subscriber.
+    /** Notify request subscriber. */
     if (this._requestSubscribers.has(pathWithSearch)) {
       this._requestSubscribers.get(pathWithSearch)![fulfillSymbol].call(null, request);
       this._requestSubscribers.delete(pathWithSearch);
     }
     const handler = this._routes.get(pathWithSearch);
-    if (handler)
+    if (handler) {
       handler.call(null, request as IncomingMessageWithBody, response);
-    else
+    } else {
       this.serveFile(request, response);
+    }
   }
 
   serveFile(request: http.IncomingMessage, response: http.ServerResponse, filePath?: string): void {
@@ -275,14 +284,16 @@ export class TestServer {
   private async _serveFile(request: http.IncomingMessage, response: http.ServerResponse, filePath?: string): Promise<void> {
     let pathName = new URL(request.url, 'http://localhost').pathname;
     if (!filePath) {
-      if (pathName === '/')
+      if (pathName === '/') {
         pathName = '/index.html';
+      }
       filePath = path.join(this._dirPath, pathName.substring(1));
     }
 
     if (this._cachedPathPrefix !== null && filePath.startsWith(this._cachedPathPrefix)) {
       if (request.headers['if-modified-since']) {
-        response.statusCode = 304; // not modified
+        /** not modified */
+        response.statusCode = 304;
         response.end();
         return;
       }
@@ -291,19 +302,25 @@ export class TestServer {
     } else {
       response.setHeader('Cache-Control', 'no-cache, no-store');
     }
-    if (this._csp.has(pathName))
+    if (this._csp.has(pathName)) {
       response.setHeader('Content-Security-Policy', this._csp.get(pathName)!);
+    }
 
     if (this._extraHeaders.has(pathName)) {
       const object = this._extraHeaders.get(pathName);
-      for (const key in object)
+      for (const key in object) {
         response.setHeader(key, object[key]);
+      }
     }
 
-    const { err, data } = await fs.promises.readFile(filePath).then(data => ({ data, err: undefined })).catch(err => ({ data: undefined, err }));
-    // The HTTP transaction might be already terminated after async hop here - do nothing in this case.
-    if (response.writableEnded)
+    const { err, data } = await fs.promises
+      .readFile(filePath)
+      .then(data => ({ data, err: undefined }))
+      .catch(err => ({ data: undefined, err }));
+    /** The HTTP transaction might be already terminated after async hop here - do nothing in this case. */
+    if (response.writableEnded) {
       return;
+    }
     if (err) {
       response.statusCode = 404;
       response.setHeader('Content-Type', 'text/plain');
@@ -318,9 +335,10 @@ export class TestServer {
     if (this._gzipRoutes.has(pathName)) {
       response.setHeader('Content-Encoding', 'gzip');
       const result = await gzipAsync(data);
-      // The HTTP transaction might be already terminated after async hop here.
-      if (!response.writableEnded)
+      /** The HTTP transaction might be already terminated after async hop here. */
+      if (!response.writableEnded) {
         response.end(request.method !== 'HEAD' ? result : null);
+      }
     } else {
       response.end(request.method !== 'HEAD' ? data : null);
     }
@@ -332,16 +350,16 @@ export class TestServer {
 
   waitForWebSocketConnectionRequest() {
     return new Promise<http.IncomingMessage & { headers: http.IncomingHttpHeaders }>(fulfil => {
-      this._wsServer.once('connection', (ws, req) => fulfil(req));
+      this._wsServer.once('connection', (_ws, req) => fulfil(req));
     });
   }
 
   waitForUpgrade() {
-    return new Promise<UpgradeActions>(fulfill => this._upgradeCallback = fulfill);
+    return new Promise<UpgradeActions>(fulfill => (this._upgradeCallback = fulfill));
   }
 
   waitForWebSocket() {
-    return new Promise<WebSocket>(fulfill => this._wsServer.once('connection', (ws, req) => fulfill(ws)));
+    return new Promise<WebSocket>(fulfill => this._wsServer.once('connection', (ws, _req) => fulfill(ws)));
   }
 
   sendOnWebSocketConnection(data) {

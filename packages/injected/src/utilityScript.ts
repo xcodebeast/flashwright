@@ -16,26 +16,26 @@
 
 import { parseEvaluationResultValue, serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
 
-// Keep in sync with eslint.config.mjs
+/** Keep in sync with eslint.config.mjs */
 export type Builtins = {
-  setTimeout: Window['setTimeout'],
-  clearTimeout: Window['clearTimeout'],
-  setInterval: Window['setInterval'],
-  clearInterval: Window['clearInterval'],
-  requestAnimationFrame: Window['requestAnimationFrame'],
-  cancelAnimationFrame: Window['cancelAnimationFrame'],
-  requestIdleCallback: Window['requestIdleCallback'],
-  cancelIdleCallback: Window['cancelIdleCallback'],
-  performance: Window['performance'],
-  Intl: typeof window['Intl'],
-  Date: typeof window['Date'],
-  AbortSignal: typeof window['AbortSignal'],
-  Temporal: typeof window['Temporal'],
+  setTimeout: Window['setTimeout'];
+  clearTimeout: Window['clearTimeout'];
+  setInterval: Window['setInterval'];
+  clearInterval: Window['clearInterval'];
+  requestAnimationFrame: Window['requestAnimationFrame'];
+  cancelAnimationFrame: Window['cancelAnimationFrame'];
+  requestIdleCallback: Window['requestIdleCallback'];
+  cancelIdleCallback: Window['cancelIdleCallback'];
+  performance: Window['performance'];
+  Intl: (typeof window)['Intl'];
+  Date: (typeof window)['Date'];
+  AbortSignal: (typeof window)['AbortSignal'];
+  Temporal: (typeof window)['Temporal'];
 };
 
 export class UtilityScript {
   readonly global: typeof globalThis;
-  // Builtins protect injected code from clock emulation.
+  /** Builtins protect injected code from clock emulation. */
   readonly builtins: Builtins;
   readonly isUnderTest: boolean;
 
@@ -61,16 +61,18 @@ export class UtilityScript {
         Temporal: (global as any).Temporal,
       } satisfies Builtins;
     }
-    if (this.isUnderTest)
+    if (this.isUnderTest) {
       (global as any).builtins = this.builtins;
+    }
   }
 
   evaluate(isFunction: boolean | undefined, returnByValue: boolean, expression: string, argCount: number, ...argsAndHandles: any[]) {
     const args = argsAndHandles.slice(0, argCount);
     const handles = argsAndHandles.slice(argCount);
     const parameters = [];
-    for (let i = 0; i < args.length; i++)
+    for (let i = 0; i < args.length; i++) {
       parameters[i] = parseEvaluationResultValue(args[i], handles);
+    }
 
     let result = this.global.eval(expression);
     if (isFunction === true) {
@@ -78,16 +80,19 @@ export class UtilityScript {
     } else if (isFunction === false) {
       result = result;
     } else {
-      // auto detect.
-      if (typeof result === 'function')
+      /** auto detect. */
+      if (typeof result === 'function') {
         result = result(...parameters);
+      }
     }
     if (isThenable(result)) {
       return (async () => {
-        // By using async function we ensure that return value is a native Promise,
-        // and not some overridden Promise in the page.
-        // This makes Firefox and WebKit debugging protocols recognize it as a Promise,
-        // properly await and return the value.
+        /**
+         * By using async function we ensure that return value is a native Promise,
+         * and not some overridden Promise in the page.
+         * This makes Firefox and WebKit debugging protocols recognize it as a Promise,
+         * properly await and return the value.
+         */
         const value = await result;
         return returnByValue ? this._jsonValueNoThrow(value) : value;
       })();
@@ -95,17 +100,18 @@ export class UtilityScript {
     return returnByValue ? this._jsonValueNoThrow(result) : result;
   }
 
-  jsonValue(returnByValue: true, value: any) {
-    // Special handling of undefined to work-around multi-step returnByValue handling in WebKit.
-    if (value === undefined)
+  jsonValue(_returnByValue: true, value: any) {
+    /** Special handling of undefined to work-around multi-step returnByValue handling in WebKit. */
+    if (value === undefined) {
       return undefined;
+    }
     return serializeAsCallArgument(value, (value: any) => ({ fallThrough: value }));
   }
 
   private _jsonValueNoThrow(value: any) {
     try {
       return this.jsonValue(true, value);
-    } catch (e) {
+    } catch {
       return undefined;
     }
   }

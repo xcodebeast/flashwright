@@ -18,29 +18,38 @@
 import domain from 'domain';
 import { playwrightTest, expect } from '../config/browserTest';
 
-// Use something worker-scoped (e.g. expectScopeState) forces a new worker for this file.
-// Otherwise, a browser launched for other tests in this worker will affect the expectations.
+/**
+ * Use something worker-scoped (e.g. expectScopeState) forces a new worker for this file.
+ * Otherwise, a browser launched for other tests in this worker will affect the expectations.
+ */
 const it = playwrightTest.extend<{}, { expectScopeState: (object: any, golden: any) => void }>({
-  expectScopeState: [async ({ toImplInWorkerScope }, use) => {
-    // Flashwright: a worker started ahead of time keeps the browser it launched for a test of this
-    // file to take (see speculativeBrowser.ts); it would show in the trees.
-    const speculativeBrowser = (globalThis as any)[Symbol.for('flashwright.speculativeBrowser')];
-    delete (globalThis as any)[Symbol.for('flashwright.speculativeBrowser')];
-    await (await speculativeBrowser)?.close();
-    await use((object, golden) => {
-      golden = trimGuids(golden);
-      const remoteRoot = toImplInWorkerScope();
-      const remoteState = trimGuids(remoteRoot._debugScopeState());
-      const localRoot = object._connection._rootObject;
-      const localState = trimGuids(localRoot._debugScopeState());
-      expect(localState).toEqual(golden);
-      expect(remoteState).toEqual(golden);
-    });
-  }, { scope: 'worker' }],
+  expectScopeState: [
+    async ({ toImplInWorkerScope }, use) => {
+      /**
+       * Flashwright: a worker started ahead of time keeps the browser it launched for a test of this
+       * file to take (see speculativeBrowser.ts); it would show in the trees.
+       */
+      const speculativeBrowser = (globalThis as any)[Symbol.for('flashwright.speculativeBrowser')];
+      delete (globalThis as any)[Symbol.for('flashwright.speculativeBrowser')];
+      await (await speculativeBrowser)?.close();
+      await use((object, golden) => {
+        golden = trimGuids(golden);
+        const remoteRoot = toImplInWorkerScope();
+        const remoteState = trimGuids(remoteRoot._debugScopeState());
+        const localRoot = object._connection._rootObject;
+        const localState = trimGuids(localRoot._debugScopeState());
+        expect(localState).toEqual(golden);
+        expect(remoteState).toEqual(golden);
+      });
+    },
+    { scope: 'worker' },
+  ],
 });
 
-// Flashwright: the tests that check the trees run before the ones that launch the worker's browser,
-// in file order, even when the run is fully parallel and starts the longest tests first.
+/**
+ * Flashwright: the tests that check the trees run before the ones that launch the worker's browser,
+ * in file order, even when the run is fully parallel and starts the longest tests first.
+ */
 it.describe.configure({ mode: 'default' });
 
 it.skip(({ mode }) => mode !== 'default');
@@ -54,20 +63,20 @@ it('should scope context handles', async ({ browserType, server, expectScopeStat
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        { _guid: 'browser', objects: [] }
-      ] },
+      { _guid: 'browser-type', objects: [{ _guid: 'browser', objects: [] }] },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   };
   expectScopeState(browser, GOLDEN_PRECONDITION);
 
   const context = await browser.newContext();
   const page = await context.newPage();
-  // Firefox Beta 96 yields a console warning for the pages that
-  // don't use `<!DOCTYPE HTML> tag.
+  /**
+   * Firefox Beta 96 yields a console warning for the pages that
+   * don't use `<!DOCTYPE HTML> tag.
+   */
   await page.goto(server.PREFIX + '/empty-standard-mode.html');
   expectScopeState(browser, {
     _guid: '',
@@ -75,27 +84,35 @@ it('should scope context handles', async ({ browserType, server, expectScopeStat
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        { _guid: 'browser', objects: [
-          { _guid: 'browser-context', objects: [
-            { _guid: 'page', objects: [
-              { _guid: 'frame', objects: [] },
-              { _guid: 'request', objects: [
-                { _guid: 'response', objects: [] },
-              ] },
-            ] },
-            { _guid: 'debugger', objects: [] },
-            { _guid: 'request-context', objects: [
-              { _guid: 'tracing', objects: [] },
-            ] },
-            { _guid: 'tracing', objects: [] }
-          ] },
-        ] },
-      ] },
+      {
+        _guid: 'browser-type',
+        objects: [
+          {
+            _guid: 'browser',
+            objects: [
+              {
+                _guid: 'browser-context',
+                objects: [
+                  {
+                    _guid: 'page',
+                    objects: [
+                      { _guid: 'frame', objects: [] },
+                      { _guid: 'request', objects: [{ _guid: 'response', objects: [] }] },
+                    ],
+                  },
+                  { _guid: 'debugger', objects: [] },
+                  { _guid: 'request-context', objects: [{ _guid: 'tracing', objects: [] }] },
+                  { _guid: 'tracing', objects: [] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   });
 
   await context.close();
@@ -113,13 +130,11 @@ it('should scope CDPSession handles', async ({ browserType, browserName, expectS
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        { _guid: 'browser', objects: [] }
-      ] },
+      { _guid: 'browser-type', objects: [{ _guid: 'browser', objects: [] }] },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   };
   expectScopeState(browserType, GOLDEN_PRECONDITION);
 
@@ -130,15 +145,11 @@ it('should scope CDPSession handles', async ({ browserType, browserName, expectS
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        { _guid: 'browser', objects: [
-          { _guid: 'cdp-session', objects: [] },
-        ] },
-      ] },
+      { _guid: 'browser-type', objects: [{ _guid: 'browser', objects: [{ _guid: 'cdp-session', objects: [] }] }] },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   });
 
   await session.detach();
@@ -158,7 +169,7 @@ it('should scope browser handles', async ({ browserType, expectScopeState }) => 
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   };
   expectScopeState(browserType, GOLDEN_PRECONDITION);
 
@@ -170,24 +181,28 @@ it('should scope browser handles', async ({ browserType, expectScopeState }) => 
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        {
-          _guid: 'browser', objects: [
-            { _guid: 'browser-context', objects: [
-              { _guid: 'debugger', objects: [] },
-              { _guid: 'request-context', objects: [
-                { _guid: 'tracing', objects: [] },
-              ] },
-              { _guid: 'tracing', objects: [] },
-            ] },
-          ]
-        },
-      ]
+      {
+        _guid: 'browser-type',
+        objects: [
+          {
+            _guid: 'browser',
+            objects: [
+              {
+                _guid: 'browser-context',
+                objects: [
+                  { _guid: 'debugger', objects: [] },
+                  { _guid: 'request-context', objects: [{ _guid: 'tracing', objects: [] }] },
+                  { _guid: 'tracing', objects: [] },
+                ],
+              },
+            ],
+          },
+        ],
       },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   });
 
   await browser.close();
@@ -198,7 +213,7 @@ it('should not generate dispatchers for subresources w/o listeners', async ({ pa
   server.setRedirect('/one-style.css', '/two-style.css');
   server.setRedirect('/two-style.css', '/three-style.css');
   server.setRedirect('/three-style.css', '/four-style.css');
-  server.setRoute('/four-style.css', (req, res) => res.end('body {box-sizing: border-box; }'));
+  server.setRoute('/four-style.css', (_req, res) => res.end('body {box-sizing: border-box; }'));
 
   await page.goto(server.PREFIX + '/one-style.html');
 
@@ -208,49 +223,55 @@ it('should not generate dispatchers for subresources w/o listeners', async ({ pa
       { _guid: 'android', objects: [] },
       { _guid: 'browser-type', objects: [] },
       { _guid: 'browser-type', objects: [] },
-      { _guid: 'browser-type', objects: [
-        {
-          _guid: 'browser', objects: [
-            { _guid: 'browser-context', objects: [
+      {
+        _guid: 'browser-type',
+        objects: [
+          {
+            _guid: 'browser',
+            objects: [
               {
-                _guid: 'page', objects: [
-                  { _guid: 'frame', objects: [] },
-                  { _guid: 'request', objects: [
-                    { _guid: 'response', objects: [] },
-                  ] },
-                ]
+                _guid: 'browser-context',
+                objects: [
+                  {
+                    _guid: 'page',
+                    objects: [
+                      { _guid: 'frame', objects: [] },
+                      { _guid: 'request', objects: [{ _guid: 'response', objects: [] }] },
+                    ],
+                  },
+                  { _guid: 'debugger', objects: [] },
+                  { _guid: 'request-context', objects: [{ _guid: 'tracing', objects: [] }] },
+                  { _guid: 'tracing', objects: [] },
+                ],
               },
-              { _guid: 'debugger', objects: [] },
-              { _guid: 'request-context', objects: [
-                { _guid: 'tracing', objects: [] },
-              ] },
-              { _guid: 'tracing', objects: [] }
-            ] },
-          ]
-        }],
+            ],
+          },
+        ],
       },
       { _guid: 'electron', objects: [] },
       { _guid: 'localUtils', objects: [] },
       { _guid: 'Playwright', objects: [] },
-    ]
+    ],
   });
 });
 
 it('should work with the domain module', async ({ browserType, server, channel }) => {
   const local = domain.create();
-  local.run(() => { });
+  local.run(() => {});
   let err;
-  local.on('error', e => err = e);
+  local.on('error', e => (err = e));
 
   const browser = await browserType.launch();
   const page = await browser.newPage();
 
   expect(await page.evaluate(() => 1 + 1)).toBe(2);
 
-  // At the time of writing, we used to emit 'error' event for WebSockets,
-  // which failed with 'domain' module.
+  /**
+   * At the time of writing, we used to emit 'error' event for WebSockets,
+   * which failed with 'domain' module.
+   */
   let callback;
-  const result = new Promise(f => callback = f);
+  const result = new Promise(f => (callback = f));
   page.on('websocket', ws => ws.on('socketerror', callback));
   void page.evaluate(host => {
     new WebSocket('ws://' + host + '/bogus-ws');
@@ -260,79 +281,81 @@ it('should work with the domain module', async ({ browserType, server, channel }
 
   await browser.close();
 
-  if (err)
+  if (err) {
     throw err;
+  }
 });
 
 it('exposeFunction should not leak', async ({ page, expectScopeState, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let called = 0;
   await page.exposeFunction('myFunction', () => ++called);
-  for (let i = 0; i < 10; ++i)
+  for (let i = 0; i < 10; ++i) {
     await page.evaluate(() => (window as any).myFunction({ foo: 'bar' }));
+  }
   expect(called).toBe(10);
   expectScopeState(page, {
-    '_guid': '',
-    'objects': [
+    _guid: '',
+    objects: [
       {
-        '_guid': 'android',
-        'objects': [],
+        _guid: 'android',
+        objects: [],
       },
       {
-        '_guid': 'browser-type',
-        'objects': [],
+        _guid: 'browser-type',
+        objects: [],
       },
       {
-        '_guid': 'browser-type',
-        'objects': [],
+        _guid: 'browser-type',
+        objects: [],
       },
       {
-        '_guid': 'browser-type',
-        'objects': [
+        _guid: 'browser-type',
+        objects: [
           {
-            '_guid': 'browser',
-            'objects': [
+            _guid: 'browser',
+            objects: [
               {
-                '_guid': 'browser-context',
-                'objects': [
+                _guid: 'browser-context',
+                objects: [
                   {
-                    '_guid': 'page',
-                    'objects': [
+                    _guid: 'page',
+                    objects: [
                       {
-                        '_guid': 'disposable',
-                        'objects': [],
+                        _guid: 'disposable',
+                        objects: [],
                       },
                       {
-                        '_guid': 'frame',
-                        'objects': [],
+                        _guid: 'frame',
+                        objects: [],
                       },
                       {
-                        '_guid': 'request',
-                        'objects': [
+                        _guid: 'request',
+                        objects: [
                           {
-                            '_guid': 'response',
-                            'objects': [],
+                            _guid: 'response',
+                            objects: [],
                           },
                         ],
                       },
                     ],
                   },
                   {
-                    '_guid': 'debugger',
-                    'objects': [],
+                    _guid: 'debugger',
+                    objects: [],
                   },
                   {
-                    '_guid': 'request-context',
-                    'objects': [
+                    _guid: 'request-context',
+                    objects: [
                       {
-                        '_guid': 'tracing',
-                        'objects': [],
+                        _guid: 'tracing',
+                        objects: [],
                       },
                     ],
                   },
                   {
-                    '_guid': 'tracing',
-                    'objects': [],
+                    _guid: 'tracing',
+                    objects: [],
                   },
                 ],
               },
@@ -341,37 +364,41 @@ it('exposeFunction should not leak', async ({ page, expectScopeState, server }) 
         ],
       },
       {
-        '_guid': 'electron',
-        'objects': [],
+        _guid: 'electron',
+        objects: [],
       },
       {
-        '_guid': 'localUtils',
-        'objects': [],
+        _guid: 'localUtils',
+        objects: [],
       },
       {
-        '_guid': 'Playwright',
-        'objects': [],
+        _guid: 'Playwright',
+        objects: [],
       },
     ],
   });
 });
 
 function compareObjects(a, b) {
-  if (a._guid !== b._guid)
+  if (a._guid !== b._guid) {
     return a._guid.localeCompare(b._guid);
+  }
   return a.objects.length - b.objects.length;
 }
 
 function trimGuids(object) {
-  if (Array.isArray(object))
+  if (Array.isArray(object)) {
     return object.map(trimGuids).sort(compareObjects);
+  }
   if (typeof object === 'object') {
     const result = {};
-    for (const key in object)
+    for (const key in object) {
       result[key] = trimGuids(object[key]);
+    }
     return result;
   }
-  if (typeof object === 'string')
+  if (typeof object === 'string') {
     return object ? object.match(/[^@]+/)[0] : '';
+  }
   return object;
 }

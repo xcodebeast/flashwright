@@ -14,23 +14,28 @@
  * limitations under the License.
  */
 
-// Flashwright: the blockResources context option.
+/** Flashwright: the blockResources context option. */
 
 import { browserTest as it, expect } from '../config/browserTest';
 import type { TestServer } from '../config/testserver';
 
 function servePage(server: TestServer) {
   const served: string[] = [];
-  const serve = (path: string, contentType: string, body: string) => server.setRoute(path, (req, res) => {
-    served.push(path);
-    res.setHeader('Content-Type', contentType);
-    res.end(body);
-  });
-  serve('/page.html', 'text/html', `
+  const serve = (path: string, contentType: string, body: string) =>
+    server.setRoute(path, (_req, res) => {
+      served.push(path);
+      res.setHeader('Content-Type', contentType);
+      res.end(body);
+    });
+  serve(
+    '/page.html',
+    'text/html',
+    `
     <link rel="stylesheet" href="/style.css">
     <img src="/image.svg">
     <script src="/script.js"></script>
-  `);
+  `
+  );
   serve('/style.css', 'text/css', 'body { background-color: pink; }');
   serve('/image.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
   serve('/script.js', 'text/javascript', 'window.scriptRan = true;');
@@ -48,10 +53,11 @@ it('should fail blocked resource types and load the rest', async ({ browser, ser
   expect(await page.evaluate(() => (window as any).scriptRan)).toBe(true);
   expect(await page.$eval('img', img => img.naturalWidth)).toBe(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  // Firefox requests a stylesheet again after its speculative load fails.
+  /** Firefox requests a stylesheet again after its speculative load fails. */
   expect([...new Set(failed)].sort()).toEqual(['image', 'stylesheet']);
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(await failure).toBe('net::ERR_BLOCKED_BY_CLIENT.Inspector');
+  }
   expect(served.sort()).toEqual(['/page.html', '/script.js']);
   await context.close();
 });
@@ -93,10 +99,7 @@ it('should block requests of new pages and popups', async ({ browser, server }) 
   const context = await browser.newContext({ blockResources: ['image'] });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window.open(url), server.PREFIX + '/page.html'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url), server.PREFIX + '/page.html')]);
   await popup.waitForLoadState();
   expect(await popup.$eval('img', img => img.naturalWidth)).toBe(0);
   expect(served).not.toContain('/image.svg');

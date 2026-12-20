@@ -17,18 +17,18 @@
 
 import { test as it, expect } from './pageTest';
 
-it('should select textarea', async ({ page, server, browserName }) => {
+it('should select textarea', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
-  await textarea.evaluate(textarea => textarea.value = 'some value');
+  await textarea.evaluate(textarea => (textarea.value = 'some value'));
   await textarea.selectText();
   expect(await page.evaluate(() => window.getSelection().toString())).toBe('some value');
 });
 
-it('should select input', async ({ page, server, browserName }) => {
+it('should select input', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const input = await page.$('input');
-  await input.evaluate(input => input.value = 'some value');
+  await input.evaluate(input => (input.value = 'some value'));
   await input.selectText();
   expect(await page.evaluate(() => window.getSelection().toString())).toBe('some value');
 });
@@ -43,7 +43,7 @@ it('should select plain div', async ({ page, server }) => {
 it('should timeout waiting for invisible element', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
-  await textarea.evaluate(e => e.style.display = 'none');
+  await textarea.evaluate(e => (e.style.display = 'none'));
   const error = await textarea.selectText({ timeout: 3000 }).catch(e => e);
   expect(error.message).toContain('element is not visible');
 });
@@ -51,12 +51,12 @@ it('should timeout waiting for invisible element', async ({ page, server }) => {
 it('should wait for visible', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = await page.$('textarea');
-  await textarea.evaluate(textarea => textarea.value = 'some value');
-  await textarea.evaluate(e => e.style.display = 'none');
+  await textarea.evaluate(textarea => (textarea.value = 'some value'));
+  await textarea.evaluate(e => (e.style.display = 'none'));
   let done = false;
-  const promise = textarea.selectText({ timeout: 3000 }).then(() => done = true);
+  const promise = textarea.selectText({ timeout: 3000 }).then(() => (done = true));
   await page.waitForTimeout(1000);
   expect(done).toBe(false);
-  await textarea.evaluate(e => e.style.display = 'block');
+  await textarea.evaluate(e => (e.style.display = 'block'));
   await promise;
 });

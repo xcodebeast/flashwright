@@ -22,51 +22,72 @@ import { filterWithQuery } from './filter';
 import './labels.css';
 
 export const Label: React.FC<{
-  label: string,
-  trimAtSymbolPrefix?: boolean,
-  href?: string,
-  onClick?: (e: React.MouseEvent, label: string) => void,
-  colorIndex?: number,
+  label: string;
+  trimAtSymbolPrefix?: boolean;
+  href?: string;
+  onClick?: (e: React.MouseEvent, label: string) => void;
+  colorIndex?: number;
 }> = ({ label, href, onClick, colorIndex, trimAtSymbolPrefix }) => {
-  const baseLabel = <span className={clsx('label', 'label-color-' + (colorIndex !== undefined ? colorIndex : hashStringToInt(label)))} onClick={onClick ? e => onClick(e, label) : undefined}>
-    {trimAtSymbolPrefix && label.startsWith('@') ? label.slice(1) : label}
-  </span>;
+  const baseLabel = (
+    <span
+      className={clsx('label', 'label-color-' + (colorIndex !== undefined ? colorIndex : hashStringToInt(label)))}
+      onClick={onClick ? e => onClick(e, label) : undefined}
+    >
+      {trimAtSymbolPrefix && label.startsWith('@') ? label.slice(1) : label}
+    </span>
+  );
 
-  return href
-    ? <a className='label-anchor' href={formatUrl(href)}>{baseLabel}</a>
-    : baseLabel;
+  return href ? (
+    <a className='label-anchor' href={formatUrl(href)}>
+      {baseLabel}
+    </a>
+  ) : (
+    baseLabel
+  );
 };
 
 export const ProjectAndTagLabelsView: React.FC<{
-  projectNames: string[],
-  activeProjectName: string,
-  otherLabels: string[],
-  style?: React.CSSProperties,
+  projectNames: string[];
+  activeProjectName: string;
+  otherLabels: string[];
+  style?: React.CSSProperties;
 }> = ({ projectNames, activeProjectName, otherLabels, style }) => {
-  // We can have an empty project name if we have no projects specified in the config
+  /** We can have an empty project name if we have no projects specified in the config */
   const hasProjectNames = projectNames.length > 0 && !!activeProjectName;
 
-  return (hasProjectNames || otherLabels.length > 0) && <span className='label-row' style={style}>
-    {hasProjectNames && <ProjectLink projectNames={projectNames} projectName={activeProjectName} />}
-    <LabelsClickView labels={otherLabels} />
-  </span>;
+  return (
+    (hasProjectNames || otherLabels.length > 0) && (
+      <span className='label-row' style={style}>
+        {hasProjectNames && <ProjectLink projectNames={projectNames} projectName={activeProjectName} />}
+        <LabelsClickView labels={otherLabels} />
+      </span>
+    )
+  );
 };
 
 const LabelsClickView: React.FC<{
-  labels: string[],
+  labels: string[];
 }> = ({ labels }) => {
   const searchParams = useSearchParams();
 
-  const onClickHandle = React.useCallback((e: React.MouseEvent, label: string) => {
-    const params = new URLSearchParams(searchParams);
-    e.preventDefault();
-    if (params.has('testId'))
-      params.delete('speedboard');
-    params.delete('testId');
-    navigate(filterWithQuery(params, label, e.metaKey || e.ctrlKey));
-  }, [searchParams]);
+  const onClickHandle = React.useCallback(
+    (e: React.MouseEvent, label: string) => {
+      const params = new URLSearchParams(searchParams);
+      e.preventDefault();
+      if (params.has('testId')) {
+        params.delete('speedboard');
+      }
+      params.delete('testId');
+      navigate(filterWithQuery(params, label, e.metaKey || e.ctrlKey));
+    },
+    [searchParams]
+  );
 
-  return <>
-    {labels.map(label => <Label key={label} label={label} trimAtSymbolPrefix={true} onClick={onClickHandle} />)}
-  </>;
+  return (
+    <>
+      {labels.map(label => (
+        <Label key={label} label={label} trimAtSymbolPrefix={true} onClick={onClickHandle} />
+      ))}
+    </>
+  );
 };

@@ -99,7 +99,7 @@ class TypesGenerator {
       let method;
       if (docClass) {
         const methods = docClass.membersArray.filter(m => m.alias === methodName && m.kind !== 'event').sort((a, b) => a.overloadIndex - b.overloadIndex);
-        // Use the last overload when not enough overloads are defined in docs.
+        /** Use the last overload when not enough overloads are defined in docs. */
         method = methods.find(m => m.overloadIndex === overloadIndex) || methods[methods.length - 1];
       }
       if (!method && this.canIgnoreMissingName(`${className}.${methodName}`))
@@ -115,7 +115,8 @@ class TypesGenerator {
       const docClass = this.docClassForName(className);
       if (!docClass || !this.shouldGenerate(docClass.name))
         return '';
-      if (docClass.name !== className)  // Do not generate members for name-mapped classes.
+      /** Do not generate members for name-mapped classes. */
+      if (docClass.name !== className)
         return '';
       return this.classBody(docClass);
     });
@@ -148,7 +149,7 @@ class TypesGenerator {
    */
   canIgnoreMissingName(name) {
     const parts = name.split('.');
-    // Either the class is ignored, or a specific method.
+    /** Either the class is ignored, or a specific method. */
     return this.ignoreMissing.has(name) || this.ignoreMissing.has(parts[0]);
   }
 
@@ -157,7 +158,7 @@ class TypesGenerator {
    */
   shouldGenerate(name) {
     const parts = name.split('.');
-    // Either the class is skipped, or a specific method.
+    /** Either the class is skipped, or a specific method. */
     const skip = this.doNotGenerate.has(name) || this.doNotGenerate.has(parts[0]);
     return !skip;
   }
@@ -303,7 +304,7 @@ class TypesGenerator {
         typeParams = '<T = any>';
         type = 'Promise<APIResponse<T>>';
       }
-      // do this late, because we still want object definitions for overridden types
+      /** do this late, because we still want object definitions for overridden types */
       if (!this.hasOwnMethod(classDesc, member))
         return '';
       if (exportMembersAsGlobals) {
@@ -491,8 +492,10 @@ class TypesGenerator {
       lines.push(...member.comment.split('\n'));
     if (member.deprecated)
       lines.push('@deprecated ' + md.wrapText(member.deprecated, { flattenText: true, maxColumns: 120 - 5 }, ''));
-    // Flashwright: discouraged APIs that have a replacement are deprecated too, so that editors
-    // strike them through. `npx playwright codemod` rewrites the selector-based ones to locators.
+    /**
+     * Flashwright: discouraged APIs that have a replacement are deprecated too, so that editors
+     * strike them through. `npx playwright codemod` rewrites the selector-based ones to locators.
+     */
     else if (member.discouraged && /\b(use|prefer|see)\b/i.test(member.discouraged))
       lines.push('@deprecated ' + md.wrapText(member.discouraged, { flattenText: true, maxColumns: 120 - 5 }, '') + (/locator-based/.test(member.discouraged) ? ' `npx playwright codemod` rewrites these calls.' : ''));
     lines.push(...member.argsArray.map(arg => {
@@ -632,7 +635,8 @@ class TypesGenerator {
   function writeFile(filePath, content, removeTrailingWhiteSpace) {
     content = content.replace(/\r\n/g, '\n');
     if (removeTrailingWhiteSpace)
-      content = content.replace(/( +)\n/g, '\n'); // remove trailing whitespace
+      /** remove trailing whitespace */
+      content = content.replace(/( +)\n/g, '\n');
     const existing = fs.readFileSync(filePath, 'utf8');
     if (existing === content)
       return;

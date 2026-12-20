@@ -26,8 +26,9 @@ import { LiveWorkbenchLoader } from './ui/liveWorkbenchLoader';
 
   applyTheme();
   if (window.location.protocol !== 'file:') {
-    if (!navigator.serviceWorker)
+    if (!navigator.serviceWorker) {
       throw new Error(`Service workers are not supported.\nMake sure to serve the Trace Viewer (${window.location}) via HTTPS or localhost.`);
+    }
     navigator.serviceWorker.register('sw.bundle.js');
     if (!navigator.serviceWorker.controller) {
       await new Promise<void>(f => {
@@ -35,12 +36,14 @@ import { LiveWorkbenchLoader } from './ui/liveWorkbenchLoader';
       });
     }
 
-    // Keep SW running.
-    setInterval(function() { fetch('ping'); }, 10000);
+    /** Keep SW running. */
+    setInterval(function () {
+      fetch('ping');
+    }, 10000);
   }
 
   const trace = queryParams.get('trace');
   const traceIsLive = trace?.endsWith('.json');
-  const workbench = traceIsLive ? <LiveWorkbenchLoader traceJson={trace!} /> : <WorkbenchLoader/>;
+  const workbench = traceIsLive ? <LiveWorkbenchLoader traceJson={trace!} /> : <WorkbenchLoader />;
   ReactDOM.createRoot(document.querySelector('#root')!).render(workbench);
 })();

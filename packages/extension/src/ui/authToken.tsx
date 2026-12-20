@@ -30,12 +30,12 @@ export const AuthTokenSection: React.FC<{}> = ({}) => {
 
   return (
     <div className='auth-token-section'>
-      <div className='auth-token-description'>
-        Set this environment variable to bypass the connection dialog:
-      </div>
+      <div className='auth-token-description'>Set this environment variable to bypass the connection dialog:</div>
       <div className='auth-token-container'>
         <code className='auth-token-code'>{authTokenCode(authToken)}</code>
-        <button className='auth-token-refresh' title='Generate new token' aria-label='Generate new token'onClick={onRegenerateToken}>{icons.refresh()}</button>
+        <button className='auth-token-refresh' title='Generate new token' aria-label='Generate new token' onClick={onRegenerateToken}>
+          {icons.refresh()}
+        </button>
         <CopyToClipboard value={authTokenCode(authToken)} />
       </div>
     </div>
@@ -47,19 +47,22 @@ function authTokenCode(authToken: string) {
 }
 
 function generateAuthToken(): string {
-  // Generate a cryptographically secure random token
+  /** Generate a cryptographically secure random token */
   const array = new Uint8Array(32);
   crypto.getRandomValues(array);
-  // Convert to base64 and make it URL-safe
-  return btoa(String.fromCharCode.apply(null, Array.from(array)))
-      .replace(/[+/=]/g, match => {
-        switch (match) {
-          case '+': return '-';
-          case '/': return '_';
-          case '=': return '';
-          default: return match;
-        }
-      });
+  /** Convert to base64 and make it URL-safe */
+  return btoa(String.fromCharCode.apply(null, Array.from(array))).replace(/[+/=]/g, match => {
+    switch (match) {
+      case '+':
+        return '-';
+      case '/':
+        return '_';
+      case '=':
+        return '';
+      default:
+        return match;
+    }
+  });
 }
 
 export const getOrCreateAuthToken = (): string => {

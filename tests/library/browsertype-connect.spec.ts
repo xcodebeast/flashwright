@@ -32,16 +32,15 @@ const { createHttpServer } = utils;
 import { kTargetClosedErrorMessage } from '../config/errors';
 import { RunServer } from '../config/remoteServer';
 
-
 type ConnectTestOptions = {
   redirectPortForTest?: number;
   launchOptions?: Record<string, any>;
 };
 
 type ExtraFixtures = {
-  connect: (wsEndpoint: string, options?: ConnectOptions, testOptions?: ConnectTestOptions) => Promise<Browser>,
-  dummyServerPort: number,
-  ipV6ServerPort: number,
+  connect: (wsEndpoint: string, options?: ConnectOptions, testOptions?: ConnectTestOptions) => Promise<Browser>;
+  dummyServerPort: number;
+  ipV6ServerPort: number;
 };
 const test = playwrightTest.extend<ExtraFixtures>({
   connect: async ({ browserType }, use) => {
@@ -60,10 +59,10 @@ const test = playwrightTest.extend<ExtraFixtures>({
   },
 
   dummyServerPort: async ({}, use) => {
-    const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+    const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
       res.end('<html><body>from-dummy-server</body></html>');
     });
-    // Only listen on IPv4 to check that we don't try to connect to it via IPv6.
+    /** Only listen on IPv4 to check that we don't try to connect to it via IPv6. */
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     await use((server.address() as net.AddressInfo).port);
     await new Promise<Error>(resolve => server.close(resolve));
@@ -71,7 +70,7 @@ const test = playwrightTest.extend<ExtraFixtures>({
 
   ipV6ServerPort: async ({}, use) => {
     test.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
-    const server = createHttpServer((req: http.IncomingMessage, res: http.ServerResponse) => {
+    const server = createHttpServer((_req: http.IncomingMessage, res: http.ServerResponse) => {
       res.end('<html><body>from-ipv6-server</body></html>');
     });
     await new Promise<void>(resolve => server.listen(0, '::1', resolve));
@@ -85,12 +84,11 @@ test.slow(true, 'All connect tests are slow');
 
 for (const kind of ['launchServer', 'run-server'] as const) {
   test.describe(kind, () => {
-
     test('should connect over wss', async ({ connect, startRemoteServer, httpsServer }) => {
       const remoteServer = await startRemoteServer(kind);
 
       const oldValue = process.env['NODE_TLS_REJECT_UNAUTHORIZED'];
-      // https://stackoverflow.com/a/21961005/552185
+      /** https://stackoverflow.com/a/21961005/552185 */
       process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
       suppressCertificateWarning();
       try {
@@ -98,7 +96,8 @@ for (const kind of ['launchServer', 'run-server'] as const) {
           const headers = Object.fromEntries(Object.entries(request.headers).filter(entry => entry[0].startsWith('x-playwright')));
           const remote = new WebSocket(remoteServer.wsEndpoint(), [], {
             perMessageDeflate: false,
-            maxPayload: 256 * 1024 * 1024, // 256Mb,
+            /** 256Mb, */
+            maxPayload: 256 * 1024 * 1024,
             headers,
           });
           const remoteReadyPromise = new Promise<void>((f, r) => {
@@ -106,7 +105,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
             remote.once('error', r);
           });
           remote.on('close', () => ws.close());
-          remote.on('error', error => ws.close());
+          remote.on('error', _error => ws.close());
           remote.on('message', message => ws.send(message));
           ws.on('message', async message => {
             await remoteReadyPromise;
@@ -129,7 +128,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       expect(error.message).toContain('Unauthorized body');
     });
 
-    test('should print ws error', async ({ connect, server }) => {
+    test('should print ws error', async ({ connect, server: _server }) => {
       const error = await connect(`ws://does-not-exist.problem-domain:10987?secret=MYSECRET`).catch(e => e);
       expect(error.message).toContain('<ws connecting> ws://does-not-exist.problem-domain:10987/');
       expect(error.message).toContain('<ws error>');
@@ -138,8 +137,8 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     });
 
     test('should print custom ws close error', async ({ connect, server }) => {
-      server.onceWebSocketConnection((ws, request) => {
-        ws.on('message', message => {
+      server.onceWebSocketConnection((ws, _request) => {
+        ws.on('message', _message => {
           ws.close(4123, 'Oh my!');
         });
       });
@@ -176,7 +175,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       });
       ws.send(']');
       await new Promise<void>(resolve => ws.once('close', () => resolve()));
-      // Server should still be alive and accept new connections.
+      /** Server should still be alive and accept new connections. */
       const browser = await connect(remoteServer.wsEndpoint());
       const page = await browser.newPage();
       expect(await page.evaluate('1 + 2')).toBe(3);
@@ -239,7 +238,8 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       await browser1.close();
       expect(browser2.contexts().length).toBe(1);
       const page2 = await browser2.newPage();
-      expect(await page2.evaluate(() => 7 * 6)).toBe(42); // original browser should still work
+      /** original browser should still work */
+      expect(await page2.evaluate(() => 7 * 6)).toBe(42);
 
       await browser2.close();
     });
@@ -267,7 +267,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
             'foo': 'bar',
           },
           timeout: 100,
-        }).catch(() => {})
+        }).catch(() => {}),
       ]);
       expect(request.headers['user-agent']).toBe('Playwright');
       expect(request.headers['foo']).toBe('bar');
@@ -275,30 +275,37 @@ for (const kind of ['launchServer', 'run-server'] as const) {
 
     test('should send extra headers with connect request in object form', async ({ browserType, server }) => {
       const requestPromise = server.waitForWebSocketConnectionRequest();
-      browserType.connect({
-        wsEndpoint: `ws://localhost:${server.PORT}/ws`,
-        headers: {
-          'User-Agent': 'Playwright',
-          'foo': 'bar',
-        },
-        timeout: 3000,
-      }).catch(() => {});
+      browserType
+        .connect({
+          wsEndpoint: `ws://localhost:${server.PORT}/ws`,
+          headers: {
+            'User-Agent': 'Playwright',
+            'foo': 'bar',
+          },
+          timeout: 3000,
+        })
+        .catch(() => {});
       const request = await requestPromise;
       expect(request.headers['user-agent']).toBe('Playwright');
       expect(request.headers['foo']).toBe('bar');
     });
 
-    test('should send default User-Agent and X-Playwright-Browser headers with connect request', async ({ connect, browserName, server, isFrozenWebkit }) => {
+    test('should send default User-Agent and X-Playwright-Browser headers with connect request', async ({
+      connect,
+      browserName,
+      server,
+      isFrozenWebkit,
+    }) => {
       test.skip(isFrozenWebkit);
 
       const [request] = await Promise.all([
         server.waitForWebSocketConnectionRequest(),
         connect(`ws://localhost:${server.PORT}/ws`, {
           headers: {
-            'foo': 'bar',
+            foo: 'bar',
           },
           timeout: 100,
-        }).catch(() => {})
+        }).catch(() => {}),
       ]);
       expect(request.headers['user-agent']).toBe(getUserAgent());
       expect(request.headers['x-playwright-browser']).toBe(browserName);
@@ -329,17 +336,11 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       browser1.on('disconnected', () => ++disconnected1);
       browser2.on('disconnected', () => ++disconnected2);
 
-      await Promise.all([
-        new Promise(f => browser1.on('disconnected', f)),
-        browser1.close(),
-      ]);
+      await Promise.all([new Promise(f => browser1.on('disconnected', f)), browser1.close()]);
       expect(disconnected1).toBe(1);
       expect(disconnected2).toBe(0);
 
-      await Promise.all([
-        new Promise(f => browser2.on('disconnected', f)),
-        remoteServer.close(),
-      ]);
+      await Promise.all([new Promise(f => browser2.on('disconnected', f)), remoteServer.close()]);
       expect(disconnected1).toBe(1);
       expect(disconnected2).toBe(1);
     });
@@ -347,16 +348,15 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     test('disconnected event should have browser as argument', async ({ connect, startRemoteServer }) => {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
-      const [disconnected] = await Promise.all([
-        new Promise(f => browser.on('disconnected', f)),
-        browser.close(),
-      ]);
+      const [disconnected] = await Promise.all([new Promise(f => browser.on('disconnected', f)), browser.close()]);
       expect(disconnected).toBe(browser);
     });
 
     test('should handle exceptions during connect', async ({ connect, startRemoteServer }) => {
       const remoteServer = await startRemoteServer(kind);
-      const __testHookBeforeCreateBrowser = () => { throw new Error('Dummy'); };
+      const __testHookBeforeCreateBrowser = () => {
+        throw new Error('Dummy');
+      };
       const error = await connect(remoteServer.wsEndpoint(), { __testHookBeforeCreateBrowser } as any).catch(e => e);
       expect(error.message).toContain('Dummy');
     });
@@ -373,12 +373,9 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
       const page = await browser.newPage();
-      await Promise.all([
-        remoteServer.close(),
-        new Promise(f => browser.once('disconnected', f)),
-      ]);
+      await Promise.all([remoteServer.close(), new Promise(f => browser.once('disconnected', f))]);
       expect(browser.isConnected()).toBe(false);
-      const error = await page.evaluate('1 + 1').catch(e => e) as Error;
+      const error = (await page.evaluate('1 + 1').catch(e => e)) as Error;
       expect(error.message).toContain('closed');
     });
 
@@ -386,10 +383,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
       const page = await browser.newPage();
-      await Promise.all([
-        remoteServer.close(),
-        new Promise(f => browser.once('disconnected', f)),
-      ]);
+      await Promise.all([remoteServer.close(), new Promise(f => browser.once('disconnected', f))]);
       expect(browser.isConnected()).toBe(false);
       const error = await page.waitForNavigation().catch(e => e);
       expect(error.message).toContain(kTargetClosedErrorMessage);
@@ -414,7 +408,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const page = await browser.newPage();
       const watchdog = page.waitForSelector('div', { state: 'attached', timeout: 60000 }).catch(e => e);
 
-      // Make sure the previous waitForSelector has time to make it to the browser before we disconnect.
+      /** Make sure the previous waitForSelector has time to make it to the browser before we disconnect. */
       await page.waitForSelector('body', { state: 'attached' });
 
       await browser.close();
@@ -428,11 +422,8 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const context = await browser.newContext();
       const page = await context.newPage();
       let pageClosed = false;
-      page.on('close', () => pageClosed = true);
-      await Promise.all([
-        new Promise(f => context.on('close', f)),
-        remoteServer.close()
-      ]);
+      page.on('close', () => (pageClosed = true));
+      await Promise.all([new Promise(f => context.on('close', f)), remoteServer.close()]);
       expect(pageClosed).toBeTruthy();
     });
 
@@ -452,18 +443,18 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       }
     });
 
-    test('should reject waitForEvent before browser.close finishes', async ({ connect, startRemoteServer, server }) => {
+    test('should reject waitForEvent before browser.close finishes', async ({ connect, startRemoteServer, server: _server }) => {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
       const newPage = await browser.newPage();
       let rejected = false;
-      const promise = newPage.waitForEvent('download').catch(() => rejected = true);
+      const promise = newPage.waitForEvent('download').catch(() => (rejected = true));
       await browser.close();
       expect(rejected).toBe(true);
       await promise;
     });
 
-    test('should reject waitForEvent before browser.onDisconnect fires', async ({ connect, startRemoteServer, server }) => {
+    test('should reject waitForEvent before browser.onDisconnect fires', async ({ connect, startRemoteServer, server: _server }) => {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
       const newPage = await browser.newPage();
@@ -488,15 +479,15 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         },
         queryAll(root: HTMLElement, selector: string) {
           return Array.from(root.querySelectorAll(selector));
-        }
+        },
       });
-      // Register one engine before connecting.
+      /** Register one engine before connecting. */
       await playwright.selectors.register(mycss1, mycss);
 
       const browser1 = await connect(remoteServer.wsEndpoint());
       const context1 = await browser1.newContext();
 
-      // Register another engine after creating context.
+      /** Register another engine after creating context. */
       await playwright.selectors.register(mycss2, mycss);
 
       const page1 = await context1.newPage();
@@ -507,7 +498,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
 
       const browser2 = await connect(remoteServer.wsEndpoint());
 
-      // Register third engine after second connect.
+      /** Register third engine after second connect. */
       await playwright.selectors.register(mycss3, mycss);
 
       const page2 = await browser2.newPage();
@@ -524,10 +515,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
       await browser.newPage();
-      await Promise.all([
-        new Promise(f => browser.on('disconnected', f)),
-        remoteServer.close()
-      ]);
+      await Promise.all([new Promise(f => browser.on('disconnected', f)), remoteServer.close()]);
       await browser.close();
     });
 
@@ -539,7 +527,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         recordVideo: { dir: videosPath, size: { width: 320, height: 240 } },
       });
       const page = await context.newPage();
-      await page.evaluate(() => document.body.style.backgroundColor = 'red');
+      await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
       await ensureSomeFrames(page);
       await context.close();
 
@@ -560,7 +548,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         recordVideo: { dir: localDir, size: { width: 320, height: 240 } },
       });
       const page = await context.newPage();
-      await page.evaluate(() => document.body.style.backgroundColor = 'red');
+      await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
       await ensureSomeFrames(page);
       await context.close();
 
@@ -572,7 +560,10 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       await browser.close();
     });
 
-    test('should name video file after page guid when connecting to remote browser with artifactsDir', async ({ connect, startRemoteServer }, testInfo) => {
+    test('should name video file after page guid when connecting to remote browser with artifactsDir', async ({
+      connect,
+      startRemoteServer,
+    }, testInfo) => {
       const artifactsDir = testInfo.outputPath('artifacts');
       const remoteServer = await startRemoteServer(kind, { artifactsDir });
       const browser = await connect(remoteServer.wsEndpoint());
@@ -580,7 +571,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         recordVideo: { size: { width: 320, height: 240 } },
       });
       const page = await context.newPage();
-      await page.evaluate(() => document.body.style.backgroundColor = 'red');
+      await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
       await ensureSomeFrames(page);
       await context.close();
 
@@ -595,12 +586,13 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const remoteServer = await startRemoteServer(kind);
 
       let warning = null;
-      const warningHandler = w => warning = w;
+      const warningHandler = w => (warning = w);
       process.on('warning', warningHandler);
 
       const browsers = [];
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 20; i++) {
         browsers.push(await connect(remoteServer.wsEndpoint()));
+      }
       await Promise.all([browsers.map(browser => browser.close())]);
 
       process.off('warning', warningHandler);
@@ -608,7 +600,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     });
 
     test('should save download', async ({ server, connect, startRemoteServer }, testInfo) => {
-      server.setRoute('/download', (req, res) => {
+      server.setRoute('/download', (_req, res) => {
         res.setHeader('Content-Type', 'application/octet-stream');
         res.setHeader('Content-Disposition', 'attachment');
         res.end(`Hello world`);
@@ -618,10 +610,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const browser = await connect(remoteServer.wsEndpoint());
       const page = await browser.newPage();
       await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-      const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.click('a')
-      ]);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
       const nestedPath = testInfo.outputPath(path.join('these', 'are', 'directories', 'download.txt'));
       await download.saveAs(nestedPath);
       expect(fs.existsSync(nestedPath)).toBeTruthy();
@@ -632,7 +621,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     });
 
     test('should error when saving download after deletion', async ({ server, connect, startRemoteServer }, testInfo) => {
-      server.setRoute('/download', (req, res) => {
+      server.setRoute('/download', (_req, res) => {
         res.setHeader('Content-Type', 'application/octet-stream');
         res.setHeader('Content-Disposition', 'attachment');
         res.end(`Hello world`);
@@ -642,10 +631,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const browser = await connect(remoteServer.wsEndpoint());
       const page = await browser.newPage();
       await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-      const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.click('a')
-      ]);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
       const userPath = testInfo.outputPath('download.txt');
       await download.delete();
       const { message } = await download.saveAs(userPath).catch(e => e);
@@ -662,7 +648,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const waitForNavigationPromise = page.waitForNavigation().catch(e => e);
 
       const disconnectedPromise = new Promise(f => browser.once('disconnected', f));
-      // This closes the websocket.
+      /** This closes the websocket. */
       (browser as any)._connection.close();
       await disconnectedPromise;
       expect(browser.isConnected()).toBe(false);
@@ -693,7 +679,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       const context = await browser.newContext({
         recordHar: {
           path: harPath,
-        }
+        },
       });
       const page = await context.newPage();
       await page.goto(server.EMPTY_PAGE);
@@ -757,12 +743,14 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       });
       const response = await page.goto(server.EMPTY_PAGE);
       expect(response.status()).toBe(200);
-      expect(await response.json()).toEqual({ 'foo': 'bar' });
+      expect(await response.json()).toEqual({ foo: 'bar' });
     });
 
     test('should upload large file', async ({ connect, startRemoteServer, server, isMac }, testInfo) => {
-      if (isMac)
-        test.setTimeout(test.info().timeout * 3);  // Extra slow!
+      if (isMac) {
+        test.setTimeout(test.info().timeout * 3);
+        /** Extra slow! */
+      }
 
       const remoteServer = await startRemoteServer(kind);
       const browser = await connect(remoteServer.wsEndpoint());
@@ -776,10 +764,11 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       for (let i = 0; i < 50 * 1024; i++) {
         await new Promise<void>((fulfill, reject) => {
           stream.write(str, err => {
-            if (err)
+            if (err) {
               reject(err);
-            else
+            } else {
               fulfill();
+            }
           });
         });
       }
@@ -801,10 +790,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
           fulfill(files.file1);
         });
       });
-      const [file1] = await Promise.all([
-        serverFilePromise,
-        page.click('input[type=submit]')
-      ]);
+      const [file1] = await Promise.all([serverFilePromise, page.click('input[type=submit]')]);
       expect(file1.originalFilename).toBe('200MB.zip');
       expect(file1.size).toBe(200 * 1024 * 1024);
       await Promise.all([uploadFile, file1.filepath].map(fs.promises.unlink));
@@ -831,16 +817,12 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       await input.setInputFiles(dir);
 
       const webkitRelativePaths = await page.evaluate(e => [...e.files].map(f => f.webkitRelativePath), input);
-      expect(new Set(webkitRelativePaths)).toEqual(new Set([
-        `${folderName}/file1.txt`,
-        `${folderName}/file2`,
-        `${folderName}/sub-dir/really.txt`,
-      ]));
+      expect(new Set(webkitRelativePaths)).toEqual(new Set([`${folderName}/file1.txt`, `${folderName}/file2`, `${folderName}/sub-dir/really.txt`]));
 
       for (let i = 0; i < webkitRelativePaths.length; i++) {
         const content = await input.evaluate((e, i) => {
           const reader = new FileReader();
-          const promise = new Promise(fulfill => reader.onload = fulfill);
+          const promise = new Promise(fulfill => (reader.onload = fulfill));
           reader.readAsText(e.files[i]);
           return promise.then(() => reader.result);
         }, i);
@@ -862,10 +844,13 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       expect(await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.name))).toEqual(files);
       const timestamps = await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.lastModified));
       const expectedTimestamps = files.map(file => Math.round(fs.statSync(asset(file)).mtimeMs));
-      // On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
-      // rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
-      for (let i = 0; i < timestamps.length; i++)
+      /**
+       * On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
+       * rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
+       */
+      for (let i = 0; i < timestamps.length; i++) {
         expect(Math.abs(timestamps[i] - expectedTimestamps[i]), `expected: ${expectedTimestamps}; actual: ${timestamps}`).toBeLessThanOrEqual(1000);
+      }
     });
 
     test('should connect over http', async ({ connect, startRemoteServer }) => {
@@ -882,7 +867,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
 
       test('should forward non-forwarded requests', async ({ server, startRemoteServer, connect }) => {
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body>original-target</body></html>');
         });
@@ -894,11 +879,18 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         expect(reachedOriginalTarget).toBe(true);
       });
 
-      test('should proxy localhost requests @smoke', async ({ startRemoteServer, server, browserName, connect, platform, dummyServerPort }, testInfo) => {
+      test('should proxy localhost requests @smoke', async ({
+        startRemoteServer,
+        server,
+        browserName,
+        connect,
+        platform,
+        dummyServerPort,
+      }, testInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body></body></html>');
         });
@@ -925,11 +917,18 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         }
       });
 
-      test('should proxy ipv6 localhost requests @smoke', async ({ startRemoteServer, server, browserName, connect, platform, ipV6ServerPort }, testInfo) => {
+      test('should proxy ipv6 localhost requests @smoke', async ({
+        startRemoteServer,
+        server,
+        browserName,
+        connect,
+        platform,
+        ipV6ServerPort,
+      }, testInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body></body></html>');
         });
@@ -956,11 +955,19 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         }
       });
 
-      test('should proxy requests from fetch api', async ({ startRemoteServer, server, browserName, connect, channel, platform, dummyServerPort }, workerInfo) => {
+      test('should proxy requests from fetch api', async ({
+        startRemoteServer,
+        server,
+        browserName,
+        connect,
+        channel: _channel,
+        platform,
+        dummyServerPort,
+      }, workerInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body></body></html>');
         });
@@ -981,17 +988,25 @@ for (const kind of ['launchServer', 'run-server'] as const) {
           expect(reachedOriginalTarget).toBe(false);
         }
         {
-          const error = await page.request.get(`http://[::1]:${examplePort}/foo.html`).catch(e => 'failed');
+          const error = await page.request.get(`http://[::1]:${examplePort}/foo.html`).catch(_e => 'failed');
           expect(error).toBe('failed');
           expect(reachedOriginalTarget).toBe(false);
         }
       });
 
-      test('should proxy requests from fetch api over ipv6', async ({ startRemoteServer, server, browserName, connect, channel, platform, ipV6ServerPort }, workerInfo) => {
+      test('should proxy requests from fetch api over ipv6', async ({
+        startRemoteServer,
+        server,
+        browserName,
+        connect,
+        channel: _channel,
+        platform,
+        ipV6ServerPort,
+      }, workerInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body></body></html>');
         });
@@ -1012,7 +1027,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
           expect(reachedOriginalTarget).toBe(false);
         }
         {
-          const error = await page.request.get(`http://127.0.0.1:${examplePort}/foo.html`).catch(e => 'failed');
+          const error = await page.request.get(`http://127.0.0.1:${examplePort}/foo.html`).catch(_e => 'failed');
           expect(error).toBe('failed');
           expect(reachedOriginalTarget).toBe(false);
         }
@@ -1020,7 +1035,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
 
       test('should proxy local.playwright requests', async ({ connect, server, dummyServerPort, startRemoteServer }, workerInfo) => {
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body></body></html>');
         });
@@ -1033,25 +1048,37 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         expect(reachedOriginalTarget).toBe(false);
       });
 
-      test('should lead to the error page for forwarded requests when the connection is refused', async ({ connect, startRemoteServer, browserName }, workerInfo) => {
+      test('should lead to the error page for forwarded requests when the connection is refused', async ({
+        connect,
+        startRemoteServer,
+        browserName,
+      }, workerInfo) => {
         const examplePort = 20_000 + workerInfo.workerIndex * 3;
         const remoteServer = await startRemoteServer(kind);
         const browser = await connect(remoteServer.wsEndpoint(), { exposeNetwork: '*' });
         const page = await browser.newPage();
         const error = await page.goto(`http://127.0.0.1:${examplePort}`).catch(e => e);
-        if (browserName === 'chromium')
+        if (browserName === 'chromium') {
           expect(error.message).toContain('net::ERR_SOCKS_CONNECTION_FAILED at http://127.0.0.1:20');
-        else if (browserName === 'webkit')
+        } else if (browserName === 'webkit') {
           expect(error.message).toBeTruthy();
-        else if (browserName === 'firefox')
+        } else if (browserName === 'firefox') {
           expect(error.message.includes('NS_ERROR_NET_RESET') || error.message.includes('NS_ERROR_CONNECTION_REFUSED')).toBe(true);
+        }
       });
 
-      test('should proxy based on the pattern', async ({ connect, startRemoteServer, server, browserName, platform, dummyServerPort }, workerInfo) => {
+      test('should proxy based on the pattern', async ({
+        connect,
+        startRemoteServer,
+        server,
+        browserName,
+        platform,
+        dummyServerPort,
+      }, workerInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body>from-original-server</body></html>');
         });
@@ -1060,19 +1087,19 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         const browser = await connect(remoteServer.wsEndpoint(), { exposeNetwork: 'localhost' }, { redirectPortForTest: dummyServerPort });
         const page = await browser.newPage();
 
-        // localhost should be proxied.
+        /** localhost should be proxied. */
         await page.goto(`http://localhost:${examplePort}/foo.html`);
         expect(await page.content()).toContain('from-dummy-server');
         expect(reachedOriginalTarget).toBe(false);
 
-        // 127.0.0.1 should be served directly.
+        /** 127.0.0.1 should be served directly. */
         await page.goto(`http://127.0.0.1:${server.PORT}/foo.html`);
         expect(await page.content()).toContain('from-original-server');
         expect(reachedOriginalTarget).toBe(true);
 
-        // Random domain should be served directly and fail.
+        /** Random domain should be served directly and fail. */
         let failed = false;
-        await page.goto(`http://does-not-exist-bad-domain.oh-no-should-not-work`).catch(e => {
+        await page.goto(`http://does-not-exist-bad-domain.oh-no-should-not-work`).catch(_e => {
           failed = true;
         });
         expect(failed).toBe(true);
@@ -1080,22 +1107,26 @@ for (const kind of ['launchServer', 'run-server'] as const) {
 
       test('should check proxy pattern on the client', async ({ connect, startRemoteServer, server, dummyServerPort }) => {
         let reachedOriginalTarget = false;
-        server.setRoute('/foo.html', async (req, res) => {
+        server.setRoute('/foo.html', async (_req, res) => {
           reachedOriginalTarget = true;
           res.end('<html><body>from-original-server</body></html>');
         });
         const remoteServer = await startRemoteServer(kind);
-        const browser = await connect(remoteServer.wsEndpoint(), {
-          exposeNetwork: '127.0.0.1',
-          headers: {
-            'x-playwright-proxy': '*',
+        const browser = await connect(
+          remoteServer.wsEndpoint(),
+          {
+            exposeNetwork: '127.0.0.1',
+            headers: {
+              'x-playwright-proxy': '*',
+            },
           },
-        }, { redirectPortForTest: dummyServerPort });
+          { redirectPortForTest: dummyServerPort }
+        );
         const page = await browser.newPage();
 
-        // local.playwright should fail on the client side.
+        /** local.playwright should fail on the client side. */
         let failed = false;
-        await page.goto(`http://local.playwright:${server.PORT}/foo.html`).catch(e => {
+        await page.goto(`http://local.playwright:${server.PORT}/foo.html`).catch(_e => {
           failed = true;
         });
         expect(failed).toBe(true);
@@ -1124,7 +1155,7 @@ test.describe('launchServer only', () => {
     const waitForNavigationPromise = page.waitForNavigation().catch(e => e);
 
     const disconnectedPromise = new Promise(f => browser.once('disconnected', f));
-    // This closes the websocket server.
+    /** This closes the websocket server. */
     process.kill(remoteServer.child().pid, 'SIGHUP');
     await disconnectedPromise;
     expect(browser.isConnected()).toBe(false);
@@ -1153,7 +1184,7 @@ test.describe('launchServer only', () => {
 
   test('cannot launch another browser', async ({ connect, startRemoteServer }) => {
     const remoteServer = await startRemoteServer('launchServer');
-    const browser = await connect(remoteServer.wsEndpoint()) as any;
+    const browser = (await connect(remoteServer.wsEndpoint())) as any;
     await expect(browser._parent.launch({ timeout: 0 })).rejects.toThrowError('Launching more browsers is not allowed.');
   });
 });
@@ -1172,7 +1203,7 @@ test('should filter local paths from unsafe launch options', async ({ connect, s
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42394' });
   test.skip(trace === 'on', 'the test starts its own tracing');
 
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment');
     res.end('Hello world');
@@ -1187,10 +1218,7 @@ test('should filter local paths from unsafe launch options', async ({ connect, s
   await context.tracing.start({ snapshots: true });
   const page = await context.newPage();
   await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('a'),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
   expect(await download.failure()).toBeNull();
   const tracePath = testInfo.outputPath('trace.zip');
   await context.tracing.stop({ path: tracePath });
@@ -1204,22 +1232,26 @@ test('should filter local paths from unsafe launch options', async ({ connect, s
 test('should timeout after redirect when connecting over http', async ({ connect, server }) => {
   server.setRedirect('/connect/json', '/connect/slow');
   let aborted = false;
-  server.setRoute('/connect/slow', (req, res) => {
-    req.socket.on('close', () => aborted = true);
+  server.setRoute('/connect/slow', (req, _res) => {
+    req.socket.on('close', () => (aborted = true));
   });
-  const error = await connect(`${server.PREFIX}/connect`, { timeout: 2000, headers: { 'Connection': 'Close' } }).catch(e => e);
+  const error = await connect(`${server.PREFIX}/connect`, { timeout: 2000, headers: { Connection: 'Close' } }).catch(e => e);
   expect(error.message).toContain('Timeout 2000ms exceeded.');
   await expect.poll(() => aborted).toBe(true);
 });
 
-test('should not retain closed browsers in launch mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43421' } }, async ({ connect }) => {
-  const server = new remote.PlaywrightServer({ mode: 'default', path: '/' + utils.createGuid(), maxConnections: Number.MAX_VALUE });
-  const wsEndpoint = await server.listen();
-  try {
-    const browser = await connect(wsEndpoint);
-    await browser.close();
-    await expect.poll(() => (server as any)._dontReuseBrowsers.size).toBe(0);
-  } finally {
-    await server.close();
+test(
+  'should not retain closed browsers in launch mode',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43421' } },
+  async ({ connect }) => {
+    const server = new remote.PlaywrightServer({ mode: 'default', path: '/' + utils.createGuid(), maxConnections: Number.MAX_VALUE });
+    const wsEndpoint = await server.listen();
+    try {
+      const browser = await connect(wsEndpoint);
+      await browser.close();
+      await expect.poll(() => (server as any)._dontReuseBrowsers.size).toBe(0);
+    } finally {
+      await server.close();
+    }
   }
-});
+);

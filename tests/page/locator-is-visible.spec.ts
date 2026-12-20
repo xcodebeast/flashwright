@@ -103,10 +103,12 @@ it('isVisible and isHidden should work with list box options', async ({ page, is
     <select multiple style="display:none"><option>hidden 3</option></select>
   `);
 
-  for (const name of ['visible 1', 'visible 2', 'visible 3'])
+  for (const name of ['visible 1', 'visible 2', 'visible 3']) {
     await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
-  for (const text of ['hidden 1', 'hidden 2', 'hidden 3'])
+  }
+  for (const text of ['hidden 1', 'hidden 2', 'hidden 3']) {
     await expect(page.locator('option', { hasText: text })).toBeHidden();
+  }
 });
 
 it('isVisible inside a button', async ({ page }) => {
@@ -137,18 +139,26 @@ it('isVisible inside a role=button', async ({ page }) => {
 
 it('isVisible during navigation should not throw', async ({ page, server }) => {
   for (let i = 0; i < 20; i++) {
-    await page.setContent(`
+    await page
+      .setContent(
+        `
       <script>
         setTimeout(() => {
           window.location.href = ${JSON.stringify(server.EMPTY_PAGE)};
         }, Math.random(50));
       </script>
-    `).catch(() => {});  // Avoid page.setContent throwing because of scheduled navigation.
+    `
+      )
+      /** Avoid page.setContent throwing because of scheduled navigation. */
+      .catch(() => {});
     expect(await page.locator('div').isVisible()).toBe(false);
   }
 });
 
 it('isVisible with invalid selector should throw', async ({ page }) => {
-  const error = await page.locator('hey=what').isVisible().catch(e => e);
+  const error = await page
+    .locator('hey=what')
+    .isVisible()
+    .catch(e => e);
   expect(error.message).toContain('Unknown engine "hey" while parsing selector hey=what');
 });

@@ -22,23 +22,28 @@ import os from 'os';
 
 test.slow();
 
-test('should close the browser when the node process closes', async ({ startRemoteServer, isWindows, server, mode }) => {
+test('should close the browser when the node process closes', async ({ startRemoteServer, isWindows, server, mode: _mode }) => {
   const remoteServer = await startRemoteServer('launchServer', { url: server.EMPTY_PAGE });
   try {
-    if (isWindows)
+    if (isWindows) {
       execSync(`taskkill /pid ${remoteServer.child().pid} /T /F`, { stdio: 'ignore' });
-    else
+    } else {
       process.kill(remoteServer.child().pid);
+    }
   } catch (error) {
     console.log(error);
-    if (error.stdout)
+    if (error.stdout) {
       console.log('--- stdout ---\n', error.stdout);
-    if (error.stderr)
+    }
+    if (error.stderr) {
       console.log('--- stderr ---\n', error.stderr);
+    }
     throw error;
   }
-  // We might not get browser exitCode in time when killing the parent node process,
-  // so we don't check it here.
+  /**
+   * We might not get browser exitCode in time when killing the parent node process,
+   * so we don't check it here.
+   */
   expect(await remoteServer.childExitCode()).toBe(isWindows ? 1 : 0);
 });
 
@@ -64,9 +69,10 @@ test.describe('signals', () => {
     const pid = await remoteServer.out('pid');
     process.kill(-pid, 'SIGKILL');
     if (isMac && browserName === 'webkit' && macVersion > 13 && os.arch() === 'arm64') {
-      // WebKit on newer macOS exits sometimes with exit code, sometimes with signal.
-      expect('exitCode:' + await remoteServer.out('exitCode') +
-             'signal:' + await remoteServer.out('signal')).toMatch(/exitCode:137|signal:SIGKILL/);
+      /** WebKit on newer macOS exits sometimes with exit code, sometimes with signal. */
+      expect('exitCode:' + (await remoteServer.out('exitCode')) + 'signal:' + (await remoteServer.out('signal'))).toMatch(
+        /exitCode:137|signal:SIGKILL/
+      );
     } else {
       expect(await remoteServer.out('exitCode')).toBe('null');
       expect(await remoteServer.out('signal')).toBe('SIGKILL');
@@ -134,7 +140,11 @@ test.describe('signals', () => {
     expect(await remoteServer.childExitCode()).toBe(130);
   });
 
-  test('should not prevent default SIGTERM handling after browser close', async ({ startRemoteServer, server, platform }, testInfo) => {
+  test('should not prevent default SIGTERM handling after browser close', async ({
+    startRemoteServer,
+    server: _server,
+    platform: _platform,
+  }, _testInfo) => {
     const remoteServer = await startRemoteServer('launchServer', { startStopAndRunHttp: true });
     expect(await remoteServer.out('closed')).toBe('success');
     process.kill(remoteServer.child().pid, 'SIGTERM');

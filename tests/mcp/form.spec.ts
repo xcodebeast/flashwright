@@ -17,7 +17,9 @@
 import { test, expect } from './fixtures';
 
 test('browser_fill_form (textbox)', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <!DOCTYPE html>
     <html>
       <body>
@@ -49,50 +51,54 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
         </form>
       </body>
     </html>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
   });
 
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [
-        {
-          name: 'Name textbox',
-          type: 'textbox',
-          target: 'e4',
-          value: 'John Doe'
-        },
-        {
-          name: 'Email textbox',
-          type: 'textbox',
-          target: 'e6',
-          value: 'john.doe@example.com'
-        },
-        {
-          name: 'Age textbox',
-          type: 'slider',
-          target: 'e8',
-          value: '25'
-        },
-        {
-          name: 'Country select',
-          type: 'combobox',
-          target: 'e10',
-          value: 'United States'
-        },
-        {
-          name: 'Subscribe checkbox',
-          type: 'checkbox',
-          target: 'e12',
-          value: 'true'
-        },
-      ]
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_fill_form',
+      arguments: {
+        fields: [
+          {
+            name: 'Name textbox',
+            type: 'textbox',
+            target: 'e4',
+            value: 'John Doe',
+          },
+          {
+            name: 'Email textbox',
+            type: 'textbox',
+            target: 'e6',
+            value: 'john.doe@example.com',
+          },
+          {
+            name: 'Age textbox',
+            type: 'slider',
+            target: 'e8',
+            value: '25',
+          },
+          {
+            name: 'Country select',
+            type: 'combobox',
+            target: 'e10',
+            value: 'United States',
+          },
+          {
+            name: 'Subscribe checkbox',
+            type: 'checkbox',
+            target: 'e12',
+            value: 'true',
+          },
+        ],
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('textbox', { name: 'Name' }).fill('John Doe');
 await page.getByRole('textbox', { name: 'Email' }).fill('john.doe@example.com');
 await page.getByRole('slider', { name: 'Age' }).fill('25');
@@ -102,8 +108,7 @@ await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
 
   const response = await client.callTool({
     name: 'browser_snapshot',
-    arguments: {
-    },
+    arguments: {},
   });
   expect.soft(response).toHaveResponse({
     inlineSnapshot: expect.stringMatching(/textbox "Name".*John Doe/),

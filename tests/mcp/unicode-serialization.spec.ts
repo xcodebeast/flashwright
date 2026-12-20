@@ -20,7 +20,7 @@ test.describe('unicode serialization', () => {
   test.use({ mcpArgs: ['--no-sandbox'] });
 
   test('handles lone surrogates in page content', async ({ client, server }) => {
-    server.setContent('/', `Text with ${String.fromCharCode(0xD800)} lone surrogate`, 'text/html');
+    server.setContent('/', `Text with ${String.fromCharCode(0xd800)} lone surrogate`, 'text/html');
 
     const result = await client.callTool({
       name: 'browser_navigate',
@@ -31,7 +31,7 @@ test.describe('unicode serialization', () => {
   });
 
   test('handles console messages with lone surrogates', async ({ startClient, server }) => {
-    server.setContent('/', `<script>console.log('msg ${String.fromCharCode(0xD800)} surrog')</script>`, 'text/html');
+    server.setContent('/', `<script>console.log('msg ${String.fromCharCode(0xd800)} surrog')</script>`, 'text/html');
 
     const { client } = await startClient({ args: ['--console-level=debug'] });
 

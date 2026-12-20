@@ -25,9 +25,12 @@ async function checkAndMatchSnapshot(locator: Locator, snapshot: string) {
 
 it('should snapshot', async ({ page }) => {
   await page.setContent(`<h1>title</h1>`);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - heading "title" [level=1]
-  `);
+  `
+  );
 });
 
 it('should snapshot list', async ({ page }) => {
@@ -35,10 +38,13 @@ it('should snapshot list', async ({ page }) => {
     <h1>title</h1>
     <h1>title 2</h1>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - heading "title" [level=1]
     - heading "title 2" [level=1]
-  `);
+  `
+  );
 });
 
 it('should snapshot list with accessible name', async ({ page }) => {
@@ -48,11 +54,14 @@ it('should snapshot list with accessible name', async ({ page }) => {
       <li>two</li>
     </ul>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - list "my list":
       - listitem: one
       - listitem: two
-  `);
+  `
+  );
 });
 
 it('should quote names that look like regexes', async ({ page }) => {
@@ -63,7 +72,9 @@ it('should quote names that look like regexes', async ({ page }) => {
       <a href="/a(b/">/a(b/</a>
     </nav>
   `);
-  await checkAndMatchSnapshot(page.locator('nav'), `
+  await checkAndMatchSnapshot(
+    page.locator('nav'),
+    `
     - navigation:
       - link "/":
         - /url: /
@@ -71,7 +82,8 @@ it('should quote names that look like regexes', async ({ page }) => {
         - /url: /docs/
       - link "/a(b/":
         - /url: /a(b/
-  `);
+  `
+  );
 });
 
 it('should snapshot complex', async ({ page }) => {
@@ -82,12 +94,15 @@ it('should snapshot complex', async ({ page }) => {
       </li>
     </ul>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - list:
       - listitem:
         - link "link":
           - /url: about:blank
-  `);
+  `
+  );
 });
 
 it('should allow text nodes', async ({ page }) => {
@@ -96,10 +111,13 @@ it('should allow text nodes', async ({ page }) => {
     <div>Open source projects and samples from Microsoft</div>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - heading "Microsoft" [level=1]
     - text: Open source projects and samples from Microsoft
-  `);
+  `
+  );
 });
 
 it('should snapshot details visibility', async ({ page }) => {
@@ -110,9 +128,12 @@ it('should snapshot details visibility', async ({ page }) => {
     </details>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - group: Summary
-  `);
+  `
+  );
 });
 
 it('should snapshot integration', async ({ page }) => {
@@ -149,7 +170,9 @@ it('should snapshot integration', async ({ page }) => {
       </li>
     </ul>`);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - heading "Microsoft" [level=1]
     - text: Open source projects and samples from Microsoft
     - list:
@@ -158,7 +181,8 @@ it('should snapshot integration', async ({ page }) => {
       - listitem:
         - link "Sponsor":
           - /url: about:blank
-  `);
+  `
+  );
 });
 
 it('should support multiline text', async ({ page }) => {
@@ -170,9 +194,12 @@ it('should support multiline text', async ({ page }) => {
     </p>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - paragraph: Line 1 Line 2 Line 3
-  `);
+  `
+  );
   await expect(page.locator('body')).toMatchAriaSnapshot(`
     - paragraph: |
           Line 1
@@ -186,9 +213,12 @@ it('should concatenate span text', async ({ page }) => {
     <span>One</span> <span>Two</span> <span>Three</span>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - text: One Two Three
-  `);
+  `
+  );
 });
 
 it('should concatenate span text 2', async ({ page }) => {
@@ -196,9 +226,12 @@ it('should concatenate span text 2', async ({ page }) => {
     <span>One </span><span>Two </span><span>Three</span>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - text: One Two Three
-  `);
+  `
+  );
 });
 
 it('should concatenate div text with spaces', async ({ page }) => {
@@ -206,9 +239,12 @@ it('should concatenate div text with spaces', async ({ page }) => {
     <div>One</div><div>Two</div><div>Three</div>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - text: One Two Three
-  `);
+  `
+  );
 });
 
 it('should include pseudo in text', async ({ page }) => {
@@ -227,10 +263,13 @@ it('should include pseudo in text', async ({ page }) => {
     </a>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "worldhello hellobye":
       - /url: about:blank
-  `);
+  `
+  );
 });
 
 it('should not include hidden pseudo in text', async ({ page }) => {
@@ -251,10 +290,13 @@ it('should not include hidden pseudo in text', async ({ page }) => {
     </a>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "hello hello":
       - /url: about:blank
-  `);
+  `
+  );
 });
 
 it('should include new line for block pseudo', async ({ page }) => {
@@ -275,14 +317,17 @@ it('should include new line for block pseudo', async ({ page }) => {
     </a>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "world hello hello bye":
       - /url: about:blank
-  `);
+  `
+  );
 });
 
 it('should work with slots', async ({ page }) => {
-  // Text "foo" is assigned to the slot, should not be used twice.
+  /** Text "foo" is assigned to the slot, should not be used twice. */
   await page.setContent(`
     <button><div>foo</div></button>
     <script>
@@ -294,11 +339,14 @@ it('should work with slots', async ({ page }) => {
       })();
     </script>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - button "foo"
-  `);
+  `
+  );
 
-  // Text "foo" is assigned to the slot, should be used instead of slot content.
+  /** Text "foo" is assigned to the slot, should be used instead of slot content. */
   await page.setContent(`
     <div>foo</div>
     <script>
@@ -315,11 +363,14 @@ it('should work with slots', async ({ page }) => {
       })();
     </script>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - button "foo"
-  `);
+  `
+  );
 
-  // Nothing is assigned to the slot, should use slot content.
+  /** Nothing is assigned to the slot, should use slot content. */
   await page.setContent(`
     <div></div>
     <script>
@@ -336,9 +387,12 @@ it('should work with slots', async ({ page }) => {
       })();
     </script>
   `);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - button "pre"
-  `);
+  `
+  );
 });
 
 it('should snapshot inner text', async ({ page }) => {
@@ -370,7 +424,9 @@ it('should snapshot inner text', async ({ page }) => {
     </div>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - listitem:
       - text: a.test.ts
       - button "Run"
@@ -381,7 +437,8 @@ it('should snapshot inner text', async ({ page }) => {
       - button "Run"
       - button "Show source"
       - button "Watch"
-  `);
+  `
+  );
 });
 
 it('should include pseudo codepoints', async ({ page, server }) => {
@@ -391,9 +448,12 @@ it('should include pseudo codepoints', async ({ page, server }) => {
     <p class='codicon codicon-check'>hello</p>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - paragraph: \ueab2hello
-  `);
+  `
+  );
 });
 
 it('check aria-hidden text', async ({ page }) => {
@@ -404,9 +464,12 @@ it('check aria-hidden text', async ({ page }) => {
     </p>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - paragraph: hello
-  `);
+  `
+  );
 });
 
 it('should ignore presentation and none roles', async ({ page }) => {
@@ -417,9 +480,12 @@ it('should ignore presentation and none roles', async ({ page }) => {
     </ul>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - list: hello world
-  `);
+  `
+  );
 });
 
 it('should treat input value as text in templates, but not for checkbox/radio/file', async ({ page }) => {
@@ -430,12 +496,15 @@ it('should treat input value as text in templates, but not for checkbox/radio/fi
     <input type=radio checked>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - textbox: hello world
     - button "Choose File"
     - checkbox [checked]
     - radio [checked]
-  `);
+  `
+  );
 });
 
 it('should not use on as checkbox value', async ({ page }) => {
@@ -444,10 +513,13 @@ it('should not use on as checkbox value', async ({ page }) => {
     <input type='radio'>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - checkbox
     - radio
-  `);
+  `
+  );
 });
 
 it('should respect aria-owns', async ({ page }) => {
@@ -462,10 +534,14 @@ it('should respect aria-owns', async ({ page }) => {
     <p id='p'>Paragraph</p>
   `);
 
-  // - Different from Chrome DevTools which attributes ownership to the last element.
-  // - CDT also does not include non-owned children in accessible name.
-  // - Disregarding these as aria-owns can't suggest multiple parts by spec.
-  await checkAndMatchSnapshot(page.locator('body'), `
+  /**
+   * - Different from Chrome DevTools which attributes ownership to the last element.
+   * - CDT also does not include non-owned children in accessible name.
+   * - Disregarding these as aria-owns can't suggest multiple parts by spec.
+   */
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "Link 1 Value Paragraph":
       - /url: about:blank
       - region: Link 1
@@ -474,7 +550,8 @@ it('should respect aria-owns', async ({ page }) => {
     - link "Link 2 Value Paragraph":
       - /url: about:blank
       - region: Link 2
-  `);
+  `
+  );
 });
 
 it('should be ok with circular ownership', async ({ page }) => {
@@ -484,11 +561,14 @@ it('should be ok with circular ownership', async ({ page }) => {
     </a>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "Hello":
       - /url: about:blank
       - region: Hello
-  `);
+  `
+  );
 });
 
 it('should escape yaml text in text nodes', async ({ page }) => {
@@ -505,7 +585,9 @@ it('should escape yaml text in text nodes', async ({ page }) => {
     <div>[Select all]</div>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - group:
       - text: "one:"
       - link "link1":
@@ -534,7 +616,8 @@ it('should escape yaml text in text nodes', async ({ page }) => {
         - /url: "#"
       - text: "]"
     - text: "[Select all]"
-  `);
+  `
+  );
 });
 
 it('should normalize whitespace', async ({ page }) => {
@@ -546,16 +629,19 @@ it('should normalize whitespace', async ({ page }) => {
     <button>hello\u00ad\u200bworld</button>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - group:
       - text: one two
       - link "link 1":
         - /url: "#"
     - textbox: hello world
     - button "helloworld"
-  `);
+  `
+  );
 
-  // Weird whitespace in the template should be normalized.
+  /** Weird whitespace in the template should be normalized. */
   await expect(page.locator('body')).toMatchAriaSnapshot(`
     - group:
       - text: |
@@ -576,11 +662,14 @@ it('should handle long strings', async ({ page }) => {
     </a>
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link:
       - /url: about:blank
       - region: ${s}
-  `);
+  `
+  );
 });
 
 it('should escape special yaml characters', async ({ page }) => {
@@ -592,7 +681,9 @@ it('should escape special yaml characters', async ({ page }) => {
     <a href="#">#hello</a>#hello
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "@hello":
       - /url: "#"
     - text: "@hello"
@@ -608,7 +699,8 @@ it('should escape special yaml characters', async ({ page }) => {
     - link "#hello":
       - /url: "#"
     - text: "#hello"
-  `);
+  `
+  );
 });
 
 it('should escape special yaml values', async ({ page }) => {
@@ -624,7 +716,9 @@ it('should escape special yaml values', async ({ page }) => {
     <input type=text value="555">
   `);
 
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "true":
       - /url: "#"
     - text: "False"
@@ -650,24 +744,34 @@ it('should escape special yaml values', async ({ page }) => {
       - /url: "#"
     - text: "-"
     - textbox: "555"
-  `);
+  `
+  );
 });
 
 it('should not report textarea textContent', async ({ page }) => {
   await page.setContent(`<textarea>Before</textarea>`);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - textbox: Before
-  `);
+  `
+  );
   await page.evaluate(() => {
     document.querySelector('textarea').value = 'After';
   });
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - textbox: After
-  `);
+  `
+  );
 });
 
-it('should not show visible children of hidden elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' }  }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should not show visible children of hidden elements',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' } },
+  async ({ page }) => {
+    await page.setContent(`
     <div style="visibility: hidden;">
       <div style="visibility: visible;">
         <button>Button</button>
@@ -675,11 +779,15 @@ it('should not show visible children of hidden elements', { annotation: { type: 
     </div>
   `);
 
-  expect(await page.locator('body').ariaSnapshot()).toBe('');
-});
+    expect(await page.locator('body').ariaSnapshot()).toBe('');
+  }
+);
 
-it('should not show unhidden children of aria-hidden elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' }  }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should not show unhidden children of aria-hidden elements',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36296' } },
+  async ({ page }) => {
+    await page.setContent(`
     <div aria-hidden="true">
       <div aria-hidden="false">
         <button>Button</button>
@@ -687,8 +795,9 @@ it('should not show unhidden children of aria-hidden elements', { annotation: { 
     </div>
   `);
 
-  expect(await page.locator('body').ariaSnapshot()).toBe('');
-});
+    expect(await page.locator('body').ariaSnapshot()).toBe('');
+  }
+);
 
 it('should snapshot placeholder when different from the name', async ({ page }) => {
   await page.setContent(`
@@ -709,10 +818,13 @@ it('should snapshot placeholder when different from the name', async ({ page }) 
 
 it('match values both against regex and string', async ({ page }) => {
   await page.setContent(`<a href="/auth?r=/">Log in</a>`);
-  await checkAndMatchSnapshot(page.locator('body'), `
+  await checkAndMatchSnapshot(
+    page.locator('body'),
+    `
     - link "Log in":
       - /url: /auth?r=/
-  `);
+  `
+  );
 });
 
 it('auto-waits the locator and does not include iframes', async ({ page }) => {
@@ -768,24 +880,33 @@ it('should snapshot a locator inside an iframe', async ({ page }) => {
   `);
 });
 
-it('should include frames on frameset pages', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41784' } }, async ({ page, server }) => {
-  server.setRoute('/frameset.html', (req, res) => {
-    res.setHeader('Content-Type', 'text/html');
-    res.end(`<frameset cols="50%,50%"><frame src="/frames/frame.html"><frame src="/frames/frame.html"></frameset>`);
-  });
-  await page.goto(server.PREFIX + '/frameset.html');
-  // Like iframes, frames are listed in the snapshot, but their content is not included.
-  expect(await page.ariaSnapshot({ timeout: 3000 })).toBe(unshift(`
+it(
+  'should include frames on frameset pages',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41784' } },
+  async ({ page, server }) => {
+    server.setRoute('/frameset.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<frameset cols="50%,50%"><frame src="/frames/frame.html"><frame src="/frames/frame.html"></frameset>`);
+    });
+    await page.goto(server.PREFIX + '/frameset.html');
+    /** Like iframes, frames are listed in the snapshot, but their content is not included. */
+    expect(await page.ariaSnapshot({ timeout: 3000 })).toBe(
+      unshift(`
     - iframe
     - iframe
-  `));
-});
+  `)
+    );
+  }
+);
 
 it('should snapshot a locator inside a frameset frame', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/frameset.html');
-  await checkAndMatchSnapshot(page.frameLocator('frame').first().locator('body'), `
+  await checkAndMatchSnapshot(
+    page.frameLocator('frame').first().locator('body'),
+    `
     - text: Hi, I'm frame
-  `);
+  `
+  );
 });
 
 it('should snapshot with box from page', async ({ page }) => {
@@ -820,7 +941,9 @@ it('should not include hidden iframes', async ({ page }) => {
     <iframe name="hidden" style="visibility: hidden" srcdoc="<button>Hidden</button>"></iframe>
     <iframe name="none" style="display: none" srcdoc="<button>None</button>"></iframe>
   `);
-  expect(await page.ariaSnapshot()).toBe(unshift(`
+  expect(await page.ariaSnapshot()).toBe(
+    unshift(`
     - iframe
-  `));
+  `)
+  );
 });

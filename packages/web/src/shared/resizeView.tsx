@@ -27,15 +27,15 @@ const fillStyle: React.CSSProperties = {
 };
 
 export const ResizeView: React.FC<{
-  orientation: 'horizontal' | 'vertical',
-  offsets: number[],
-  setOffsets: (offsets: number[]) => void,
-  resizerColor: string,
-  resizerWidth: number,
-  minColumnWidth?: number,
+  orientation: 'horizontal' | 'vertical';
+  offsets: number[];
+  setOffsets: (offsets: number[]) => void;
+  resizerColor: string;
+  resizerWidth: number;
+  minColumnWidth?: number;
 }> = ({ orientation, offsets, setOffsets, resizerColor, resizerWidth, minColumnWidth }) => {
   const minGap = minColumnWidth || 0;
-  const [resizing, setResizing] = React.useState<{ clientX: number, clientY: number, offset: number, index: number } | null>(null);
+  const [resizing, setResizing] = React.useState<{ clientX: number; clientY: number; offset: number; index: number } | null>(null);
   const [measure, ref] = useMeasure<HTMLDivElement>();
   const dividerStyle: React.CSSProperties = {
     position: 'absolute',
@@ -51,50 +51,62 @@ export const ResizeView: React.FC<{
     borderStyle: 'solid',
     cursor: orientation === 'horizontal' ? 'ew-resize' : 'ns-resize',
   };
-  return <div
-    style={{
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: -(7 - resizerWidth) / 2,
-      zIndex: 100, // Above the content, but below the film strip hover.
-      pointerEvents: 'none',
-    }}
-    ref={ref}>
-    {!!resizing && <GlassPane
-      cursor={orientation === 'horizontal' ? 'ew-resize' : 'ns-resize'}
-      onPaneMouseUp={() => setResizing(null)}
-      onPaneMouseMove={event => {
-        if (!event.buttons) {
-          setResizing(null);
-        } else if (resizing) {
-          const delta = orientation === 'horizontal' ? event.clientX - resizing.clientX : event.clientY - resizing.clientY;
-          const newOffset = resizing.offset + delta;
-          const previous = resizing.index > 0 ? offsets[resizing.index - 1] : 0;
-          const next = orientation === 'horizontal' ? measure.width : measure.height;
-          const constrainedDelta = Math.min(Math.max(previous + minGap, newOffset), next - minGap) - offsets[resizing.index];
-          for (let i = resizing.index; i < offsets.length; ++i)
-            offsets[i] = offsets[i] + constrainedDelta;
-          setOffsets([...offsets]);
-        }
+  return (
+    /** Above the content, but below the film strip hover. */
+    <div
+      style={{
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: -(7 - resizerWidth) / 2,
+        zIndex: 100,
+        pointerEvents: 'none',
       }}
-    />}
-    {offsets.map((offset, index) => {
-      return <div
-        key={index}
-        style={{
-          ...dividerStyle,
-          top: orientation === 'horizontal' ? 0 : offset,
-          left: orientation === 'horizontal' ? offset : 0,
-          pointerEvents: 'initial',
-        }}
-        onMouseDown={event => setResizing({ clientX: event.clientX, clientY: event.clientY, offset, index })}>
-        <div style={{
-          ...fillStyle,
-          background: resizerColor,
-        }}></div>
-      </div>;
-    })}
-  </div>;
+      ref={ref}
+    >
+      {!!resizing && (
+        <GlassPane
+          cursor={orientation === 'horizontal' ? 'ew-resize' : 'ns-resize'}
+          onPaneMouseUp={() => setResizing(null)}
+          onPaneMouseMove={event => {
+            if (!event.buttons) {
+              setResizing(null);
+            } else if (resizing) {
+              const delta = orientation === 'horizontal' ? event.clientX - resizing.clientX : event.clientY - resizing.clientY;
+              const newOffset = resizing.offset + delta;
+              const previous = resizing.index > 0 ? offsets[resizing.index - 1] : 0;
+              const next = orientation === 'horizontal' ? measure.width : measure.height;
+              const constrainedDelta = Math.min(Math.max(previous + minGap, newOffset), next - minGap) - offsets[resizing.index];
+              for (let i = resizing.index; i < offsets.length; ++i) {
+                offsets[i] = offsets[i] + constrainedDelta;
+              }
+              setOffsets([...offsets]);
+            }
+          }}
+        />
+      )}
+      {offsets.map((offset, index) => {
+        return (
+          <div
+            key={index}
+            style={{
+              ...dividerStyle,
+              top: orientation === 'horizontal' ? 0 : offset,
+              left: orientation === 'horizontal' ? offset : 0,
+              pointerEvents: 'initial',
+            }}
+            onMouseDown={event => setResizing({ clientX: event.clientX, clientY: event.clientY, offset, index })}
+          >
+            <div
+              style={{
+                ...fillStyle,
+                background: resizerColor,
+              }}
+            ></div>
+          </div>
+        );
+      })}
+    </div>
+  );
 };

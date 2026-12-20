@@ -28,14 +28,17 @@ type SnapshotStorage = isoType.SnapshotStorage;
 export type BoundingBox = Awaited<ReturnType<Locator['boundingBox']>>;
 
 export async function attachFrame(page: Page, frameId: string, url: string): Promise<Frame> {
-  const handle = await page.evaluateHandle(async ({ frameId, url }) => {
-    const frame = document.createElement('iframe');
-    frame.src = url;
-    frame.id = frameId;
-    document.body.appendChild(frame);
-    await new Promise(x => frame.onload = x);
-    return frame;
-  }, { frameId, url });
+  const handle = await page.evaluateHandle(
+    async ({ frameId, url }) => {
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      frame.id = frameId;
+      document.body.appendChild(frame);
+      await new Promise(x => (frame.onload = x));
+      return frame;
+    },
+    { frameId, url }
+  );
   return handle.asElement().contentFrame() as Promise<Frame>;
 }
 
@@ -46,7 +49,7 @@ export async function detachFrame(page: Page, frameId: string) {
 }
 
 export async function verifyViewport(page: Page, width: number, height: number) {
-  // `expect` may clash in test runner tests if imported eagerly.
+  /** `expect` may clash in test runner tests if imported eagerly. */
   const { expect } = require('@playwright/test');
   expect(page.viewportSize()!.width).toBe(width);
   expect(page.viewportSize()!.height).toBe(height);
@@ -55,18 +58,21 @@ export async function verifyViewport(page: Page, width: number, height: number) 
 }
 
 export function expectedSSLError(browserName: string, platform: string, channel: string | undefined): RegExp {
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     return /net::(ERR_CERT_AUTHORITY_INVALID|ERR_CERT_INVALID)/;
-  if (browserName === 'webkit') {
-    if (platform === 'darwin')
-      return /The certificate for this server is invalid/;
-    else if (platform === 'win32' && channel !== 'webkit-wsl')
-      return /SSL peer certificate or SSH remote key was not OK/;
-    else
-      return /Unacceptable TLS certificate|Operation was cancelled/;
   }
-  if (browserName === 'firefox' && isBidiChannel(channel))
+  if (browserName === 'webkit') {
+    if (platform === 'darwin') {
+      return /The certificate for this server is invalid/;
+    } else if (platform === 'win32' && channel !== 'webkit-wsl') {
+      return /SSL peer certificate or SSH remote key was not OK/;
+    } else {
+      return /Unacceptable TLS certificate|Operation was cancelled/;
+    }
+  }
+  if (browserName === 'firefox' && isBidiChannel(channel)) {
     return /MOZILLA_PKIX_ERROR_SELF_SIGNED_CERT/;
+  }
   return /SSL_ERROR_UNKNOWN/;
 }
 
@@ -78,10 +84,12 @@ export function chromiumVersionLessThan(a: string, b: string) {
   const left: number[] = a.split('.').map(e => Number(e));
   const right: number[] = b.split('.').map(e => Number(e));
   for (let i = 0; i < 4; i++) {
-    if (left[i] > right[i])
+    if (left[i] > right[i]) {
       return false;
-    if (left[i] < right[i])
+    }
+    if (left[i] < right[i]) {
       return true;
+    }
   }
   return false;
 }
@@ -89,11 +97,14 @@ export function chromiumVersionLessThan(a: string, b: string) {
 let didSuppressUnverifiedCertificateWarning = false;
 let originalEmitWarning: (warning: string | Error, ...args: any[]) => void;
 export function suppressCertificateWarning() {
-  if (didSuppressUnverifiedCertificateWarning)
+  if (didSuppressUnverifiedCertificateWarning) {
     return;
+  }
   didSuppressUnverifiedCertificateWarning = true;
-  // Suppress one-time warning:
-  // https://github.com/nodejs/node/blob/1bbe66f432591aea83555d27dd76c55fea040a0d/lib/internal/options.js#L37-L49
+  /**
+   * Suppress one-time warning:
+   * https://github.com/nodejs/node/blob/1bbe66f432591aea83555d27dd76c55fea040a0d/lib/internal/options.js#L37-L49
+   */
   originalEmitWarning = process.emitWarning;
   process.emitWarning = (warning, ...args) => {
     if (typeof warning === 'string' && warning.includes('NODE_TLS_REJECT_UNAUTHORIZED')) {
@@ -104,23 +115,32 @@ export function suppressCertificateWarning() {
   };
 }
 
-// Traces of several contexts are merged into one, each keeping its own coverage entry.
+/** Traces of several contexts are merged into one, each keeping its own coverage entry. */
 export async function parseTraceCoverage(file: string): Promise<any | undefined> {
   const { resources } = await parseTraceRaw(file);
   const entries = [...resources.keys()].filter(name => name.match(/(^|-)trace\.coverage$/));
-  if (!entries.length)
+  if (!entries.length) {
     return undefined;
+  }
   const coverage = new Map<string, any>();
-  for (const entry of entries)
+  for (const entry of entries) {
     iso.mergeIstanbulCoverage(coverage, JSON.parse(resources.get(entry)!.toString()));
+  }
   return iso.sortedIstanbulCoverage(coverage);
 }
 
-export async function parseTraceRaw(file: string): Promise<{ events: any[], resources: Map<string, Buffer>, actions: string[], actionObjects: ActionTraceEvent[], stacks: Map<string, StackFrame[]> }> {
+export async function parseTraceRaw(file: string): Promise<{
+  events: any[];
+  resources: Map<string, Buffer>;
+  actions: string[];
+  actionObjects: ActionTraceEvent[];
+  stacks: Map<string, StackFrame[]>;
+}> {
   const zipFS = new utils.ZipFile(file);
   const resources = new Map<string, Buffer>();
-  for (const entry of await zipFS.entries())
+  for (const entry of await zipFS.entries()) {
     resources.set(entry, await zipFS.read(entry));
+  }
   zipFS.close();
 
   const actionMap = new Map<string, ActionTraceEvent>();
@@ -153,15 +173,17 @@ export async function parseTraceRaw(file: string): Promise<{ events: any[], reso
 
   for (const networkFile of [...resources.keys()].filter(name => name.endsWith('.network'))) {
     for (const line of resources.get(networkFile)!.toString().split('\n')) {
-      if (line)
+      if (line) {
         events.push(JSON.parse(line));
+      }
     }
   }
 
   const stacks: Map<string, StackFrame[]> = new Map();
   for (const stacksFile of [...resources.keys()].filter(name => name.endsWith('.stacks'))) {
-    for (const [key, value] of iso.parseClientSideCallMetadata(JSON.parse(resources.get(stacksFile)!.toString())))
+    for (const [key, value] of iso.parseClientSideCallMetadata(JSON.parse(resources.get(stacksFile)!.toString()))) {
       stacks.set(key, value);
+    }
   }
 
   const actionObjects = [...actionMap.values()];
@@ -175,7 +197,7 @@ export async function parseTraceRaw(file: string): Promise<{ events: any[], reso
   };
 }
 
-export async function parseTrace(file: string): Promise<{ snapshots: SnapshotStorage, model: TraceModel }> {
+export async function parseTrace(file: string): Promise<{ snapshots: SnapshotStorage; model: TraceModel }> {
   const dir = file + '.extracted';
   await tools.extractTrace(file, dir);
   const backend = new tools.DirTraceLoaderBackend(dir);
@@ -187,8 +209,9 @@ export async function parseTrace(file: string): Promise<{ snapshots: SnapshotSto
 export async function parseHar(file: string): Promise<Map<string, Buffer>> {
   const zipFS = new utils.ZipFile(file);
   const resources = new Map<string, Buffer>();
-  for (const entry of await zipFS.entries())
+  for (const entry of await zipFS.entries()) {
     resources.set(entry, await zipFS.read(entry));
+  }
   zipFS.close();
   return resources;
 }
@@ -231,16 +254,24 @@ export function unshift(snapshot: string): string {
   const lines = snapshot.split('\n');
   let whitespacePrefixLength = 100;
   for (const line of lines) {
-    if (!line.trim())
+    if (!line.trim()) {
       continue;
+    }
     const match = line.match(/^(\s*)/);
-    if (match && match[1].length < whitespacePrefixLength)
+    if (match && match[1].length < whitespacePrefixLength) {
       whitespacePrefixLength = match[1].length;
+    }
   }
-  return lines.filter(t => t.trim()).map(line => line.substring(whitespacePrefixLength)).join('\n');
+  return lines
+    .filter(t => t.trim())
+    .map(line => line.substring(whitespacePrefixLength))
+    .join('\n');
 }
 
-const ansiRegex = new RegExp('[\\u001B\\u009B][[\\]()#?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)|(?:(?:\\d{0,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))', 'g');
+const ansiRegex = new RegExp(
+  '[\\u001B\\u009B][[\\]()#?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[-a-zA-Z\\d\\/#&.:=?%@~_]*)*)?\\u0007)|(?:(?:\\d{0,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-ntqry=><~]))',
+  'g'
+);
 export function stripAnsi(str: string): string {
   return str.replace(ansiRegex, '');
 }
@@ -248,7 +279,7 @@ export function stripAnsi(str: string): string {
 export function inheritAndCleanEnv(env: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
   return {
     ...process.env,
-    // BEGIN: Reserved CI
+    /** BEGIN: Reserved CI */
     CI: undefined,
     BUILD_URL: undefined,
     CI_COMMIT_SHA: undefined,
@@ -260,7 +291,7 @@ export function inheritAndCleanEnv(env: NodeJS.ProcessEnv | undefined): NodeJS.P
     GITHUB_SERVER_URL: undefined,
     GITHUB_SHA: undefined,
     GITHUB_EVENT_PATH: undefined,
-    // END: Reserved CI
+    /** END: Reserved CI */
     PW_TEST_HTML_REPORT_OPEN: undefined,
     PLAYWRIGHT_HTML_OPEN: undefined,
     PW_TEST_DEBUG_REPORTERS: undefined,
@@ -273,11 +304,11 @@ export function inheritAndCleanEnv(env: NodeJS.ProcessEnv | undefined): NodeJS.P
     TEST_WORKER_INDEX: undefined,
     TEST_PARALLEL_INDEX: undefined,
     NODE_OPTIONS: undefined,
-    // Flashwright: the warm session is on by default outside CI; the tests of it turn it on.
+    /** Flashwright: the warm session is on by default outside CI; the tests of it turn it on. */
     FLASHWRIGHT_SESSION: '0',
-    // Flashwright: gpu: 'auto' is the default outside CI; the tests of it turn it on.
+    /** Flashwright: gpu: 'auto' is the default outside CI; the tests of it turn it on. */
     FLASHWRIGHT_GPU: 'off',
-    // Flashwright: tests run as if a person ran them; the agent mode tests set these.
+    /** Flashwright: tests run as if a person ran them; the agent mode tests set these. */
     FLASHWRIGHT_AGENT_MODE: undefined,
     AI_AGENT: undefined,
     CLAUDECODE: undefined,

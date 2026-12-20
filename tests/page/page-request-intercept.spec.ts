@@ -20,17 +20,21 @@ import { expect, test as base } from './pageTest';
 import fs from 'fs';
 import path from 'path';
 
-// We access test servers at 10.0.2.2 from inside the browser on Android,
-// which is actually forwarded to the desktop localhost.
-// To use request such an url with apiRequestContext on the desktop, we need to change it back to localhost.
+/**
+ * We access test servers at 10.0.2.2 from inside the browser on Android,
+ * which is actually forwarded to the desktop localhost.
+ * To use request such an url with apiRequestContext on the desktop, we need to change it back to localhost.
+ */
 const it = base.extend<{ rewriteAndroidLoopbackURL(url: string): string }>({
-  rewriteAndroidLoopbackURL: ({ isAndroid }, use) => use(givenURL => {
-    if (!isAndroid)
-      return givenURL;
-    const requestURL = new URL(givenURL);
-    requestURL.hostname = 'localhost';
-    return requestURL.toString();
-  })
+  rewriteAndroidLoopbackURL: ({ isAndroid }, use) =>
+    use(givenURL => {
+      if (!isAndroid) {
+        return givenURL;
+      }
+      const requestURL = new URL(givenURL);
+      requestURL.hostname = 'localhost';
+      return requestURL.toString();
+    }),
 });
 
 it('should fulfill intercepted response', async ({ page, server, isElectron, electronMajorVersion, isAndroid }) => {
@@ -42,10 +46,10 @@ it('should fulfill intercepted response', async ({ page, server, isElectron, ele
       response,
       status: 201,
       headers: {
-        foo: 'bar'
+        foo: 'bar',
       },
       contentType: 'text/plain',
-      body: 'Yo, page!'
+      body: 'Yo, page!',
     });
   });
   const response = await page.goto(server.PREFIX + '/empty.html');
@@ -55,7 +59,15 @@ it('should fulfill intercepted response', async ({ page, server, isElectron, ele
   expect(await page.evaluate(() => document.body.textContent)).toBe('Yo, page!');
 });
 
-it('should fulfill response with empty body', async ({ page, server, isAndroid, isElectron, electronMajorVersion, browserName, browserMajorVersion }) => {
+it('should fulfill response with empty body', async ({
+  page,
+  server,
+  isAndroid,
+  isElectron,
+  electronMajorVersion,
+  browserName,
+  browserMajorVersion,
+}) => {
   it.skip(browserName === 'chromium' && browserMajorVersion <= 91, 'Fails in Electron that uses old Chromium');
   it.skip(isAndroid, 'The internal Android localhost (10.0.0.2) != the localhost on the host');
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
@@ -65,7 +77,7 @@ it('should fulfill response with empty body', async ({ page, server, isAndroid, 
       response,
       headers: { 'content-length': '0' },
       status: 201,
-      body: ''
+      body: '',
     });
   });
   const response = await page.goto(server.PREFIX + '/title.html');
@@ -73,10 +85,17 @@ it('should fulfill response with empty body', async ({ page, server, isAndroid, 
   expect(await response.text()).toBe('');
 });
 
-it('should override with defaults when intercepted response not provided', async ({ page, server, browserName, isElectron, electronMajorVersion, isAndroid }) => {
+it('should override with defaults when intercepted response not provided', async ({
+  page,
+  server,
+  browserName,
+  isElectron,
+  electronMajorVersion,
+  isAndroid,
+}) => {
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
   it.skip(isAndroid, 'The internal Android localhost (10.0.0.2) != the localhost on the host');
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('foo', 'bar');
     res.end('my content');
   });
@@ -89,16 +108,17 @@ it('should override with defaults when intercepted response not provided', async
   const response = await page.goto(server.EMPTY_PAGE);
   expect(response.status()).toBe(201);
   expect(await response.text()).toBe('');
-  if (browserName === 'webkit')
+  if (browserName === 'webkit') {
     expect(response.headers()).toEqual({ 'content-type': 'text/plain' });
-  else
-    expect(response.headers()).toEqual({ });
+  } else {
+    expect(response.headers()).toEqual({});
+  }
 });
 
 it('should fulfill with any response', async ({ page, server, isElectron, electronMajorVersion, rewriteAndroidLoopbackURL }) => {
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
 
-  server.setRoute('/sample', (req, res) => {
+  server.setRoute('/sample', (_req, res) => {
     res.setHeader('foo', 'bar');
     res.end('Woo-hoo');
   });
@@ -108,7 +128,7 @@ it('should fulfill with any response', async ({ page, server, isElectron, electr
     await route.fulfill({
       response: sampleResponse,
       status: 201,
-      contentType: 'text/plain'
+      contentType: 'text/plain',
     });
   });
   const response = await page.goto(server.EMPTY_PAGE);
@@ -138,7 +158,7 @@ it('should give access to the intercepted response', async ({ page, server, isEl
   await page.goto(server.EMPTY_PAGE);
 
   let routeCallback;
-  const routePromise = new Promise<Route>(f => routeCallback = f);
+  const routePromise = new Promise<Route>(f => (routeCallback = f));
   await page.route('**/title.html', routeCallback);
 
   const evalPromise = page.evaluate(url => fetch(url), server.PREFIX + '/title.html');
@@ -151,7 +171,9 @@ it('should give access to the intercepted response', async ({ page, server, isEl
   expect(response.ok()).toBeTruthy();
   expect(response.url().endsWith('/title.html')).toBe(true);
   expect(response.headers()['content-type']).toBe('text/html; charset=utf-8');
-  expect(response.headersArray().filter(({ name }) => name.toLowerCase() === 'content-type')).toEqual([{ name: 'Content-Type', value: 'text/html; charset=utf-8' }]);
+  expect(response.headersArray().filter(({ name }) => name.toLowerCase() === 'content-type')).toEqual([
+    { name: 'Content-Type', value: 'text/html; charset=utf-8' },
+  ]);
 
   await Promise.all([route.fulfill({ response }), evalPromise]);
 });
@@ -162,7 +184,7 @@ it('should give access to the intercepted response body', async ({ page, server,
   await page.goto(server.EMPTY_PAGE);
 
   let routeCallback;
-  const routePromise = new Promise<Route>(f => routeCallback = f);
+  const routePromise = new Promise<Route>(f => (routeCallback = f));
   await page.route('**/simple.json', routeCallback);
 
   const evalPromise = page.evaluate(url => fetch(url), server.PREFIX + '/simple.json').catch(() => {});
@@ -186,10 +208,7 @@ it('should intercept multipart/form-data request body', async ({ page, server, a
       fulfill(route.request());
     });
   });
-  const [request] = await Promise.all([
-    requestPromise,
-    page.click('input[type=submit]', { noWaitAfter: true })
-  ]);
+  const [request] = await Promise.all([requestPromise, page.click('input[type=submit]', { noWaitAfter: true })]);
   expect(request.method()).toBe('POST');
   expect(request.postData()).toContain(fs.readFileSync(filePath, 'utf8'));
 });
@@ -210,7 +229,7 @@ it('should support timeout option in route.fetch', async ({ page, server, isElec
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
   it.skip(isAndroid, 'The internal Android localhost (10.0.0.2) != the localhost on the host');
 
-  server.setRoute('/slow', (req, res) => {
+  server.setRoute('/slow', (_req, res) => {
     res.writeHead(200, {
       'content-length': 4096,
       'content-type': 'text/html',
@@ -224,7 +243,13 @@ it('should support timeout option in route.fetch', async ({ page, server, isElec
   expect(error.message).toContain(`Timeout 2000ms exceeded`);
 });
 
-it('should not follow redirects when maxRedirects is set to 0 in route.fetch', async ({ page, server, isAndroid, isElectron, electronMajorVersion }) => {
+it('should not follow redirects when maxRedirects is set to 0 in route.fetch', async ({
+  page,
+  server,
+  isAndroid,
+  isElectron,
+  electronMajorVersion,
+}) => {
   it.skip(isElectron && electronMajorVersion < 30, 'error: Browser context management is not supported.');
   it.skip(isAndroid, 'The internal Android localhost (10.0.0.2) != the localhost on the host');
 
@@ -257,23 +282,26 @@ it('should intercept with post data override', async ({ page, server, isElectron
   const requestPromise = server.waitForRequest('/empty.html');
   await page.route('**/*.html', async route => {
     const response = await route.fetch({
-      postData: { 'foo': 'bar' },
+      postData: { foo: 'bar' },
     });
     await route.fulfill({ response });
   });
   await page.goto(server.PREFIX + '/empty.html');
   const request = await requestPromise;
-  expect((await request.postBody).toString()).toBe(JSON.stringify({ 'foo': 'bar' }));
+  expect((await request.postBody).toString()).toBe(JSON.stringify({ foo: 'bar' }));
 });
 
-it('request.postData is not null when fetching FormData with a Blob', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/24077' }
-}, async ({ server, page, browserName, isElectron, electronMajorVersion, isAndroid }) => {
-  it.skip(isElectron && electronMajorVersion < 31);
-  it.fixme(isAndroid, 'postData is null for some reason');
-  it.fixme(browserName === 'webkit', 'The body is empty in WebKit when intercepting');
-  await page.goto(server.EMPTY_PAGE);
-  await page.setContent(`
+it(
+  'request.postData is not null when fetching FormData with a Blob',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/24077' },
+  },
+  async ({ server, page, browserName, isElectron, electronMajorVersion, isAndroid }) => {
+    it.skip(isElectron && electronMajorVersion < 31);
+    it.fixme(isAndroid, 'postData is null for some reason');
+    it.fixme(browserName === 'webkit', 'The body is empty in WebKit when intercepting');
+    await page.goto(server.EMPTY_PAGE);
+    await page.setContent(`
 <script>
   function doStuff() {
     const formData = new FormData();
@@ -287,30 +315,31 @@ it('request.postData is not null when fetching FormData with a Blob', {
 <body>
 <button onclick="doStuff()" data-testid="click-me">Click me!</button>
 </body>`);
-  let resolvePostData;
-  const postDataPromise = new Promise<string>(resolve => resolvePostData = resolve);
-  await page.route(server.PREFIX + '/upload', async (route, request) => {
-    expect(request.method()).toBe('POST');
-    resolvePostData(await request.postData());
-    await route.fulfill({
-      status: 200,
-      body: 'ok',
+    let resolvePostData;
+    const postDataPromise = new Promise<string>(resolve => (resolvePostData = resolve));
+    await page.route(server.PREFIX + '/upload', async (route, request) => {
+      expect(request.method()).toBe('POST');
+      resolvePostData(await request.postData());
+      await route.fulfill({
+        status: 200,
+        body: 'ok',
+      });
     });
-  });
-  await page.getByTestId('click-me').click();
-  const postData = await postDataPromise;
-  expect(postData).toContain('Content-Disposition: form-data; name="file"; filename="blob"');
-  expect(postData).toContain('\r\nhello\r\n');
-});
+    await page.getByTestId('click-me').click();
+    const postData = await postDataPromise;
+    expect(postData).toContain('Content-Disposition: form-data; name="file"; filename="blob"');
+    expect(postData).toContain('\r\nhello\r\n');
+  }
+);
 
-it('should abort favicon requests if interception is enabled', async ({ page, server, browserName }) => {
+it('should abort favicon requests if interception is enabled', async ({ page, server, browserName: _browserName }) => {
   let requestCount = 0;
-  server.setRoute('/favicon.ico', (req, res) => {
+  server.setRoute('/favicon.ico', (_req, res) => {
     ++requestCount;
     res.setHeader('content-type', 'text/plain');
     res.end('my content');
   });
-  // Intercept all requests.
+  /** Intercept all requests. */
   await page.route('**/*', async route => {
     await route.fulfill({
       status: 200,
@@ -318,9 +347,13 @@ it('should abort favicon requests if interception is enabled', async ({ page, se
     });
   });
   await page.goto(server.EMPTY_PAGE);
-  const response = await page.evaluate(() => fetch('/favicon.ico').then(r => r.text()).catch(e => 'load failed'));
+  const response = await page.evaluate(() =>
+    fetch('/favicon.ico')
+      .then(r => r.text())
+      .catch(_e => 'load failed')
+  );
   expect(response).toBe('load failed');
-  // Browsers can send favicon requests in the background.
+  /** Browsers can send favicon requests in the background. */
   await new Promise(f => setTimeout(f, 1000));
   expect(requestCount).toBe(0);
 });

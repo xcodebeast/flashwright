@@ -25,17 +25,23 @@ browserTest.describe('page screenshot', () => {
   browserTest('should run in parallel in multiple pages', async ({ server, contextFactory }) => {
     const context = await contextFactory();
     const N = 5;
-    const pages = await Promise.all(Array(N).fill(0).map(async () => {
-      const page = await context.newPage();
-      await page.goto(server.PREFIX + '/grid.html');
-      return page;
-    }));
+    const pages = await Promise.all(
+      Array(N)
+        .fill(0)
+        .map(async () => {
+          const page = await context.newPage();
+          await page.goto(server.PREFIX + '/grid.html');
+          return page;
+        })
+    );
     const promises = [];
-    for (let i = 0; i < N; ++i)
+    for (let i = 0; i < N; ++i) {
       promises.push(pages[i].screenshot({ clip: { x: 50 * (i % 2), y: 0, width: 50, height: 50 } }));
+    }
     const screenshots = await Promise.all(promises);
-    for (let i = 0; i < N; ++i)
+    for (let i = 0; i < N; ++i) {
       expect(screenshots[i]).toMatchSnapshot(`grid-cell-${i % 2}.png`);
+    }
     await Promise.all(pages.map(page => page.close()));
   });
 
@@ -72,7 +78,7 @@ browserTest.describe('page screenshot', () => {
     await context.close();
   });
 
-  browserTest('should work with device scale factor', async ({ browser, server, isMac, browserName }) => {
+  browserTest('should work with device scale factor', async ({ browser, server, isMac: _isMac, browserName: _browserName }) => {
     const context = await browser.newContext({ viewport: { width: 320, height: 480 }, deviceScaleFactor: 2 });
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/grid.html');
@@ -132,8 +138,9 @@ browserTest.describe('page screenshot', () => {
     {
       await page.setContent(`<style>body {margin: 0; padding: 0;}</style><div style='min-height: 16384px; background: red;'></div>`);
       const exception = await page.screenshot({ fullPage: true }).catch(e => e);
-      if ((browserName === 'firefox' && !isBidi) || (browserName === 'webkit' && !isMac))
+      if ((browserName === 'firefox' && !isBidi) || (browserName === 'webkit' && !isMac)) {
         expect(exception.message).toContain('Cannot take screenshot larger than 32767');
+      }
 
       const image = await page.screenshot({ fullPage: true, scale: 'css' });
       expect(image).toBeTruthy();
@@ -141,42 +148,46 @@ browserTest.describe('page screenshot', () => {
     await context.close();
   });
 
-  browserTest('should work with large size', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/4038' },
-  }, async ({ browserName, headless, platform, contextFactory, channel }) => {
-    browserTest.fixme(browserName === 'chromium' && !headless && platform === 'linux', 'Chromium has gpu problems on linux with large screenshots');
-    browserTest.slow(true, 'Large screenshot is slow');
+  browserTest(
+    'should work with large size',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/4038' },
+    },
+    async ({ browserName, headless, platform, contextFactory, channel: _channel }) => {
+      browserTest.fixme(browserName === 'chromium' && !headless && platform === 'linux', 'Chromium has gpu problems on linux with large screenshots');
+      browserTest.slow(true, 'Large screenshot is slow');
 
-    const context = await contextFactory();
-    const page = await context.newPage();
+      const context = await contextFactory();
+      const page = await context.newPage();
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.evaluate(() => {
-      document.body.style.margin = '0';
-      document.body.style.padding = '0';
-      document.documentElement.style.margin = '0';
-      document.documentElement.style.padding = '0';
-      const div = document.createElement('div');
-      div.style.width = '1250px';
-      div.style.height = '8440px';
-      div.style.background = 'linear-gradient(red, blue)';
-      document.body.appendChild(div);
-    });
-    const buffer = await page.screenshot({ fullPage: true });
-    const decoded = PNG.sync.read(buffer);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => {
+        document.body.style.margin = '0';
+        document.body.style.padding = '0';
+        document.documentElement.style.margin = '0';
+        document.documentElement.style.padding = '0';
+        const div = document.createElement('div');
+        div.style.width = '1250px';
+        div.style.height = '8440px';
+        div.style.background = 'linear-gradient(red, blue)';
+        document.body.appendChild(div);
+      });
+      const buffer = await page.screenshot({ fullPage: true });
+      const decoded = PNG.sync.read(buffer);
 
-    const pixel = (x: number, y: number) => {
-      const dst = new PNG({ width: 1, height: 1 });
-      PNG.bitblt(decoded, dst, x, y, 1, 1);
-      const pixels = dst.data;
-      return { r: pixels[0], g: pixels[1], b: pixels[2], a: pixels[3] };
-    };
+      const pixel = (x: number, y: number) => {
+        const dst = new PNG({ width: 1, height: 1 });
+        PNG.bitblt(decoded, dst, x, y, 1, 1);
+        const pixels = dst.data;
+        return { r: pixels[0], g: pixels[1], b: pixels[2], a: pixels[3] };
+      };
 
-    expect(pixel(0, 0).r).toBeGreaterThan(128);
-    expect(pixel(0, 0).b).toBeLessThan(128);
-    expect(pixel(0, 8339).r).toBeLessThan(128);
-    expect(pixel(0, 8339).b).toBeGreaterThan(128);
-  });
+      expect(pixel(0, 0).r).toBeGreaterThan(128);
+      expect(pixel(0, 0).b).toBeLessThan(128);
+      expect(pixel(0, 8339).r).toBeLessThan(128);
+      expect(pixel(0, 8339).b).toBeGreaterThan(128);
+    }
+  );
 
   browserTest('should handle vh units ', async ({ contextFactory }) => {
     const context = await contextFactory();
@@ -210,19 +221,27 @@ browserTest.describe('page screenshot', () => {
     expect(pixel(0, 999).b).toBeGreaterThan(128);
   });
 
-  browserTest('should not hang when event loop is blocked', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36702' } }, async ({ page, trace, mode }) => {
-    browserTest.skip(trace === 'on', 'taking a snapshot hangs when the page is blocked');
-    browserTest.skip(mode === 'driver', 'test hooks are not available in driver mode');
-    browserTest.setTimeout(5000);
-    const __testHookBeforeScreenshot = async () => {
-      page.evaluate(() => {
-        console.log('blocked');
-        while (true) {}
-      }).catch(() => {});
-      await page.waitForEvent('console', e => e.text() === 'blocked');
-    };
-    await expect(page.screenshot({ fullPage: true, timeout: 200, __testHookBeforeScreenshot } as any)).rejects.toThrow(/page.screenshot: Timeout 200ms exceeded/);
-  });
+  browserTest(
+    'should not hang when event loop is blocked',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36702' } },
+    async ({ page, trace, mode }) => {
+      browserTest.skip(trace === 'on', 'taking a snapshot hangs when the page is blocked');
+      browserTest.skip(mode === 'driver', 'test hooks are not available in driver mode');
+      browserTest.setTimeout(5000);
+      const __testHookBeforeScreenshot = async () => {
+        page
+          .evaluate(() => {
+            console.log('blocked');
+            while (true) {}
+          })
+          .catch(() => {});
+        await page.waitForEvent('console', e => e.text() === 'blocked');
+      };
+      await expect(page.screenshot({ fullPage: true, timeout: 200, __testHookBeforeScreenshot } as any)).rejects.toThrow(
+        /page.screenshot: Timeout 200ms exceeded/
+      );
+    }
+  );
 });
 
 browserTest.describe('element screenshot', () => {
@@ -254,11 +273,14 @@ browserTest.describe('element screenshot', () => {
     await context.close();
   });
 
-  browserTest('should take screenshots when default viewport is null', async ({ server, browser }) => {
+  browserTest('should take screenshots when default viewport is null', async ({ server: _server, browser }) => {
     const context = await browser.newContext({ viewport: null });
     const page = await context.newPage();
     await page.setContent(`<div style='height: 10000px; background: red'></div>`);
-    const windowSize = await page.evaluate(() => ({ width: window.innerWidth * window.devicePixelRatio, height: window.innerHeight * window.devicePixelRatio }));
+    const windowSize = await page.evaluate(() => ({
+      width: window.innerWidth * window.devicePixelRatio,
+      height: window.innerHeight * window.devicePixelRatio,
+    }));
     const sizeBefore = await page.evaluate(() => ({ width: document.body.offsetWidth, height: document.body.offsetHeight }));
 
     const screenshot = await page.screenshot();
@@ -279,7 +301,7 @@ browserTest.describe('element screenshot', () => {
     await page.goto(server.PREFIX + '/grid.html');
     const sizeBefore = await page.evaluate(() => ({ width: document.body.offsetWidth, height: document.body.offsetHeight }));
     const screenshot = await page.screenshot({
-      fullPage: true
+      fullPage: true,
     });
     expect(screenshot).toBeInstanceOf(Buffer);
 
@@ -305,7 +327,9 @@ browserTest.describe('element screenshot', () => {
     const context = await browser.newContext({ viewport: { width: 350, height: 360 } });
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/grid.html');
-    const __testHookBeforeScreenshot = () => { throw new Error('oh my'); };
+    const __testHookBeforeScreenshot = () => {
+      throw new Error('oh my');
+    };
     const error = await page.screenshot({ fullPage: true, __testHookBeforeScreenshot } as any).catch(e => e);
     expect(error.message).toContain('oh my');
     await verifyViewport(page, 350, 360);
@@ -323,12 +347,13 @@ browserTest.describe('element screenshot', () => {
     expect(error.message).toContain('page.screenshot: Timeout 3000ms exceeded');
     await verifyViewport(page, 350, 360);
     await page.setViewportSize({ width: 400, height: 400 });
-    await page.waitForTimeout(3000); // Give it some time to wrongly restore previous viewport.
+    /** Give it some time to wrongly restore previous viewport. */
+    await page.waitForTimeout(3000);
     await verifyViewport(page, 400, 400);
     await context.close();
   });
 
-  browserTest('should take element screenshot when default viewport is null and restore back', async ({ server, browser }) => {
+  browserTest('should take element screenshot when default viewport is null and restore back', async ({ server: _server, browser }) => {
     const context = await browser.newContext({ viewport: null });
     const page = await context.newPage();
     await page.setContent(`
@@ -365,7 +390,9 @@ browserTest.describe('element screenshot', () => {
     const page = await context.newPage();
     await page.setContent(`<div style="width:600px;height:600px;"></div>`);
     const elementHandle = await page.$('div');
-    const __testHookBeforeScreenshot = () => { throw new Error('oh my'); };
+    const __testHookBeforeScreenshot = () => {
+      throw new Error('oh my');
+    };
     const error = await elementHandle.screenshot({ __testHookBeforeScreenshot } as any).catch(e => e);
     expect(error.message).toContain('oh my');
     await verifyViewport(page, 350, 360);
@@ -406,7 +433,7 @@ browserTest.describe('element screenshot', () => {
     browserTest.skip(browserName === 'chromium', 'https://github.com/microsoft/playwright/issues/9757');
 
     const page = await browser.newPage();
-    server.setRoute('/slow', (req, res) => {
+    server.setRoute('/slow', (_req, res) => {
       res.writeHead(200, {
         'content-length': 4096,
         'content-type': 'text/html',
@@ -471,7 +498,7 @@ browserTest.describe('element screenshot', () => {
     await context.close();
   });
 
-  browserTest('page screenshot should capture css transform with device pixels', async function({ browser, browserName }) {
+  browserTest('page screenshot should capture css transform with device pixels', async function ({ browser, browserName }) {
     browserTest.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26447' });
     browserTest.fixme(browserName === 'webkit');
     const context = await browser.newContext({

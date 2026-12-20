@@ -40,12 +40,14 @@ export class WKWorkers {
       eventsHelper.addEventListener(session, 'Worker.workerCreated', (event: Protocol.Worker.workerCreatedPayload) => {
         const worker = new Worker(this._page, event.url);
         const workerSession = new WKSession(session.connection, event.workerId, (message: any) => {
-          session.send('Worker.sendMessageToWorker', {
-            workerId: event.workerId,
-            message: JSON.stringify(message)
-          }).catch(e => {
-            workerSession.dispatchMessage({ id: message.id, error: { message: e.message } });
-          });
+          session
+            .send('Worker.sendMessageToWorker', {
+              workerId: event.workerId,
+              message: JSON.stringify(message),
+            })
+            .catch(e => {
+              workerSession.dispatchMessage({ id: message.id, error: { message: e.message } });
+            });
         });
         this._workerSessions.set(event.workerId, workerSession);
         worker.createExecutionContext(new WKExecutionContext(workerSession, undefined));
@@ -55,26 +57,28 @@ export class WKWorkers {
         Promise.all([
           workerSession.send('Runtime.enable'),
           workerSession.send('Console.enable'),
-          session.send('Worker.initialized', { workerId: event.workerId })
-        ]).catch(e => {
-          // Worker can go as we are initializing it.
+          session.send('Worker.initialized', { workerId: event.workerId }),
+        ]).catch(_e => {
+          /** Worker can go as we are initializing it. */
           this._page.removeWorker(event.workerId);
         });
       }),
       eventsHelper.addEventListener(session, 'Worker.dispatchMessageFromWorker', (event: Protocol.Worker.dispatchMessageFromWorkerPayload) => {
         const workerSession = this._workerSessions.get(event.workerId)!;
-        if (!workerSession)
+        if (!workerSession) {
           return;
+        }
         workerSession.dispatchMessage(JSON.parse(event.message));
       }),
       eventsHelper.addEventListener(session, 'Worker.workerTerminated', (event: Protocol.Worker.workerTerminatedPayload) => {
         const workerSession = this._workerSessions.get(event.workerId)!;
-        if (!workerSession)
+        if (!workerSession) {
           return;
+        }
         workerSession.dispose();
         this._workerSessions.delete(event.workerId);
         this._page.removeWorker(event.workerId);
-      })
+      }),
     ];
   }
 
@@ -90,10 +94,11 @@ export class WKWorkers {
   async _onConsoleMessage(worker: Worker, event: Protocol.Console.messageAddedPayload) {
     const { type, level, text, parameters, url, line: lineNumber, column: columnNumber } = event.message;
     let derivedType: string = type || '';
-    if (type === 'log')
+    if (type === 'log') {
       derivedType = level;
-    else if (type === 'timing')
+    } else if (type === 'timing') {
       derivedType = 'timeEnd';
+    }
 
     const handles = (parameters || []).map(p => {
       return createHandle(worker.existingExecutionContext!, p);
@@ -101,7 +106,7 @@ export class WKWorkers {
     const location: types.ConsoleMessageLocation = {
       url: url || '',
       lineNumber: (lineNumber || 1) - 1,
-      columnNumber: (columnNumber || 1) - 1
+      columnNumber: (columnNumber || 1) - 1,
     };
     const timestamp = event.message.timestamp ? event.message.timestamp * 1000 : Date.now();
     this._page.addConsoleMessage(worker, derivedType, handles, location, handles.length ? undefined : text, timestamp);

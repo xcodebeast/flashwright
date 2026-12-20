@@ -18,7 +18,7 @@
 import { test as it, expect, rafraf } from './pageTest';
 
 it.describe(() => {
-  // Flashwright: actions do not wait for animations unless asked to; this test checks the wait.
+  /** Flashwright: actions do not wait for animations unless asked to; this test checks the wait. */
   it.use({ waitForAnimations: true });
 
   it('should timeout waiting for stable position', async ({ page, server }) => {
@@ -28,7 +28,7 @@ it.describe(() => {
       button.style.transition = 'margin 5s linear 0s';
       button.style.marginLeft = '200px';
     });
-    // rafraf for Firefox to kick in the animation.
+    /** rafraf for Firefox to kick in the animation. */
     await rafraf(page);
     const error = await button.click({ timeout: 3000 }).catch(e => e);
     expect(error.message).toContain('elementHandle.click: Timeout 3000ms exceeded.');
@@ -100,5 +100,6 @@ it('should fail to click the button behind a large header after scrolling around
   expect(await page.evaluate(() => window['__clicked'])).toBe(undefined);
   const scrollTops = await page.evaluate(() => window['scrollTops']);
   const distinct = new Set(scrollTops);
-  expect(distinct.size).toBeGreaterThan(2);  // At least three different scroll positions.
+  /** At least three different scroll positions. */
+  expect(distinct.size).toBeGreaterThan(2);
 });

@@ -35,7 +35,7 @@ test('should retry predicate', async ({ runInlineTest }) => {
         }).toPass();
         expect(i).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -50,14 +50,16 @@ test('should respect timeout', async ({ runInlineTest }) => {
           expect(1).toBe(2);
         }).toPass({ timeout: 100 });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Timeout 100ms exceeded while waiting on the predicate');
   expect(result.output).toContain('Received: 1');
-  expect(result.output).toContain(`
+  expect(result.output).toContain(
+    `
   4 |         await test.expect(() => {
-  `.trim());
+  `.trim()
+  );
 });
 
 test('should not fail when used with web-first assertion', async ({ runInlineTest }) => {
@@ -71,7 +73,7 @@ test('should not fail when used with web-first assertion', async ({ runInlineTes
             await expect(page.locator('body')).toHaveText('foo', { timeout: 1 });
         }).toPass();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -88,7 +90,7 @@ test('should support .not predicate', async ({ runInlineTest }) => {
         }).not.toPass();
         expect(i).toBe(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -109,17 +111,18 @@ test('should respect interval', async ({ runInlineTest }) => {
         expect(probes).toBe(2);
         expect(Date.now() - startTime).toBeLessThan(5000);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
 test('should not consume the shared toPass intervals across tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { expect: { toPass: { intervals: [0, 0, 0] } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       for (const name of ['one', 'two']) {
         test(name, async () => {
@@ -130,8 +133,10 @@ test('should not consume the shared toPass intervals across tests', async ({ run
           }).toPass({ timeout: 1000 });
         });
       }
-    `
-  }, { workers: 1 });
+    `,
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(2);
 });
 
@@ -152,7 +157,7 @@ test('should compile', async ({ runTSC }) => {
         }).toPass();
         test.expect(() => Promise.resolve(++i)).toPass();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -166,7 +171,7 @@ test('should use custom message', async ({ runInlineTest }) => {
           expect(1).toBe(3);
         }, 'Custom message').toPass({ timeout: 1 });
       });
-    `
+    `,
   });
   expect(result.output).toContain('Error: Custom message');
   expect(result.exitCode).toBe(1);
@@ -183,7 +188,7 @@ test('should work with soft', async ({ runInlineTest }) => {
         }).toPass({ timeout: 1000 });
         expect.soft(2).toBe(3);
       });
-    `
+    `,
   });
   expect(result.output).toContain('Received: 1');
   expect(result.output).toContain('Received: 2');
@@ -198,7 +203,7 @@ test('should not accept TimeoutError', async ({ runInlineTest }) => {
       test('should fail', async () => {
         await test.expect(() => {}).not.toPass({ timeout: 1 });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -220,23 +225,26 @@ test('should not spin forever', async ({ runInlineTest }) => {
         await new Promise(f => setTimeout(f, 1000));
         expect(log.length).toBe(0);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
 
 test('should show intermediate result for toPass that spills over test time', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('should fail', async () => {
         await expect(() => {
           expect(3).toBe(2);
         }).toPass();
       });
-    `
-  }, { timeout: 1000 });
+    `,
+    },
+    { timeout: 1000 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Expected: 2');
   expect(result.output).toContain('Received: 3');
@@ -252,14 +260,16 @@ test('should respect timeout in config file when timeout parameter is not passed
           expect(1).toBe(2);
         }).toPass();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Timeout 100ms exceeded while waiting on the predicate');
   expect(result.output).toContain('Received: 1');
-  expect(result.output).toContain(`
+  expect(result.output).toContain(
+    `
   4 |         await test.expect(() => {
-  `.trim());
+  `.trim()
+  );
 });
 
 test('should give priority to timeout parameter over timeout in config file', async ({ runInlineTest }) => {
@@ -272,14 +282,16 @@ test('should give priority to timeout parameter over timeout in config file', as
           expect(1).toBe(2);
         }).toPass({ timeout: 200 });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Timeout 200ms exceeded while waiting on the predicate');
   expect(result.output).toContain('Received: 1');
-  expect(result.output).toContain(`
+  expect(result.output).toContain(
+    `
   4 |         await test.expect(() => {
-  `.trim());
+  `.trim()
+  );
 });
 
 test('should respect intervals in config file when intervals parameter is not passed', async ({ runInlineTest }) => {
@@ -293,7 +305,7 @@ test('should respect intervals in config file when intervals parameter is not pa
           expect(++attempt).toBe(-1);
         }).toPass();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: expect(received).toBe(expected) // Object.is equality');
@@ -312,7 +324,7 @@ test('should give priority to intervals parameter over intervals in config file'
           expect(++attempt).toBe(-1);
         }).toPass({ intervals: [100, 1000] });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: expect(received).toBe(expected) // Object.is equality');

@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('use in test details sets options for that test only', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend<{ color: string }>({ color: ['grey', { option: true }] });
       test.use({ color: 'red' });
@@ -40,14 +41,17 @@ test('use in test details sets options for that test only', async ({ runInlineTe
         expect(color).toBe('red');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
 });
 
 test('use in test details changes the page of that test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('phone', { use: { viewport: { width: 390, height: 844 }, locale: 'de-DE' } }, async ({ page }) => {
         expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
@@ -57,7 +61,9 @@ test('use in test details changes the page of that test', async ({ runInlineTest
         expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });

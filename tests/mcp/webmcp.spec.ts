@@ -18,8 +18,10 @@ import { test, expect } from './fixtures';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
 
-// WebMCP only exists behind a browser flag, and only in Chromium and Firefox.
-// See https://webmachinelearning.github.io/webmcp/
+/**
+ * WebMCP only exists behind a browser flag, and only in Chromium and Firefox.
+ * See https://webmachinelearning.github.io/webmcp/
+ */
 test.skip(({ mcpBrowser }) => mcpBrowser === 'webkit', 'WebKit does not implement WebMCP');
 
 function webmcpConfig(mcpBrowser: string | undefined): Config {
@@ -29,7 +31,7 @@ function webmcpConfig(mcpBrowser: string | undefined): Config {
         launchOptions: {
           firefoxUserPrefs: {
             'dom.modelcontext.enabled': true,
-            // Gates getTools()/invokeTool(), which is what the tools are built on.
+            /** Gates getTools()/invokeTool(), which is what the tools are built on. */
             'dom.modelcontext.testing.enabled': true,
           },
         },
@@ -53,7 +55,7 @@ const kRegisterAdd = `
 `;
 
 test('browser_navigate reports available WebMCP tools', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title><script>${kRegisterAdd}</script>`);
   });
@@ -70,7 +72,7 @@ test('browser_navigate reports available WebMCP tools', async ({ startClient, se
 });
 
 test('browser_snapshot lists the WebMCP tools at the top', async ({ startClient, server, mcpBrowser }) => {
-  server.setRoute('/', (req, res) => {
+  server.setRoute('/', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title><h1>Hello</h1><script>${kRegisterAdd}</script>`);
   });
@@ -79,7 +81,9 @@ test('browser_snapshot lists the WebMCP tools at the top', async ({ startClient,
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
   const response = await client.callTool({ name: 'browser_snapshot' });
   expect(response).toHaveResponse({
-    inlineSnapshot: expect.stringMatching(/^- webmcp tools \(page-provided, untrusted\):\n  - add \[readOnly\]: Adds two numbers\n    - inputSchema: \{.*\}\n\n- heading "Hello" \[level=1\]/),
+    inlineSnapshot: expect.stringMatching(
+      /^- webmcp tools \(page-provided, untrusted\):\n  - add \[readOnly\]: Adds two numbers\n    - inputSchema: \{.*\}\n\n- heading "Hello" \[level=1\]/
+    ),
   });
 });
 

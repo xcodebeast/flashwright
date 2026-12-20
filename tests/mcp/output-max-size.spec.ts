@@ -26,7 +26,7 @@ test('evicts oldest evictable files before write exceeds cap, pinned session.md 
   });
 
   let n = 0;
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream',
       'Content-Disposition': `attachment; filename=file-${n++}.bin`,
@@ -38,10 +38,10 @@ test('evicts oldest evictable files before write exceeds cap, pinned session.md 
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
   for (let i = 0; i < 8; i++) {
     await client.callTool({ name: 'browser_click', arguments: { element: 'D', target: 'e2' } });
-    // Click returns before download.saveAs() completes; wait for the file before the next eviction.
+    /** Click returns before download.saveAs() completes; wait for the file before the next eviction. */
     await expect.poll(() => fs.existsSync(path.join(outputDir, `file-${i}.bin`))).toBe(true);
   }
-  // One more tool call so eviction runs with all 8 downloads on disk.
+  /** One more tool call so eviction runs with all 8 downloads on disk. */
   await client.callTool({ name: 'browser_snapshot' });
 
   const bins = fs.readdirSync(outputDir).filter(f => f.endsWith('.bin'));

@@ -64,7 +64,7 @@ function mapType(type) {
     return 'bool';
   if (type === 'number')
     return 'int';
-  // TODO: keep the same names in .NET as upstream
+  /** TODO: keep the same names in .NET as upstream */
   if (type === 'ResourceTiming')
     return 'RequestTimingResult';
   if (type === 'LifecycleEvent')

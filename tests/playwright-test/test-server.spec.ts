@@ -28,8 +28,9 @@ class WSTransport {
   }
   onmessage(listener: (message: string) => void) {
     this._ws.addEventListener('message', event => {
-      if (process.env.PWTEST_DEBUG)
+      if (process.env.PWTEST_DEBUG) {
         console.log('[test-server >>]', event.data.toString());
+      }
       listener(event.data.toString());
     });
   }
@@ -43,8 +44,9 @@ class WSTransport {
     this._ws.addEventListener('close', listener);
   }
   send(data: string) {
-    if (process.env.PWTEST_DEBUG)
+    if (process.env.PWTEST_DEBUG) {
       console.log('[test-server <<]', data);
+    }
     this._ws.send(data);
   }
   close() {
@@ -66,7 +68,7 @@ class TestServerConnectionUnderTest extends TestServerConnection {
 }
 
 const test = baseTest.extend<{ startTestServer: (options?: { env?: NodeJS.ProcessEnv }) => Promise<TestServerConnectionUnderTest> }>({
-  startTestServer: async ({ startCLICommand }, use, testInfo) => {
+  startTestServer: async ({ startCLICommand }, use, _testInfo) => {
     let testServerProcess: TestChildProcess | undefined;
     await use(async options => {
       testServerProcess = await startCLICommand({}, 'test-server', [], {}, options?.env);
@@ -76,7 +78,7 @@ const test = baseTest.extend<{ startTestServer: (options?: { env?: NodeJS.Proces
       return new TestServerConnectionUnderTest(wsEndpoint);
     });
     await testServerProcess?.kill();
-  }
+  },
 });
 
 const filesWithDependency = {
@@ -120,9 +122,7 @@ test('file watching', async ({ startTestServer, writeFiles }, testInfo) => {
   });
 
   await expect.poll(() => testServerConnection.events).toHaveLength(1);
-  expect(testServerConnection.events).toEqual([
-    ['testFilesChanged', { testFiles: [testInfo.outputPath('a.test.ts')] }]
-  ]);
+  expect(testServerConnection.events).toEqual([['testFilesChanged', { testFiles: [testInfo.outputPath('a.test.ts')] }]]);
 });
 
 test('should list tests with testIdAttribute', async ({ startTestServer, writeFiles }) => {
@@ -188,10 +188,14 @@ test('stdio interception', async ({ startTestServer, writeFiles }) => {
 
   const tests = await testServerConnection.runTests({ trace: 'on', locations: [] });
   expect(tests).toEqual({ status: 'passed' });
-  await expect.poll(() => testServerConnection.events).toEqual(expect.arrayContaining([
-    ['stdio', { type: 'stderr', text: 'this goes to stderr\n' }],
-    ['stdio', { type: 'stdout', text: 'this goes to stdout\n' }]
-  ]));
+  await expect
+    .poll(() => testServerConnection.events)
+    .toEqual(
+      expect.arrayContaining([
+        ['stdio', { type: 'stderr', text: 'this goes to stderr\n' }],
+        ['stdio', { type: 'stdout', text: 'this goes to stdout\n' }],
+      ])
+    );
 });
 
 test('find related test files errors', async ({ startTestServer, writeFiles }) => {
@@ -207,10 +211,13 @@ test('find related test files errors', async ({ startTestServer, writeFiles }) =
 
   const aSpecTs = test.info().outputPath('a.spec.ts');
   const result = await testServerConnection.findRelatedTestFiles({ files: [aSpecTs] });
-  expect(result).toEqual({ testFiles: [], errors: [
-    expect.objectContaining({ message: expect.stringContaining(`Identifier 'a' has already been declared`) }),
-    expect.objectContaining({ message: expect.stringContaining(`No tests found`) }),
-  ] });
+  expect(result).toEqual({
+    testFiles: [],
+    errors: [
+      expect.objectContaining({ message: expect.stringContaining(`Identifier 'a' has already been declared`) }),
+      expect.objectContaining({ message: expect.stringContaining(`No tests found`) }),
+    ],
+  });
 
   expect((await testServerConnection.runGlobalTeardown({})).status).toBe('passed');
 });
@@ -309,7 +316,7 @@ test('pauseOnError', async ({ startTestServer, writeFiles }) => {
           column: 19,
         },
       }),
-    ]
+    ],
   });
 
   await testServerConnection.stopTests({});
@@ -348,7 +355,7 @@ test('runGlobalSetup returns env', async ({ startTestServer, writeFiles }) => {
     `,
   });
 
-  const testServerConnection = await startTestServer({ env: { 'MAGIC_BEFORE': '42' } });
+  const testServerConnection = await startTestServer({ env: { MAGIC_BEFORE: '42' } });
   await testServerConnection.initialize({});
 
   const result1 = await testServerConnection.runGlobalSetup({});
@@ -358,7 +365,7 @@ test('runGlobalSetup returns env', async ({ startTestServer, writeFiles }) => {
 
   await testServerConnection.runGlobalTeardown({});
 
-  // Second time in the same process still works.
+  /** Second time in the same process still works. */
   const result2 = await testServerConnection.runGlobalSetup({});
   expect(result2.status).toBe('passed');
   expect(result2.env).toContainEqual(['MAGIC_BEFORE', null]);

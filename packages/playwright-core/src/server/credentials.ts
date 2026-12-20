@@ -24,14 +24,19 @@ import type { InitScript, PageBinding } from './page';
 import type { Progress } from './progress';
 
 const kBindingName = '__pwWebAuthnBinding';
-const kAuthenticatorAAGUID = Buffer.alloc(16); // All-zero AAGUID for the virtual authenticator.
+/** All-zero AAGUID for the virtual authenticator. */
+const kAuthenticatorAAGUID = Buffer.alloc(16);
 
 export type VirtualCredential = {
-  id: string;          // base64url credentialId
+  /** base64url credentialId */
+  id: string;
   rpId: string;
-  userHandle: string;  // base64url
-  privateKey: string;  // base64url(DER PKCS#8)
-  publicKey: string;   // base64url(DER SPKI)
+  /** base64url */
+  userHandle: string;
+  /** base64url(DER PKCS#8) */
+  privateKey: string;
+  /** base64url(DER SPKI) */
+  publicKey: string;
   signCount: number;
 };
 
@@ -50,16 +55,17 @@ export class Credentials {
   }
 
   async create(options: {
-    rpId: string,
-    id?: string,
-    userHandle?: string,
-    privateKey?: string,
-    publicKey?: string,
-    signCount?: number,
+    rpId: string;
+    id?: string;
+    userHandle?: string;
+    privateKey?: string;
+    publicKey?: string;
+    signCount?: number;
   }): Promise<VirtualCredential> {
     const signCount = options.signCount ?? 0;
-    if (signCount < 0 || signCount > 0xffffffff)
+    if (signCount < 0 || signCount > 0xffffffff) {
       throw new Error(`signCount must be between 0 and 4294967295, got ${signCount}`);
+    }
     let privateKey = options.privateKey;
     let publicKey = options.publicKey;
     if (!privateKey || !publicKey) {
@@ -80,14 +86,18 @@ export class Credentials {
     return toPublic(record);
   }
 
-  async get(filter?: { rpId?: string, id?: string }): Promise<VirtualCredential[]> {
-    return [...this._registry.values()].filter(c => {
-      if (filter?.rpId && c.rpId !== filter.rpId)
-        return false;
-      if (filter?.id && c.id !== filter.id)
-        return false;
-      return true;
-    }).map(toPublic);
+  async get(filter?: { rpId?: string; id?: string }): Promise<VirtualCredential[]> {
+    return [...this._registry.values()]
+      .filter(c => {
+        if (filter?.rpId && c.rpId !== filter.rpId) {
+          return false;
+        }
+        if (filter?.id && c.id !== filter.id) {
+          return false;
+        }
+        return true;
+      })
+      .map(toPublic);
   }
 
   async delete(id: string): Promise<void> {
@@ -111,14 +121,17 @@ export class Credentials {
   }
 
   async install(progress: Progress) {
-    if (this._binding)
+    if (this._binding) {
       return;
+    }
     this._binding = await this._browserContext.exposeBinding(progress, kBindingName, async (_source, payload: any) => {
       try {
-        if (payload?.type === 'create')
+        if (payload?.type === 'create') {
           return await this._handleCreate(payload);
-        if (payload?.type === 'get')
+        }
+        if (payload?.type === 'get') {
           return this._handleGet(payload);
+        }
       } catch (e) {
         return { ok: false, name: 'NotAllowedError', message: (e as Error).message };
       }
@@ -135,12 +148,14 @@ export class Credentials {
 
   private async _handleCreate(req: any) {
     const rpId = req.rp?.id || new URL(req.origin).hostname;
-    const userHandle = req.user.id; // base64url
-    // Check exclude list: if a credential matches, refuse.
+    /** base64url */
+    const userHandle = req.user.id;
+    /** Check exclude list: if a credential matches, refuse. */
     if (req.excludeCredentials?.length) {
       for (const desc of req.excludeCredentials) {
-        if (this._registry.has(desc.id))
+        if (this._registry.has(desc.id)) {
           return { ok: false, name: 'InvalidStateError', message: 'Credential excluded' };
+        }
       }
     }
     const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -159,14 +174,17 @@ export class Credentials {
     };
     this._registry.set(credentialIdB64, record);
 
-    const clientDataJSON = Buffer.from(JSON.stringify({
-      type: 'webauthn.create',
-      challenge: req.challenge,
-      origin: req.origin,
-      crossOrigin: false,
-    }));
+    const clientDataJSON = Buffer.from(
+      JSON.stringify({
+        type: 'webauthn.create',
+        challenge: req.challenge,
+        origin: req.origin,
+        crossOrigin: false,
+      })
+    );
     const rpIdHash = crypto.createHash('sha256').update(rpId).digest();
-    const flags = 0x01 | 0x04 | 0x40; // UP | UV | AT
+    /** UP | UV | AT */
+    const flags = 0x01 | 0x04 | 0x40;
     const signCountBuf = u32ToBytes(record.signCount);
     const cosePublicKey = encodeCoseEs256PublicKey(pair.publicKey);
     const credIdLenBuf = Buffer.from([(credentialId.length >> 8) & 0xff, credentialId.length & 0xff]);
@@ -195,7 +213,7 @@ export class Credentials {
         }
       }
     } else {
-      // Resident credential lookup by rpId.
+      /** Resident credential lookup by rpId. */
       for (const c of this._registry.values()) {
         if (c.rpId === rpId && c.isResident) {
           candidate = c;
@@ -203,17 +221,21 @@ export class Credentials {
         }
       }
     }
-    if (!candidate)
+    if (!candidate) {
       return { ok: false, name: 'NotAllowedError', message: 'No matching credential' };
+    }
 
-    const clientDataJSON = Buffer.from(JSON.stringify({
-      type: 'webauthn.get',
-      challenge: req.challenge,
-      origin: req.origin,
-      crossOrigin: false,
-    }));
+    const clientDataJSON = Buffer.from(
+      JSON.stringify({
+        type: 'webauthn.get',
+        challenge: req.challenge,
+        origin: req.origin,
+        crossOrigin: false,
+      })
+    );
     const rpIdHash = crypto.createHash('sha256').update(rpId).digest();
-    const flags = 0x01 | 0x04; // UP | UV
+    /** UP | UV */
+    const flags = 0x01 | 0x04;
     candidate.signCount += 1;
     const signCountBuf = u32ToBytes(candidate.signCount);
     const authData = Buffer.concat([rpIdHash, Buffer.from([flags]), signCountBuf]);
@@ -254,21 +276,31 @@ function u32ToBytes(n: number): Buffer {
   return b;
 }
 
-// Minimal CBOR encoder — only the subset we need for COSE keys and the attestation object.
+/** Minimal CBOR encoder — only the subset we need for COSE keys and the attestation object. */
 function cborHead(major: number, value: number): Buffer {
   const m = major << 5;
-  if (value < 24)
+  if (value < 24) {
     return Buffer.from([m | value]);
-  if (value < 0x100)
+  }
+  if (value < 0x100) {
     return Buffer.from([m | 24, value]);
-  if (value < 0x10000)
+  }
+  if (value < 0x10000) {
     return Buffer.from([m | 25, (value >> 8) & 0xff, value & 0xff]);
+  }
   return Buffer.from([m | 26, (value >>> 24) & 0xff, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]);
 }
 
-function cborUint(v: number): Buffer { return cborHead(0, v); }
-function cborNint(v: number): Buffer { return cborHead(1, -1 - v); } // v must be negative
-function cborBytes(b: Buffer): Buffer { return Buffer.concat([cborHead(2, b.length), b]); }
+function cborUint(v: number): Buffer {
+  return cborHead(0, v);
+}
+function cborNint(v: number): Buffer {
+  return cborHead(1, -1 - v);
+  /** v must be negative */
+}
+function cborBytes(b: Buffer): Buffer {
+  return Buffer.concat([cborHead(2, b.length), b]);
+}
 function cborText(s: string): Buffer {
   const b = Buffer.from(s, 'utf8');
   return Buffer.concat([cborHead(3, b.length), b]);
@@ -278,13 +310,16 @@ function cborMap(entries: [Buffer, Buffer][]): Buffer {
 }
 
 function encodeCoseEs256PublicKey(publicKey: crypto.KeyObject): Buffer {
-  const jwk = publicKey.export({ format: 'jwk' }) as { x: string, y: string };
+  const jwk = publicKey.export({ format: 'jwk' }) as { x: string; y: string };
   const x = Buffer.from(jwk.x, 'base64url');
   const y = Buffer.from(jwk.y, 'base64url');
   return cborMap([
-    [cborUint(1), cborUint(2)],     // kty = EC2
-    [cborUint(3), cborNint(-7)],    // alg = ES256
-    [cborNint(-1), cborUint(1)],    // crv = P-256
+    /** kty = EC2 */
+    [cborUint(1), cborUint(2)],
+    /** alg = ES256 */
+    [cborUint(3), cborNint(-7)],
+    /** crv = P-256 */
+    [cborNint(-1), cborUint(1)],
     [cborNint(-2), cborBytes(x)],
     [cborNint(-3), cborBytes(y)],
   ]);

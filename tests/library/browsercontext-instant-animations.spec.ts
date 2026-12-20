@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-// Flashwright: the instantAnimations context option.
+/** Flashwright: the instantAnimations context option. */
 
 import { browserTest as it, expect } from '../config/browserTest';
 import type { Page } from 'playwright-core';
 
 it.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
 
-// Ten-second animations, each with a delay; records when each one ends.
+/** Ten-second animations, each with a delay; records when each one ends. */
 const animationsPage = `
   <style>
     #transition { transition: transform 10s ease-out 2s; }
@@ -49,7 +49,7 @@ async function expectAnimationsToEnd(page: Page) {
 }
 
 it('should end animations right away', async ({ browser, server }) => {
-  server.setRoute('/animations.html', (req, res) => res.end(animationsPage));
+  server.setRoute('/animations.html', (_req, res) => res.end(animationsPage));
   const context = await browser.newContext({ instantAnimations: true });
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/animations.html');
@@ -57,16 +57,13 @@ it('should end animations right away', async ({ browser, server }) => {
   await page.reload();
   await expectAnimationsToEnd(page);
 
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window.open(url), server.PREFIX + '/animations.html'),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url), server.PREFIX + '/animations.html')]);
   await expectAnimationsToEnd(popup);
   await context.close();
 });
 
 it('should run animations at their speed by default', async ({ browser, server }) => {
-  server.setRoute('/animations.html', (req, res) => res.end(animationsPage));
+  server.setRoute('/animations.html', (_req, res) => res.end(animationsPage));
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.PREFIX + '/animations.html');
@@ -76,7 +73,7 @@ it('should run animations at their speed by default', async ({ browser, server }
 });
 
 it('should end animations in cross-origin frames', async ({ browser, server }) => {
-  server.setRoute('/animations.html', (req, res) => res.end(animationsPage));
+  server.setRoute('/animations.html', (_req, res) => res.end(animationsPage));
   const context = await browser.newContext({ instantAnimations: true });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);

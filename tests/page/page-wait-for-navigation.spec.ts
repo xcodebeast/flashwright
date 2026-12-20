@@ -21,10 +21,7 @@ import { expectedSSLError } from '../config/utils';
 
 it('should work', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.evaluate(url => window.location.href = url, server.PREFIX + '/grid.html')
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.evaluate(url => (window.location.href = url), server.PREFIX + '/grid.html')]);
   expect(response.ok()).toBe(true);
   expect(response.url()).toContain('grid.html');
 });
@@ -40,17 +37,14 @@ it('should respect timeout', async ({ page, server }) => {
 
 it('should work with both domcontentloaded and load', async ({ page, server }) => {
   let response = null;
-  server.setRoute('/one-style.css', (req, res) => response = res);
+  server.setRoute('/one-style.css', (_req, res) => (response = res));
   const navigationPromise = page.goto(server.PREFIX + '/one-style.html');
   const domContentLoadedPromise = page.waitForNavigation({
-    waitUntil: 'domcontentloaded'
+    waitUntil: 'domcontentloaded',
   });
 
   let bothFired = false;
-  const bothFiredPromise = Promise.all([
-    page.waitForNavigation({ waitUntil: 'load' }),
-    domContentLoadedPromise
-  ]).then(() => bothFired = true);
+  const bothFiredPromise = Promise.all([page.waitForNavigation({ waitUntil: 'load' }), domContentLoadedPromise]).then(() => (bothFired = true));
 
   await server.waitForRequest('/one-style.css');
   await domContentLoadedPromise;
@@ -61,12 +55,12 @@ it('should work with both domcontentloaded and load', async ({ page, server }) =
 });
 
 it('should work with commit', async ({ page, server }) => {
-  server.setRoute('/script.js', (req, res) => {});
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/script.js', (_req, _res) => {});
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('content-type', 'text/html');
     res.end('<title>Hello</title><script src="script.js"></script>');
   });
-  page.goto(server.EMPTY_PAGE).catch(e => {});
+  page.goto(server.EMPTY_PAGE).catch(_e => {});
   await page.waitForNavigation({ waitUntil: 'commit' });
   expect(await page.title()).toBe('Hello');
 });
@@ -74,10 +68,7 @@ it('should work with commit', async ({ page, server }) => {
 it('should work with clicking on anchor links', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<a href='#foobar'>foobar</a>`);
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('a'),
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.click('a')]);
   expect(response).toBe(null);
   expect(page.url()).toBe(server.EMPTY_PAGE + '#foobar');
 });
@@ -85,10 +76,7 @@ it('should work with clicking on anchor links', async ({ page, server }) => {
 it('should work with clicking on links which do not commit navigation', async ({ page, server, httpsServer, browserName, platform, channel }) => {
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<a href='${httpsServer.EMPTY_PAGE}'>foobar</a>`);
-  const [error] = await Promise.all([
-    page.waitForNavigation().catch(e => e),
-    page.click('a'),
-  ]);
+  const [error] = await Promise.all([page.waitForNavigation().catch(e => e), page.click('a')]);
   expect(error.message).toMatch(expectedSSLError(browserName, platform, channel));
 });
 
@@ -100,10 +88,7 @@ it('should work with history.pushState()', async ({ page, server }) => {
       function pushState() { history.pushState({}, '', 'wow.html') }
     </script>
   `);
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('a'),
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.click('a')]);
   expect(response).toBe(null);
   expect(page.url()).toBe(server.PREFIX + '/wow.html');
 });
@@ -116,10 +101,7 @@ it('should work with history.replaceState()', async ({ page, server }) => {
       function replaceState() { history.replaceState({}, '', '/replaced.html') }
     </script>
   `);
-  const [response] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('a'),
-  ]);
+  const [response] = await Promise.all([page.waitForNavigation(), page.click('a')]);
   expect(response).toBe(null);
   expect(page.url()).toBe(server.PREFIX + '/replaced.html');
 });
@@ -137,16 +119,10 @@ it('should work with DOM history.back()/history.forward()', async ({ page, serve
     </script>
   `);
   expect(page.url()).toBe(server.PREFIX + '/second.html');
-  const [backResponse] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('a#back'),
-  ]);
+  const [backResponse] = await Promise.all([page.waitForNavigation(), page.click('a#back')]);
   expect(backResponse).toBe(null);
   expect(page.url()).toBe(server.PREFIX + '/first.html');
-  const [forwardResponse] = await Promise.all([
-    page.waitForNavigation(),
-    page.click('a#forward'),
-  ]);
+  const [forwardResponse] = await Promise.all([page.waitForNavigation(), page.click('a#forward')]);
   expect(forwardResponse).toBe(null);
   expect(page.url()).toBe(server.PREFIX + '/second.html');
 });
@@ -154,25 +130,31 @@ it('should work with DOM history.back()/history.forward()', async ({ page, serve
 it('should work when subframe issues window.stop()', async ({ browserName, page, server }) => {
   it.fixme(browserName === 'webkit', 'WebKit issues load event in some cases, but not always');
 
-  server.setRoute('/frames/style.css', (req, res) => {});
+  server.setRoute('/frames/style.css', (_req, _res) => {});
   let done = false;
-  page.goto(server.PREFIX + '/frames/one-frame.html').then(() => done = true).catch(() => {});
+  page
+    .goto(server.PREFIX + '/frames/one-frame.html')
+    .then(() => (done = true))
+    .catch(() => {});
   const frame = await new Promise<Frame>(f => page.once('frameattached', f));
-  await new Promise<void>(fulfill => page.on('framenavigated', f => {
-    if (f === frame)
-      fulfill();
-  }));
+  await new Promise<void>(fulfill =>
+    page.on('framenavigated', f => {
+      if (f === frame) {
+        fulfill();
+      }
+    })
+  );
   await frame.evaluate(() => window.stop());
   expect(done).toBe(true);
 });
 
 it('should work with url match', async ({ page, server }) => {
   let response1 = null;
-  const response1Promise = page.waitForNavigation({ url: /one-style\.html/ }).then(response => response1 = response);
+  const response1Promise = page.waitForNavigation({ url: /one-style\.html/ }).then(response => (response1 = response));
   let response2 = null;
-  const response2Promise = page.waitForNavigation({ url: /\/frame.html/ }).then(response => response2 = response);
+  const response2Promise = page.waitForNavigation({ url: /\/frame.html/ }).then(response => (response2 = response));
   let response3 = null;
-  const response3Promise = page.waitForNavigation({ url: url => url.searchParams.get('foo') === 'bar' }).then(response => response3 = response);
+  const response3Promise = page.waitForNavigation({ url: url => url.searchParams.get('foo') === 'bar' }).then(response => (response3 = response));
   expect(response1).toBe(null);
   expect(response2).toBe(null);
   expect(response3).toBe(null);
@@ -204,7 +186,7 @@ it('should work with url match', async ({ page, server }) => {
 it('should work with url match for same document navigations', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   let resolved = false;
-  const waitPromise = page.waitForNavigation({ url: /third\.html/ }).then(() => resolved = true);
+  const waitPromise = page.waitForNavigation({ url: /third\.html/ }).then(() => (resolved = true));
   expect(resolved).toBe(false);
   await page.evaluate(() => {
     history.pushState({}, '', '/first.html');
@@ -238,7 +220,7 @@ it('should work on frame', async ({ page, server }) => {
   const frame = page.frames()[1];
   const [response] = await Promise.all([
     frame.waitForNavigation(),
-    frame.evaluate(url => window.location.href = url, server.PREFIX + '/grid.html')
+    frame.evaluate(url => (window.location.href = url), server.PREFIX + '/grid.html'),
   ]);
   expect(response.ok()).toBe(true);
   expect(response.url()).toContain('grid.html');
@@ -253,9 +235,11 @@ it('should fail when frame detaches', async ({ page, server }) => {
   server.setRoute('/one-style.css', () => {});
   const [error] = await Promise.all([
     frame.waitForNavigation().catch(e => e),
-    page.$eval('iframe', frame => { frame.contentWindow.location.href = '/one-style.html'; }),
-    // Make sure policy checks pass and navigation actually begins before removing the frame to avoid other errors
-    server.waitForRequest('/one-style.css').then(() => page.$eval('iframe', frame => window.builtins.setTimeout(() => frame.remove(), 0)))
+    page.$eval('iframe', frame => {
+      frame.contentWindow.location.href = '/one-style.html';
+    }),
+    /** Make sure policy checks pass and navigation actually begins before removing the frame to avoid other errors */
+    server.waitForRequest('/one-style.css').then(() => page.$eval('iframe', frame => window.builtins.setTimeout(() => frame.remove(), 0))),
   ]);
   expect(error.message).toContain('waiting for navigation until "load"');
   expect(error.message).toContain('frame was detached');

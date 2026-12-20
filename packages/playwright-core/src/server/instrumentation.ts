@@ -43,7 +43,6 @@ export type Attribution = {
   worker?: Worker;
 };
 
-
 export type EventMap = Record<string | symbol, any[]>;
 
 export class SdkObject<EM extends EventMap = EventMap> extends EventEmitter<EM> {
@@ -61,15 +60,18 @@ export class SdkObject<EM extends EventMap = EventMap> extends EventEmitter<EM> 
   }
 
   apiLog(message: string) {
-    if (!this.attribution.playwright.options.isInternalPlaywright)
+    if (!this.attribution.playwright.options.isInternalPlaywright) {
       debugLogger.log('api', message);
+    }
   }
 
   closeReason(): string | undefined {
-    return this.attribution.worker?._closeReason ||
+    return (
+      this.attribution.worker?._closeReason ||
       this.attribution.page?._closeReason ||
       this.attribution.context?._closeReason ||
-      this.attribution.browser?._closeReason;
+      this.attribution.browser?._closeReason
+    );
   }
 }
 
@@ -93,10 +95,12 @@ export type CallMetadata = {
   params: any;
   timeout?: number;
   title?: string;
-  // Client is making an internal call that should not show up in
-  // the inspector or trace.
+  /**
+   * Client is making an internal call that should not show up in
+   * the inspector or trace.
+   */
   internal?: boolean;
-  location?: { file: string, line?: number, column?: number };
+  location?: { file: string; line?: number; column?: number };
   log: string[];
   error?: SerializedError;
   result?: any;
@@ -136,37 +140,45 @@ export interface InstrumentationListener {
 export function createInstrumentation(): Instrumentation {
   const listeners = new Map<InstrumentationListener, BrowserContext | APIRequestContext | null>();
   const lastListeners = new Map<InstrumentationListener, BrowserContext | APIRequestContext | null>();
-  return new Proxy({}, {
-    get: (obj: any, prop: string | symbol) => {
-      if (typeof prop !== 'string')
-        return obj[prop];
-      if (prop === 'addListener') {
-        return (listener: InstrumentationListener, context: BrowserContext | APIRequestContext | null, options?: AddListenerOptions) => {
-          if (options?.order === 'last')
-            lastListeners.set(listener, context);
-          else
-            listeners.set(listener, context);
-        };
-      }
-      if (prop === 'removeListener') {
-        return (listener: InstrumentationListener) => {
-          listeners.delete(listener);
-          lastListeners.delete(listener);
-        };
-      }
-      if (!prop.startsWith('on'))
-        return obj[prop];
-      return async (...params: any[]) => {
-        const sdkObject: SdkObject = params[0] instanceof SdkObject ? params[0] : params[1];
-        for (const [listener, context] of listeners) {
-          if (!context || sdkObject.attribution.context === context)
-            await (listener as any)[prop]?.(...params);
+  return new Proxy(
+    {},
+    {
+      get: (obj: any, prop: string | symbol) => {
+        if (typeof prop !== 'string') {
+          return obj[prop];
         }
-        for (const [listener, context] of lastListeners) {
-          if (!context || sdkObject.attribution.context === context)
-            await (listener as any)[prop]?.(...params);
+        if (prop === 'addListener') {
+          return (listener: InstrumentationListener, context: BrowserContext | APIRequestContext | null, options?: AddListenerOptions) => {
+            if (options?.order === 'last') {
+              lastListeners.set(listener, context);
+            } else {
+              listeners.set(listener, context);
+            }
+          };
         }
-      };
-    },
-  });
+        if (prop === 'removeListener') {
+          return (listener: InstrumentationListener) => {
+            listeners.delete(listener);
+            lastListeners.delete(listener);
+          };
+        }
+        if (!prop.startsWith('on')) {
+          return obj[prop];
+        }
+        return async (...params: any[]) => {
+          const sdkObject: SdkObject = params[0] instanceof SdkObject ? params[0] : params[1];
+          for (const [listener, context] of listeners) {
+            if (!context || sdkObject.attribution.context === context) {
+              await (listener as any)[prop]?.(...params);
+            }
+          }
+          for (const [listener, context] of lastListeners) {
+            if (!context || sdkObject.attribution.context === context) {
+              await (listener as any)[prop]?.(...params);
+            }
+          }
+        };
+      },
+    }
+  );
 }

@@ -20,7 +20,7 @@ import { test, expect } from './playwright-test-fixtures';
 
 const platform = process.platform;
 
-test('accept-snapshots makes the last run\'s actual snapshots the expected ones', async ({ runInlineTest, runCLICommand }) => {
+test("accept-snapshots makes the last run's actual snapshots the expected ones", async ({ runInlineTest, runCLICommand }) => {
   const files = {
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -44,7 +44,9 @@ test('accept-snapshots makes the last run\'s actual snapshots the expected ones'
 
   const accept = await runCLICommand({}, 'accept-snapshots');
   expect(accept.exitCode).toBe(0);
-  expect(accept.stdout).toContain(`Accepted 2 snapshots:\n  a.spec.ts-snapshots/changed-${platform}.txt\n  a.spec.ts-snapshots/missing-${platform}.txt`);
+  expect(accept.stdout).toContain(
+    `Accepted 2 snapshots:\n  a.spec.ts-snapshots/changed-${platform}.txt\n  a.spec.ts-snapshots/missing-${platform}.txt`
+  );
   expect(fs.readFileSync(test.info().outputPath(`a.spec.ts-snapshots/changed-${platform}.txt`), 'utf8')).toBe('new text');
   expect(fs.readFileSync(test.info().outputPath(`a.spec.ts-snapshots/missing-${platform}.txt`), 'utf8')).toBe('first');
 
@@ -84,15 +86,18 @@ test('accept-snapshots takes a screenshot that changed', async ({ runInlineTest,
 });
 
 test('a retry that matches leaves nothing to accept', async ({ runInlineTest, runCLICommand }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('flaky', async ({}, testInfo) => {
         expect(testInfo.retry ? 'good' : 'bad').toMatchSnapshot('value.txt');
       });
     `,
-    [`a.spec.ts-snapshots/value-${platform}.txt`]: 'good',
-  }, { retries: 1 });
+      [`a.spec.ts-snapshots/value-${platform}.txt`]: 'good',
+    },
+    { retries: 1 }
+  );
   expect(result.flaky).toBe(1);
   expect(result.output).not.toContain('did not match');
   const accept = await runCLICommand({}, 'accept-snapshots');

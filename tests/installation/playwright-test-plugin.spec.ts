@@ -19,11 +19,13 @@ import path from 'path';
 import fs from 'fs';
 
 function patchPackageJsonForPreReleaseIfNeeded(tmpWorkspace: string) {
-  // It is not currently possible to declare plugin's peerDependency to match
-  // various pre-release versions, e.g. "1.38.0-next" and "1.39.1-alpha".
-  // See https://github.com/npm/rfcs/pull/397 and https://github.com/npm/node-semver#prerelease-tags.
-  //
-  // Workaround per https://stackoverflow.com/questions/71479750/npm-install-pre-release-versions-for-peer-dependency.
+  /**
+   * It is not currently possible to declare plugin's peerDependency to match
+   * various pre-release versions, e.g. "1.38.0-next" and "1.39.1-alpha".
+   * See https://github.com/npm/rfcs/pull/397 and https://github.com/npm/node-semver#prerelease-tags.
+   *
+   * Workaround per https://stackoverflow.com/questions/71479750/npm-install-pre-release-versions-for-peer-dependency.
+   */
   const pkg = JSON.parse(fs.readFileSync(path.resolve(tmpWorkspace, 'package.json'), 'utf-8'));
   if (pkg.dependencies['@playwright/test'].match(/\d+\.\d+-\w+/)) {
     pkg.overrides = { '@playwright/test': '$@playwright/test' };

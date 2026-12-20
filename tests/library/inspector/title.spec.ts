@@ -16,46 +16,26 @@
 
 import { test, expect } from './inspectorTest';
 
-test('should reflect formatted URL of the page', async ({
-  openRecorder,
-  server,
-}) => {
+test('should reflect formatted URL of the page', async ({ openRecorder, server }) => {
   const { recorder } = await openRecorder();
   await recorder.setContentAndWait('');
-  await expect(recorder.recorderPage).toHaveTitle(
-      'Playwright Inspector - about:blank',
-  );
+  await expect(recorder.recorderPage).toHaveTitle('Playwright Inspector - about:blank');
 
   await recorder.setContentAndWait('', server.EMPTY_PAGE);
-  await expect(recorder.recorderPage).toHaveTitle(
-      `Playwright Inspector - ${server.EMPTY_PAGE}`,
-  );
+  await expect(recorder.recorderPage).toHaveTitle(`Playwright Inspector - ${server.EMPTY_PAGE}`);
 });
 
-test('should update primary page URL when original primary closes', async ({
-  context,
-  openRecorder,
-  server,
-}) => {
+test('should update primary page URL when original primary closes', async ({ context, openRecorder, server }) => {
   const { recorder } = await openRecorder();
-  await recorder.setContentAndWait(
-      '',
-      `${server.PREFIX}/background-color.html`,
-  );
-  await expect(recorder.recorderPage).toHaveTitle(
-      `Playwright Inspector - ${server.PREFIX}/background-color.html`,
-  );
+  await recorder.setContentAndWait('', `${server.PREFIX}/background-color.html`);
+  await expect(recorder.recorderPage).toHaveTitle(`Playwright Inspector - ${server.PREFIX}/background-color.html`);
 
   const page2 = await context.newPage();
   await page2.goto(`${server.PREFIX}/dom.html`);
-  await expect(recorder.recorderPage).toHaveTitle(
-      `Playwright Inspector - ${server.PREFIX}/background-color.html`,
-  );
+  await expect(recorder.recorderPage).toHaveTitle(`Playwright Inspector - ${server.PREFIX}/background-color.html`);
 
   await context.pages()[0].close();
-  await expect(recorder.recorderPage).toHaveTitle(
-      `Playwright Inspector - ${server.PREFIX}/dom.html`,
-  );
+  await expect(recorder.recorderPage).toHaveTitle(`Playwright Inspector - ${server.PREFIX}/dom.html`);
 });
 
 test('should render primary language', async ({ openRecorder }) => {

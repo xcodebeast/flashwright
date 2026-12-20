@@ -272,9 +272,9 @@ it('should work with context', async ({ context, server }) => {
 
 ### Running Tests
 ```bash
-npm run ctest tests/page/xxx.spec.ts          # Chromium only
-npm run test tests/page/xxx.spec.ts           # All browsers
-npm run ctest -- --grep "should do something" # Filter by name
+bun run ctest tests/page/xxx.spec.ts          # Chromium only
+bun run test tests/page/xxx.spec.ts           # All browsers
+bun run ctest --grep "should do something" # Filter by name
 ```
 
 ## Architecture Overview

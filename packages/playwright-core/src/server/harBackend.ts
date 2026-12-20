@@ -39,13 +39,19 @@ export class HarBackend {
     this._zipFile = zipFile;
   }
 
-  async lookup(url: string, method: string, headers: HeadersArray, postData: Buffer | undefined, isNavigationRequest: boolean): Promise<{
-    action: 'error' | 'redirect' | 'fulfill' | 'noentry',
-    message?: string,
-    redirectURL?: string,
-    status?: number,
-    headers?: HeadersArray,
-    body?: Buffer
+  async lookup(
+    url: string,
+    method: string,
+    headers: HeadersArray,
+    postData: Buffer | undefined,
+    isNavigationRequest: boolean
+  ): Promise<{
+    action: 'error' | 'redirect' | 'fulfill' | 'noentry';
+    message?: string;
+    redirectURL?: string;
+    status?: number;
+    headers?: HeadersArray;
+    body?: Buffer;
   }> {
     let entry;
     try {
@@ -54,12 +60,14 @@ export class HarBackend {
       return { action: 'error', message: 'HAR error: ' + e.message };
     }
 
-    if (!entry)
+    if (!entry) {
       return { action: 'noentry' };
+    }
 
-    // If navigation is being redirected, restart it with the final url to ensure the document's url changes.
-    if (entry.request.url !== url && isNavigationRequest)
+    /** If navigation is being redirected, restart it with the final url to ensure the document's url changes. */
+    if (entry.request.url !== url && isNavigationRequest) {
       return { action: 'redirect', redirectURL: entry.request.url };
+    }
 
     const response = entry.response;
     try {
@@ -75,7 +83,7 @@ export class HarBackend {
     }
   }
 
-  private async _loadContent(content: { text?: string, encoding?: string, _file?: string }): Promise<Buffer> {
+  private async _loadContent(content: { text?: string; encoding?: string; _file?: string }): Promise<Buffer> {
     const file = content._file;
     let buffer: Buffer;
     if (file) {
@@ -83,8 +91,9 @@ export class HarBackend {
         buffer = await this._zipFile.read(file);
       } else {
         const resolved = path.resolve(this._baseDir!, file);
-        if (!isPathInside(this._baseDir!, resolved))
+        if (!isPathInside(this._baseDir!, resolved)) {
           throw new Error(`HAR entry _file escapes base directory: ${file}`);
+        }
         buffer = await fs.promises.readFile(resolved);
       }
     } else {
@@ -99,33 +108,38 @@ export class HarBackend {
     while (true) {
       const entries: har.Entry[] = [];
       for (const candidate of harLog.entries) {
-        if (candidate.request.url !== url || candidate.request.method !== method)
+        if (candidate.request.url !== url || candidate.request.method !== method) {
           continue;
+        }
         if (method === 'POST' && postData && candidate.request.postData) {
           const buffer = await this._loadContent(candidate.request.postData);
           if (!buffer.equals(postData)) {
             const boundary = multipartBoundary(headers);
-            if (!boundary)
+            if (!boundary) {
               continue;
+            }
             const candidataBoundary = multipartBoundary(candidate.request.headers);
-            if (!candidataBoundary)
+            if (!candidataBoundary) {
               continue;
-            // Try to match multipart/form-data ignoring boundary as it changes between requests.
-            if (postData.toString().replaceAll(boundary, '') !== buffer.toString().replaceAll(candidataBoundary, ''))
+            }
+            /** Try to match multipart/form-data ignoring boundary as it changes between requests. */
+            if (postData.toString().replaceAll(boundary, '') !== buffer.toString().replaceAll(candidataBoundary, '')) {
               continue;
+            }
           }
         }
         entries.push(candidate);
       }
 
-      if (!entries.length)
+      if (!entries.length) {
         return;
+      }
 
       let entry = entries[0];
 
-      // Disambiguate using headers - then one with most matching headers wins.
+      /** Disambiguate using headers - then one with most matching headers wins. */
       if (entries.length > 1) {
-        const list: { candidate: har.Entry, matchingHeaders: number }[] = [];
+        const list: { candidate: har.Entry; matchingHeaders: number }[] = [];
         for (const candidate of entries) {
           const matchingHeaders = countMatchingHeaders(candidate.request.headers, headers);
           list.push({ candidate, matchingHeaders });
@@ -134,19 +148,22 @@ export class HarBackend {
         entry = list[0].candidate;
       }
 
-      if (visited.has(entry))
+      if (visited.has(entry)) {
         throw new Error(`Found redirect cycle for ${url}`);
+      }
 
       visited.add(entry);
 
-      // Follow redirects.
+      /** Follow redirects. */
       const locationHeader = entry.response.headers.find(h => h.name.toLowerCase() === 'location');
       if (redirectStatus.includes(entry.response.status) && locationHeader) {
         const locationURL = new URL(locationHeader.value, url);
         url = locationURL.toString();
-        if ((entry.response.status === 301 || entry.response.status === 302) && method === 'POST' ||
-          entry.response.status === 303 && !['GET', 'HEAD'].includes(method)) {
-          // HTTP-redirect fetch step 13 (https://fetch.spec.whatwg.org/#http-redirect-fetch)
+        if (
+          ((entry.response.status === 301 || entry.response.status === 302) && method === 'POST') ||
+          (entry.response.status === 303 && !['GET', 'HEAD'].includes(method))
+        ) {
+          /** HTTP-redirect fetch step 13 (https://fetch.spec.whatwg.org/#http-redirect-fetch) */
           method = 'GET';
         }
         continue;
@@ -165,18 +182,21 @@ function countMatchingHeaders(harHeaders: har.Header[], headers: HeadersArray): 
   const set = new Set(headers.map(h => h.name.toLowerCase() + ':' + h.value));
   let matches = 0;
   for (const h of harHeaders) {
-    if (set.has(h.name.toLowerCase() + ':' + h.value))
+    if (set.has(h.name.toLowerCase() + ':' + h.value)) {
       ++matches;
+    }
   }
   return matches;
 }
 
 function multipartBoundary(headers: HeadersArray) {
   const contentType = headers.find(h => h.name.toLowerCase() === 'content-type');
-  if (!contentType?.value.includes('multipart/form-data'))
+  if (!contentType?.value.includes('multipart/form-data')) {
     return undefined;
+  }
   const boundary = contentType.value.match(/boundary=(\S+)/);
-  if (boundary)
+  if (boundary) {
     return boundary[1];
+  }
   return undefined;
 }

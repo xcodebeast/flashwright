@@ -22,7 +22,7 @@ packages/playwright-core/src/
 
 ## Dependency Rules (DEPS.list)
 
-Each directory has a `DEPS.list` constraining its imports. These are enforced by `npm run flint`.
+Each directory has a `DEPS.list` constraining its imports. These are enforced by `bun run flint`.
 
 Entries can be relative paths, alias paths (`@isomorphic/**`, `@utils/**`), or `node_modules/<pkg>` to allow a specific npm package import. The `"strict"` marker disables inheritance from parent folders. Section headers like `[filename.ts]` scope rules to a single file.
 
@@ -403,14 +403,14 @@ it('should click button', async ({ page, server }) => {
 
 ### Running Tests
 
-- `npm run ctest <file>` — runs on Chromium only (fast, use during development)
-- `npm run test <file>` — runs on all browsers (Chromium, Firefox, WebKit)
+- `bun run ctest <file>` — runs on Chromium only (fast, use during development)
+- `bun run test <file>` — runs on all browsers (Chromium, Firefox, WebKit)
 
 Examples:
 ```bash
-npm run ctest tests/library/browsercontext-cookies.spec.ts
-npm run ctest tests/page/locator-click.spec.ts
-npm run test tests/library/browsercontext-cookies.spec.ts
+bun run ctest tests/library/browsercontext-cookies.spec.ts
+bun run ctest tests/page/locator-click.spec.ts
+bun run test tests/library/browsercontext-cookies.spec.ts
 ```
 
 ### Configuration

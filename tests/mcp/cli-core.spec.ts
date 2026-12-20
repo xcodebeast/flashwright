@@ -34,11 +34,15 @@ test('close', async ({ cli, server }) => {
   expect(output).toContain(`Browser 'default' closed`);
 });
 
-test('preserves URL with & query params', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/403' } }, async ({ cli, server }) => {
-  const url = `${server.HELLO_WORLD}?a=1&b=2`;
-  const { output } = await cli('open', url);
-  expect(output).toContain(`Page URL: ${url}`);
-});
+test(
+  'preserves URL with & query params',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/403' } },
+  async ({ cli, server }) => {
+    const url = `${server.HELLO_WORLD}?a=1&b=2`;
+    const { output } = await cli('open', url);
+    expect(output).toContain(`Page URL: ${url}`);
+  }
+);
 
 test('click button', async ({ cli, server }) => {
   server.setContent('/', `<button>Submit</button>`, 'text/html');
@@ -74,16 +78,20 @@ test('dblclick', async ({ cli, server }) => {
   expect(snapshot).toContain('dblclick 0');
 });
 
-test('click with --modifiers', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/406' } }, async ({ cli, server }) => {
-  server.setContent('/', `<button>Submit</button>`, 'text/html');
-  await cli('open', server.PREFIX);
+test(
+  'click with --modifiers',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/406' } },
+  async ({ cli, server }) => {
+    server.setContent('/', `<button>Submit</button>`, 'text/html');
+    await cli('open', server.PREFIX);
 
-  const single = await cli('click', 'e2', '--modifiers', 'Control');
-  expect(single.output).toContain(`await page.getByRole('button', { name: 'Submit' }).click({\n  modifiers: ['ControlOrMeta']\n});`);
+    const single = await cli('click', 'e2', '--modifiers', 'Control');
+    expect(single.output).toContain(`await page.getByRole('button', { name: 'Submit' }).click({\n  modifiers: ['ControlOrMeta']\n});`);
 
-  const repeated = await cli('click', 'e2', '--modifiers', 'Control', '--modifiers', 'Shift');
-  expect(repeated.output).toContain(`await page.getByRole('button', { name: 'Submit' }).click({\n  modifiers: ['ControlOrMeta', 'Shift']\n});`);
-});
+    const repeated = await cli('click', 'e2', '--modifiers', 'Control', '--modifiers', 'Shift');
+    expect(repeated.output).toContain(`await page.getByRole('button', { name: 'Submit' }).click({\n  modifiers: ['ControlOrMeta', 'Shift']\n});`);
+  }
+);
 
 test('type', async ({ cli, server }) => {
   server.setContent('/', `<input type=text>`, 'text/html');
@@ -103,14 +111,18 @@ test('fill', async ({ cli, server }) => {
   expect(fillSnapshot).toBe(`- textbox [active] [ref=e2]: Hello, world!`);
 });
 
-test('fill numeric', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/235' } }, async ({ cli, server }) => {
-  server.setContent('/', `<input type=text>`, 'text/html');
-  const { snapshot } = await cli('open', server.PREFIX);
-  expect(snapshot).toContain(`- textbox [ref=e2]`);
+test(
+  'fill numeric',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/235' } },
+  async ({ cli, server }) => {
+    server.setContent('/', `<input type=text>`, 'text/html');
+    const { snapshot } = await cli('open', server.PREFIX);
+    expect(snapshot).toContain(`- textbox [ref=e2]`);
 
-  const { snapshot: fillSnapshot } = await cli('fill', 'e2', '42', '--submit');
-  expect(fillSnapshot).toContain(`[ref=e2]: "42"`);
-});
+    const { snapshot: fillSnapshot } = await cli('fill', 'e2', '42', '--submit');
+    expect(fillSnapshot).toContain(`[ref=e2]: "42"`);
+  }
+);
 
 test('hover', async ({ cli, server }) => {
   server.setContent('/', eventsPage, 'text/html');
@@ -146,8 +158,13 @@ test('uncheck', async ({ cli, server, mcpBrowser }) => {
   expect(inlineSnapshot).toContain(`- checkbox ${active}[ref=e2]`);
 });
 
-test('upload multiple files', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42047' } }, async ({ cli, server }, testInfo) => {
-  server.setContent('/', `
+test(
+  'upload multiple files',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42047' } },
+  async ({ cli, server }, testInfo) => {
+    server.setContent(
+      '/',
+      `
     <input type="file" multiple>
     <div id="result"></div>
     <script>
@@ -155,23 +172,26 @@ test('upload multiple files', { annotation: { type: 'issue', description: 'https
         document.getElementById('result').textContent = 'Received: ' + [...event.target.files].map(f => f.name).join(', ');
       });
     </script>
-  `, 'text/html');
+  `,
+      'text/html'
+    );
 
-  const front = testInfo.outputPath('front.txt');
-  const back = testInfo.outputPath('back.txt');
-  await fs.promises.writeFile(front, 'front');
-  await fs.promises.writeFile(back, 'back');
+    const front = testInfo.outputPath('front.txt');
+    const back = testInfo.outputPath('back.txt');
+    await fs.promises.writeFile(front, 'front');
+    await fs.promises.writeFile(back, 'back');
 
-  await cli('open', server.PREFIX);
-  await cli('click', 'e2');
-  const { output, snapshot } = await cli('upload', front, back);
-  expect(output).toContain('await fileChooser.setFiles(');
-  expect(snapshot).toContain('Received: front.txt, back.txt');
+    await cli('open', server.PREFIX);
+    await cli('click', 'e2');
+    const { output, snapshot } = await cli('upload', front, back);
+    expect(output).toContain('await fileChooser.setFiles(');
+    expect(snapshot).toContain('Received: front.txt, back.txt');
 
-  await cli('click', 'e2');
-  const single = await cli('upload', back);
-  expect(single.snapshot).toContain('Received: back.txt');
-});
+    await cli('click', 'e2');
+    const single = await cli('upload', back);
+    expect(single.snapshot).toContain('Received: back.txt');
+  }
+);
 
 test('eval', async ({ cli, server }) => {
   await cli('open', server.HELLO_WORLD);
@@ -192,9 +212,11 @@ test('eval <ref>', async ({ cli, server }) => {
   expect(output).toContain('"BUTTON"');
 });
 
-// Firefox can deliver Page.dialogOpened after the default 5s action timeout
-// (seen after the FF 153 roll, especially on Windows), so the click loses the
-// modal race and the response never includes the dialog. Keep the race open longer.
+/**
+ * Firefox can deliver Page.dialogOpened after the default 5s action timeout
+ * (seen after the FF 153 roll, especially on Windows), so the click loses the
+ * modal race and the response never includes the dialog. Keep the race open longer.
+ */
 test('dialog-accept', async ({ cli, server, mcpBrowser }) => {
   server.setContent('/', `<button onclick="alert('MyAlert')">Button</button>`, 'text/html');
   await cli('open', server.PREFIX, { env: { PLAYWRIGHT_MCP_TIMEOUT_ACTION: mcpBrowser === 'firefox' ? '30000' : '' } });
@@ -246,7 +268,11 @@ test('snapshot', async ({ cli, server }, testInfo) => {
 });
 
 test('click in iframe', async ({ cli, server }) => {
-  server.setContent('/', `<h1>Hello</h1><iframe src="data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>"></iframe><iframe src="data:text/html,<h1>Should be invisible</h1>" style="display: none;"></iframe>`, 'text/html');
+  server.setContent(
+    '/',
+    `<h1>Hello</h1><iframe src="data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>"></iframe><iframe src="data:text/html,<h1>Should be invisible</h1>" style="display: none;"></iframe>`,
+    'text/html'
+  );
 
   const { snapshot } = await cli('open', server.PREFIX);
   expect(snapshot).toContain(`- button "World" [ref=f1e2]`);
@@ -320,10 +346,14 @@ test('click button with wrong css selector', async ({ cli, server }) => {
   expect(output).toContain(`"#target" does not match any elements.`);
 
   const { output: invalidError } = await cli('click', 'button "Submit"');
-  expect(invalidError).toContain(`"button "Submit"" is not a valid target. Use a ref from the page snapshot (e.g. "e5"), a CSS selector, or a locator (e.g. "getByRole('button', { name: 'Submit' })").`);
+  expect(invalidError).toContain(
+    `"button "Submit"" is not a valid target. Use a ref from the page snapshot (e.g. "e5"), a CSS selector, or a locator (e.g. "getByRole('button', { name: 'Submit' })").`
+  );
 
   const { output: refError } = await cli('click', 'button [ref=e2]');
-  expect(refError).toContain(`"button [ref=e2]" does not match any elements. To use the element with [ref=e2] from the page snapshot, pass "e2" as the target.`);
+  expect(refError).toContain(
+    `"button [ref=e2]" does not match any elements. To use the element with [ref=e2] from the page snapshot, pass "e2" as the target.`
+  );
 });
 
 test('partial snapshot', async ({ cli, server }) => {
@@ -342,18 +372,22 @@ test('partial snapshot', async ({ cli, server }) => {
   expect(noMatchError).toContain(`"#target" does not match any element`);
 });
 
-test('partial snapshot by ref', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/347' } }, async ({ cli, server }) => {
-  server.setContent('/', `<button id=one>Submit</button><button id=two>Cancel</button>`, 'text/html');
-  const { snapshot } = await cli('open', server.PREFIX);
-  expect(snapshot).toContain('- button "Submit" [ref=e2]');
-  expect(snapshot).toContain('- button "Cancel" [ref=e3]');
+test(
+  'partial snapshot by ref',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/347' } },
+  async ({ cli, server }) => {
+    server.setContent('/', `<button id=one>Submit</button><button id=two>Cancel</button>`, 'text/html');
+    const { snapshot } = await cli('open', server.PREFIX);
+    expect(snapshot).toContain('- button "Submit" [ref=e2]');
+    expect(snapshot).toContain('- button "Cancel" [ref=e3]');
 
-  const { inlineSnapshot: partialSnapshot } = await cli('snapshot', 'e3');
-  expect(partialSnapshot).toBe(`- button "Cancel" [ref=e3]`);
+    const { inlineSnapshot: partialSnapshot } = await cli('snapshot', 'e3');
+    expect(partialSnapshot).toBe(`- button "Cancel" [ref=e3]`);
 
-  const { output: missingRefError } = await cli('snapshot', 'e999');
-  expect(missingRefError).toContain(`Ref e999 not found in the current page snapshot.`);
-});
+    const { output: missingRefError } = await cli('snapshot', 'e999');
+    expect(missingRefError).toContain(`Ref e999 not found in the current page snapshot.`);
+  }
+);
 
 test('snapshot depth', async ({ cli, server }) => {
   server.setContent('/', `<ul><li><button id=one>Submit</button></li><li><button id=two>Cancel</button></li></ul>`, 'text/html');
@@ -373,10 +407,14 @@ test('snapshot depth', async ({ cli, server }) => {
 });
 
 test('snapshot --boxes', async ({ cli, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <style>body { margin: 0; }</style>
     <button style="position:absolute;left:100px;top:50px;width:80px;height:40px;margin:0;padding:0;border:0;">click</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await cli('open', server.PREFIX);
 
   const { inlineSnapshot } = await cli('snapshot', '--boxes');
@@ -414,17 +452,21 @@ test('--raw on command without output', async ({ cli, server }) => {
   expect(output).not.toContain('Page URL');
 });
 
-test('tool error exits with non-zero code', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42028' } }, async ({ cli, server }) => {
-  await cli('open', server.HELLO_WORLD);
+test(
+  'tool error exits with non-zero code',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42028' } },
+  async ({ cli, server }) => {
+    await cli('open', server.HELLO_WORLD);
 
-  const { output, exitCode } = await cli('click', 'e999');
-  expect(output).toContain('Ref e999 not found in the current page snapshot.');
-  expect(exitCode).toBe(1);
+    const { output, exitCode } = await cli('click', 'e999');
+    expect(output).toContain('Ref e999 not found in the current page snapshot.');
+    expect(exitCode).toBe(1);
 
-  const { output: jsonOutput, exitCode: jsonExitCode } = await cli('--json', 'click', 'e999');
-  expect(JSON.parse(jsonOutput).isError).toBe(true);
-  expect(jsonExitCode).toBe(1);
-});
+    const { output: jsonOutput, exitCode: jsonExitCode } = await cli('--json', 'click', 'e999');
+    expect(JSON.parse(jsonOutput).isError).toBe(true);
+    expect(jsonExitCode).toBe(1);
+  }
+);
 
 test('codegen escapes single quotes in user input', async ({ cli, server }) => {
   server.setContent('/', `<input type=text>`, 'text/html');

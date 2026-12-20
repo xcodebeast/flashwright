@@ -18,7 +18,7 @@ import { kCoverageStashError, kCoverageStashPrefix, takeBranchCounters, takeCoun
 
 import type { IstanbulCoverage, IstanbulCoverageDelta, IstanbulFileCoverageDelta } from '@isomorphic/istanbulCoverage';
 
-// Reports `__coverage__` as a delta: reading resets the counters, maps are sent once per file.
+/** Reports `__coverage__` as a delta: reading resets the counters, maps are sent once per file. */
 export class CoverageScript {
   private _global: typeof globalThis;
   private _takeName: string;
@@ -32,7 +32,7 @@ export class CoverageScript {
     this._sessionId = sessionId;
     (global as any)[takeName] = Object.assign(() => this.take(), { dispose: () => this.dispose() });
     this._resetCounters();
-    // Counters die with the document and unload-time calls are not delivered.
+    /** Counters die with the document and unload-time calls are not delivered. */
     global.addEventListener('pagehide', this._onPageHide);
   }
 
@@ -53,24 +53,27 @@ export class CoverageScript {
   take(): string[] {
     const chunks = takeCoverageStashes(this._global, this._sessionId);
     const delta = this._takeCurrent();
-    if (delta)
+    if (delta) {
       chunks.push(JSON.stringify({ data: delta }));
+    }
     return chunks;
   }
 
   private _takeCurrent(): IstanbulCoverageDelta | undefined {
     const coverage: IstanbulCoverage | undefined = (this._global as any).__coverage__;
-    if (!coverage)
+    if (!coverage) {
       return undefined;
+    }
     const delta: IstanbulCoverageDelta = {};
     for (const [file, fileCoverage] of Object.entries(coverage)) {
       const s = takeCounters(fileCoverage.s);
       const f = takeCounters(fileCoverage.f);
       const b = takeBranchCounters(fileCoverage.b);
-      // Every file is reported once, so that the never hit ones are accounted for.
+      /** Every file is reported once, so that the never hit ones are accounted for. */
       const isFirstReport = !this._reportedFiles.has(file);
-      if (!isFirstReport && !s && !f && !b)
+      if (!isFirstReport && !s && !f && !b) {
         continue;
+      }
       const entry: IstanbulFileCoverageDelta = { path: fileCoverage.path, s: s || {}, f: f || {}, b: b || {} };
       if (isFirstReport) {
         entry.statementMap = fileCoverage.statementMap;
@@ -85,18 +88,18 @@ export class CoverageScript {
 
   private _stashCurrent() {
     const delta = this._takeCurrent();
-    if (!delta)
+    if (!delta) {
       return;
-    // Several documents can pick up the same stash, the id discards the copies.
+    }
+    /** Several documents can pick up the same stash, the id discards the copies. */
     const id = Math.random().toString(36).slice(2);
     try {
       this._global.localStorage.setItem(kCoverageStashPrefix + this._sessionId + '.' + id, JSON.stringify({ id, data: delta }));
     } catch (error) {
-      // The counters are lost, the next take surfaces the error.
+      /** The counters are lost, the next take surfaces the error. */
       try {
         this._global.localStorage.setItem(stashErrorKey(this._sessionId), String(error));
-      } catch {
-      }
+      } catch {}
     }
   }
 }
@@ -105,7 +108,7 @@ function stashErrorKey(sessionId: string) {
   return kCoverageStashPrefix + 'error.' + sessionId;
 }
 
-// Stashes of other sessions are stale, e.g. left by a previous run in a persistent profile.
+/** Stashes of other sessions are stale, e.g. left by a previous run in a persistent profile. */
 export function takeCoverageStashes(global: typeof globalThis, sessionId: string): string[] {
   const result: string[] = [];
   let storage: Storage;
@@ -123,14 +126,16 @@ export function takeCoverageStashes(global: typeof globalThis, sessionId: string
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    if (key && key.startsWith(kCoverageStashPrefix))
+    if (key && key.startsWith(kCoverageStashPrefix)) {
       keys.push(key);
+    }
   }
   for (const key of keys) {
     const json = key.startsWith(sessionPrefix) ? storage.getItem(key) : undefined;
     storage.removeItem(key);
-    if (json)
+    if (json) {
       result.push(json);
+    }
   }
   return result;
 }

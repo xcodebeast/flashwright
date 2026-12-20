@@ -17,10 +17,14 @@
 import { test, expect, parseResponse } from './fixtures';
 
 test('ini config sets viewport', async ({ startClient, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <title>Test</title>
     <script>document.title = window.innerWidth + 'x' + window.innerHeight</script>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   const { client } = await startClient({
     config: `
@@ -28,10 +32,12 @@ test('ini config sets viewport', async ({ startClient, server }) => {
     `,
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX },
+    })
+  ).toHaveResponse({
     page: expect.stringContaining('640x480'),
   });
 });

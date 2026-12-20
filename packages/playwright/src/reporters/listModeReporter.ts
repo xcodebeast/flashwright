@@ -26,9 +26,9 @@ import type { ReporterV2 } from './reporterV2';
 class ListModeReporter implements ReporterV2 {
   private config!: FullConfig;
   private screen: TerminalScreen;
-  private _options: { screen?: TerminalScreen, includeTestId?: boolean };
+  private _options: { screen?: TerminalScreen; includeTestId?: boolean };
 
-  constructor(options: { screen?: TerminalScreen, includeTestId?: boolean } = {}) {
+  constructor(options: { screen?: TerminalScreen; includeTestId?: boolean } = {}) {
     this._options = options;
     this.screen = options?.screen ?? terminalScreen;
   }
@@ -46,7 +46,7 @@ class ListModeReporter implements ReporterV2 {
     const tests = suite.allTests();
     const files = new Set<string>();
     for (const test of tests) {
-      // root, project, file, ...describes, test
+      /** root, project, file, ...describes, test */
       const [, projectName, , ...titles] = test.titlePath();
       const location = `${path.relative(this.config.rootDir, test.location.file)}:${test.location.line}:${test.location.column}`;
       const testId = this._options.includeTestId ? `[id=${test.id}] ` : '';

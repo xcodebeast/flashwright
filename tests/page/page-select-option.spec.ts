@@ -78,7 +78,7 @@ it('should select single option by multiple attributes', async ({ page, server }
 
 it('should not select single option when some attributes do not match', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
-  await page.$eval('select', s => s.value = undefined);
+  await page.$eval('select', s => (s.value = undefined));
   try {
     await page.selectOption('select', { value: 'green', label: 'Brown' }, { timeout: 1000 });
   } catch (e) {
@@ -96,11 +96,8 @@ it('should select only first option', async ({ page, server }) => {
 
 it('should not throw when select causes navigation', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
-  await page.$eval('select', select => select.addEventListener('input', () => window.location.href = '/empty.html'));
-  await Promise.all([
-    page.selectOption('select', 'blue'),
-    page.waitForNavigation(),
-  ]);
+  await page.$eval('select', select => select.addEventListener('input', () => (window.location.href = '/empty.html')));
+  await Promise.all([page.selectOption('select', 'blue'), page.waitForNavigation()]);
   expect(page.url()).toContain('empty.html');
 });
 
@@ -130,7 +127,7 @@ it('should respect event bubbling', async ({ page, server }) => {
 it('should throw when element is not a <select>', async ({ page, server }) => {
   let error = null;
   await page.goto(server.PREFIX + '/input/select.html');
-  await page.selectOption('body', '').catch(e => error = e);
+  await page.selectOption('body', '').catch(e => (error = e));
   expect(error.message).toContain('Element is not a <select> element');
 });
 
@@ -163,7 +160,7 @@ it('should not allow null items', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
   await page.evaluate(() => window['makeMultiple']());
   let error = null;
-  await page.selectOption('select', ['blue', null, 'black', 'magenta']).catch(e => error = e);
+  await page.selectOption('select', ['blue', null, 'black', 'magenta']).catch(e => (error = e));
   expect(error.message).toContain('options[1]: expected object, got null');
 });
 
@@ -191,7 +188,7 @@ it('should deselect all options when passed no values for a select without multi
   expect(await page.$eval('select', select => Array.from(select.options).every(option => !option.selected))).toEqual(true);
 });
 
-it('should throw if passed wrong types', async ({ page, server }) => {
+it('should throw if passed wrong types', async ({ page, server: _server }) => {
   let error;
   await page.setContent('<select><option value="12"/></select>');
 
@@ -231,10 +228,10 @@ it('should throw if passed wrong types', async ({ page, server }) => {
   }
   expect(error.message).toContain('options[0].index: expected integer, got string');
 });
-// @see https://github.com/GoogleChrome/puppeteer/issues/3327
+/** @see https://github.com/GoogleChrome/puppeteer/issues/3327 */
 it('should work when re-defining top-level Event class', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
-  await page.evaluate(() => window.Event = null);
+  await page.evaluate(() => (window.Event = null));
   await page.selectOption('select', 'blue');
   expect(await page.evaluate(() => window['result'].onInput)).toEqual(['blue']);
   expect(await page.evaluate(() => window['result'].onChange)).toEqual(['blue']);
@@ -242,9 +239,9 @@ it('should work when re-defining top-level Event class', async ({ page, server }
 
 it('should wait for option to be present', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
-  const selectPromise  = page.selectOption('select', 'scarlet');
+  const selectPromise = page.selectOption('select', 'scarlet');
   let didSelect = false;
-  void selectPromise.then(() => didSelect = true);
+  void selectPromise.then(() => (didSelect = true));
   await giveItAChanceToResolve(page);
   expect(didSelect).toBe(false);
   await page.$eval('select', select => {
@@ -260,9 +257,9 @@ it('should wait for option to be present', async ({ page, server }) => {
 it('should wait for option index to be present', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
   const len = await page.$eval('select', select => select.options.length);
-  const selectPromise  = page.selectOption('select', { index: len });
+  const selectPromise = page.selectOption('select', { index: len });
   let didSelect = false;
-  void selectPromise.then(() => didSelect = true);
+  void selectPromise.then(() => (didSelect = true));
   await giveItAChanceToResolve(page);
   expect(didSelect).toBe(false);
   await page.$eval('select', select => {
@@ -278,9 +275,9 @@ it('should wait for option index to be present', async ({ page, server }) => {
 it('should wait for multiple options to be present', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/select.html');
   await page.evaluate(() => window['makeMultiple']());
-  const selectPromise  = page.selectOption('select', ['green', 'scarlet']);
+  const selectPromise = page.selectOption('select', ['green', 'scarlet']);
   let didSelect = false;
-  void selectPromise.then(() => didSelect = true);
+  void selectPromise.then(() => (didSelect = true));
   await giveItAChanceToResolve(page);
   expect(didSelect).toBe(false);
   await page.$eval('select', select => {
@@ -308,18 +305,26 @@ it('input event.composed should be true and cross shadow dom boundary', async ({
   await page.locator('body').evaluate(select => {
     (window as any).firedBodyEvents = [];
     for (const event of ['input', 'change']) {
-      select.addEventListener(event, e => {
-        (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
-      }, false);
+      select.addEventListener(
+        event,
+        e => {
+          (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
+        },
+        false
+      );
     }
   });
 
   await page.locator('select').evaluate(select => {
     (window as any).firedEvents = [];
     for (const event of ['input', 'change']) {
-      select.addEventListener(event, e => {
-        (window as any).firedEvents.push(e.type + ':' + e.composed);
-      }, false);
+      select.addEventListener(
+        event,
+        e => {
+          (window as any).firedEvents.push(e.type + ':' + e.composed);
+        },
+        false
+      );
     }
   });
   await page.selectOption('select', 'blue');
@@ -372,7 +377,10 @@ it('should wait for option to be enabled', async ({ page }) => {
     </script>
   `);
 
-  const error = await page.locator('select').selectOption('two', { timeout: 1000 }).catch(e => e);
+  const error = await page
+    .locator('select')
+    .selectOption('two', { timeout: 1000 })
+    .catch(e => e);
   expect(error.message).toContain('option being selected is not enabled');
 
   const selectPromise = page.locator('select').selectOption('two');
@@ -404,7 +412,10 @@ it('should wait for optgroup to be enabled', async ({ page }) => {
     </script>
   `);
 
-  const error = await page.locator('select').selectOption('two', { timeout: 1000 }).catch(e => e);
+  const error = await page
+    .locator('select')
+    .selectOption('two', { timeout: 1000 })
+    .catch(e => e);
   expect(error.message).toContain('option being selected is not enabled');
 
   const selectPromise = page.locator('select').selectOption('two');

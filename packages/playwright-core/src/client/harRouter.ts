@@ -28,12 +28,13 @@ export class HarRouter {
   private _localUtils: LocalUtils;
   private _harId: string;
   private _notFoundAction: HarNotFoundAction;
-  private _options: { urlMatch?: URLMatch; baseURL?: string; };
+  private _options: { urlMatch?: URLMatch; baseURL?: string };
 
   static async create(localUtils: LocalUtils, file: string, notFoundAction: HarNotFoundAction, options: { urlMatch?: URLMatch }): Promise<HarRouter> {
     const { harId, error } = await localUtils.harOpen({ file });
-    if (error)
+    if (error) {
       throw new Error(error);
+    }
     return new HarRouter(localUtils, harId!, notFoundAction, options);
   }
 
@@ -51,9 +52,9 @@ export class HarRouter {
       harId: this._harId,
       url: request.url(),
       method: request.method(),
-      headers: (await request.headersArray()),
+      headers: await request.headersArray(),
       postData: request.postDataBuffer() || undefined,
-      isNavigationRequest: request.isNavigationRequest()
+      isNavigationRequest: request.isNavigationRequest(),
     });
 
     if (response.action === 'redirect') {
@@ -63,43 +64,50 @@ export class HarRouter {
     }
 
     if (response.action === 'fulfill') {
-      // If the response status is -1, the request was canceled or stalled, so we just stall it here.
-      // See https://github.com/microsoft/playwright/issues/29311.
-      // TODO: it'd be better to abort such requests, but then we likely need to respect the timing,
-      // because the request might have been stalled for a long time until the very end of the
-      // test when HAR was recorded but we'd abort it immediately.
-      if (response.status === -1)
+      /**
+       * If the response status is -1, the request was canceled or stalled, so we just stall it here.
+       * See https://github.com/microsoft/playwright/issues/29311.
+       * TODO: it'd be better to abort such requests, but then we likely need to respect the timing,
+       * because the request might have been stalled for a long time until the very end of the
+       * test when HAR was recorded but we'd abort it immediately.
+       */
+      if (response.status === -1) {
         return;
+      }
 
-
-      // route.fulfill does not support multiple set-cookie headers. We need to merge them into one.
-      const transformedHeaders = response.headers!.reduce((headersMap, { name, value }) => {
-        if (name.toLowerCase() !== 'set-cookie') {
-          // non-set-cookie header gets set as-is
-          headersMap[name] = value;
-        } else {
-          // first set-cookie header gets included as-is
-          if (!headersMap['set-cookie'])
-            headersMap['set-cookie'] = value;
-          else
-            // subsequent set-cookie headers get appended to existing header
-            headersMap['set-cookie'] += `\n${value}`;
-
-        }
-        return headersMap;
-      }, {} as Record<string, string>);
+      /** route.fulfill does not support multiple set-cookie headers. We need to merge them into one. */
+      const transformedHeaders = response.headers!.reduce(
+        (headersMap, { name, value }) => {
+          if (name.toLowerCase() !== 'set-cookie') {
+            /** non-set-cookie header gets set as-is */
+            headersMap[name] = value;
+          } else {
+            /** first set-cookie header gets included as-is */
+            if (!headersMap['set-cookie']) {
+              headersMap['set-cookie'] = value;
+            } else
+            /** subsequent set-cookie headers get appended to existing header */
+            {
+              headersMap['set-cookie'] += `\n${value}`;
+            }
+          }
+          return headersMap;
+        },
+        {} as Record<string, string>
+      );
 
       await route.fulfill({
         status: response.status,
         headers: transformedHeaders,
-        body: response.body!
+        body: response.body!,
       });
       return;
     }
 
-    if (response.action === 'error')
+    if (response.action === 'error') {
       debugLogger.log('api', 'HAR: ' + response.message!);
-    // Report the error, but fall through to the default handler.
+    }
+    /** Report the error, but fall through to the default handler. */
 
     if (this._notFoundAction === 'abort') {
       await route.abort();

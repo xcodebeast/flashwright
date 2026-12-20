@@ -63,7 +63,7 @@ it('should fall back async', async ({ page, server }) => {
 
 it('should not chain fulfill', async ({ page, server }) => {
   let failed = false;
-  await page.route('**/empty.html', route => {
+  await page.route('**/empty.html', _route => {
     failed = true;
   });
   await page.route('**/empty.html', route => {
@@ -80,7 +80,7 @@ it('should not chain fulfill', async ({ page, server }) => {
 
 it('should not chain abort', async ({ page, server }) => {
   let failed = false;
-  await page.route('**/empty.html', route => {
+  await page.route('**/empty.html', _route => {
     failed = true;
   });
   await page.route('**/empty.html', route => {
@@ -101,7 +101,7 @@ it('should fall back after exception', async ({ page, server }) => {
   await page.route('**/empty.html', async route => {
     try {
       await route.fulfill({ response: {} as any });
-    } catch (e) {
+    } catch {
       void route.fallback();
     }
   });
@@ -109,12 +109,20 @@ it('should fall back after exception', async ({ page, server }) => {
 });
 
 it('should chain once', async ({ page, server }) => {
-  await page.route('**/empty.html', route => {
-    void route.fulfill({ status: 200, body: 'fulfilled one' });
-  }, { times: 1 });
-  await page.route('**/empty.html', route => {
-    void route.fallback();
-  }, { times: 1 });
+  await page.route(
+    '**/empty.html',
+    route => {
+      void route.fulfill({ status: 200, body: 'fulfilled one' });
+    },
+    { times: 1 }
+  );
+  await page.route(
+    '**/empty.html',
+    route => {
+      void route.fallback();
+    },
+    { times: 1 }
+  );
   const response = await page.goto(server.EMPTY_PAGE);
   const body = await response.body();
   expect(body.toString()).toEqual('fulfilled one');
@@ -131,17 +139,14 @@ it('should amend HTTP headers', async ({ page, server }) => {
     void route.fallback({ headers: { ...route.request().headers(), FOO: 'bar' } });
   });
   await page.goto(server.EMPTY_PAGE);
-  const [request] = await Promise.all([
-    server.waitForRequest('/sleep.zzz'),
-    page.evaluate(() => fetch('/sleep.zzz'))
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/sleep.zzz'), page.evaluate(() => fetch('/sleep.zzz'))]);
   values.push(request.headers['foo']);
   expect(values).toEqual(['bar', 'bar', 'bar']);
 });
 
-it('should delete header with undefined value', async ({ page, server, browserName }) => {
+it('should delete header with undefined value', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/empty.html');
-  server.setRoute('/something', (request, response) => {
+  server.setRoute('/something', (_request, response) => {
     response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
     response.end('done');
   });
@@ -155,8 +160,8 @@ it('should delete header with undefined value', async ({ page, server, browserNa
     void route.fallback({
       headers: {
         ...headers,
-        foo: undefined
-      }
+        foo: undefined,
+      },
     });
   });
   const [text, serverRequest] = await Promise.all([
@@ -165,11 +170,11 @@ it('should delete header with undefined value', async ({ page, server, browserNa
         headers: {
           foo: 'a',
           bar: 'b',
-        }
+        },
       });
       return data.text();
     }, server.PREFIX + '/something'),
-    server.waitForRequest('/something')
+    server.waitForRequest('/something'),
   ]);
   expect(text).toBe('done');
   expect(interceptedRequest.headers()['foo']).toEqual(undefined);
@@ -189,10 +194,7 @@ it('should amend method', async ({ page, server }) => {
   });
   await page.route('**/*', route => route.fallback({ method: 'POST' }));
 
-  const [request] = await Promise.all([
-    page.waitForRequest('**/sleep.zzz'),
-    page.evaluate(() => fetch('/sleep.zzz'))
-  ]);
+  const [request] = await Promise.all([page.waitForRequest('**/sleep.zzz'), page.evaluate(() => fetch('/sleep.zzz'))]);
   expect(method).toBe('POST');
   expect(request.method()).toBe('POST');
   expect((await sRequest).method).toBe('POST');
@@ -230,7 +232,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect(postData).toBe('doggo');
     expect((await serverRequest.postBody).toString('utf8')).toBe('doggo');
@@ -249,7 +251,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     const buffer = await serverRequest.postBody;
     expect(postDataBuffer.length).toBe(arr.length);
@@ -272,7 +274,7 @@ it.describe('post data', () => {
     });
     const [serverRequest] = await Promise.all([
       server.waitForRequest('/sleep.zzz'),
-      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' }))
+      page.evaluate(() => fetch('/sleep.zzz', { method: 'POST', body: 'birdy' })),
     ]);
     expect(postData).toEqual({ foo: 'bar' });
     expect((await serverRequest.postBody).toString('utf8')).toBe('{"foo":"bar"}');

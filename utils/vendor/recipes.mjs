@@ -14,16 +14,18 @@
  * limitations under the License.
  */
 
-// Flashwright: the hard forks in vendor/, see vendor.mjs and vendor/README.md.
-//
-// Each recipe pins an upstream package and lists:
-// - entries: the modules Flashwright imports; only files reachable from them are kept;
-// - types: the same for TypeScript declarations;
-// - patches: exact replacements, file -> [from, to][], that cut the parts Flashwright does not use;
-// - inline: helper packages (name -> version) copied into deps/ instead of staying dependencies;
-// - files: other files to copy as they are;
-// - aliases: import specifier -> path in the fork for the build (esbuild maps subpaths too);
-// - typeAliases: the same for TypeScript, mirrored in tsconfig.json "paths".
+/**
+ * Flashwright: the hard forks in vendor/, see vendor.mjs and vendor/README.md.
+ *
+ * Each recipe pins an upstream package and lists:
+ * - entries: the modules Flashwright imports; only files reachable from them are kept;
+ * - types: the same for TypeScript declarations;
+ * - patches: exact replacements, file -> [from, to][], that cut the parts Flashwright does not use;
+ * - inline: helper packages (name -> version) copied into deps/ instead of staying dependencies;
+ * - files: other files to copy as they are;
+ * - aliases: import specifier -> path in the fork for the build (esbuild maps subpaths too);
+ * - typeAliases: the same for TypeScript, mirrored in tsconfig.json "paths".
+ */
 
 const removeLine = line => [line + '\n', ''];
 
@@ -34,7 +36,7 @@ export const recipes = {
     entries: ['index.js'],
     types: ['index.d.ts'],
     patches: {
-      // Only English messages, no JSON Schema import, no schema compiler.
+      /** Only English messages, no JSON Schema import, no schema compiler. */
       'v4/classic/external.js': [
         removeLine('export * as locales from "../locales/index.js";'),
         removeLine('export { fromJSONSchema } from "./from-json-schema.js";'),
@@ -67,11 +69,11 @@ export const recipes = {
     package: '@modelcontextprotocol/sdk',
     version: '1.32.2',
     dir: 'mcp-sdk',
-    // The server side over stdio, SSE and streamable HTTP. Tests use the upstream client.
+    /** The server side over stdio, SSE and streamable HTTP. Tests use the upstream client. */
     entries: ['dist/esm/server/index.js', 'dist/esm/server/stdio.js', 'dist/esm/server/sse.js', 'dist/esm/server/streamableHttp.js', 'dist/esm/types.js'],
     types: ['dist/esm/server/index.d.ts', 'dist/esm/server/stdio.d.ts', 'dist/esm/server/sse.d.ts', 'dist/esm/server/streamableHttp.d.ts', 'dist/esm/types.d.ts', 'dist/esm/shared/transport.d.ts'],
     patches: {
-      // No JSON Schema validator: it only checks elicitation answers, which Flashwright never asks for.
+      /** No JSON Schema validator: it only checks elicitation answers, which Flashwright never asks for. */
       'dist/esm/server/index.js': [
         removeLine(`import { AjvJsonSchemaValidator } from '../validation/ajv-provider.js';`),
         ['this._jsonSchemaValidator = options?.jsonSchemaValidator ?? new AjvJsonSchemaValidator();', 'this._jsonSchemaValidator = options?.jsonSchemaValidator ?? noJsonSchemaValidator;'],
@@ -82,7 +84,7 @@ export const recipes = {
 };
 export class Server extends Protocol {`],
       ],
-      // Zod 4 only: Flashwright's schemas are all Zod 4.
+      /** Zod 4 only: Flashwright's schemas are all Zod 4. */
       'dist/esm/server/zod-compat.js': [
         removeLine(`import * as z3rt from 'zod/v3';`),
         [`import * as z4mini from 'zod/v4-mini';`, `import * as z4mini from 'zod';`],
@@ -112,7 +114,7 @@ export class Server extends Protocol {`],
       'content-type': '1.0.5',
     },
     inlinePatches: {
-      // Only the request listener; the WebSocket helper needs all of Hono.
+      /** Only the request listener; the WebSocket helper needs all of Hono. */
       '@hono/node-server': {
         'dist/index.mjs': [
           removeLine('import { defineWebSocketHelper } from "hono/ws";'),
@@ -131,13 +133,17 @@ export class Server extends Protocol {`],
     package: '@zip.js/zip.js',
     version: '2.24.0',
     dir: 'zip.js',
-    // Reading and writing in the page itself, with the browser's compression streams. The writer is
-    // imported on its own, so that the HTML report and the trace viewer, which only read, leave it out.
+    /**
+     * Reading and writing in the page itself, with the browser's compression streams. The writer is
+     * imported on its own, so that the HTML report and the trace viewer, which only read, leave it out.
+     */
     entries: ['lib/zip-core.js', 'lib/zip-core-writer.js'],
     types: ['index.d.ts'],
     patches: {
-      // The trace viewer's service worker is a classic script, where import.meta does not parse.
-      // The base URI only locates the worker and WebAssembly files, which Flashwright turns off.
+      /**
+       * The trace viewer's service worker is a classic script, where import.meta does not parse.
+       * The base URI only locates the worker and WebAssembly files, which Flashwright turns off.
+       */
       'lib/zip-core-base.js': [
         removeLine('export * from "./zip-core-writer.js";'),
         [`try {
@@ -146,7 +152,7 @@ export class Server extends Protocol {`],
 	// ignored
 }`, ''],
       ],
-      // A static import: the dynamic one makes Vite add a preload helper that reads import.meta.
+      /** A static import: the dynamic one makes Vite add a preload helper that reads import.meta. */
       'lib/core/zip-writer.js': [
         [`	PASS_THROUGH_COMPRESSED
 } from "./options.js";
@@ -169,7 +175,7 @@ import { ZipReader, getEntryDataDescriptorLength } from "./zip-reader.js";
   'enquirer': {
     package: 'enquirer',
     version: '2.4.1',
-    // The prompts watch mode asks with: multiselect and text.
+    /** The prompts watch mode asks with: multiselect and text. */
     entries: ['index.js'],
     types: ['index.d.ts'],
     patches: {
@@ -221,9 +227,9 @@ define('Text', () => require('./text'));`],
   'open': {
     package: 'open',
     version: '11.0.4',
-    // One package instead of twelve: its helpers come along in deps/.
+    /** One package instead of twelve: its helpers come along in deps/. */
     entries: ['index.js'],
-    // Shipped next to the bundle, for Linux without xdg-open.
+    /** Shipped next to the bundle, for Linux without xdg-open. */
     files: ['xdg-open'],
     types: ['index.d.ts'],
     inline: {
@@ -245,7 +251,7 @@ define('Text', () => require('./text'));`],
   'debug': {
     package: 'debug',
     version: '4.4.3',
-    // Node only: the browser build is for Electron renderers and web pages.
+    /** Node only: the browser build is for Electron renderers and web pages. */
     entries: ['src/index.js'],
     patches: {
       'src/index.js': [
@@ -266,7 +272,7 @@ define('Text', () => require('./text'));`],
   'jest-message-util': {
     package: 'jest-message-util',
     version: '30.5.1',
-    // Stack formatting for toThrow failures. Without jest-util, graceful-fs and picomatch.
+    /** Stack formatting for toThrow failures. Without jest-util, graceful-fs and picomatch. */
     entries: ['build/index.js'],
     types: ['build/index.d.ts'],
     patches: {
@@ -274,13 +280,13 @@ define('Text', () => require('./text'));`],
         ['var fs = _interopRequireWildcard(require("graceful-fs"));', '// Flashwright: only reads files, as fs does.\nvar fs = _interopRequireWildcard(require("fs"));'],
         removeLine('var _picomatch = _interopRequireDefault(require("picomatch"));'),
         removeLine('var _jestUtil = require("jest-util");'),
-        // Flashwright passes an empty testMatch.
+        /** Flashwright passes an empty testMatch. */
         ['if (config.testMatch && config.testMatch.length > 0 && (0, _picomatch.default)(config.testMatch)(filePath) || filePath === relativeTestPath) {', 'if (filePath === relativeTestPath) {'],
-        // jest-util's isError.
+        /** jest-util's isError. */
         ['return (0, _jestUtil.isError)(error) || error instanceof Error;', `return (typeof Error.isError === 'function' ? Error.isError : require("util/types").isNativeError)(error) || error instanceof Error;`],
       ],
     },
-    // The Babel 7 code frame (1-based columns) and its helpers, as jest-message-util depends on them.
+    /** The Babel 7 code frame (1-based columns) and its helpers, as jest-message-util depends on them. */
     inline: {
       '@babel/code-frame': '7.29.7',
       '@babel/helper-validator-identifier': '7.29.7',

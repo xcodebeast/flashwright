@@ -71,7 +71,10 @@ it('should drop multiple file payloads', async ({ page }) => {
     ],
   });
   const info = await getDropInfo(page);
-  expect(info.files.map((f: any) => [f.name, f.text])).toEqual([['a.txt', 'AAA'], ['b.txt', 'BB']]);
+  expect(info.files.map((f: any) => [f.name, f.text])).toEqual([
+    ['a.txt', 'AAA'],
+    ['b.txt', 'BB'],
+  ]);
 });
 
 it('should drop a file by local path', async ({ page }, testInfo) => {
@@ -111,13 +114,15 @@ it('should drop files and data together', async ({ page }) => {
 });
 
 it('should throw when target does not accept drop', async ({ page }) => {
-  // Dropzone without preventDefault on dragover.
+  /** Dropzone without preventDefault on dragover. */
   await page.setContent(`
     <div id="dropzone" style="width: 200px; height: 100px;"></div>
   `);
-  await expect(page.locator('#dropzone').drop({
-    data: { 'text/plain': 'nope' },
-  })).rejects.toThrow(/drop target did not accept the drop/i);
+  await expect(
+    page.locator('#dropzone').drop({
+      data: { 'text/plain': 'nope' },
+    })
+  ).rejects.toThrow(/drop target did not accept the drop/i);
 });
 
 it('should throw when neither files nor data provided', async ({ page }) => {

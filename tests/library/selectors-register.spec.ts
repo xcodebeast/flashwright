@@ -23,15 +23,15 @@ const createTagSelector = () => ({
   },
   queryAll(root, selector) {
     return Array.from(root.querySelectorAll(selector));
-  }
+  },
 });
 
 it('should work', async ({ playwright, browser }) => {
-  // Register one engine before creating context.
+  /** Register one engine before creating context. */
   await playwright.selectors.register('tag', `(${createTagSelector.toString()})()`);
 
   const context = await browser.newContext();
-  // Register another engine after creating context.
+  /** Register another engine after creating context. */
   await playwright.selectors.register('tag2', `(${createTagSelector.toString()})()`);
 
   const page = await context.newPage();
@@ -45,7 +45,7 @@ it('should work', async ({ playwright, browser }) => {
   expect(await page.$eval('tag2=SPAN', e => e.nodeName)).toBe('SPAN');
   expect(await page.$$eval('tag2=DIV', es => es.length)).toBe(2);
 
-  // Selector names are case-sensitive.
+  /** Selector names are case-sensitive. */
   const error = await page.$('tAG=DIV').catch(e => e);
   expect(error.message).toContain('Unknown engine "tAG" while parsing selector tAG=DIV');
 
@@ -58,7 +58,7 @@ it('should work when registered on global', async ({ browser, mode }) => {
   await require('@playwright/test').selectors.register('oop-tag', `(${createTagSelector.toString()})()`);
 
   const context = await browser.newContext();
-  // Register another engine after creating context.
+  /** Register another engine after creating context. */
   await require('@playwright/test').selectors.register('oop-tag2', `(${createTagSelector.toString()})()`);
 
   const page = await context.newPage();
@@ -85,33 +85,33 @@ it('should work with path', async ({ playwright, browser, asset }) => {
 
 it('should work in main and isolated world', async ({ playwright, browser }) => {
   const createDummySelector = () => ({
-    query(root, selector) {
+    query(_root, _selector) {
       return window['__answer'];
     },
-    queryAll(root, selector) {
+    queryAll(_root, _selector) {
       return window['__answer'] ? [window['__answer'], document.body, document.documentElement] : [];
-    }
+    },
   });
   await playwright.selectors.register('main', createDummySelector);
   await playwright.selectors.register('isolated', createDummySelector, { contentScript: true });
   const page = await browser.newPage();
   await page.setContent('<div><span><section></section></span></div>');
-  await page.evaluate(() => window['__answer'] = document.querySelector('span'));
-  // Works in main if asked.
+  await page.evaluate(() => (window['__answer'] = document.querySelector('span')));
+  /** Works in main if asked. */
   expect(await page.$eval('main=ignored', e => e.nodeName)).toBe('SPAN');
   expect(await page.$eval('css=div >> main=ignored', e => e.nodeName)).toBe('SPAN');
-  expect(await page.$$eval('main=ignored', es => window['__answer'] !== undefined)).toBe(true);
+  expect(await page.$$eval('main=ignored', _es => window['__answer'] !== undefined)).toBe(true);
   expect(await page.$$eval('main=ignored', es => es.filter(e => e).length)).toBe(3);
-  // Works in isolated by default.
+  /** Works in isolated by default. */
   expect(await page.$('isolated=ignored')).toBe(null);
   expect(await page.$('css=div >> isolated=ignored')).toBe(null);
-  // $$eval always works in main, to avoid adopting nodes one by one.
-  expect(await page.$$eval('isolated=ignored', es => window['__answer'] !== undefined)).toBe(true);
+  /** $$eval always works in main, to avoid adopting nodes one by one. */
+  expect(await page.$$eval('isolated=ignored', _es => window['__answer'] !== undefined)).toBe(true);
   expect(await page.$$eval('isolated=ignored', es => es.filter(e => e).length)).toBe(3);
-  // At least one engine in main forces all to be in main.
+  /** At least one engine in main forces all to be in main. */
   expect(await page.$eval('main=ignored >> isolated=ignored', e => e.nodeName)).toBe('SPAN');
   expect(await page.$eval('isolated=ignored >> main=ignored', e => e.nodeName)).toBe('SPAN');
-  // Can be chained to css.
+  /** Can be chained to css. */
   expect(await page.$eval('main=ignored >> css=section', e => e.nodeName)).toBe('SECTION');
   await page.close();
 });
@@ -122,18 +122,18 @@ it('should handle errors', async ({ playwright, browser }) => {
   expect(error.message).toContain('Unknown engine "neverregister" while parsing selector neverregister=ignored');
 
   const createDummySelector = () => ({
-    query(root, selector) {
+    query(root, _selector) {
       return root.querySelector('dummy');
     },
-    queryAll(root, selector) {
+    queryAll(root, _selector) {
       return Array.from(root.querySelectorAll('dummy'));
-    }
+    },
   });
 
   error = await playwright.selectors.register('$', createDummySelector).catch(e => e);
   expect(error.message).toBe('selectors.register: Selector engine name may only contain [a-zA-Z0-9_] characters');
 
-  // Selector names are case-sensitive.
+  /** Selector names are case-sensitive. */
   await playwright.selectors.register('dummy', createDummySelector);
   await playwright.selectors.register('duMMy', createDummySelector);
 
@@ -145,10 +145,16 @@ it('should handle errors', async ({ playwright, browser }) => {
   await page.close();
 });
 
-it('should throw "already registered" error when registering', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36467' } }, async ({ playwright }) => {
-  await playwright.selectors.register('alreadyRegistered', createTagSelector);
-  await expect(playwright.selectors.register('alreadyRegistered', createTagSelector)).rejects.toThrowError('selectors.register: "alreadyRegistered" selector engine has been already registered');
-});
+it(
+  'should throw "already registered" error when registering',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36467' } },
+  async ({ playwright }) => {
+    await playwright.selectors.register('alreadyRegistered', createTagSelector);
+    await expect(playwright.selectors.register('alreadyRegistered', createTagSelector)).rejects.toThrowError(
+      'selectors.register: "alreadyRegistered" selector engine has been already registered'
+    );
+  }
+);
 
 it('should not rely on engines working from the root', async ({ playwright, browser }) => {
   const createValueEngine = () => ({
@@ -168,10 +174,10 @@ it('should not rely on engines working from the root', async ({ playwright, brow
 
 it('should throw a nice error if the selector returns a bad value', async ({ playwright, browser }) => {
   const createFakeEngine = () => ({
-    query(root, selector) {
+    query(_root, _selector) {
       return [document.body];
     },
-    queryAll(root, selector) {
+    queryAll(_root, _selector) {
       return [[document.body]];
     },
   });

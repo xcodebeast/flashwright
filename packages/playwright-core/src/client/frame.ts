@@ -19,7 +19,15 @@ import fs from 'fs';
 
 import { assertionAbortedMessage } from '@isomorphic/abortSignal';
 import { assert } from '@isomorphic/assert';
-import { getByAltTextSelector, getByLabelSelector, getByPlaceholderSelector, getByRoleSelector, getByTestIdSelector, getByTextSelector, getByTitleSelector } from '@isomorphic/locatorUtils';
+import {
+  getByAltTextSelector,
+  getByLabelSelector,
+  getByPlaceholderSelector,
+  getByRoleSelector,
+  getByTestIdSelector,
+  getByTextSelector,
+  getByTitleSelector,
+} from '@isomorphic/locatorUtils';
 import { kAnyFrameSelector } from '@isomorphic/selectorParser';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { EventEmitter } from './eventEmitter';
@@ -39,7 +47,16 @@ import { TimeoutSettings, kNoTimeout } from './timeoutSettings';
 import type { EvaluateOptions } from './jsHandle';
 import type { LocatorOptions } from './locator';
 import type { Page } from './page';
-import type { DropPayload, FilePayload, LifecycleEvent, SelectOption, SelectOptionOptions, StrictOptions, TimeoutOptions, WaitForFunctionOptions } from './types';
+import type {
+  DropPayload,
+  FilePayload,
+  LifecycleEvent,
+  SelectOption,
+  SelectOptionOptions,
+  StrictOptions,
+  TimeoutOptions,
+  WaitForFunctionOptions,
+} from './types';
 import type * as structs from '../../types/structs';
 import type * as api from '../../types/types';
 import type { ByRoleOptions } from '@isomorphic/locatorUtils';
@@ -47,10 +64,10 @@ import type { URLMatch } from '@isomorphic/urlMatch';
 import type * as channels from './channels';
 
 export type WaitForNavigationOptions = {
-  timeout?: number,
-  waitUntil?: LifecycleEvent,
-  url?: URLMatch,
-  signal?: AbortSignal,
+  timeout?: number;
+  waitUntil?: LifecycleEvent;
+  url?: URLMatch;
+  signal?: AbortSignal;
 };
 
 export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Frame {
@@ -78,8 +95,9 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     this._eventEmitter.setMaxListeners(0);
     this.webmcp = new WebMCP(this);
     this._parentFrame = Frame.fromNullable(initializer.parentFrame);
-    if (this._parentFrame)
+    if (this._parentFrame) {
       this._parentFrame._childFrames.add(this);
+    }
     this._name = initializer.name;
     this._url = initializer.url;
     this._loadStates = new Set(initializer.loadStates);
@@ -88,22 +106,27 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
         this._loadStates.add(event.add);
         this._eventEmitter.emit('loadstate', event.add);
       }
-      if (event.remove)
+      if (event.remove) {
         this._loadStates.delete(event.remove);
+      }
       if (!this._parentFrame && event.add === 'load' && this._page) {
         this._page.emit(Events.Page.Load, this._page);
         this._page.context().emit(Events.BrowserContext.PageLoad, this._page);
       }
-      if (!this._parentFrame && event.add === 'domcontentloaded' && this._page)
+      if (!this._parentFrame && event.add === 'domcontentloaded' && this._page) {
         this._page.emit(Events.Page.DOMContentLoaded, this._page);
+      }
     });
     this._channel.on('navigated', event => {
       this._url = event.url;
       this._name = event.name;
-      // Main frame navigation destroys all execution contexts in the page,
-      // erase the bindings backing the functions passed to evaluate().
-      if (!this._parentFrame && event.newDocument && this._page)
+      /**
+       * Main frame navigation destroys all execution contexts in the page,
+       * erase the bindings backing the functions passed to evaluate().
+       */
+      if (!this._parentFrame && event.newDocument && this._page) {
         this._page._eraseEvaluateCallbacks();
+      }
       this._eventEmitter.emit('navigated', event);
       if (!event.error && this._page) {
         this._page.emit(Events.Page.FrameNavigated, this);
@@ -133,8 +156,9 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
 
   private _setupNavigationWaiter(options: TimeoutOptions): Waiter {
     const waiter = new Waiter(this._page!, '');
-    if (this._page!.isClosed())
+    if (this._page!.isClosed()) {
       waiter.rejectImmediately(this._page!._closeErrorWithReason());
+    }
     waiter.rejectOnEvent(this._page!, Events.Page.Close, () => this._page!._closeErrorWithReason());
     waiter.rejectOnEvent(this._page!, Events.Page.Crash, new Error('Navigation failed because page crashed!'));
     waiter.rejectOnEvent<Frame>(this._page!, Events.Page.FrameDetached, new Error('Navigating frame was detached!'), frame => frame === this);
@@ -144,64 +168,72 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
   }
 
   async waitForNavigation(options: WaitForNavigationOptions = {}): Promise<network.Response | null> {
-    return await this._page!._wrapApiCall(async () => {
-      const waitUntil = verifyLoadState('waitUntil', options.waitUntil === undefined ? 'load' : options.waitUntil);
-      const waiter = this._setupNavigationWaiter(options);
+    return await this._page!._wrapApiCall(
+      async () => {
+        const waitUntil = verifyLoadState('waitUntil', options.waitUntil === undefined ? 'load' : options.waitUntil);
+        const waiter = this._setupNavigationWaiter(options);
 
-      const toUrl = typeof options.url === 'string' ? ` to "${options.url}"` : '';
-      waiter.log(`waiting for navigation${toUrl} until "${waitUntil}"`);
+        const toUrl = typeof options.url === 'string' ? ` to "${options.url}"` : '';
+        waiter.log(`waiting for navigation${toUrl} until "${waitUntil}"`);
 
-      const navigatedEvent = await waiter.waitForEvent<channels.FrameNavigatedEvent>(this._eventEmitter, 'navigated', event => {
-        // Any failed navigation results in a rejection.
-        if (event.error)
-          return true;
-        waiter.log(`  navigated to "${event.url}"`);
-        return urlMatches(this._page?.context()._options.baseURL, event.url, options.url);
-      });
-      if (navigatedEvent.error) {
-        const e = new Error(navigatedEvent.error);
-        e.stack = '';
-        await waiter.waitForPromise(Promise.reject(e));
-      }
-
-      if (!this._loadStates.has(waitUntil)) {
-        await waiter.waitForEvent<LifecycleEvent>(this._eventEmitter, 'loadstate', s => {
-          waiter.log(`  "${s}" event fired`);
-          return s === waitUntil;
+        const navigatedEvent = await waiter.waitForEvent<channels.FrameNavigatedEvent>(this._eventEmitter, 'navigated', event => {
+          /** Any failed navigation results in a rejection. */
+          if (event.error) {
+            return true;
+          }
+          waiter.log(`  navigated to "${event.url}"`);
+          return urlMatches(this._page?.context()._options.baseURL, event.url, options.url);
         });
-      }
+        if (navigatedEvent.error) {
+          const e = new Error(navigatedEvent.error);
+          e.stack = '';
+          await waiter.waitForPromise(Promise.reject(e));
+        }
 
-      const request = navigatedEvent.newDocument ? network.Request.fromNullable(navigatedEvent.newDocument.request) : null;
-      const response = request ? await waiter.waitForPromise(request._finalRequest()._internalResponse()) : null;
-      waiter.dispose();
-      return response;
-    }, { title: 'Wait for navigation' });
+        if (!this._loadStates.has(waitUntil)) {
+          await waiter.waitForEvent<LifecycleEvent>(this._eventEmitter, 'loadstate', s => {
+            waiter.log(`  "${s}" event fired`);
+            return s === waitUntil;
+          });
+        }
+
+        const request = navigatedEvent.newDocument ? network.Request.fromNullable(navigatedEvent.newDocument.request) : null;
+        const response = request ? await waiter.waitForPromise(request._finalRequest()._internalResponse()) : null;
+        waiter.dispose();
+        return response;
+      },
+      { title: 'Wait for navigation' }
+    );
   }
 
   async waitForLoadState(state: LifecycleEvent = 'load', options?: TimeoutOptions): Promise<void> {
     state = verifyLoadState('state', state);
-    return await this._page!._wrapApiCall(async () => {
-      const waiter = this._setupNavigationWaiter(options ?? {});
-      try {
-        if (this._loadStates.has(state)) {
-          waiter.log(`  not waiting, "${state}" event already fired`);
-          waiter.throwIfImmediatelyRejected();
-        } else {
-          await waiter.waitForEvent<LifecycleEvent>(this._eventEmitter, 'loadstate', s => {
-            waiter.log(`  "${s}" event fired`);
-            return s === state;
-          });
+    return await this._page!._wrapApiCall(
+      async () => {
+        const waiter = this._setupNavigationWaiter(options ?? {});
+        try {
+          if (this._loadStates.has(state)) {
+            waiter.log(`  not waiting, "${state}" event already fired`);
+            waiter.throwIfImmediatelyRejected();
+          } else {
+            await waiter.waitForEvent<LifecycleEvent>(this._eventEmitter, 'loadstate', s => {
+              waiter.log(`  "${s}" event fired`);
+              return s === state;
+            });
+          }
+        } finally {
+          waiter.dispose();
         }
-      } finally {
-        waiter.dispose();
-      }
-    }, { title: `Wait for load state "${state}"` });
+      },
+      { title: `Wait for load state "${state}"` }
+    );
   }
 
   async waitForURL(url: URLMatch, options?: { waitUntil?: LifecycleEvent } & TimeoutOptions): Promise<void> {
     const waitOptions = options ?? {};
-    if (urlMatches(this._page?.context()._options.baseURL, this.url(), url))
+    if (urlMatches(this._page?.context()._options.baseURL, this.url(), url)) {
       return await this.waitForLoadState(waitOptions.waitUntil, waitOptions);
+    }
 
     await this.waitForNavigation({ url, ...waitOptions });
   }
@@ -214,7 +246,10 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     assertMaxArguments(arguments.length, 3);
     assertEvaluateOptions(options);
     const serializedArg = options?.exposeFunctions ? await serializeArgumentWithCallbacks(this, this._page, arg) : serializeArgument(arg);
-    const result = await this._channel.evaluateExpressionHandle({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializedArg }, kNoTimeout);
+    const result = await this._channel.evaluateExpressionHandle(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializedArg },
+      kNoTimeout
+    );
     return JSHandle.from(result.handle) as any as structs.SmartHandle<R>;
   }
 
@@ -222,13 +257,19 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     assertMaxArguments(arguments.length, 3);
     assertEvaluateOptions(options);
     const serializedArg = options?.exposeFunctions ? await serializeArgumentWithCallbacks(this, this._page, arg) : serializeArgument(arg);
-    const result = await this._channel.evaluateExpression({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializedArg }, kNoTimeout);
+    const result = await this._channel.evaluateExpression(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializedArg },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
   async _evaluateExposeUtilityScript<R, Arg>(pageFunction: structs.PageFunction<Arg, R>, arg?: Arg): Promise<R> {
     assertMaxArguments(arguments.length, 2);
-    const result = await this._channel.evaluateExpression({ expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evaluateExpression(
+      { expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
@@ -237,30 +278,52 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     return ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
   }
 
-  waitForSelector(selector: string, options: channels.FrameWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }): Promise<ElementHandle<SVGElement | HTMLElement>>;
-  waitForSelector(selector: string, options?: channels.FrameWaitForSelectorOptions & TimeoutOptions): Promise<ElementHandle<SVGElement | HTMLElement> | null>;
-  async waitForSelector(selector: string, options: channels.FrameWaitForSelectorOptions & TimeoutOptions = {}): Promise<ElementHandle<SVGElement | HTMLElement> | null> {
-    if ((options as any).visibility)
+  waitForSelector(
+    selector: string,
+    options: channels.FrameWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }
+  ): Promise<ElementHandle<SVGElement | HTMLElement>>;
+  waitForSelector(
+    selector: string,
+    options?: channels.FrameWaitForSelectorOptions & TimeoutOptions
+  ): Promise<ElementHandle<SVGElement | HTMLElement> | null>;
+  async waitForSelector(
+    selector: string,
+    options: channels.FrameWaitForSelectorOptions & TimeoutOptions = {}
+  ): Promise<ElementHandle<SVGElement | HTMLElement> | null> {
+    if ((options as any).visibility) {
       throw new Error('options.visibility is not supported, did you mean options.state?');
-    if ((options as any).waitFor && (options as any).waitFor !== 'visible')
+    }
+    if ((options as any).waitFor && (options as any).waitFor !== 'visible') {
       throw new Error('options.waitFor is not supported, did you mean options.state?');
+    }
     const result = await this._channel.waitForSelector({ selector, ...options }, this._timeout(options));
     return ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
   }
 
-  async dispatchEvent(selector: string, type: string, eventInit?: any, options: channels.FrameDispatchEventOptions & TimeoutOptions = {}): Promise<void> {
+  async dispatchEvent(
+    selector: string,
+    type: string,
+    eventInit?: any,
+    options: channels.FrameDispatchEventOptions & TimeoutOptions = {}
+  ): Promise<void> {
     await this._channel.dispatchEvent({ selector, type, eventInit: serializeArgument(eventInit), ...options }, this._timeout(options));
   }
 
   async $eval<R, Arg>(selector: string, pageFunction: structs.PageFunctionOn<Element, Arg, R>, arg?: Arg): Promise<R> {
     assertMaxArguments(arguments.length, 3);
-    const result = await this._channel.evalOnSelector({ selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evalOnSelector(
+      { selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
   async $$eval<R, Arg>(selector: string, pageFunction: structs.PageFunctionOn<Element[], Arg, R>, arg?: Arg): Promise<R> {
     assertMaxArguments(arguments.length, 3);
-    const result = await this._channel.evalOnSelectorAll({ selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) }, kNoTimeout);
+    const result = await this._channel.evalOnSelectorAll(
+      { selector, expression: String(pageFunction), isFunction: typeof pageFunction === 'function', arg: serializeArgument(arg) },
+      kNoTimeout
+    );
     return parseResult(result.value);
   }
 
@@ -302,7 +365,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     return this._detached;
   }
 
-  async addScriptTag(options: { url?: string, path?: string, content?: string, type?: string } = {}): Promise<ElementHandle> {
+  async addScriptTag(options: { url?: string; path?: string; content?: string; type?: string } = {}): Promise<ElementHandle> {
     const copy = { ...options };
     if (copy.path) {
       copy.content = (await fs.promises.readFile(copy.path)).toString();
@@ -311,7 +374,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     return ElementHandle.from((await this._channel.addScriptTag({ ...copy }, kNoTimeout)).element);
   }
 
-  async addStyleTag(options: { url?: string; path?: string; content?: string; } = {}): Promise<ElementHandle> {
+  async addStyleTag(options: { url?: string; path?: string; content?: string } = {}): Promise<ElementHandle> {
     const copy = { ...options };
     if (copy.path) {
       copy.content = (await fs.promises.readFile(copy.path)).toString();
@@ -332,21 +395,29 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     return await this._channel.dragAndDrop({ source, target, ...options }, this._timeout(options));
   }
 
-  async _drop(selector: string, payload: DropPayload, options: Omit<channels.FrameDropOptions, 'payloads' | 'localPaths' | 'streams' | 'data'> & TimeoutOptions = {}) {
-    let fileParams: { payloads?: channels.FrameDropParams['payloads'], localPaths?: string[], streams?: channels.FrameDropParams['streams'] } = {};
+  async _drop(
+    selector: string,
+    payload: DropPayload,
+    options: Omit<channels.FrameDropOptions, 'payloads' | 'localPaths' | 'streams' | 'data'> & TimeoutOptions = {}
+  ) {
+    let fileParams: { payloads?: channels.FrameDropParams['payloads']; localPaths?: string[]; streams?: channels.FrameDropParams['streams'] } = {};
     if (payload.files !== undefined) {
       const converted = await convertInputFiles(payload.files, this.page().context());
-      if (converted.localDirectory || converted.directoryStream)
+      if (converted.localDirectory || converted.directoryStream) {
         throw new Error('Dropping a directory is not supported — pass individual files.');
+      }
       fileParams = { payloads: converted.payloads, localPaths: converted.localPaths, streams: converted.streams };
     }
     const dataArray = payload.data ? Object.entries(payload.data).map(([mimeType, value]) => ({ mimeType, value })) : undefined;
-    await this._channel.drop({
-      selector,
-      ...fileParams,
-      data: dataArray,
-      ...options,
-    }, this._timeout(options));
+    await this._channel.drop(
+      {
+        selector,
+        ...fileParams,
+        data: dataArray,
+        ...options,
+      },
+      this._timeout(options)
+    );
   }
 
   async tap(selector: string, options: channels.FrameTapOptions & TimeoutOptions = {}) {
@@ -405,7 +476,7 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     await this._channel.focus({ selector, ...options }, this._timeout(options));
   }
 
-  async textContent(selector: string, options: channels.FrameTextContentOptions & TimeoutOptions = {}): Promise<null|string> {
+  async textContent(selector: string, options: channels.FrameTextContentOptions & TimeoutOptions = {}): Promise<null | string> {
     const value = (await this._channel.textContent({ selector, ...options }, this._timeout(options))).value;
     return value === undefined ? null : value;
   }
@@ -455,11 +526,19 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     await this._channel.hover({ selector, ...options }, this._timeout(options));
   }
 
-  async selectOption(selector: string, values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null, options: SelectOptionOptions & StrictOptions = {}): Promise<string[]> {
+  async selectOption(
+    selector: string,
+    values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null,
+    options: SelectOptionOptions & StrictOptions = {}
+  ): Promise<string[]> {
     return (await this._channel.selectOption({ selector, ...convertSelectOptionValues(values), ...options }, this._timeout(options))).values;
   }
 
-  async setInputFiles(selector: string, files: string | FilePayload | string[] | FilePayload[], options: channels.FrameSetInputFilesOptions & TimeoutOptions = {}): Promise<void> {
+  async setInputFiles(
+    selector: string,
+    files: string | FilePayload | string[] | FilePayload[],
+    options: channels.FrameSetInputFilesOptions & TimeoutOptions = {}
+  ): Promise<void> {
     const converted = await convertInputFiles(files, this.page().context());
     await this._channel.setInputFiles({ selector, ...converted, ...options }, this._timeout(options));
   }
@@ -481,26 +560,35 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
   }
 
   async setChecked(selector: string, checked: boolean, options?: channels.FrameCheckOptions) {
-    if (checked)
+    if (checked) {
       await this.check(selector, options);
-    else
+    } else {
       await this.uncheck(selector, options);
+    }
   }
 
   async waitForTimeout(timeout: number) {
     await this._channel.waitForTimeout({ waitTimeout: timeout }, kNoTimeout);
   }
 
-  async waitForFunction<R, Arg>(pageFunction: structs.PageFunction<Arg, R>, arg?: Arg, options: WaitForFunctionOptions = {}): Promise<structs.SmartHandle<R>> {
-    if (typeof options.polling === 'string')
+  async waitForFunction<R, Arg>(
+    pageFunction: structs.PageFunction<Arg, R>,
+    arg?: Arg,
+    options: WaitForFunctionOptions = {}
+  ): Promise<structs.SmartHandle<R>> {
+    if (typeof options.polling === 'string') {
       assert(options.polling === 'raf', 'Unknown polling option: ' + options.polling);
-    const result = await this._channel.waitForFunction({
-      ...options,
-      pollingInterval: options.polling === 'raf' ? undefined : options.polling,
-      expression: String(pageFunction),
-      isFunction: typeof pageFunction === 'function',
-      arg: serializeArgument(arg),
-    }, this._timeout(options));
+    }
+    const result = await this._channel.waitForFunction(
+      {
+        ...options,
+        pollingInterval: options.polling === 'raf' ? undefined : options.polling,
+        expression: String(pageFunction),
+        isFunction: typeof pageFunction === 'function',
+        arg: serializeArgument(arg),
+      },
+      this._timeout(options)
+    );
     return JSHandle.from(result.handle!) as any as structs.SmartHandle<R>;
   }
 
@@ -508,43 +596,55 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
     return (await this._channel.title({}, kNoTimeout)).value;
   }
 
-  async _expect(expression: string, options: Omit<channels.FrameExpectParams, 'expression'> & { timeout: number, signal?: AbortSignal, title?: string }): Promise<ExpectResult> {
+  async _expect(
+    expression: string,
+    options: Omit<channels.FrameExpectParams, 'expression'> & { timeout: number; signal?: AbortSignal; title?: string }
+  ): Promise<ExpectResult> {
     const { timeout, signal, title, ...rest } = options;
-    return await this._wrapApiCall(async () => {
-      const params: channels.FrameExpectParams = { expression, ...rest, isNot: !!rest.isNot };
-      params.expectedValue = serializeArgument(rest.expectedValue);
-      try {
-        await this._channel.expect(params, { signal, timeout });
-        return { matches: !params.isNot };
-      } catch (e) {
-        if (e instanceof AbortError)
-          return { matches: !!params.isNot, errorMessage: 'Error: ' + assertionAbortedMessage(e.cause) };
-        if (!(e instanceof PlaywrightError))
-          throw e;
-        const details = e.details as channels.FrameExpectErrorDetails;
-        const received = details.received ? {
-          value: details.received.value !== undefined ? parseResult(details.received.value) : undefined,
-          ariaSnapshot: details.received.ariaSnapshot,
-        } : undefined;
-        return {
-          matches: !!params.isNot,
-          received,
-          log: e.log,
-          timedOut: details.timedOut,
-          errorMessage: details.customErrorMessage ? 'Error: ' + details.customErrorMessage : undefined,
-        };
-      }
-    }, { title });
+    return await this._wrapApiCall(
+      async () => {
+        const params: channels.FrameExpectParams = { expression, ...rest, isNot: !!rest.isNot };
+        params.expectedValue = serializeArgument(rest.expectedValue);
+        try {
+          await this._channel.expect(params, { signal, timeout });
+          return { matches: !params.isNot };
+        } catch (e) {
+          if (e instanceof AbortError) {
+            return { matches: !!params.isNot, errorMessage: 'Error: ' + assertionAbortedMessage(e.cause) };
+          }
+          if (!(e instanceof PlaywrightError)) {
+            throw e;
+          }
+          const details = e.details as channels.FrameExpectErrorDetails;
+          const received = details.received
+            ? {
+                value: details.received.value !== undefined ? parseResult(details.received.value) : undefined,
+                ariaSnapshot: details.received.ariaSnapshot,
+              }
+            : undefined;
+          return {
+            matches: !!params.isNot,
+            received,
+            log: e.log,
+            timedOut: details.timedOut,
+            errorMessage: details.customErrorMessage ? 'Error: ' + details.customErrorMessage : undefined,
+          };
+        }
+      },
+      { title }
+    );
   }
 }
 
-export type ExpectReceived = { value?: any, ariaSnapshot?: string };
-export type ExpectResult = { matches: boolean, received?: ExpectReceived, log?: string[], timedOut?: boolean, errorMessage?: string };
+export type ExpectReceived = { value?: any; ariaSnapshot?: string };
+export type ExpectResult = { matches: boolean; received?: ExpectReceived; log?: string[]; timedOut?: boolean; errorMessage?: string };
 
 export function verifyLoadState(name: string, waitUntil: LifecycleEvent): LifecycleEvent {
-  if (waitUntil as unknown === 'networkidle0')
+  if ((waitUntil as unknown) === 'networkidle0') {
     waitUntil = 'networkidle';
-  if (!kLifecycleEvents.has(waitUntil))
+  }
+  if (!kLifecycleEvents.has(waitUntil)) {
     throw new Error(`${name}: expected one of (load|domcontentloaded|networkidle|commit)`);
+  }
   return waitUntil;
 }

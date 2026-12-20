@@ -18,25 +18,30 @@
 import fs from 'fs';
 
 let didFailToReadOSRelease = false;
-let osRelease: {
-  id: string,
-  version: string,
-} | undefined;
+let osRelease:
+  | {
+      id: string;
+      version: string;
+    }
+  | undefined;
 
-export function getLinuxDistributionInfoSync(): { id: string, version: string } | undefined {
-  if (process.platform !== 'linux')
+export function getLinuxDistributionInfoSync(): { id: string; version: string } | undefined {
+  if (process.platform !== 'linux') {
     return undefined;
+  }
   if (!osRelease && !didFailToReadOSRelease) {
     try {
-      // List of /etc/os-release values for different distributions could be
-      // found here: https://gist.github.com/aslushnikov/8ceddb8288e4cf9db3039c02e0f4fb75
+      /**
+       * List of /etc/os-release values for different distributions could be
+       * found here: https://gist.github.com/aslushnikov/8ceddb8288e4cf9db3039c02e0f4fb75
+       */
       const osReleaseText = fs.readFileSync('/etc/os-release', 'utf8');
       const fields = parseOSReleaseText(osReleaseText);
       osRelease = {
         id: fields.get('id') ?? '',
         version: fields.get('version_id') ?? '',
       };
-    } catch (e) {
+    } catch {
       didFailToReadOSRelease = true;
     }
   }
@@ -49,10 +54,12 @@ function parseOSReleaseText(osReleaseText: string): Map<string, string> {
     const tokens = line.split('=');
     const name = tokens.shift();
     let value = tokens.join('=').trim();
-    if (value.startsWith('"') && value.endsWith('"'))
+    if (value.startsWith('"') && value.endsWith('"')) {
       value = value.substring(1, value.length - 1);
-    if (!name)
+    }
+    if (!name) {
       continue;
+    }
     fields.set(name.toLowerCase(), value);
   }
   return fields;

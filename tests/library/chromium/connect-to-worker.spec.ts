@@ -21,14 +21,14 @@ test('should connect, evaluate, receive console and disconnect', async ({ browse
   await child.waitForOutput('Debugger listening on ws://');
   const endpoint = child.output.match(/Debugger listening on (ws:\/\/\S+)/)![1];
   const worker = await (browserType as any)._connectToWorker(endpoint);
-  // Script runs after connect due to --inspect-brk, so listen before evaluating.
+  /** Script runs after connect due to --inspect-brk, so listen before evaluating. */
   const messagePromise = worker.waitForEvent('console');
   const result = await worker.evaluate(() => 1 + 1);
   expect(result).toBe(2);
   const message = await messagePromise;
   expect(message.text()).toBe('hello from node');
   expect(message.type()).toBe('log');
-  // Disconnect and receive close event.
+  /** Disconnect and receive close event. */
   const closePromise = worker.waitForEvent('close');
   await worker._disconnect();
   await closePromise;

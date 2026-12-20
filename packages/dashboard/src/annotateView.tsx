@@ -43,25 +43,15 @@ export const AnnotateSidebar: React.FC<AnnotateSidebarProps> = ({ model, session
           const selected = frame.id === session.selectedFrameId;
           const comments = frame.annotations;
           return (
-            <div
-              key={frame.id}
-              className={'annotate-sidebar-thumb' + (selected ? ' selected' : '')}
-            >
+            <div key={frame.id} className={'annotate-sidebar-thumb' + (selected ? ' selected' : '')}>
               <button
                 className='annotate-sidebar-thumb-button'
                 onClick={() => model.selectAnnotateFrame(frame.id)}
                 title={`${frame.sessionTitle || 'session'} · ${frame.title || 'tab'}\n${frame.url}`}
                 aria-pressed={selected}
               >
-                <span
-                  className='annotate-sidebar-thumb-img-wrap'
-                  style={{ aspectRatio: `${frame.viewportWidth} / ${frame.viewportHeight}` }}
-                >
-                  <img
-                    className='annotate-sidebar-thumb-img'
-                    alt=''
-                    src={'data:image/png;base64,' + frame.data}
-                  />
+                <span className='annotate-sidebar-thumb-img-wrap' style={{ aspectRatio: `${frame.viewportWidth} / ${frame.viewportHeight}` }}>
+                  <img className='annotate-sidebar-thumb-img' alt='' src={'data:image/png;base64,' + frame.data} />
                   {frame.annotations.map(a => (
                     <span
                       key={a.id}
@@ -108,10 +98,7 @@ export const AnnotateSidebar: React.FC<AnnotateSidebarProps> = ({ model, session
           );
         })}
       </div>
-      <div
-        className='annotate-sidebar-feedback-wrap'
-        data-value={session.feedback}
-      >
+      <div className='annotate-sidebar-feedback-wrap' data-value={session.feedback}>
         <textarea
           className='annotate-sidebar-feedback'
           placeholder='Feedback…'
@@ -148,17 +135,22 @@ export const AnnotateOverlay: React.FC<AnnotateOverlayProps> = ({ model, frame, 
   const displayRef = React.useRef<HTMLImageElement>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const onAnnotationsChange = React.useCallback((next: Annotation[]) => {
-    model.updateFrameAnnotations(frame.id, next);
-  }, [model, frame.id]);
+  const onAnnotationsChange = React.useCallback(
+    (next: Annotation[]) => {
+      model.updateFrameAnnotations(frame.id, next);
+    },
+    [model, frame.id]
+  );
 
   const onSave = React.useCallback(async () => {
     const img = displayRef.current;
-    if (!img)
+    if (!img) {
       return;
+    }
     const blob = await buildAnnotatedImage(img, frame.viewportWidth, frame.viewportHeight, frame.annotations);
-    if (!blob)
+    if (!blob) {
       return;
+    }
     const safe = (frame.title || frame.url || 'screenshot').replace(/[^a-z0-9]+/gi, '-').slice(0, 40) || 'screenshot';
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     await saveAnnotationAsDownload(blob, `annotations-${stamp}-${safe}.png`);
@@ -178,31 +170,14 @@ export const AnnotateOverlay: React.FC<AnnotateOverlayProps> = ({ model, frame, 
             <span className='annotate-overlay-title-sep'>·</span>
             <span className='annotate-overlay-title-url'>{frame.url}</span>
           </span>
-          <ToolbarButton
-            title='Save screenshot'
-            onClick={onSave}
-          >
+          <ToolbarButton title='Save screenshot' onClick={onSave}>
             <DownloadIcon />
           </ToolbarButton>
-          <ToolbarButton
-            title='Clear annotations'
-            icon='circle-slash'
-            disabled={frame.annotations.length === 0}
-            onClick={onClear}
-          />
-          <ToolbarButton
-            title='Done annotating'
-            icon='check'
-            onClick={() => model.deselectFrame()}
-          />
+          <ToolbarButton title='Clear annotations' icon='circle-slash' disabled={frame.annotations.length === 0} onClick={onClear} />
+          <ToolbarButton title='Done annotating' icon='check' onClick={() => model.deselectFrame()} />
         </div>
         <div ref={containerRef} className='annotate-overlay-canvas'>
-          <img
-            ref={displayRef}
-            className='annotate-modal-image'
-            alt='annotation'
-            src={'data:image/png;base64,' + frame.data}
-          />
+          <img ref={displayRef} className='annotate-modal-image' alt='annotation' src={'data:image/png;base64,' + frame.data} />
           <Annotations
             ref={annotationsRef}
             active={true}

@@ -19,7 +19,6 @@ import { cc, FullConfigInternal, ipc, poolBuilder, test as testNs, testLoader, t
 
 import type { TestError } from '../../types/testReporter';
 
-
 export class InProcessLoaderHost {
   private _config: FullConfigInternal;
   private _poolBuilder: poolBuilder.PoolBuilder;
@@ -29,7 +28,7 @@ export class InProcessLoaderHost {
     this._poolBuilder = poolBuilder.PoolBuilder.createForLoader();
   }
 
-  async start(errors: TestError[]) {
+  async start(_errors: TestError[]) {
     return true;
   }
 
@@ -65,13 +64,13 @@ export class OutOfProcessLoaderHost {
   }
 
   async loadTestFile(file: string, testErrors: TestError[]): Promise<testNs.Suite> {
-    const result = await this._processHost.sendMessage({ method: 'loadTestFile', params: { file } }) as any;
+    const result = (await this._processHost.sendMessage({ method: 'loadTestFile', params: { file } })) as any;
     testErrors.push(...result.testErrors);
     return testNs.Suite._deepParse(result.fileSuite);
   }
 
   async stop() {
-    const result = await this._processHost.sendMessage({ method: 'getCompilationCacheFromLoader' }) as any;
+    const result = (await this._processHost.sendMessage({ method: 'getCompilationCacheFromLoader' })) as any;
     cc.addToCompilationCache(result);
     await this._processHost.stop();
   }

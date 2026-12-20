@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-// - This file is used to execute 'npx playwright install-deps'
-// - The reverse mappings "lib2package" are generated with the following script:
-//     ./utils/linux-browser-dependencies/run.sh ubuntu:22.04
+/**
+ * - This file is used to execute 'npx playwright install-deps'
+ * - The reverse mappings "lib2package" are generated with the following script:
+ *     ./utils/linux-browser-dependencies/run.sh ubuntu:22.04
+ */
 
 export const deps: any = {
   'ubuntu22.04-x64': {
@@ -56,7 +58,7 @@ export const deps: any = {
       'libxext6',
       'libxfixes3',
       'libxkbcommon0',
-      'libxrandr2'
+      'libxrandr2',
     ],
     firefox: [
       'ffmpeg',
@@ -85,7 +87,7 @@ export const deps: any = {
       'libxi6',
       'libxrandr2',
       'libxrender1',
-      'libxtst6'
+      'libxtst6',
     ],
     webkit: [
       'libsoup-3.0-0',
@@ -277,7 +279,7 @@ export const deps: any = {
       'libxext6',
       'libxfixes3',
       'libxkbcommon0',
-      'libxrandr2'
+      'libxrandr2',
     ],
     firefox: [
       'libasound2t64',
@@ -304,7 +306,7 @@ export const deps: any = {
       'libxfixes3',
       'libxi6',
       'libxrandr2',
-      'libxrender1'
+      'libxrender1',
     ],
     webkit: [
       'gstreamer1.0-libav',
@@ -494,7 +496,7 @@ export const deps: any = {
       'libxext6',
       'libxfixes3',
       'libxkbcommon0',
-      'libxrandr2'
+      'libxrandr2',
     ],
     firefox: [
       'libasound2t64',
@@ -521,7 +523,7 @@ export const deps: any = {
       'libxfixes3',
       'libxi6',
       'libxrandr2',
-      'libxrender1'
+      'libxrender1',
     ],
     webkit: [
       'gstreamer1.0-libav',
@@ -709,7 +711,7 @@ export const deps: any = {
       'libxext6',
       'libxfixes3',
       'libxkbcommon0',
-      'libxrandr2'
+      'libxrandr2',
     ],
     firefox: [
       'libasound2',
@@ -739,7 +741,7 @@ export const deps: any = {
       'libxi6',
       'libxrandr2',
       'libxrender1',
-      'libxtst6'
+      'libxtst6',
     ],
     webkit: [
       'libsoup-3.0-0',
@@ -830,7 +832,7 @@ export const deps: any = {
       'libxkbcommon.so.0': 'libxkbcommon0',
       'libXrandr.so.2': 'libxrandr2',
       'libgtk-4.so.1': 'libgtk-4-1',
-    }
+    },
   },
   'debian13-x64': {
     tools: [
@@ -867,7 +869,7 @@ export const deps: any = {
       'libxext6',
       'libxfixes3',
       'libxkbcommon0',
-      'libxrandr2'
+      'libxrandr2',
     ],
     firefox: [
       'libasound2',
@@ -897,7 +899,7 @@ export const deps: any = {
       'libxi6',
       'libxrandr2',
       'libxrender1',
-      'libxtst6'
+      'libxtst6',
     ],
     webkit: [
       'libsoup-3.0-0',
@@ -995,19 +997,15 @@ export const deps: any = {
       'libxkbcommon.so.0': 'libxkbcommon0',
       'libXrandr.so.2': 'libxrandr2',
       'libgtk-4.so.1': 'libgtk-4-1',
-    }
+    },
   },
 };
 
 deps['ubuntu22.04-arm64'] = {
   tools: [...deps['ubuntu22.04-x64'].tools],
   chromium: [...deps['ubuntu22.04-x64'].chromium],
-  firefox: [
-    ...deps['ubuntu22.04-x64'].firefox,
-  ],
-  webkit: [
-    ...deps['ubuntu22.04-x64'].webkit,
-  ],
+  firefox: [...deps['ubuntu22.04-x64'].firefox],
+  webkit: [...deps['ubuntu22.04-x64'].webkit],
   lib2package: {
     ...deps['ubuntu22.04-x64'].lib2package,
   },
@@ -1016,12 +1014,8 @@ deps['ubuntu22.04-arm64'] = {
 deps['ubuntu24.04-arm64'] = {
   tools: [...deps['ubuntu24.04-x64'].tools],
   chromium: [...deps['ubuntu24.04-x64'].chromium],
-  firefox: [
-    ...deps['ubuntu24.04-x64'].firefox,
-  ],
-  webkit: [
-    ...deps['ubuntu24.04-x64'].webkit,
-  ],
+  firefox: [...deps['ubuntu24.04-x64'].firefox],
+  webkit: [...deps['ubuntu24.04-x64'].webkit],
   lib2package: {
     ...deps['ubuntu24.04-x64'].lib2package,
   },
@@ -1030,12 +1024,8 @@ deps['ubuntu24.04-arm64'] = {
 deps['ubuntu26.04-arm64'] = {
   tools: [...deps['ubuntu26.04-x64'].tools],
   chromium: [...deps['ubuntu26.04-x64'].chromium],
-  firefox: [
-    ...deps['ubuntu26.04-x64'].firefox,
-  ],
-  webkit: [
-    ...deps['ubuntu26.04-x64'].webkit,
-  ],
+  firefox: [...deps['ubuntu26.04-x64'].firefox],
+  webkit: [...deps['ubuntu26.04-x64'].webkit],
   lib2package: {
     ...deps['ubuntu26.04-x64'].lib2package,
   },
@@ -1044,12 +1034,8 @@ deps['ubuntu26.04-arm64'] = {
 deps['debian12-arm64'] = {
   tools: [...deps['debian12-x64'].tools],
   chromium: [...deps['debian12-x64'].chromium],
-  firefox: [
-    ...deps['debian12-x64'].firefox,
-  ],
-  webkit: [
-    ...deps['debian12-x64'].webkit,
-  ],
+  firefox: [...deps['debian12-x64'].firefox],
+  webkit: [...deps['debian12-x64'].webkit],
   lib2package: {
     ...deps['debian12-x64'].lib2package,
   },
@@ -1058,12 +1044,8 @@ deps['debian12-arm64'] = {
 deps['debian13-arm64'] = {
   tools: [...deps['debian13-x64'].tools],
   chromium: [...deps['debian13-x64'].chromium],
-  firefox: [
-    ...deps['debian13-x64'].firefox,
-  ],
-  webkit: [
-    ...deps['debian13-x64'].webkit,
-  ],
+  firefox: [...deps['debian13-x64'].firefox],
+  webkit: [...deps['debian13-x64'].webkit],
   lib2package: {
     ...deps['debian13-x64'].lib2package,
   },

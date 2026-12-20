@@ -21,21 +21,32 @@ import { httpRequest } from '@utils/network';
 import type { HTTPRequestParams } from '@utils/network';
 import type { Progress } from './progress';
 
-export async function fetchData(progress: Progress | undefined, params: HTTPRequestParams, onError?: (params: HTTPRequestParams, response: http.IncomingMessage) => Promise<Error>): Promise<string> {
+export async function fetchData(
+  progress: Progress | undefined,
+  params: HTTPRequestParams,
+  onError?: (params: HTTPRequestParams, response: http.IncomingMessage) => Promise<Error>
+): Promise<string> {
   const promise = new ManualPromise<string>();
-  const { cancel } = httpRequest(params, async response => {
-    if (response.statusCode !== 200) {
-      const error = onError ? await onError(params, response) : new Error(`fetch failed: server returned code ${response.statusCode}. URL: ${params.url}`);
-      promise.reject(error);
-      return;
-    }
-    let body = '';
-    response.on('data', (chunk: string) => body += chunk);
-    response.on('error', (error: any) => promise.reject(error));
-    response.on('end', () => promise.resolve(body));
-  }, error => promise.reject(error));
-  if (!progress)
+  const { cancel } = httpRequest(
+    params,
+    async response => {
+      if (response.statusCode !== 200) {
+        const error = onError
+          ? await onError(params, response)
+          : new Error(`fetch failed: server returned code ${response.statusCode}. URL: ${params.url}`);
+        promise.reject(error);
+        return;
+      }
+      let body = '';
+      response.on('data', (chunk: string) => (body += chunk));
+      response.on('error', (error: any) => promise.reject(error));
+      response.on('end', () => promise.resolve(body));
+    },
+    error => promise.reject(error)
+  );
+  if (!progress) {
     return promise;
+  }
   try {
     return await progress.race(promise);
   } catch (error) {

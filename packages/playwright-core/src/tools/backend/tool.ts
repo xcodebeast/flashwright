@@ -30,7 +30,19 @@ type ToolSchema<Input extends z.Schema> = {
   type: 'input' | 'assertion' | 'action' | 'readOnly';
 };
 
-export type ToolCapability = 'config' | 'core' | 'core-navigation' | 'core-tabs' | 'core-input' | 'core-install' | 'network' | 'pdf' | 'storage' | 'testing' | 'vision' | 'devtools';
+export type ToolCapability =
+  | 'config'
+  | 'core'
+  | 'core-navigation'
+  | 'core-tabs'
+  | 'core-input'
+  | 'core-install'
+  | 'network'
+  | 'pdf'
+  | 'storage'
+  | 'testing'
+  | 'vision'
+  | 'devtools';
 
 export type FileUploadModalState = {
   type: 'fileChooser';
@@ -73,12 +85,13 @@ export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Too
     handle: async (context, params, response, signal) => {
       const tab = await context.ensureTab();
       const modalStates = tab.modalStates().map(state => state.type);
-      if (tool.clearsModalState && !modalStates.includes(tool.clearsModalState))
+      if (tool.clearsModalState && !modalStates.includes(tool.clearsModalState)) {
         response.addError(`Error: The tool "${tool.schema.name}" can only be used when there is related modal state present.`);
-      else if (!tool.clearsModalState && modalStates.length)
+      } else if (!tool.clearsModalState && modalStates.length) {
         response.addError(`Error: Tool "${tool.schema.name}" does not handle the modal state.`);
-      else
+      } else {
         return tool.handle(tab, params, response, signal);
+      }
     },
   };
 }

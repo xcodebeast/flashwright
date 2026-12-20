@@ -14,24 +14,47 @@
  * limitations under the License.
  */
 
-import {  parseAttributeSelector, parseSelector, stringifySelector } from './selectorParser';
+import { parseAttributeSelector, parseSelector, stringifySelector } from './selectorParser';
 import { escapeWithQuotes, normalizeEscapedRegexQuotes, toSnakeCase, toTitleCase } from './stringUtils';
 
 import type { NestedSelectorBody } from './selectorParser';
 import type { ParsedSelector } from './selectorParser';
 
 export type Language = 'javascript' | 'python' | 'java' | 'csharp' | 'jsonl';
-export type LocatorType = 'default' | 'role' | 'text' | 'label' | 'placeholder' | 'alt' | 'title' | 'test-id' | 'nth' | 'first' | 'last' | 'visible' | 'filter-visible' | 'has-text' | 'has-not-text' | 'has' | 'hasNot' | 'frame' | 'frame-locator' | 'any-frame' | 'and' | 'or' | 'chain';
+export type LocatorType =
+  | 'default'
+  | 'role'
+  | 'text'
+  | 'label'
+  | 'placeholder'
+  | 'alt'
+  | 'title'
+  | 'test-id'
+  | 'nth'
+  | 'first'
+  | 'last'
+  | 'visible'
+  | 'filter-visible'
+  | 'has-text'
+  | 'has-not-text'
+  | 'has'
+  | 'hasNot'
+  | 'frame'
+  | 'frame-locator'
+  | 'any-frame'
+  | 'and'
+  | 'or'
+  | 'chain';
 export type LocatorBase = 'page' | 'locator' | 'frame-locator';
-export type Quote = '\'' | '"' | '`';
+export type Quote = "'" | '"' | '`';
 
 type LocatorOptions = {
-  attrs?: { name: string, value: string | boolean | number }[],
-  exact?: boolean,
-  name?: string | RegExp,
-  description?: string | RegExp,
-  hasText?: string | RegExp,
-  hasNotText?: string | RegExp,
+  attrs?: { name: string; value: string | boolean | number }[];
+  exact?: boolean;
+  name?: string | RegExp;
+  description?: string | RegExp;
+  hasText?: string | RegExp;
+  hasNotText?: string | RegExp;
 };
 export interface LocatorFactory {
   generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options?: LocatorOptions): string;
@@ -42,11 +65,12 @@ export function asLocatorDescription(lang: Language, selector: string): string {
   try {
     const parsed = parseSelector(selector);
     const customDescription = parseCustomDescription(parsed);
-    if (customDescription)
+    if (customDescription) {
       return customDescription;
+    }
     return innerAsLocators(new generators[lang](), parsed, false, 1)[0];
-  } catch (e) {
-    // Tolerate invalid input.
+  } catch {
+    /** Tolerate invalid input. */
     return selector;
   }
 }
@@ -55,7 +79,7 @@ export function locatorCustomDescription(selector: string): string | undefined {
   try {
     const parsed = parseSelector(selector);
     return parseCustomDescription(parsed);
-  } catch (e) {
+  } catch {
     return undefined;
   }
 }
@@ -64,8 +88,9 @@ function parseCustomDescription(parsed: ParsedSelector): string | undefined {
   const lastPart = parsed.parts[parsed.parts.length - 1];
   if (lastPart?.name === 'internal:describe') {
     const description = JSON.parse(lastPart.body as string);
-    if (typeof description === 'string')
+    if (typeof description === 'string') {
       return description;
+    }
   }
   return undefined;
 }
@@ -77,8 +102,8 @@ export function asLocator(lang: Language, selector: string, isFrameLocator: bool
 export function asLocators(lang: Language, selector: string, isFrameLocator: boolean = false, maxOutputSize = 20, preferredQuote?: Quote): string[] {
   try {
     return innerAsLocators(new generators[lang](preferredQuote), parseSelector(selector), isFrameLocator, maxOutputSize);
-  } catch (e) {
-    // Tolerate invalid input.
+  } catch {
+    /** Tolerate invalid input. */
     return [selector];
   }
 }
@@ -92,22 +117,28 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
     const base = nextBase;
     nextBase = 'locator';
 
-    if (part.name === 'internal:describe')
+    if (part.name === 'internal:describe') {
       continue;
+    }
     if (part.name === 'nth') {
-      if (part.body === '0')
+      if (part.body === '0') {
         tokens.push([factory.generateLocator(base, 'first', ''), factory.generateLocator(base, 'nth', '0')]);
-      else if (part.body === '-1')
+      } else if (part.body === '-1') {
         tokens.push([factory.generateLocator(base, 'last', ''), factory.generateLocator(base, 'nth', '-1')]);
-      else
+      } else {
         tokens.push([factory.generateLocator(base, 'nth', part.body as string)]);
+      }
       continue;
     }
     if (part.name === 'visible') {
       const tokenList: string[] = [];
-      if (part.body === 'true')
+      if (part.body === 'true') {
         tokenList.push(factory.generateLocator(base, 'visible', ''));
-      tokenList.push(factory.generateLocator(base, 'filter-visible', part.body as string), factory.generateLocator(base, 'default', `visible=${part.body}`));
+      }
+      tokenList.push(
+        factory.generateLocator(base, 'filter-visible', part.body as string),
+        factory.generateLocator(base, 'default', `visible=${part.body}`)
+      );
       tokens.push(tokenList);
       continue;
     }
@@ -118,7 +149,7 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
     }
     if (part.name === 'internal:has-text') {
       const { exact, text } = detectExact(part.body as string);
-      // There is no locator equivalent for strict has-text, leave it as is.
+      /** There is no locator equivalent for strict has-text, leave it as is. */
       if (!exact) {
         tokens.push([factory.generateLocator(base, 'has-text', text, { exact })]);
         continue;
@@ -126,7 +157,7 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
     }
     if (part.name === 'internal:has-not-text') {
       const { exact, text } = detectExact(part.body as string);
-      // There is no locator equivalent for strict has-not-text, leave it as is.
+      /** There is no locator equivalent for strict has-not-text, leave it as is. */
       if (!exact) {
         tokens.push([factory.generateLocator(base, 'has-not-text', text, { exact })]);
         continue;
@@ -167,16 +198,18 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
       const options: LocatorOptions = { attrs: [] };
       for (const attr of attrSelector.attributes) {
         if (attr.name === 'name' || attr.name === 'description') {
-          // Only string values carry exactness, regular expressions are used as is.
+          /** Only string values carry exactness, regular expressions are used as is. */
           if (typeof attr.value === 'string') {
-            if (options.exact !== undefined && options.exact !== attr.caseSensitive)
+            if (options.exact !== undefined && options.exact !== attr.caseSensitive) {
               throw new Error(`Conflicting exactness in internal:role selector: ${stringifySelector({ parts: [part] })}`);
+            }
             options.exact = attr.caseSensitive;
           }
           options[attr.name] = attr.value;
         } else {
-          if (attr.name === 'level' && typeof attr.value === 'string')
+          if (attr.name === 'level' && typeof attr.value === 'string') {
             attr.value = +attr.value;
+          }
           options.attrs!.push({ name: attr.name === 'include-hidden' ? 'includeHidden' : attr.name, value: attr.value });
         }
       }
@@ -213,15 +246,15 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
       continue;
     }
     if (part.name === 'internal:control' && (part.body as string) === 'enter-frame') {
-      // transform last tokens from `${selector}` into `${selector}.contentFrame()` and `frameLocator(${selector})`
+      /** transform last tokens from `${selector}` into `${selector}.contentFrame()` and `frameLocator(${selector})` */
       const lastTokens = tokens[tokens.length - 1];
       const lastPart = parts[index - 1];
 
       const transformed = lastTokens.map(token => factory.chainLocators([token, factory.generateLocator(base, 'frame', '')]));
       if (['xpath', 'css'].includes(lastPart.name)) {
         transformed.push(
-            factory.generateLocator(base, 'frame-locator', stringifySelector({ parts: [lastPart] })),
-            factory.generateLocator(base, 'frame-locator', stringifySelector({ parts: [lastPart] }, true))
+          factory.generateLocator(base, 'frame-locator', stringifySelector({ parts: [lastPart] })),
+          factory.generateLocator(base, 'frame-locator', stringifySelector({ parts: [lastPart] }, true))
         );
       }
 
@@ -237,28 +270,34 @@ function innerAsLocators(factory: LocatorFactory, parsed: ParsedSelector, isFram
 
     if (nextPart && ['internal:has-text', 'internal:has-not-text'].includes(nextPart.name)) {
       const { exact, text } = detectExact(nextPart.body as string);
-      // There is no locator equivalent for strict has-text and has-not-text, leave it as is.
+      /** There is no locator equivalent for strict has-text and has-not-text, leave it as is. */
       if (!exact) {
-        const nextLocatorPart = factory.generateLocator('locator', nextPart.name === 'internal:has-text' ? 'has-text' : 'has-not-text', text, { exact });
+        const nextLocatorPart = factory.generateLocator('locator', nextPart.name === 'internal:has-text' ? 'has-text' : 'has-not-text', text, {
+          exact,
+        });
         const options: LocatorOptions = {};
-        if (nextPart.name === 'internal:has-text')
+        if (nextPart.name === 'internal:has-text') {
           options.hasText = text;
-        else
+        } else {
           options.hasNotText = text;
+        }
         const combinedPart = factory.generateLocator(base, 'default', selectorPart, options);
-        // Two options:
-        // - locator('div').filter({ hasText: 'foo' })
-        // - locator('div', { hasText: 'foo' })
+        /**
+         * Two options:
+         * - locator('div').filter({ hasText: 'foo' })
+         * - locator('div', { hasText: 'foo' })
+         */
         tokens.push([factory.chainLocators([locatorPart, nextLocatorPart]), combinedPart]);
         index++;
         continue;
       }
     }
 
-    // Selectors can be prefixed with engine name, e.g. xpath=//foo
+    /** Selectors can be prefixed with engine name, e.g. xpath=//foo */
     let locatorPartWithEngine: string | undefined;
     if (['xpath', 'css'].includes(part.name)) {
-      const selectorPart = stringifySelector({ parts: [part] }, /* forceEngineName */ true);
+      /** forceEngineName */
+      const selectorPart = stringifySelector({ parts: [part] }, true);
       locatorPartWithEngine = factory.generateLocator(base, 'default', selectorPart);
     }
 
@@ -279,8 +318,9 @@ function combineTokens(factory: LocatorFactory, tokens: string[][], maxOutputSiz
     }
     for (const taken of tokens[index]) {
       currentTokens[index] = taken;
-      if (!visit(index + 1))
+      if (!visit(index + 1)) {
         return false;
+      }
     }
     return true;
   };
@@ -289,11 +329,12 @@ function combineTokens(factory: LocatorFactory, tokens: string[][], maxOutputSiz
   return result;
 }
 
-function detectExact(text: string): { exact?: boolean, text: string | RegExp } {
+function detectExact(text: string): { exact?: boolean; text: string | RegExp } {
   let exact = false;
   const match = text.match(/^\/(.*)\/([dgimsuvy]*)$/);
-  if (match)
+  if (match) {
     return { text: new RegExp(match[1], match[2]) };
+  }
   if (text.endsWith('"')) {
     text = JSON.parse(text);
     exact = true;
@@ -310,13 +351,15 @@ function detectExact(text: string): { exact?: boolean, text: string | RegExp } {
 export class JavaScriptLocatorFactory implements LocatorFactory {
   constructor(private preferredQuote?: Quote) {}
 
-  generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
+  generateLocator(_base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
     switch (kind) {
       case 'default':
-        if (options.hasText !== undefined)
+        if (options.hasText !== undefined) {
           return `locator(${this.quote(body as string)}, { hasText: ${this.toHasText(options.hasText)} })`;
-        if (options.hasNotText !== undefined)
+        }
+        if (options.hasNotText !== undefined) {
           return `locator(${this.quote(body as string)}, { hasNotText: ${this.toHasText(options.hasNotText)} })`;
+        }
         return `locator(${this.quote(body as string)})`;
       case 'frame-locator':
         return `frameLocator(${this.quote(body as string)})`;
@@ -336,18 +379,22 @@ export class JavaScriptLocatorFactory implements LocatorFactory {
         return `filter({ visible: ${body === 'true' ? 'true' : 'false'} })`;
       case 'role':
         const attrs: string[] = [];
-        if (isRegExp(options.name))
+        if (isRegExp(options.name)) {
           attrs.push(`name: ${this.regexToSourceString(options.name)}`);
-        else if (typeof options.name === 'string')
+        } else if (typeof options.name === 'string') {
           attrs.push(`name: ${this.quote(options.name)}`);
-        if (isRegExp(options.description))
+        }
+        if (isRegExp(options.description)) {
           attrs.push(`description: ${this.regexToSourceString(options.description)}`);
-        else if (typeof options.description === 'string')
+        } else if (typeof options.description === 'string') {
           attrs.push(`description: ${this.quote(options.description)}`);
-        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string'))
+        }
+        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string')) {
           attrs.push(`exact: true`);
-        for (const { name, value } of options.attrs!)
+        }
+        for (const { name, value } of options.attrs!) {
           attrs.push(`${name}: ${typeof value === 'string' ? this.quote(value) : value}`);
+        }
         const attrString = attrs.length ? `, { ${attrs.join(', ')} }` : '';
         return `getByRole(${this.quote(body as string)}${attrString})`;
       case 'has-text':
@@ -390,36 +437,41 @@ export class JavaScriptLocatorFactory implements LocatorFactory {
   }
 
   private toCallWithExact(method: string, body: string | RegExp, exact?: boolean) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `${method}(${this.regexToSourceString(body)})`;
+    }
     return exact ? `${method}(${this.quote(body)}, { exact: true })` : `${method}(${this.quote(body)})`;
   }
 
   private toHasText(body: string | RegExp) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return this.regexToSourceString(body);
+    }
     return this.quote(body);
   }
 
   private toTestIdValue(value: string | RegExp): string {
-    if (isRegExp(value))
+    if (isRegExp(value)) {
       return this.regexToSourceString(value);
+    }
     return this.quote(value);
   }
 
   private quote(text: string) {
-    return escapeWithQuotes(text, this.preferredQuote ?? '\'');
+    return escapeWithQuotes(text, this.preferredQuote ?? "'");
   }
 }
 
 export class PythonLocatorFactory implements LocatorFactory {
-  generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
+  generateLocator(_base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
     switch (kind) {
       case 'default':
-        if (options.hasText !== undefined)
+        if (options.hasText !== undefined) {
           return `locator(${this.quote(body as string)}, has_text=${this.toHasText(options.hasText)})`;
-        if (options.hasNotText !== undefined)
+        }
+        if (options.hasNotText !== undefined) {
           return `locator(${this.quote(body as string)}, has_not_text=${this.toHasText(options.hasNotText)})`;
+        }
         return `locator(${this.quote(body as string)})`;
       case 'frame-locator':
         return `frame_locator(${this.quote(body as string)})`;
@@ -439,20 +491,24 @@ export class PythonLocatorFactory implements LocatorFactory {
         return `filter(visible=${body === 'true' ? 'True' : 'False'})`;
       case 'role':
         const attrs: string[] = [];
-        if (isRegExp(options.name))
+        if (isRegExp(options.name)) {
           attrs.push(`name=${this.regexToString(options.name)}`);
-        else if (typeof options.name === 'string')
+        } else if (typeof options.name === 'string') {
           attrs.push(`name=${this.quote(options.name)}`);
-        if (isRegExp(options.description))
+        }
+        if (isRegExp(options.description)) {
           attrs.push(`description=${this.regexToString(options.description)}`);
-        else if (typeof options.description === 'string')
+        } else if (typeof options.description === 'string') {
           attrs.push(`description=${this.quote(options.description)}`);
-        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string'))
+        }
+        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string')) {
           attrs.push(`exact=True`);
+        }
         for (const { name, value } of options.attrs!) {
           let valueString = typeof value === 'string' ? this.quote(value) : value;
-          if (typeof value === 'boolean')
+          if (typeof value === 'boolean') {
             valueString = value ? 'True' : 'False';
+          }
           attrs.push(`${toSnakeCase(name)}=${valueString}`);
         }
         const attrString = attrs.length ? `, ${attrs.join(', ')}` : '';
@@ -498,22 +554,26 @@ export class PythonLocatorFactory implements LocatorFactory {
   }
 
   private toCallWithExact(method: string, body: string | RegExp, exact: boolean) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `${method}(${this.regexToString(body)})`;
-    if (exact)
+    }
+    if (exact) {
       return `${method}(${this.quote(body)}, exact=True)`;
+    }
     return `${method}(${this.quote(body)})`;
   }
 
   private toHasText(body: string | RegExp) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return this.regexToString(body);
+    }
     return `${this.quote(body)}`;
   }
 
   private toTestIdValue(value: string | RegExp) {
-    if (isRegExp(value))
+    if (isRegExp(value)) {
       return this.regexToString(value);
+    }
     return this.quote(value);
   }
 
@@ -526,16 +586,24 @@ export class JavaLocatorFactory implements LocatorFactory {
   generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
     let clazz: string;
     switch (base) {
-      case 'page': clazz = 'Page'; break;
-      case 'frame-locator': clazz = 'FrameLocator'; break;
-      case 'locator': clazz = 'Locator'; break;
+      case 'page':
+        clazz = 'Page';
+        break;
+      case 'frame-locator':
+        clazz = 'FrameLocator';
+        break;
+      case 'locator':
+        clazz = 'Locator';
+        break;
     }
     switch (kind) {
       case 'default':
-        if (options.hasText !== undefined)
+        if (options.hasText !== undefined) {
           return `locator(${this.quote(body as string)}, new ${clazz}.LocatorOptions().setHasText(${this.toHasText(options.hasText)}))`;
-        if (options.hasNotText !== undefined)
+        }
+        if (options.hasNotText !== undefined) {
           return `locator(${this.quote(body as string)}, new ${clazz}.LocatorOptions().setHasNotText(${this.toHasText(options.hasNotText)}))`;
+        }
         return `locator(${this.quote(body as string)})`;
       case 'frame-locator':
         return `frameLocator(${this.quote(body as string)})`;
@@ -555,18 +623,22 @@ export class JavaLocatorFactory implements LocatorFactory {
         return `filter(new ${clazz}.FilterOptions().setVisible(${body === 'true' ? 'true' : 'false'}))`;
       case 'role':
         const attrs: string[] = [];
-        if (isRegExp(options.name))
+        if (isRegExp(options.name)) {
           attrs.push(`.setName(${this.regexToString(options.name)})`);
-        else if (typeof options.name === 'string')
+        } else if (typeof options.name === 'string') {
           attrs.push(`.setName(${this.quote(options.name)})`);
-        if (isRegExp(options.description))
+        }
+        if (isRegExp(options.description)) {
           attrs.push(`.setDescription(${this.regexToString(options.description)})`);
-        else if (typeof options.description === 'string')
+        } else if (typeof options.description === 'string') {
           attrs.push(`.setDescription(${this.quote(options.description)})`);
-        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string'))
+        }
+        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string')) {
           attrs.push(`.setExact(true)`);
-        for (const { name, value } of options.attrs!)
+        }
+        for (const { name, value } of options.attrs!) {
           attrs.push(`.set${toTitleCase(name)}(${typeof value === 'string' ? this.quote(value) : value})`);
+        }
         const attrString = attrs.length ? `, new ${clazz}.GetByRoleOptions()${attrs.join('')}` : '';
         return `getByRole(AriaRole.${toSnakeCase(body as string).toUpperCase()}${attrString})`;
       case 'has-text':
@@ -610,22 +682,26 @@ export class JavaLocatorFactory implements LocatorFactory {
   }
 
   private toCallWithExact(clazz: string, method: string, body: string | RegExp, exact: boolean) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `${method}(${this.regexToString(body)})`;
-    if (exact)
+    }
+    if (exact) {
       return `${method}(${this.quote(body)}, new ${clazz}.${toTitleCase(method)}Options().setExact(true))`;
+    }
     return `${method}(${this.quote(body)})`;
   }
 
   private toHasText(body: string | RegExp) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return this.regexToString(body);
+    }
     return this.quote(body);
   }
 
   private toTestIdValue(value: string | RegExp) {
-    if (isRegExp(value))
+    if (isRegExp(value)) {
       return this.regexToString(value);
+    }
     return this.quote(value);
   }
 
@@ -635,13 +711,15 @@ export class JavaLocatorFactory implements LocatorFactory {
 }
 
 export class CSharpLocatorFactory implements LocatorFactory {
-  generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
+  generateLocator(_base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
     switch (kind) {
       case 'default':
-        if (options.hasText !== undefined)
+        if (options.hasText !== undefined) {
           return `Locator(${this.quote(body as string)}, new() { ${this.toHasText(options.hasText)} })`;
-        if (options.hasNotText !== undefined)
+        }
+        if (options.hasNotText !== undefined) {
           return `Locator(${this.quote(body as string)}, new() { ${this.toHasNotText(options.hasNotText)} })`;
+        }
         return `Locator(${this.quote(body as string)})`;
       case 'frame-locator':
         return `FrameLocator(${this.quote(body as string)})`;
@@ -661,18 +739,22 @@ export class CSharpLocatorFactory implements LocatorFactory {
         return `Filter(new() { Visible = ${body === 'true' ? 'true' : 'false'} })`;
       case 'role':
         const attrs: string[] = [];
-        if (isRegExp(options.name))
+        if (isRegExp(options.name)) {
           attrs.push(`NameRegex = ${this.regexToString(options.name)}`);
-        else if (typeof options.name === 'string')
+        } else if (typeof options.name === 'string') {
           attrs.push(`Name = ${this.quote(options.name)}`);
-        if (isRegExp(options.description))
+        }
+        if (isRegExp(options.description)) {
           attrs.push(`DescriptionRegex = ${this.regexToString(options.description)}`);
-        else if (typeof options.description === 'string')
+        } else if (typeof options.description === 'string') {
           attrs.push(`Description = ${this.quote(options.description)}`);
-        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string'))
+        }
+        if (options.exact && (typeof options.name === 'string' || typeof options.description === 'string')) {
           attrs.push(`Exact = true`);
-        for (const { name, value } of options.attrs!)
+        }
+        for (const { name, value } of options.attrs!) {
           attrs.push(`${toTitleCase(name)} = ${typeof value === 'string' ? this.quote(value) : value}`);
+        }
         const attrString = attrs.length ? `, new() { ${attrs.join(', ')} }` : '';
         return `GetByRole(AriaRole.${toTitleCase(body as string)}${attrString})`;
       case 'has-text':
@@ -716,28 +798,33 @@ export class CSharpLocatorFactory implements LocatorFactory {
   }
 
   private toCallWithExact(method: string, body: string | RegExp, exact: boolean) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `${method}(${this.regexToString(body)})`;
-    if (exact)
+    }
+    if (exact) {
       return `${method}(${this.quote(body)}, new() { Exact = true })`;
+    }
     return `${method}(${this.quote(body)})`;
   }
 
   private toHasText(body: string | RegExp) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `HasTextRegex = ${this.regexToString(body)}`;
+    }
     return `HasText = ${this.quote(body)}`;
   }
 
   private toTestIdValue(value: string | RegExp) {
-    if (isRegExp(value))
+    if (isRegExp(value)) {
       return this.regexToString(value);
+    }
     return this.quote(value);
   }
 
   private toHasNotText(body: string | RegExp) {
-    if (isRegExp(body))
+    if (isRegExp(body)) {
       return `HasNotTextRegex = ${this.regexToString(body)}`;
+    }
     return `HasNotText = ${this.quote(body)}`;
   }
 
@@ -747,7 +834,7 @@ export class CSharpLocatorFactory implements LocatorFactory {
 }
 
 export class JsonlLocatorFactory implements LocatorFactory {
-  generateLocator(base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
+  generateLocator(_base: LocatorBase, kind: LocatorType, body: string | RegExp, options: LocatorOptions = {}): string {
     return JSON.stringify({
       kind,
       body,
@@ -758,10 +845,11 @@ export class JsonlLocatorFactory implements LocatorFactory {
   chainLocators(locators: string[]): string {
     const objects = locators.map(l => JSON.parse(l));
     for (let i = 0; i < objects.length - 1; ++i) {
-      // A locator may already be a chain, e.g. `contentFrame()` produces one. Append to its tail.
+      /** A locator may already be a chain, e.g. `contentFrame()` produces one. Append to its tail. */
       let tail = objects[i];
-      while (tail.next)
+      while (tail.next) {
         tail = tail.next;
+      }
       tail.next = objects[i + 1];
     }
     return JSON.stringify(objects[0]);
@@ -776,14 +864,14 @@ const generators: Record<Language, new (preferredQuote?: Quote) => LocatorFactor
   jsonl: JsonlLocatorFactory,
 };
 
-// Regular expression flags supported by the Python, Java and C# locators.
+/** Regular expression flags supported by the Python, Java and C# locators. */
 export const regexFlagNames = {
   python: { i: 'IGNORECASE', m: 'MULTILINE', s: 'DOTALL' },
   java: { i: 'CASE_INSENSITIVE', m: 'MULTILINE', s: 'DOTALL' },
   csharp: { i: 'IgnoreCase', m: 'Multiline', s: 'Singleline' },
 };
 
-// E.g. `, re.IGNORECASE | re.MULTILINE`.
+/** E.g. `, re.IGNORECASE | re.MULTILINE`. */
 function regexFlagsSuffix(body: RegExp, flagsEnum: string, names: Record<string, string>): string {
   const flags = [...body.flags].filter(flag => flag in names).map(flag => `${flagsEnum}.${names[flag]}`);
   return flags.length ? `, ${flags.join(' | ')}` : '';

@@ -106,7 +106,7 @@ it('should transfer typed arrays', async ({ page }) => {
     new Float32Array([1.1, 2.2, 3.3]),
     new Float64Array([1.1, 2.2, 3.3]),
     new BigInt64Array([1n, 2n, 3n]),
-    new BigUint64Array([1n, 2n, 3n])
+    new BigUint64Array([1n, 2n, 3n]),
   ];
 
   for (const typedArray of testCases) {
@@ -133,7 +133,7 @@ it('should transfer sets as empty objects', async ({ page }) => {
 });
 
 it('should modify global environment', async ({ page }) => {
-  await page.evaluate(() => window['globalVar'] = 123);
+  await page.evaluate(() => (window['globalVar'] = 123));
   expect(await page.evaluate('globalVar')).toBe(123);
 });
 
@@ -144,27 +144,35 @@ it('should evaluate in the page context', async ({ page, server }) => {
 
 it('should return undefined for objects with symbols', async ({ page }) => {
   expect(await page.evaluate(() => [Symbol('foo4')])).toEqual([undefined]);
-  expect(await page.evaluate(() => {
-    const a = {};
-    a[Symbol('foo4')] = 42;
-    return a;
-  })).toEqual({});
-  expect(await page.evaluate(() => {
-    return { foo: [{ a: Symbol('foo4') }] };
-  })).toEqual({ foo: [{ a: undefined }] });
+  expect(
+    await page.evaluate(() => {
+      const a = {};
+      a[Symbol('foo4')] = 42;
+      return a;
+    })
+  ).toEqual({});
+  expect(
+    await page.evaluate(() => {
+      return { foo: [{ a: Symbol('foo4') }] };
+    })
+  ).toEqual({ foo: [{ a: undefined }] });
 });
 
 it('should work with function shorthands', async ({ page }) => {
   const a = {
-    sum([a, b]: number[]) { return a + b; },
-    async mult([a, b]: number[]) { return a * b; }
+    sum([a, b]: number[]) {
+      return a + b;
+    },
+    async mult([a, b]: number[]) {
+      return a * b;
+    },
   };
   expect(await page.evaluate(a.sum, [1, 2])).toBe(3);
   expect(await page.evaluate(a.mult, [2, 4])).toBe(8);
 });
 
 it('should work with unicode chars', async ({ page }) => {
-  const result = await page.evaluate(a => a['中文字符'], { '中文字符': 42 });
+  const result = await page.evaluate(a => a['中文字符'], { 中文字符: 42 });
   expect(result).toBe(42);
 });
 
@@ -175,7 +183,7 @@ it('should work with large strings', async ({ page, isAndroid }) => {
   expect(await page.evaluate(data => data, expected)).toBe(expected);
 });
 
-it('should work with large unicode strings', async ({ page, browserName, platform, isAndroid }) => {
+it('should work with large unicode strings', async ({ page, browserName: _browserName, platform: _platform, isAndroid }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/16367' });
   it.skip(isAndroid, 'string is too long :(');
 
@@ -185,10 +193,12 @@ it('should work with large unicode strings', async ({ page, browserName, platfor
 
 it('should throw when evaluation triggers reload', async ({ page }) => {
   let error = null;
-  await page.evaluate(() => {
-    location.reload();
-    return new Promise(() => { });
-  }).catch(e => error = e);
+  await page
+    .evaluate(() => {
+      location.reload();
+      return new Promise(() => {});
+    })
+    .catch(e => (error = e));
   expect(error.message).toContain('navigation');
 });
 
@@ -217,11 +227,11 @@ it('should work right after a cross-origin navigation', async ({ page, server })
 });
 
 it('should work from-inside an exposed function', async ({ page }) => {
-  // Setup inpage callback, which calls Page.evaluate
-  await page.exposeFunction('callController', async function(a, b) {
+  /** Setup inpage callback, which calls Page.evaluate */
+  await page.exposeFunction('callController', async function (a, b) {
     return await page.evaluate(({ a, b }) => a * b, { a, b });
   });
-  const result = await page.evaluate(async function() {
+  const result = await page.evaluate(async function () {
     return await window['callController'](9, 3);
   });
   expect(result).toBe(27);
@@ -230,44 +240,78 @@ it('should work from-inside an exposed function', async ({ page }) => {
 it('should reject promise with exception', async ({ page }) => {
   let error = null;
   // @ts-ignore
-  await page.evaluate(() => not_existing_object.property).catch(e => error = e);
+  await page.evaluate(() => not_existing_object.property).catch(e => (error = e));
   expect(error).toBeTruthy();
   expect(error.message).toContain('not_existing_object');
 });
 
 it('should support thrown strings as error messages', async ({ page }) => {
   let error = null;
-  await page.evaluate(() => { throw 'qwerty'; }).catch(e => error = e);
+  await page
+    .evaluate(() => {
+      throw 'qwerty';
+    })
+    .catch(e => (error = e));
   expect(error).toBeTruthy();
   expect(error.message).toContain('qwerty');
 });
 
 it('should support thrown numbers as error messages', async ({ page }) => {
   let error = null;
-  await page.evaluate(() => { throw 100500; }).catch(e => error = e);
+  await page
+    .evaluate(() => {
+      throw 100500;
+    })
+    .catch(e => (error = e));
   expect(error).toBeTruthy();
   expect(error.message).toContain('100500');
 });
 
-it('should reject when a falsy value is thrown', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42661' },
-}, async ({ page }) => {
-  for (const value of ['null', 'undefined', '0', `''`, 'false', 'NaN', '-0', '0n']) {
-    const error = await page.evaluate(`(() => { throw ${value}; })()`).then(() => null, e => e);
-    expect(error, `throw ${value}`).toBeInstanceOf(Error);
-    const rejection = await page.evaluate(`Promise.reject(${value})`).then(() => null, e => e);
-    expect(rejection, `Promise.reject(${value})`).toBeInstanceOf(Error);
+it(
+  'should reject when a falsy value is thrown',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42661' },
+  },
+  async ({ page }) => {
+    for (const value of ['null', 'undefined', '0', `''`, 'false', 'NaN', '-0', '0n']) {
+      const error = await page.evaluate(`(() => { throw ${value}; })()`).then(
+        () => null,
+        e => e
+      );
+      expect(error, `throw ${value}`).toBeInstanceOf(Error);
+      const rejection = await page.evaluate(`Promise.reject(${value})`).then(
+        () => null,
+        e => e
+      );
+      expect(rejection, `Promise.reject(${value})`).toBeInstanceOf(Error);
+    }
   }
-});
+);
 
-it('should include a non-error rejection value in the error message', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42661' },
-}, async ({ page }) => {
-  const error = await page.evaluate(() => Promise.reject(7)).then(() => null, e => e);
-  expect(error.message).toContain('7');
-  const nullError = await page.evaluate(() => { throw null; }).then(() => null, e => e);
-  expect(nullError.message).toContain('null');
-});
+it(
+  'should include a non-error rejection value in the error message',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42661' },
+  },
+  async ({ page }) => {
+    const error = await page
+      .evaluate(() => Promise.reject(7))
+      .then(
+        () => null,
+        e => e
+      );
+    expect(error.message).toContain('7');
+    const nullError = await page
+      .evaluate(() => {
+        throw null;
+      })
+      .then(
+        () => null,
+        e => e
+      );
+    expect(nullError.message).toContain('null');
+  }
+);
 
 it('should return complex objects', async ({ page }) => {
   const object = { foo: 'bar!' };
@@ -324,7 +368,7 @@ it('should work with overwritten Promise', async ({ page }) => {
       }
     }
     const wrap = p => {
-      const result = new Promise2(() => { });
+      const result = new Promise2(() => {});
       result._promise = p;
       return result;
     };
@@ -333,49 +377,51 @@ it('should work with overwritten Promise', async ({ page }) => {
     window['__Promise2'] = Promise2;
   });
 
-  // Sanity check.
-  expect(await page.evaluate(() => {
-    const p = Promise.all([Promise.race([]), new Promise(() => { }).then(() => { })]);
-    return p instanceof window['__Promise2'];
-  })).toBe(true);
+  /** Sanity check. */
+  expect(
+    await page.evaluate(() => {
+      const p = Promise.all([Promise.race([]), new Promise(() => {}).then(() => {})]);
+      return p instanceof window['__Promise2'];
+    })
+  ).toBe(true);
 
-  // Now, the new promise should be awaitable.
+  /** Now, the new promise should be awaitable. */
   expect(await page.evaluate(() => Promise.resolve(42))).toBe(42);
   const handle = await page.evaluateHandle(() => new Promise(f => setTimeout(() => f(42), 50)));
   expect(await handle.jsonValue()).toBe(42);
   const error = await page.waitForFunction(() => false, undefined, { timeout: 500 }).catch(e => e);
   expect(error.message).toContain('Timeout 500ms exceeded');
-  await page.evaluate(() => setTimeout(() => (window as any).__done = true, 50));
+  await page.evaluate(() => setTimeout(() => ((window as any).__done = true), 50));
   await page.waitForFunction(() => (window as any).__done);
 });
 
 it('should throw when passed more than one parameter', async ({ page }) => {
   const expectThrow = async f => {
     let error;
-    await f().catch(e => error = e);
+    await f().catch(e => (error = e));
     expect('' + error).toContain('Too many arguments');
   };
   // @ts-ignore
-  await expectThrow(() => page.evaluate((a, b) => false, 1, 2));
+  await expectThrow(() => page.evaluate((_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => page.evaluateHandle((a, b) => false, 1, 2));
+  await expectThrow(() => page.evaluateHandle((_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => page.$eval('sel', (a, b) => false, 1, 2));
+  await expectThrow(() => page.$eval('sel', (_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => page.$$eval('sel', (a, b) => false, 1, 2));
+  await expectThrow(() => page.$$eval('sel', (_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => page.evaluate((a, b) => false, 1, 2));
+  await expectThrow(() => page.evaluate((_a, _b) => false, 1, 2));
   const frame = page.mainFrame();
   // @ts-ignore
-  await expectThrow(() => frame.evaluate((a, b) => false, 1, 2));
+  await expectThrow(() => frame.evaluate((_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => frame.evaluateHandle((a, b) => false, 1, 2));
+  await expectThrow(() => frame.evaluateHandle((_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => frame.$eval('sel', (a, b) => false, 1, 2));
+  await expectThrow(() => frame.$eval('sel', (_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => frame.$$eval('sel', (a, b) => false, 1, 2));
+  await expectThrow(() => frame.$$eval('sel', (_a, _b) => false, 1, 2));
   // @ts-ignore
-  await expectThrow(() => frame.evaluate((a, b) => false, 1, 2));
+  await expectThrow(() => frame.evaluate((_a, _b) => false, 1, 2));
 });
 
 it('should accept "undefined" as one of multiple parameters', async ({ page }) => {
@@ -405,105 +451,134 @@ it('should properly serialize null fields', async ({ page }) => {
 });
 
 it('should properly serialize PerformanceMeasure object', async ({ page }) => {
-  expect(await page.evaluate(() => {
-    window.builtins.performance.mark('start');
-    window.builtins.performance.mark('end');
-    window.builtins.performance.measure('my-measure', 'start', 'end');
-    return window.builtins.performance.getEntriesByType('measure');
-  })).toEqual([expect.objectContaining({
-    duration: expect.any(Number),
-    entryType: 'measure',
-    name: 'my-measure',
-    startTime: expect.any(Number),
-  })]);
+  expect(
+    await page.evaluate(() => {
+      window.builtins.performance.mark('start');
+      window.builtins.performance.mark('end');
+      window.builtins.performance.measure('my-measure', 'start', 'end');
+      return window.builtins.performance.getEntriesByType('measure');
+    })
+  ).toEqual([
+    expect.objectContaining({
+      duration: expect.any(Number),
+      entryType: 'measure',
+      name: 'my-measure',
+      startTime: expect.any(Number),
+    }),
+  ]);
 });
 
 it('should properly serialize window.performance object', async ({ page }) => {
   it.skip(!!process.env.PW_CLOCK);
 
-  expect(await page.evaluate(() => performance)).toEqual(expect.objectContaining({
-    'navigation': {
-      'redirectCount': 0,
-      'type': expect.any(Number),
-    },
-    'timeOrigin': expect.any(Number),
-    'timing': {
-      'connectEnd': expect.any(Number),
-      'connectStart': expect.any(Number),
-      'domComplete': expect.any(Number),
-      'domContentLoadedEventEnd': expect.any(Number),
-      'domContentLoadedEventStart': expect.any(Number),
-      'domInteractive': expect.any(Number),
-      'domLoading': expect.any(Number),
-      'domainLookupEnd': expect.any(Number),
-      'domainLookupStart': expect.any(Number),
-      'fetchStart': expect.any(Number),
-      'loadEventEnd': expect.any(Number),
-      'loadEventStart': expect.any(Number),
-      'navigationStart': expect.any(Number),
-      'redirectEnd': expect.any(Number),
-      'redirectStart': expect.any(Number),
-      'requestStart': expect.any(Number),
-      'responseEnd': expect.any(Number),
-      'responseStart': expect.any(Number),
-      'secureConnectionStart': expect.any(Number),
-      'unloadEventEnd': expect.any(Number),
-      'unloadEventStart': expect.any(Number),
-    }
-  }));
+  expect(await page.evaluate(() => performance)).toEqual(
+    expect.objectContaining({
+      navigation: {
+        redirectCount: 0,
+        type: expect.any(Number),
+      },
+      timeOrigin: expect.any(Number),
+      timing: {
+        connectEnd: expect.any(Number),
+        connectStart: expect.any(Number),
+        domComplete: expect.any(Number),
+        domContentLoadedEventEnd: expect.any(Number),
+        domContentLoadedEventStart: expect.any(Number),
+        domInteractive: expect.any(Number),
+        domLoading: expect.any(Number),
+        domainLookupEnd: expect.any(Number),
+        domainLookupStart: expect.any(Number),
+        fetchStart: expect.any(Number),
+        loadEventEnd: expect.any(Number),
+        loadEventStart: expect.any(Number),
+        navigationStart: expect.any(Number),
+        redirectEnd: expect.any(Number),
+        redirectStart: expect.any(Number),
+        requestStart: expect.any(Number),
+        responseEnd: expect.any(Number),
+        responseStart: expect.any(Number),
+        secureConnectionStart: expect.any(Number),
+        unloadEventEnd: expect.any(Number),
+        unloadEventStart: expect.any(Number),
+      },
+    })
+  );
 });
 
 it('should return undefined for non-serializable objects', async ({ page }) => {
-  expect(await page.evaluate(() => function() {})).toBe(undefined);
+  expect(await page.evaluate(() => function () {})).toBe(undefined);
 });
 
-it('should throw for too deep reference chain', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33997' }
-}, async ({ page, browserName, isBidi }) => {
-  it.fixme(browserName === 'firefox' && !isBidi, 'Firefox Juggler -> Playwright serialiser does not throw for deep references.\nThis causes large objects to get serialised back to the Playwright client.\nThere our validators throw \'Maximum call stack size exceeded\'.');
-  await expect(page.evaluate(depth => {
-    const obj = {};
-    let temp = obj;
-    for (let i = 0; i < depth; i++) {
-      temp[i] = {};
-      temp = temp[i];
-    }
-    return obj;
-  }, 1000)).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
-});
+it(
+  'should throw for too deep reference chain',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33997' },
+  },
+  async ({ page, browserName, isBidi }) => {
+    it.fixme(
+      browserName === 'firefox' && !isBidi,
+      "Firefox Juggler -> Playwright serialiser does not throw for deep references.\nThis causes large objects to get serialised back to the Playwright client.\nThere our validators throw 'Maximum call stack size exceeded'."
+    );
+    await expect(
+      page.evaluate(depth => {
+        const obj = {};
+        let temp = obj;
+        for (let i = 0; i < depth; i++) {
+          temp[i] = {};
+          temp = temp[i];
+        }
+        return obj;
+      }, 1000)
+    ).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
+  }
+);
 
-it('should throw for too deep reference chain 2', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40940' }
-}, async ({ page, browserName, isAndroid }) => {
-  it.skip(browserName !== 'chromium', 'this is a chromium-only limitation');
-  it.skip(isAndroid, 'something fails there');
+it(
+  'should throw for too deep reference chain 2',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40940' },
+  },
+  async ({ page, browserName, isAndroid }) => {
+    it.skip(browserName !== 'chromium', 'this is a chromium-only limitation');
+    it.skip(isAndroid, 'something fails there');
 
-  await expect(page.evaluate(depth => {
-    let node = {};
-    for (let i = 0; i < depth; i++)
-      node = { child: node };
-    return node;
-  }, 200)).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
-});
+    await expect(
+      page.evaluate(depth => {
+        let node = {};
+        for (let i = 0; i < depth; i++) {
+          node = { child: node };
+        }
+        return node;
+      }, 200)
+    ).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
+  }
+);
 
 it('should throw usable message for unserializable shallow function', async ({ page }) => {
-  await expect(() => page.evaluate(arg => arg, () => { }))
-      .rejects.toThrow(/Attempting to serialize unexpected value: \(\) => {}/);
+  await expect(() =>
+    page.evaluate(
+      arg => arg,
+      () => {}
+    )
+  ).rejects.toThrow(/Attempting to serialize unexpected value: \(\) => {}/);
 });
 
 it('should throw usable message for unserializable object one deep function', async ({ page }) => {
-  await expect(() => page.evaluate(arg => arg, { aProperty: () => { } }))
-      .rejects.toThrow(/Attempting to serialize unexpected value at position "aProperty": \(\) => {}/);
+  await expect(() => page.evaluate(arg => arg, { aProperty: () => {} })).rejects.toThrow(
+    /Attempting to serialize unexpected value at position "aProperty": \(\) => {}/
+  );
 });
 
 it('should throw usable message for unserializable object nested function', async ({ page }) => {
-  await expect(() => page.evaluate(arg => arg, { a: { inner: { property: () => { } } } }))
-      .rejects.toThrow(/Attempting to serialize unexpected value at position "a\.inner\.property": \(\) => {}/);
+  await expect(() => page.evaluate(arg => arg, { a: { inner: { property: () => {} } } })).rejects.toThrow(
+    /Attempting to serialize unexpected value at position "a\.inner\.property": \(\) => {}/
+  );
 });
 
 it('should throw usable message for unserializable array nested function', async ({ page }) => {
-  await expect(() => page.evaluate(arg => arg, { a: { inner: ['firstValue', { property: () => { } }] } }))
-      .rejects.toThrow(/Attempting to serialize unexpected value at position "a\.inner\[1\]\.property": \(\) => {}/);
+  await expect(() => page.evaluate(arg => arg, { a: { inner: ['firstValue', { property: () => {} }] } })).rejects.toThrow(
+    /Attempting to serialize unexpected value at position "a\.inner\[1\]\.property": \(\) => {}/
+  );
 });
 
 it('should alias Window, Document and Node', async ({ page }) => {
@@ -525,9 +600,11 @@ it('should work for circular object', async ({ page }) => {
 it('should be able to throw a tricky error', async ({ page }) => {
   const windowHandle = await page.evaluateHandle(() => window);
   const errorText = await windowHandle.jsonValue().catch(e => e.message);
-  const error = await page.evaluate(errorText => {
-    throw new Error(errorText);
-  }, errorText).catch(e => e);
+  const error = await page
+    .evaluate(errorText => {
+      throw new Error(errorText);
+    }, errorText)
+    .catch(e => e);
   expect(error.message).toContain(errorText);
 });
 
@@ -559,7 +636,7 @@ it('should throw if underlying element was disposed', async ({ page }) => {
   expect(element).toBeTruthy();
   await element.dispose();
   let error = null;
-  await page.evaluate(e => e.textContent, element).catch(e => error = e);
+  await page.evaluate(e => e.textContent, element).catch(e => (error = e));
   expect(error.message).toContain('no object with guid');
 });
 
@@ -573,13 +650,13 @@ it('should simulate a user gesture', async ({ page }) => {
 });
 
 it('should throw a nice error after a navigation', async ({ page }) => {
-  const errorPromise = page.evaluate(() => new Promise(f => window['__resolve'] = f)).catch(e => e) as Promise<Error>;
+  const errorPromise = page.evaluate(() => new Promise(f => (window['__resolve'] = f))).catch(e => e) as Promise<Error>;
   await Promise.all([
     page.waitForNavigation(),
     page.evaluate(() => {
       window.location.reload();
       setTimeout(() => window['__resolve'](42), 1000);
-    })
+    }),
   ]);
   const error = await errorPromise;
   expect(error.message).toContain('navigation');
@@ -594,8 +671,12 @@ it('should not throw an error when evaluation does a navigation', async ({ page,
   expect(result).toEqual([42]);
 });
 
-it('should not throw an error when evaluation does a synchronous navigation and returns an object', async ({ page, server, browserName }) => {
-  // It is important to be on about:blank for sync reload.
+it('should not throw an error when evaluation does a synchronous navigation and returns an object', async ({
+  page,
+  server: _server,
+  browserName: _browserName,
+}) => {
+  /** It is important to be on about:blank for sync reload. */
   const result = await page.evaluate(() => {
     window.location.reload();
     return { a: 42 };
@@ -604,7 +685,7 @@ it('should not throw an error when evaluation does a synchronous navigation and 
 });
 
 it('should not throw an error when evaluation does a synchronous navigation and returns undefined', async ({ page }) => {
-  // It is important to be on about:blank for sync reload.
+  /** It is important to be on about:blank for sync reload. */
   const result = await page.evaluate(() => {
     window.location.reload();
     return undefined;
@@ -615,27 +696,35 @@ it('should not throw an error when evaluation does a synchronous navigation and 
 it('should transfer 100Mb of data from page to node.js', async ({ mode, page }) => {
   it.skip(mode !== 'default');
 
-  // This is too slow with wire.
+  /** This is too slow with wire. */
   const a = await page.evaluate(() => Array(100 * 1024 * 1024 + 1).join('a'));
   expect(a.length).toBe(100 * 1024 * 1024);
 });
 
 it('should throw error with detailed information on exception inside promise ', async ({ page }) => {
   let error = null;
-  await page.evaluate(() => new Promise(() => {
-    throw new Error('Error in promise');
-  })).catch(e => error = e);
+  await page
+    .evaluate(
+      () =>
+        new Promise(() => {
+          throw new Error('Error in promise');
+        })
+    )
+    .catch(e => (error = e));
   expect(error.message).toContain('Error in promise');
 });
 
 it('should work even when JSON is set to null', async ({ page }) => {
-  await page.evaluate(() => { window.JSON.stringify = null; window.JSON = null; });
+  await page.evaluate(() => {
+    window.JSON.stringify = null;
+    window.JSON = null;
+  });
   const result = await page.evaluate(() => ({ abc: 123 }));
   expect(result).toEqual({ abc: 123 });
 });
 
 it('should await promise from popup', async ({ page, server }) => {
-  // Something is wrong about the way Firefox waits for the chained promise
+  /** Something is wrong about the way Firefox waits for the chained promise */
   await page.goto(server.EMPTY_PAGE);
   const result = await page.evaluate(() => {
     const win = window.open('about:blank');
@@ -650,27 +739,31 @@ it('should work with new Function() and CSP', async ({ page, server }) => {
   expect(await page.evaluate(() => new Function('return true')())).toBe(true);
 });
 
-it('should work with non-strict expressions', async ({ page, server }) => {
-  expect(await page.evaluate(() => {
-    // @ts-ignore
-    y = 3.14;
-    // @ts-ignore
-    return y;
-  })).toBe(3.14);
+it('should work with non-strict expressions', async ({ page, server: _server }) => {
+  expect(
+    await page.evaluate(() => {
+      // @ts-ignore
+      y = 3.14;
+      // @ts-ignore
+      return y;
+    })
+  ).toBe(3.14);
 });
 
 it('should respect use strict expression', async ({ page }) => {
-  const error = await page.evaluate(() => {
-    'use strict';
-    // @ts-ignore
-    variableY = 3.14;
-    // @ts-ignore
-    return variableY;
-  }).catch(e => e);
+  const error = await page
+    .evaluate(() => {
+      'use strict';
+      // @ts-ignore
+      variableY = 3.14;
+      // @ts-ignore
+      return variableY;
+    })
+    .catch(e => e);
   expect(error.message).toContain('variableY');
 });
 
-it('should not leak utility script', async function({ page }) {
+it('should not leak utility script', async function ({ page }) {
   expect(await page.evaluate('this === window')).toBe(true);
 });
 
@@ -775,7 +868,7 @@ it('should not use Array.prototype.toJSON when evaluating', async ({ page }) => 
   expect(result).toEqual([1, 2, 3]);
 });
 
-it('should not add a toJSON property to newly created Arrays after evaluation', async ({ page, browserName }) => {
+it('should not add a toJSON property to newly created Arrays after evaluation', async ({ page, browserName: _browserName }) => {
   await page.evaluate(() => []);
   const hasToJSONProperty = await page.evaluate(() => 'toJSON' in []);
   expect(hasToJSONProperty).toEqual(false);
@@ -818,7 +911,7 @@ it('should throw when frame is detached', async ({ page, server }) => {
 });
 
 it('should work with overridden Object.defineProperty', async ({ page, server }) => {
-  server.setRoute('/test', (req, res) => {
+  server.setRoute('/test', (_req, res) => {
     res.writeHead(200, {
       'content-type': 'text/html',
     });
@@ -836,7 +929,7 @@ it('should work with overridden Object.defineProperty', async ({ page, server })
 });
 
 it('should work with busted Array.prototype.map/push', async ({ page, server }) => {
-  server.setRoute('/test', (req, res) => {
+  server.setRoute('/test', (_req, res) => {
     res.writeHead(200, {
       'content-type': 'text/html',
     });
@@ -847,20 +940,20 @@ it('should work with busted Array.prototype.map/push', async ({ page, server }) 
   });
   await page.goto(server.PREFIX + '/test');
   expect(await page.evaluate('1+2')).toBe(3);
-  expect(await ((await page.evaluateHandle('1+2')).jsonValue())).toBe(3);
+  expect(await (await page.evaluateHandle('1+2')).jsonValue()).toBe(3);
 });
 
 it('should work with overridden globalThis.Window/Document/Node', async ({ page, server }) => {
   const testCases = [
     // @ts-ignore
-    () => globalThis.Window = {},
+    () => (globalThis.Window = {}),
     // @ts-ignore
-    () => globalThis.Document = {},
+    () => (globalThis.Document = {}),
     // @ts-ignore
-    () => globalThis.Node = {},
-    () => globalThis.Window = null,
-    () => globalThis.Document = null,
-    () => globalThis.Node = null,
+    () => (globalThis.Node = {}),
+    () => (globalThis.Window = null),
+    () => (globalThis.Document = null),
+    () => (globalThis.Node = null),
   ];
   for (const testCase of testCases) {
     await it.step(testCase.toString(), async () => {
@@ -876,28 +969,33 @@ it('should work with overridden URL/Date/RegExp', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/21109' });
   const testCases = [
     // @ts-ignore
-    () => globalThis.URL = 'foo',
+    () => (globalThis.URL = 'foo'),
     // @ts-ignore
-    () => globalThis.RegExp = 'foo',
+    () => (globalThis.RegExp = 'foo'),
     // @ts-ignore
-    () => globalThis.Date = 'foo',
+    () => (globalThis.Date = 'foo'),
   ];
   for (const testCase of testCases) {
     await it.step(testCase.toString(), async () => {
       await page.goto(server.EMPTY_PAGE);
       await page.evaluate(testCase);
       expect(await page.evaluate('1+2')).toBe(3);
-      expect(await page.evaluate(() => ({ 'a': 2023 }))).toEqual({ 'a': 2023 });
+      expect(await page.evaluate(() => ({ a: 2023 }))).toEqual({ a: 2023 });
     });
   }
 });
 
 it('should work with Array.from/map', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28520' });
-  expect(await page.evaluate(() => {
-    const r = (str, amount) => Array.from(Array(amount)).map(() => str).join('');
-    return r('([a-f0-9]{2})', 3);
-  })).toBe('([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})');
+  expect(
+    await page.evaluate(() => {
+      const r = (str, amount) =>
+        Array.from(Array(amount))
+          .map(() => str)
+          .join('');
+      return r('([a-f0-9]{2})', 3);
+    })
+  ).toBe('([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})');
 });
 
 it('should work with a using declaration', async ({ page, nodeVersion, browserName, browserMajorVersion }) => {
@@ -908,7 +1006,11 @@ it('should work with a using declaration', async ({ page, nodeVersion, browserNa
   const disposed = await page.evaluate(() => {
     let disposed = false;
     {
-      using r = { [Symbol.dispose]: () => { disposed = true; } };
+      using r = {
+        [Symbol.dispose]: () => {
+          disposed = true;
+        },
+      };
       void r;
     }
     return disposed;
@@ -919,7 +1021,7 @@ it('should work with a using declaration', async ({ page, nodeVersion, browserNa
 it('should ignore dangerous object keys', async ({ page }) => {
   const input = {
     __proto__: { polluted: true },
-    safeKey: 'safeValue'
+    safeKey: 'safeValue',
   };
   const result = await page.evaluate(arg => arg, input);
   expect(result).toEqual({ safeKey: 'safeValue' });

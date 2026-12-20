@@ -29,7 +29,7 @@ test('should use separate user data by root path', async ({ startClient, server 
       {
         name: 'test',
         uri: 'file://' + p.replace(/\\/g, '/'),
-      }
+      },
     ],
   });
 
@@ -60,14 +60,16 @@ test('should tolerate malformed roots', async ({ startClient, server }, testInfo
       {
         name: 'test',
         uri: 'bogus://' + p.replace(/\\/g, '/'),
-      }
+      },
     ],
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
@@ -83,14 +85,16 @@ test('should tolerate WSL client roots on Windows server', async ({ startClient,
       {
         name: 'test',
         uri: 'file:///mnt/c/users/username/Desktop',
-      }
+      },
     ],
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
@@ -121,10 +125,12 @@ test('should return relative paths when root is specified', async ({ startClient
     arguments: { url: server.HELLO_WORLD },
   });
 
-  expect(await client.callTool({
-    name: 'browser_take_screenshot',
-    arguments: { filename: 'screenshot.png' },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_take_screenshot',
+      arguments: { filename: 'screenshot.png' },
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`[Screenshot of viewport](./screenshot.png)`),
   });
 });

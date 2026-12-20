@@ -21,7 +21,8 @@ import type { SerializedError } from './channels';
 
 export class PlaywrightError extends Error {
   log: string[] = [];
-  details?: any;  // As declared in the protocol.
+  /** As declared in the protocol. */
+  details?: any;
 }
 
 export class TimeoutError extends PlaywrightError {
@@ -37,7 +38,7 @@ export class TargetClosedError extends PlaywrightError {
   }
 }
 
-// mirrors https://github.com/nodejs/node/blob/4e7c07dfe2b253393702545c0ffe2712b21fd3dd/lib/internal/errors.js#L976-L988
+/** mirrors https://github.com/nodejs/node/blob/4e7c07dfe2b253393702545c0ffe2712b21fd3dd/lib/internal/errors.js#L976-L988 */
 export class AbortError extends PlaywrightError {
   constructor(message = 'The operation was aborted', options?: ErrorOptions) {
     super(message, options);
@@ -50,28 +51,32 @@ export function isTargetClosedError(error: Error) {
 }
 
 export function serializeError(e: any): SerializedError {
-  if (isError(e))
+  if (isError(e)) {
     return { error: { message: systemErrorMessage(e), stack: e.stack, name: e.name, code: systemErrorCode(e) } };
+  }
   return { value: serializeValue(e, value => ({ fallThrough: value })) };
 }
 
 export function parseError(error: SerializedError): PlaywrightError {
   if (!error.error) {
-    if (error.value === undefined)
+    if (error.value === undefined) {
       throw new Error('Serialized error must have either an error or a value');
+    }
     return parseSerializedValue(error.value, undefined);
   }
   let e: PlaywrightError;
-  if (error.error.name === 'TimeoutError')
+  if (error.error.name === 'TimeoutError') {
     e = new TimeoutError(error.error.message);
-  else if (error.error.name === 'TargetClosedError')
+  } else if (error.error.name === 'TargetClosedError') {
     e = new TargetClosedError(error.error.message);
-  else if (error.error.name === 'AbortError')
+  } else if (error.error.name === 'AbortError') {
     e = new AbortError(error.error.message);
-  else
+  } else {
     e = Object.assign(new PlaywrightError(error.error.message), { name: error.error.name });
+  }
   e.stack = error.error.stack || '';
-  if (error.error.code !== undefined)
+  if (error.error.code !== undefined) {
     (e as any).code = error.error.code;
+  }
   return e;
 }

@@ -56,7 +56,8 @@ export type HTMLReport = {
     startTime: number;
     duration: number;
   }[];
-  errors: string[];  // Top-level errors that are not attributed to any test.
+  /** Top-level errors that are not attributed to any test. */
+  errors: string[];
   options: HTMLReportOptions;
 };
 

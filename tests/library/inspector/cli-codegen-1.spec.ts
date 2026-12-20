@@ -53,15 +53,18 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
   test('should double click', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`<button onclick="console.log('click ' + event.detail)" ondblclick="console.log('dblclick ' + event.detail)">Submit</button>`);
+    await recorder.setContentAndWait(
+      `<button onclick="console.log('click ' + event.detail)" ondblclick="console.log('dblclick ' + event.detail)">Submit</button>`
+    );
 
     const locator = await recorder.hoverOverElement('button');
     expect(locator).toBe(`getByRole('button', { name: 'Submit' })`);
 
     const messages: string[] = [];
     page.on('console', message => {
-      if (message.text().includes('click'))
+      if (message.text().includes('click')) {
         messages.push(message.text());
+      }
     });
     const [, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error' && msg.text() === 'dblclick 2'),
@@ -84,11 +87,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync();`);
 
-    expect(messages).toEqual([
-      'click 1',
-      'click 2',
-      'dblclick 2',
-    ]);
+    expect(messages).toEqual(['click 1', 'click 2', 'dblclick 2']);
   });
 
   test('should click twice', async ({ openRecorder }) => {
@@ -99,11 +98,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync()
     const locator = await recorder.hoverOverElement('button');
     expect(locator).toBe(`getByRole('button', { name: 'Submit' })`);
 
-    await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-      recorder.waitForActionPerformed(),
-    ]);
+    await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick(), recorder.waitForActionPerformed()]);
 
     const [sources] = await Promise.all([
       recorder.waitForOutput('JavaScript', `click();\n  await`),
@@ -123,17 +118,9 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync()
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByRole('textbox')`);
 
-    await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-      recorder.waitForActionPerformed(),
-    ]);
+    await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick(), recorder.waitForActionPerformed()]);
 
-    await Promise.all([
-      recorder.waitForOutput('JavaScript', `click();\n  await`),
-      recorder.trustedClick(),
-      recorder.waitForActionPerformed(),
-    ]);
+    await Promise.all([recorder.waitForOutput('JavaScript', `click();\n  await`), recorder.trustedClick(), recorder.waitForActionPerformed()]);
 
     await page.keyboard.type('bar');
     const sources = await recorder.waitForOutput('JavaScript', 'bar');
@@ -157,27 +144,29 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync()
     await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick()
+      recorder.trustedClick(),
     ]);
 
-    const clicks = recorder.sources().get('Playwright Test')!.actions!.filter(l => l.includes('Submit'));
+    const clicks = recorder
+      .sources()
+      .get('Playwright Test')!
+      .actions!.filter(l => l.includes('Submit'));
     expect(clicks.length).toBe(1);
   });
 
   test('should click after same-document navigation', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
 
-    server.setRoute('/foo.html', (req, res) => {
+    server.setRoute('/foo.html', (_req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end('');
     });
     await recorder.setContentAndWait(`<button onclick="console.log('click')">Submit</button>`, server.PREFIX + '/foo.html');
-    await Promise.all([
-      page.waitForNavigation(),
-      page.evaluate(() => history.pushState({}, '', '/url.html')),
-    ]);
-    // This is the only way to give recorder a chance to install
-    // the second unnecessary copy of the recorder script.
+    await Promise.all([page.waitForNavigation(), page.evaluate(() => history.pushState({}, '', '/url.html'))]);
+    /**
+     * This is the only way to give recorder a chance to install
+     * the second unnecessary copy of the recorder script.
+     */
     await page.waitForTimeout(1000);
 
     const locator = await recorder.hoverOverElement('button');
@@ -290,9 +279,9 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
 
     await recorder.setContentAndWait(`<span>dummy</span>`);
 
-    // Force highlight.
+    /** Force highlight. */
     await recorder.hoverOverElement('span');
-    // Append text after highlight.
+    /** Append text after highlight. */
     await page.evaluate(() => {
       const div = document.createElement('div');
       div.setAttribute('onclick', "console.log('click')");
@@ -326,7 +315,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'fill'),
-      page.fill('input', 'John')
+      page.fill('input', 'John'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -349,7 +338,7 @@ await page.Locator("#input").FillAsync(\"John\");`);
   test('should fill japanese text', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
-    // In Japanese, "てすと" or "テスト" means "test".
+    /** In Japanese, "てすと" or "テスト" means "test". */
     await recorder.setContentAndWait(`<input id="input" name="name" oninput="input.value === 'てすと' && console.log(input.value)"></input>`);
     const locator = await recorder.focusElement('input');
     expect(locator).toBe(`locator('#input')`);
@@ -361,7 +350,7 @@ await page.Locator("#input").FillAsync(\"John\");`);
         await recorder.page.dispatchEvent('input', 'keydown', { key: 'Process' });
         await recorder.page.keyboard.insertText('てすと');
         await recorder.page.dispatchEvent('input', 'keyup', { key: 'Process' });
-      })()
+      })(),
     ]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#input').fill('てすと');`);
@@ -390,7 +379,7 @@ await page.Locator("#input").FillAsync(\"てすと\");`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'fill'),
-      page.fill('textarea', 'John')
+      page.fill('textarea', 'John'),
     ]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#textarea').fill('John');`);
@@ -402,10 +391,10 @@ await page.Locator("#input").FillAsync(\"てすと\");`);
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`<textarea id="textarea"></textarea>`);
     const textarea = page.locator('textarea');
-    await textarea.evaluate<void, void, HTMLTextAreaElement>(e => e.addEventListener('input', () => (window as any).lastInputValue = e.value));
+    await textarea.evaluate<void, void, HTMLTextAreaElement>(e => e.addEventListener('input', () => ((window as any).lastInputValue = e.value)));
     const waitForOutputPromise = recorder.waitForOutput('JavaScript', 'Hello\\n');
     await textarea.type('Hello\n');
-    // Issue was that the input event was not fired for the last newline, so we check for that.
+    /** Issue was that the input event was not fired for the last newline, so we check for that. */
     await page.waitForFunction(() => (window as any).lastInputValue === 'Hello\n');
     const sources = await waitForOutputPromise;
     expect(sources.get('JavaScript')!.text).toContain(`await page.locator('#textarea').fill('Hello\\n');`);
@@ -422,7 +411,7 @@ await page.Locator("#input").FillAsync(\"てすと\");`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'fill'),
-      page.fill('div', 'John Doe')
+      page.fill('div', 'John Doe'),
     ]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#content').fill('John Doe');`);
@@ -440,10 +429,12 @@ await page.Locator("#input").FillAsync(\"てすと\");`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'fill'),
-      page.fill('section[aria-label=First] h1', 'John Doe')
+      page.fill('section[aria-label=First] h1', 'John Doe'),
     ]);
-    // The selector should not be derived from the text that is being changed by the fill,
-    // but can use the accessible name of the parent element.
+    /**
+     * The selector should not be derived from the text that is being changed by the fill,
+     * but can use the accessible name of the parent element.
+     */
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('region', { name: 'First' }).getByRole('heading').fill('John Doe');`);
     expect(message.text()).toBe('John Doe');
@@ -462,7 +453,7 @@ await page.Locator("#input").FillAsync(\"てすと\");`);
     const [, sources] = await Promise.all([
       recorder.waitForActionPerformed(),
       recorder.waitForOutput('JavaScript', 'press'),
-      page.press('input', 'Shift+Enter')
+      page.press('input', 'Shift+Enter'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -544,7 +535,7 @@ await page.GetByRole(AriaRole.Textbox).PressAsync("Shift+Enter");`);
     const [, sources] = await Promise.all([
       recorder.waitForActionPerformed(),
       recorder.waitForOutput('JavaScript', 'press'),
-      page.press('input', 'ArrowDown')
+      page.press('input', 'ArrowDown'),
     ]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('textbox').press('ArrowDown');`);
@@ -554,20 +545,23 @@ await page.GetByRole(AriaRole.Textbox).PressAsync("Shift+Enter");`);
   test('should emit single keyup on ArrowDown', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`<input name="name" onkeydown="console.log('down:' + event.key)" onkeyup="console.log('up:' + event.key)"></input>`);
+    await recorder.setContentAndWait(
+      `<input name="name" onkeydown="console.log('down:' + event.key)" onkeyup="console.log('up:' + event.key)"></input>`
+    );
 
     const locator = await recorder.focusElement('input');
     expect(locator).toBe(`getByRole('textbox')`);
 
     const messages: any[] = [];
     page.on('console', message => {
-      if (message.type() !== 'error')
+      if (message.type() !== 'error') {
         messages.push(message);
+      }
     });
     const [, sources] = await Promise.all([
       recorder.waitForActionPerformed(),
       recorder.waitForOutput('JavaScript', 'press'),
-      page.press('input', 'ArrowDown')
+      page.press('input', 'ArrowDown'),
     ]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('textbox').press('ArrowDown');`);
@@ -591,12 +585,11 @@ await page.GetByRole(AriaRole.Textbox).PressAsync("Shift+Enter");`);
     ]);
     expect(message.text()).toBe('clicked');
 
-    // Wait for the next action to be recorded, to make sure the keyboard-activated
-    // click event that follows the Enter press did not produce a click action.
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', `press('Tab')`),
-      page.keyboard.press('Tab'),
-    ]);
+    /**
+     * Wait for the next action to be recorded, to make sure the keyboard-activated
+     * click event that follows the Enter press did not produce a click action.
+     */
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', `press('Tab')`), page.keyboard.press('Tab')]);
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('button', { name: 'Submit' }).press('Enter');`);
     expect(sources.get('JavaScript')!.text).not.toContain(`click()`);
@@ -613,7 +606,7 @@ await page.GetByRole(AriaRole.Textbox).PressAsync("Shift+Enter");`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'check'),
-      page.click('input')
+      page.click('input'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -645,7 +638,7 @@ await page.Locator("#checkbox").CheckAsync();`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'check'),
-      page.click('input')
+      page.click('input'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -664,7 +657,7 @@ await page.Locator("#checkbox").CheckAsync();`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'check'),
-      page.keyboard.press('Space')
+      page.keyboard.press('Space'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -680,10 +673,7 @@ await page.Locator("#checkbox").CheckAsync();`);
     await recorder.hoverOverElement('input');
     await page.focus('input');
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'check'),
-      page.keyboard.press('Space')
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'check'), page.keyboard.press('Space')]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#checkbox').check();`);
@@ -705,7 +695,7 @@ await page.Locator("#checkbox").CheckAsync();`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'uncheck'),
-      page.click('input')
+      page.click('input'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -729,7 +719,9 @@ await page.Locator("#checkbox").UncheckAsync();`);
   test('should select', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait('<select id="age" onchange="console.log(age.selectedOptions[0].value)"><option value="1"><option value="2"></select>');
+    await recorder.setContentAndWait(
+      '<select id="age" onchange="console.log(age.selectedOptions[0].value)"><option value="1"><option value="2"></select>'
+    );
 
     const locator = await recorder.hoverOverElement('select');
     expect(locator).toBe(`locator('#age')`);
@@ -738,7 +730,7 @@ await page.Locator("#checkbox").UncheckAsync();`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'select'),
-      page.selectOption('select', '2')
+      page.selectOption('select', '2'),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -779,7 +771,7 @@ await page.Locator("#age").SelectOptionAsync(new[] { "2" });`);
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'select'),
-      page.mouse.click(10, 25)
+      page.mouse.click(10, 25),
     ]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
@@ -804,7 +796,7 @@ await page.Locator(\"#age\").SelectOptionAsync(new[] { \"2\" });`);
     test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36461' });
 
     const { page, recorder } = await openRecorder();
-    server.setRoute('/popup', (req, res) => {
+    server.setRoute('/popup', (_req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(`<button>Click me</button>`);
     });
@@ -813,10 +805,7 @@ await page.Locator(\"#age\").SelectOptionAsync(new[] { \"2\" });`);
     const locator = await recorder.hoverOverElement('a');
     expect(locator).toBe(`getByRole('link', { name: 'link' })`);
 
-    const [popup] = await Promise.all([
-      page.context().waitForEvent('page'),
-      recorder.trustedClick(),
-    ]);
+    const [popup] = await Promise.all([page.context().waitForEvent('page'), recorder.trustedClick()]);
 
     recorder.page = popup;
     await recorder.hoverOverElement('button');
@@ -867,11 +856,7 @@ await page1.GetByRole(AriaRole.Button, new() { Name = \"Click me\" }).ClickAsync
 
     const locator = await recorder.hoverOverElement('a');
     expect(locator).toBe(`getByText('link')`);
-    const [, sources] = await Promise.all([
-      page.waitForNavigation(),
-      recorder.waitForOutput('JavaScript', '.click()'),
-      recorder.trustedClick(),
-    ]);
+    const [, sources] = await Promise.all([page.waitForNavigation(), recorder.waitForOutput('JavaScript', '.click()'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.goto('about:blank');
@@ -918,17 +903,15 @@ await page.GetByText("link").ClickAsync();`);
   test('should attribute navigation to press/fill', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`<input /><script>document.querySelector('input').addEventListener('input', () => window.location.href = 'about:blank#foo');</script>`);
+    await recorder.setContentAndWait(
+      `<input /><script>document.querySelector('input').addEventListener('input', () => window.location.href = 'about:blank#foo');</script>`
+    );
 
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByRole('textbox')`);
     await recorder.trustedClick();
     await expect.poll(() => page.locator('input').evaluate(e => e === document.activeElement)).toBeTruthy();
-    const [, sources] = await Promise.all([
-      page.waitForNavigation(),
-      recorder.waitForOutput('JavaScript', '.fill'),
-      recorder.trustedPress('h'),
-    ]);
+    const [, sources] = await Promise.all([page.waitForNavigation(), recorder.waitForOutput('JavaScript', '.fill'), recorder.trustedPress('h')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.goto('about:blank');
@@ -998,10 +981,7 @@ await page.GetByRole(AriaRole.Textbox).FillAsync("h");`);
 
     await recorder.setContentAndWait(`<a href${JSON.stringify(server.EMPTY_PAGE)}>Click me</a>`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      page.click('a', { button: 'middle' }),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), page.click('a', { button: 'middle' })]);
 
     expect(sources.get('JavaScript')!.text).toContain(`
   await page.getByText('Click me').click({
@@ -1036,15 +1016,12 @@ await page.GetByText("Click me").ClickAsync(new()
       const { x, y, width, height } = await page.locator('input').boundingBox();
       await page.mouse.move(x + width / 2, y + height / 2);
       await page.mouse.down();
-      // Dragging to the exact edge is not registered as slider change, so drag close to the end.
+      /** Dragging to the exact edge is not registered as slider change, so drag close to the end. */
       await page.mouse.move(x + width - 3, y + height / 2);
       await page.mouse.up();
     };
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'fill'),
-      dragSlider(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'fill'), dragSlider()]);
 
     await expect(page.locator('input')).toHaveValue('10');
 
@@ -1074,14 +1051,11 @@ await page.GetByRole(AriaRole.Slider).FillAsync("10");`);
 
     await recorder.setContentAndWait(`<button><div role="none">Submit</div></button>`);
 
-    // we hover the nested div, but it must record the button
+    /** we hover the nested div, but it must record the button */
     const locator = await recorder.hoverOverElement('div');
     expect(locator).toBe(`getByRole('button', { name: 'Submit' })`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Submit'),
-      recorder.trustedClick(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'Submit'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('button', { name: 'Submit' }).click();`);
@@ -1102,12 +1076,9 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
   test('should record omnibox navigations after performAction', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
     await recorder.setContentAndWait(`<button>Submit</button>`);
-    await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      page.locator('button').click(),
-      recorder.waitForActionPerformed(),
-    ]);
-    await page.waitForTimeout(600);  // See "signalThreshold" is signal processor.
+    await Promise.all([recorder.waitForOutput('JavaScript', 'click'), page.locator('button').click(), recorder.waitForActionPerformed()]);
+    /** See "signalThreshold" is signal processor. */
+    await page.waitForTimeout(600);
     await page.goto(server.PREFIX + `/empty.html`);
     await recorder.waitForOutput('JavaScript', `await page.goto('${server.PREFIX}/empty.html');`);
   });
@@ -1120,7 +1091,8 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
       page.locator('textarea').fill('Hello world'),
       recorder.waitForActionPerformed(),
     ]);
-    await page.waitForTimeout(600);  // See "signalThreshold" is signal processor.
+    /** See "signalThreshold" is signal processor. */
+    await page.waitForTimeout(600);
     await page.goto(server.PREFIX + `/empty.html`);
     await recorder.waitForOutput('JavaScript', `await page.goto('${server.PREFIX}/empty.html');`);
   });
@@ -1133,33 +1105,31 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();`)
     await expect(page.waitForEvent('console', { predicate, timeout: 1000 })).rejects.toThrow();
   });
 
-  test('should clear when recording is disabled', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33802' } }, async ({ openRecorder }) => {
-    const { recorder } = await openRecorder();
+  test(
+    'should clear when recording is disabled',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/33802' } },
+    async ({ openRecorder }) => {
+      const { recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`
+      await recorder.setContentAndWait(`
       <button id="foo" onclick="console.log('click')">Foo</button>
       <button id="bar" onclick="console.log('click')">Bar</button>
     `);
 
-    await recorder.hoverOverElement('#foo');
-    let [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+      await recorder.hoverOverElement('#foo');
+      let [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
-    expect(sources.get('JavaScript').text).toContain(`getByRole('button', { name: 'Foo' }).click()`);
+      expect(sources.get('JavaScript').text).toContain(`getByRole('button', { name: 'Foo' }).click()`);
 
-    await recorder.recorderPage.getByRole('button', { name: 'Record' }).click();
-    await recorder.recorderPage.getByRole('button', { name: 'Clear' }).click();
-    await recorder.recorderPage.getByRole('button', { name: 'Record' }).click();
+      await recorder.recorderPage.getByRole('button', { name: 'Record' }).click();
+      await recorder.recorderPage.getByRole('button', { name: 'Clear' }).click();
+      await recorder.recorderPage.getByRole('button', { name: 'Record' }).click();
 
-    await recorder.hoverOverElement('#bar');
-    [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+      await recorder.hoverOverElement('#bar');
+      [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
-    expect(sources.get('JavaScript').text).toContain(`getByRole('button', { name: 'Bar' }).click()`);
-    expect(sources.get('JavaScript').text).not.toContain(`getByRole('button', { name: 'Foo' })`);
-  });
+      expect(sources.get('JavaScript').text).toContain(`getByRole('button', { name: 'Bar' }).click()`);
+      expect(sources.get('JavaScript').text).not.toContain(`getByRole('button', { name: 'Foo' })`);
+    }
+  );
 });

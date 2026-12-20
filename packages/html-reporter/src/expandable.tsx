@@ -19,10 +19,10 @@ import * as icons from './icons';
 import './expandable.css';
 
 export const Expandable: React.FunctionComponent<{
-  summary: React.ReactNode,
-  children: React.ReactNode,
-  className?: string,
-  style?: React.CSSProperties,
+  summary: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
 }> = ({ summary, children, className, style }) => {
   const [expanded, setExpanded] = React.useState(false);
 
@@ -31,11 +31,7 @@ export const Expandable: React.FunctionComponent<{
   };
 
   return (
-    <details
-      style={style}
-      className={className}
-      onToggle={handleToggle}
-    >
+    <details style={style} className={className} onToggle={handleToggle}>
       <summary className='expandable-summary'>
         {expanded ? icons.downArrow() : icons.rightArrow()}
         {summary}

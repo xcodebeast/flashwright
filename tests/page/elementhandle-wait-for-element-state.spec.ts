@@ -24,10 +24,10 @@ it('should wait for visible', async ({ page }) => {
   await page.setContent(`<div style='display:none'>content</div>`);
   const div = await page.$('div');
   let done = false;
-  const promise = div.waitForElementState('visible').then(() => done = true);
+  const promise = div.waitForElementState('visible').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await div.evaluate(div => div.style.display = 'block');
+  await div.evaluate(div => (div.style.display = 'block'));
   await promise;
 });
 
@@ -57,10 +57,10 @@ it('should wait for hidden', async ({ page }) => {
   await page.setContent(`<div>content</div>`);
   const div = await page.$('div');
   let done = false;
-  const promise = div.waitForElementState('hidden').then(() => done = true);
+  const promise = div.waitForElementState('hidden').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await div.evaluate(div => div.style.display = 'none');
+  await div.evaluate(div => (div.style.display = 'none'));
   await promise;
 });
 
@@ -74,7 +74,7 @@ it('should wait for hidden when detached', async ({ page }) => {
   await page.setContent(`<div>content</div>`);
   const div = await page.$('div');
   let done = false;
-  const promise = div.waitForElementState('hidden').then(() => done = true);
+  const promise = div.waitForElementState('hidden').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
   await div.evaluate(div => div.remove());
@@ -94,7 +94,7 @@ it('should wait for aria enabled button', async ({ page }) => {
   await page.setContent('<button aria-disabled=true><span>Target</span></button>');
   const span = await page.$('text=Target');
   let done = false;
-  const promise = span.waitForElementState('enabled').then(() => done = true);
+  const promise = span.waitForElementState('enabled').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
   await span.evaluate(span => span.parentElement.setAttribute('aria-disabled', 'false'));
@@ -105,37 +105,41 @@ it('should wait for button with an aria-disabled parent', async ({ page }) => {
   await page.setContent('<div role="group" aria-disabled=true><button><span>Target</span></button></div>');
   const span = await page.$('text=Target');
   let done = false;
-  const promise = span.waitForElementState('enabled').then(() => done = true);
+  const promise = span.waitForElementState('enabled').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
   await span.evaluate(span => span.parentElement.parentElement.setAttribute('aria-disabled', 'false'));
   await promise;
 });
 
-it('should wait for stable position', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43632' } }, async ({ page, server, browserName, platform }) => {
-  await page.goto(server.PREFIX + '/input/button.html');
-  const button = await page.$('button');
-  await page.$eval('button', button => {
-    button.style.transition = 'margin 10000ms linear 0s';
-    button.style.marginLeft = '20000px';
-  });
-  // rafraf for Firefox to kick in the animation.
-  await rafraf(page);
-  let done = false;
-  const promise = button.waitForElementState('stable').then(() => done = true);
-  await giveItAChanceToResolve(page);
-  expect(done).toBe(false);
-  await button.evaluate(button => button.style.transition = '');
-  await promise;
-});
+it(
+  'should wait for stable position',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43632' } },
+  async ({ page, server, browserName: _browserName, platform: _platform }) => {
+    await page.goto(server.PREFIX + '/input/button.html');
+    const button = await page.$('button');
+    await page.$eval('button', button => {
+      button.style.transition = 'margin 10000ms linear 0s';
+      button.style.marginLeft = '20000px';
+    });
+    /** rafraf for Firefox to kick in the animation. */
+    await rafraf(page);
+    let done = false;
+    const promise = button.waitForElementState('stable').then(() => (done = true));
+    await giveItAChanceToResolve(page);
+    expect(done).toBe(false);
+    await button.evaluate(button => (button.style.transition = ''));
+    await promise;
+  }
+);
 
-it('should wait for editable input', async ({ page, server }) => {
+it('should wait for editable input', async ({ page, server: _server }) => {
   await page.setContent('<input readonly>');
   const input = await page.$('input');
   let done = false;
-  const promise = input.waitForElementState('editable').then(() => done = true);
+  const promise = input.waitForElementState('editable').then(() => (done = true));
   await giveItAChanceToResolve(page);
   expect(done).toBe(false);
-  await input.evaluate(input => input.readOnly = false);
+  await input.evaluate(input => (input.readOnly = false));
   await promise;
 });

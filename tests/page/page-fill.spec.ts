@@ -37,7 +37,7 @@ it('should throw on unsupported inputs', async ({ page, server }) => {
   for (const type of ['button', 'checkbox', 'file', 'image', 'radio', 'reset', 'submit']) {
     await page.$eval('input', (input, type) => input.setAttribute('type', type), type);
     let error = null;
-    await page.fill('input', '').catch(e => error = e);
+    await page.fill('input', '').catch(e => (error = e));
     expect(error.message).toContain(`Input of type "${type}" cannot be filled`);
   }
 });
@@ -51,18 +51,25 @@ it('should fill different input types', async ({ page, server }) => {
   }
 });
 
-it('should fill range input', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43328' },
-}, async ({ page }) => {
-  await page.setContent('<input type=range min=0 max=100 value=50>');
-  await page.fill('input', '42');
-  expect(await page.$eval('input', input => input.value)).toBe('42');
-  // Valid numbers that the browser may serialize differently.
-  for (const [value, expected] of [['42.0', 42], ['1e1', 10]] as const) {
-    await page.fill('input', value);
-    expect(await page.$eval('input', (input: HTMLInputElement) => input.valueAsNumber)).toBe(expected);
+it(
+  'should fill range input',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43328' },
+  },
+  async ({ page }) => {
+    await page.setContent('<input type=range min=0 max=100 value=50>');
+    await page.fill('input', '42');
+    expect(await page.$eval('input', input => input.value)).toBe('42');
+    /** Valid numbers that the browser may serialize differently. */
+    for (const [value, expected] of [
+      ['42.0', 42],
+      ['1e1', 10],
+    ] as const) {
+      await page.fill('input', value);
+      expect(await page.$eval('input', (input: HTMLInputElement) => input.valueAsNumber)).toBe(expected);
+    }
   }
-});
+);
 
 it('should fill color input', async ({ page }) => {
   await page.setContent('<input type=color value="#e66465">');
@@ -73,13 +80,14 @@ it('should fill color input', async ({ page }) => {
 it('should fill color input case insensitive', async ({ page, browserName, isWindows, channel }) => {
   await page.setContent('<input type=color value="#e66465">');
   await page.fill('input', '#AbCd00');
-  if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl')
+  if (browserName === 'webkit' && isWindows && channel !== 'webkit-wsl') {
     expect(await page.$eval('input', input => input.value)).toBe('#AbCd00');
-  else
+  } else {
     expect(await page.$eval('input', input => input.value)).toBe('#abcd00');
+  }
 });
 
-it('should fill date input after clicking', async ({ page, server }) => {
+it('should fill date input after clicking', async ({ page, server: _server }) => {
   await page.setContent('<input type=date>');
   await page.click('input');
   await page.fill('input', '2020-03-02');
@@ -93,12 +101,15 @@ for (const [type, value] of Object.entries({
   'datetime-local': '2020-03-02T13:15:30',
   'month': '2020-03',
   'range': '42',
-  'week': '2020-W50'
+  'week': '2020-W50',
 })) {
   it(`input event.composed should be true and cross shadow dom boundary - ${type}`, async ({ page, server, browserName, isWindows }) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28726' });
     it.skip(browserName !== 'chromium' && ['month', 'week'].includes(type), 'Some browser/platforms do not implement certain input types');
-    it.skip(browserName === 'webkit' && isWindows && ['color', 'date', 'time', 'datetime-local'].includes(type), 'Some browser/platforms do not implement certain input types');
+    it.skip(
+      browserName === 'webkit' && isWindows && ['color', 'date', 'time', 'datetime-local'].includes(type),
+      'Some browser/platforms do not implement certain input types'
+    );
     await page.goto(server.EMPTY_PAGE);
     await page.setContent(`<body><script>
     const div = document.createElement('div');
@@ -109,18 +120,26 @@ for (const [type, value] of Object.entries({
     await page.locator('body').evaluate(select => {
       (window as any).firedBodyEvents = [];
       for (const event of ['input', 'change']) {
-        select.addEventListener(event, e => {
-          (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
-        }, false);
+        select.addEventListener(
+          event,
+          e => {
+            (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
+          },
+          false
+        );
       }
     });
 
     await page.locator('input').evaluate(select => {
       (window as any).firedEvents = [];
       for (const event of ['input', 'change']) {
-        select.addEventListener(event, e => {
-          (window as any).firedEvents.push(e.type + ':' + e.composed);
-        }, false);
+        select.addEventListener(
+          event,
+          e => {
+            (window as any).firedEvents.push(e.type + ':' + e.composed);
+          },
+          false
+        );
       }
     });
     await page.locator('input').fill(value);
@@ -148,16 +167,20 @@ it('should fill week input', async ({ page }) => {
   expect(await page.$eval('input', input => input.value)).toBe('2020-W50');
 });
 
-it('should fill datetime-local input', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43370' },
-}, async ({ page, server }) => {
-  await page.setContent('<input type=datetime-local>');
-  await page.fill('input', '2020-03-02T05:15');
-  expect(await page.$eval('input', input => input.value)).toBe('2020-03-02T05:15');
-  // The browser omits zero seconds.
-  await page.fill('input', '2020-03-02T06:20:00');
-  expect(await page.$eval('input', input => input.value)).toBe('2020-03-02T06:20');
-});
+it(
+  'should fill datetime-local input',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43370' },
+  },
+  async ({ page, server: _server }) => {
+    await page.setContent('<input type=datetime-local>');
+    await page.fill('input', '2020-03-02T05:15');
+    expect(await page.$eval('input', input => input.value)).toBe('2020-03-02T05:15');
+    /** The browser omits zero seconds. */
+    await page.fill('input', '2020-03-02T06:20:00');
+    expect(await page.$eval('input', input => input.value)).toBe('2020-03-02T06:20');
+  }
+);
 
 it('should fill contenteditable', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
@@ -174,15 +197,18 @@ it('should fill contenteditable with new lines', async ({ page, server, browserN
   expect(await page.locator('div[contenteditable]').innerText()).toBe('John\nDoe');
 });
 
-it('should not double-fill in contenteditable with beforeinput handler in Firefox', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/36715'
-  }
-}, async ({ page, browserName, isBidi }) => {
-  it.fixme(browserName === 'firefox' && !isBidi, 'https://github.com/microsoft/playwright/issues/36715');
+it(
+  'should not double-fill in contenteditable with beforeinput handler in Firefox',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/36715',
+    },
+  },
+  async ({ page, browserName, isBidi }) => {
+    it.fixme(browserName === 'firefox' && !isBidi, 'https://github.com/microsoft/playwright/issues/36715');
 
-  await page.setContent(`
+    await page.setContent(`
     <div id="editor" contenteditable="true"></div>
     <script>
       const editor = document.getElementById('editor');
@@ -193,16 +219,17 @@ it('should not double-fill in contenteditable with beforeinput handler in Firefo
     </script>
   `);
 
-  const locator = page.locator('#editor');
-  const testValue = 'Playwright';
-  await locator.fill(testValue);
-  await expect(locator).toHaveText(testValue);
-});
+    const locator = page.locator('#editor');
+    const testValue = 'Playwright';
+    await locator.fill(testValue);
+    await expect(locator).toHaveText(testValue);
+  }
+);
 
 it('should fill elements with existing value and selection', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
 
-  await page.$eval('input', input => input.value = 'value one');
+  await page.$eval('input', input => (input.value = 'value one'));
   await page.fill('input', 'another value');
   expect(await page.evaluate(() => window['result'])).toBe('another value');
 
@@ -225,10 +252,10 @@ it('should fill elements with existing value and selection', async ({ page, serv
   expect(await page.$eval('div[contenteditable]', div => div.textContent)).toBe('replace with this');
 });
 
-it('should throw nice error without injected script stack when element is not an <input>', async ({ page, server }) => {
+it('should throw nice error without injected script stack when element is not an <input>', async ({ page, server: _server }) => {
   let error = null;
   await page.setContent(`<select><option>value1</option></select>`);
-  await page.fill('select', '').catch(e => error = e);
+  await page.fill('select', '').catch(e => (error = e));
   expect(error.message).toContain('page.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element\nCall log:');
 });
 
@@ -236,51 +263,51 @@ it('should throw if passed a non-string value', async ({ page, server }) => {
   let error = null;
   await page.goto(server.PREFIX + '/input/textarea.html');
   // @ts-expect-error fill only accepts string values
-  await page.fill('textarea', 123).catch(e => error = e);
+  await page.fill('textarea', 123).catch(e => (error = e));
   expect(error.message).toContain('value: expected string, got number');
 });
 
 it('should retry on disabled element', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
-  await page.$eval('input', i => i.disabled = true);
+  await page.$eval('input', i => (i.disabled = true));
   let done = false;
 
-  const promise = page.fill('input', 'some value').then(() => done = true);
+  const promise = page.fill('input', 'some value').then(() => (done = true));
   await giveItAChanceToFill(page);
   expect(done).toBe(false);
   expect(await page.evaluate(() => window['result'])).toBe('');
 
-  await page.$eval('input', i => i.disabled = false);
+  await page.$eval('input', i => (i.disabled = false));
   await promise;
   expect(await page.evaluate(() => window['result'])).toBe('some value');
 });
 
 it('should retry on readonly element', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
-  await page.$eval('textarea', i => i.readOnly = true);
+  await page.$eval('textarea', i => (i.readOnly = true));
   let done = false;
 
-  const promise = page.fill('textarea', 'some value').then(() => done = true);
+  const promise = page.fill('textarea', 'some value').then(() => (done = true));
   await giveItAChanceToFill(page);
   expect(done).toBe(false);
   expect(await page.evaluate(() => window['result'])).toBe('');
 
-  await page.$eval('textarea', i => i.readOnly = false);
+  await page.$eval('textarea', i => (i.readOnly = false));
   await promise;
   expect(await page.evaluate(() => window['result'])).toBe('some value');
 });
 
 it('should retry on invisible element', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
-  await page.$eval('input', i => i.style.display = 'none');
+  await page.$eval('input', i => (i.style.display = 'none'));
   let done = false;
 
-  const promise = page.fill('input', 'some value').then(() => done = true);
+  const promise = page.fill('input', 'some value').then(() => (done = true));
   await giveItAChanceToFill(page);
   expect(done).toBe(false);
   expect(await page.evaluate(() => window['result'])).toBe('');
 
-  await page.$eval('input', i => i.style.display = 'inline');
+  await page.$eval('input', i => (i.style.display = 'inline'));
   await promise;
   expect(await page.evaluate(() => window['result'])).toBe('some value');
 });
@@ -297,20 +324,24 @@ it('should fill fixed position input', async ({ page }) => {
   expect(await page.evaluate(() => document.querySelector('input').value)).toBe('some value');
 });
 
-it('should be able to fill when focus is in the wrong frame', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43483' },
-}, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should be able to fill when focus is in the wrong frame',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43483' },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <div contentEditable="true"></div>
     <iframe srcdoc="<body contenteditable><p>old</p></body>"></iframe>
   `);
-  await page.focus('iframe');
-  await page.fill('div', 'some value');
-  expect(await page.$eval('div', d => d.textContent)).toBe('some value');
-  const paragraph = page.frameLocator('iframe').locator('p');
-  await paragraph.fill('new');
-  await expect(paragraph).toHaveText('new');
-});
+    await page.focus('iframe');
+    await page.fill('div', 'some value');
+    expect(await page.$eval('div', d => d.textContent)).toBe('some value');
+    const paragraph = page.frameLocator('iframe').locator('p');
+    await paragraph.fill('new');
+    await expect(paragraph).toHaveText('new');
+  }
+);
 
 it('should be able to fill the input[type=number]', async ({ page }) => {
   await page.setContent(`<input id="input" type="number"></input>`);
@@ -333,7 +364,7 @@ it('should be able to fill input[type=number] with empty string', async ({ page 
 it('should not be able to fill text into the input[type=number]', async ({ page }) => {
   await page.setContent(`<input id="input" type="number"></input>`);
   let error = null;
-  await page.fill('input', 'abc').catch(e => error = e);
+  await page.fill('input', 'abc').catch(e => (error = e));
   expect(error.message).toContain('Cannot type text into input[type=number]');
 });
 
@@ -348,11 +379,8 @@ it('should be able to clear using fill()', async ({ page, server }) => {
 it('should not throw when fill causes navigation', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   await page.setContent('<input type=date>');
-  await page.$eval('input', select => select.addEventListener('input', () => window.location.href = '/empty.html'));
-  await Promise.all([
-    page.fill('input', '2020-03-02'),
-    page.waitForNavigation(),
-  ]);
+  await page.$eval('input', select => select.addEventListener('input', () => (window.location.href = '/empty.html')));
+  await Promise.all([page.fill('input', '2020-03-02'), page.waitForNavigation()]);
   expect(page.url()).toContain('empty.html');
 });
 
@@ -365,13 +393,16 @@ it('fill back to back', async ({ page }) => {
   await expect(page.locator('id=two')).toHaveValue('second value');
 });
 
-it('should fill contenteditable with focus handler that collapses selection', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/39492'
-  }
-}, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should fill contenteditable with focus handler that collapses selection',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/39492',
+    },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <div contenteditable="true">initial text</div>
     <script>
       const editor = document.querySelector('[contenteditable]');
@@ -383,6 +414,7 @@ it('should fill contenteditable with focus handler that collapses selection', {
     </script>
   `);
 
-  await page.fill('div[contenteditable]', 'some value');
-  expect(await page.locator('div[contenteditable]').textContent()).toBe('some value');
-});
+    await page.fill('div[contenteditable]', 'some value');
+    expect(await page.locator('div[contenteditable]').textContent()).toBe('some value');
+  }
+);

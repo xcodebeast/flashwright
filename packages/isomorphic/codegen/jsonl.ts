@@ -26,8 +26,7 @@ export class JsonlLanguageGenerator implements LanguageGenerator {
   name = 'JSONL';
   highlighter = 'javascript' as Language;
 
-  reset() {
-  }
+  reset() {}
 
   generateAction(actionInContext: actions.ActionInContext, options: LanguageGeneratorOptions): string {
     const locator = (actionInContext.action as any).selector ? JSON.parse(asLocator('jsonl', (actionInContext.action as any).selector)) : undefined;
@@ -40,8 +39,9 @@ export class JsonlLanguageGenerator implements LanguageGenerator {
     };
     const lines = [JSON.stringify(entry)];
     const expect = toSignalMap(actionInContext).expect;
-    if (options.generateExpectSignal && expect)
+    if (options.generateExpectSignal && expect) {
       lines.push(this.generateAction(expectSignalAction(actionInContext, expect), options));
+    }
     return lines.join('\n');
   }
 
@@ -49,7 +49,7 @@ export class JsonlLanguageGenerator implements LanguageGenerator {
     return JSON.stringify(options);
   }
 
-  generateFooter(saveStorage: string | undefined): string {
+  generateFooter(_saveStorage: string | undefined): string {
     return '';
   }
 }

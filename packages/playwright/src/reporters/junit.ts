@@ -70,8 +70,9 @@ class JUnitReporter implements ReporterV2 {
   async onEnd(result: FullResult) {
     const children: XMLEntry[] = [];
     for (const projectSuite of this.suite.suites) {
-      for (const fileSuite of projectSuite.suites)
+      for (const fileSuite of projectSuite.suites) {
         children.push(await this._buildTestSuite(projectSuite.title, fileSuite));
+      }
     }
     const tokens: string[] = [];
 
@@ -85,9 +86,9 @@ class JUnitReporter implements ReporterV2 {
         failures: self.totalFailures,
         skipped: self.totalSkipped,
         errors: self.totalErrors,
-        time: result.duration / 1000
+        time: result.duration / 1000,
       },
-      children
+      children,
     };
 
     serializeXML(root, tokens, this.stripANSIControlSequences);
@@ -110,17 +111,20 @@ class JUnitReporter implements ReporterV2 {
     const children: XMLEntry[] = [];
     const testCaseNamePrefix = projectName && this.includeProjectInTestName ? `[${projectName}] ` : '';
 
-    for (const test of suite.allTests()){
+    for (const test of suite.allTests()) {
       ++tests;
-      if (test.outcome() === 'skipped')
+      if (test.outcome() === 'skipped') {
         ++skipped;
-      for (const result of test.results)
+      }
+      for (const result of test.results) {
         duration += result.duration;
+      }
       const classification = await this._addTestCase(suite.title, testCaseNamePrefix, test, children);
-      if (classification === 'error')
+      if (classification === 'error') {
         ++errors;
-      else if (classification === 'failure')
+      } else if (classification === 'failure') {
         ++failures;
+      }
     }
 
     this.totalTests += tests;
@@ -140,7 +144,7 @@ class JUnitReporter implements ReporterV2 {
         time: duration / 1000,
         errors,
       },
-      children
+      children,
     };
 
     return entry;
@@ -150,18 +154,20 @@ class JUnitReporter implements ReporterV2 {
     const entry: XMLEntry = {
       name: 'testcase',
       attributes: {
-        // Skip root, project, file
+        /** Skip root, project, file */
         name: namePrefix + test.titlePath().slice(3).join(' › '),
-        // filename
+        /** filename */
         classname: suiteName,
       },
       children: [],
     };
     entries.push(entry);
 
-    // Xray Test Management supports testcase level properties, where additional metadata may be provided
-    // some annotations are encoded as value attributes, other as cdata content; this implementation supports
-    // Xray JUnit extensions but it also agnostic, so other tools can also take advantage of this format
+    /**
+     * Xray Test Management supports testcase level properties, where additional metadata may be provided
+     * some annotations are encoded as value attributes, other as cdata content; this implementation supports
+     * Xray JUnit extensions but it also agnostic, so other tools can also take advantage of this format
+     */
     const properties: XMLEntry = {
       name: 'properties',
       children: [],
@@ -171,13 +177,14 @@ class JUnitReporter implements ReporterV2 {
         name: 'property',
         attributes: {
           name: annotation.type,
-          value: (annotation?.description ? annotation.description : '')
-        }
+          value: annotation?.description ? annotation.description : '',
+        },
       };
       properties.children?.push(property);
     }
-    if (properties.children?.length)
+    if (properties.children?.length) {
       entry.children!.push(properties);
+    }
 
     if (test.outcome() === 'skipped') {
       entry.children!.push({ name: 'skipped' });
@@ -188,25 +195,27 @@ class JUnitReporter implements ReporterV2 {
       const passResult = test.results[test.results.length - 1];
       entry.attributes!.time = passResult.duration / 1000;
       await this._appendStdIO(entry, [passResult]);
-      // Add <flakyFailure>/<flakyError> for each failed retry.
+      /** Add <flakyFailure>/<flakyError> for each failed retry. */
       for (let i = 0; i < test.results.length - 1; i++) {
         const result = test.results[i];
-        if (result.status === 'passed' || result.status === 'skipped')
+        if (result.status === 'passed' || result.status === 'skipped') {
           continue;
+        }
         entry.children!.push(await this._buildRetryEntry(result, 'flaky'));
       }
-      // No <failure> element — flaky tests count as passed.
+      /** No <failure> element — flaky tests count as passed. */
       return null;
     }
 
     if (this.includeRetries) {
       entry.attributes!.time = test.results[0].duration / 1000;
       await this._appendStdIO(entry, [test.results[0]]);
-      // Add <rerunFailure>/<rerunError> for each subsequent retry.
+      /** Add <rerunFailure>/<rerunError> for each subsequent retry. */
       for (let i = 1; i < test.results.length; i++) {
         const result = test.results[i];
-        if (result.status === 'passed' || result.status === 'skipped')
+        if (result.status === 'passed' || result.status === 'skipped') {
           continue;
+        }
         entry.children!.push(await this._buildRetryEntry(result, 'rerun'));
       }
       return this._addFailureEntry(test, classifyResultError(test.results[0]), entry);
@@ -214,8 +223,9 @@ class JUnitReporter implements ReporterV2 {
 
     entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
     await this._appendStdIO(entry, test.results);
-    if (test.ok())
+    if (test.ok()) {
       return null;
+    }
     return this._addFailureEntry(test, classifyTestError(test), entry);
   }
 
@@ -224,7 +234,7 @@ class JUnitReporter implements ReporterV2 {
       entry.children!.push({
         name: errorInfo.elementName,
         attributes: { message: errorInfo.message, type: errorInfo.type },
-        text: stripAnsiEscapes(formatFailure(nonTerminalScreen, this.config, test, undefined, { omitTags: this.omitTags }))
+        text: stripAnsiEscapes(formatFailure(nonTerminalScreen, this.config, test, undefined, { omitTags: this.omitTags })),
       });
       return errorInfo.elementName;
     }
@@ -234,7 +244,7 @@ class JUnitReporter implements ReporterV2 {
         message: `${path.basename(test.location.file)}:${test.location.line}:${test.location.column} ${test.title}`,
         type: 'FAILURE',
       },
-      text: stripAnsiEscapes(formatFailure(nonTerminalScreen, this.config, test, undefined, { omitTags: this.omitTags }))
+      text: stripAnsiEscapes(formatFailure(nonTerminalScreen, this.config, test, undefined, { omitTags: this.omitTags })),
     });
     return 'failure';
   }
@@ -243,18 +253,22 @@ class JUnitReporter implements ReporterV2 {
     const systemOut: string[] = [];
     const systemErr: string[] = [];
     for (const result of results) {
-      for (const item of result.stdout)
+      for (const item of result.stdout) {
         systemOut.push(item.toString());
-      for (const item of result.stderr)
+      }
+      for (const item of result.stderr) {
         systemErr.push(item.toString());
+      }
       for (const attachment of result.attachments) {
-        if (!attachment.path)
+        if (!attachment.path) {
           continue;
+        }
 
         let attachmentPath = path.relative(this.configDir, attachment.path);
         try {
-          if (this.resolvedOutputFile)
+          if (this.resolvedOutputFile) {
             attachmentPath = path.relative(path.dirname(this.resolvedOutputFile), attachment.path);
+          }
         } catch {
           systemOut.push(`\nWarning: Unable to make attachment path ${attachment.path} relative to report output file ${this.resolvedOutputFile}`);
         }
@@ -267,12 +281,16 @@ class JUnitReporter implements ReporterV2 {
         }
       }
     }
-    // Note: it is important to only produce a single system-out/system-err entry
-    // so that parsers in the wild understand it.
-    if (systemOut.length)
+    /**
+     * Note: it is important to only produce a single system-out/system-err entry
+     * so that parsers in the wild understand it.
+     */
+    if (systemOut.length) {
       entry.children!.push({ name: 'system-out', text: systemOut.join('') });
-    if (systemErr.length)
+    }
+    if (systemErr.length) {
       entry.children!.push({ name: 'system-err', text: systemErr.join('') });
+    }
   }
 
   private async _buildRetryEntry(result: TestResult, prefix: 'flaky' | 'rerun'): Promise<XMLEntry> {
@@ -293,18 +311,19 @@ type ErrorInfo = { elementName: 'failure' | 'error'; type: string; message: stri
 
 function classifyResultError(result: TestResult): ErrorInfo | null {
   const error = result.error;
-  if (!error)
+  if (!error) {
     return null;
+  }
 
   const rawMessage = stripAnsiEscapes(error.message || error.value || '');
 
-  // Parse "ErrorName: message" format from serialized error.
+  /** Parse "ErrorName: message" format from serialized error. */
   const nameMatch = rawMessage.match(/^(\w+): /);
   const errorName = nameMatch ? nameMatch[1] : '';
   const messageBody = nameMatch ? rawMessage.slice(nameMatch[0].length) : rawMessage;
   const firstLine = messageBody.split('\n')[0].trim();
 
-  // Check for expect/assertion failure pattern.
+  /** Check for expect/assertion failure pattern. */
   const matcherMatch = rawMessage.match(/expect\(.*?\)\.(not\.)?(\w+)/);
   if (matcherMatch) {
     const matcherName = `expect.${matcherMatch[1] || ''}${matcherMatch[2]}`;
@@ -315,7 +334,7 @@ function classifyResultError(result: TestResult): ErrorInfo | null {
     };
   }
 
-  // Thrown error.
+  /** Thrown error. */
   return {
     elementName: 'error',
     type: errorName || 'Error',
@@ -326,8 +345,9 @@ function classifyResultError(result: TestResult): ErrorInfo | null {
 function classifyTestError(test: TestCase): ErrorInfo | null {
   for (const result of test.results) {
     const info = classifyResultError(result);
-    if (info)
+    if (info) {
       return info;
+    }
   }
   return null;
 }
@@ -341,28 +361,32 @@ type XMLEntry = {
 
 function serializeXML(entry: XMLEntry, tokens: string[], stripANSIControlSequences: boolean) {
   const attrs: string[] = [];
-  for (const [name, value] of Object.entries(entry.attributes || {}))
+  for (const [name, value] of Object.entries(entry.attributes || {})) {
     attrs.push(`${name}="${escape(String(value), stripANSIControlSequences, false)}"`);
+  }
   tokens.push(`<${entry.name}${attrs.length ? ' ' : ''}${attrs.join(' ')}>`);
-  for (const child of entry.children || [])
+  for (const child of entry.children || []) {
     serializeXML(child, tokens, stripANSIControlSequences);
-  if (entry.text)
+  }
+  if (entry.text) {
     tokens.push(escape(entry.text, stripANSIControlSequences, true));
+  }
   tokens.push(`</${entry.name}>`);
 }
 
-// See https://en.wikipedia.org/wiki/Valid_characters_in_XML
+/** See https://en.wikipedia.org/wiki/Valid_characters_in_XML */
 const discouragedXMLCharacters = /[\u0000-\u0008\u000b-\u000c\u000e-\u001f\u007f-\u0084\u0086-\u009f]/g;
 
 function escape(text: string, stripANSIControlSequences: boolean, isCharacterData: boolean): string {
-  if (stripANSIControlSequences)
+  if (stripANSIControlSequences) {
     text = stripAnsiEscapes(text);
+  }
 
   if (isCharacterData) {
     text = '<![CDATA[' + text.replace(/]]>/g, ']]&gt;') + ']]>';
   } else {
     const escapeRe = /[&"'<>]/g;
-    text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;' }[c]!));
+    text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;' })[c]!);
   }
 
   text = text.replace(discouragedXMLCharacters, '');

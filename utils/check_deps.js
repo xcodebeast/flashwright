@@ -24,7 +24,7 @@ const nativePath = require('path');
 const path = nativePath.posix;
 const Module = require('module');
 const builtins = new Set(Module.builtinModules);
-// path.posix.resolve() treats Windows drive-letter paths as relative, so resolve natively and keep forward slashes.
+/** path.posix.resolve() treats Windows drive-letter paths as relative, so resolve natively and keep forward slashes. */
 const resolvePath = (...segments) => nativePath.resolve(...segments).replace(/\\/g, '/');
 const packagesDir = resolvePath(__dirname, '..', 'packages');
 
@@ -84,7 +84,7 @@ async function innerCheckDeps(root) {
   });
   const sourceFiles = program.getSourceFiles();
   const errors = [];
-  // Agent skills are shipped as-is (SKILL.md plus user-facing templates), they are not part of the program.
+  /** Agent skills are shipped as-is (SKILL.md plus user-facing templates), they are not part of the program. */
   sourceFiles.filter(x => !x.fileName.includes(path.sep + 'node_modules' + path.sep) && !x.fileName.includes(path.sep + 'bundles' + path.sep) && !x.fileName.includes('/tools/skills/')).map(x => visit(x, x.fileName, x.getFullText()));
 
   if (errors.length) {
@@ -100,9 +100,11 @@ async function innerCheckDeps(root) {
   if (packageJSON) {
     for (const dep of peerDependencies)
       deps.delete(dep);
-    // Vendored packages live in `bundles/utils/node_modules/` and are bridged
-    // through utilsBundle. Per-file `node_modules/<pkg>` declarations in
-    // DEPS.list authorize their use; skip the package.json dep check for them.
+    /**
+     * Vendored packages live in `bundles/utils/node_modules/` and are bridged
+     * through utilsBundle. Per-file `node_modules/<pkg>` declarations in
+     * DEPS.list authorize their use; skip the package.json dep check for them.
+     */
     const { VENDORED_PACKAGES } = require('./build/utilsBundleMapping');
     for (const pkg of VENDORED_PACKAGES) {
       const top = pkg.startsWith('@') ? pkg.split('/').slice(0, 2).join('/') : pkg.split('/')[0];
@@ -173,11 +175,13 @@ async function innerCheckDeps(root) {
         return;
       }
 
-      // Per-folder explicit allow-list: `node_modules/<importName>` in DEPS.list
-      // declares the file may import that exact package specifier. When a
-      // DEPS.list authorizes the dep, do NOT add it to the package.json
-      // dependency check either — the per-file allowlist is the contract. This
-      // also bypasses the strict-mode external-import rejection below.
+      /**
+       * Per-folder explicit allow-list: `node_modules/<importName>` in DEPS.list
+       * declares the file may import that exact package specifier. When a
+       * DEPS.list authorizes the dep, do NOT add it to the package.json
+       * dependency check either — the per-file allowlist is the contract. This
+       * also bypasses the strict-mode external-import rejection below.
+       */
       if (mergedDeps.includes('node_modules/' + importName))
         return;
 
@@ -271,7 +275,7 @@ async function innerCheckDeps(root) {
   }
 
   function allowExternalImport(importName, packageJSON) {
-    // Only external imports are relevant. Files in src/web are bundled via webpack.
+    /** Only external imports are relevant. Files in src/web are bundled via webpack. */
     if (importName.startsWith('.') || (importName.startsWith('@') && !importName.startsWith('@playwright/')))
       return true;
     if (peerDependencies.includes(importName))

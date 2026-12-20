@@ -21,7 +21,10 @@ import type { DispatcherScope } from './dispatcher';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
-export class DisposableDispatcher extends Dispatcher<DisposableObject, channels.DisposableChannel, DispatcherScope> implements channels.DisposableChannel {
+export class DisposableDispatcher
+  extends Dispatcher<DisposableObject, channels.DisposableChannel, DispatcherScope>
+  implements channels.DisposableChannel
+{
   _type_Disposable = true;
 
   constructor(scope: DispatcherScope, disposable: DisposableObject) {

@@ -30,7 +30,7 @@ import { separator, terminalScreen } from '../reporters/base';
 import { TestServerDispatcher } from './testServer';
 import { refillStandbysForNextRun } from './workerStandby';
 import { TeleSuiteUpdater } from '../isomorphic/teleSuiteUpdater';
-import { TestServerConnection  } from '../isomorphic/testServerConnection';
+import { TestServerConnection } from '../isomorphic/testServerConnection';
 
 import type * as reporterTypes from '../../types/testReporter';
 import type { ConfigLocation } from '../common';
@@ -54,8 +54,8 @@ class InMemoryTransport extends EventEmitter implements TestServerTransport {
     this.on('close', listener);
   }
 
-  onerror(listener: () => void): void {
-    // no-op to fulfil the interface, the user of InMemoryTransport doesn't emit any errors.
+  onerror(_listener: () => void): void {
+    /** no-op to fulfil the interface, the user of InMemoryTransport doesn't emit any errors. */
   }
 
   onmessage(listener: (message: string) => void): void {
@@ -77,29 +77,30 @@ interface WatchModeOptions {
   grep?: string;
 }
 
-export async function runWatchModeLoop(configLocation: ConfigLocation, initialOptions: WatchModeOptions): Promise<reporterTypes.FullResult['status']> {
+export async function runWatchModeLoop(
+  configLocation: ConfigLocation,
+  initialOptions: WatchModeOptions
+): Promise<reporterTypes.FullResult['status']> {
   const options: WatchModeOptions = { ...initialOptions };
   let bufferMode = false;
 
   const testServerDispatcher = new TestServerDispatcher(configLocation, {});
-  const transport = new InMemoryTransport(
-      async data => {
-        const { id, method, params } = JSON.parse(data);
-        try {
-          const result = await testServerDispatcher.transport.dispatch(method, params);
-          transport.emit('message', JSON.stringify({ id, result }));
-        } catch (e) {
-          transport.emit('message', JSON.stringify({ id, error: String(e) }));
-        }
-      }
-  );
+  const transport = new InMemoryTransport(async data => {
+    const { id, method, params } = JSON.parse(data);
+    try {
+      const result = await testServerDispatcher.transport.dispatch(method, params);
+      transport.emit('message', JSON.stringify({ id, result }));
+    } catch (e) {
+      transport.emit('message', JSON.stringify({ id, error: String(e) }));
+    }
+  });
   testServerDispatcher.transport.sendEvent = (method, params) => {
     transport.emit('message', JSON.stringify({ method, params }));
   };
   const testServerConnection = new TestServerConnection(transport);
   transport.emit('open');
 
-  const teleSuiteUpdater = new TeleSuiteUpdater({ pathSeparator: path.sep, onUpdate() { } });
+  const teleSuiteUpdater = new TeleSuiteUpdater({ pathSeparator: path.sep, onUpdate() {} });
 
   const dirtyTestFiles = new Set<string>();
   const dirtyTestIds = new Set<string>();
@@ -108,8 +109,10 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
   let queue = Promise.resolve();
   const changedFiles = new Set<string>();
   testServerConnection.onTestFilesChanged(({ testFiles }) => {
-    // Flashwright: without a file filter, the changed test files are the run's locations, so the
-    // run starts without listing every test first. Projects and the title filter still apply.
+    /**
+     * Flashwright: without a file filter, the changed test files are the run's locations, so the
+     * run starts without listing every test first. Projects and the title filter still apply.
+     */
     if (!options.files) {
       testFiles.forEach(file => dirtyTestFiles.add(file));
       if (dirtyTestFiles.size) {
@@ -121,8 +124,9 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
     testFiles.forEach(file => changedFiles.add(file));
 
     queue = queue.then(async () => {
-      if (changedFiles.size === 0)
+      if (changedFiles.size === 0) {
         return;
+      }
 
       const { report } = await testServerConnection.listTests({ locations: options.files, projects: options.projects, grep: options.grep });
       teleSuiteUpdater.processListReport(report);
@@ -153,32 +157,35 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
   teleSuiteUpdater.processListReport(report);
 
   const projectNames = teleSuiteUpdater.rootSuite!.suites.map(s => s.title);
-  // Flashwright: the first change starts as warm as the later ones.
+  /** Flashwright: the first change starts as warm as the later ones. */
   refillStandbysForNextRun();
 
-  let lastRun: { type: 'changed' | 'regular' | 'failed', failedTestIds?: string[], dirtyTestIds?: string[], dirtyLocations?: string[] } = { type: 'regular' };
+  let lastRun: { type: 'changed' | 'regular' | 'failed'; failedTestIds?: string[]; dirtyTestIds?: string[]; dirtyLocations?: string[] } = {
+    type: 'regular',
+  };
   let result: reporterTypes.FullResult['status'] = 'passed';
 
   while (true) {
-    if (bufferMode)
+    if (bufferMode) {
       printBufferPrompt(dirtyTestFiles, teleSuiteUpdater.config!.rootDir);
-    else
+    } else {
       printPrompt();
+    }
 
     const waitForCommand = readCommand();
-    const command = await Promise.race([
-      onDirtyTests,
-      waitForCommand.result,
-    ]);
-    if (command === 'changed')
+    const command = await Promise.race([onDirtyTests, waitForCommand.result]);
+    if (command === 'changed') {
       waitForCommand.dispose();
-    if (bufferMode && command === 'changed')
+    }
+    if (bufferMode && command === 'changed') {
       continue;
+    }
 
     const shouldRunChangedFiles = bufferMode ? command === 'run' : command === 'changed';
     if (shouldRunChangedFiles) {
-      if (dirtyTestIds.size === 0 && dirtyTestFiles.size === 0)
+      if (dirtyTestIds.size === 0 && dirtyTestFiles.size === 0) {
         continue;
+      }
 
       if (!dirtyTestIds.size) {
         const locations = [...dirtyTestFiles].map(fileLocation);
@@ -196,21 +203,24 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
     }
 
     if (command === 'run') {
-      // All means reset filters.
+      /** All means reset filters. */
       await runTests(options, testServerConnection);
       lastRun = { type: 'regular' };
       continue;
     }
 
     if (command === 'project') {
-      const { selectedProjects } = await enquirer.prompt<{ selectedProjects: string[] }>({
-        type: 'multiselect',
-        name: 'selectedProjects',
-        message: 'Select projects',
-        choices: projectNames,
-      }).catch(() => ({ selectedProjects: null }));
-      if (!selectedProjects)
+      const { selectedProjects } = await enquirer
+        .prompt<{ selectedProjects: string[] }>({
+          type: 'multiselect',
+          name: 'selectedProjects',
+          message: 'Select projects',
+          choices: projectNames,
+        })
+        .catch(() => ({ selectedProjects: null }));
+      if (!selectedProjects) {
         continue;
+      }
       options.projects = selectedProjects.length ? selectedProjects : undefined;
       await runTests(options, testServerConnection);
       lastRun = { type: 'regular' };
@@ -218,41 +228,52 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
     }
 
     if (command === 'file') {
-      const { filePattern } = await enquirer.prompt<{ filePattern: string }>({
-        type: 'text',
-        name: 'filePattern',
-        message: 'Input filename pattern (regex)',
-      }).catch(() => ({ filePattern: null }));
-      if (filePattern === null)
+      const { filePattern } = await enquirer
+        .prompt<{ filePattern: string }>({
+          type: 'text',
+          name: 'filePattern',
+          message: 'Input filename pattern (regex)',
+        })
+        .catch(() => ({ filePattern: null }));
+      if (filePattern === null) {
         continue;
-      if (filePattern.trim())
+      }
+      if (filePattern.trim()) {
         options.files = filePattern.split(' ');
-      else
+      } else {
         options.files = undefined;
+      }
       await runTests(options, testServerConnection);
       lastRun = { type: 'regular' };
       continue;
     }
 
     if (command === 'grep') {
-      const { testPattern } = await enquirer.prompt<{ testPattern: string }>({
-        type: 'text',
-        name: 'testPattern',
-        message: 'Input test name pattern (regex)',
-      }).catch(() => ({ testPattern: null }));
-      if (testPattern === null)
+      const { testPattern } = await enquirer
+        .prompt<{ testPattern: string }>({
+          type: 'text',
+          name: 'testPattern',
+          message: 'Input test name pattern (regex)',
+        })
+        .catch(() => ({ testPattern: null }));
+      if (testPattern === null) {
         continue;
-      if (testPattern.trim())
+      }
+      if (testPattern.trim()) {
         options.grep = testPattern;
-      else
+      } else {
         options.grep = undefined;
+      }
       await runTests(options, testServerConnection);
       lastRun = { type: 'regular' };
       continue;
     }
 
     if (command === 'failed') {
-      const failedTestIds = teleSuiteUpdater.rootSuite!.allTests().filter(t => !t.ok()).map(t => t.id);
+      const failedTestIds = teleSuiteUpdater
+        .rootSuite!.allTests()
+        .filter(t => !t.ok())
+        .map(t => t.id);
       await runTests({}, testServerConnection, { title: 'running failed tests', testIds: failedTestIds });
       lastRun = { type: 'failed', failedTestIds };
       continue;
@@ -263,7 +284,11 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
         await runTests(options, testServerConnection, { title: 're-running tests' });
         continue;
       } else if (lastRun.type === 'changed') {
-        await runTests(options, testServerConnection, { title: 're-running tests', testIds: lastRun.dirtyTestIds, locations: lastRun.dirtyLocations });
+        await runTests(options, testServerConnection, {
+          title: 're-running tests',
+          testIds: lastRun.dirtyTestIds,
+          locations: lastRun.dirtyLocations,
+        });
       } else if (lastRun.type === 'failed') {
         await runTests({}, testServerConnection, { title: 're-running tests', testIds: lastRun.failedTestIds });
       }
@@ -280,8 +305,9 @@ export async function runWatchModeLoop(configLocation: ConfigLocation, initialOp
       continue;
     }
 
-    if (command === 'exit')
+    if (command === 'exit') {
       break;
+    }
 
     if (command === 'interrupted') {
       result = 'interrupted';
@@ -299,20 +325,23 @@ function readKeyPress<T extends string>(handler: (text: string, key: any) => T |
 
   const rl = readline.createInterface({ input: process.stdin, escapeCodeTimeout: 50 });
   readline.emitKeypressEvents(process.stdin, rl);
-  if (process.stdin.isTTY)
+  if (process.stdin.isTTY) {
     process.stdin.setRawMode(true);
+  }
 
   const listener = eventsHelper.addEventListener(process.stdin, 'keypress', (text: string, key: any) => {
     const result = handler(text, key);
-    if (result)
+    if (result) {
       promise.resolve(result);
+    }
   });
 
   const dispose = () => {
     eventsHelper.removeEventListeners([listener]);
     rl.close();
-    if (process.stdin.isTTY)
+    if (process.stdin.isTTY) {
       process.stdin.setRawMode(false);
+    }
   };
 
   void promise.finally(dispose);
@@ -320,13 +349,18 @@ function readKeyPress<T extends string>(handler: (text: string, key: any) => T |
   return { result: promise, dispose };
 }
 
-const isInterrupt = (text: string, key: any) => text === '\x03' || text === '\x1B' || (key && key.name === 'escape') || (key && key.ctrl && key.name === 'c');
+const isInterrupt = (text: string, key: any) =>
+  text === '\x03' || text === '\x1B' || (key && key.name === 'escape') || (key && key.ctrl && key.name === 'c');
 
-async function runTests(watchOptions: WatchModeOptions, testServerConnection: TestServerConnection, options?: {
-  title?: string,
-  testIds?: string[],
-  locations?: string[],
-}) {
+async function runTests(
+  watchOptions: WatchModeOptions,
+  testServerConnection: TestServerConnection,
+  options?: {
+    title?: string;
+    testIds?: string[];
+    locations?: string[];
+  }
+) {
   printConfiguration(watchOptions, options?.title);
 
   const waitForDone = readKeyPress((text: string, key: any) => {
@@ -336,36 +370,44 @@ async function runTests(watchOptions: WatchModeOptions, testServerConnection: Te
     }
   });
 
-  await testServerConnection.runTests({
-    grep: watchOptions.grep,
-    testIds: options?.testIds,
-    locations: options?.locations ?? watchOptions?.files ?? [], // TODO: always collect locations based on knowledge about tree, so that we don't have to load all tests
-    projects: watchOptions.projects,
-    connectWsEndpoint,
-    reuseContext: connectWsEndpoint ? true : undefined,
-    workers: connectWsEndpoint ? 1 : undefined,
-    headed: connectWsEndpoint ? true : undefined,
-  }).finally(() => waitForDone.dispose());
-  // Flashwright: the next run's workers start while this one's results are read.
+  await testServerConnection
+    .runTests({
+      grep: watchOptions.grep,
+      testIds: options?.testIds,
+      locations:
+        options?.locations ??
+        watchOptions?.files ??
+        /** TODO: always collect locations based on knowledge about tree, so that we don't have to load all tests */
+        [],
+      projects: watchOptions.projects,
+      connectWsEndpoint,
+      reuseContext: connectWsEndpoint ? true : undefined,
+      workers: connectWsEndpoint ? 1 : undefined,
+      headed: connectWsEndpoint ? true : undefined,
+    })
+    .finally(() => waitForDone.dispose());
+  /** Flashwright: the next run's workers start while this one's results are read. */
   refillStandbysForNextRun();
 }
 
-// A location that matches exactly this file: locations are regular expressions.
+/** A location that matches exactly this file: locations are regular expressions. */
 function fileLocation(file: string): string {
   return `/^${file.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$/`;
 }
 
 function readCommand() {
   return readKeyPress<Command>((text: string, key: any) => {
-    if (isInterrupt(text, key))
+    if (isInterrupt(text, key)) {
       return 'interrupted';
+    }
     if (process.platform !== 'win32' && key && key.ctrl && key.name === 'z') {
       process.kill(process.ppid, 'SIGTSTP');
       process.kill(process.pid, 'SIGTSTP');
     }
     const name = key?.name;
-    if (name === 'q')
+    if (name === 'q') {
       return 'exit';
+    }
 
     if (name === 'h') {
       process.stdout.write(`${separator(terminalScreen)}
@@ -386,14 +428,22 @@ Change settings
     }
 
     switch (name) {
-      case 'return': return 'run';
-      case 'r': return 'repeat';
-      case 'c': return 'project';
-      case 'p': return 'file';
-      case 't': return 'grep';
-      case 'f': return 'failed';
-      case 's': return 'toggle-show-browser';
-      case 'b': return 'toggle-buffer-mode';
+      case 'return':
+        return 'run';
+      case 'r':
+        return 'repeat';
+      case 'c':
+        return 'project';
+      case 'p':
+        return 'file';
+      case 't':
+        return 'grep';
+      case 'f':
+        return 'failed';
+      case 's':
+        return 'toggle-show-browser';
+      case 'b':
+        return 'toggle-buffer-mode';
     }
   });
 }
@@ -406,14 +456,18 @@ function printConfiguration(options: WatchModeOptions, title?: string) {
   const packageManagerCommand = getPackageManagerExecCommand();
   const tokens: string[] = [];
   tokens.push(`${packageManagerCommand} playwright test`);
-  if (options.projects)
+  if (options.projects) {
     tokens.push(...options.projects.map(p => colors.blue(`--project ${p}`)));
-  if (options.grep)
+  }
+  if (options.grep) {
     tokens.push(colors.red(`--grep ${options.grep}`));
-  if (options.files)
+  }
+  if (options.files) {
     tokens.push(...options.files.map(a => colors.bold(a)));
-  if (title)
+  }
+  if (title) {
     tokens.push(colors.dim(`(${title})`));
+  }
   tokens.push(colors.dim(`#${seq++}`));
   const lines: string[] = [];
   const sep = separator(terminalScreen);
@@ -429,14 +483,19 @@ function printBufferPrompt(dirtyTestFiles: Set<string>, rootDir: string) {
   process.stdout.write(`${sep}\n`);
 
   if (dirtyTestFiles.size === 0) {
-    process.stdout.write(`${colors.dim('Waiting for file changes. Press')} ${colors.bold('q')} ${colors.dim('to quit or')} ${colors.bold('h')} ${colors.dim('for more options.')}\n\n`);
+    process.stdout.write(
+      `${colors.dim('Waiting for file changes. Press')} ${colors.bold('q')} ${colors.dim('to quit or')} ${colors.bold('h')} ${colors.dim('for more options.')}\n\n`
+    );
     return;
   }
 
   process.stdout.write(`${colors.dim(`${dirtyTestFiles.size} test ${dirtyTestFiles.size === 1 ? 'file' : 'files'} changed:`)}\n\n`);
-  for (const file of dirtyTestFiles)
+  for (const file of dirtyTestFiles) {
     process.stdout.write(` · ${path.relative(rootDir, file)}\n`);
-  process.stdout.write(`\n${colors.dim(`Press`)} ${colors.bold('enter')} ${colors.dim('to run')}, ${colors.bold('q')} ${colors.dim('to quit or')} ${colors.bold('h')} ${colors.dim('for more options.')}\n\n`);
+  }
+  process.stdout.write(
+    `\n${colors.dim(`Press`)} ${colors.bold('enter')} ${colors.dim('to run')}, ${colors.bold('q')} ${colors.dim('to quit or')} ${colors.bold('h')} ${colors.dim('for more options.')}\n\n`
+  );
 }
 
 function printPrompt() {
@@ -460,4 +519,5 @@ async function toggleShowBrowser() {
   }
 }
 
-type Command = 'run' | 'failed' | 'repeat' | 'changed' | 'project' | 'file' | 'grep' | 'exit' | 'interrupted' | 'toggle-show-browser' | 'toggle-buffer-mode';
+type Command =
+  'run' | 'failed' | 'repeat' | 'changed' | 'project' | 'file' | 'grep' | 'exit' | 'interrupted' | 'toggle-show-browser' | 'toggle-buffer-mode';

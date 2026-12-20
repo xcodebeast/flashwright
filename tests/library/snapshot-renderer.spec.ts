@@ -36,33 +36,36 @@ function makeSnapshot(overrides: Partial<FrameSnapshot> = {}): FrameSnapshot {
   };
 }
 
-test('snapshot renderer selects the nearest out-of-order screencast frame', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43573' },
-    { type: 'issue', description: 'https://issues.chromium.org/issues/578117966' },
-  ],
-}, () => {
-  // Chromium encodes screencast frames in parallel and sends each one when
-  // its encoding finishes. Frame 3 was swapped before frame 2, but took
-  // longer to encode, so it was received later.
-  const frameSwapWallTimes = [1000, 1017, 1050, 1033, 1067];
-  const frames = frameSwapWallTimes.map((frameSwapWallTime, index) => ({
-    file: `${index}.jpeg`,
-    width: 1280,
-    height: 720,
-    timestamp: 1000 + index * 17,
-    frameSwapWallTime,
-  }));
-  const snapshots = [
-    makeSnapshot({ timestamp: 1030, wallTime: 1030 }),
-    makeSnapshot({ timestamp: 1070, wallTime: 1070 }),
-  ];
-  const renderer1 = new SnapshotRenderer(new LRUCache(1_000_000), [], snapshots, frames, 0);
-  expect(renderer1.closestScreenshot()).toBe('3.jpeg');
-  // Every later snapshot should not be stuck on the frame before the reversed pair.
-  const renderer2 = new SnapshotRenderer(new LRUCache(1_000_000), [], snapshots, frames, 1);
-  expect(renderer2.closestScreenshot()).toBe('4.jpeg');
-});
+test(
+  'snapshot renderer selects the nearest out-of-order screencast frame',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43573' },
+      { type: 'issue', description: 'https://issues.chromium.org/issues/578117966' },
+    ],
+  },
+  () => {
+    /**
+     * Chromium encodes screencast frames in parallel and sends each one when
+     * its encoding finishes. Frame 3 was swapped before frame 2, but took
+     * longer to encode, so it was received later.
+     */
+    const frameSwapWallTimes = [1000, 1017, 1050, 1033, 1067];
+    const frames = frameSwapWallTimes.map((frameSwapWallTime, index) => ({
+      file: `${index}.jpeg`,
+      width: 1280,
+      height: 720,
+      timestamp: 1000 + index * 17,
+      frameSwapWallTime,
+    }));
+    const snapshots = [makeSnapshot({ timestamp: 1030, wallTime: 1030 }), makeSnapshot({ timestamp: 1070, wallTime: 1070 })];
+    const renderer1 = new SnapshotRenderer(new LRUCache(1_000_000), [], snapshots, frames, 0);
+    expect(renderer1.closestScreenshot()).toBe('3.jpeg');
+    /** Every later snapshot should not be stuck on the frame before the reversed pair. */
+    const renderer2 = new SnapshotRenderer(new LRUCache(1_000_000), [], snapshots, frames, 1);
+    expect(renderer2.closestScreenshot()).toBe('4.jpeg');
+  }
+);
 
 for (const [name, overrides] of [
   ['callId', { callId: '</script><script>window.__pwned__=true;//' }],
@@ -81,27 +84,45 @@ test('snapshot renderer nonces the bootstrap script', () => {
   const { html, scriptNonce } = renderer.render();
   expect(scriptNonce).toMatch(/^[0-9a-f]{32}$/);
   expect(html).toContain(`<script nonce="${scriptNonce}">`);
-  // The html is cached, so repeated renders must keep returning the nonce that is
-  // baked into it - it is sent back in the Content-Security-Policy header.
+  /**
+   * The html is cached, so repeated renders must keep returning the nonce that is
+   * baked into it - it is sent back in the Content-Security-Policy header.
+   */
   expect(renderer.render().scriptNonce).toBe(scriptNonce);
-  // A different snapshot gets a different nonce.
+  /** A different snapshot gets a different nonce. */
   const other = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot()], [], 0);
   expect(other.render().scriptNonce).not.toBe(scriptNonce);
 });
 
 test('snapshot renderer strips event handler attributes', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['IMG', { 'onerror': 'alert(1)', 'src': 'x' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['IMG', { onerror: 'alert(1)', src: 'x' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain('onerror="alert(1)"');
   expect(html).toContain('src="x"');
 });
 
 test('snapshot renderer strips onclick attributes', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['DIV', { 'onClick': 'alert(1)' }, 'click me']]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['DIV', { onClick: 'alert(1)' }, 'click me']]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain('onClick');
   expect(html).not.toContain('onclick');
@@ -109,45 +130,85 @@ test('snapshot renderer strips onclick attributes', () => {
 });
 
 test('snapshot renderer neutralizes iframe srcdoc', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['IFRAME', { 'srcdoc': '<script>alert(1)</script>' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['IFRAME', { srcdoc: '<script>alert(1)</script>' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain(' srcdoc=');
   expect(html).toContain('__playwright_srcdoc__');
 });
 
 test('snapshot renderer neutralizes iframe sandbox', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['IFRAME', { 'sandbox': 'allow-scripts allow-top-navigation' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['IFRAME', { sandbox: 'allow-scripts allow-top-navigation' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain(' sandbox=');
   expect(html).toContain('__playwright_sandbox__');
 });
 
 test('snapshot renderer neutralizes object data attribute', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['OBJECT', { 'data': '/sha1/malicious', 'type': 'text/html' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['OBJECT', { data: '/sha1/malicious', type: 'text/html' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain(' data=');
   expect(html).toContain('__playwright_data__');
 });
 
 test('snapshot renderer neutralizes embed src attribute', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['EMBED', { 'src': '/sha1/malicious', 'type': 'text/html' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['EMBED', { src: '/sha1/malicious', type: 'text/html' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain(' src=');
   expect(html).toContain('__playwright_src__');
 });
 
 test('snapshot renderer handles case-insensitive iframe tag names', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['iframe', { 'srcdoc': '<script>alert(1)</script>', 'src': 'http://evil.com' }]]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['iframe', { srcdoc: '<script>alert(1)</script>', src: 'http://evil.com' }]]],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain(' srcdoc=');
   expect(html).toContain('__playwright_srcdoc__');
@@ -155,9 +216,17 @@ test('snapshot renderer handles case-insensitive iframe tag names', () => {
 });
 
 test('snapshot renderer drops unsafe tag names that smuggle attributes', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {}, ['img src=x onerror=alert(1)', {}], 'safe']],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: ['HTML', {}, ['BODY', {}, ['img src=x onerror=alert(1)', {}], 'safe']],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).not.toContain('onerror=alert(1)');
   expect(html).not.toContain('<img src=x');
@@ -165,15 +234,29 @@ test('snapshot renderer drops unsafe tag names that smuggle attributes', () => {
 });
 
 test('snapshot renderer still renders ordinary custom elements', () => {
-  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
-    html: ['HTML', {}, ['BODY', {},
-      ['MY-WIDGET', { 'id': 'w' }, 'hello'],
-      ['MY-WIDGET_V2', { 'id': 'w2' }, 'v2'],
-      ['MY-WIDGET.V2', { 'id': 'w3' }, 'dot'],
-      ['math-α', { 'id': 'm' }, 'alpha'],
-      ['my-élément', { 'id': 'e' }, 'elem'],
-    ]],
-  })], [], 0);
+  const renderer = new SnapshotRenderer(
+    new LRUCache(1_000_000),
+    [],
+    [
+      makeSnapshot({
+        html: [
+          'HTML',
+          {},
+          [
+            'BODY',
+            {},
+            ['MY-WIDGET', { id: 'w' }, 'hello'],
+            ['MY-WIDGET_V2', { id: 'w2' }, 'v2'],
+            ['MY-WIDGET.V2', { id: 'w3' }, 'dot'],
+            ['math-α', { id: 'm' }, 'alpha'],
+            ['my-élément', { id: 'e' }, 'elem'],
+          ],
+        ],
+      }),
+    ],
+    [],
+    0
+  );
   const { html } = renderer.render();
   expect(html).toContain('<MY-WIDGET id="w">hello</MY-WIDGET>');
   expect(html).toContain('<MY-WIDGET_V2 id="w2">v2</MY-WIDGET_V2>');
@@ -183,11 +266,13 @@ test('snapshot renderer still renders ordinary custom elements', () => {
 });
 
 test('stripAnsiEscapes should not exhibit polynomial backtracking', () => {
-  // \x1b[ + 50000 semicolons + non-terminal character.
-  // Before the fix this took >3 seconds due to O(n^2) backtracking.
+  /**
+   * \x1b[ + 50000 semicolons + non-terminal character.
+   * Before the fix this took >3 seconds due to O(n^2) backtracking.
+   */
   const payload = '\x1b[' + ';'.repeat(50000) + '!';
   const result = stripAnsiEscapes(payload);
-  // The ESC[ prefix is not a complete ANSI sequence, so it stays in the output.
+  /** The ESC[ prefix is not a complete ANSI sequence, so it stays in the output. */
   expect(result).toContain('!');
 });
 

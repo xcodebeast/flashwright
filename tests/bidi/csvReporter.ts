@@ -14,17 +14,14 @@
  * limitations under the License.
  */
 
-import type {
-  FullConfig, FullResult, Reporter, Suite
-} from '@playwright/test/reporter';
+import type { FullConfig, FullResult, Reporter, Suite } from '@playwright/test/reporter';
 import { stripAnsi } from '../config/utils';
 import fs from 'fs';
 import path from 'path';
 
-
 type ReporterOptions = {
-  outputFile?: string,
-  configDir: string,
+  outputFile?: string;
+  configDir: string;
 };
 
 const header = ['Test Name', 'Expected Status', 'Status', 'Error Message'];
@@ -38,19 +35,20 @@ class CsvReporter implements Reporter {
     this._options = options;
   }
 
-  onBegin(config: FullConfig, suite: Suite) {
+  onBegin(_config: FullConfig, suite: Suite) {
     this._suite = suite;
   }
 
-  onEnd(result: FullResult) {
+  onEnd(_result: FullResult) {
     const rows: string[][] = [];
     for (const project of this._suite.suites) {
       for (const file of project.suites) {
         for (const test of file.allTests()) {
-          // Report fixme tests as failing.
+          /** Report fixme tests as failing. */
           const fixme = test.annotations.find(a => a.type === 'fixme');
-          if (test.ok() && !fixme)
+          if (test.ok() && !fixme) {
             continue;
+          }
           const row = [];
           const [, , , ...titles] = test.titlePath();
           row.push(`${file.title} › ${titles.join(' › ')}`);
@@ -65,10 +63,11 @@ class CsvReporter implements Reporter {
               row.push(errorMessage);
             } else {
               const fail = test.annotations.find(a => a.type === 'fail');
-              if (fail)
+              if (fail) {
                 row.push(`Should have failed: ${fail.description}`);
-              else
+              } else {
                 row.push('');
+              }
             }
           }
           rows.push(row);
@@ -93,8 +92,9 @@ class CsvReporter implements Reporter {
 }
 
 function csvEscape(str) {
-  if (str.includes('"') || str.includes(',') || str.includes('\n'))
+  if (str.includes('"') || str.includes(',') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`;
+  }
   return str;
 }
 

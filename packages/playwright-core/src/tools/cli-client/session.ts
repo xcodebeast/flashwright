@@ -42,30 +42,38 @@ export class Session {
     return compareSemver(clientInfo.version, this.config.version) >= 0;
   }
 
-  async run(clientInfo: ClientInfo, args: MinimistArgs, options?: { raw?: boolean, json?: boolean }): Promise<{ text: string, isError?: boolean }> {
-    if (!this.isCompatible(clientInfo))
-      throw new Error(`Client is v${clientInfo.version}, session '${this.name}' is v${this.config.version}. Run\n\n  playwright-cli${this.name !== 'default' ? ` -s=${this.name}` : ''} open\n\nto restart the browser session.`);
+  async run(clientInfo: ClientInfo, args: MinimistArgs, options?: { raw?: boolean; json?: boolean }): Promise<{ text: string; isError?: boolean }> {
+    if (!this.isCompatible(clientInfo)) {
+      throw new Error(
+        `Client is v${clientInfo.version}, session '${this.name}' is v${this.config.version}. Run\n\n  playwright-cli${this.name !== 'default' ? ` -s=${this.name}` : ''} open\n\nto restart the browser session.`
+      );
+    }
 
     const { socket } = await this._connect();
-    if (!socket)
-      throw new Error(`Browser '${this.name}' is not open. Run\n\n  playwright-cli${this.name !== 'default' ? ` -s=${this.name}` : ''} open\n\nto start the browser session.`);
+    if (!socket) {
+      throw new Error(
+        `Browser '${this.name}' is not open. Run\n\n  playwright-cli${this.name !== 'default' ? ` -s=${this.name}` : ''} open\n\nto start the browser session.`
+      );
+    }
     return await SocketConnectionClient.sendAndClose(socket, 'run', { args, cwd: process.cwd(), raw: options?.raw, json: options?.json });
   }
 
   async stop(): Promise<{ wasOpen: boolean }> {
-    if (!await this.canConnect())
+    if (!(await this.canConnect())) {
       return { wasOpen: false };
+    }
     await this._stopDaemon();
     return { wasOpen: true };
   }
 
-  async deleteData(): Promise<{ existed: boolean, deletedUserDataDir: boolean }> {
+  async deleteData(): Promise<{ existed: boolean; deletedUserDataDir: boolean }> {
     await this.stop();
 
     const dataDirs = await fs.promises.readdir(this._sessionFile.daemonDir).catch(() => []);
     const matchingEntries = dataDirs.filter(file => file === `${this.name}.session` || file.startsWith(`ud-${this.name}-`));
-    if (matchingEntries.length === 0)
+    if (matchingEntries.length === 0) {
       return { existed: false, deletedUserDataDir: false };
+    }
 
     let deletedUserDataDir = false;
     for (const entry of matchingEntries) {
@@ -73,31 +81,38 @@ export class Session {
       for (let i = 0; i < 5; i++) {
         try {
           await fs.promises.rm(userDataDir, { recursive: true });
-          if (entry.startsWith('ud-'))
+          if (entry.startsWith('ud-')) {
             deletedUserDataDir = true;
+          }
           break;
         } catch (e: any) {
-          if (e.code === 'ENOENT')
+          if (e.code === 'ENOENT') {
             break;
+          }
           await new Promise(resolve => setTimeout(resolve, 1000));
-          if (i === 4)
+          if (i === 4) {
             throw e;
+          }
         }
       }
     }
     return { existed: true, deletedUserDataDir };
   }
 
-  private async _connect(): Promise<{ socket?: net.Socket, error?: Error }> {
+  private async _connect(): Promise<{ socket?: net.Socket; error?: Error }> {
     return await new Promise(resolve => {
       const socket = net.createConnection(this.config.socketPath, () => {
         resolve({ socket });
       });
       socket.on('error', error => {
-        if (os.platform() !== 'win32')
-          void fs.promises.unlink(this.config.socketPath).catch(() => {}).then(() => resolve({ error }));
-        else
+        if (os.platform() !== 'win32') {
+          void fs.promises
+            .unlink(this.config.socketPath)
+            .catch(() => {})
+            .then(() => resolve({ error }));
+        } else {
           resolve({ error });
+        }
       });
     });
   }
@@ -111,7 +126,11 @@ export class Session {
     return false;
   }
 
-  static async startDaemon(clientInfo: ClientInfo, cliArgs: MinimistArgs, mode: 'open' | 'attach'): Promise<{ pid: number | undefined, sessionName: string, endpoint: string | undefined }> {
+  static async startDaemon(
+    clientInfo: ClientInfo,
+    cliArgs: MinimistArgs,
+    _mode: 'open' | 'attach'
+  ): Promise<{ pid: number | undefined; sessionName: string; endpoint: string | undefined }> {
     await fs.promises.mkdir(clientInfo.daemonProfilesDir, { recursive: true });
 
     const cliPath = libPath('entry', 'cliDaemon.js');
@@ -119,37 +138,44 @@ export class Session {
     const errLog = path.join(clientInfo.daemonProfilesDir, sessionName + '.err');
     const err = fs.openSync(errLog, 'w');
 
-    const args = [
-      cliPath,
-      sessionName,
-    ];
-    if (cliArgs.headed)
+    const args = [cliPath, sessionName];
+    if (cliArgs.headed) {
       args.push('--headed');
-    if (cliArgs.mobile)
+    }
+    if (cliArgs.mobile) {
       args.push('--mobile');
-    if (cliArgs.device)
+    }
+    if (cliArgs.device) {
       args.push(`--device=${cliArgs.device}`);
-    if (cliArgs.browser)
+    }
+    if (cliArgs.browser) {
       args.push(`--browser=${cliArgs.browser}`);
-    if (cliArgs.persistent)
+    }
+    if (cliArgs.persistent) {
       args.push('--persistent');
-    if (cliArgs.profile)
+    }
+    if (cliArgs.profile) {
       args.push(`--profile=${cliArgs.profile}`);
-    if (cliArgs.config)
+    }
+    if (cliArgs.config) {
       args.push(`--config=${cliArgs.config}`);
-    if (cliArgs['idle-timeout'] !== undefined)
+    }
+    if (cliArgs['idle-timeout'] !== undefined) {
       args.push(`--idle-timeout=${cliArgs['idle-timeout']}`);
-    if (cliArgs.extension)
+    }
+    if (cliArgs.extension) {
       args.push('--extension');
-    else if (cliArgs.cdp)
+    } else if (cliArgs.cdp) {
       args.push(`--cdp=${cliArgs.cdp}`);
-    else if (cliArgs.endpoint)
+    } else if (cliArgs.endpoint) {
       args.push(`--endpoint=${cliArgs.endpoint}`);
+    }
 
     const child = spawn(process.execPath, args, {
       detached: true,
       stdio: ['ignore', 'pipe', err],
-      cwd: process.cwd(), // Will be used as root.
+      /** Will be used as root. */
+      cwd: process.cwd(),
       windowsHide: true,
     });
 
@@ -171,13 +197,17 @@ export class Session {
     await new Promise<void>((resolve, reject) => {
       child.stdout!.on('data', data => {
         outLog += data.toString();
-        if (outLog.includes('Daemon listening on'))
+        if (outLog.includes('Daemon listening on')) {
           resolve();
+        }
       });
       child.on('close', code => {
         if (!signalled) {
           const errLogContent = fs.readFileSync(errLog, 'utf-8');
-          rejectWithPid(reject, `Daemon process exited with code ${code}` + (outLog ? '\n' + outLog : '') + (errLogContent ? '\n' + errLogContent : ''));
+          rejectWithPid(
+            reject,
+            `Daemon process exited with code ${code}` + (outLog ? '\n' + outLog : '') + (errLogContent ? '\n' + errLogContent : '')
+          );
         }
       });
     });
@@ -192,13 +222,15 @@ export class Session {
 
   private async _stopDaemon(): Promise<void> {
     const { socket } = await this._connect();
-    if (!socket)
+    if (!socket) {
       return;
+    }
 
     let error: Error | undefined;
-    await SocketConnectionClient.sendAndClose(socket, 'stop', {}).catch(e => error = e);
-    if (error && !error?.message?.includes('Session closed'))
+    await SocketConnectionClient.sendAndClose(socket, 'stop', {}).catch(e => (error = e));
+    if (error && !error?.message?.includes('Session closed')) {
       throw error;
+    }
   }
 
   async deleteSessionConfig() {
@@ -209,7 +241,7 @@ export class Session {
 class SocketConnectionClient {
   private _connection: SocketConnection;
   private _nextMessageId = 1;
-  private _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: Error) => void, method: string, params: any }>();
+  private _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: Error) => void; method: string; params: any }>();
 
   constructor(socket: net.Socket) {
     this._connection = new SocketConnection(socket);
@@ -244,14 +276,15 @@ class SocketConnectionClient {
     this._connection.close();
   }
 
-  private _onMessage(object: { id: number, error?: string, result: any }) {
+  private _onMessage(object: { id: number; error?: string; result: any }) {
     if (object.id && this._callbacks.has(object.id)) {
       const callback = this._callbacks.get(object.id)!;
       this._callbacks.delete(object.id);
-      if (object.error)
+      if (object.error) {
         callback.reject(new Error(object.error));
-      else
+      } else {
         callback.resolve(object.result);
+      }
     } else if (object.id) {
       throw new Error(`Unexpected message id: ${object.id}`);
     } else {
@@ -260,8 +293,9 @@ class SocketConnectionClient {
   }
 
   private _rejectCallbacks() {
-    for (const callback of this._callbacks.values())
+    for (const callback of this._callbacks.values()) {
       callback.reject(new Error('Session closed'));
+    }
     this._callbacks.clear();
   }
 }

@@ -44,9 +44,11 @@ test('kill-all kills filtered dashboard pid', async ({ cli }) => {
   expect(dashboardPid).toBeDefined();
   await expect.poll(() => isAlive(dashboardPid)).toBe(true);
 
-  // kill-all discovers daemons via `execSync('ps auxww')` and treats any failure
-  // (including a swallowed spawn error under load) as "no processes found", so a
-  // single call can miss a live daemon. Retry until it observes and kills it.
+  /**
+   * kill-all discovers daemons via `execSync('ps auxww')` and treats any failure
+   * (including a swallowed spawn error under load) as "no processes found", so a
+   * single call can miss a live daemon. Retry until it observes and kills it.
+   */
   await expect(async () => {
     const { output } = await cli('kill-all', {
       env: { PWTEST_KILL_ALL_PID_FILTER_FOR_TEST: String(dashboardPid) },

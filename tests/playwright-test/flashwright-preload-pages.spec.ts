@@ -14,24 +14,30 @@
  * limitations under the License.
  */
 
-// Flashwright: the preloadPages option loads the page the next test opens first while the
-// previous test runs.
+/**
+ * Flashwright: the preloadPages option loads the page the next test opens first while the
+ * previous test runs.
+ */
 
 import fs from 'fs';
 
 import { test, expect } from './playwright-test-fixtures';
 
-// The history of what tests opened first is kept in the temporary folder, under the config's path:
-// each test starts without one.
+/**
+ * The history of what tests opened first is kept in the temporary folder, under the config's path:
+ * each test starts without one.
+ */
 function withoutHistory() {
   const tmpdir = test.info().outputPath('tmp');
   fs.mkdirSync(tmpdir, { recursive: true });
   return { TMPDIR: tmpdir };
 }
 
-// Serves /app, which stores something in every kind of storage, has a frame and throws while
-// loading, /popup and /worker, which open a popup and start a service worker, and any other path
-// as a plain page. `loads(path)` tells how many times a path was requested.
+/**
+ * Serves /app, which stores something in every kind of storage, has a frame and throws while
+ * loading, /popup and /worker, which open a popup and start a service worker, and any other path
+ * as a plain page. `loads(path)` tells how many times a path was requested.
+ */
 const server = `
   import http from 'http';
   const requests = [];
@@ -66,10 +72,11 @@ const server = `
 `;
 
 test('should show a preloaded page as the navigation of the next test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
-    'server.ts': server,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
+      'server.ts': server,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       import { listening, origin, loads, close } from './server';
       test.beforeAll(() => listening);
@@ -133,7 +140,10 @@ test('should show a preloaded page as the navigation of the next test', async ({
         expect(await page.evaluate(() => [localStorage.getItem('loads'), sessionStorage.getItem('session'), document.cookie, history.length])).toEqual([null, null, '', 2]);
       });
     `,
-  }, {}, withoutHistory());
+    },
+    {},
+    withoutHistory()
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
 });
@@ -157,22 +167,23 @@ test('should preload what each test opened first in the previous run', async ({ 
       }
     `,
   };
-  // Without a previous run, each test's page is guessed to be the one the test before it opened.
+  /** Without a previous run, each test's page is guessed to be the one the test before it opened. */
   const env = withoutHistory();
   const first = await runInlineTest(files, {}, env);
   expect(first.exitCode).toBe(0);
   expect(first.outputLines).toEqual(['loads 2 2 1']);
-  // Then each test gets the page it opened last time.
+  /** Then each test gets the page it opened last time. */
   const second = await runInlineTest(files, {}, env);
   expect(second.exitCode).toBe(0);
   expect(second.outputLines).toEqual(['loads 1 1 1']);
 });
 
 test('should not preload a page that opens a popup or starts a service worker', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
-    'server.ts': server,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 1, use: { preloadPages: true } };`,
+      'server.ts': server,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       import { listening, origin, loads, close } from './server';
       test.beforeAll(() => listening);
@@ -206,7 +217,10 @@ test('should not preload a page that opens a popup or starts a service worker', 
         expect(response.request().timing().startTime).toBeGreaterThan(gotoTime - 50);
       });
     `,
-  }, {}, withoutHistory());
+    },
+    {},
+    withoutHistory()
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
 });

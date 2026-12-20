@@ -73,10 +73,10 @@ it('should scroll zero-sized element into view', async ({ page, isAndroid, isEle
   expect(await page.locator('#lazyload').boundingBox()).toEqual({ x: 0, y: 720, width: 1280, height: 20 });
 });
 
-it('should select textarea', async ({ page, server, browserName }) => {
+it('should select textarea', async ({ page, server, browserName: _browserName }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const textarea = page.locator('textarea');
-  await textarea.evaluate(textarea => (textarea as HTMLTextAreaElement).value = 'some value');
+  await textarea.evaluate(textarea => ((textarea as HTMLTextAreaElement).value = 'some value'));
   await textarea.selectText();
   expect(await page.evaluate(() => window.getSelection().toString())).toBe('some value');
 });
@@ -93,7 +93,7 @@ it('should pressSequentially', async ({ page }) => {
   expect(await page.$eval('input', input => input.value)).toBe('hello');
 });
 
-it('should take screenshot', async ({ page, server, browserName, headless, isAndroid, mode }) => {
+it('should take screenshot', async ({ page, server, browserName, headless, isAndroid, mode: _mode }) => {
   it.skip(browserName === 'firefox' && !headless);
   it.skip(isAndroid, 'Different dpr. Remove after using 1x scale for screenshots.');
   await page.setViewportSize({ width: 500, height: 500 });
@@ -104,7 +104,7 @@ it('should take screenshot', async ({ page, server, browserName, headless, isAnd
   expect(screenshot).toMatchSnapshot('screenshot-element-bounding-box.png');
 });
 
-it('should return bounding box', async ({ page, server, browserName, headless, isAndroid, isLinux }) => {
+it('should return bounding box', async ({ page, server, browserName: _browserName, headless: _headless, isAndroid, isLinux: _isLinux }) => {
   it.skip(isAndroid);
 
   await page.setViewportSize({ width: 500, height: 500 });
@@ -118,7 +118,7 @@ it('should waitFor', async ({ page }) => {
   await page.setContent(`<div></div>`);
   const locator = page.locator('span');
   const promise = locator.waitFor();
-  await page.$eval('div', div => div.innerHTML = '<span>target</span>');
+  await page.$eval('div', div => (div.innerHTML = '<span>target</span>'));
   await promise;
   await expect(locator).toHaveText('target');
 });
@@ -127,7 +127,7 @@ it('should waitFor hidden', async ({ page }) => {
   await page.setContent(`<div><span>target</span></div>`);
   const locator = page.locator('span');
   const promise = locator.waitFor({ state: 'hidden' });
-  await page.$eval('div', div => div.innerHTML = '');
+  await page.$eval('div', div => (div.innerHTML = ''));
   await promise;
 });
 
@@ -201,8 +201,11 @@ it('Locator.locator() and FrameLocator.locator() should accept locator', async (
   expect(await page.frameLocator('iframe').locator(divLocator).locator('input').inputValue()).toBe('inner');
 });
 
-it('should fill programmatically enabled textarea', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36307' } }, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should fill programmatically enabled textarea',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36307' } },
+  async ({ page }) => {
+    await page.setContent(`
     <button>Enable</button>
     <form>
       <textarea id="text" disabled></textarea>
@@ -213,15 +216,20 @@ it('should fill programmatically enabled textarea', { annotation: { type: 'issue
       });
     </script>
   `);
-  await page.locator('button').click();
-  await page.locator('#text').fill('Hello');
-  await expect(page.locator('#text')).toHaveValue('Hello');
-});
+    await page.locator('button').click();
+    await page.locator('#text').fill('Hello');
+    await expect(page.locator('#text')).toHaveValue('Hello');
+  }
+);
 
-it('press should throw on unknown keys', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36697' } }, async ({ page, server }) => {
-  await page.setContent(`<input type='text' value='hello' />`);
-  const locator = page.getByRole('textbox');
-  await expect(locator.press('NotARealKey')).rejects.toThrowError(/Unknown key: "NotARealKey"/);
-  await expect(locator.press('ё')).rejects.toThrowError(/Unknown key: "ё"/);
-  await expect(locator.press('😊')).rejects.toThrowError(/Unknown key: "😊"/);
-});
+it(
+  'press should throw on unknown keys',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36697' } },
+  async ({ page, server: _server }) => {
+    await page.setContent(`<input type='text' value='hello' />`);
+    const locator = page.getByRole('textbox');
+    await expect(locator.press('NotARealKey')).rejects.toThrowError(/Unknown key: "NotARealKey"/);
+    await expect(locator.press('ё')).rejects.toThrowError(/Unknown key: "ё"/);
+    await expect(locator.press('😊')).rejects.toThrowError(/Unknown key: "😊"/);
+  }
+);

@@ -34,8 +34,9 @@ import type { TestCase } from './common/test';
 export function filterStackTrace(e: Error): TestInfoError {
   const name = e.name ? e.name + ': ' : '';
   const cause = e.cause instanceof Error ? filterStackTrace(e.cause) : undefined;
-  if (process.env.PWDEBUGIMPL)
+  if (process.env.PWDEBUGIMPL) {
     return { message: name + e.message, stack: e.stack || '', cause };
+  }
 
   const stackLines = stringifyStackFrames(filteredStackTrace(e.stack?.split('\n') || []));
   return {
@@ -46,17 +47,18 @@ export function filterStackTrace(e: Error): TestInfoError {
 }
 
 export function serializeError(error: Error | any): TestInfoError {
-  if (error instanceof Error)
+  if (error instanceof Error) {
     return filterStackTrace(error);
+  }
   return {
-    value: util.inspect(error)
+    value: util.inspect(error),
   };
 }
 
 export type Matcher = (value: string) => boolean;
 export type TestCaseFilter = (test: TestCase) => boolean;
 
-export function parseLocationArg(arg: string): { file: string, line: number | null, column: number | null } {
+export function parseLocationArg(arg: string): { file: string; line: number | null; column: number | null } {
   const match = /^(.*?):(\d+):?(\d+)?$/.exec(arg);
   return {
     file: match ? match[1] : arg,
@@ -72,31 +74,37 @@ export function createFileMatcher(patterns: string | RegExp | (string | RegExp)[
     if (isRegExp(pattern)) {
       reList.push(pattern);
     } else {
-      if (!pattern.startsWith('**/'))
+      if (!pattern.startsWith('**/')) {
         filePatterns.push('**/' + pattern);
-      else
+      } else {
         filePatterns.push(pattern);
+      }
     }
   }
   return (filePath: string) => {
     for (const re of reList) {
       re.lastIndex = 0;
-      if (re.test(filePath))
+      if (re.test(filePath)) {
         return true;
+      }
     }
-    // Windows might still receive unix style paths from Cygwin or Git Bash.
-    // Check against the forward-slash form as well.
+    /**
+     * Windows might still receive unix style paths from Cygwin or Git Bash.
+     * Check against the forward-slash form as well.
+     */
     if (path.sep === '\\') {
       const unixPath = filePath.split(path.sep).join('/');
       for (const re of reList) {
         re.lastIndex = 0;
-        if (re.test(unixPath))
+        if (re.test(unixPath)) {
           return true;
+        }
       }
     }
     for (const pattern of filePatterns) {
-      if (minimatch(filePath, pattern, { nocase: true, dot: true }))
+      if (minimatch(filePath, pattern, { nocase: true, dot: true })) {
         return true;
+      }
     }
     return false;
   };
@@ -107,19 +115,25 @@ export function createTitleMatcher(patterns: RegExp | RegExp[]): Matcher {
   return (value: string) => {
     for (const re of reList) {
       re.lastIndex = 0;
-      if (re.test(value))
+      if (re.test(value)) {
         return true;
+      }
     }
     return false;
   };
 }
 
-export function mergeObjects<A extends object, B extends object, C extends object>(a: A | undefined | void, b: B | undefined | void, c: C | undefined | void): A & B & C {
+export function mergeObjects<A extends object, B extends object, C extends object>(
+  a: A | undefined | void,
+  b: B | undefined | void,
+  c: C | undefined | void
+): A & B & C {
   const result = { ...a } as any;
   for (const x of [b, c].filter(Boolean)) {
     for (const [name, value] of Object.entries(x as any)) {
-      if (!Object.is(value, undefined))
+      if (!Object.is(value, undefined)) {
         result[name] = value;
+      }
     }
   }
   return result as any;
@@ -127,14 +141,16 @@ export function mergeObjects<A extends object, B extends object, C extends objec
 
 export function forceRegExp(pattern: string): RegExp {
   const match = pattern.match(/^\/(.*)\/([gi]*)$/);
-  if (match)
+  if (match) {
     return new RegExp(match[1], match[2]);
+  }
   return new RegExp(pattern, 'gi');
 }
 
 export function relativeFilePath(file: string): string {
-  if (!path.isAbsolute(file))
+  if (!path.isAbsolute(file)) {
     return file;
+  }
   return path.relative(process.cwd(), file);
 }
 
@@ -148,7 +164,8 @@ export function errorWithFile(file: string, message: string) {
 
 export function expectTypes(receiver: any, types: ('APIResponse' | 'Page' | 'Locator')[], matcherName: string) {
   if (typeof receiver !== 'object' || !types.includes(receiver._apiName)) {
-    const receiverString = typeof receiver === 'object' && receiver !== null ? `${receiver.constructor.name} ${util.inspect(receiver)}` : String(receiver);
+    const receiverString =
+      typeof receiver === 'object' && receiver !== null ? `${receiver.constructor.name} ${util.inspect(receiver)}` : String(receiver);
     const commaSeparated = types.slice();
     const lastType = commaSeparated.pop();
     const typesString = commaSeparated.length ? commaSeparated.join(', ') + ' or ' + lastType : lastType;
@@ -175,8 +192,9 @@ export function sanitizeFilePathBeforeExtension(filePath: string, ext?: string):
  */
 export function getContainedPath(parentPath: string, subPath: string = ''): string | null {
   const resolvedPath = path.resolve(parentPath, subPath);
-  if (resolvedPath === parentPath || resolvedPath.startsWith(parentPath + path.sep))
+  if (resolvedPath === parentPath || resolvedPath.startsWith(parentPath + path.sep)) {
     return resolvedPath;
+  }
   return null;
 }
 
@@ -186,8 +204,9 @@ const folderToPackageJsonPath = new Map<string, string>();
 
 export function getPackageJsonPath(folderPath: string): string {
   const cached = folderToPackageJsonPath.get(folderPath);
-  if (cached !== undefined)
+  if (cached !== undefined) {
     return cached;
+  }
 
   const packageJsonPath = path.join(folderPath, 'package.json');
   if (fs.existsSync(packageJsonPath)) {
@@ -207,23 +226,31 @@ export function getPackageJsonPath(folderPath: string): string {
 }
 
 export function resolveReporterOutputPath(defaultValue: string, configDir: string, configValue: string | undefined) {
-  if (configValue)
+  if (configValue) {
     return path.resolve(configDir, configValue);
+  }
   let basePath = getPackageJsonPath(configDir);
   basePath = basePath ? path.dirname(basePath) : process.cwd();
   return path.resolve(basePath, defaultValue);
 }
 
-export async function normalizeAndSaveAttachment(outputPath: string, name: string, options: { path?: string, body?: string | Buffer, contentType?: string } = {}): Promise<{ name: string; path?: string; body?: Buffer; contentType: string; }> {
-  if (options.path === undefined && options.body === undefined)
+export async function normalizeAndSaveAttachment(
+  outputPath: string,
+  name: string,
+  options: { path?: string; body?: string | Buffer; contentType?: string } = {}
+): Promise<{ name: string; path?: string; body?: Buffer; contentType: string }> {
+  if (options.path === undefined && options.body === undefined) {
     return { name, contentType: 'text/plain' };
-  if ((options.path !== undefined ? 1 : 0) + (options.body !== undefined ? 1 : 0) !== 1)
+  }
+  if ((options.path !== undefined ? 1 : 0) + (options.body !== undefined ? 1 : 0) !== 1) {
     throw new Error(`Exactly one of "path" and "body" must be specified`);
+  }
   if (options.path !== undefined) {
     const hash = calculateSha1(options.path);
 
-    if (!isString(name))
+    if (!isString(name)) {
       throw new Error('"name" should be string.');
+    }
 
     const sanitizedNamePrefix = sanitizeForFilePath(name) + '-';
     const dest = path.join(outputPath, 'attachments', sanitizedNamePrefix + hash + path.extname(options.path));
@@ -238,10 +265,12 @@ export async function normalizeAndSaveAttachment(outputPath: string, name: strin
 }
 
 export function fileIsModule(file: string): boolean {
-  if (file.endsWith('.mjs') || file.endsWith('.mts'))
+  if (file.endsWith('.mjs') || file.endsWith('.mts')) {
     return true;
-  if (file.endsWith('.cjs') || file.endsWith('.cts'))
+  }
+  if (file.endsWith('.cjs') || file.endsWith('.cts')) {
     return false;
+  }
   const folder = path.dirname(file);
   return folderIsModule(folder);
 }
@@ -250,16 +279,18 @@ const packageJsonIsModuleCache = new Map<string, boolean>();
 
 function folderIsModule(folder: string): boolean {
   const packageJsonPath = getPackageJsonPath(folder);
-  if (!packageJsonPath)
+  if (!packageJsonPath) {
     return false;
-  // Note: do not `require()` the package.json here to avoid running
-  // our resolve hook from inside itself.
+  }
+  /**
+   * Note: do not `require()` the package.json here to avoid running
+   * our resolve hook from inside itself.
+   */
   if (!packageJsonIsModuleCache.has(packageJsonPath)) {
     let isModule = false;
     try {
       isModule = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).type === 'module';
-    } catch {
-    }
+    } catch {}
     packageJsonIsModuleCache.set(packageJsonPath, isModule);
   }
   return packageJsonIsModuleCache.get(packageJsonPath)!;
@@ -272,16 +303,17 @@ function getMainFieldFromPackageJson(packageJsonPath: string) {
     let mainField: string | undefined;
     try {
       mainField = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).main;
-    } catch {
-    }
+    } catch {}
     packageJsonMainFieldCache.set(packageJsonPath, mainField);
   }
   return packageJsonMainFieldCache.get(packageJsonPath);
 }
 
-// This method performs "file extension subsitution" to find the ts, js or similar source file
-// based on the import specifier, which might or might not have an extension. See TypeScript docs:
-// https://www.typescriptlang.org/docs/handbook/modules/reference.html#file-extension-substitution.
+/**
+ * This method performs "file extension subsitution" to find the ts, js or similar source file
+ * based on the import specifier, which might or might not have an extension. See TypeScript docs:
+ * https://www.typescriptlang.org/docs/handbook/modules/reference.html#file-extension-substitution.
+ */
 const kExtLookups = new Map([
   ['.js', ['.jsx', '.ts', '.tsx']],
   ['.jsx', ['.tsx']],
@@ -290,58 +322,72 @@ const kExtLookups = new Map([
   ['', ['.js', '.ts', '.jsx', '.tsx', '.cjs', '.mjs', '.cts', '.mts']],
 ]);
 function resolveImportSpecifierExtension(resolved: string): string | undefined {
-  if (fileExists(resolved))
+  if (fileExists(resolved)) {
     return resolved;
+  }
 
   for (const [ext, others] of kExtLookups) {
-    if (!resolved.endsWith(ext))
+    if (!resolved.endsWith(ext)) {
       continue;
+    }
     for (const other of others) {
       const modified = resolved.substring(0, resolved.length - ext.length) + other;
-      if (fileExists(modified))
+      if (fileExists(modified)) {
         return modified;
+      }
     }
-    break;  // Do not try '' when a more specific extension like '.jsx' matched.
+    /** Do not try '' when a more specific extension like '.jsx' matched. */
+    break;
   }
 }
 
-// This method resolves directory imports and performs "file extension subsitution".
-// It is intended to be called after the path mapping resolution.
-//
-// Directory imports follow the --moduleResolution=bundler strategy from tsc.
-// https://www.typescriptlang.org/docs/handbook/modules/reference.html#directory-modules-index-file-resolution
-// https://www.typescriptlang.org/docs/handbook/modules/reference.html#bundler
-//
-// See also Node.js "folder as module" behavior:
-// https://nodejs.org/dist/latest-v20.x/docs/api/modules.html#folders-as-modules.
+/**
+ * This method resolves directory imports and performs "file extension subsitution".
+ * It is intended to be called after the path mapping resolution.
+ *
+ * Directory imports follow the --moduleResolution=bundler strategy from tsc.
+ * https://www.typescriptlang.org/docs/handbook/modules/reference.html#directory-modules-index-file-resolution
+ * https://www.typescriptlang.org/docs/handbook/modules/reference.html#bundler
+ *
+ * See also Node.js "folder as module" behavior:
+ * https://nodejs.org/dist/latest-v20.x/docs/api/modules.html#folders-as-modules.
+ */
 export function resolveImportSpecifierAfterMapping(resolved: string, afterPathMapping: boolean): string | undefined {
   const resolvedFile = resolveImportSpecifierExtension(resolved);
-  if (resolvedFile)
+  if (resolvedFile) {
     return resolvedFile;
+  }
 
   if (dirExists(resolved)) {
     const packageJsonPath = path.join(resolved, 'package.json');
 
     if (afterPathMapping) {
-      // Most notably, the module resolution algorithm is not performed after the path mapping.
-      // This means no node_modules lookup or package.json#exports.
-      //
-      // Only the "folder as module" Node.js behavior is respected:
-      //  - consult `package.json#main`;
-      //  - look for `index.js` or similar.
+      /**
+       * Most notably, the module resolution algorithm is not performed after the path mapping.
+       * This means no node_modules lookup or package.json#exports.
+       *
+       * Only the "folder as module" Node.js behavior is respected:
+       *  - consult `package.json#main`;
+       *  - look for `index.js` or similar.
+       */
       const mainField = getMainFieldFromPackageJson(packageJsonPath);
       const mainFieldResolved = mainField ? resolveImportSpecifierExtension(path.resolve(resolved, mainField)) : undefined;
       return mainFieldResolved || resolveImportSpecifierExtension(path.join(resolved, 'index'));
     }
 
-    // If we import a package, let Node.js figure out the correct import based on package.json.
-    // This also covers the "main" field for "folder as module".
-    if (fileExists(packageJsonPath))
+    /**
+     * If we import a package, let Node.js figure out the correct import based on package.json.
+     * This also covers the "main" field for "folder as module".
+     */
+    if (fileExists(packageJsonPath)) {
       return resolved;
+    }
 
-    // Implement the "folder as module" Node.js behavior.
-    // Note that we do not delegate to Node.js, because we support this for ESM as well,
-    // following the TypeScript "bundler" mode.
+    /**
+     * Implement the "folder as module" Node.js behavior.
+     * Note that we do not delegate to Node.js, because we support this for ESM as well,
+     * following the TypeScript "bundler" mode.
+     */
     const dirImport = path.join(resolved, 'index');
     return resolveImportSpecifierExtension(dirImport);
   }
@@ -366,19 +412,20 @@ function dirExists(resolved: string) {
 
 export async function removeDirAndLogToConsole(dir: string) {
   try {
-    if (!fs.existsSync(dir))
+    if (!fs.existsSync(dir)) {
       return;
+    }
     // eslint-disable-next-line no-console
     console.log(`Removing ${await fs.promises.realpath(dir)}`);
     await fs.promises.rm(dir, { recursive: true, force: true });
-  } catch {
-  }
+  } catch {}
 }
 
 export function takeFirst<T>(...args: (T | undefined)[]): T {
   for (const arg of args) {
-    if (arg !== undefined)
+    if (arg !== undefined) {
       return arg;
+    }
   }
   return undefined as any as T;
 }

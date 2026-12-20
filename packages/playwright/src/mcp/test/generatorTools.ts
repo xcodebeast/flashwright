@@ -30,8 +30,16 @@ export const setupPage = defineTestTool({
     description: 'Setup the page for test.',
     inputSchema: z.object({
       plan: z.string().describe('The plan for the test. This should be the actual test plan with all the steps.'),
-      project: z.string().optional().describe('Project to use for setup. For example: "chromium", if no project is provided uses the first project in the config.'),
-      seedFile: z.string().optional().describe('A seed file contains a single test that is used to setup the page for testing, for example: "tests/seed.spec.ts". If no seed file is provided, a default seed file is created.'),
+      project: z
+        .string()
+        .optional()
+        .describe('Project to use for setup. For example: "chromium", if no project is provided uses the first project in the config.'),
+      seedFile: z
+        .string()
+        .optional()
+        .describe(
+          'A seed file contains a single test that is used to setup the page for testing, for example: "tests/seed.spec.ts". If no seed file is provided, a default seed file is created.'
+        ),
     }),
     type: 'readOnly',
   },
@@ -54,13 +62,18 @@ export const generatorReadLog = defineTestTool({
   },
 
   handle: async context => {
-    if (!context.generatorJournal)
+    if (!context.generatorJournal) {
       throw new Error(`Please setup page using "${setupPage.schema.name}" first.`);
+    }
     const result = context.generatorJournal.journal();
-    return { content: [{
-      type: 'text',
-      text: result,
-    }] };
+    return {
+      content: [
+        {
+          type: 'text',
+          text: result,
+        },
+      ],
+    };
   },
 });
 
@@ -77,12 +90,14 @@ export const generatorWriteTest = defineTestTool({
   },
 
   handle: async (context, params) => {
-    if (!context.generatorJournal)
+    if (!context.generatorJournal) {
       throw new Error(`Please setup page using "${setupPage.schema.name}" first.`);
+    }
 
     const testRunner = context.existingTestRunner();
-    if (!testRunner)
+    if (!testRunner) {
       throw new Error('No test runner found, please setup page and perform actions first.');
+    }
     const config = await testRunner.loadConfig();
 
     const resolvedFile = resolveWithinRoot(context.rootPath, params.fileName);
@@ -93,10 +108,12 @@ export const generatorWriteTest = defineTestTool({
         await fs.promises.mkdir(path.dirname(resolvedFile), { recursive: true });
         await fs.promises.writeFile(resolvedFile, params.code);
         return {
-          content: [{
-            type: 'text',
-            text: `### Result\nTest written to ${params.fileName}`,
-          }]
+          content: [
+            {
+              type: 'text',
+              text: `### Result\nTest written to ${params.fileName}`,
+            },
+          ],
         };
       }
       dirs.push(path.relative(context.rootPath, projectTestDir).replace(/\\/g, '/'));

@@ -38,15 +38,16 @@ export class StreamDispatcher extends Dispatcher<StreamSdkObject, channels.Strea
 
   constructor(scope: ArtifactDispatcher, stream: stream.Readable) {
     super(scope, new StreamSdkObject(scope._object, stream), 'Stream', {});
-    // In Node v12.9.0+ we can use readableEnded.
-    stream.once('end', () => this._ended =  true);
-    stream.once('error', () => this._ended =  true);
+    /** In Node v12.9.0+ we can use readableEnded. */
+    stream.once('end', () => (this._ended = true));
+    stream.once('error', () => (this._ended = true));
   }
 
   async read(params: channels.StreamReadParams, progress: Progress): Promise<channels.StreamReadResult> {
     const stream = this._object.stream;
-    if (this._ended)
+    if (this._ended) {
       return { binary: Buffer.from('') };
+    }
     if (!stream.readableLength) {
       const readyPromise = new ManualPromise<void>();
       const done = () => readyPromise.resolve();
@@ -69,7 +70,7 @@ export class StreamDispatcher extends Dispatcher<StreamSdkObject, channels.Strea
     this._object.stream.destroy();
   }
 
-  async close(params: channels.StreamCloseParams, progress: Progress): Promise<void> {
+  async close(_params: channels.StreamCloseParams, _progress: Progress): Promise<void> {
     this._object.stream.destroy();
   }
 }

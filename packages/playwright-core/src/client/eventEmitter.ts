@@ -33,7 +33,6 @@ type Listener = (...args: any[]) => any;
 type EventMap = Record<EventType, Listener | Listener[]>;
 
 export class EventEmitter implements EventEmitterType {
-
   private _events: EventMap | undefined = undefined;
   private _eventsCount = 0;
   private _maxListeners: number | undefined = undefined;
@@ -51,8 +50,9 @@ export class EventEmitter implements EventEmitterType {
   }
 
   setMaxListeners(n: number): this {
-    if (typeof n !== 'number' || n < 0 || Number.isNaN(n))
+    if (typeof n !== 'number' || n < 0 || Number.isNaN(n)) {
       throw new RangeError('The value of "n" is out of range. It must be a non-negative number. Received ' + n + '.');
+    }
     this._maxListeners = n;
     return this;
   }
@@ -63,20 +63,23 @@ export class EventEmitter implements EventEmitterType {
 
   emit(type: EventType, ...args: any[]): boolean {
     const events = this._events;
-    if (events === undefined)
+    if (events === undefined) {
       return false;
+    }
 
     const handler = events?.[type];
-    if (handler === undefined)
+    if (handler === undefined) {
       return false;
+    }
 
     if (typeof handler === 'function') {
       this._callHandler(type, handler, args);
     } else {
       const len = handler.length;
       const listeners = handler.slice();
-      for (let i = 0; i < len; ++i)
+      for (let i = 0; i < len; ++i) {
         this._callHandler(type, listeners[i], args);
+      }
     }
     return true;
   }
@@ -86,8 +89,9 @@ export class EventEmitter implements EventEmitterType {
     try {
       const result = Reflect.apply(handler, this, args);
       const then = result?.then;
-      if (typeof then !== 'function')
+      if (typeof then !== 'function') {
         return;
+      }
       promise = new Promise<void>((resolve, reject) => then.call(result, resolve, reject));
     } catch (error) {
       this._handleListenerError(type, error);
@@ -99,17 +103,21 @@ export class EventEmitter implements EventEmitterType {
       this._pendingHandlers.set(type, set);
     }
     set.add(promise);
-    promise.catch(e => {
-      if (this._rejectionHandler)
-        this._rejectionHandler(e);
-      else
-        this._handleListenerError(type, e);
-    }).finally(() => set.delete(promise));
+    promise
+      .catch(e => {
+        if (this._rejectionHandler) {
+          this._rejectionHandler(e);
+        } else {
+          this._handleListenerError(type, e);
+        }
+      })
+      .finally(() => set.delete(promise));
   }
 
   private _handleListenerError(type: EventType, error: unknown): void {
-    if (type === 'error' || !this.listenerCount('error'))
+    if (type === 'error' || !this.listenerCount('error')) {
       throw error;
+    }
     this.emit('error', error);
   }
 
@@ -129,43 +137,51 @@ export class EventEmitter implements EventEmitterType {
       events = this._events = Object.create(null);
       this._eventsCount = 0;
     } else {
-      // To avoid recursion in the case that type === "newListener"! Before
-      // adding it to the listeners, first emit "newListener".
+      /**
+       * To avoid recursion in the case that type === "newListener"! Before
+       * adding it to the listeners, first emit "newListener".
+       */
       if (events.newListener !== undefined) {
         this.emit('newListener', type, unwrapListener(listener));
 
-        // Re-assign `events` because a newListener handler could have caused the
-        // this._events to be assigned to a new object
+        /**
+         * Re-assign `events` because a newListener handler could have caused the
+         * this._events to be assigned to a new object
+         */
         events = this._events!;
       }
       existing = events[type];
     }
 
     if (existing === undefined) {
-      // Optimize the case of one listener. Don't need the extra array object.
+      /** Optimize the case of one listener. Don't need the extra array object. */
       existing = events![type] = listener;
       ++this._eventsCount;
     } else {
       if (typeof existing === 'function') {
-        // Adding the second element, need to change to array.
-        existing = events![type] =
-          prepend ? [listener, existing] : [existing, listener];
-        // If we've already got an array, just append.
+        /** Adding the second element, need to change to array. */
+        existing = events![type] = prepend ? [listener, existing] : [existing, listener];
+        /** If we've already got an array, just append. */
       } else if (prepend) {
         existing.unshift(listener);
       } else {
         existing.push(listener);
       }
 
-      // Check for listener leak
+      /** Check for listener leak */
       const m = this.getMaxListeners();
       if (m > 0 && existing.length > m && !(existing as any).warned) {
         (existing as any).warned = true;
-        // No error code for this since it is a Warning
-        const w = new Error('Possible EventEmitter memory leak detected. ' +
-                            existing.length + ' ' + String(type) + ' listeners ' +
-                            'added. Use emitter.setMaxListeners() to ' +
-                            'increase limit') as any;
+        /** No error code for this since it is a Warning */
+        const w = new Error(
+          'Possible EventEmitter memory leak detected. ' +
+            existing.length +
+            ' ' +
+            String(type) +
+            ' listeners ' +
+            'added. Use emitter.setMaxListeners() to ' +
+            'increase limit'
+        ) as any;
         w.name = 'MaxListenersExceededWarning';
         w.emitter = this;
         w.type = type;
@@ -200,20 +216,23 @@ export class EventEmitter implements EventEmitterType {
     checkListener(listener);
 
     const events = this._events;
-    if (events === undefined)
+    if (events === undefined) {
       return this;
+    }
 
     const list = events[type];
-    if (list === undefined)
+    if (list === undefined) {
       return this;
+    }
 
     if (list === listener || (list as any).listener === listener) {
       if (--this._eventsCount === 0) {
         this._events = Object.create(null);
       } else {
         delete events[type];
-        if (events.removeListener)
+        if (events.removeListener) {
           this.emit('removeListener', type, (list as any).listener ?? listener);
+        }
       }
     } else if (typeof list !== 'function') {
       let position = -1;
@@ -227,23 +246,26 @@ export class EventEmitter implements EventEmitterType {
         }
       }
 
-      if (position < 0)
+      if (position < 0) {
         return this;
+      }
 
-      if (position === 0)
+      if (position === 0) {
         list.shift();
-      else
+      } else {
         list.splice(position, 1);
+      }
 
-      if (list.length === 1)
+      if (list.length === 1) {
         events[type] = list[0];
+      }
 
-      if (events.removeListener !== undefined)
+      if (events.removeListener !== undefined) {
         this.emit('removeListener', type, originalListener || listener);
+      }
     }
 
     return this;
-
   }
 
   off(type: EventType, listener: Listener): this {
@@ -251,54 +273,60 @@ export class EventEmitter implements EventEmitterType {
   }
 
   removeAllListeners(type?: EventType): this;
-  removeAllListeners(type: EventType | undefined, options: { behavior?: 'wait'|'ignoreErrors'|'default' }): Promise<void>;
-  removeAllListeners(type?: string, options?: { behavior?: 'wait'|'ignoreErrors'|'default' }): this | Promise<void> {
+  removeAllListeners(type: EventType | undefined, options: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): Promise<void>;
+  removeAllListeners(type?: string, options?: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): this | Promise<void> {
     this._removeAllListeners(type);
-    if (!options)
+    if (!options) {
       return this;
+    }
 
     if (options.behavior === 'wait') {
       const errors: Error[] = [];
       this._rejectionHandler = error => errors.push(error);
       return this._waitFor(type).then(() => {
-        if (errors.length)
+        if (errors.length) {
           throw errors[0];
+        }
       });
     }
 
-    if (options.behavior === 'ignoreErrors')
+    if (options.behavior === 'ignoreErrors') {
       this._rejectionHandler = () => {};
+    }
 
     return Promise.resolve();
   }
 
   private _removeAllListeners(type?: string) {
     const events = this._events;
-    if (!events)
+    if (!events) {
       return;
+    }
 
-    // not listening for removeListener, no need to emit
+    /** not listening for removeListener, no need to emit */
     if (!events.removeListener) {
       if (type === undefined) {
         this._events = Object.create(null);
         this._eventsCount = 0;
       } else if (events[type] !== undefined) {
-        if (--this._eventsCount === 0)
+        if (--this._eventsCount === 0) {
           this._events = Object.create(null);
-        else
+        } else {
           delete events[type];
+        }
       }
       return;
     }
 
-    // emit removeListener for all listeners on all events
+    /** emit removeListener for all listeners on all events */
     if (type === undefined) {
       const keys = Object.keys(events);
       let key;
       for (let i = 0; i < keys.length; ++i) {
         key = keys[i];
-        if (key === 'removeListener')
+        if (key === 'removeListener') {
           continue;
+        }
         this._removeAllListeners(key);
       }
       this._removeAllListeners('removeListener');
@@ -312,9 +340,10 @@ export class EventEmitter implements EventEmitterType {
     if (typeof listeners === 'function') {
       this.removeListener(type, listeners);
     } else if (listeners !== undefined) {
-      // LIFO order
-      for (let i = listeners.length - 1; i >= 0; i--)
+      /** LIFO order */
+      for (let i = listeners.length - 1; i >= 0; i--) {
         this.removeListener(type, listeners[i]);
+      }
     }
   }
 
@@ -330,10 +359,12 @@ export class EventEmitter implements EventEmitterType {
     const events = this._events;
     if (events !== undefined) {
       const listener = events[type];
-      if (typeof listener === 'function')
+      if (typeof listener === 'function') {
         return 1;
-      if (listener !== undefined)
+      }
+      if (listener !== undefined) {
         return listener.length;
+      }
     }
     return 0;
   }
@@ -348,8 +379,9 @@ export class EventEmitter implements EventEmitterType {
       promises = [...(this._pendingHandlers.get(type) || [])];
     } else {
       promises = [];
-      for (const [, pending] of this._pendingHandlers)
+      for (const [, pending] of this._pendingHandlers) {
         promises.push(...pending);
+      }
     }
     await Promise.all(promises);
   }
@@ -357,23 +389,27 @@ export class EventEmitter implements EventEmitterType {
   private _listeners(target: EventEmitter, type: EventType, unwrap: boolean): Listener[] {
     const events = target._events;
 
-    if (events === undefined)
+    if (events === undefined) {
       return [];
+    }
 
     const listener = events[type];
-    if (listener === undefined)
+    if (listener === undefined) {
       return [];
+    }
 
-    if (typeof listener === 'function')
+    if (typeof listener === 'function') {
       return unwrap ? [unwrapListener(listener)] : [listener];
+    }
 
     return unwrap ? unwrapListeners(listener) : listener.slice();
   }
 }
 
 function checkListener(listener: any) {
-  if (typeof listener !== 'function')
+  if (typeof listener !== 'function') {
     throw new TypeError('The "listener" argument must be of type Function. Received type ' + typeof listener);
+  }
 }
 
 class OnceWrapper {
@@ -392,8 +428,9 @@ class OnceWrapper {
   }
 
   private _handle(...args: any[]) {
-    if (this._fired)
+    if (this._fired) {
       return;
+    }
     this._fired = true;
     this._eventEmitter.removeListener(this._eventType, this.wrapperFunction);
     return this._listener.apply(this._eventEmitter, args);

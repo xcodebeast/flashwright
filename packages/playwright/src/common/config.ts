@@ -57,8 +57,9 @@ export class FullConfigInternal {
   globalTeardowns: string[] = [];
 
   constructor(location: ConfigLocation, userConfig: Config, configCLIOverrides: ConfigCLIOverrides, metadata?: Metadata) {
-    if (configCLIOverrides.projects && userConfig.projects)
+    if (configCLIOverrides.projects && userConfig.projects) {
       throw new Error(`Cannot use --browser option when configuration file defines projects. Specify browserName in the projects instead.`);
+    }
 
     const { resolvedConfigFile, configDir } = location;
     const packageJsonPath = getPackageJsonPath(configDir);
@@ -72,17 +73,24 @@ export class FullConfigInternal {
     this.captureGitInfo = userConfig.captureGitInfo;
     this.retryStrategy = takeFirst(userConfig.retryStrategy, 'immediate');
 
-    this.globalSetups = (Array.isArray(userConfig.globalSetup) ? userConfig.globalSetup : [userConfig.globalSetup]).map(s => resolveScript(s, configDir)).filter(script => script !== undefined);
-    this.globalTeardowns = (Array.isArray(userConfig.globalTeardown) ? userConfig.globalTeardown : [userConfig.globalTeardown]).map(s => resolveScript(s, configDir)).filter(script => script !== undefined);
+    this.globalSetups = (Array.isArray(userConfig.globalSetup) ? userConfig.globalSetup : [userConfig.globalSetup])
+      .map(s => resolveScript(s, configDir))
+      .filter(script => script !== undefined);
+    this.globalTeardowns = (Array.isArray(userConfig.globalTeardown) ? userConfig.globalTeardown : [userConfig.globalTeardown])
+      .map(s => resolveScript(s, configDir))
+      .filter(script => script !== undefined);
 
-    // Make sure we reuse same metadata instance between FullConfigInternal instances,
-    // so that plugins such as gitCommitInfoPlugin can populate metadata once.
+    /**
+     * Make sure we reuse same metadata instance between FullConfigInternal instances,
+     * so that plugins such as gitCommitInfoPlugin can populate metadata once.
+     */
     userConfig.metadata = userConfig.metadata || {};
 
-    const globalTags = Array.isArray(userConfig.tag) ? userConfig.tag : (userConfig.tag ? [userConfig.tag] : []);
+    const globalTags = Array.isArray(userConfig.tag) ? userConfig.tag : userConfig.tag ? [userConfig.tag] : [];
     for (const tag of globalTags) {
-      if (tag[0] !== '@')
+      if (tag[0] !== '@') {
         throw new Error(`Tag must start with "@" symbol, got "${tag}" instead.`);
+      }
     }
 
     this.config = {
@@ -111,38 +119,47 @@ export class FullConfigInternal {
       projects: [],
       filteredProjects: [],
       quiet: takeFirst(configCLIOverrides.quiet, userConfig.quiet, false),
-      reporter: [...takeFirst(configCLIOverrides.reporter, resolveReporters(userConfig.reporter, configDir), [[defaultReporter]]), ...(configCLIOverrides.additionalReporters ?? [])],
-      reportSlowTests: takeFirst(userConfig.reportSlowTests, { max: 5, threshold: 300_000 /* 5 minutes */ }),
+      reporter: [
+        ...takeFirst(configCLIOverrides.reporter, resolveReporters(userConfig.reporter, configDir), [[defaultReporter]]),
+        ...(configCLIOverrides.additionalReporters ?? []),
+      ],
+      /** 5 minutes */
+      reportSlowTests: takeFirst(userConfig.reportSlowTests, { max: 5, threshold: 300_000 }),
       shard: takeFirst(configCLIOverrides.shard, userConfig.shard, null),
       tags: globalTags,
       testOrder: takeFirst(configCLIOverrides.testOrder, userConfig.testOrder, 'longest-first'),
       updateSnapshots: takeFirst(configCLIOverrides.updateSnapshots, userConfig.updateSnapshots, 'default'),
       updateSourceMethod: takeFirst(configCLIOverrides.updateSourceMethod, userConfig.updateSourceMethod, 'patch'),
       version: packageJSON.version,
-      workers: resolveWorkers(takeFirst((configCLIOverrides.debug || configCLIOverrides.pause) ? 1 : undefined, configCLIOverrides.workers, userConfig.workers, '50%')),
+      workers: resolveWorkers(
+        takeFirst(configCLIOverrides.debug || configCLIOverrides.pause ? 1 : undefined, configCLIOverrides.workers, userConfig.workers, '50%')
+      ),
       workersPerProcess: takeFirst(configCLIOverrides.workersPerProcess, userConfig.workersPerProcess, 1),
       webServer: null,
     };
     for (const key in userConfig) {
-      if (key.startsWith('@'))
+      if (key.startsWith('@')) {
         (this.config as any)[key] = (userConfig as any)[key];
+      }
     }
 
     (this.config as any)[configInternalSymbol] = this;
 
     const webServers = takeFirst(userConfig.webServer, null);
-    if (Array.isArray(webServers)) { // multiple web server mode
-      // Due to previous choices, this value shows up to the user in globalSetup as part of FullConfig. Arrays are not supported by the old type.
+    if (Array.isArray(webServers)) {
+      /** multiple web server mode */
+      /** Due to previous choices, this value shows up to the user in globalSetup as part of FullConfig. Arrays are not supported by the old type. */
       this.config.webServer = null;
       this.webServers = webServers;
-    } else if (webServers) { // legacy singleton mode
+    } else if (webServers) {
+      /** legacy singleton mode */
       this.config.webServer = webServers;
       this.webServers = [webServers];
     } else {
       this.webServers = [];
     }
 
-    // When no projects are defined, do not use config.workers as a hard limit for project.workers.
+    /** When no projects are defined, do not use config.workers as a hard limit for project.workers. */
     const projectConfigs = configCLIOverrides.projects || userConfig.projects || [{ ...userConfig, workers: undefined }];
     this.projects = projectConfigs.map(p => new FullProjectInternal(configDir, userConfig, this, p, this.configCLIOverrides, packageJsonDir));
     resolveProjectDependencies(this.projects);
@@ -157,8 +174,9 @@ export class FullConfigInternal {
       const name = p.project.name || '';
       for (let i = 0; i < projects.length; ++i) {
         const candidate = name + (i ? i : '');
-        if (usedNames.has(candidate))
+        if (usedNames.has(candidate)) {
           continue;
+        }
         p.id = candidate;
         (p.project as any).__projectId = p.id;
         usedNames.add(candidate);
@@ -177,29 +195,47 @@ export class FullProjectInternal {
   readonly snapshotPathTemplate: string | undefined;
   readonly workers: number | undefined;
   readonly default: boolean;
-  // Flashwright: servers this project's tests need, started before its first tests run.
+  /** Flashwright: servers this project's tests need, started before its first tests run. */
   readonly webServers: NonNullable<FullConfig['webServer']>[];
   id = '';
   deps: FullProjectInternal[] = [];
   teardown: FullProjectInternal | undefined;
 
-  constructor(configDir: string, config: Config, fullConfig: FullConfigInternal, projectConfig: Project, configCLIOverrides: ConfigCLIOverrides, packageJsonDir: string) {
+  constructor(
+    configDir: string,
+    config: Config,
+    fullConfig: FullConfigInternal,
+    projectConfig: Project,
+    configCLIOverrides: ConfigCLIOverrides,
+    packageJsonDir: string
+  ) {
     this.fullConfig = fullConfig;
     const testDir = takeFirst(pathResolve(configDir, projectConfig.testDir), pathResolve(configDir, config.testDir), fullConfig.configDir);
     this.snapshotPathTemplate = takeFirst(projectConfig.snapshotPathTemplate, config.snapshotPathTemplate);
 
     const use = mergeObjects(config.use, projectConfig.use, configCLIOverrides.use);
-    // `--trace <mode>` only forces the tracing mode, preserving other trace options from the config.
-    const configTrace = takeFirst((projectConfig.use as Partial<PlaywrightWorkerOptions> | undefined)?.trace, (config.use as Partial<PlaywrightWorkerOptions> | undefined)?.trace);
-    if (typeof configCLIOverrides.use?.trace === 'string' && typeof configTrace === 'object' && configTrace)
+    /** `--trace <mode>` only forces the tracing mode, preserving other trace options from the config. */
+    const configTrace = takeFirst(
+      (projectConfig.use as Partial<PlaywrightWorkerOptions> | undefined)?.trace,
+      (config.use as Partial<PlaywrightWorkerOptions> | undefined)?.trace
+    );
+    if (typeof configCLIOverrides.use?.trace === 'string' && typeof configTrace === 'object' && configTrace) {
       use.trace = { ...configTrace, mode: configCLIOverrides.use.trace };
+    }
 
     this.project = {
       grep: takeFirst(projectConfig.grep, config.grep, defaultGrep),
       grepInvert: takeFirst(projectConfig.grepInvert, config.grepInvert, null),
-      outputDir: takeFirst(configCLIOverrides.outputDir, pathResolve(configDir, projectConfig.outputDir), pathResolve(configDir, config.outputDir), path.join(packageJsonDir, 'test-results')),
-      // Note: we either apply the cli override for repeatEach or not, depending on whether the
-      // project is top-level vs dependency. See collectProjectsAndTestFiles in loadUtils.
+      outputDir: takeFirst(
+        configCLIOverrides.outputDir,
+        pathResolve(configDir, projectConfig.outputDir),
+        pathResolve(configDir, config.outputDir),
+        path.join(packageJsonDir, 'test-results')
+      ),
+      /**
+       * Note: we either apply the cli override for repeatEach or not, depending on whether the
+       * project is top-level vs dependency. See collectProjectsAndTestFiles in loadUtils.
+       */
       repeatEach: takeFirst(projectConfig.repeatEach, config.repeatEach, 1),
       retries: takeFirst(configCLIOverrides.retries, projectConfig.retries, config.retries, 0),
       metadata: takeFirst(projectConfig.metadata, config.metadata, {}),
@@ -208,41 +244,54 @@ export class FullProjectInternal {
       snapshotDir: takeFirst(pathResolve(configDir, projectConfig.snapshotDir), pathResolve(configDir, config.snapshotDir), testDir),
       testIgnore: takeFirst(projectConfig.testIgnore, config.testIgnore, []),
       testMatch: takeFirst(projectConfig.testMatch, config.testMatch, '**/*.@(spec|test).?(c|m)[jt]s?(x)'),
-      timeout: takeFirst(configCLIOverrides.debug === 'inspector' ? 0 : undefined, configCLIOverrides.timeout, projectConfig.timeout, config.timeout, defaultTimeout),
+      timeout: takeFirst(
+        configCLIOverrides.debug === 'inspector' ? 0 : undefined,
+        configCLIOverrides.timeout,
+        projectConfig.timeout,
+        config.timeout,
+        defaultTimeout
+      ),
       use,
       dependencies: projectConfig.dependencies || [],
       teardown: projectConfig.teardown,
-      ignoreSnapshots: takeFirst(configCLIOverrides.ignoreSnapshots,  projectConfig.ignoreSnapshots, config.ignoreSnapshots, false),
+      ignoreSnapshots: takeFirst(configCLIOverrides.ignoreSnapshots, projectConfig.ignoreSnapshots, config.ignoreSnapshots, false),
     };
     this.fullyParallel = takeFirst(configCLIOverrides.fullyParallel, projectConfig.fullyParallel, config.fullyParallel, undefined);
     this.expect = takeFirst(projectConfig.expect, config.expect, {});
     if (this.expect.toHaveScreenshot?.stylePath) {
-      const stylePaths = Array.isArray(this.expect.toHaveScreenshot.stylePath) ? this.expect.toHaveScreenshot.stylePath : [this.expect.toHaveScreenshot.stylePath];
+      const stylePaths = Array.isArray(this.expect.toHaveScreenshot.stylePath)
+        ? this.expect.toHaveScreenshot.stylePath
+        : [this.expect.toHaveScreenshot.stylePath];
       this.expect.toHaveScreenshot.stylePath = stylePaths.map(stylePath => path.resolve(configDir, stylePath));
     }
     this.respectGitIgnore = takeFirst(projectConfig.respectGitIgnore, config.respectGitIgnore, !projectConfig.testDir && !config.testDir);
     this.workers = projectConfig.workers ? resolveWorkers(projectConfig.workers) : undefined;
-    // Without a projects list, the default project is a copy of the config: its webServer is the
-    // config's, which the run starts for every project.
+    /**
+     * Without a projects list, the default project is a copy of the config: its webServer is the
+     * config's, which the run starts for every project.
+     */
     const webServer = (projectConfig as { webServer?: FullConfig['webServer'] | NonNullable<FullConfig['webServer']>[] }).webServer;
     const inherited = webServer === (config as { webServer?: unknown }).webServer;
     this.webServers = inherited ? [] : Array.isArray(webServer) ? webServer : webServer ? [webServer] : [];
-    if (configCLIOverrides.debug && this.workers)
+    if (configCLIOverrides.debug && this.workers) {
       this.workers = 1;
+    }
     this.default = projectConfig.default ?? true;
   }
 }
 
 function pathResolve(baseDir: string, relative: string | undefined): string | undefined {
-  if (!relative)
+  if (!relative) {
     return undefined;
+  }
   return path.resolve(baseDir, relative);
 }
 
 function resolveReporters(reporters: Config['reporter'], rootDir: string): ReporterDescription[] | undefined {
   return toReporters(reporters as any)?.map(([id, arg]) => {
-    if (builtInReporters.includes(id as any))
+    if (builtInReporters.includes(id as any)) {
       return [id, arg];
+    }
     return [require.resolve(id, { paths: [rootDir] }), arg];
   });
 }
@@ -251,22 +300,27 @@ function resolveWorkers(workers: string | number): number {
   if (typeof workers === 'string') {
     if (workers.endsWith('%')) {
       const percent = parseInt(workers, 10);
-      if (isNaN(percent))
+      if (isNaN(percent)) {
         throw new Error(`Workers ${workers} must be a number or percentage.`);
-      if (percent < 1)
+      }
+      if (percent < 1) {
         throw new Error(`Workers must be a positive number, received ${percent}.`);
+      }
       const cpus = os.cpus().length;
       return Math.max(1, Math.floor(cpus * (percent / 100)));
     }
     const parsedWorkers = parseInt(workers, 10);
-    if (isNaN(parsedWorkers))
+    if (isNaN(parsedWorkers)) {
       throw new Error(`Workers ${workers} must be a number or percentage.`);
-    if (parsedWorkers < 1)
+    }
+    if (parsedWorkers < 1) {
       throw new Error(`Workers must be a positive number, received ${parsedWorkers}.`);
+    }
     return parsedWorkers;
   }
-  if (workers < 1)
+  if (workers < 1) {
     throw new Error(`Workers must be a positive number, received ${workers}.`);
+  }
   return workers;
 }
 
@@ -275,54 +329,64 @@ function resolveProjectDependencies(projects: FullProjectInternal[]) {
   for (const project of projects) {
     for (const dependencyName of project.project.dependencies) {
       const dependencies = projects.filter(p => p.project.name === dependencyName);
-      if (!dependencies.length)
+      if (!dependencies.length) {
         throw new Error(`Project '${project.project.name}' depends on unknown project '${dependencyName}'`);
-      if (dependencies.length > 1)
+      }
+      if (dependencies.length > 1) {
         throw new Error(`Project dependencies should have unique names, reading ${dependencyName}`);
+      }
       project.deps.push(...dependencies);
     }
     if (project.project.teardown) {
       const teardowns = projects.filter(p => p.project.name === project.project.teardown);
-      if (!teardowns.length)
+      if (!teardowns.length) {
         throw new Error(`Project '${project.project.name}' has unknown teardown project '${project.project.teardown}'`);
-      if (teardowns.length > 1)
+      }
+      if (teardowns.length > 1) {
         throw new Error(`Project teardowns should have unique names, reading ${project.project.teardown}`);
+      }
       const teardown = teardowns[0];
       project.teardown = teardown;
       teardownSet.add(teardown);
     }
   }
   for (const teardown of teardownSet) {
-    if (teardown.deps.length)
+    if (teardown.deps.length) {
       throw new Error(`Teardown project ${teardown.project.name} must not have dependencies`);
+    }
   }
   for (const project of projects) {
     for (const dep of project.deps) {
-      if (teardownSet.has(dep))
+      if (teardownSet.has(dep)) {
         throw new Error(`Project ${project.project.name} must not depend on a teardown project ${dep.project.name}`);
+      }
     }
   }
 }
 
 export function toReporters(reporters: BuiltInReporter | ReporterDescription[] | undefined): ReporterDescription[] | undefined {
-  if (!reporters)
+  if (!reporters) {
     return;
-  if (typeof reporters === 'string')
+  }
+  if (typeof reporters === 'string') {
     return [[reporters]];
+  }
   return reporters;
 }
 
 export const builtInReporters = ['agent', 'list', 'line', 'dot', 'json', 'junit', 'null', 'github', 'html', 'blob', 'perfetto', 'coverage'] as const;
-export type BuiltInReporter = typeof builtInReporters[number];
+export type BuiltInReporter = (typeof builtInReporters)[number];
 
 export type ContextReuseMode = 'none' | 'when-possible';
 
 function resolveScript(id: string | undefined, rootDir: string): string | undefined {
-  if (!id)
+  if (!id) {
     return undefined;
+  }
   const localPath = path.resolve(rootDir, id);
-  if (fs.existsSync(localPath))
+  if (fs.existsSync(localPath)) {
     return localPath;
+  }
   return require.resolve(id, { paths: [rootDir] });
 }
 

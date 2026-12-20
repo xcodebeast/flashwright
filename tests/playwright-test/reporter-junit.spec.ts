@@ -24,20 +24,23 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     test.use({ useIntermediateMergeReport });
 
     test('should render expected', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(1);
           });
         `,
-        'b.test.js': `
+          'b.test.js': `
           import { test, expect } from '@playwright/test';
           test('two', async ({}) => {
             expect(1).toBe(1);
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['tests']).toBe('2');
       expect(xml['testsuites']['$']['failures']).toBe('0');
@@ -51,14 +54,17 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render unexpected', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(0);
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['tests']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('1');
@@ -71,14 +77,17 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render thrown error as <error> element', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             throw new Error('Boom');
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['tests']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('0');
@@ -93,15 +102,18 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render TypeError as <error> element with correct type', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             const obj = null;
             obj.foo();
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['errors']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('0');
@@ -111,14 +123,17 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render unexpected after retry', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(0);
           });
         `,
-      }, { retries: 3, reporter: 'junit' });
+        },
+        { retries: 3, reporter: 'junit' }
+      );
       expect(result.output).toContain(`tests="1"`);
       expect(result.output).toContain(`failures="1"`);
       expect(result.output).toContain(`<failure`);
@@ -129,21 +144,25 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render flaky', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(3);
           });
         `,
-      }, { retries: 3, reporter: 'junit' });
+        },
+        { retries: 3, reporter: 'junit' }
+      );
       expect(result.output).not.toContain('Retry #1');
       expect(result.exitCode).toBe(0);
     });
 
     test('should render stdout', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.ts': `
+      const result = await runInlineTest(
+        {
+          'a.test.ts': `
           import colors from 'colors/safe';
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
@@ -154,33 +173,39 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             test.expect("abc").toBe('abcd');
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
       expect(testcase['system-out'][0]).toContain('[33mHello world[39m\nHello again');
       expect(testcase['system-out'][0]).not.toContain('u00');
       expect(testcase['system-err'][0]).toContain('My error');
-      expect(testcase['system-err'][0]).not.toContain('\u0000'); // null control character
+      /** null control character */
+      expect(testcase['system-err'][0]).not.toContain('\u0000');
       expect(testcase['failure'][0]['_']).toContain(`>  9 |             test.expect("abc").toBe('abcd');`);
       expect(result.exitCode).toBe(1);
     });
 
     test('should render stdout without ansi escapes', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             reporter: [ ['junit', { stripANSIControlSequences: true }] ],
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import colors from 'colors/safe';
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             console.log(colors.yellow('Hello world'));
           });
         `,
-      }, { reporter: '' });
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
@@ -189,19 +214,22 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render, by default, character data as CDATA sections', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             reporter: [ ['junit'] ],
           };
         `,
-        'a.test.ts': `
+          'a.test.ts': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             process.stdout.write('Hello world &"\\'<>]]>');
           });
         `,
-      }, { reporter: '' });
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
@@ -211,8 +239,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render skipped', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async () => {
             console.log('Hello world');
@@ -222,7 +251,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             console.log('Hello world');
           });
         `,
-      }, { retries: 3, reporter: 'junit' });
+        },
+        { retries: 3, reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['testsuite'][0]['$']['tests']).toBe('2');
       expect(xml['testsuites']['testsuite'][0]['$']['failures']).toBe('0');
@@ -231,8 +262,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should report skipped due to sharding', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async () => {
           });
@@ -240,7 +272,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             test.skip();
           });
         `,
-        'b.test.js': `
+          'b.test.js': `
           import { test, expect } from '@playwright/test';
           test('three', async () => {
           });
@@ -250,7 +282,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           test('five', async () => {
           });
         `,
-      }, { shard: '1/3', reporter: 'junit' });
+        },
+        { shard: '1/3', reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['testsuite'].length).toBe(1);
       expect(xml['testsuites']['testsuite'][0]['$']['tests']).toBe('2');
@@ -260,17 +294,20 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should not render projects if they dont exist', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = { };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(1);
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['tests']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('0');
@@ -286,17 +323,20 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render projects', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = { projects: [ { name: 'project1' }, { name: 'project2' } ] };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(1);
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       expect(xml['testsuites']['$']['tests']).toBe('2');
       expect(xml['testsuites']['$']['failures']).toBe('0');
@@ -321,20 +361,23 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should includeProjectInTestName', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             projects: [ { name: 'project1' }, { name: 'project2' } ],
             reporter: [['junit', { includeProjectInTestName: true }]]
           };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(1);
           });
         `,
-      }, { reporter: '' });
+        },
+        { reporter: '' }
+      );
       expect(result.exitCode).toBe(0);
       const xml = parseXML(result.output);
       expect(xml['testsuites']['testsuite'][0]['$']['name']).toBe('a.test.js');
@@ -349,8 +392,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
 
     test('should render existing attachments, but not missing ones', async ({ runInlineTest }) => {
       test.skip(useIntermediateMergeReport, 'Blob report hashes attachment paths');
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test.use({ screenshot: 'on' });
           test('one', async ({ page }, testInfo) => {
@@ -362,25 +406,30 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             console.log('log here');
           });
         `,
-      }, { reporter: 'junit' });
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
-      expect(testcase['system-out'][0].trim()).toBe([
-        `log here`,
-        `\n[[ATTACHMENT|test-results${path.sep}a-one${path.sep}file.txt]]`,
-        `\n[[ATTACHMENT|test-results${path.sep}a-one${path.sep}test-finished-1.png]]`,
-      ].join('\n'));
+      expect(testcase['system-out'][0].trim()).toBe(
+        [
+          `log here`,
+          `\n[[ATTACHMENT|test-results${path.sep}a-one${path.sep}file.txt]]`,
+          `\n[[ATTACHMENT|test-results${path.sep}a-one${path.sep}test-finished-1.png]]`,
+        ].join('\n')
+      );
       expect(result.exitCode).toBe(0);
     });
 
     test('should render attachment paths relative to report file when report file name is specified', async ({ runInlineTest }, testInfo) => {
       test.skip(useIntermediateMergeReport, 'Blob report hashes attachment paths');
-      const result = await runInlineTest({
-        'project/playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'project/playwright.config.ts': `
             module.exports = { reporter: [['junit', { outputFile: '../my-report/junit/a.xml' }]] };
         `,
-        'project/a.test.js': `
+          'project/a.test.js': `
           import { test, expect } from '@playwright/test';
           test.use({ screenshot: 'on' });
           test('one', async ({ page }, testInfo) => {
@@ -391,37 +440,44 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             console.log('log here');
           });
         `,
-      }, { reporter: '', config: './project/playwright.config.ts' });
+        },
+        { reporter: '', config: './project/playwright.config.ts' }
+      );
 
       expect(result.exitCode).toBe(0);
       expect(fs.existsSync(testInfo.outputPath(path.join('my-report', 'junit', 'a.xml')))).toBeTruthy();
       const xml = parseXML(fs.readFileSync(testInfo.outputPath(path.join('my-report', 'junit', 'a.xml'))).toString());
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
-      expect(testcase['system-out'][0].trim()).toBe([
-        `log here`,
-        `\n[[ATTACHMENT|..${path.sep}..${path.sep}test-results${path.sep}a-one${path.sep}file.txt]]`,
-        `\n[[ATTACHMENT|..${path.sep}..${path.sep}test-results${path.sep}a-one${path.sep}test-finished-1.png]]`,
-      ].join('\n'));
+      expect(testcase['system-out'][0].trim()).toBe(
+        [
+          `log here`,
+          `\n[[ATTACHMENT|..${path.sep}..${path.sep}test-results${path.sep}a-one${path.sep}file.txt]]`,
+          `\n[[ATTACHMENT|..${path.sep}..${path.sep}test-results${path.sep}a-one${path.sep}test-finished-1.png]]`,
+        ].join('\n')
+      );
       expect(result.exitCode).toBe(0);
     });
 
     function parseXML(xml: string): any {
       let result: any;
-      xml2js.parseString(xml, (err, r) => result = r);
+      xml2js.parseString(xml, (_err, r) => (result = r));
       return result;
     }
 
     test('should render annotations to custom testcase properties', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `module.exports = { reporter: 'junit' };`,
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `module.exports = { reporter: 'junit' };`,
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             testInfo.annotations.push({ type: 'test_description', description: 'sample description' });
           });
-        `
-      }, { reporter: '' });
+        `,
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['properties']).toBeTruthy();
@@ -432,15 +488,18 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render built-in annotations to testcase properties', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `module.exports = { reporter: 'junit' };`,
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `module.exports = { reporter: 'junit' };`,
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             test.slow();
           });
-        `
-      }, { reporter: '' });
+        `,
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['properties']).toBeTruthy();
@@ -451,8 +510,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should render all annotations to testcase value based properties, if requested', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           const xrayOptions = {
             embedAnnotationsAsProperties: true
           }
@@ -460,7 +520,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             reporter: [ ['junit', xrayOptions] ],
           };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             testInfo.annotations.push({ type: 'test_id', description: '1234' });
@@ -468,8 +528,10 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             testInfo.annotations.push({ type: 'test_summary', description: 'sample summary' });
             testInfo.annotations.push({ type: 'requirements', description: 'CALC-5,CALC-6' });
           });
-        `
-      }, { reporter: '' });
+        `,
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['properties']).toBeTruthy();
@@ -486,8 +548,9 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should not embed attachments to a custom testcase property, if not explicitly requested', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             const file = testInfo.outputPath('evidence1.txt');
@@ -497,121 +560,147 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             // await testInfo.attach('evidence1.txt', { path: file, contentType: 'text/plain' });
             // await testInfo.attach('evidence2.txt', { body: Buffer.from('world'), contentType: 'text/plain' });
           });
-        `
-      }, { reporter: 'junit' });
+        `,
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['properties']).not.toBeTruthy();
       expect(result.exitCode).toBe(0);
     });
 
-
     test.describe('report location', () => {
       test('with config should create report relative to config', async ({ runInlineTest }, testInfo) => {
         test.skip(useIntermediateMergeReport);
-        const result = await runInlineTest({
-          'nested/project/playwright.config.ts': `
+        const result = await runInlineTest(
+          {
+            'nested/project/playwright.config.ts': `
             module.exports = { reporter: [['junit', { outputFile: '../my-report/a.xml' }]] };
           `,
-          'nested/project/a.test.js': `
+            'nested/project/a.test.js': `
             import { test, expect } from '@playwright/test';
             test('one', async ({}) => {
               expect(1).toBe(1);
             });
           `,
-        }, { reporter: '', config: './nested/project/playwright.config.ts' });
+          },
+          { reporter: '', config: './nested/project/playwright.config.ts' }
+        );
         expect(result.exitCode).toBe(0);
         expect(fs.existsSync(testInfo.outputPath(path.join('nested', 'my-report', 'a.xml')))).toBeTruthy();
       });
 
       test('with env var should create relative to cwd', async ({ runInlineTest }, testInfo) => {
-        const result = await runInlineTest({
-          'foo/package.json': `{ "name": "foo" }`,
-          'foo/bar/baz/tests/a.spec.js': `
+        const result = await runInlineTest(
+          {
+            'foo/package.json': `{ "name": "foo" }`,
+            'foo/bar/baz/tests/a.spec.js': `
             import { test, expect } from '@playwright/test';
             const fs = require('fs');
             test('pass', ({}, testInfo) => {
             });
-          `
-        }, { 'reporter': 'junit,line' }, { 'PLAYWRIGHT_JUNIT_OUTPUT_NAME': '../my-report.xml' }, {
-          cwd: 'foo/bar/baz/tests',
-        });
+          `,
+          },
+          { reporter: 'junit,line' },
+          { PLAYWRIGHT_JUNIT_OUTPUT_NAME: '../my-report.xml' },
+          {
+            cwd: 'foo/bar/baz/tests',
+          }
+        );
         expect(result.exitCode).toBe(0);
         expect(result.passed).toBe(1);
         expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.xml'))).toBe(true);
       });
 
       test('support PLAYWRIGHT_JUNIT_OUTPUT_FILE', async ({ runInlineTest }, testInfo) => {
-        const result = await runInlineTest({
-          'foo/package.json': `{ "name": "foo" }`,
-          'foo/bar/baz/tests/a.spec.js': `
+        const result = await runInlineTest(
+          {
+            'foo/package.json': `{ "name": "foo" }`,
+            'foo/bar/baz/tests/a.spec.js': `
             import { test, expect } from '@playwright/test';
             const fs = require('fs');
             test('pass', ({}, testInfo) => {
             });
-          `
-        }, { 'reporter': 'junit,line' }, { 'PLAYWRIGHT_JUNIT_OUTPUT_FILE': '../my-report.xml' }, {
-          cwd: 'foo/bar/baz/tests',
-        });
+          `,
+          },
+          { reporter: 'junit,line' },
+          { PLAYWRIGHT_JUNIT_OUTPUT_FILE: '../my-report.xml' },
+          {
+            cwd: 'foo/bar/baz/tests',
+          }
+        );
         expect(result.exitCode).toBe(0);
         expect(result.passed).toBe(1);
         expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.xml'))).toBe(true);
       });
 
       test('PLAYWRIGHT_JUNIT_OUTPUT_FILE should take precedence over config', async ({ runInlineTest }, testInfo) => {
-        const result = await runInlineTest({
-          'package.json': `{ "name": "foo" }`,
-          'bar/playwright.config.js': `
+        const result = await runInlineTest(
+          {
+            'package.json': `{ "name": "foo" }`,
+            'bar/playwright.config.js': `
             module.exports = {
               reporter: [['junit', { outputFile: 'results.xml' }], ['line', {}]],
               projects: [ {} ]
             };
           `,
-          'bar/baz/tests/a.spec.js': `
+            'bar/baz/tests/a.spec.js': `
             import { test, expect } from '@playwright/test';
             const fs = require('fs');
             test('pass', ({}, testInfo) => {
             });
-          `
-        }, { 'config': 'bar/playwright.config.js' }, { 'PLAYWRIGHT_JUNIT_OUTPUT_FILE': 'bar/my-report.xml' });
+          `,
+          },
+          { config: 'bar/playwright.config.js' },
+          { PLAYWRIGHT_JUNIT_OUTPUT_FILE: 'bar/my-report.xml' }
+        );
         expect(result.exitCode).toBe(0);
         expect(result.passed).toBe(1);
         expect(fs.existsSync(testInfo.outputPath('bar', 'my-report.xml'))).toBe(true);
       });
 
       test('support PLAYWRIGHT_JUNIT_OUTPUT_DIR and PLAYWRIGHT_JUNIT_OUTPUT_NAME', async ({ runInlineTest }, testInfo) => {
-        const result = await runInlineTest({
-          'playwright.config.js': `
+        const result = await runInlineTest(
+          {
+            'playwright.config.js': `
             module.exports = { projects: [ {} ] };
           `,
-          'tests/a.spec.js': `
+            'tests/a.spec.js': `
             import { test, expect } from '@playwright/test';
             const fs = require('fs');
             test('pass', ({}, testInfo) => {
             });
-          `
-        }, { 'reporter': 'junit,line' }, { 'PLAYWRIGHT_JUNIT_OUTPUT_DIR': 'foo/bar', 'PLAYWRIGHT_JUNIT_OUTPUT_NAME': 'baz/my-report.xml' });
+          `,
+          },
+          { reporter: 'junit,line' },
+          { PLAYWRIGHT_JUNIT_OUTPUT_DIR: 'foo/bar', PLAYWRIGHT_JUNIT_OUTPUT_NAME: 'baz/my-report.xml' }
+        );
         expect(result.exitCode).toBe(0);
         expect(result.passed).toBe(1);
         expect(fs.existsSync(testInfo.outputPath('foo', 'bar', 'baz', 'my-report.xml'))).toBe(true);
       });
 
       test('PLAYWRIGHT_JUNIT_OUTPUT_NAME should take precedence over config', async ({ runInlineTest }, testInfo) => {
-        const result = await runInlineTest({
-          'package.json': `{ "name": "foo" }`,
-          'bar/playwright.config.js': `
+        const result = await runInlineTest(
+          {
+            'package.json': `{ "name": "foo" }`,
+            'bar/playwright.config.js': `
             module.exports = {
               reporter: [['junit', {}], ['line', {}]],
               projects: [ {} ]
             };
           `,
-          'bar/baz/tests/a.spec.js': `
+            'bar/baz/tests/a.spec.js': `
             import { test, expect } from '@playwright/test';
             const fs = require('fs');
             test('pass', ({}, testInfo) => {
             });
-          `
-        }, { 'config': 'bar/playwright.config.js' }, { 'PLAYWRIGHT_JUNIT_OUTPUT_NAME': 'foo/my-report.xml' });
+          `,
+          },
+          { config: 'bar/playwright.config.js' },
+          { PLAYWRIGHT_JUNIT_OUTPUT_NAME: 'foo/my-report.xml' }
+        );
         expect(result.exitCode).toBe(0);
         expect(result.passed).toBe(1);
         expect(fs.existsSync(testInfo.outputPath('bar', 'foo', 'my-report.xml'))).toBe(true);
@@ -620,14 +709,17 @@ for (const useIntermediateMergeReport of [false, true] as const) {
 
     test('testsuites time is test run wall time', async ({ runInlineTest }) => {
       test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30518' });
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             await new Promise(f => setTimeout(f, 1000));
           });
-        `
-      }, { reporter: 'junit' });
+        `,
+        },
+        { reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
       const time = +xml['testsuites']['$']['time'];
       expect(time).toBe(result.report.stats.duration / 1000);
@@ -635,31 +727,34 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should emit flakyFailure for flaky tests when includeRetries is enabled', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             retries: 2,
             reporter: [['junit', { includeRetries: true }]]
           };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(2);
           });
         `,
-      }, { reporter: '' });
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
-      // Single testcase for the test; flaky tests count as passed.
+      /** Single testcase for the test; flaky tests count as passed. */
       expect(xml['testsuites']['$']['tests']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('0');
       expect(xml['testsuites']['testsuite'][0]['$']['tests']).toBe('1');
       expect(xml['testsuites']['testsuite'][0]['$']['failures']).toBe('0');
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['$']['name']).toBe('one');
-      // No <failure> element — test eventually passed.
+      /** No <failure> element — test eventually passed. */
       expect(testcase['failure']).toBeFalsy();
-      // Two <flakyFailure> elements for the two failed attempts.
+      /** Two <flakyFailure> elements for the two failed attempts. */
       expect(testcase['flakyFailure'].length).toBe(2);
       expect(testcase['flakyFailure'][0]['stackTrace']).toBeTruthy();
       expect(testcase['flakyFailure'][1]['stackTrace']).toBeTruthy();
@@ -667,16 +762,19 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should not include retries by default', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'a.test.js': `
+      const result = await runInlineTest(
+        {
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}, testInfo) => {
             expect(testInfo.retry).toBe(1);
           });
         `,
-      }, { retries: 1, reporter: 'junit' });
+        },
+        { retries: 1, reporter: 'junit' }
+      );
       const xml = parseXML(result.output);
-      // Default behavior: single testcase, no flakyFailure elements.
+      /** Default behavior: single testcase, no flakyFailure elements. */
       expect(xml['testsuites']['$']['tests']).toBe('1');
       const testcases = xml['testsuites']['testsuite'][0]['testcase'];
       expect(testcases.length).toBe(1);
@@ -686,31 +784,34 @@ for (const useIntermediateMergeReport of [false, true] as const) {
     });
 
     test('should emit rerunFailure for permanent failures when includeRetries is enabled', async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
+      const result = await runInlineTest(
+        {
+          'playwright.config.ts': `
           module.exports = {
             retries: 1,
             reporter: [['junit', { includeRetries: true }]]
           };
         `,
-        'a.test.js': `
+          'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('one', async ({}) => {
             expect(1).toBe(0);
           });
         `,
-      }, { reporter: '' });
+        },
+        { reporter: '' }
+      );
       const xml = parseXML(result.output);
-      // Single testcase; permanent failure counts as 1 test with 1 failure.
+      /** Single testcase; permanent failure counts as 1 test with 1 failure. */
       expect(xml['testsuites']['$']['tests']).toBe('1');
       expect(xml['testsuites']['$']['failures']).toBe('1');
       expect(xml['testsuites']['testsuite'][0]['$']['tests']).toBe('1');
       expect(xml['testsuites']['testsuite'][0]['$']['failures']).toBe('1');
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['$']['name']).toBe('one');
-      // <failure> for the first attempt.
+      /** <failure> for the first attempt. */
       expect(testcase['failure']).toBeTruthy();
-      // <rerunFailure> for the retry.
+      /** <rerunFailure> for the retry. */
       expect(testcase['rerunFailure'].length).toBe(1);
       expect(testcase['rerunFailure'][0]['stackTrace']).toBeTruthy();
       expect(result.exitCode).toBe(1);

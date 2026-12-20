@@ -28,26 +28,26 @@ import type { CommonFixtures } from '../config/commonFixtures';
 
 export { expect } from './fixtures';
 export const test = baseTest.extend<{
-  boundBrowser: Browser,
-  cliEnv: Record<string, string>,
-  startDashboardServer: (options?: { cwd?: string, session?: string }) => Promise<Page>,
+  boundBrowser: Browser;
+  cliEnv: Record<string, string>;
+  startDashboardServer: (options?: { cwd?: string; session?: string }) => Promise<Page>;
   connectToDashboard: (bindTitle: string) => Promise<Browser>;
   cli: (...args: any[]) => Promise<{
-    output: string,
-    error: string,
-    exitCode: number | undefined,
-    inlineSnapshot?: string,
-    snapshot?: string,
-    attachments?: { name: string, data: Buffer | null }[],
-    daemonPid?: number,
-    dashboardPid?: number,
+    output: string;
+    error: string;
+    exitCode: number | undefined;
+    inlineSnapshot?: string;
+    snapshot?: string;
+    attachments?: { name: string; data: Buffer | null }[];
+    daemonPid?: number;
+    dashboardPid?: number;
   }>;
 }>({
   cliEnv: async ({}, use) => {
     await use(cliEnv());
   },
   startDashboardServer: async ({ childProcess, page }, use) => {
-    await use(async (options?: { cwd?: string, session?: string }) => {
+    await use(async (options?: { cwd?: string; session?: string }) => {
       const serverProcess = spawnDashboardServer(childProcess, options);
       await serverProcess.waitForOutput('Listening on ');
       await page.goto(serverProcess.output.match(/Listening on (http:\/\/\S+)/)![1]);
@@ -76,19 +76,19 @@ export const test = baseTest.extend<{
     await use(async (...args: string[]) => {
       const cliArgs = args.filter(arg => typeof arg === 'string');
       const cliOptions = args.findLast(arg => typeof arg === 'object') || {};
-      const result = await test.step(
-          `cli ${cliArgs.join(' ')}`,
-          () => runCli(childProcess, cliArgs, cliOptions, { mcpBrowser, mcpHeadless })
-      );
-      if (result.daemonPid)
+      const result = await test.step(`cli ${cliArgs.join(' ')}`, () => runCli(childProcess, cliArgs, cliOptions, { mcpBrowser, mcpHeadless }));
+      if (result.daemonPid) {
         allPids.push(result.daemonPid);
-      if (result.dashboardPid)
+      }
+      if (result.dashboardPid) {
         allPids.push(result.dashboardPid);
+      }
       return result;
     });
 
-    for (const pid of allPids)
+    for (const pid of allPids) {
       killProcessGroup(pid);
+    }
 
     const daemonDir = test.info().outputPath('daemon');
     for (const dir of await fs.promises.readdir(daemonDir).catch<string[]>(() => [])) {
@@ -99,20 +99,22 @@ export const test = baseTest.extend<{
     }
   },
   boundBrowser: async ({ mcpBrowser, playwright }, use) => {
-    const browserName = (mcpBrowser === 'chrome' || mcpBrowser === 'msedge') ? 'chromium' : mcpBrowser;
-    const channel = (mcpBrowser === 'chrome' || mcpBrowser === 'msedge') ? mcpBrowser : undefined;
+    const browserName = mcpBrowser === 'chrome' || mcpBrowser === 'msedge' ? 'chromium' : mcpBrowser;
+    const channel = mcpBrowser === 'chrome' || mcpBrowser === 'msedge' ? mcpBrowser : undefined;
     const browser = await playwright[browserName].launch({ channel, headless: true });
-    for (const [name, value] of Object.entries(cliEnv()))
+    for (const [name, value] of Object.entries(cliEnv())) {
       process.env[name] = value;
+    }
     await browser.bind('default');
     await use(browser);
-    for (const name of Object.keys(cliEnv()))
+    for (const name of Object.keys(cliEnv())) {
       delete process.env[name];
+    }
     await browser.close();
   },
 });
 
-export function spawnDashboardServer(childProcess: CommonFixtures['childProcess'], options?: { cwd?: string, session?: string }) {
+export function spawnDashboardServer(childProcess: CommonFixtures['childProcess'], options?: { cwd?: string; session?: string }) {
   const showArgs = options?.session ? [`-s=${options.session}`, 'show'] : ['show'];
   return childProcess({
     command: [process.execPath, require.resolve('../../packages/playwright-core/lib/tools/cli-client/cli.js'), ...showArgs, '--port=0'],
@@ -131,7 +133,12 @@ function cliEnv() {
   };
 }
 
-async function runCli(childProcess: CommonFixtures['childProcess'], args: string[], cliOptions: { cwd?: string, env?: Record<string, string>, bindTitle?: string }, options: { mcpBrowser: string, mcpHeadless: boolean }) {
+async function runCli(
+  childProcess: CommonFixtures['childProcess'],
+  args: string[],
+  cliOptions: { cwd?: string; env?: Record<string, string>; bindTitle?: string },
+  options: { mcpBrowser: string; mcpHeadless: boolean }
+) {
   const testInfo = test.info();
   const cli = childProcess({
     command: [process.execPath, require.resolve('../../packages/playwright-core/lib/tools/cli-client/cli.js'), ...args],
@@ -146,13 +153,14 @@ async function runCli(childProcess: CommonFixtures['childProcess'], args: string
     }),
   });
 
-  // Wait for the CLI to exit so stdout is complete before we parse it.
+  /** Wait for the CLI to exit so stdout is complete before we parse it. */
   const exitCode = await cli.exitCode;
 
   let snapshot: string | undefined;
   let inlineSnapshot: string | undefined;
-  if (cli.stdout.includes('### Snapshot'))
+  if (cli.stdout.includes('### Snapshot')) {
     ({ snapshot, inlineSnapshot } = await loadSnapshot(cli.stdout));
+  }
   const attachments = loadAttachments(cli.stdout);
 
   const browserMatches = cli.stdout.includes('### Browser') ? cli.stdout.match(/Browser `(.+)` opened with pid (\d+)\./) : undefined;
@@ -175,39 +183,41 @@ async function runCli(childProcess: CommonFixtures['childProcess'], args: string
 function parseJsonPid(stdout: string) {
   try {
     return JSON.parse(stdout).pid;
-  } catch {
-  }
+  } catch {}
 }
 
 function loadAttachments(output: string) {
-  // attachments look like md links  - [Page as pdf](.playwright-cli/page-2026-01-22T23-13-56-347Z.pdf)
+  /** attachments look like md links  - [Page as pdf](.playwright-cli/page-2026-01-22T23-13-56-347Z.pdf) */
   const match = output.match(/- \[(.+)\]\((.+)\)/g);
-  if (!match)
+  if (!match) {
     return [];
+  }
 
   return match.map(m => {
     const [, name, path] = m.match(/- \[(.+)\]\((.+)\)/)!;
     try {
       const data = fs.readFileSync(test.info().outputPath(path));
       return { name, data };
-    } catch (e) {
+    } catch {
       return { name, data: null };
     }
   });
 }
 
-async function loadSnapshot(output: string): Promise<{ snapshot?: string, inlineSnapshot?: string }> {
+async function loadSnapshot(output: string): Promise<{ snapshot?: string; inlineSnapshot?: string }> {
   const lines = output.split('\n');
-  if (!lines.includes('### Snapshot'))
+  if (!lines.includes('### Snapshot')) {
     throw new Error('Snapshot file not found');
+  }
   const snapshotIndex = lines.indexOf('### Snapshot') + 1;
   const fileLine = lines[snapshotIndex];
-  if (fileLine.startsWith('```yaml'))
+  if (fileLine.startsWith('```yaml')) {
     return { inlineSnapshot: lines.slice(snapshotIndex + 1, lines.indexOf('```', snapshotIndex)).join('\n') };
+  }
   const fileName = fileLine.match(/- \[(.+)\]\((.+)\)/)![2];
   try {
     return { snapshot: await fs.promises.readFile(test.info().outputPath(fileName), 'utf8').catch(() => undefined) };
-  } catch (e) {
+  } catch {
     return {};
   }
 }
@@ -251,7 +261,10 @@ export const eventsPage = `<!DOCTYPE html>
 export async function findDefaultSession() {
   const daemonDir = await daemonFolder();
   const fileName = path.join(daemonDir, 'default.session');
-  return await fs.promises.readFile(fileName, 'utf-8').then(JSON.parse).catch(() => null);
+  return await fs.promises
+    .readFile(fileName, 'utf-8')
+    .then(JSON.parse)
+    .catch(() => null);
 }
 
 export async function daemonFolder() {
@@ -259,8 +272,9 @@ export async function daemonFolder() {
   const folders = await fs.promises.readdir(daemonDir);
   for (const folder of folders) {
     const fullName = path.join(daemonDir, folder);
-    if (fs.lstatSync(path.join(fullName)).isDirectory())
+    if (fs.lstatSync(path.join(fullName)).isDirectory()) {
       return fullName;
+    }
   }
   return null;
 }
@@ -273,9 +287,10 @@ export async function installSaveFilePickerMock(page: import('playwright-core').
         const chunks: Uint8Array[] = [];
         return {
           write: async (chunk: Blob | BufferSource) => {
-            const buf = chunk instanceof Blob
-              ? new Uint8Array(await chunk.arrayBuffer())
-              : new Uint8Array(chunk instanceof ArrayBuffer ? chunk : (chunk as ArrayBufferView).buffer);
+            const buf =
+              chunk instanceof Blob
+                ? new Uint8Array(await chunk.arrayBuffer())
+                : new Uint8Array(chunk instanceof ArrayBuffer ? chunk : (chunk as ArrayBufferView).buffer);
             chunks.push(buf);
           },
           close: async () => {

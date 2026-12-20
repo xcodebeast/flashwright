@@ -25,8 +25,7 @@ import { packageRoot } from './package';
 
 import type { Playwright } from './client/playwright';
 
-
-export async function start(env: any = {}): Promise<{ playwright: Playwright, stop: () => Promise<void> }> {
+export async function start(env: any = {}): Promise<{ playwright: Playwright; stop: () => Promise<void> }> {
   const client = new PlaywrightClient(env);
   const playwright = await client._playwright;
   (playwright as any).driverProcess = client._driverProcess;
@@ -44,7 +43,7 @@ class PlaywrightClient {
       detached: true,
       env: {
         ...process.env,
-        ...env
+        ...env,
       },
     });
     this._driverProcess.unref();

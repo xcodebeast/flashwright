@@ -76,13 +76,15 @@ export class Android extends SdkObject {
     const newSerials = new Set<string>();
     for (const d of devices) {
       newSerials.add(d.serial);
-      if (this._devices.has(d.serial))
+      if (this._devices.has(d.serial)) {
         continue;
+      }
       await progress.race(AndroidDevice.create(this, d, options).then(device => this._devices.set(d.serial, device)));
     }
     for (const d of this._devices.keys()) {
-      if (!newSerials.has(d))
+      if (!newSerials.has(d)) {
         this._devices.delete(d);
+      }
     }
     return [...this._devices.values()];
   }
@@ -99,7 +101,7 @@ export class AndroidDevice extends SdkObject {
   private _options: channels.AndroidDevicesOptions;
   private _driverPromise: Promise<PipeTransport> | undefined;
   private _lastId = 0;
-  private _callbacks = new Map<number, { fulfill: (result: any) => void, reject: (error: Error) => void }>();
+  private _callbacks = new Map<number, { fulfill: (result: any) => void; reject: (error: Error) => void }>();
   private _pollingWebViews: NodeJS.Timeout | undefined;
   private _webViews = new Map<string, channels.AndroidWebView>();
 
@@ -134,11 +136,15 @@ export class AndroidDevice extends SdkObject {
   async _init() {
     await this._refreshWebViews();
     const poll = () => {
-      this._pollingWebViews = setTimeout(() => this._refreshWebViews()
-          .then(poll)
-          .catch(() => {
-            this._close().catch(() => {});
-          }), 500);
+      this._pollingWebViews = setTimeout(
+        () =>
+          this._refreshWebViews()
+            .then(poll)
+            .catch(() => {
+              this._close().catch(() => {});
+            }),
+        500
+      );
     };
     poll();
   }
@@ -162,8 +168,9 @@ export class AndroidDevice extends SdkObject {
   }
 
   private async _driver(): Promise<PipeTransport | undefined> {
-    if (this._isClosed)
+    if (this._isClosed) {
       return;
+    }
     if (!this._driverPromise) {
       const controller = new ProgressController();
       this._driverPromise = controller.run(progress => this._installDriver(progress));
@@ -175,7 +182,7 @@ export class AndroidDevice extends SdkObject {
     debug('pw:android')('Stopping the old driver');
     await progress.race(this._shell(`am force-stop com.microsoft.playwright.androiddriver`));
 
-    // uninstall and install driver on every execution
+    /** uninstall and install driver on every execution */
     if (!this._options.omitDriverInstall) {
       debug('pw:android')('Uninstalling the old driver');
       await this.shell(progress, `cmd package uninstall com.microsoft.playwright.androiddriver`);
@@ -186,8 +193,9 @@ export class AndroidDevice extends SdkObject {
       const packageManagerCommand = getPackageManagerExecCommand();
       for (const file of ['android-driver.apk', 'android-driver-target.apk']) {
         const fullName = path.join(executable.directory!, file);
-        if (!fs.existsSync(fullName))
+        if (!fs.existsSync(fullName)) {
           throw new Error(`Please install Android driver apk using '${packageManagerCommand} playwright install android'`);
+        }
         await this.installApk(progress, await progress.race(fs.promises.readFile(fullName)));
       }
     } else {
@@ -195,19 +203,23 @@ export class AndroidDevice extends SdkObject {
     }
 
     debug('pw:android')('Starting the new driver');
-    this._shell('am instrument -w com.microsoft.playwright.androiddriver.test/androidx.test.runner.AndroidJUnitRunner').catch(e => debug('pw:android')(e));
+    this._shell('am instrument -w com.microsoft.playwright.androiddriver.test/androidx.test.runner.AndroidJUnitRunner').catch(e =>
+      debug('pw:android')(e)
+    );
     const socket = await this._waitForLocalAbstract(progress, 'playwright_android_driver_socket');
     const transport = new PipeTransport(socket, socket, socket, 'be');
     transport.onmessage = message => {
       const response = JSON.parse(message);
       const { id, result, error } = response;
       const callback = this._callbacks.get(id);
-      if (!callback)
+      if (!callback) {
         return;
-      if (error)
+      }
+      if (error) {
         callback.reject(new Error(error));
-      else
+      } else {
         callback.fulfill(result);
+      }
       this._callbacks.delete(id);
     };
     return transport;
@@ -220,8 +232,9 @@ export class AndroidDevice extends SdkObject {
       try {
         socket = await this._open(progress, `localabstract:${socketName}`);
       } catch (e) {
-        if (isAbortError(e))
+        if (isAbortError(e)) {
           throw e;
+        }
         await progress.wait(250);
       }
     }
@@ -230,7 +243,7 @@ export class AndroidDevice extends SdkObject {
   }
 
   async send(progress: Progress, method: string, params: any = {}): Promise<any> {
-    // The driver waits for the selector for "timeout" ms, use the timeout of the call.
+    /** The driver waits for the selector for "timeout" ms, use the timeout of the call. */
     return await progress.race(this._send(method, { ...params, timeout: progress.timeout }));
   }
 
@@ -241,8 +254,9 @@ export class AndroidDevice extends SdkObject {
       delete params.androidSelector;
     }
     const driver = await this._driver();
-    if (!driver || this._isClosed)
+    if (!driver || this._isClosed) {
       throw new Error('Device is closed');
+    }
     const id = ++this._lastId;
     const result = new Promise((fulfill, reject) => this._callbacks.set(id, { fulfill, reject }));
     driver.send(JSON.stringify({ id, method, params }));
@@ -254,15 +268,19 @@ export class AndroidDevice extends SdkObject {
   }
 
   private async _close() {
-    if (this._isClosed)
+    if (this._isClosed) {
       return;
+    }
     this._isClosed = true;
-    if (this._pollingWebViews)
+    if (this._pollingWebViews) {
       clearTimeout(this._pollingWebViews);
-    for (const connection of this._browserConnections)
+    }
+    for (const connection of this._browserConnections) {
       await connection.close();
-    for (const callback of this._callbacks.values())
+    }
+    for (const callback of this._callbacks.values()) {
       callback.reject(new Error('Device closed'));
+    }
     this._callbacks.clear();
     if (this._driverPromise) {
       const driver = await this._driver();
@@ -273,14 +291,20 @@ export class AndroidDevice extends SdkObject {
     this.emit(AndroidDevice.Events.Close);
   }
 
-  async launchBrowser(progress: Progress, pkg: string = 'com.android.chrome', options: channels.AndroidDeviceLaunchBrowserParams): Promise<BrowserContext> {
+  async launchBrowser(
+    progress: Progress,
+    pkg: string = 'com.android.chrome',
+    options: channels.AndroidDeviceLaunchBrowserParams
+  ): Promise<BrowserContext> {
     debug('pw:android')('Force-stopping', pkg);
     await progress.race(this._backend.runCommand(`shell:am force-stop ${pkg}`));
-    const socketName = isUnderTest() ? 'webview_devtools_remote_playwright_test' : ('playwright_' + createGuid() + '_devtools_remote');
+    const socketName = isUnderTest() ? 'webview_devtools_remote_playwright_test' : 'playwright_' + createGuid() + '_devtools_remote';
     const commandLine = this._defaultArgs(options, socketName).join(' ');
     debug('pw:android')('Starting', pkg, commandLine);
-    // encode commandLine to base64 to avoid issues (bash encoding) with special characters
-    await progress.race(this._backend.runCommand(`shell:echo "${Buffer.from(commandLine).toString('base64')}" | base64 -d > /data/local/tmp/chrome-command-line`));
+    /** encode commandLine to base64 to avoid issues (bash encoding) with special characters */
+    await progress.race(
+      this._backend.runCommand(`shell:echo "${Buffer.from(commandLine).toString('base64')}" | base64 -d > /data/local/tmp/chrome-command-line`)
+    );
     await progress.race(this._backend.runCommand(`shell:am start -a android.intent.action.VIEW -d about:blank ${pkg}`));
     const browserContext = await this._connectToBrowser(progress, socketName, options);
     try {
@@ -299,7 +323,7 @@ export class AndroidDevice extends SdkObject {
       '--no-default-browser-check',
       `--remote-debugging-socket-name=${socketName}`,
       ...chromiumSwitches({ android: true }),
-      ...this._innerDefaultArgs(options)
+      ...this._innerDefaultArgs(options),
     ];
     return chromeArguments;
   }
@@ -310,12 +334,20 @@ export class AndroidDevice extends SdkObject {
     if (proxy) {
       chromeArguments.push(`--proxy-server=${proxy.server}`);
       const proxyBypassRules = [];
-      if (proxy.bypass)
-        proxyBypassRules.push(...proxy.bypass.split(',').map(t => t.trim()).map(t => t.startsWith('.') ? '*' + t : t));
-      if (shouldProxyLoopback(proxy.bypass))
+      if (proxy.bypass) {
+        proxyBypassRules.push(
+          ...proxy.bypass
+            .split(',')
+            .map(t => t.trim())
+            .map(t => (t.startsWith('.') ? '*' + t : t))
+        );
+      }
+      if (shouldProxyLoopback(proxy.bypass)) {
         proxyBypassRules.push('<-loopback>');
-      if (proxyBypassRules.length > 0)
+      }
+      if (proxyBypassRules.length > 0) {
         chromeArguments.push(`--proxy-bypass-list=${proxyBypassRules.join(';')}`);
+      }
     }
     chromeArguments.push(...args);
     return chromeArguments;
@@ -323,12 +355,19 @@ export class AndroidDevice extends SdkObject {
 
   async connectToWebView(progress: Progress, socketName: string): Promise<BrowserContext> {
     const webView = this._webViews.get(socketName);
-    if (!webView)
+    if (!webView) {
       throw new Error('WebView has been closed');
-    return await this._connectToBrowser(progress, socketName, {}, /* isWebView */ true);
+    }
+    /** isWebView */
+    return await this._connectToBrowser(progress, socketName, {}, true);
   }
 
-  private async _connectToBrowser(progress: Progress, socketName: string, options: types.BrowserContextOptions = {}, isWebView?: boolean): Promise<BrowserContext> {
+  private async _connectToBrowser(
+    progress: Progress,
+    socketName: string,
+    options: types.BrowserContextOptions = {},
+    isWebView?: boolean
+  ): Promise<BrowserContext> {
     const socket = await this._waitForLocalAbstract(progress, socketName);
     try {
       const androidBrowser = new AndroidBrowser(this, socket);
@@ -338,8 +377,9 @@ export class AndroidDevice extends SdkObject {
       const artifactsDir = await progress.race(fs.promises.mkdtemp(ARTIFACTS_FOLDER));
       const cleanupArtifactsDir = async () => {
         const errors = (await removeFolders([artifactsDir])).filter(Boolean);
-        for (let i = 0; i < (errors || []).length; ++i)
+        for (let i = 0; i < (errors || []).length; ++i) {
           debug('pw:android')(`exception while removing ${artifactsDir}: ${errors[i]}`);
+        }
       };
       gracefullyCloseSet.add(cleanupArtifactsDir);
       socket.on('close', async () => {
@@ -374,7 +414,11 @@ export class AndroidDevice extends SdkObject {
   }
 
   private _open(progress: Progress, command: string): Promise<SocketBackend> {
-    return raceUncancellableOperationWithCleanup(progress, () => this._backend.open(command), socket => socket.close());
+    return raceUncancellableOperationWithCleanup(
+      progress,
+      () => this._backend.open(command),
+      socket => socket.close()
+    );
   }
 
   webViews(): channels.AndroidWebView[] {
@@ -406,43 +450,52 @@ export class AndroidDevice extends SdkObject {
     };
     await send(progress, 'SEND', Buffer.from(`${path},${mode}`));
     const maxChunk = 65535;
-    for (let i = 0; i < content.length; i += maxChunk)
+    for (let i = 0; i < content.length; i += maxChunk) {
       await send(progress, 'DATA', content.slice(i, i + maxChunk));
+    }
     await sendHeader(progress, 'DONE', (Date.now() / 1000) | 0);
     const result = await progress.race(new Promise<Buffer>(f => socket.once('data', f)));
     const code = result.slice(0, 4).toString();
-    if (code !== 'OKAY')
+    if (code !== 'OKAY') {
       throw new Error('Could not push: ' + code);
+    }
     socket.close();
   }
 
   private async _refreshWebViews() {
-    // possible socketName, eg: webview_devtools_remote_32327, webview_devtools_remote_32327_zeus, webview_devtools_remote_zeus
+    /** possible socketName, eg: webview_devtools_remote_32327, webview_devtools_remote_32327_zeus, webview_devtools_remote_zeus */
     const sockets = (await this._backend.runCommand(`shell:cat /proc/net/unix | grep webview_devtools_remote`)).toString().split('\n');
-    if (this._isClosed)
+    if (this._isClosed) {
       return;
+    }
 
     const socketNames = new Set<string>();
     for (const line of sockets) {
       const matchSocketName = line.match(/[^@]+@(.*?webview_devtools_remote_?.*)/);
-      if (!matchSocketName)
+      if (!matchSocketName) {
         continue;
+      }
 
       const socketName = matchSocketName[1];
       socketNames.add(socketName);
-      if (this._webViews.has(socketName))
+      if (this._webViews.has(socketName)) {
         continue;
+      }
 
-      // possible line: 0000000000000000: 00000002 00000000 00010000 0001 01 5841881 @webview_devtools_remote_zeus
-      // the result: match[1] = ''
+      /**
+       * possible line: 0000000000000000: 00000002 00000000 00010000 0001 01 5841881 @webview_devtools_remote_zeus
+       * the result: match[1] = ''
+       */
       const match = line.match(/[^@]+@.*?webview_devtools_remote_?(\d*)/);
       let pid = -1;
-      if (match && match[1])
+      if (match && match[1]) {
         pid = +match[1];
+      }
 
       const pkg = await this._extractPkg(pid);
-      if (this._isClosed)
+      if (this._isClosed) {
         return;
+      }
 
       const webView = { pid, pkg, socketName };
       this._webViews.set(socketName, webView);
@@ -458,14 +511,16 @@ export class AndroidDevice extends SdkObject {
 
   private async _extractPkg(pid: number) {
     let pkg = '';
-    if (pid === -1)
+    if (pid === -1) {
       return pkg;
+    }
 
     const procs = (await this._backend.runCommand(`shell:ps -A | grep ${pid}`)).toString().split('\n');
     for (const proc of procs) {
       const match = proc.match(/[^\s]+\s+(\d+).*$/);
-      if (!match || Number(match[1]) !== pid)
+      if (!match || Number(match[1]) !== pid) {
         continue;
+      }
       pkg = proc.substring(proc.lastIndexOf(' ') + 1);
     }
     return pkg;
@@ -486,31 +541,35 @@ class AndroidBrowser extends EventEmitter {
     this._socket = socket;
     this._socket.on('close', () => {
       setImmediate(() => {
-        if (this.onclose)
+        if (this.onclose) {
           this.onclose();
+        }
       });
     });
     this._receiver = new wsReceiver() as stream.Writable;
     this._receiver.on('message', message => {
       setImmediate(() => {
-        if (this.onmessage)
+        if (this.onmessage) {
           this.onmessage(JSON.parse(message));
+        }
       });
     });
   }
 
   async _init() {
-    await this._socket.write(Buffer.from(`GET /devtools/browser HTTP/1.1\r
+    await this._socket.write(
+      Buffer.from(`GET /devtools/browser HTTP/1.1\r
 Upgrade: WebSocket\r
 Connection: Upgrade\r
 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r
 Sec-WebSocket-Version: 13\r
 \r
-`));
-    // HTTP Upgrade response.
+`)
+    );
+    /** HTTP Upgrade response. */
     await new Promise(f => this._socket!.once('data', f));
 
-    // Start sending web frame to receiver.
+    /** Start sending web frame to receiver. */
     this._socket.on('data', data => this._receiver._write(data, 'binary', () => {}));
   }
 
@@ -528,7 +587,7 @@ function encodeWebFrame(data: string): Buffer {
     opcode: 1,
     mask: true,
     fin: true,
-    readOnly: true
+    readOnly: true,
   })[0];
 }
 
@@ -541,8 +600,7 @@ class ClankBrowserProcess implements BrowserProcess {
 
   onclose: ((exitCode: number | null, signal: string | null) => void) | undefined;
 
-  async kill(): Promise<void> {
-  }
+  async kill(): Promise<void> {}
 
   async close(): Promise<void> {
     await this._browser.close();

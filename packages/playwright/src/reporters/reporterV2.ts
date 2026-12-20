@@ -14,7 +14,18 @@
  * limitations under the License.
  */
 
-import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestError, TestResult, TestRun, TestStep, WorkerInfo } from '../../types/testReporter';
+import type {
+  FullConfig,
+  FullResult,
+  Reporter,
+  Suite,
+  TestCase,
+  TestError,
+  TestResult,
+  TestRun,
+  TestStep,
+  WorkerInfo,
+} from '../../types/testReporter';
 
 export interface ReportConfigureParams {
   config: FullConfig;
@@ -62,16 +73,16 @@ type StdIOChunk = {
 
 export function wrapReporterAsV2(reporter: Reporter | ReporterV2): ReporterV2 {
   try {
-    if ('version' in reporter && reporter.version() === 'v2')
+    if ('version' in reporter && reporter.version() === 'v2') {
       return reporter as ReporterV2;
-  } catch (e) {
-  }
+    }
+  } catch {}
   return new ReporterV2Wrapper(reporter as Reporter);
 }
 
 class ReporterV2Wrapper implements ReporterV2 {
   private _reporter: Reporter;
-  private _deferred: { error?: { error: TestError, workerInfo?: WorkerInfo }, stdout?: StdIOChunk, stderr?: StdIOChunk }[] | null = [];
+  private _deferred: { error?: { error: TestError; workerInfo?: WorkerInfo }; stdout?: StdIOChunk; stderr?: StdIOChunk }[] | null = [];
   private _config!: FullConfig;
 
   constructor(reporter: Reporter) {
@@ -96,12 +107,15 @@ class ReporterV2Wrapper implements ReporterV2 {
     const deferred = this._deferred!;
     this._deferred = null;
     for (const item of deferred) {
-      if (item.error)
+      if (item.error) {
         this.onError(item.error.error, item.error.workerInfo);
-      if (item.stdout)
+      }
+      if (item.stdout) {
         this.onStdOut(item.stdout.chunk, item.stdout.test, item.stdout.result);
-      if (item.stderr)
+      }
+      if (item.stderr) {
         this.onStdErr(item.stderr.chunk, item.stderr.test, item.stderr.result);
+      }
     }
   }
 

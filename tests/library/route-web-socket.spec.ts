@@ -28,35 +28,45 @@ declare global {
   }
 }
 
-// Polyfill for Promise.withResolvers, not available in older Node.
+/** Polyfill for Promise.withResolvers, not available in older Node. */
 function withResolvers<T = void>() {
   let resolve: (value: T) => void;
-  const promise = new Promise<T>(f => resolve = f);
+  const promise = new Promise<T>(f => (resolve = f));
   return { promise, resolve };
 }
 
-async function setupWS(target: Page | Frame, server: TestServer, binaryType: 'blob' | 'arraybuffer', protocols?: string | string[], relativeURL?: boolean) {
+async function setupWS(
+  target: Page | Frame,
+  server: TestServer,
+  binaryType: 'blob' | 'arraybuffer',
+  protocols?: string | string[],
+  relativeURL?: boolean
+) {
   await target.goto(server.EMPTY_PAGE);
   const wsUrl = relativeURL ? '/ws' : 'ws://' + server.HOST + '/ws';
-  await target.evaluate(({ wsUrl, binaryType, protocols }) => {
-    window.log = [];
-    window.ws = new WebSocket(wsUrl, protocols);
-    window.ws.binaryType = binaryType;
-    window.ws.addEventListener('open', () => window.log.push('open'));
-    window.ws.addEventListener('close', event => window.log.push(`close code=${event.code} reason=${event.reason} wasClean=${event.wasClean}`));
-    window.ws.addEventListener('error', event => window.log.push(`error`));
-    window.ws.addEventListener('message', async event => {
-      let data;
-      if (typeof event.data === 'string')
-        data = event.data;
-      else if (event.data instanceof Blob)
-        data = 'blob:' + await event.data.text();
-      else
-        data = 'arraybuffer:' + await (new Blob([event.data])).text();
-      window.log.push(`message: data=${data} origin=${event.origin} lastEventId=${event.lastEventId}`);
-    });
-    window.wsOpened = new Promise(f => window.ws.addEventListener('open', () => f()));
-  }, { wsUrl, binaryType, protocols });
+  await target.evaluate(
+    ({ wsUrl, binaryType, protocols }) => {
+      window.log = [];
+      window.ws = new WebSocket(wsUrl, protocols);
+      window.ws.binaryType = binaryType;
+      window.ws.addEventListener('open', () => window.log.push('open'));
+      window.ws.addEventListener('close', event => window.log.push(`close code=${event.code} reason=${event.reason} wasClean=${event.wasClean}`));
+      window.ws.addEventListener('error', _event => window.log.push(`error`));
+      window.ws.addEventListener('message', async event => {
+        let data;
+        if (typeof event.data === 'string') {
+          data = event.data;
+        } else if (event.data instanceof Blob) {
+          data = 'blob:' + (await event.data.text());
+        } else {
+          data = 'arraybuffer:' + (await new Blob([event.data]).text());
+        }
+        window.log.push(`message: data=${data} origin=${event.origin} lastEventId=${event.lastEventId}`);
+      });
+      window.wsOpened = new Promise(f => window.ws.addEventListener('open', () => f()));
+    },
+    { wsUrl, binaryType, protocols }
+  );
 }
 
 for (const mock of ['no-mock', 'no-match', 'pass-through']) {
@@ -86,10 +96,7 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       expect(await page.evaluate(() => window.log)).toEqual(['open']);
       const ws = await wsPromise;
       ws.send('hello');
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-        'open',
-        `message: data=hello origin=ws://${server.HOST} lastEventId=`,
-      ]);
+      await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=hello origin=ws://${server.HOST} lastEventId=`]);
       expect(await page.evaluate(() => window.ws.readyState)).toBe(1);
       const messagePromise = new Promise(f => ws.once('message', data => f(data.toString())));
       await page.evaluate(() => window.ws.send('hi'));
@@ -108,10 +115,7 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       await setupWS(page, server, 'blob');
       const ws = await wsPromise;
       ws.send(Buffer.from('hi'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-        'open',
-        `message: data=blob:hi origin=ws://${server.HOST} lastEventId=`,
-      ]);
+      await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=blob:hi origin=ws://${server.HOST} lastEventId=`]);
       const messagePromise = new Promise(f => ws.once('message', data => f(data.toString())));
       await page.evaluate(() => window.ws.send(new Blob([new Uint8Array(['h'.charCodeAt(0), 'i'.charCodeAt(0)])])));
       expect(await messagePromise).toBe('hi');
@@ -122,10 +126,9 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       await setupWS(page, server, 'arraybuffer');
       const ws = await wsPromise;
       ws.send(Buffer.from('hi'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-        'open',
-        `message: data=arraybuffer:hi origin=ws://${server.HOST} lastEventId=`,
-      ]);
+      await expect
+        .poll(() => page.evaluate(() => window.log))
+        .toEqual(['open', `message: data=arraybuffer:hi origin=ws://${server.HOST} lastEventId=`]);
       const messagePromise = new Promise(f => ws.once('message', data => f(data.toString())));
       await page.evaluate(() => window.ws.send(new Uint8Array(['h'.charCodeAt(0), 'i'.charCodeAt(0)]).buffer));
       expect(await messagePromise).toBe('hi');
@@ -141,10 +144,7 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       expect(await page.evaluate(() => window.log)).toEqual([]);
       socket.destroy();
       await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(3);
-      expect(await page.evaluate(() => window.log)).toEqual([
-        'error',
-        expect.stringMatching(/close code=\d+ reason= wasClean=false/),
-      ]);
+      expect(await page.evaluate(() => window.log)).toEqual(['error', expect.stringMatching(/close code=\d+ reason= wasClean=false/)]);
     });
 
     test('should work with error after successful open', async ({ page, server, browserName, isLinux, isWindows }) => {
@@ -160,11 +160,7 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       expect(await page.evaluate(() => window.log)).toEqual(['open']);
       socket.write('garbage');
       await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(3);
-      expect(await page.evaluate(() => window.log)).toEqual([
-        'open',
-        'error',
-        expect.stringMatching(/close code=\d+ reason= wasClean=false/),
-      ]);
+      expect(await page.evaluate(() => window.log)).toEqual(['open', 'error', expect.stringMatching(/close code=\d+ reason= wasClean=false/)]);
     });
 
     test('should work with client-side close', async ({ page, server }) => {
@@ -179,17 +175,14 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(1);
       expect(await page.evaluate(() => window.log)).toEqual(['open']);
       const ws = await wsPromise;
-      const closedPromise = new Promise<{ code: number, reason: Buffer }>(f => ws.once('close', (code, reason) => f({ code, reason })));
+      const closedPromise = new Promise<{ code: number; reason: Buffer }>(f => ws.once('close', (code, reason) => f({ code, reason })));
       const readyState = await page.evaluate(() => {
         window.ws.close(3002, 'oops');
         return window.ws.readyState;
       });
       expect(readyState).toBe(2);
       await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(3);
-      expect(await page.evaluate(() => window.log)).toEqual([
-        'open',
-        'close code=3002 reason=oops wasClean=true',
-      ]);
+      expect(await page.evaluate(() => window.log)).toEqual(['open', 'close code=3002 reason=oops wasClean=true']);
       const closed = await closedPromise;
       expect(closed.code).toBe(3002);
       expect(closed.reason.toString()).toBe('oops');
@@ -207,10 +200,7 @@ for (const mock of ['no-mock', 'no-match', 'pass-through']) {
       await setupWS(page, server, 'blob', undefined, true);
       const ws = await wsPromise;
       ws.send(Buffer.from('hi'));
-      await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-        'open',
-        `message: data=blob:hi origin=ws://${server.HOST} lastEventId=`,
-      ]);
+      await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=blob:hi origin=ws://${server.HOST} lastEventId=`]);
       const messagePromise = new Promise(f => ws.once('message', data => f(data.toString())));
       await page.evaluate(() => window.ws.send(new Blob([new Uint8Array(['h'.charCodeAt(0), 'i'.charCodeAt(0)])])));
       expect(await messagePromise).toBe('hi');
@@ -231,26 +221,23 @@ test('should work with ws.close', async ({ page, server }) => {
 
   const route = await promise;
   route.send('hello');
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=hello origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=hello origin=ws://${server.HOST} lastEventId=`]);
 
   const closedPromise = new Promise(f => ws.once('close', (code, reason) => f({ code, reason: reason.toString() })));
   await route.close({ code: 3009, reason: 'oops' });
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=hello origin=ws://${server.HOST} lastEventId=`,
-    'close code=3009 reason=oops wasClean=true',
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual(['open', `message: data=hello origin=ws://${server.HOST} lastEventId=`, 'close code=3009 reason=oops wasClean=true']);
   expect(await closedPromise).toEqual({ code: 3009, reason: 'oops' });
 });
 
 test('should observe upstream handshake failure when connectToServer is used', async ({ page, server }) => {
-  // Exercises the WebSocket-as-network-request path used by Firefox after the
-  // har-WebSocket plumbing change, where a 4xx handshake response is synthesized
-  // into a full lifecycle in FFPage._onWebSocketRequestFinished.
-  const serverCloses: { code: number | undefined, reason: string | undefined }[] = [];
+  /**
+   * Exercises the WebSocket-as-network-request path used by Firefox after the
+   * har-WebSocket plumbing change, where a 4xx handshake response is synthesized
+   * into a full lifecycle in FFPage._onWebSocketRequestFinished.
+   */
+  const serverCloses: { code: number | undefined; reason: string | undefined }[] = [];
   let routeHandlerInvoked = 0;
   await page.routeWebSocket(/.*/, ws => {
     ++routeHandlerInvoked;
@@ -267,19 +254,21 @@ test('should observe upstream handshake failure when connectToServer is used', a
   socket.write('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
   socket.destroy();
 
-  // Server-side route handler observes the close caused by the rejected handshake.
+  /** Server-side route handler observes the close caused by the rejected handshake. */
   await expect.poll(() => serverCloses.length).toBe(1);
   expect(serverCloses[0].code).toBeGreaterThanOrEqual(1000);
 
-  // Once the route closes the page-side socket, the page sees the close.
+  /** Once the route closes the page-side socket, the page sees the close. */
   await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(3);
   expect(routeHandlerInvoked).toBe(1);
 });
 
 test('should observe multiple concurrent routed WebSockets with connectToServer', async ({ page, server }) => {
-  // Exercises FFNetworkManager._webSocketRequestIds tracking by routing two
-  // simultaneous WebSocket connections through `connectToServer()`. Each request
-  // gets a distinct id in the new Firefox WebSocket-as-network-request flow.
+  /**
+   * Exercises FFNetworkManager._webSocketRequestIds tracking by routing two
+   * simultaneous WebSocket connections through `connectToServer()`. Each request
+   * gets a distinct id in the new Firefox WebSocket-as-network-request flow.
+   */
   let routedConnections = 0;
   await page.routeWebSocket(/.*/, ws => {
     ++routedConnections;
@@ -288,7 +277,7 @@ test('should observe multiple concurrent routed WebSockets with connectToServer'
     serverRoute.onMessage(message => ws.send(message));
   });
 
-  // Echo all incoming messages on whichever connection arrives; re-register after each.
+  /** Echo all incoming messages on whichever connection arrives; re-register after each. */
   const handleConnection = (ws: WebSocketServer) => {
     ws.on('message', data => ws.send(`echo-${data.toString()}`));
     server.onceWebSocketConnection(handleConnection);
@@ -297,14 +286,15 @@ test('should observe multiple concurrent routed WebSockets with connectToServer'
 
   await page.goto(server.EMPTY_PAGE);
   const results = await page.evaluate(async host => {
-    const collect = (tag: string) => new Promise<string>(resolve => {
-      const ws = new WebSocket(`ws://${host}/ws`);
-      ws.addEventListener('open', () => ws.send(`hi-${tag}`));
-      ws.addEventListener('message', event => {
-        resolve(event.data);
-        ws.close();
+    const collect = (tag: string) =>
+      new Promise<string>(resolve => {
+        const ws = new WebSocket(`ws://${host}/ws`);
+        ws.addEventListener('open', () => ws.send(`hi-${tag}`));
+        ws.addEventListener('message', event => {
+          resolve(event.data);
+          ws.close();
+        });
       });
-    });
     return Promise.all([collect('a'), collect('b')]);
   }, server.HOST);
 
@@ -318,7 +308,7 @@ test('should pattern match', async ({ page, server }) => {
   });
 
   await page.routeWebSocket('**/mock-ws', ws => {
-    ws.onMessage(message => {
+    ws.onMessage(_message => {
       ws.send('mock-response');
     });
   });
@@ -326,17 +316,20 @@ test('should pattern match', async ({ page, server }) => {
   const wsPromise = server.waitForWebSocket();
 
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(async ({ host }) => {
-    window.log = [];
-    (window as any).ws1 = new WebSocket('ws://' + host + '/ws');
-    (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
-    (window as any).ws2 = new WebSocket('ws://' + host + '/something/something/mock-ws');
-    (window as any).ws2.addEventListener('message', event => window.log.push(`ws2:${event.data}`));
-    await Promise.all([
-      new Promise(f => (window as any).ws1.addEventListener('open', f)),
-      new Promise(f => (window as any).ws2.addEventListener('open', f)),
-    ]);
-  }, { host: server.HOST });
+  await page.evaluate(
+    async ({ host }) => {
+      window.log = [];
+      (window as any).ws1 = new WebSocket('ws://' + host + '/ws');
+      (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
+      (window as any).ws2 = new WebSocket('ws://' + host + '/something/something/mock-ws');
+      (window as any).ws2.addEventListener('message', event => window.log.push(`ws2:${event.data}`));
+      await Promise.all([
+        new Promise(f => (window as any).ws1.addEventListener('open', f)),
+        new Promise(f => (window as any).ws2.addEventListener('open', f)),
+      ]);
+    },
+    { host: server.HOST }
+  );
 
   const ws = await wsPromise;
   ws.on('message', () => ws.send('response'));
@@ -393,11 +386,13 @@ test('should work with server', async ({ page, server }) => {
   ws.send('to-modify');
   ws.send('to-block');
   ws.send('pass-server');
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=modified origin=ws://${server.HOST} lastEventId=`,
-    `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual([
+      'open',
+      `message: data=modified origin=ws://${server.HOST} lastEventId=`,
+      `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
+    ]);
 
   await page.evaluate(() => {
     window.ws.send('to-respond');
@@ -406,22 +401,26 @@ test('should work with server', async ({ page, server }) => {
     window.ws.send('pass-client');
   });
   await expect.poll(() => log).toEqual(['message: fake', 'message: modified', 'message: pass-client']);
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=modified origin=ws://${server.HOST} lastEventId=`,
-    `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual([
+      'open',
+      `message: data=modified origin=ws://${server.HOST} lastEventId=`,
+      `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+    ]);
 
   const route = await promise;
   route.send('another');
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=modified origin=ws://${server.HOST} lastEventId=`,
-    `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-    `message: data=another origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual([
+      'open',
+      `message: data=modified origin=ws://${server.HOST} lastEventId=`,
+      `message: data=pass-server origin=ws://${server.HOST} lastEventId=`,
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+      `message: data=another origin=ws://${server.HOST} lastEventId=`,
+    ]);
 
   await page.evaluate(() => {
     window.ws.send('pass-client-2');
@@ -431,7 +430,9 @@ test('should work with server', async ({ page, server }) => {
   await page.evaluate(() => {
     window.ws.close(3009, 'problem');
   });
-  await expect.poll(() => log).toEqual(['message: fake', 'message: modified', 'message: pass-client', 'message: pass-client-2', 'close: code=3009 reason=problem']);
+  await expect
+    .poll(() => log)
+    .toEqual(['message: fake', 'message: modified', 'message: pass-client', 'message: pass-client-2', 'close: code=3009 reason=problem']);
 });
 
 test('should work without server', async ({ page, server }) => {
@@ -456,45 +457,56 @@ test('should work without server', async ({ page, server }) => {
     window.ws.send('to-respond');
   });
 
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual([
+      'open',
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+    ]);
 
   const route = await promise;
   route.send('another');
   await route.close({ code: 3008, reason: 'oops' });
 
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-    `message: data=response origin=ws://${server.HOST} lastEventId=`,
-    `message: data=another origin=ws://${server.HOST} lastEventId=`,
-    'close code=3008 reason=oops wasClean=true',
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.log))
+    .toEqual([
+      'open',
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+      `message: data=response origin=ws://${server.HOST} lastEventId=`,
+      `message: data=another origin=ws://${server.HOST} lastEventId=`,
+      'close code=3008 reason=oops wasClean=true',
+    ]);
 });
 
-test('should route WebSockets in already loaded documents', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43105' },
-}, async ({ page, server }) => {
-  await page.goto(server.EMPTY_PAGE);
-  const frame = await attachFrame(page, 'frame1', server.EMPTY_PAGE);
-  await page.routeWebSocket(/.*/, ws => {
-    ws.onMessage(message => ws.send('mock-' + message));
-  });
+test(
+  'should route WebSockets in already loaded documents',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43105' },
+  },
+  async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const frame = await attachFrame(page, 'frame1', server.EMPTY_PAGE);
+    await page.routeWebSocket(/.*/, ws => {
+      ws.onMessage(message => ws.send('mock-' + message));
+    });
 
-  for (const target of [page.mainFrame(), frame]) {
-    await target.evaluate(({ host }) => {
-      window.log = [];
-      window.ws = new WebSocket('ws://' + host + '/ws');
-      window.ws.addEventListener('message', event => window.log.push(event.data));
-      window.ws.addEventListener('close', () => window.log.push('close'));
-      window.ws.addEventListener('open', () => window.ws.send('hi'));
-    }, { host: server.HOST });
-    await expect.poll(() => target.evaluate(() => window.log)).toEqual(['mock-hi']);
+    for (const target of [page.mainFrame(), frame]) {
+      await target.evaluate(
+        ({ host }) => {
+          window.log = [];
+          window.ws = new WebSocket('ws://' + host + '/ws');
+          window.ws.addEventListener('message', event => window.log.push(event.data));
+          window.ws.addEventListener('close', () => window.log.push('close'));
+          window.ws.addEventListener('open', () => window.ws.send('hi'));
+        },
+        { host: server.HOST }
+      );
+      await expect.poll(() => target.evaluate(() => window.log)).toEqual(['mock-hi']);
+    }
   }
-});
+);
 
 test('should emit close upon frame navigation', async ({ page, server }) => {
   const { promise, resolve } = withResolvers<WebSocketRoute>();
@@ -508,10 +520,7 @@ test('should emit close upon frame navigation', async ({ page, server }) => {
   const route = await promise;
   route.send('hello');
 
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=hello origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=hello origin=ws://${server.HOST} lastEventId=`]);
 
   const closedPromise = new Promise<void>(f => route.onClose(() => f()));
   await page.goto(server.EMPTY_PAGE);
@@ -531,10 +540,7 @@ test('should emit close upon frame detach', async ({ page, server }) => {
   const route = await promise;
   route.send('hello');
 
-  await expect.poll(() => frame.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=hello origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect.poll(() => frame.evaluate(() => window.log)).toEqual(['open', `message: data=hello origin=ws://${server.HOST} lastEventId=`]);
 
   const closedPromise = new Promise<void>(f => route.onClose(() => f()));
   await detachFrame(page, 'frame1');
@@ -543,34 +549,37 @@ test('should emit close upon frame detach', async ({ page, server }) => {
 
 test('should route on context', async ({ page, server }) => {
   await page.routeWebSocket(/ws1/, ws => {
-    ws.onMessage(message => {
+    ws.onMessage(_message => {
       ws.send('page-mock-1');
     });
   });
 
   await page.routeWebSocket(/ws1/, ws => {
-    ws.onMessage(message => {
+    ws.onMessage(_message => {
       ws.send('page-mock-2');
     });
   });
 
   await page.context().routeWebSocket(/.*/, ws => {
-    ws.onMessage(message => {
+    ws.onMessage(_message => {
       ws.send('context-mock-1');
     });
-    ws.onMessage(message => {
+    ws.onMessage(_message => {
       ws.send('context-mock-2');
     });
   });
 
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(({ host }) => {
-    window.log = [];
-    (window as any).ws1 = new WebSocket('ws://' + host + '/ws1');
-    (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
-    (window as any).ws2 = new WebSocket('ws://' + host + '/ws2');
-    (window as any).ws2.addEventListener('message', event => window.log.push(`ws2:${event.data}`));
-  }, { host: server.HOST });
+  await page.evaluate(
+    ({ host }) => {
+      window.log = [];
+      (window as any).ws1 = new WebSocket('ws://' + host + '/ws1');
+      (window as any).ws1.addEventListener('message', event => window.log.push(`ws1:${event.data}`));
+      (window as any).ws2 = new WebSocket('ws://' + host + '/ws2');
+      (window as any).ws2.addEventListener('message', event => window.log.push(`ws2:${event.data}`));
+    },
+    { host: server.HOST }
+  );
 
   await page.evaluate(() => (window as any).ws1.send('request'));
   await expect.poll(() => page.evaluate(() => window.log)).toEqual([`ws1:page-mock-2`]);
@@ -589,10 +598,7 @@ test('should not throw after page closure', async ({ page, server }) => {
   await setupWS(page, server, 'blob');
 
   const route = await promise;
-  await Promise.all([
-    page.close(),
-    route.send('hello'),
-  ]);
+  await Promise.all([page.close(), route.send('hello')]);
 });
 
 test('should not throw with empty handler', async ({ page, server }) => {
@@ -622,7 +628,7 @@ test('should throw when connecting twice', async ({ page, server }) => {
 
 test('should work with no trailing slash', async ({ page, server }) => {
   const log: string[] = [];
-  // No trailing slash!
+  /** No trailing slash! */
   await page.routeWebSocket('ws://' + server.HOST, ws => {
     ws.onMessage(message => {
       log.push(message as string);
@@ -631,12 +637,15 @@ test('should work with no trailing slash', async ({ page, server }) => {
   });
 
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(({ host }) => {
-    window.log = [];
-    // No trailing slash!
-    window.ws = new WebSocket('ws://' + host);
-    window.ws.addEventListener('message', event => window.log.push(event.data));
-  }, { host: server.HOST });
+  await page.evaluate(
+    ({ host }) => {
+      window.log = [];
+      /** No trailing slash! */
+      window.ws = new WebSocket('ws://' + host);
+      window.ws.addEventListener('message', event => window.log.push(event.data));
+    },
+    { host: server.HOST }
+  );
 
   await expect.poll(() => page.evaluate(() => window.ws.readyState)).toBe(1);
   await page.evaluate(() => window.ws.send('query'));
@@ -661,14 +670,11 @@ test('should work with baseURL', async ({ contextFactory, server }) => {
     window.ws.send('echo');
   });
 
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=echo origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=echo origin=ws://${server.HOST} lastEventId=`]);
 });
 
 test('should work with baseURL regardless of scheme casing', async ({ contextFactory, server }) => {
-  // baseURL schemes are case-insensitive, same as everywhere else in URL matching.
+  /** baseURL schemes are case-insensitive, same as everywhere else in URL matching. */
   const context = await contextFactory({ baseURL: 'HTTP://' + server.HOST });
   const page = await context.newPage();
 
@@ -685,10 +691,7 @@ test('should work with baseURL regardless of scheme casing', async ({ contextFac
     window.ws.send('echo');
   });
 
-  await expect.poll(() => page.evaluate(() => window.log)).toEqual([
-    'open',
-    `message: data=echo origin=ws://${server.HOST} lastEventId=`,
-  ]);
+  await expect.poll(() => page.evaluate(() => window.log)).toEqual(['open', `message: data=echo origin=ws://${server.HOST} lastEventId=`]);
 });
 
 test('should expose protocols to the route handler', async ({ page, server }) => {
@@ -698,11 +701,14 @@ test('should expose protocols to the route handler', async ({ page, server }) =>
   });
 
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(({ host }) => {
-    (window as any).wsNone = new WebSocket('ws://' + host + '/ws-none');
-    (window as any).wsString = new WebSocket('ws://' + host + '/ws-string', 'chat.v1');
-    (window as any).wsArray = new WebSocket('ws://' + host + '/ws-array', ['chat.v2', 'chat.v1']);
-  }, { host: server.HOST });
+  await page.evaluate(
+    ({ host }) => {
+      (window as any).wsNone = new WebSocket('ws://' + host + '/ws-none');
+      (window as any).wsString = new WebSocket('ws://' + host + '/ws-string', 'chat.v1');
+      (window as any).wsArray = new WebSocket('ws://' + host + '/ws-array', ['chat.v2', 'chat.v1']);
+    },
+    { host: server.HOST }
+  );
 
   await expect.poll(() => routes.length).toBe(3);
 
@@ -713,7 +719,7 @@ test('should expose protocols to the route handler', async ({ page, server }) =>
 });
 
 test('should expose protocols on server-side route', async ({ page, server }) => {
-  const { promise, resolve } = withResolvers<{ page: WebSocketRoute, server: WebSocketRoute }>();
+  const { promise, resolve } = withResolvers<{ page: WebSocketRoute; server: WebSocketRoute }>();
   await page.routeWebSocket(/.*/, ws => {
     const serverRoute = ws.connectToServer();
     resolve({ page: ws, server: serverRoute });

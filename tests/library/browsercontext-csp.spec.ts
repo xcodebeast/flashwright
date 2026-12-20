@@ -19,7 +19,7 @@ import { browserTest as it, expect } from '../config/browserTest';
 import { attachFrame } from '../config/utils';
 
 it('should bypass CSP meta tag @smoke', async ({ browser, server }) => {
-  // Make sure CSP prohibits addScriptTag.
+  /** Make sure CSP prohibits addScriptTag. */
   {
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -30,7 +30,7 @@ it('should bypass CSP meta tag @smoke', async ({ browser, server }) => {
     await context.close();
   }
 
-  // By-pass CSP and try one more time.
+  /** By-pass CSP and try one more time. */
   {
     const context = await browser.newContext({ bypassCSP: true });
     const page = await context.newPage();
@@ -43,8 +43,8 @@ it('should bypass CSP meta tag @smoke', async ({ browser, server }) => {
 });
 
 it('should bypass CSP header', async ({ browser, server }) => {
-  // Make sure CSP prohibits addScriptTag.
-  server.setRoute('/empty.html', (req, res) => {
+  /** Make sure CSP prohibits addScriptTag. */
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Content-Security-Policy', 'default-src "self"');
     res.setHeader('Content-Type', 'text/html');
     res.end(`<script type='text/javascript'>window.__inlineScriptValue = 42;</script>`);
@@ -59,7 +59,7 @@ it('should bypass CSP header', async ({ browser, server }) => {
     await context.close();
   }
 
-  // By-pass CSP and try one more time.
+  /** By-pass CSP and try one more time. */
   {
     const context = await browser.newContext({ bypassCSP: true });
     const page = await context.newPage();
@@ -87,7 +87,7 @@ it('should bypass after cross-process navigation', async ({ browser, server }) =
 });
 
 it('should bypass CSP in iframes as well', async ({ browser, server }) => {
-  // Make sure CSP prohibits addScriptTag in an iframe.
+  /** Make sure CSP prohibits addScriptTag in an iframe. */
   {
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -99,7 +99,7 @@ it('should bypass CSP in iframes as well', async ({ browser, server }) => {
     await context.close();
   }
 
-  // By-pass CSP and try one more time.
+  /** By-pass CSP and try one more time. */
   {
     const context = await browser.newContext({ bypassCSP: true });
     const page = await context.newPage();

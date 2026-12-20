@@ -18,64 +18,49 @@ import type { Event } from './events';
 import type { JsonEvent } from './teleReceiver';
 import type * as reporterTypes from '../../types/testReporter';
 
-// -- Reuse boundary -- Everything below this line is reused in the vscode extension.
+/** -- Reuse boundary -- Everything below this line is reused in the vscode extension. */
 
 export type ReportEntry = JsonEvent;
 
 export interface TestServerInterface {
-  initialize(params: {
-    serializer?: string,
-    closeOnDisconnect?: boolean,
-    interceptStdio?: boolean,
-    watchTestDirs?: boolean,
-  }): Promise<void>;
+  initialize(params: { serializer?: string; closeOnDisconnect?: boolean; interceptStdio?: boolean; watchTestDirs?: boolean }): Promise<void>;
 
   ping(params: {}): Promise<void>;
 
-  watch(params: {
-    fileNames: string[];
-  }): Promise<void>;
+  watch(params: { fileNames: string[] }): Promise<void>;
 
   open(params: { location: reporterTypes.Location }): Promise<void>;
 
-  resizeTerminal(params: { cols: number, rows: number }): Promise<void>;
+  resizeTerminal(params: { cols: number; rows: number }): Promise<void>;
 
   checkBrowsers(params: {}): Promise<{ hasBrowsers: boolean }>;
 
   installBrowsers(params: {}): Promise<void>;
 
   runGlobalSetup(params: {}): Promise<{
-    report: ReportEntry[],
-    env: [string, string | null][],
-    status: reporterTypes.FullResult['status']
+    report: ReportEntry[];
+    env: [string, string | null][];
+    status: reporterTypes.FullResult['status'];
   }>;
 
   runGlobalTeardown(params: {}): Promise<{
-    report: ReportEntry[],
-    status: reporterTypes.FullResult['status']
+    report: ReportEntry[];
+    status: reporterTypes.FullResult['status'];
   }>;
 
   clearCache(params: {}): Promise<void>;
 
-  listFiles(params: {
-    projects?: string[];
-  }): Promise<{
+  listFiles(params: { projects?: string[] }): Promise<{
     report: ReportEntry[];
-    status: reporterTypes.FullResult['status']
+    status: reporterTypes.FullResult['status'];
   }>;
 
   /**
    * Returns list of teleReporter events.
    */
-  listTests(params: {
-    projects?: string[];
-    locations?: string[];
-    grep?: string;
-    grepInvert?: string;
-    onlyChanged?: boolean;
-  }): Promise<{
-    report: ReportEntry[],
-    status: reporterTypes.FullResult['status']
+  listTests(params: { projects?: string[]; locations?: string[]; grep?: string; grepInvert?: string; onlyChanged?: boolean }): Promise<{
+    report: ReportEntry[];
+    status: reporterTypes.FullResult['status'];
   }>;
 
   runTests(params: {
@@ -88,7 +73,7 @@ export interface TestServerInterface {
     maxFailures?: number;
     updateSnapshots?: 'all' | 'changed' | 'missing' | 'none' | 'default';
     updateSourceMethod?: 'overwrite' | 'patch' | '3way';
-    reporters?: string[],
+    reporters?: string[];
     trace?: 'on' | 'off';
     video?: 'on' | 'off';
     projects?: string[];
@@ -101,9 +86,7 @@ export interface TestServerInterface {
     status: reporterTypes.FullResult['status'];
   }>;
 
-  findRelatedTestFiles(params: {
-    files: string[];
-  }): Promise<{ testFiles: string[]; errors?: reporterTypes.TestError[]; }>;
+  findRelatedTestFiles(params: { files: string[] }): Promise<{ testFiles: string[]; errors?: reporterTypes.TestError[] }>;
 
   stopTests(params: {}): Promise<void>;
 
@@ -112,7 +95,7 @@ export interface TestServerInterface {
 
 export interface TestServerInterfaceEvents {
   onReport: Event<any>;
-  onStdio: Event<{ type: 'stdout' | 'stderr', text?: string, buffer?: string }>;
+  onStdio: Event<{ type: 'stdout' | 'stderr'; text?: string; buffer?: string }>;
   onTestFilesChanged: Event<{ testFiles: string[] }>;
   onLoadTraceRequested: Event<{ traceUrl: string }>;
   onTestPaused: Event<{ errors: reporterTypes.TestError[] }>;
@@ -120,7 +103,7 @@ export interface TestServerInterfaceEvents {
 
 export interface TestServerInterfaceEventEmitters {
   dispatchEvent(event: 'report', params: ReportEntry): void;
-  dispatchEvent(event: 'stdio', params: { type: 'stdout' | 'stderr', text?: string, buffer?: string }): void;
+  dispatchEvent(event: 'stdio', params: { type: 'stdout' | 'stderr'; text?: string; buffer?: string }): void;
   dispatchEvent(event: 'testFilesChanged', params: { testFiles: string[] }): void;
   dispatchEvent(event: 'loadTraceRequested', params: { traceUrl: string }): void;
   dispatchEvent(event: 'testPaused', params: { errors: reporterTypes.TestError[] }): void;

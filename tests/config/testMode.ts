@@ -26,11 +26,12 @@ interface TestMode {
 }
 
 export class DriverTestMode implements TestMode {
-  private _impl: { playwright: client.Playwright; stop: () => Promise<void>; };
+  private _impl: { playwright: client.Playwright; stop: () => Promise<void> };
 
   async setup() {
     this._impl = await start({
-      NODE_OPTIONS: undefined,  // Hide driver process while debugging.
+      /** Hide driver process while debugging. */
+      NODE_OPTIONS: undefined,
     });
     return this._impl.playwright;
   }
@@ -45,6 +46,5 @@ export class DefaultTestMode implements TestMode {
     return require('playwright-core');
   }
 
-  async teardown() {
-  }
+  async teardown() {}
 }

@@ -18,10 +18,19 @@ import { SplitView, type SplitViewProps } from './splitView';
 
 type StoryProps = Partial<Pick<SplitViewProps, 'sidebarSize' | 'sidebarHidden' | 'sidebarIsFirst' | 'orientation'>>;
 
-export const Default = (props: StoryProps) =>
+export const Default = (props: StoryProps) => (
   <SplitView
     sidebarSize={100}
     {...props}
-    main={<div id='main' style={{ border: '1px solid red', flex: 'auto' }}>main</div>}
-    sidebar={<div id='sidebar' style={{ border: '1px solid blue', flex: 'auto' }}>sidebar</div>}
-  />;
+    main={
+      <div id='main' style={{ border: '1px solid red', flex: 'auto' }}>
+        main
+      </div>
+    }
+    sidebar={
+      <div id='sidebar' style={{ border: '1px solid blue', flex: 'auto' }}>
+        sidebar
+      </div>
+    }
+  />
+);

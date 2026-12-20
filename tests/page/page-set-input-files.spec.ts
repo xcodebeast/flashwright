@@ -29,12 +29,14 @@ test('should upload the file', async ({ page, server, asset }) => {
   const input = await page.$('input');
   await input.setInputFiles(filePath);
   expect(await page.evaluate(e => e.files[0].name, input)).toBe('file-to-upload.txt');
-  expect(await page.evaluate(e => {
-    const reader = new FileReader();
-    const promise = new Promise(fulfill => reader.onload = fulfill);
-    reader.readAsText(e.files[0]);
-    return promise.then(() => reader.result);
-  }, input)).toBe('contents of the file');
+  expect(
+    await page.evaluate(e => {
+      const reader = new FileReader();
+      const promise = new Promise(fulfill => (reader.onload = fulfill));
+      reader.readAsText(e.files[0]);
+      return promise.then(() => reader.result);
+    }, input)
+  ).toBe('contents of the file');
 });
 
 test('should upload a folder', async ({ page, server, isFrozenWebkit, isAndroid }) => {
@@ -52,17 +54,19 @@ test('should upload a folder', async ({ page, server, isFrozenWebkit, isAndroid 
     await fs.promises.writeFile(path.join(dir, 'sub-dir', 'really.txt'), 'sub-dir file content');
   }
   await input.setInputFiles(dir);
-  expect(new Set(await page.evaluate(e => [...e.files].map(f => f.webkitRelativePath), input))).toEqual(new Set([
-    // Note: this did not work before Chrome 127, see https://issues.chromium.org/issues/345393164.
-    'file-upload-test/sub-dir/really.txt',
-    'file-upload-test/file1.txt',
-    'file-upload-test/file2',
-  ]));
+  expect(new Set(await page.evaluate(e => [...e.files].map(f => f.webkitRelativePath), input))).toEqual(
+    new Set([
+      /** Note: this did not work before Chrome 127, see https://issues.chromium.org/issues/345393164. */
+      'file-upload-test/sub-dir/really.txt',
+      'file-upload-test/file1.txt',
+      'file-upload-test/file2',
+    ])
+  );
   const webkitRelativePaths = await page.evaluate(e => [...e.files].map(f => f.webkitRelativePath), input);
   for (let i = 0; i < webkitRelativePaths.length; i++) {
     const content = await input.evaluate((e, i) => {
       const reader = new FileReader();
-      const promise = new Promise(fulfill => reader.onload = fulfill);
+      const promise = new Promise(fulfill => (reader.onload = fulfill));
       reader.readAsText(e.files[i]);
       return promise.then(() => reader.result);
     }, i);
@@ -70,19 +74,25 @@ test('should upload a folder', async ({ page, server, isFrozenWebkit, isAndroid 
   }
 });
 
-test('should upload a folder via label', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43367' },
-}, async ({ page, isFrozenWebkit, isAndroid }) => {
-  test.skip(isAndroid);
-  test.skip(isFrozenWebkit);
+test(
+  'should upload a folder via label',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43367' },
+  },
+  async ({ page, isFrozenWebkit, isAndroid }) => {
+    test.skip(isAndroid);
+    test.skip(isFrozenWebkit);
 
-  await page.setContent(`<label for="folder">Folder</label><input id="folder" type="file" webkitdirectory>`);
-  const dir = path.join(test.info().outputDir, 'file-upload-test');
-  await fs.promises.mkdir(dir, { recursive: true });
-  await fs.promises.writeFile(path.join(dir, 'file1.txt'), 'file1 content');
-  await page.getByText('Folder').setInputFiles(dir);
-  expect(await page.locator('input').evaluate((e: HTMLInputElement) => [...e.files].map(f => f.webkitRelativePath))).toEqual(['file-upload-test/file1.txt']);
-});
+    await page.setContent(`<label for="folder">Folder</label><input id="folder" type="file" webkitdirectory>`);
+    const dir = path.join(test.info().outputDir, 'file-upload-test');
+    await fs.promises.mkdir(dir, { recursive: true });
+    await fs.promises.writeFile(path.join(dir, 'file1.txt'), 'file1 content');
+    await page.getByText('Folder').setInputFiles(dir);
+    expect(await page.locator('input').evaluate((e: HTMLInputElement) => [...e.files].map(f => f.webkitRelativePath))).toEqual([
+      'file-upload-test/file1.txt',
+    ]);
+  }
+);
 
 test('should upload a folder and throw for multiple directories', async ({ page, server, isAndroid, isFrozenWebkit }) => {
   test.skip(isAndroid);
@@ -97,10 +107,7 @@ test('should upload a folder and throw for multiple directories', async ({ page,
     await fs.promises.mkdir(path.join(dir, 'folder2'), { recursive: true });
     await fs.promises.writeFile(path.join(dir, 'folder2', 'file2.txt'), 'file2 content');
   }
-  await expect(input.setInputFiles([
-    path.join(dir, 'folder1'),
-    path.join(dir, 'folder2'),
-  ])).rejects.toThrow('Multiple directories are not supported');
+  await expect(input.setInputFiles([path.join(dir, 'folder1'), path.join(dir, 'folder2')])).rejects.toThrow('Multiple directories are not supported');
 });
 
 test('should throw if a directory and files are passed', async ({ page, server, isAndroid, isFrozenWebkit }) => {
@@ -114,10 +121,9 @@ test('should throw if a directory and files are passed', async ({ page, server, 
     await fs.promises.mkdir(path.join(dir, 'folder1'), { recursive: true });
     await fs.promises.writeFile(path.join(dir, 'folder1', 'file1.txt'), 'file1 content');
   }
-  await expect(input.setInputFiles([
-    path.join(dir, 'folder1'),
-    path.join(dir, 'folder1', 'file1.txt'),
-  ])).rejects.toThrow('File paths must be all files or a single directory');
+  await expect(input.setInputFiles([path.join(dir, 'folder1'), path.join(dir, 'folder1', 'file1.txt')])).rejects.toThrow(
+    'File paths must be all files or a single directory'
+  );
 });
 
 test('should throw when uploading a folder in a normal file upload input', async ({ page, server, isAndroid, isFrozenWebkit }) => {
@@ -147,10 +153,7 @@ test('should upload a file after popup', async ({ page, server, asset }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29923' });
   await page.goto(server.PREFIX + '/input/fileupload.html');
   {
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate(() => window['__popup'] = window.open('about:blank')),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => (window['__popup'] = window.open('about:blank')))]);
     await popup.close();
   }
   const filePath = path.relative(process.cwd(), asset('file-to-upload.txt'));
@@ -159,7 +162,7 @@ test('should upload a file after popup', async ({ page, server, asset }) => {
   expect(await page.evaluate(e => e.files[0].name, input)).toBe('file-to-upload.txt');
 });
 
-test('should upload large file', async ({ page, server, isAndroid, mode }, testInfo) => {
+test('should upload large file', async ({ page, server, isAndroid, mode: _mode }, testInfo) => {
   test.skip(isAndroid);
   test.slow();
 
@@ -170,10 +173,11 @@ test('should upload large file', async ({ page, server, isAndroid, mode }, testI
   for (let i = 0; i < 50 * 1024; i++) {
     await new Promise<void>((fulfill, reject) => {
       stream.write(str, err => {
-        if (err)
+        if (err) {
           reject(err);
-        else
+        } else {
           fulfill();
+        }
       });
     });
   }
@@ -195,16 +199,13 @@ test('should upload large file', async ({ page, server, isAndroid, mode }, testI
       fulfill(files.file1);
     });
   });
-  const [file1] = await Promise.all([
-    serverFilePromise,
-    page.click('input[type=submit]')
-  ]);
+  const [file1] = await Promise.all([serverFilePromise, page.click('input[type=submit]')]);
   expect(file1.originalFilename).toBe('200MB.zip');
   expect(file1.size).toBe(200 * 1024 * 1024);
   await Promise.all([uploadFile, file1.filepath].map(fs.promises.unlink));
 });
 
-test('should throw an error if the file does not exist', async ({ page, server, asset }) => {
+test('should throw an error if the file does not exist', async ({ page, server, asset: _asset }) => {
   await page.goto(server.PREFIX + '/input/fileupload.html');
   const input = await page.$('input');
   const error = await input.setInputFiles('i actually do not exist.txt').catch(e => e);
@@ -212,7 +213,7 @@ test('should throw an error if the file does not exist', async ({ page, server, 
   expect(error.message).toContain('i actually do not exist.txt');
 });
 
-test('should upload large file with relative path', async ({ page, server, isAndroid, mode }, testInfo) => {
+test('should upload large file with relative path', async ({ page, server, isAndroid, mode: _mode }, testInfo) => {
   test.skip(isAndroid);
   test.slow();
 
@@ -223,10 +224,11 @@ test('should upload large file with relative path', async ({ page, server, isAnd
   for (let i = 0; i < 50 * 1024; i++) {
     await new Promise<void>((fulfill, reject) => {
       stream.write(str, err => {
-        if (err)
+        if (err) {
           reject(err);
-        else
+        } else {
           fulfill();
+        }
       });
     });
   }
@@ -250,10 +252,7 @@ test('should upload large file with relative path', async ({ page, server, isAnd
       fulfill(files.file1);
     });
   });
-  const [file1] = await Promise.all([
-    serverFilePromise,
-    page.click('input[type=submit]')
-  ]);
+  const [file1] = await Promise.all([serverFilePromise, page.click('input[type=submit]')]);
   expect(file1.originalFilename).toBe('200MB.zip');
   expect(file1.size).toBe(200 * 1024 * 1024);
   await Promise.all([uploadFile, file1.filepath].map(fs.promises.unlink));
@@ -266,14 +265,15 @@ test('should upload the file with spaces in name', async ({ page, server, asset 
   const input = await page.$('input');
   await input.setInputFiles(filePath);
   expect(await page.evaluate(e => e.files[0].name, input)).toBe('file to upload.txt');
-  expect(await page.evaluate(e => {
-    const reader = new FileReader();
-    const promise = new Promise(fulfill => reader.onload = fulfill);
-    reader.readAsText(e.files[0]);
-    return promise.then(() => reader.result);
-  }, input)).toBe('contents of the file');
+  expect(
+    await page.evaluate(e => {
+      const reader = new FileReader();
+      const promise = new Promise(fulfill => (reader.onload = fulfill));
+      reader.readAsText(e.files[0]);
+      return promise.then(() => reader.result);
+    }, input)
+  ).toBe('contents of the file');
 });
-
 
 test('should work @smoke', async ({ page, asset }) => {
   await page.setContent(`<input type=file>`);
@@ -287,7 +287,7 @@ test('should set from memory', async ({ page }) => {
   await page.setInputFiles('input', {
     name: 'test.txt',
     mimeType: 'text/plain',
-    buffer: Buffer.from('this is a test')
+    buffer: Buffer.from('this is a test'),
   });
   expect(await page.$eval('input', input => input.files.length)).toBe(1);
   expect(await page.$eval('input', input => input.files[0].name)).toBe('test.txt');
@@ -303,7 +303,6 @@ test('should work with CSP', async ({ page, server, asset }) => {
 });
 
 test('should detect mime type', async ({ page, server, asset }) => {
-
   const uploaded = new Promise<Record<string, formidable.File>>(resolve => {
     server.setRoute('/upload', async (req, res) => {
       const { files } = await parseMultipart(req);
@@ -320,24 +319,18 @@ test('should detect mime type', async ({ page, server, asset }) => {
     </form>`);
   await (await page.$('input[name=file1]')).setInputFiles(asset('file-to-upload.txt'));
   await (await page.$('input[name=file2]')).setInputFiles(asset('pptr.png'));
-  await Promise.all([
-    page.click('input[type=submit]'),
-    server.waitForRequest('/upload'),
-  ]);
+  await Promise.all([page.click('input[type=submit]'), server.waitForRequest('/upload')]);
   const { file1, file2 } = await uploaded;
   expect(file1.originalFilename).toBe('file-to-upload.txt');
   expect(file1.mimetype).toBe('text/plain');
-  expect(fs.readFileSync(file1.filepath).toString()).toBe(
-      fs.readFileSync(asset('file-to-upload.txt')).toString());
+  expect(fs.readFileSync(file1.filepath).toString()).toBe(fs.readFileSync(asset('file-to-upload.txt')).toString());
   expect(file2.originalFilename).toBe('pptr.png');
   expect(file2.mimetype).toBe('image/png');
-  expect(fs.readFileSync(file2.filepath).toString()).toBe(
-      fs.readFileSync(asset('pptr.png')).toString());
+  expect(fs.readFileSync(file2.filepath).toString()).toBe(fs.readFileSync(asset('pptr.png')).toString());
 });
 
-// @see https://github.com/microsoft/playwright/issues/4704
+/** @see https://github.com/microsoft/playwright/issues/4704 */
 test('should not trim big uploaded files', async ({ page, server }) => {
-
   const uploaded = new Promise<Record<string, formidable.File>>(resolve => {
     server.setRoute('/upload', async (req, res) => {
       const { files } = await parseMultipart(req);
@@ -375,7 +368,7 @@ test('should emit input and change events', async ({ page, asset }) => {
   expect(events[1].type).toBe('change');
 });
 
-test('input event.composed should be true and cross shadow dom boundary', async ({ page, server, asset }) => {
+test('input event.composed should be true and cross shadow dom boundary', async ({ page, server, asset: _asset }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/28726' });
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<body><script>
@@ -387,24 +380,32 @@ test('input event.composed should be true and cross shadow dom boundary', async 
   await page.locator('body').evaluate(select => {
     (window as any).firedBodyEvents = [];
     for (const event of ['input', 'change']) {
-      select.addEventListener(event, e => {
-        (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
-      }, false);
+      select.addEventListener(
+        event,
+        e => {
+          (window as any).firedBodyEvents.push(e.type + ':' + e.composed);
+        },
+        false
+      );
     }
   });
 
   await page.locator('input').evaluate(select => {
     (window as any).firedEvents = [];
     for (const event of ['input', 'change']) {
-      select.addEventListener(event, e => {
-        (window as any).firedEvents.push(e.type + ':' + e.composed);
-      }, false);
+      select.addEventListener(
+        event,
+        e => {
+          (window as any).firedEvents.push(e.type + ':' + e.composed);
+        },
+        false
+      );
     }
   });
   await page.locator('input').setInputFiles({
     name: 'test.txt',
     mimeType: 'text/plain',
-    buffer: Buffer.from('this is a test')
+    buffer: Buffer.from('this is a test'),
   });
   expect(await page.evaluate(() => window['firedEvents'])).toEqual(['input:true', 'change:false']);
   expect(await page.evaluate(() => window['firedBodyEvents'])).toEqual(['input:true']);
@@ -426,7 +427,7 @@ test('input should trigger events when files changed second time', async ({ page
   expect(await input.evaluate(e => (e as HTMLInputElement).files[0].name)).toBe('file-to-upload.txt');
   expect(await events.evaluate(e => e)).toEqual(['input', 'change']);
 
-  await events.evaluate(e => e.length = 0);
+  await events.evaluate(e => (e.length = 0));
 
   await input.setInputFiles(asset('pptr.png'));
   expect(await input.evaluate(e => (e as HTMLInputElement).files[0].name)).toBe('pptr.png');
@@ -442,8 +443,11 @@ test('should preserve lastModified timestamp', async ({ page, asset }) => {
   expect(await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.name))).toEqual(files);
   const timestamps = await input.evaluate(e => [...(e as HTMLInputElement).files].map(f => f.lastModified));
   const expectedTimestamps = files.map(file => Math.round(fs.statSync(asset(file)).mtimeMs));
-  // On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
-  // rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
-  for (let i = 0; i < timestamps.length; i++)
+  /**
+   * On Linux browser sometimes reduces the timestamp by 1ms: 1696272058110.0715  -> 1696272058109 or even
+   * rounds it to seconds in WebKit: 1696272058110 -> 1696272058000.
+   */
+  for (let i = 0; i < timestamps.length; i++) {
     expect(Math.abs(timestamps[i] - expectedTimestamps[i]), `expected: ${expectedTimestamps}; actual: ${timestamps}`).toBeLessThanOrEqual(1000);
+  }
 });

@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import './codeMirrorWrapper.css';
 import * as React from 'react';
@@ -37,7 +37,7 @@ export interface SourceProps {
   mimeType?: string;
   linkify?: boolean;
   readOnly?: boolean;
-  // 1-based
+  /** 1-based */
   highlight?: SourceHighlight[];
   revealLine?: number;
   lineNumbers?: boolean;
@@ -68,36 +68,39 @@ export const CodeMirrorWrapper: React.FC<SourceProps> = ({
   const [measure, codemirrorElement] = useMeasure<HTMLDivElement>();
   const [modulePromise] = React.useState<Promise<CodeMirror>>(import('./codeMirrorModule').then(m => m.default));
   const codemirrorRef = React.useRef<{
-    cm: CodeMirror.Editor,
-    highlight?: SourceHighlight[],
-    widgets?: CodeMirror.LineWidget[],
-    markers?: CodeMirror.TextMarker[],
+    cm: CodeMirror.Editor;
+    highlight?: SourceHighlight[];
+    widgets?: CodeMirror.LineWidget[];
+    markers?: CodeMirror.TextMarker[];
   } | null>(null);
   const [codemirror, setCodemirror] = React.useState<CodeMirror.Editor>();
 
   React.useEffect(() => {
     (async () => {
-      // Always load the module first.
+      /** Always load the module first. */
       const CodeMirror = await modulePromise;
       defineCustomMode(CodeMirror);
 
       const element = codemirrorElement.current;
-      if (!element)
-        return;
-
-      const mode = highlighterToMode(highlighter) || mimeTypeToMode(mimeType) || (linkify ? 'text/linkified' : '');
-
-      if (codemirrorRef.current
-        && mode === codemirrorRef.current.cm.getOption('mode')
-        && !!readOnly === codemirrorRef.current.cm.getOption('readOnly')
-        && lineNumbers === codemirrorRef.current.cm.getOption('lineNumbers')
-        && wrapLines === codemirrorRef.current.cm.getOption('lineWrapping')
-        && placeholder === codemirrorRef.current.cm.getOption('placeholder')) {
-        // No need to re-create codemirror.
+      if (!element) {
         return;
       }
 
-      // Either configuration is different or we don't have a codemirror yet.
+      const mode = highlighterToMode(highlighter) || mimeTypeToMode(mimeType) || (linkify ? 'text/linkified' : '');
+
+      if (
+        codemirrorRef.current &&
+        mode === codemirrorRef.current.cm.getOption('mode') &&
+        !!readOnly === codemirrorRef.current.cm.getOption('readOnly') &&
+        lineNumbers === codemirrorRef.current.cm.getOption('lineNumbers') &&
+        wrapLines === codemirrorRef.current.cm.getOption('lineWrapping') &&
+        placeholder === codemirrorRef.current.cm.getOption('placeholder')
+      ) {
+        /** No need to re-create codemirror. */
+        return;
+      }
+
+      /** Either configuration is different or we don't have a codemirror yet. */
       codemirrorRef.current?.cm?.getWrapperElement().remove();
       const cm = CodeMirror(element, {
         value: '',
@@ -113,24 +116,27 @@ export const CodeMirrorWrapper: React.FC<SourceProps> = ({
           'Cmd-F': 'findPersistent',
           'Tab': false,
           'Shift-Tab': false,
-        }
+        },
       });
       codemirrorRef.current = { cm };
-      if (isFocused)
+      if (isFocused) {
         cm.focus();
+      }
       setCodemirror(cm);
       return cm;
     })();
   }, [modulePromise, codemirror, codemirrorElement, highlighter, mimeType, linkify, lineNumbers, wrapLines, readOnly, isFocused, placeholder]);
 
   React.useEffect(() => {
-    if (codemirrorRef.current)
+    if (codemirrorRef.current) {
       codemirrorRef.current.cm.setSize(measure.width, measure.height);
+    }
   }, [measure]);
 
   React.useLayoutEffect(() => {
-    if (!codemirror)
+    if (!codemirror) {
       return;
+    }
 
     let valueChanged = false;
     if (codemirror.getValue() !== text) {
@@ -143,50 +149,62 @@ export const CodeMirrorWrapper: React.FC<SourceProps> = ({
     }
 
     if (valueChanged || JSON.stringify(highlight) !== JSON.stringify(codemirrorRef.current!.highlight)) {
-      // Line highlight.
-      for (const h of codemirrorRef.current!.highlight || [])
+      /** Line highlight. */
+      for (const h of codemirrorRef.current!.highlight || []) {
         codemirror.removeLineClass(h.line - 1, 'wrap');
-      for (const h of highlight || [])
+      }
+      for (const h of highlight || []) {
         codemirror.addLineClass(h.line - 1, 'wrap', `source-line-${h.type}`);
+      }
 
-      // Error widgets.
-      for (const w of codemirrorRef.current!.widgets || [])
+      /** Error widgets. */
+      for (const w of codemirrorRef.current!.widgets || []) {
         codemirror.removeLineWidget(w);
-      for (const m of codemirrorRef.current!.markers || [])
+      }
+      for (const m of codemirrorRef.current!.markers || []) {
         m.clear();
+      }
       const widgets: CodeMirror.LineWidget[] = [];
       const markers: CodeMirror.TextMarker[] = [];
       for (const h of highlight || []) {
-        if (h.type !== 'subtle-error' && h.type !== 'error')
+        if (h.type !== 'subtle-error' && h.type !== 'error') {
           continue;
+        }
 
         const line = codemirrorRef.current?.cm.getLine(h.line - 1);
         if (line) {
           const attributes: Record<string, string> = {};
           attributes['title'] = h.message || '';
-          markers.push(codemirror.markText(
+          markers.push(
+            codemirror.markText(
               { line: h.line - 1, ch: 0 },
               { line: h.line - 1, ch: h.column || line.length },
-              { className: 'source-line-error-underline', attributes }));
+              { className: 'source-line-error-underline', attributes }
+            )
+          );
         }
 
         if (h.type === 'error') {
           const errorWidgetElement = document.createElement('div');
-          errorWidgetElement.innerHTML = ansi2html(h.message || '', { bg: 'var(--vscode-inputValidation-errorBackground)', fg: 'var(--vscode-editor-foreground)' });
+          errorWidgetElement.innerHTML = ansi2html(h.message || '', {
+            bg: 'var(--vscode-inputValidation-errorBackground)',
+            fg: 'var(--vscode-editor-foreground)',
+          });
           errorWidgetElement.className = 'source-line-error-widget';
           widgets.push(codemirror.addLineWidget(h.line, errorWidgetElement, { above: true, coverGutter: false }));
         }
       }
 
-      // Error markers.
+      /** Error markers. */
       codemirrorRef.current!.highlight = highlight;
       codemirrorRef.current!.widgets = widgets;
       codemirrorRef.current!.markers = markers;
     }
 
-    // Line-less locations have line = 0, but they mean to reveal the file.
-    if (typeof revealLine === 'number' && codemirrorRef.current!.cm.lineCount() >= revealLine)
+    /** Line-less locations have line = 0, but they mean to reveal the file. */
+    if (typeof revealLine === 'number' && codemirrorRef.current!.cm.lineCount() >= revealLine) {
       codemirror.scrollIntoView({ line: Math.max(0, revealLine - 1), ch: 0 }, 50);
+    }
 
     let changeListener: () => void | undefined;
     if (onChange) {
@@ -195,8 +213,9 @@ export const CodeMirrorWrapper: React.FC<SourceProps> = ({
     }
 
     return () => {
-      if (changeListener)
+      if (changeListener) {
         codemirror.off('change', changeListener);
+      }
     };
   }, [codemirror, text, highlight, revealLine, focusOnChange, onChange]);
 
@@ -204,60 +223,71 @@ export const CodeMirrorWrapper: React.FC<SourceProps> = ({
 };
 
 function onCodeMirrorClick(event: React.MouseEvent) {
-  if (!(event.target instanceof HTMLElement))
+  if (!(event.target instanceof HTMLElement)) {
     return;
+  }
   let url: string | undefined;
   if (event.target.classList.contains('cm-linkified')) {
-    // 'text/linkified' custom mode
+    /** 'text/linkified' custom mode */
     url = event.target.textContent!;
   } else if (event.target.classList.contains('cm-link') && event.target.nextElementSibling?.classList.contains('cm-url')) {
-    // 'markdown' mode
+    /** 'markdown' mode */
     url = event.target.nextElementSibling.textContent!.slice(1, -1);
   }
   if (url) {
     event.preventDefault();
     event.stopPropagation();
-    if (url.startsWith('www.'))
+    if (url.startsWith('www.')) {
       url = 'https://' + url;
-    if (/^https?:\/\//i.test(url))
+    }
+    if (/^https?:\/\//i.test(url)) {
       window.open(url, '_blank', 'noopener,noreferrer');
+    }
   }
 }
 
 let customModeDefined = false;
 function defineCustomMode(cm: CodeMirror) {
-  if (customModeDefined)
+  if (customModeDefined) {
     return;
+  }
   customModeDefined = true;
   (cm as any).defineSimpleMode('text/linkified', {
-    start: [
-      { regex: kWebLinkRe, token: 'linkified' },
-    ],
+    start: [{ regex: kWebLinkRe, token: 'linkified' }],
   });
 }
 
 function mimeTypeToMode(mimeType: string | undefined): string | undefined {
-  if (!mimeType)
+  if (!mimeType) {
     return;
-  if (mimeType.includes('javascript') || mimeType.includes('json'))
+  }
+  if (mimeType.includes('javascript') || mimeType.includes('json')) {
     return 'javascript';
-  if (mimeType.includes('python'))
+  }
+  if (mimeType.includes('python')) {
     return 'python';
-  if (mimeType.includes('csharp'))
+  }
+  if (mimeType.includes('csharp')) {
     return 'text/x-csharp';
-  if (mimeType.includes('java'))
+  }
+  if (mimeType.includes('java')) {
     return 'text/x-java';
-  if (mimeType.includes('markdown'))
+  }
+  if (mimeType.includes('markdown')) {
     return 'markdown';
-  if (mimeType.includes('html') || mimeType.includes('svg'))
+  }
+  if (mimeType.includes('html') || mimeType.includes('svg')) {
     return 'htmlmixed';
-  if (mimeType.includes('css'))
+  }
+  if (mimeType.includes('css')) {
     return 'css';
+  }
 }
 
 function highlighterToMode(highlighter: CodeMirrorHighlighter | undefined): string | undefined {
-  if (!highlighter)
+  if (!highlighter) {
     return;
+  }
   return {
     javascript: 'javascript',
     jsonl: 'javascript',

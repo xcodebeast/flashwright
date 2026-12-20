@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-// Flashwright: a spare worker, kept ready to replace a failed one, prepares the browser context its
-// first test is likely to ask for, from the options the same config used in its previous run. The
-// tests that run in replacement workers must see exactly the context they ask for.
+/**
+ * Flashwright: a spare worker, kept ready to replace a failed one, prepares the browser context its
+ * first test is likely to ask for, from the options the same config used in its previous run. The
+ * tests that run in replacement workers must see exactly the context they ask for.
+ */
 
 import fs from 'fs';
 import http from 'http';
@@ -25,14 +27,14 @@ import { test, expect } from './playwright-test-fixtures';
 
 import type { AddressInfo } from 'net';
 
-// Hints are kept in the system temp directory; give every test its own.
+/** Hints are kept in the system temp directory; give every test its own. */
 test.beforeEach(async ({}, testInfo) => {
   fs.mkdirSync(testInfo.outputPath('tmp'), { recursive: true });
 });
 const env = () => ({ TMPDIR: test.info().outputPath('tmp') });
 
 async function startServer(name: string) {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer((_req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<title>${name}</title>`);
   });
@@ -40,8 +42,10 @@ async function startServer(name: string) {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
 }
 
-// Every third test fails, so the following ones run in replacement workers. Each test checks the
-// options it asked for and that nothing is left from an earlier test.
+/**
+ * Every third test fails, so the following ones run in replacement workers. Each test checks the
+ * options it asked for and that nothing is left from an earlier test.
+ */
 const suite = (expectedTitle: string, expectedLanguage: string) => `
   import { test, expect } from '@playwright/test';
   for (let i = 0; i < 9; i++) {
@@ -67,26 +71,38 @@ test('replacement workers get the context their tests ask for', async ({ runInli
   const first = await startServer('first');
   const second = await startServer('second');
   try {
-    const run1 = await runInlineTest({
-      'playwright.config.js': config(first.url, 'de-DE'),
-      'a.spec.ts': suite('first', 'de-DE'),
-    }, {}, env());
+    const run1 = await runInlineTest(
+      {
+        'playwright.config.js': config(first.url, 'de-DE'),
+        'a.spec.ts': suite('first', 'de-DE'),
+      },
+      {},
+      env()
+    );
     expect(run1.passed).toBe(6);
     expect(run1.failed).toBe(3);
 
-    // A different baseURL can reuse the prepared context.
-    const run2 = await runInlineTest({
-      'playwright.config.js': config(second.url, 'de-DE'),
-      'a.spec.ts': suite('second', 'de-DE'),
-    }, {}, env());
+    /** A different baseURL can reuse the prepared context. */
+    const run2 = await runInlineTest(
+      {
+        'playwright.config.js': config(second.url, 'de-DE'),
+        'a.spec.ts': suite('second', 'de-DE'),
+      },
+      {},
+      env()
+    );
     expect(run2.passed).toBe(6);
     expect(run2.failed).toBe(3);
 
-    // A different locale cannot.
-    const run3 = await runInlineTest({
-      'playwright.config.js': config(second.url, 'fr-FR'),
-      'a.spec.ts': suite('second', 'fr-FR'),
-    }, {}, env());
+    /** A different locale cannot. */
+    const run3 = await runInlineTest(
+      {
+        'playwright.config.js': config(second.url, 'fr-FR'),
+        'a.spec.ts': suite('second', 'fr-FR'),
+      },
+      {},
+      env()
+    );
     expect(run3.passed).toBe(6);
     expect(run3.failed).toBe(3);
   } finally {

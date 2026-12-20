@@ -55,50 +55,70 @@ test('install command should work', async ({ exec, checkInstalledSoftwareOnDisk 
   await exec('node sanity.js playwright', { env: { PLAYWRIGHT_BROWSERS_PATH: '0' } });
   await exec('node sanity.js playwright chromium firefox webkit');
 
-  const packages = ['playwright-chromium', 'playwright-firefox', 'playwright-webkit', '@playwright/browser-chromium', '@playwright/browser-firefox', '@playwright/browser-webkit'];
+  const packages = [
+    'playwright-chromium',
+    'playwright-firefox',
+    'playwright-webkit',
+    '@playwright/browser-chromium',
+    '@playwright/browser-firefox',
+    '@playwright/browser-webkit',
+  ];
   for (const pkg of packages) {
     await test.step(pkg, async () => {
       const result = await exec(`npm i ${pkg}`);
       expect(result).toHaveLoggedSoftwareDownload([]);
-      if (!pkg.includes('@playwright/browser-'))
+      if (!pkg.includes('@playwright/browser-')) {
         await exec('node sanity.js', pkg, 'chromium firefox webkit');
+      }
     });
   }
 });
 
-test('install command should suppress progress bar with --no-progress', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41099' } }, async ({ exec, checkInstalledSoftwareOnDisk }) => {
-  await exec('npm i playwright');
-  const result = await exec('npx playwright install chromium --no-progress');
-  expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  expect(result).not.toContain('% of');
-  expect(result).not.toContain('■');
-});
-
-test('install command should suppress progress bar with PLAYWRIGHT_DOWNLOAD_NO_PROGRESS', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41099' } }, async ({ exec, checkInstalledSoftwareOnDisk }) => {
-  await exec('npm i playwright');
-  const result = await exec('npx playwright install chromium', { env: { PLAYWRIGHT_DOWNLOAD_NO_PROGRESS: '1' } });
-  expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  expect(result).not.toContain('% of');
-  expect(result).not.toContain('■');
-});
-
-test('install command should work with HTTPS_PROXY', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36650' } }, async ({ exec, checkInstalledSoftwareOnDisk }) => {
-  await exec('npm i playwright');
-  const proxy = await TestProxy.create(8947 + test.info().workerIndex * 4);
-  proxy.forwardTo(443, { preserveHostname: true });
-  await test.step('playwright install chromium', async () => {
-    const result = await exec('npx playwright install chromium', {
-      env: {
-        HTTPS_PROXY: proxy.URL,
-      }
-    });
+test(
+  'install command should suppress progress bar with --no-progress',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41099' } },
+  async ({ exec, checkInstalledSoftwareOnDisk }) => {
+    await exec('npm i playwright');
+    const result = await exec('npx playwright install chromium --no-progress');
     expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
     await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  });
-  await proxy.stop();
-});
+    expect(result).not.toContain('% of');
+    expect(result).not.toContain('■');
+  }
+);
+
+test(
+  'install command should suppress progress bar with PLAYWRIGHT_DOWNLOAD_NO_PROGRESS',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41099' } },
+  async ({ exec, checkInstalledSoftwareOnDisk }) => {
+    await exec('npm i playwright');
+    const result = await exec('npx playwright install chromium', { env: { PLAYWRIGHT_DOWNLOAD_NO_PROGRESS: '1' } });
+    expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
+    await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
+    expect(result).not.toContain('% of');
+    expect(result).not.toContain('■');
+  }
+);
+
+test(
+  'install command should work with HTTPS_PROXY',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36650' } },
+  async ({ exec, checkInstalledSoftwareOnDisk }) => {
+    await exec('npm i playwright');
+    const proxy = await TestProxy.create(8947 + test.info().workerIndex * 4);
+    proxy.forwardTo(443, { preserveHostname: true });
+    await test.step('playwright install chromium', async () => {
+      const result = await exec('npx playwright install chromium', {
+        env: {
+          HTTPS_PROXY: proxy.URL,
+        },
+      });
+      expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
+      await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
+    });
+    await proxy.stop();
+  }
+);
 
 test('install command should work with mirror that uses chunked encoding', async ({ exec, checkInstalledSoftwareOnDisk }) => {
   await exec('npm i playwright');
@@ -121,25 +141,29 @@ test('install command should work with mirror that uses chunked encoding', async
   const result = await exec('npx playwright install chromium', {
     env: {
       PLAYWRIGHT_DOWNLOAD_HOST: `http://localhost:${(server.address() as any).port}`,
-    }
+    },
   });
   expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
   await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
   server.close();
 });
 
-test('install command should ignore HTTP_PROXY', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36412' } }, async ({ exec, checkInstalledSoftwareOnDisk }) => {
-  await exec('npm i playwright');
-  await test.step('playwright install chromium', async () => {
-    const result = await exec('npx playwright install chromium', {
-      env: {
-        HTTP_PROXY: 'unused',
-      },
+test(
+  'install command should ignore HTTP_PROXY',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/36412' } },
+  async ({ exec, checkInstalledSoftwareOnDisk }) => {
+    await exec('npm i playwright');
+    await test.step('playwright install chromium', async () => {
+      const result = await exec('npx playwright install chromium', {
+        env: {
+          HTTP_PROXY: 'unused',
+        },
+      });
+      expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
+      await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
     });
-    expect(result).toHaveLoggedSoftwareDownload(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-    await checkInstalledSoftwareOnDisk(['chromium', 'chromium-headless-shell', 'ffmpeg', ...extraInstalledSoftware]);
-  });
-});
+  }
+);
 
 test('install command should work with HTTPS proxy for HTTP downloads', async ({ exec }) => {
   await exec('npm i playwright');
@@ -165,19 +189,23 @@ test('install command should work with HTTPS proxy for HTTP downloads', async ({
   httpsProxyServer.close();
 });
 
-test('install --no-remove should keep unused browsers', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42214' } }, async ({ exec, _browsersPath }) => {
-  await exec('npm i playwright');
-  const staleDirectory = path.join(_browsersPath, 'webkit-1000');
-  await fs.promises.mkdir(staleDirectory, { recursive: true });
+test(
+  'install --no-remove should keep unused browsers',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42214' } },
+  async ({ exec, _browsersPath }) => {
+    await exec('npm i playwright');
+    const staleDirectory = path.join(_browsersPath, 'webkit-1000');
+    await fs.promises.mkdir(staleDirectory, { recursive: true });
 
-  const result = await exec('npx playwright install ffmpeg --no-remove');
-  expect(result).not.toContain('Removing unused browser');
-  expect(fs.existsSync(staleDirectory)).toBe(true);
+    const result = await exec('npx playwright install ffmpeg --no-remove');
+    expect(result).not.toContain('Removing unused browser');
+    expect(fs.existsSync(staleDirectory)).toBe(true);
 
-  const result2 = await exec('npx playwright install ffmpeg');
-  expect(result2).toContain('Removing unused browser');
-  expect(fs.existsSync(staleDirectory)).toBe(false);
-});
+    const result2 = await exec('npx playwright install ffmpeg');
+    expect(result2).toContain('Removing unused browser');
+    expect(fs.existsSync(staleDirectory)).toBe(false);
+  }
+);
 
 test('should be able to remove browsers', async ({ exec, checkInstalledSoftwareOnDisk }) => {
   await exec('npm i playwright');
@@ -203,7 +231,7 @@ test('should print the right install command without browsers', async ({ exec })
         expectToExitWithError: true,
         env: {
           PW_LANG_NAME: langName,
-        }
+        },
       });
       expect(result).toContain(installCommand);
     });
@@ -214,11 +242,13 @@ test('subsequent installs works', async ({ exec }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/1651' });
 
   await exec('npm i @playwright/browser-chromium');
-  // Note: the `npm install` would not actually crash, the error
-  // is merely logged to the console. To reproduce the error, we should make
-  // sure that script's install.js can be run subsequently without unhandled promise rejections.
-  // Note: the flag `--unhandled-rejections=strict` will force node to terminate in case
-  // of UnhandledPromiseRejection.
+  /**
+   * Note: the `npm install` would not actually crash, the error
+   * is merely logged to the console. To reproduce the error, we should make
+   * sure that script's install.js can be run subsequently without unhandled promise rejections.
+   * Note: the flag `--unhandled-rejections=strict` will force node to terminate in case
+   * of UnhandledPromiseRejection.
+   */
   await exec('node --unhandled-rejections=strict', path.join('node_modules', '@playwright', 'browser-chromium', 'install.js'));
 });
 
@@ -228,26 +258,30 @@ test('install playwright-chromium should work', async ({ exec }) => {
   await exec('node sanity.js playwright-chromium chromium');
 });
 
-test('should fail early with read-only browsers path', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43606' },
-}, async ({ exec }, testInfo) => {
-  test.skip(process.platform === 'win32' || process.getuid?.() === 0);
+test(
+  'should fail early with read-only browsers path',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43606' },
+  },
+  async ({ exec }, testInfo) => {
+    test.skip(process.platform === 'win32' || process.getuid?.() === 0);
 
-  await exec('npm i playwright');
+    await exec('npm i playwright');
 
-  const browsersPath = testInfo.outputPath('readonly-browsers');
-  await fs.promises.mkdir(browsersPath, { mode: 0o555 });
-  try {
-    const result = await exec('npx playwright install chromium', {
-      env: { PLAYWRIGHT_BROWSERS_PATH: browsersPath },
-      expectToExitWithError: true,
-    });
-    expect(result).toContain(`EACCES: permission denied, mkdir '${path.join(browsersPath, '__dirlock')}'`);
-    expect(result).toContain('Set PLAYWRIGHT_BROWSERS_PATH to a writable directory.');
-  } finally {
-    await fs.promises.chmod(browsersPath, 0o755);
+    const browsersPath = testInfo.outputPath('readonly-browsers');
+    await fs.promises.mkdir(browsersPath, { mode: 0o555 });
+    try {
+      const result = await exec('npx playwright install chromium', {
+        env: { PLAYWRIGHT_BROWSERS_PATH: browsersPath },
+        expectToExitWithError: true,
+      });
+      expect(result).toContain(`EACCES: permission denied, mkdir '${path.join(browsersPath, '__dirlock')}'`);
+      expect(result).toContain('Set PLAYWRIGHT_BROWSERS_PATH to a writable directory.');
+    } finally {
+      await fs.promises.chmod(browsersPath, 0o755);
+    }
   }
-});
+);
 
 test('should print error if recording video without ffmpeg', async ({ exec, writeFiles }) => {
   await exec('npm i playwright');

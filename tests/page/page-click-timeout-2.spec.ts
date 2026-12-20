@@ -19,7 +19,7 @@ import { test as it, expect } from './pageTest';
 
 it('should timeout waiting for display:none to be gone', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.style.display = 'none');
+  await page.$eval('button', b => (b.style.display = 'none'));
   const error = await page.click('button', { timeout: 5000 }).catch(e => e);
   expect(error.message).toContain('page.click: Timeout 5000ms exceeded.');
   expect(error.message).toContain('waiting for element to be visible, enabled and stable');
@@ -29,7 +29,7 @@ it('should timeout waiting for display:none to be gone', async ({ page, server }
 
 it('should timeout waiting for visibility:hidden to be gone', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/button.html');
-  await page.$eval('button', b => b.style.visibility = 'hidden');
+  await page.$eval('button', b => (b.style.visibility = 'hidden'));
   const error = await page.click('button', { timeout: 5000 }).catch(e => e);
   expect(error.message).toContain('page.click: Timeout 5000ms exceeded.');
   expect(error.message).toContain('waiting for element to be visible, enabled and stable');

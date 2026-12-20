@@ -24,25 +24,25 @@ import { createSocket } from './network';
 
 import type { AddressInfo } from 'net';
 
-// https://tools.ietf.org/html/rfc1928
+/** https://tools.ietf.org/html/rfc1928 */
 
 enum SocksAuth {
   NO_AUTHENTICATION_REQUIRED = 0x00,
   GSSAPI = 0x01,
   USERNAME_PASSWORD = 0x02,
-  NO_ACCEPTABLE_METHODS = 0xFF
+  NO_ACCEPTABLE_METHODS = 0xff,
 }
 
 enum SocksAddressType {
   IPv4 = 0x01,
   FqName = 0x03,
-  IPv6 = 0x04
+  IPv6 = 0x04,
 }
 
 enum SocksCommand {
   CONNECT = 0x01,
   BIND = 0x02,
-  UDP_ASSOCIATE = 0x03
+  UDP_ASSOCIATE = 0x03,
 }
 
 enum SocksReply {
@@ -54,14 +54,14 @@ enum SocksReply {
   ConnectionRefused = 0x05,
   TtlExpired = 0x06,
   CommandNotSupported = 0x07,
-  AddressTypeNotSupported = 0x08
+  AddressTypeNotSupported = 0x08,
 }
 
-export type SocksSocketRequestedPayload = { uid: string, host: string, port: number };
-export type SocksSocketConnectedPayload = { uid: string, host: string, port: number };
-export type SocksSocketDataPayload = { uid: string, data: Buffer };
-export type SocksSocketErrorPayload = { uid: string, error: string };
-export type SocksSocketFailedPayload = { uid: string, errorCode: string };
+export type SocksSocketRequestedPayload = { uid: string; host: string; port: number };
+export type SocksSocketConnectedPayload = { uid: string; host: string; port: number };
+export type SocksSocketDataPayload = { uid: string; data: Buffer };
+export type SocksSocketErrorPayload = { uid: string; error: string };
+export type SocksSocketFailedPayload = { uid: string; errorCode: string };
 export type SocksSocketClosedPayload = { uid: string };
 export type SocksSocketEndPayload = { uid: string };
 
@@ -97,14 +97,24 @@ class SocksConnection {
     assert(await this._authenticate());
     const { command, host, port } = await this._parseRequest();
     if (command !== SocksCommand.CONNECT) {
-      this._writeBytes(Buffer.from([
-        0x05,
-        SocksReply.CommandNotSupported,
-        0x00, // RSV
-        0x01, // IPv4
-        0x00, 0x00, 0x00, 0x00, // Address
-        0x00, 0x00 // Port
-      ]));
+      this._writeBytes(
+        Buffer.from([
+          0x05,
+          SocksReply.CommandNotSupported,
+          /** RSV */
+          0x00,
+          /** IPv4 */
+          0x01,
+          0x00,
+          0x00,
+          0x00,
+          /** Address */
+          0x00,
+          0x00,
+          /** Port */
+          0x00,
+        ])
+      );
       return;
     }
 
@@ -113,19 +123,23 @@ class SocksConnection {
   }
 
   async _authenticate(): Promise<boolean> {
-    // Request:
-    // +----+----------+----------+
-    // |VER | NMETHODS | METHODS  |
-    // +----+----------+----------+
-    // | 1  |    1     | 1 to 255 |
-    // +----+----------+----------+
+    /**
+     * Request:
+     * +----+----------+----------+
+     * |VER | NMETHODS | METHODS  |
+     * +----+----------+----------+
+     * | 1  |    1     | 1 to 255 |
+     * +----+----------+----------+
+     */
 
-    // Response:
-    // +----+--------+
-    // |VER | METHOD |
-    // +----+--------+
-    // | 1  |   1    |
-    // +----+--------+
+    /**
+     * Response:
+     * +----+--------+
+     * |VER | METHOD |
+     * +----+--------+
+     * | 1  |   1    |
+     * +----+--------+
+     */
 
     const version = await this._readByte();
     assert(version === 0x05, 'The VER field must be set to x05 for this version of the protocol, was ' + version);
@@ -144,26 +158,31 @@ class SocksConnection {
     return false;
   }
 
-  async _parseRequest(): Promise<{ host: string, port: number, command: SocksCommand }> {
-    // Request.
-    // +----+-----+-------+------+----------+----------+
-    // |VER | CMD |  RSV  | ATYP | DST.ADDR | DST.PORT |
-    // +----+-----+-------+------+----------+----------+
-    // | 1  |  1  | X'00' |  1   | Variable |    2     |
-    // +----+-----+-------+------+----------+----------+
+  async _parseRequest(): Promise<{ host: string; port: number; command: SocksCommand }> {
+    /**
+     * Request.
+     * +----+-----+-------+------+----------+----------+
+     * |VER | CMD |  RSV  | ATYP | DST.ADDR | DST.PORT |
+     * +----+-----+-------+------+----------+----------+
+     * | 1  |  1  | X'00' |  1   | Variable |    2     |
+     * +----+-----+-------+------+----------+----------+
+     */
 
-    // Response.
-    // +----+-----+-------+------+----------+----------+
-    // |VER | REP |  RSV  | ATYP | BND.ADDR | BND.PORT |
-    // +----+-----+-------+------+----------+----------+
-    // | 1  |  1  | X'00' |  1   | Variable |    2     |
-    // +----+-----+-------+------+----------+----------+
+    /**
+     * Response.
+     * +----+-----+-------+------+----------+----------+
+     * |VER | REP |  RSV  | ATYP | BND.ADDR | BND.PORT |
+     * +----+-----+-------+------+----------+----------+
+     * | 1  |  1  | X'00' |  1   | Variable |    2     |
+     * +----+-----+-------+------+----------+----------+
+     */
 
     const version = await this._readByte();
     assert(version === 0x05, 'The VER field must be set to x05 for this version of the protocol, was ' + version);
 
     const command = await this._readByte();
-    await this._readByte();  // skip reserved.
+    /** skip reserved. */
+    await this._readByte();
     const addressType = await this._readByte();
     let host = '';
     switch (addressType) {
@@ -177,8 +196,9 @@ class SocksConnection {
       case SocksAddressType.IPv6:
         const bytes = await this._readBytes(16);
         const tokens: string[] = [];
-        for (let i = 0; i < 8; ++i)
+        for (let i = 0; i < 8; ++i) {
           tokens.push(bytes.readUInt16BE(i * 2).toString(16));
+        }
         host = tokens.join(':');
         break;
     }
@@ -191,7 +211,7 @@ class SocksConnection {
     return {
       command,
       host,
-      port
+      port,
     };
   }
 
@@ -202,15 +222,17 @@ class SocksConnection {
 
   private async _readBytes(length: number): Promise<Buffer> {
     this._fence = this._offset + length;
-    if (!this._buffer || this._buffer.length < this._fence)
-      await new Promise<void>(f => this._fenceCallback = f);
+    if (!this._buffer || this._buffer.length < this._fence) {
+      await new Promise<void>(f => (this._fenceCallback = f));
+    }
     this._offset += length;
     return this._buffer.slice(this._offset - length, this._offset);
   }
 
   private _writeBytes(buffer: Buffer) {
-    if (this._socket.writable)
+    if (this._socket.writable) {
       this._socket.write(buffer);
+    }
   }
 
   private _onClose() {
@@ -227,24 +249,20 @@ class SocksConnection {
   }
 
   socketConnected(host: string, port: number) {
-    this._writeBytes(Buffer.from([
-      0x05,
-      SocksReply.Succeeded,
-      0x00, // RSV
-      ...ipToSocksAddress(host), // ATYP, Address
-      port >> 8, port & 0xFF // Port
-    ]));
+    this._writeBytes(
+      /** RSV */
+      /** ATYP, Address */
+      /** Port */
+      Buffer.from([0x05, SocksReply.Succeeded, 0x00, ...ipToSocksAddress(host), port >> 8, port & 0xff])
+    );
     this._socket.on('data', data => this._client.onSocketData({ uid: this._uid, data }));
   }
 
   socketFailed(errorCode: string) {
-    const buffer = Buffer.from([
-      0x05,
-      0,
-      0x00, // RSV
-      ...ipToSocksAddress('0.0.0.0'), // ATYP, Address
-      0, 0 // Port
-    ]);
+    /** RSV */
+    /** ATYP, Address */
+    /** Port = 0 */
+    const buffer = Buffer.from([0x05, 0, 0x00, ...ipToSocksAddress('0.0.0.0'), 0, 0]);
     switch (errorCode) {
       case 'ENOENT':
       case 'ENOTFOUND':
@@ -280,39 +298,50 @@ class SocksConnection {
 }
 
 function hexToNumber(hex: string): number {
-  // Note: parseInt has a few issues including ignoring trailing characters and allowing leading 0x.
+  /** Note: parseInt has a few issues including ignoring trailing characters and allowing leading 0x. */
   return [...hex].reduce((value, digit) => {
     const code = digit.charCodeAt(0);
-    if (code >= 48 && code <= 57) // 0..9
+    /** 0..9 */
+    if (code >= 48 && code <= 57) {
       return value + code;
-    if (code >= 97 && code <= 102) // a..f
+    }
+    /** a..f */
+    if (code >= 97 && code <= 102) {
       return value + (code - 97) + 10;
-    if (code >= 65 && code <= 70) // A..F
+    }
+    /** A..F */
+    if (code >= 65 && code <= 70) {
       return value + (code - 65) + 10;
+    }
     throw new Error('Invalid IPv6 token ' + hex);
   }, 0);
 }
 
 function ipToSocksAddress(address: string): number[] {
-  // Node.js may return IPv4-mapped IPv6 addresses (e.g. "::ffff:10.0.0.1") from
-  // socket.localAddress on dual-stack systems. Unwrap them to plain IPv4.
+  /**
+   * Node.js may return IPv4-mapped IPv6 addresses (e.g. "::ffff:10.0.0.1") from
+   * socket.localAddress on dual-stack systems. Unwrap them to plain IPv4.
+   */
   const ipv4Mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (ipv4Mapped)
+  if (ipv4Mapped) {
     address = ipv4Mapped[1];
+  }
   if (net.isIPv4(address)) {
-    return [
-      0x01, // IPv4
-      ...address.split('.', 4).map(t => (+t) & 0xFF), // Address
-    ];
+    /** IPv4 */
+    /** Address */
+    return [0x01, ...address.split('.', 4).map(t => +t & 0xff)];
   }
   if (net.isIPv6(address)) {
-    const result = [0x04]; // IPv6
+    /** IPv6 */
+    const result = [0x04];
     const tokens = address.split(':', 8);
-    while (tokens.length < 8)
+    while (tokens.length < 8) {
       tokens.unshift('');
+    }
     for (const token of tokens) {
       const value = hexToNumber(token);
-      result.push((value >> 8) & 0xFF, value & 0xFF);  // Big-endian
+      /** Big-endian */
+      result.push((value >> 8) & 0xff, value & 0xff);
     }
     return result;
   }
@@ -322,52 +351,62 @@ function ipToSocksAddress(address: string): number[] {
 type PatternMatcher = (host: string, port: number) => boolean;
 
 function starMatchToRegex(pattern: string) {
-  const source = pattern.split('*').map(s => {
-    // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions#escaping
-    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }).join('.*');
+  const source = pattern
+    .split('*')
+    .map(s => {
+      /** https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions#escaping */
+      return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('.*');
   return new RegExp('^' + source + '$');
 }
 
-// This follows "Proxy bypass rules" syntax without implicit and negative rules.
-// https://source.chromium.org/chromium/chromium/src/+/main:net/docs/proxy.md;l=331
+/**
+ * This follows "Proxy bypass rules" syntax without implicit and negative rules.
+ * https://source.chromium.org/chromium/chromium/src/+/main:net/docs/proxy.md;l=331
+ */
 export function parsePattern(pattern: string | undefined): PatternMatcher {
-  if (!pattern)
+  if (!pattern) {
     return () => false;
+  }
 
   const matchers: PatternMatcher[] = pattern.split(',').map(token => {
     const match = token.match(/^(.*?)(?::(\d+))?$/);
-    if (!match)
+    if (!match) {
       throw new Error(`Unsupported token "${token}" in pattern "${pattern}"`);
+    }
     const tokenPort = match[2] ? +match[2] : undefined;
     const portMatches = (port: number) => tokenPort === undefined || tokenPort === port;
     let tokenHost = match[1];
 
     if (tokenHost === '<loopback>') {
       return (host, port) => {
-        if (!portMatches(port))
+        if (!portMatches(port)) {
           return false;
-        return host === 'localhost'
-            || host.endsWith('.localhost')
-            || host === '127.0.0.1'
-            || host === '[::1]';
+        }
+        return host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]';
       };
     }
 
-    if (tokenHost === '*')
-      return (host, port) => portMatches(port);
+    if (tokenHost === '*') {
+      return (_host, port) => portMatches(port);
+    }
 
-    if (net.isIPv4(tokenHost) || net.isIPv6(tokenHost))
+    if (net.isIPv4(tokenHost) || net.isIPv6(tokenHost)) {
       return (host, port) => host === tokenHost && portMatches(port);
+    }
 
-    if (tokenHost[0] === '.')
+    if (tokenHost[0] === '.') {
       tokenHost = '*' + tokenHost;
+    }
     const tokenRegex = starMatchToRegex(tokenHost);
     return (host, port) => {
-      if (!portMatches(port))
+      if (!portMatches(port)) {
         return false;
-      if (net.isIPv4(host) || net.isIPv6(host))
+      }
+      if (net.isIPv4(host) || net.isIPv6(host)) {
         return false;
+      }
       return !!host.match(tokenRegex);
     };
   });
@@ -409,7 +448,7 @@ export class SocksProxy extends EventEmitter implements SocksConnectionClient {
   setPattern(pattern: string | undefined) {
     try {
       this._patternMatcher = parsePattern(pattern);
-    } catch (e) {
+    } catch {
       this._patternMatcher = () => false;
     }
   }
@@ -450,11 +489,13 @@ export class SocksProxy extends EventEmitter implements SocksConnectionClient {
   }
 
   async close() {
-    if (this._closed)
+    if (this._closed) {
       return;
+    }
     this._closed = true;
-    for (const socket of this._sockets)
+    for (const socket of this._sockets) {
       socket.destroy();
+    }
     this._sockets.clear();
     await new Promise(f => this._server.close(f));
   }
@@ -527,8 +568,9 @@ export class SocksProxyHandler extends EventEmitter {
   }
 
   cleanup() {
-    for (const uid of this._sockets.keys())
+    for (const uid of this._sockets.keys()) {
       this.socketClosed({ uid });
+    }
   }
 
   async socketRequested({ uid, host, port }: SocksSocketRequestedPayload): Promise<void> {
@@ -540,11 +582,13 @@ export class SocksProxyHandler extends EventEmitter {
       return;
     }
 
-    if (host === 'local.playwright')
+    if (host === 'local.playwright') {
       host = 'localhost';
+    }
     try {
-      if (this._redirectPortForTest)
+      if (this._redirectPortForTest) {
         port = this._redirectPortForTest;
+      }
       const socket = await createSocket(host, port);
       socket.on('data', data => {
         const payload: SocksSocketDataPayload = { uid, data };

@@ -17,7 +17,7 @@
 import './networkFilters.css';
 
 const resourceTypes = ['Fetch', 'HTML', 'JS', 'CSS', 'Font', 'Image', 'WS'] as const;
-export type ResourceType = typeof resourceTypes[number];
+export type ResourceType = (typeof resourceTypes)[number];
 
 export type FilterState = {
   searchValue: string;
@@ -26,9 +26,12 @@ export type FilterState = {
 
 export const defaultFilterState: FilterState = { searchValue: '', resourceTypes: new Set() };
 
-export const NetworkFilters = ({ filterState, onFilterStateChange }: {
-  filterState: FilterState,
-  onFilterStateChange: (filterState: FilterState) => void,
+export const NetworkFilters = ({
+  filterState,
+  onFilterStateChange,
+}: {
+  filterState: FilterState;
+  onFilterStateChange: (filterState: FilterState) => void;
 }) => {
   return (
     <div className='network-filters'>
@@ -58,10 +61,11 @@ export const NetworkFilters = ({ filterState, onFilterStateChange }: {
             title={resourceType}
             onClick={event => {
               let newType;
-              if (event.ctrlKey || event.metaKey)
+              if (event.ctrlKey || event.metaKey) {
                 newType = filterState.resourceTypes.symmetricDifference(new Set([resourceType]));
-              else
+              } else {
                 newType = new Set([resourceType]);
+              }
 
               onFilterStateChange({ ...filterState, resourceTypes: newType });
             }}

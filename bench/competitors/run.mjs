@@ -1,8 +1,10 @@
-// Complete test runs of the same TodoMVC suite in every framework, on the same Chromium.
-// Usage: node bench/competitors/run.mjs <workers> <iterations> [framework,...]
-// Each iteration runs every framework once, starting at a different framework each time; a run
-// counts only when it exits cleanly with all 24 tests passed. Results go to
-// workbench/competitors/<date>-w<workers>.json for chart.mjs.
+/**
+ * Complete test runs of the same TodoMVC suite in every framework, on the same Chromium.
+ * Usage: node bench/competitors/run.mjs <workers> <iterations> [framework,...]
+ * Each iteration runs every framework once, starting at a different framework each time; a run
+ * counts only when it exits cleanly with all 24 tests passed. Results go to
+ * workbench/competitors/<date>-w<workers>.json for chart.mjs.
+ */
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -69,7 +71,7 @@ const directory = join(root, 'workbench/competitors');
 await mkdir(directory, { recursive: true });
 const file = join(directory, `${date.replace(/[:.]/g, '-')}-${layout}-w${workers}.json`);
 
-// Written after every iteration, so an interrupted run keeps what it measured; merge.mjs pools files.
+/** Written after every iteration, so an interrupted run keeps what it measured; merge.mjs pools files. */
 async function saveResults() {
   const results = { date, layout, workers, iterations: Math.max(...frameworks.map(framework => runs[framework].length)), expected, chrome: env.CHROME_PATH, frameworks: {} };
   for (const framework of frameworks) {

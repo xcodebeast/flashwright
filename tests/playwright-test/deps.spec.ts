@@ -17,8 +17,9 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should run projects with dependencies', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A' },
@@ -26,21 +27,26 @@ test('should run projects with dependencies', async ({ runInlineTest }) => {
           { name: 'C', dependencies: ['A'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--project=B', '--project=C'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--project=B', '--project=C'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['A', 'B', 'C']);
 });
 
 test('should inherit env changes from dependencies', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'A', testMatch: '**/a.spec.ts' },
         { name: 'B', testMatch: '**/b.spec.ts', teardown: 'E' },
@@ -49,7 +55,7 @@ test('should inherit env changes from dependencies', async ({ runInlineTest }) =
         { name: 'E', testMatch: '**/e.spec.ts' },
       ] };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         process.env.SET_IN_A = 'valuea';
@@ -57,32 +63,35 @@ test('should inherit env changes from dependencies', async ({ runInlineTest }) =
         console.log('\\n%%A');
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         process.env.SET_IN_B = 'valueb';
         console.log('\\n%%B');
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('\\n%%C-' + process.env.SET_IN_A + '-' + process.env.SET_IN_B + '-' + process.env.SET_OUTSIDE);
       });
     `,
-    'd.spec.ts': `
+      'd.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('\\n%%D-' + process.env.SET_IN_A + '-' + process.env.SET_IN_B + '-' + process.env.SET_OUTSIDE);
       });
     `,
-    'e.spec.ts': `
+      'e.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('\\n%%E-' + process.env.SET_IN_A + '-' + process.env.SET_IN_B + '-' + process.env.SET_OUTSIDE);
       });
     `,
-  }, {}, { SET_OUTSIDE: 'outside' });
+    },
+    {},
+    { SET_OUTSIDE: 'outside' }
+  );
   expect(result.passed).toBe(5);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
@@ -90,8 +99,9 @@ test('should inherit env changes from dependencies', async ({ runInlineTest }) =
 });
 
 test('should not run projects with dependencies when --no-deps is passed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A' },
@@ -99,21 +109,26 @@ test('should not run projects with dependencies when --no-deps is passed', async
           { name: 'C', dependencies: ['A'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--no-deps', '--project=B', '--project=C'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--no-deps', '--project=B', '--project=C'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.outputLines).toEqual(['B', 'C']);
 });
 
 test('should not run project if dependency failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A' },
@@ -121,7 +136,7 @@ test('should not run project if dependency failed', async ({ runInlineTest }) =>
           { name: 'C', dependencies: ['B'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
@@ -129,7 +144,9 @@ test('should not run project if dependency failed', async ({ runInlineTest }) =>
           throw new Error('Failed project B');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
@@ -139,8 +156,9 @@ test('should not run project if dependency failed', async ({ runInlineTest }) =>
 });
 
 test('should not run project if dependency failed (2)', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A1' },
@@ -151,7 +169,7 @@ test('should not run project if dependency failed (2)', async ({ runInlineTest }
           { name: 'B3', dependencies: ['B2'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
@@ -159,14 +177,17 @@ test('should not run project if dependency failed (2)', async ({ runInlineTest }
           throw new Error('Failed project B1');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.outputLines.sort()).toEqual(['A1', 'A2', 'A3', 'B1']);
 });
 
 test('should filter by project list, but run deps', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'A' },
         { name: 'B' },
@@ -174,37 +195,43 @@ test('should filter by project list, but run deps', async ({ runInlineTest }) =>
         { name: 'D' },
       ] };
     `,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
-    `
-  }, { project: ['C', 'D'] });
+    `,
+    },
+    { project: ['C', 'D'] }
+  );
   expect(result.passed).toBe(3);
   expect(result.failed).toBe(0);
   expect(result.skipped).toBe(0);
   expect(result.outputLines.sort()).toEqual(['A', 'C', 'D']);
 });
 
-
 test('should not filter dependency by file name', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'A' },
         { name: 'B', dependencies: ['A'] },
       ] };
     `,
-    'one.spec.ts': `
+      'one.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fails', () => { expect(1).toBe(2); });
     `,
-    'two.spec.ts': `
+      'two.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', () => { });
     `,
-  }, undefined, undefined, { additionalArgs: ['two.spec.ts'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['two.spec.ts'] }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('1) [A] › one.spec.ts:3:11 › fails');
@@ -239,14 +266,15 @@ test('should filter dependency by only', async ({ runInlineTest }) => {
 });
 
 test('should filter dependency by only when running explicitly', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'setup', testMatch: /setup.ts/ },
         { name: 'browser', dependencies: ['setup'] },
       ] };
     `,
-    'setup.ts': `
+      'setup.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {
         console.log('\\n%% setup in ' + test.info().project.name);
@@ -255,44 +283,51 @@ test('should filter dependency by only when running explicitly', async ({ runInl
         console.log('\\n%% setup 2 in ' + test.info().project.name);
       });
     `,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', () => {
         console.log('\\n%% test in ' + test.info().project.name);
       });
     `,
-  }, { project: ['setup'] });
+    },
+    { project: ['setup'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['setup 2 in setup']);
 });
 
 test('should not filter dependency by only 3', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'setup', testMatch: /setup.*.ts/ },
         { name: 'browser', dependencies: ['setup'] },
       ] };
     `,
-    'setup-1.ts': `
+      'setup-1.ts': `
       import { test, expect } from '@playwright/test';
       test('setup 1', () => {
         console.log('\\n%% setup in ' + test.info().project.name);
       });
     `,
-    'setup-2.ts': `
+      'setup-2.ts': `
       import { test, expect } from '@playwright/test';
       test('setup 2', () => {
         console.log('\\n%% setup 2 in ' + test.info().project.name);
       });
     `,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', () => {
         console.log('\\n%% test in ' + test.info().project.name);
       });
     `,
-  }, undefined, undefined, { additionalArgs: ['setup-2.ts'] });
+    },
+    undefined,
+    undefined,
+    { additionalArgs: ['setup-2.ts'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual(['setup 2 in setup']);
 });
@@ -383,29 +418,33 @@ test('should run dependency in each shard', async ({ runInlineTest }) => {
 });
 
 test('should run setup project with zero tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'setup', testMatch: /not-matching/ },
           { name: 'real', dependencies: ['setup'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.outputLines).toEqual(['real']);
 });
 
 test('should run setup project with zero tests recursively', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A', testMatch: /a.spec/ },
@@ -413,48 +452,56 @@ test('should run setup project with zero tests recursively', async ({ runInlineT
           { name: 'C', testMatch: /c.spec/, dependencies: ['B'] },
         ],
       };`,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1, project: 'C' });
+    },
+    { workers: 1, project: 'C' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.outputLines).toEqual(['A', 'C']);
 });
 
 test('should run project with teardown', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A', teardown: 'B' },
           { name: 'B' },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--project=A'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--project=A'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.outputLines).toEqual(['A', 'B']);
 });
 
 test('should run non-default dependency and teardown', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'setup', teardown: 'teardown', default: false },
@@ -463,21 +510,24 @@ test('should run non-default dependency and teardown', async ({ runInlineTest })
           { name: 'B', default: false },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['setup', 'A', 'teardown']);
 });
 
 test('should run teardown after dependents', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A', teardown: 'E' },
@@ -487,21 +537,26 @@ test('should run teardown after dependents', async ({ runInlineTest }) => {
           { name: 'E' },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--project=C'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--project=C'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(result.outputLines).toEqual(['A', 'B', 'C', 'D', 'E']);
 });
 
 test('should run teardown after failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A', teardown: 'D' },
@@ -510,7 +565,7 @@ test('should run teardown after failure', async ({ runInlineTest }) => {
           { name: 'D' },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
@@ -518,7 +573,11 @@ test('should run teardown after failure', async ({ runInlineTest }) => {
           throw new Error('ouch');
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--project=C'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--project=C'] }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
@@ -565,8 +624,9 @@ test('should complain about teardown having a dependency', async ({ runInlineTes
 });
 
 test('should support the same teardown used multiple times', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A', teardown: 'D' },
@@ -574,21 +634,24 @@ test('should support the same teardown used multiple times', async ({ runInlineT
           { name: 'D' },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['A', 'B', 'D']);
 });
 
 test('should only apply --repeat-each to top-level', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'A' },
@@ -596,21 +659,24 @@ test('should only apply --repeat-each to top-level', async ({ runInlineTest }) =
           { name: 'C', dependencies: ['A'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { 'workers': 1, 'repeat-each': 2 });
+    },
+    { 'workers': 1, 'repeat-each': 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(result.outputLines).toEqual(['A', 'B', 'B', 'C', 'C']);
 });
 
 test('should run teardown when all projects are top-level at run point', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'setup', teardown: 'teardown' },
@@ -618,21 +684,26 @@ test('should run teardown when all projects are top-level at run point', async (
           { name: 'project', dependencies: ['setup'] },
         ],
       };`,
-    'test.spec.ts': `
+      'test.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['test.spec.ts'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['test.spec.ts'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['setup', 'project', 'teardown']);
 });
 
 test('should not run deps for projects filtered with grep', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         projects: [
           { name: 'setupA', teardown: 'teardownA', testMatch: '**/hook.spec.ts' },
@@ -643,25 +714,29 @@ test('should not run deps for projects filtered with grep', async ({ runInlineTe
           { name: 'projectB', dependencies: ['setupB'], testMatch: '**/b.spec.ts' },
         ],
       };`,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-    'hook.spec.ts': `
+      'hook.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({}, testInfo) => {
         console.log('\\n%%' + testInfo.project.name);
       });
     `,
-  }, { workers: 1 }, undefined, { additionalArgs: ['--grep=b.spec.ts'] });
+    },
+    { workers: 1 },
+    undefined,
+    { additionalArgs: ['--grep=b.spec.ts'] }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['setupB', 'projectB', 'teardownB']);

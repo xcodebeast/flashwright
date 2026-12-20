@@ -22,24 +22,21 @@ it.describe('downloads path', () => {
   it.skip(({ mode }) => mode !== 'default', 'download.path() is not available in remote mode');
 
   it.beforeEach(async ({ server }) => {
-    server.setRoute('/download', (req, res) => {
+    server.setRoute('/download', (_req, res) => {
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
       res.end(`Hello world`);
     });
   });
 
-  it('should keep downloadsPath folder', async ({ browserType, server }, testInfo)  => {
+  it('should keep downloadsPath folder', async ({ browserType, server }, testInfo) => {
     const downloadsBrowser = await browserType.launch({ downloadsPath: testInfo.outputPath('') });
     const page = await downloadsBrowser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.url()).toBe(`${server.PREFIX}/download`);
     expect(download.suggestedFilename()).toBe(`file.txt`);
-    await download.path().catch(e => void 0);
+    await download.path().catch(_e => void 0);
     await page.close();
     await downloadsBrowser.close();
     expect(fs.existsSync(testInfo.outputPath(''))).toBeTruthy();
@@ -49,10 +46,7 @@ it.describe('downloads path', () => {
     const downloadsBrowser = await browserType.launch({ downloadsPath: testInfo.outputPath('') });
     const page = await downloadsBrowser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     await page.close();
@@ -64,10 +58,7 @@ it.describe('downloads path', () => {
     const downloadsBrowser = await browserType.launch({ downloadsPath: testInfo.outputPath('') });
     const page = await downloadsBrowser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(path.startsWith(testInfo.outputPath(''))).toBeTruthy();
     await page.close();
@@ -78,23 +69,17 @@ it.describe('downloads path', () => {
     const downloadsBrowser = await browserType.launch({ downloadsPath: path.relative(process.cwd(), testInfo.outputPath('')) });
     const page = await downloadsBrowser.newPage();
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a')
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const downloadPath = await download.path();
     expect(downloadPath.startsWith(testInfo.outputPath(''))).toBeTruthy();
     await page.close();
     await downloadsBrowser.close();
   });
 
-  it('should accept downloads in persistent context', async ({ launchPersistent, server }, testInfo)  => {
+  it('should accept downloads in persistent context', async ({ launchPersistent, server }, testInfo) => {
     const { context, page } = await launchPersistent({ downloadsPath: testInfo.outputPath('') });
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a'),
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     expect(download.url()).toBe(`${server.PREFIX}/download`);
     expect(download.suggestedFilename()).toBe(`file.txt`);
     const path = await download.path();
@@ -105,10 +90,7 @@ it.describe('downloads path', () => {
   it('should delete downloads when persistent context closes', async ({ launchPersistent, server }, testInfo) => {
     const { context, page } = await launchPersistent({ downloadsPath: testInfo.outputPath('') });
     await page.setContent(`<a href="${server.PREFIX}/download">download</a>`);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('a'),
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a')]);
     const path = await download.path();
     expect(fs.existsSync(path)).toBeTruthy();
     await context.close();

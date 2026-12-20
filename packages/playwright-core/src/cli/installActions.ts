@@ -27,25 +27,30 @@ import type { BrowserInfo } from '../server/registry';
 
 function printInstalledBrowsers(browsers: BrowserInfo[]) {
   const browserPaths = new Set<string>();
-  for (const browser of browsers)
+  for (const browser of browsers) {
     browserPaths.add(browser.browserPath);
+  }
   console.log(`  Browsers:`);
-  for (const browserPath of [...browserPaths].sort())
+  for (const browserPath of [...browserPaths].sort()) {
     console.log(`    ${browserPath}`);
+  }
   console.log(`  References:`);
 
   const references = new Set<string>();
-  for (const browser of browsers)
+  for (const browser of browsers) {
     references.add(browser.referenceDir);
-  for (const reference of [...references].sort())
+  }
+  for (const reference of [...references].sort()) {
     console.log(`    ${reference}`);
+  }
 }
 
 function printGroupedByPlaywrightVersion(browsers: BrowserInfo[]) {
   const dirToVersion = new Map<string, string>();
   for (const browser of browsers) {
-    if (dirToVersion.has(browser.referenceDir))
+    if (dirToVersion.has(browser.referenceDir)) {
       continue;
+    }
     const packageJSON = require(path.join(browser.referenceDir, 'package.json'));
     const version = packageJSON.version;
     dirToVersion.set(browser.referenceDir, version);
@@ -67,12 +72,14 @@ function printGroupedByPlaywrightVersion(browsers: BrowserInfo[]) {
     const bComponents = b.split('.');
     const aMajor = parseInt(aComponents[0], 10);
     const bMajor = parseInt(bComponents[0], 10);
-    if (aMajor !== bMajor)
+    if (aMajor !== bMajor) {
       return aMajor - bMajor;
+    }
     const aMinor = parseInt(aComponents[1], 10);
     const bMinor = parseInt(bComponents[1], 10);
-    if (aMinor !== bMinor)
+    if (aMinor !== bMinor) {
       return aMinor - bMinor;
+    }
     return aComponents.slice(2).join('.').localeCompare(bComponents.slice(2).join('.'));
   });
 
@@ -87,37 +94,58 @@ export async function markDockerImage(dockerImageNameTemplate: string) {
   await writeDockerVersion(dockerImageNameTemplate);
 }
 
-export async function installBrowsers(args: string[], options: { withDeps?: boolean, force?: boolean, dryRun?: boolean, list?: boolean, shell?: boolean, onlyShell?: boolean, progress?: boolean, remove?: boolean }) {
-  if (options.progress === false)
-    process.env.PLAYWRIGHT_DOWNLOAD_NO_PROGRESS = '1';
-  if (isLikelyNpxGlobal()) {
-    console.error(wrapInASCIIBox([
-      `WARNING: It looks like you are running 'npx playwright install' without first`,
-      `installing your project's dependencies.`,
-      ``,
-      `To avoid unexpected behavior, please install your dependencies first, and`,
-      `then run Playwright's install command:`,
-      ``,
-      `    npm install`,
-      `    npx playwright install`,
-      ``,
-      `If your project does not yet depend on Playwright, first install the`,
-      `applicable npm package (most commonly @playwright/test), and`,
-      `then run Playwright's install command to download the browsers:`,
-      ``,
-      `    npm install @playwright/test`,
-      `    npx playwright install`,
-      ``,
-    ].join('\n'), 1));
+export async function installBrowsers(
+  args: string[],
+  options: {
+    withDeps?: boolean;
+    force?: boolean;
+    dryRun?: boolean;
+    list?: boolean;
+    shell?: boolean;
+    onlyShell?: boolean;
+    progress?: boolean;
+    remove?: boolean;
   }
-  if (options.shell === false && options.onlyShell)
+) {
+  if (options.progress === false) {
+    process.env.PLAYWRIGHT_DOWNLOAD_NO_PROGRESS = '1';
+  }
+  if (isLikelyNpxGlobal()) {
+    console.error(
+      wrapInASCIIBox(
+        [
+          `WARNING: It looks like you are running 'npx playwright install' without first`,
+          `installing your project's dependencies.`,
+          ``,
+          `To avoid unexpected behavior, please install your dependencies first, and`,
+          `then run Playwright's install command:`,
+          ``,
+          `    npm install`,
+          `    npx playwright install`,
+          ``,
+          `If your project does not yet depend on Playwright, first install the`,
+          `applicable npm package (most commonly @playwright/test), and`,
+          `then run Playwright's install command to download the browsers:`,
+          ``,
+          `    npm install @playwright/test`,
+          `    npx playwright install`,
+          ``,
+        ].join('\n'),
+        1
+      )
+    );
+  }
+  if (options.shell === false && options.onlyShell) {
     throw new Error(`Only one of --no-shell and --only-shell can be specified`);
+  }
   const shell = options.shell === false ? 'no' : options.onlyShell ? 'only' : undefined;
   const executables = registry.resolveBrowsers(args, { shell });
-  if (options.withDeps)
+  if (options.withDeps) {
     await registry.installDeps(executables, !!options.dryRun);
-  if (options.dryRun && options.list)
+  }
+  if (options.dryRun && options.list) {
     throw new Error(`Only one of --dry-run and --list can be specified`);
+  }
   if (options.dryRun) {
     for (const executable of executables) {
       console.log(registry.calculateDownloadTitle(executable));
@@ -125,8 +153,9 @@ export async function installBrowsers(args: string[], options: { withDeps?: bool
       if (executable.downloadURLs?.length) {
         const [url, ...fallbacks] = executable.downloadURLs;
         console.log(`  Download url:        ${url}`);
-        for (let i = 0; i < fallbacks.length; ++i)
+        for (let i = 0; i < fallbacks.length; ++i) {
           console.log(`  Download fallback ${i + 1}: ${fallbacks[i]}`);
+        }
       }
       console.log(``);
     }
@@ -147,7 +176,9 @@ export async function uninstallBrowsers(options: { all?: boolean }) {
   await registry.uninstall(!!options.all).then(({ numberOfBrowsersLeft }) => {
     if (!options.all && numberOfBrowsersLeft > 0) {
       console.log('Successfully uninstalled Playwright browsers for the current Playwright installation.');
-      console.log(`There are still ${numberOfBrowsersLeft} browsers left, used by other Playwright installations.\nTo uninstall Playwright browsers for all installations, re-run with --all flag.`);
+      console.log(
+        `There are still ${numberOfBrowsersLeft} browsers left, used by other Playwright installations.\nTo uninstall Playwright browsers for all installations, re-run with --all flag.`
+      );
     }
   });
 }

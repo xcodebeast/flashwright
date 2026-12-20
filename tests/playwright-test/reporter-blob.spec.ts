@@ -31,7 +31,7 @@ const POSITIVE_STATUS_MARK = DOES_NOT_SUPPORT_UTF8_IN_TERMINAL ? 'ok' : '✓ ';
 const NEGATIVE_STATUS_MARK = DOES_NOT_SUPPORT_UTF8_IN_TERMINAL ? 'x ' : '✘ ';
 
 const test = baseTest.extend<{
-  showReport: (reportFolder?: string) => Promise<void>
+  showReport: (reportFolder?: string) => Promise<void>;
 }>({
   showReport: async ({ page }, use) => {
     let server: HttpServer | undefined;
@@ -42,12 +42,12 @@ const test = baseTest.extend<{
       await page.goto(server.urlPrefix('precise'));
     });
     await server?.stop();
-  }
+  },
 });
 
 test.use({ channel: 'chrome' });
 test.slow(!!process.env.CI);
-// Slow tests are 90s.
+/** Slow tests are 90s. */
 const expect = baseExpect.configure({ timeout: process.env.CI ? 75000 : 25000 });
 
 test.describe.configure({ mode: 'parallel' });
@@ -128,7 +128,7 @@ test('should call methods in right order', async ({ runInlineTest, mergeReports 
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/3` });
   await runInlineTest(files, { shard: `3/3` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -176,9 +176,15 @@ test('should fail merge and report error when reporter throws in onEnd', async (
   await runInlineTest(files, { shard: `1/2` });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
 
-  // Merge through the dot reporter so the reporter error is surfaced, and the
-  // throwing reporter to fail the merge command.
-  const { exitCode, output } = await mergeReports(reportDir, {}, { additionalArgs: ['--reporter', 'dot,' + test.info().outputPath('throwing-reporter.js')] });
+  /**
+   * Merge through the dot reporter so the reporter error is surfaced, and the
+   * throwing reporter to fail the merge command.
+   */
+  const { exitCode, output } = await mergeReports(
+    reportDir,
+    {},
+    { additionalArgs: ['--reporter', 'dot,' + test.info().outputPath('throwing-reporter.js')] }
+  );
   expect(exitCode).toBe(1);
   expect(output).toContain('Error in merge onEnd!');
 });
@@ -234,15 +240,20 @@ test('should merge into html with dependencies', async ({ runInlineTest, mergeRe
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
   const totalShards = 3;
-  for (let i = 0; i < totalShards; i++)
+  for (let i = 0; i < totalShards; i++) {
     await runInlineTest(files, { shard: `${i + 1}/${totalShards}` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
+  }
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
-  expect(reportFiles).toEqual([expect.stringMatching(/report-.*.zip/), expect.stringMatching(/report-.*.zip/), expect.stringMatching(/report-.*.zip/)]);
-  const { exitCode, output } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  expect(reportFiles).toEqual([
+    expect.stringMatching(/report-.*.zip/),
+    expect.stringMatching(/report-.*.zip/),
+    expect.stringMatching(/report-.*.zip/),
+  ]);
+  const { exitCode, output } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   expect(output).not.toContain('To open last HTML report run:');
@@ -256,10 +267,16 @@ test('should merge into html with dependencies', async ({ runInlineTest, mergeRe
   await expect(page.locator('.subnav-item:has-text("Skipped") .counter')).toHaveText('3');
 
   await expect(page.locator('.test-file-test .test-file-title')).toHaveText([
-    'failing 1', 'flaky 1', 'math 1',
-    'failing 2', 'math 2',
-    'flaky 2', 'math 3',
-    'login once', 'login once', 'login once',
+    'failing 1',
+    'flaky 1',
+    'math 1',
+    'failing 2',
+    'math 2',
+    'flaky 2',
+    'math 3',
+    'login once',
+    'login once',
+    'login once',
   ]);
 
   for (let i = 0; i < 3; i++) {
@@ -300,7 +317,7 @@ test('should merge blob into blob', async ({ runInlineTest, mergeReports, showRe
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -313,7 +330,11 @@ test('should merge blob into blob', async ({ runInlineTest, mergeReports, showRe
   }
   {
     const compinedBlobReportDir = test.info().outputPath('blob-report');
-    const { exitCode } = await mergeReports(compinedBlobReportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html,json'] });
+    const { exitCode } = await mergeReports(
+      compinedBlobReportDir,
+      { PLAYWRIGHT_HTML_OPEN: 'never' },
+      { additionalArgs: ['--reporter', 'html,json'] }
+    );
     expect(exitCode).toBe(0);
     expect(fs.existsSync(test.info().outputPath('report.json'))).toBe(true);
     await showReport();
@@ -325,11 +346,14 @@ test('should merge blob into blob', async ({ runInlineTest, mergeReports, showRe
   }
 });
 
-test('should produce consistent step ids', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31023' },
-}, async ({ runInlineTest, mergeReports, showReport, page }) => {
-  const files = {
-    'playwright.config.ts': `
+test(
+  'should produce consistent step ids',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31023' },
+  },
+  async ({ runInlineTest, mergeReports, showReport, page }) => {
+    const files = {
+      'playwright.config.ts': `
       module.exports = {
         retries: 1,
         reporter: [
@@ -338,24 +362,25 @@ test('should produce consistent step ids', {
         ]
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('math 1', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  };
-  await runInlineTest(files);
-  const reportDir = test.info().outputPath('blob-report');
-  const reportFiles = await fs.promises.readdir(reportDir);
-  reportFiles.sort();
-  expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip']);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html,json'] });
-  expect(exitCode).toBe(0);
-  await showReport();
-  await expect(page.locator('.subnav-item:has-text("All") .counter')).toHaveText('2');
-  await expect(page.locator('.subnav-item:has-text("Passed") .counter')).toHaveText('2');
-});
+    `,
+    };
+    await runInlineTest(files);
+    const reportDir = test.info().outputPath('blob-report');
+    const reportFiles = await fs.promises.readdir(reportDir);
+    reportFiles.sort();
+    expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip']);
+    const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html,json'] });
+    expect(exitCode).toBe(0);
+    await showReport();
+    await expect(page.locator('.subnav-item:has-text("All") .counter')).toHaveText('2');
+    await expect(page.locator('.subnav-item:has-text("Passed") .counter')).toHaveText('2');
+  }
+);
 
 test('be able to merge incomplete shards', async ({ runInlineTest, mergeReports, showReport, page }) => {
   const reportDir = test.info().outputPath('blob-report');
@@ -392,7 +417,7 @@ test('be able to merge incomplete shards', async ({ runInlineTest, mergeReports,
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/3` });
   await runInlineTest(files, { shard: `3/3` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -400,7 +425,7 @@ test('be able to merge incomplete shards', async ({ runInlineTest, mergeReports,
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual([expect.stringMatching(/report-.*.zip/), expect.stringMatching(/report-.*.zip/)]);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   await showReport();
@@ -439,7 +464,7 @@ test('total time is from test run not from merge', async ({ runInlineTest, merge
   await runInlineTest(files, { shard: `1/2` });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
 
-  const { exitCode, output } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode, output } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   expect(output).not.toContain('To open last HTML report run:');
@@ -450,7 +475,7 @@ test('total time is from test run not from merge', async ({ runInlineTest, merge
   await expect(page.locator('.subnav-item:has-text("Passed") .counter')).toHaveText('2');
 
   const durationText = await page.getByTestId('overall-duration').textContent();
-  // "Total time: 2.1s"
+  /** "Total time: 2.1s" */
   const time = /Total time: (\d+)(\.\d+)?s/.exec(durationText);
   expect(time).toBeTruthy();
   expect(parseInt(time[1], 10)).toBeGreaterThanOrEqual(2);
@@ -497,21 +522,29 @@ test('merge into list report by default', async ({ runInlineTest, mergeReports }
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
 
   const totalShards = 3;
-  for (let i = 0; i < totalShards; i++)
+  for (let i = 0; i < totalShards; i++) {
     await runInlineTest(files, { shard: `${i + 1}/${totalShards}` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
+  }
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip', 'report-3.zip']);
-  const { exitCode, output } = await mergeReports(reportDir, { PW_TEST_DEBUG_REPORTERS: '1', PLAYWRIGHT_LIST_PRINT_STEPS: '1', PLAYWRIGHT_FORCE_TTY: '80' }, { additionalArgs: ['--reporter', 'list'] });
+  const { exitCode, output } = await mergeReports(
+    reportDir,
+    { PW_TEST_DEBUG_REPORTERS: '1', PLAYWRIGHT_LIST_PRINT_STEPS: '1', PLAYWRIGHT_FORCE_TTY: '80' },
+    { additionalArgs: ['--reporter', 'list'] }
+  );
   expect(exitCode).toBe(0);
 
   const text = stripAnsi(output);
   expect(text).toContain('Running 10 tests using 3 workers');
-  const lines = text.split('\n').filter(l => l.match(/^#.* :/)).map(l => l.replace(/[.\d]+m?s/, 'Xms'));
+  const lines = text
+    .split('\n')
+    .filter(l => l.match(/^#.* :/))
+    .map(l => l.replace(/[.\d]+m?s/, 'Xms'));
   expect(lines).toEqual([
     `#0 :       1 a.test.js:3:11 › math 1`,
     `#0 :   ${POSITIVE_STATUS_MARK}  1 a.test.js:3:11 › math 1 (Xms)`,
@@ -585,7 +618,7 @@ test('should print progress', async ({ runInlineTest, mergeReports }) => {
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
 
   await runInlineTest(files, { shard: `1/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -637,30 +670,30 @@ test('preserve attachments', async ({ runInlineTest, mergeReports, showReport, p
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` });
 
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip']);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   await showReport();
 
   await page.getByText('first').click();
   const downloadPromise = page.waitForEvent('download');
-  // Check file attachment.
+  /** Check file attachment. */
   await page.getByRole('link', { name: 'file-attachment' }).click();
   const download = await downloadPromise;
-  // Check file attachment content.
+  /** Check file attachment content. */
   expect(await readAllFromStreamAsString(await download.createReadStream())).toEqual('hello!');
 
   await page.goBack();
 
   await page.getByText('failing 1').click();
-  await expect(page.getByText('\'text-attachment\', { body: \'hi!\'')).toBeVisible();
+  await expect(page.getByText("'text-attachment', { body: 'hi!'")).toBeVisible();
 });
 
 test('generate html with attachment urls', async ({ runInlineTest, mergeReports, page, server }) => {
@@ -700,19 +733,20 @@ test('generate html with attachment urls', async ({ runInlineTest, mergeReports,
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` });
 
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip']);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   const htmlReportDir = test.info().outputPath('playwright-report');
-  for (const entry of await fs.promises.readdir(htmlReportDir))
+  for (const entry of await fs.promises.readdir(htmlReportDir)) {
     await fs.promises.cp(path.join(htmlReportDir, entry), path.join(reportDir, entry), { recursive: true });
+  }
 
   const oldServeFile = server.serveFile;
   server.serveFile = async (req, res) => {
@@ -725,21 +759,25 @@ test('generate html with attachment urls', async ({ runInlineTest, mergeReports,
   await page.getByText('first').click();
 
   const downloadPromise = page.waitForEvent('download');
-  // Check file attachment.
+  /** Check file attachment. */
   await page.getByRole('link', { name: 'file-attachment' }).click();
   const download = await downloadPromise;
-  // Check file attachment content.
+  /** Check file attachment content. */
   expect(await readAllFromStreamAsString(await download.createReadStream())).toEqual('hello!');
 
   await page.goBack();
 
-  // Check inline attachment.
+  /** Check inline attachment. */
   await page.getByText('failing 1').click();
-  await expect(page.getByText('\'text-attachment\', { body: \'hi!\'')).toBeVisible();
+  await expect(page.getByText("'text-attachment', { body: 'hi!'")).toBeVisible();
   await page.goBack();
 
-  // Check that trace loads.
-  await page.locator('.test-file-test').filter({ hasText: /failing 1/ }).getByRole('link', { name: 'View Trace' }).click();
+  /** Check that trace loads. */
+  await page
+    .locator('.test-file-test')
+    .filter({ hasText: /failing 1/ })
+    .getByRole('link', { name: 'View Trace' })
+    .click();
   await expect(page).toHaveTitle('Playwright Trace Viewer');
   await expect(page).toMatchAriaSnapshot(`
     - tree:
@@ -776,7 +814,7 @@ test('resource names should not clash between runs', async ({ runInlineTest, sho
         fs.writeFileSync(attachmentPath, 'bye!');
         test.info().attachments.push({ name: 'file-attachment', path: attachmentPath, contentType: 'text/plain' });
       });
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -785,13 +823,13 @@ test('resource names should not clash between runs', async ({ runInlineTest, sho
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip']);
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   await showReport();
 
   const fileAttachment = page.getByRole('link', { name: 'file-attachment' });
-  // Check first attachment content.
+  /** Check first attachment content. */
   {
     await page.getByText('first').click();
     await expect(fileAttachment).toBeVisible();
@@ -803,7 +841,7 @@ test('resource names should not clash between runs', async ({ runInlineTest, sho
     await page.goBack();
   }
 
-  // Check second attachment content.
+  /** Check second attachment content. */
   {
     await page.getByText('failing 2').click();
     await expect(fileAttachment).toBeVisible();
@@ -850,23 +888,23 @@ test('multiple output reports', async ({ runInlineTest, mergeReports, showReport
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` });
 
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip']);
-  const { exitCode, output } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html,line'] });
+  const { exitCode, output } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html,line'] });
   expect(exitCode).toBe(0);
 
-  // Check that line reporter was called.
+  /** Check that line reporter was called. */
   const text = stripAnsi(output);
   expect(text).toContain('Running 3 tests using 1 worker');
   expect(text).toContain('[1/3] a.test.js:5:11 › first');
   expect(text).toContain('a.test.js:13:11 › failing 1 (retry #1)');
 
-  // Check html report presence.
+  /** Check html report presence. */
   await showReport();
   await expect(page.getByText('first')).toBeVisible();
 });
@@ -910,7 +948,7 @@ test('multiple output reports based on config', async ({ runInlineTest, mergeRep
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -924,16 +962,16 @@ test('multiple output reports based on config', async ({ runInlineTest, mergeRep
   });
   expect(exitCode).toBe(0);
 
-  // Check that line reporter was called.
+  /** Check that line reporter was called. */
   const text = stripAnsi(output);
   expect(text).toContain('Running 6 tests using 2 workers');
   expect(text).toContain('[1/6] a.test.js:5:11 › first');
   expect(text).toContain('a.test.js:13:11 › failing 1 (retry #1)');
 
-  // Check html report presence.
+  /** Check html report presence. */
   expect((await fs.promises.stat(test.info().outputPath('merged/html/index.html'))).isFile).toBeTruthy();
 
-  // Check report presence.
+  /** Check report presence. */
   const mergedBlobReportFiles = await fs.promises.readdir(test.info().outputPath('merged/merged-blob'));
   expect(mergedBlobReportFiles).toEqual(['report.zip']);
 });
@@ -982,12 +1020,12 @@ test('onError in the report', async ({ runInlineTest, mergeReports, showReport, 
         expect(test.info().retry).toBe(1);
       });
       test.skip('skipped 3', async ({}) => {});
-    `
+    `,
   };
   const result = await runInlineTest(files, { shard: `1/3` }, { GLOBAL_TAG: '@macos-node16-ttest' });
   expect(result.exitCode).toBe(1);
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
 
   await showReport();
@@ -1003,23 +1041,23 @@ test('onError in the report', async ({ runInlineTest, mergeReports, showReport, 
 test('preserve config fields', async ({ runInlineTest, mergeReports }) => {
   const reportDir = test.info().outputPath('blob-report');
   const config: PlaywrightTestConfig = {
-    // Runner options:
+    /** Runner options: */
     globalTimeout: 202300,
     failOnFlakyTests: true,
     maxFailures: 3,
     metadata: {
-      'a': 'b',
-      'b': 100,
+      a: 'b',
+      b: 100,
     },
     workers: 1,
     retries: 1,
     reporter: [['blob', { outputDir: `${reportDir.replace(/\\/g, '/')}` }]],
-    // Reporter options:
+    /** Reporter options: */
     reportSlowTests: {
       max: 7,
       threshold: 15_000,
     },
-    quiet: true
+    quiet: true,
   };
   const files = {
     'echo-reporter.js': `
@@ -1052,7 +1090,7 @@ test('preserve config fields', async ({ runInlineTest, mergeReports }) => {
       test('math 3', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   };
 
   await runInlineTest(files, { shard: `1/3`, workers: 1 });
@@ -1063,17 +1101,21 @@ test('preserve config fields', async ({ runInlineTest, mergeReports }) => {
       max: 2,
       threshold: 1_000,
     },
-    quiet: false
+    quiet: false,
   };
   await fs.promises.writeFile(test.info().outputPath('merge.config.ts'), `module.exports = ${JSON.stringify(mergeConfig, null, 2)};`);
 
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip', 'report-3.zip']);
-  const { exitCode } = await mergeReports(reportDir, {}, { additionalArgs: ['--reporter', test.info().outputPath('echo-reporter.js'), '-c', test.info().outputPath('merge.config.ts')] });
+  const { exitCode } = await mergeReports(
+    reportDir,
+    {},
+    { additionalArgs: ['--reporter', test.info().outputPath('echo-reporter.js'), '-c', test.info().outputPath('merge.config.ts')] }
+  );
   expect(exitCode).toBe(0);
   const json = JSON.parse(fs.readFileSync(test.info().outputPath('config.json')).toString());
-  // Test shard parameters.
+  /** Test shard parameters. */
   expect(json.rootDir).toBe(test.info().outputDir);
   expect(json.globalTimeout).toBe(config.globalTimeout);
   expect(json.maxFailures).toBe(config.maxFailures);
@@ -1082,7 +1124,7 @@ test('preserve config fields', async ({ runInlineTest, mergeReports }) => {
   expect(json.workers).toBe(2);
   expect(json.version).toBeTruthy();
   expect(json.version).not.toEqual(test.info().config.version);
-  // Reporter config parameters.
+  /** Reporter config parameters. */
   expect(json.reportSlowTests).toEqual(mergeConfig.reportSlowTests);
   expect(json.configFile).toEqual(test.info().outputPath('merge.config.ts'));
   expect(json.quiet).toEqual(mergeConfig.quiet);
@@ -1227,11 +1269,17 @@ test('preserve steps in html report', async ({ runInlineTest, mergeReports, show
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report.zip']);
-  // Run merger in a different directory to make sure relative paths will not be resolved
-  // relative to the current directory.
+  /**
+   * Run merger in a different directory to make sure relative paths will not be resolved
+   * relative to the current directory.
+   */
   const mergeCwd = test.info().outputPath('foo');
   await fs.promises.mkdir(mergeCwd, { recursive: true });
-  const { exitCode, output } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'], cwd: mergeCwd });
+  const { exitCode, output } = await mergeReports(
+    reportDir,
+    { PLAYWRIGHT_HTML_OPEN: 'never' },
+    { additionalArgs: ['--reporter', 'html'], cwd: mergeCwd }
+  );
   expect(exitCode).toBe(0);
 
   expect(output).not.toContain('To open last HTML report run:');
@@ -1246,11 +1294,11 @@ test('preserve steps in html report', async ({ runInlineTest, mergeReports, show
   await page.getByText('Before Hooks').click();
   await page.getByText('beforeAll hook').click();
   await expect(page.getByText('Expect "toBe"')).toBeVisible();
-  // Collapse hooks.
+  /** Collapse hooks. */
   await page.getByText('Before Hooks').click();
   await expect(page.getByText('Expect "toBe"')).not.toBeVisible();
 
-  // Check that 'my step' location is relative.
+  /** Check that 'my step' location is relative. */
   await expect(page.getByText('— tests/a.test.js:7')).toBeVisible();
   await page.getByText('my step').click();
   await expect(page.getByText('Expect "toBe"')).toBeVisible();
@@ -1284,13 +1332,10 @@ test('preserve step params', async ({ runInlineTest, mergeReports }) => {
   await runInlineTest(files);
   const { exitCode, outputLines } = await mergeReports(reportDir, undefined, { additionalArgs: ['--reporter', './params-reporter.js'] });
   expect(exitCode).toBe(0);
-  expect(outputLines).toEqual([
-    `Navigate about:blank | {"url":"about:blank"}`,
-    `my step my subtitle | {"foo":"bar","count":7}`,
-  ]);
+  expect(outputLines).toEqual([`Navigate about:blank | {"url":"about:blank"}`, `my step my subtitle | {"foo":"bar","count":7}`]);
 });
 
-test('support fileName option', async ({ runInlineTest, mergeReports }) => {
+test('support fileName option', async ({ runInlineTest, mergeReports: _mergeReports }) => {
   const files = (fileSuffix: string) => ({
     'playwright.config.ts': `
       module.exports = {
@@ -1314,7 +1359,7 @@ test('support fileName option', async ({ runInlineTest, mergeReports }) => {
   expect(reportFiles.sort()).toEqual(['report-one.zip', 'report-two.zip']);
 });
 
-test('support PLAYWRIGHT_BLOB_OUTPUT_DIR env variable', async ({ runInlineTest, mergeReports }) => {
+test('support PLAYWRIGHT_BLOB_OUTPUT_DIR env variable', async ({ runInlineTest, mergeReports: _mergeReports }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30091' });
   const files = {
     'playwright.config.ts': `
@@ -1338,7 +1383,7 @@ test('support PLAYWRIGHT_BLOB_OUTPUT_DIR env variable', async ({ runInlineTest, 
   expect(reportFiles.sort()).toEqual(['report.zip']);
 });
 
-test('support PLAYWRIGHT_BLOB_OUTPUT_NAME env variable', async ({ runInlineTest, mergeReports }) => {
+test('support PLAYWRIGHT_BLOB_OUTPUT_NAME env variable', async ({ runInlineTest, mergeReports: _mergeReports }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30091' });
   const files = {
     'playwright.config.ts': `
@@ -1363,7 +1408,7 @@ test('support PLAYWRIGHT_BLOB_OUTPUT_NAME env variable', async ({ runInlineTest,
   expect(reportFiles.sort()).toEqual(['report-one.zip', 'report-two.zip']);
 });
 
-test('support outputFile option', async ({ runInlineTest, mergeReports }) => {
+test('support outputFile option', async ({ runInlineTest, mergeReports: _mergeReports }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30091' });
   const files = (fileSuffix: string) => ({
     'playwright.config.ts': `
@@ -1388,7 +1433,7 @@ test('support outputFile option', async ({ runInlineTest, mergeReports }) => {
   expect(reportFiles.sort()).toEqual(['report-one.zip', 'report-two.zip']);
 });
 
-test('support PLAYWRIGHT_BLOB_OUTPUT_FILE environment variable', async ({ runInlineTest, mergeReports }) => {
+test('support PLAYWRIGHT_BLOB_OUTPUT_FILE environment variable', async ({ runInlineTest, mergeReports: _mergeReports }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30091' });
   const files = {
     'playwright.config.ts': `
@@ -1446,20 +1491,26 @@ test('keep projects with same name different global tag separate', async ({ runI
   const reportFiles = await fs.promises.readdir(reportDir);
   expect(reportFiles.sort()).toEqual(['report-1b98925.zip', 'report-562ed66.zip']);
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
   await showReport();
   await expect(page.locator('.subnav-item:has-text("Passed") .counter')).toHaveText('1');
   await expect(page.locator('.subnav-item:has-text("Failed") .counter')).toHaveText('1');
 
-  await page.getByText(/test 1.*first/).getByRole('link', { name: 'test' }).click();
+  await page
+    .getByText(/test 1.*first/)
+    .getByRole('link', { name: 'test' })
+    .click();
   await expect(page.getByText('Errors')).toBeVisible();
   await page.goBack();
-  await page.getByText(/test 1.*second/).getByRole('link', { name: 'test' }).click();
+  await page
+    .getByText(/test 1.*second/)
+    .getByRole('link', { name: 'test' })
+    .click();
   await expect(page.getByText('Errors')).not.toBeVisible();
 });
 
-test('no reports error', async ({ runInlineTest, mergeReports }) => {
+test('no reports error', async ({ runInlineTest: _runInlineTest, mergeReports }) => {
   const reportDir = test.info().outputPath('blob-report');
   fs.mkdirSync(reportDir, { recursive: true });
   const { exitCode, output } = await mergeReports(reportDir);
@@ -1468,19 +1519,24 @@ test('no reports error', async ({ runInlineTest, mergeReports }) => {
 });
 
 test('blob-report should be next to package.json', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'foo/package.json': `{ "name": "foo" }`,
-    // unused config along "search path"
-    'foo/bar/playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'foo/package.json': `{ "name": "foo" }`,
+      /** unused config along "search path" */
+      'foo/bar/playwright.config.js': `
       module.exports = { projects: [ {} ] };
     `,
-    'foo/bar/baz/tests/a.spec.js': `
+      'foo/bar/baz/tests/a.spec.js': `
       import { test, expect } from '@playwright/test';
       const fs = require('fs');
       test('pass', ({}, testInfo) => {
       });
     `,
-  }, { reporter: 'blob' }, {}, { cwd: 'foo/bar/baz/tests' });
+    },
+    { reporter: 'blob' },
+    {},
+    { cwd: 'foo/bar/baz/tests' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(fs.existsSync(testInfo.outputPath('blob-report'))).toBe(false);
@@ -1502,7 +1558,7 @@ test('blob report should include version', async ({ runInlineTest }) => {
       test('test 1', async ({}) => {});
     `,
   };
-  // CI/1 is a part of user agent string, make sure it matches in the nested test runner.
+  /** CI/1 is a part of user agent string, make sure it matches in the nested test runner. */
   await runInlineTest(files, undefined, { CI: process.env.CI });
   const reportFiles = await fs.promises.readdir(reportDir);
   expect(reportFiles).toEqual(['report.zip']);
@@ -1517,7 +1573,10 @@ async function extractReport(reportZipFile: string, unzippedReportDir: string): 
   await extractZip(reportZipFile, { dir: unzippedReportDir });
   const reportFile = path.join(unzippedReportDir, 'report.jsonl');
   const data = await fs.promises.readFile(reportFile, 'utf8');
-  const events = data.split('\n').filter(Boolean).map(line => JSON.parse(line));
+  const events = data
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line));
   return events;
 }
 
@@ -1526,16 +1585,18 @@ async function zipReport(events: any[], zipFilePath: string) {
   const zipFile = new yazl.ZipFile();
   const zipFinishPromise = new Promise((resolve, reject) => {
     (zipFile as any).on('error', error => reject(error));
-    zipFile.outputStream.pipe(fs.createWriteStream(zipFilePath)).on('close', () => {
-      resolve(undefined);
-    }).on('error', error => reject(error));
+    zipFile.outputStream
+      .pipe(fs.createWriteStream(zipFilePath))
+      .on('close', () => {
+        resolve(undefined);
+      })
+      .on('error', error => reject(error));
   });
   const content = Readable.from(lines);
   zipFile.addReadStream(content, 'report.jsonl');
   zipFile.end();
   await zipFinishPromise;
 }
-
 
 test('merge-reports should throw if report version is from the future', async ({ runInlineTest, mergeReports }) => {
   const reportDir = test.info().outputPath('blob-report');
@@ -1560,7 +1621,7 @@ test('merge-reports should throw if report version is from the future', async ({
   const reportFiles = await fs.promises.readdir(reportDir);
   expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip']);
 
-  // Extract report and modify version.
+  /** Extract report and modify version. */
   const reportZipFile = test.info().outputPath('blob-report', reportFiles[1]);
   const events = await extractReport(reportZipFile, test.info().outputPath('tmp'));
 
@@ -1568,14 +1629,13 @@ test('merge-reports should throw if report version is from the future', async ({
   expect(metadataEvent.params.version).toBeTruthy();
   ++metadataEvent.params.version;
 
-  // Zip it back.
+  /** Zip it back. */
   await fs.promises.rm(reportZipFile, { force: true });
   await zipReport(events, reportZipFile);
 
-  const { exitCode, output } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode, output } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(1);
   expect(output).toContain(`Error: Blob report report-2.zip was created with a newer version of Playwright.`);
-
 });
 
 test('merge-reports should merge old attachments (pre-1.53)', async ({ runInlineTest, mergeReports }) => {
@@ -1602,13 +1662,16 @@ test('merge-reports should merge old attachments (pre-1.53)', async ({ runInline
 
   await fs.promises.copyFile(path.join(__dirname, '../assets/blob-1.52.zip'), path.join(reportDir, 'blob-1.42.zip'));
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html', '--config', 'merge.config.ts'] });
+  const { exitCode } = await mergeReports(
+    reportDir,
+    { PLAYWRIGHT_HTML_OPEN: 'never' },
+    { additionalArgs: ['--reporter', 'html', '--config', 'merge.config.ts'] }
+  );
   expect(exitCode).toBe(0);
 
   const assets = await fs.promises.readdir(path.join(test.info().outputPath('playwright-report'), 'data'));
-  expect(new Set(assets)).toEqual(new Set([
-    '4b6deb4234e5c2dc92efc6e604624e9481e8ae57.png', // screenshot
-  ]));
+  /** screenshot */
+  expect(new Set(assets)).toEqual(new Set(['4b6deb4234e5c2dc92efc6e604624e9481e8ae57.png']));
 });
 
 test('should merge blob reports with same name', async ({ runInlineTest, mergeReports, showReport, page }) => {
@@ -1641,7 +1704,7 @@ test('should merge blob reports with same name', async ({ runInlineTest, mergeRe
         expect(1).toBe(2);
       });
       test.skip('skipped 2', async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files);
   const reportZip = test.info().outputPath('blob-report', 'report.zip');
@@ -1649,7 +1712,7 @@ test('should merge blob reports with same name', async ({ runInlineTest, mergeRe
   await fs.promises.cp(reportZip, path.join(allReportsDir, 'report-1.zip'));
   await fs.promises.cp(reportZip, path.join(allReportsDir, 'report-2.zip'));
 
-  const { exitCode } = await mergeReports(allReportsDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(allReportsDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
   await showReport();
   await expect(page.locator('.subnav-item:has-text("All") .counter')).toHaveText('10');
@@ -1698,7 +1761,9 @@ test('reporter list in the custom config', async ({ runInlineTest, mergeReports 
   };
   await runInlineTest(files);
 
-  const { exitCode, output } = await mergeReports(reportDir, undefined, { additionalArgs: ['--config', test.info().outputPath('merged/playwright.config.ts')] });
+  const { exitCode, output } = await mergeReports(reportDir, undefined, {
+    additionalArgs: ['--config', test.info().outputPath('merged/playwright.config.ts')],
+  });
   expect(exitCode).toBe(0);
 
   const text = stripAnsi(output);
@@ -1802,17 +1867,18 @@ test('merge reports same rootDirs', async ({ runInlineTest, mergeReports }) => {
   expect(output).toContain(`test: ${test.info().outputPath('tests', 'dir2', 'b.test.js')}`);
 });
 
-
 function patchPathSeparators(json: any) {
-  const from = (path.sep === '/') ? /\//g : /\\/g;
-  const to = (path.sep === '/') ? '\\' : '/';
+  const from = path.sep === '/' ? /\//g : /\\/g;
+  const to = path.sep === '/' ? '\\' : '/';
 
   function patchPathSeparatorsRecursive(obj: any) {
-    if (typeof obj !== 'object')
+    if (typeof obj !== 'object') {
       return;
+    }
     for (const key in obj) {
-      if (/file|dir|path|^title$/i.test(key) && typeof obj[key] === 'string')
+      if (/file|dir|path|^title$/i.test(key) && typeof obj[key] === 'string') {
         obj[key] = obj[key].replace(from, to);
+      }
       patchPathSeparatorsRecursive(obj[key]);
     }
   }
@@ -1864,16 +1930,16 @@ test('merge reports with different rootDirs and path separators', async ({ runIn
   const allReportsDir = test.info().outputPath('all-blob-reports');
   await fs.promises.mkdir(allReportsDir, { recursive: true });
 
-  // Extract report and change path separators.
+  /** Extract report and change path separators. */
   const reportZipFile = test.info().outputPath('dir1', 'blob-report', 'report.zip');
   const events = await extractReport(reportZipFile, test.info().outputPath('tmp'));
   events.forEach(patchPathSeparators);
 
-  // Zip it back.
+  /** Zip it back. */
   const report1 = path.join(allReportsDir, 'report-1.zip');
   await zipReport(events, report1);
 
-  // Copy second report as is.
+  /** Copy second report as is. */
   await fs.promises.cp(test.info().outputPath('dir2', 'blob-report', 'report.zip'), path.join(allReportsDir, 'report-2.zip'));
 
   {
@@ -1925,12 +1991,12 @@ test('merge reports without --config preserves path separators', async ({ runInl
   const allReportsDir = test.info().outputPath('all-blob-reports');
   await fs.promises.mkdir(allReportsDir, { recursive: true });
 
-  // Extract report and change path separators.
+  /** Extract report and change path separators. */
   const reportZipFile = test.info().outputPath('dir1', 'blob-report', 'report.zip');
   const events = await extractReport(reportZipFile, test.info().outputPath('tmp'));
   events.forEach(patchPathSeparators);
 
-  // Zip it back.
+  /** Zip it back. */
   const report1 = path.join(allReportsDir, 'report-1.zip');
   await zipReport(events, report1);
 
@@ -1981,7 +2047,7 @@ test('merge reports should preserve attachments', async ({ runInlineTest, mergeR
         await test.info().attach('file-attachment8', { path: attachmentPath });
         await test.info().attachments.push({ name: 'file-attachment9', path: attachmentPath, contentType: 'application/json' });
       });
-    `
+    `,
   };
   await runInlineTest(files, { shard: `1/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
   await runInlineTest(files, { shard: `2/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
@@ -1989,14 +2055,14 @@ test('merge reports should preserve attachments', async ({ runInlineTest, mergeR
   const reportFiles = await fs.promises.readdir(reportDir);
   reportFiles.sort();
   expect(reportFiles).toEqual(['report-1.zip', 'report-2.zip']);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'blob,html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'blob,html'] });
   expect(exitCode).toBe(0);
 
   const reportZipFile = test.info().outputPath('blob-report', 'report.zip');
   const events = await extractReport(reportZipFile, test.info().outputPath('tmp'));
 
   type Attachment = Omit<JSONReportTestResult['attachments'][number], 'path'> & {
-    path: any
+    path: any;
   };
 
   const attachment1: Attachment = { name: 'file-attachment1', path: expect.stringContaining(''), contentType: 'text/plain' };
@@ -2012,24 +2078,26 @@ test('merge reports should preserve attachments', async ({ runInlineTest, mergeR
   const aAttachments = [attachment1, attachment2, attachment3, attachment4, attachment5, attachment6, attachment7];
   const bAttachments = [attachment8, attachment9];
 
-  const allStepAttachments = events.flatMap(e => e.method === 'onStepEnd' ? e?.params?.step?.attachments ?? [] : []);
+  const allStepAttachments = events.flatMap(e => (e.method === 'onStepEnd' ? (e?.params?.step?.attachments ?? []) : []));
   expect(allStepAttachments).toEqual([0, 2, 3, 6, 0]);
 
-  const allTestAttachments = events.flatMap(e => e.method === 'onAttach' ? e?.params?.attachments ?? [] : []);
+  const allTestAttachments = events.flatMap(e => (e.method === 'onAttach' ? (e?.params?.attachments ?? []) : []));
   expect(allTestAttachments).toEqual([...aAttachments, ...bAttachments]);
 
   await showReport();
 
   {
     await page.getByRole('link', { name: 'Attachment A' }).click();
-    for (const attachment of aAttachments)
+    for (const attachment of aAttachments) {
       await expect(page.getByRole('link', { name: attachment.name })).toBeVisible();
+    }
     await page.goBack();
   }
   {
     await page.getByRole('link', { name: 'Attachment B' }).click();
-    for (const attachment of bAttachments)
+    for (const attachment of bAttachments) {
       await expect(page.getByRole('link', { name: attachment.name })).toBeVisible();
+    }
     await page.goBack();
   }
 });
@@ -2081,24 +2149,38 @@ test('merge reports must not change test ids when there is no need to', async ({
   let testIdsFromShard2: string[];
   let testIdsFromMergedReport: string[];
   {
-    const { exitCode, outputLines } = await runInlineTest(files, { workers: 1 }, undefined, { additionalArgs: ['--config', test.info().outputPath('single-run.config.ts')] });
+    const { exitCode, outputLines } = await runInlineTest(files, { workers: 1 }, undefined, {
+      additionalArgs: ['--config', test.info().outputPath('single-run.config.ts')],
+    });
     expect(exitCode).toBe(0);
     testIdsFromSingleRun = outputLines.sort();
     expect(testIdsFromSingleRun.length).toEqual(3);
   }
   {
-    const { exitCode, outputLines } = await runInlineTest(files, { workers: 1 }, {}, { additionalArgs: ['--config', test.info().outputPath('shard-1.config.ts')] });
+    const { exitCode, outputLines } = await runInlineTest(
+      files,
+      { workers: 1 },
+      {},
+      { additionalArgs: ['--config', test.info().outputPath('shard-1.config.ts')] }
+    );
     expect(exitCode).toBe(0);
     testIdsFromShard1 = outputLines.sort();
   }
   {
-    const { exitCode, outputLines } = await runInlineTest(files, { workers: 1 }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' }, { additionalArgs: ['--config', test.info().outputPath('shard-2.config.ts')] });
+    const { exitCode, outputLines } = await runInlineTest(
+      files,
+      { workers: 1 },
+      { PWTEST_BLOB_DO_NOT_REMOVE: '1' },
+      { additionalArgs: ['--config', test.info().outputPath('shard-2.config.ts')] }
+    );
     expect(exitCode).toBe(0);
     testIdsFromShard2 = outputLines.sort();
     expect([...testIdsFromShard1, ...testIdsFromShard2].sort()).toEqual(testIdsFromSingleRun);
   }
   {
-    const { exitCode, outputLines } = await mergeReports(test.info().outputPath('blob-report'), undefined, { additionalArgs: ['--config', test.info().outputPath('merge.config.ts')] });
+    const { exitCode, outputLines } = await mergeReports(test.info().outputPath('blob-report'), undefined, {
+      additionalArgs: ['--config', test.info().outputPath('merge.config.ts')],
+    });
     expect(exitCode).toBe(0);
     testIdsFromMergedReport = outputLines.sort();
     expect(testIdsFromMergedReport).toEqual(testIdsFromSingleRun);
@@ -2131,7 +2213,9 @@ test('TestSuite.project() should return owning project', async ({ runInlineTest,
   };
   await runInlineTest(files1);
 
-  const { exitCode, output } = await mergeReports(test.info().outputPath('blob-report'), undefined, { additionalArgs: ['--config', 'merge.config.ts'] });
+  const { exitCode, output } = await mergeReports(test.info().outputPath('blob-report'), undefined, {
+    additionalArgs: ['--config', 'merge.config.ts'],
+  });
   expect(exitCode).toBe(0);
   expect(output).toContain(`test project: my-project`);
 });
@@ -2208,23 +2292,23 @@ test('preserve static annotations when tests did not run', async ({ runInlineTes
       import { test, expect } from '@playwright/test';
       test('first', { annotation: [{ type: "sample", description: "uno" }] }, async ({}) => {});
       test.skip('second', { annotation: [{ type: "sample", description: "dos" }] }, async ({}) => {});
-    `
+    `,
   };
   await runInlineTest(files);
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
   await showReport();
 
-  // Show skipped tests.
+  /** Show skipped tests. */
   await page.getByText('Skipped').click();
 
-  // Check first annotation.
+  /** Check first annotation. */
   {
     await page.getByRole('link', { name: 'first' }).click();
     await expect(page.getByText('sample: uno')).toBeVisible();
     await page.goBack();
   }
-  // Check second annotation.
+  /** Check second annotation. */
   {
     await page.getByRole('link', { name: 'second' }).click();
     await expect(page.getByText('sample: dos')).toBeVisible();
@@ -2309,10 +2393,15 @@ test('should report duration across all shards', async ({ runInlineTest, mergeRe
   };
 
   await runInlineTest(files, { shard: `1/2`, workers: 1 });
-  await new Promise(f => setTimeout(f, 1500)); // Ensure different start times.
+  /** Ensure different start times. */
+  await new Promise(f => setTimeout(f, 1500));
   await runInlineTest(files, { shard: `2/2`, workers: 1 }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
 
-  const { exitCode, outputLines } = await mergeReports(reportDir, {}, { additionalArgs: ['--reporter', test.info().outputPath('reporter.js'), '-c', test.info().outputPath('playwright.config.ts')] });
+  const { exitCode, outputLines } = await mergeReports(
+    reportDir,
+    {},
+    { additionalArgs: ['--reporter', test.info().outputPath('reporter.js'), '-c', test.info().outputPath('playwright.config.ts')] }
+  );
   expect(exitCode).toBe(0);
 
   const { duration } = JSON.parse(outputLines[0]) as FullResult;
@@ -2351,7 +2440,7 @@ test('shard chart', async ({ runInlineTest, writeFiles, showReport, page, mergeR
   await runInlineTest({}, { shard: '1/2' }, { PWTEST_BLOB_DO_NOT_REMOVE: '1', BOT_TAG: '@mac' });
   await runInlineTest({}, { shard: '2/2' }, { PWTEST_BLOB_DO_NOT_REMOVE: '1', BOT_TAG: '@mac' });
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
   await showReport();
 
@@ -2372,7 +2461,7 @@ test('shard chart', async ({ runInlineTest, writeFiles, showReport, page, mergeR
 test('should populate projects in config when merging reports', async ({ runInlineTest, mergeReports }) => {
   const reportDir = test.info().outputPath('blob-report');
   class CustomReporter {
-    onBegin(config, suite) {
+    onBegin(config, _suite) {
       const projectNames = config.projects.map(p => p.name);
       console.log('%%' + JSON.stringify(projectNames));
     }
@@ -2427,7 +2516,7 @@ test('workerIndex is rebased', async ({ runInlineTest, writeFiles, showReport, p
   await runInlineTest({}, { shard: '1/2', workers: '1' }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
   await runInlineTest({}, { shard: '2/2', workers: '1' }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
 
-  const { exitCode } = await mergeReports(reportDir, { 'PLAYWRIGHT_HTML_OPEN': 'never' }, { additionalArgs: ['--reporter', 'html'] });
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_HTML_OPEN: 'never' }, { additionalArgs: ['--reporter', 'html'] });
   expect(exitCode).toBe(0);
   await showReport();
 

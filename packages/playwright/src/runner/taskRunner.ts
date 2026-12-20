@@ -26,7 +26,7 @@ import type { FullResult, TestError } from '../../types/testReporter';
 import type { InternalReporter } from '../reporters/internalReporter';
 
 type TaskPhase<Context> = (context: Context, errors: TestError[], softErrors: TestError[]) => Promise<void> | void;
-export type Task<Context> = { title: string, setup?: TaskPhase<Context>, teardown?: TaskPhase<Context> };
+export type Task<Context> = { title: string; setup?: TaskPhase<Context>; teardown?: TaskPhase<Context> };
 
 export class TaskRunner<Context> {
   private _tasks: Task<Context>[] = [];
@@ -51,7 +51,11 @@ export class TaskRunner<Context> {
     return status === 'passed' ? teardownStatus : status;
   }
 
-  async runDeferCleanup(context: Context, deadline: number, cancelPromise = new ManualPromise<void>()): Promise<{ status: FullResult['status'], cleanup: () => Promise<FullResult['status']> }> {
+  async runDeferCleanup(
+    context: Context,
+    deadline: number,
+    cancelPromise = new ManualPromise<void>()
+  ): Promise<{ status: FullResult['status']; cleanup: () => Promise<FullResult['status']> }> {
     const sigintWatcher = new SigIntWatcher();
     const timeoutWatcher = new TimeoutWatcher(deadline);
     const teardownRunner = new TaskRunner<Context>(this._reporter, this._globalTimeoutForError);
@@ -62,8 +66,9 @@ export class TaskRunner<Context> {
     const taskLoop = async () => {
       for (const task of this._tasks) {
         currentTaskName = task.title;
-        if (this._interrupted)
+        if (this._interrupted) {
           break;
+        }
         debug('pw:test:task')(`"${task.title}" started`);
         const errors: TestError[] = [];
         const softErrors: TestError[] = [];
@@ -74,11 +79,13 @@ export class TaskRunner<Context> {
           debug('pw:test:task')(`error in "${task.title}": `, e);
           errors.push(serializeError(e));
         } finally {
-          for (const error of [...softErrors, ...errors])
+          for (const error of [...softErrors, ...errors]) {
             this._reporter.onError?.(error);
+          }
           if (errors.length) {
-            if (!this._isTearDown)
+            if (!this._isTearDown) {
               this._interrupted = true;
+            }
             this._hasErrors = true;
           }
         }
@@ -86,17 +93,12 @@ export class TaskRunner<Context> {
       }
     };
 
-    await Promise.race([
-      taskLoop(),
-      cancelPromise,
-      sigintWatcher.promise(),
-      timeoutWatcher.promise,
-    ]);
+    await Promise.race([taskLoop(), cancelPromise, sigintWatcher.promise(), timeoutWatcher.promise]);
 
     sigintWatcher.disarm();
     timeoutWatcher.disarm();
 
-    // Prevent subsequent tasks from running.
+    /** Prevent subsequent tasks from running. */
     this._interrupted = true;
 
     let status: FullResult['status'] = 'passed';
@@ -109,8 +111,10 @@ export class TaskRunner<Context> {
       status = 'failed';
     }
     cancelPromise?.resolve();
-    // Note that upon hitting deadline, we "run cleanup", but it exits immediately
-    // because of the same deadline. Essentially, we're not performing any cleanup.
+    /**
+     * Note that upon hitting deadline, we "run cleanup", but it exits immediately
+     * because of the same deadline. Essentially, we're not performing any cleanup.
+     */
     const cleanup = () => teardownRunner.runDeferCleanup(context, deadline).then(r => r.status);
     return { status, cleanup };
   }
@@ -122,8 +126,9 @@ class TimeoutWatcher {
   private _timer: NodeJS.Timeout | undefined;
 
   constructor(deadline: number) {
-    if (!deadline)
+    if (!deadline) {
       return;
+    }
 
     if (deadline - monotonicTime() <= 0) {
       this._timedOut = true;

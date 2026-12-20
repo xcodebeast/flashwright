@@ -16,7 +16,7 @@
 
 import { expect, test as it } from './pageTest';
 
-it('should not hit scroll bar', async ({ page, browserName, platform }) => {
+it('should not hit scroll bar', async ({ page, browserName: _browserName, platform: _platform }) => {
   await page.setContent(`
     <style>
       .categories { width: 180px; display: flex; overflow-x: scroll; }
@@ -79,7 +79,10 @@ it('should not crash when force-clicking hidden input', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/18183' });
 
   await page.setContent(`<input type=hidden>`);
-  const error = await page.locator('input').click({ force: true, timeout: 2000 }).catch(e => e);
+  const error = await page
+    .locator('input')
+    .click({ force: true, timeout: 2000 })
+    .catch(e => e);
   expect(error.message).toContain('Element is not visible');
 });
 
@@ -94,7 +97,7 @@ it('should scroll into view span element', async ({ page, isAndroid }) => {
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(9000);
 });
 
-it('should scroll into view element in iframe', async ({ page, isAndroid, server, browserName }) => {
+it('should scroll into view element in iframe', async ({ page, isAndroid, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27196' });
   it.fixme(isAndroid);
   await page.goto(server.EMPTY_PAGE);
@@ -111,7 +114,10 @@ it('should not scroll the page when scroll is "none"', async ({ page }) => {
     <div style="height: 2000px;"></div>
     <button onclick="window._clicked=true">click me</button>
   `);
-  const error = await page.locator('button').click({ scroll: 'none', timeout: 2000 }).catch(e => e);
+  const error = await page
+    .locator('button')
+    .click({ scroll: 'none', timeout: 2000 })
+    .catch(e => e);
   expect(error.message).toContain('element is outside of the viewport');
   expect(await page.evaluate('window._clicked')).toBeFalsy();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -137,11 +143,11 @@ it('should not scroll nested container when scroll is "none"', async ({ page }) 
     </div>
   `);
   const button = page.locator('button');
-  // The button is scrolled out of the nested overflow container.
+  /** The button is scrolled out of the nested overflow container. */
   const error = await button.click({ scroll: 'none', timeout: 2000 }).catch(e => e);
   expect(error).toBeTruthy();
   expect(await page.evaluate('window._clicked')).toBeFalsy();
-  // Default behavior scrolls the nested container into view and succeeds.
+  /** Default behavior scrolls the nested container into view and succeeds. */
   await button.click({ timeout: 2000 });
   expect(await page.evaluate('window._clicked')).toBe(true);
 });
@@ -151,7 +157,10 @@ it('should not scroll on hover when scroll is "none"', async ({ page }) => {
     <div style="height: 2000px;"></div>
     <div onmouseover="window._hovered=true" style="width: 50px; height: 50px;">hover me</div>
   `);
-  const error = await page.locator('div >> text=hover me').hover({ scroll: 'none', timeout: 2000 }).catch(e => e);
+  const error = await page
+    .locator('div >> text=hover me')
+    .hover({ scroll: 'none', timeout: 2000 })
+    .catch(e => e);
   expect(error.message).toContain('element is outside of the viewport');
   expect(await page.evaluate('window._hovered')).toBeFalsy();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -159,9 +168,11 @@ it('should not scroll on hover when scroll is "none"', async ({ page }) => {
 
 it('should scroll instantly on retry when scroll-behavior is smooth', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42625' });
-  // The fixed header covers everything but the bottom strip of the viewport.
-  // The first attempt centers the button under the header, so the click is
-  // retried with a different scroll alignment using the native scrollIntoView().
+  /**
+   * The fixed header covers everything but the bottom strip of the viewport.
+   * The first attempt centers the button under the header, so the click is
+   * retried with a different scroll alignment using the native scrollIntoView().
+   */
   await page.setContent(`
     <style>
       html { scroll-behavior: smooth; }
@@ -181,8 +192,10 @@ it('should scroll instantly on retry when scroll-behavior is smooth', async ({ p
   `);
   await page.click('button');
   expect(await page.evaluate('window.clicked')).toBe(true);
-  // Every scroll performed by Playwright should be a single instant jump,
-  // and never a smooth animation that fires a scroll event per frame.
+  /**
+   * Every scroll performed by Playwright should be a single instant jump,
+   * and never a smooth animation that fires a scroll event per frame.
+   */
   const scrolls = await page.evaluate(() => window['scrolls']);
   expect(scrolls.length).toBeLessThanOrEqual(2);
 });

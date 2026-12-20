@@ -19,11 +19,12 @@ import path from 'path';
 import fs from 'fs';
 
 test('should list tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [{ name: 'foo' }, {}] };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('example1', async ({}) => {
         expect(1 + 1).toBe(2);
@@ -31,25 +32,30 @@ test('should list tests', async ({ runInlineTest }) => {
       test('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { 'list': true });
+    `,
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(0);
-  expect(result.output).toContain([
-    `Listing tests:`,
-    `  [foo] › a.test.js:3:7 › example1`,
-    `  [foo] › a.test.js:6:7 › example2`,
-    `  a.test.js:3:7 › example1`,
-    `  a.test.js:6:7 › example2`,
-    `Total: 4 tests in 1 file`
-  ].join('\n'));
+  expect(result.output).toContain(
+    [
+      `Listing tests:`,
+      `  [foo] › a.test.js:3:7 › example1`,
+      `  [foo] › a.test.js:6:7 › example2`,
+      `  a.test.js:3:7 › example1`,
+      `  a.test.js:6:7 › example2`,
+      `Total: 4 tests in 1 file`,
+    ].join('\n')
+  );
 });
 
 test('should list tests to stdout when JSON reporter outputs to a file', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [{ name: 'foo' }, {}] };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('example1', async ({}) => {
         expect(1 + 1).toBe(2);
@@ -57,8 +63,10 @@ test('should list tests to stdout when JSON reporter outputs to a file', async (
       test('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { 'list': true, 'reporter': 'json' });
+    `,
+    },
+    { list: true, reporter: 'json' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain('Listing tests');
   expect(result.report.config.projects.length).toBe(2);
@@ -68,44 +76,44 @@ test('should list tests to stdout when JSON reporter outputs to a file', async (
 });
 
 test('globalSetup and globalTeardown should not run', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       import * as path from 'path';
       module.exports = {
         globalSetup: './globalSetup',
         globalTeardown: './globalTeardown.ts',
       };
     `,
-    'globalSetup.ts': `
+      'globalSetup.ts': `
       module.exports = () => {
         console.log('Running globalSetup');
       };
     `,
-    'globalTeardown.ts': `
+      'globalTeardown.ts': `
       module.exports = () => {
         console.log('Running globalTeardown');
       };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('should work 1', async ({}, testInfo) => {
         console.log('Running test 1');
       });
     `,
-    'b.test.js': `
+      'b.test.js': `
       const { test, expect } = require('@playwright/test');
       test('should work 2', async ({}, testInfo) => {
         console.log('Running test 2');
       });
     `,
-  }, { 'list': true });
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(0);
-  expect(result.output).toContain([
-    `Listing tests:`,
-    `  a.test.js:3:7 › should work 1`,
-    `  b.test.js:3:7 › should work 2`,
-    `Total: 2 tests in 2 files`,
-  ].join('\n'));
+  expect(result.output).toContain(
+    [`Listing tests:`, `  a.test.js:3:7 › should work 1`, `  b.test.js:3:7 › should work 2`, `Total: 2 tests in 2 files`].join('\n')
+  );
 });
 
 test('outputDir should not be removed', async ({ runInlineTest }, testInfo) => {
@@ -126,35 +134,42 @@ test('outputDir should not be removed', async ({ runInlineTest }, testInfo) => {
   expect(result1.exitCode).toBe(0);
   expect(fs.existsSync(path.join(outputDir, 'a-my-test', 'myfile.txt'))).toBe(true);
 
-  const result2 = await runInlineTest({
-    'playwright.config.ts': `
+  const result2 = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { outputDir: ${JSON.stringify(outputDir)} };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('my test', async ({}, testInfo) => {
         console.log(testInfo.outputDir);
       });
     `,
-  }, { list: true });
+    },
+    { list: true }
+  );
   expect(result2.exitCode).toBe(0);
   expect(fs.existsSync(path.join(outputDir, 'a-my-test', 'myfile.txt'))).toBe(true);
 });
 
 test('should report errors', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       const oh = '';
       oh = 2;
-    `
-  }, { 'list': true });
+    `,
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('> 3 |       oh = 2;');
 });
 
 test('should ignore .only', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.js': `
+  const result = await runInlineTest(
+    {
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('example1', async ({}) => {
         expect(1 + 1).toBe(2);
@@ -162,21 +177,21 @@ test('should ignore .only', async ({ runInlineTest }) => {
       test.only('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
-  }, { 'list': true });
+    `,
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(0);
-  expect(result.output).toContain([
-    `Listing tests:`,
-    `  a.test.js:3:7 › example1`,
-    `  a.test.js:6:12 › example2`,
-    `Total: 2 tests in 1 file`
-  ].join('\n'));
+  expect(result.output).toContain(
+    [`Listing tests:`, `  a.test.js:3:7 › example1`, `  a.test.js:6:12 › example2`, `Total: 2 tests in 1 file`].join('\n')
+  );
 });
 
 test('should report errors with location', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `module.exports = { reporter: './reporter' };`,
+      'reporter.ts': `
       class Reporter {
         onError(error) {
           console.log('%% ' + JSON.stringify(error.location));
@@ -184,11 +199,13 @@ test('should report errors with location', async ({ runInlineTest }) => {
       }
       module.exports = Reporter;
     `,
-    'a.test.js': `
+      'a.test.js': `
       const oh = '';
       oh = 2;
-    `
-  }, { 'list': true });
+    `,
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.outputLines[0])).toEqual({
     file: expect.stringContaining('a.test.js'),
@@ -199,15 +216,18 @@ test('should report errors with location', async ({ runInlineTest }) => {
 
 test('should list tests once', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27087' });
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { };
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('test 1', ({}) => {});
-    `
-  }, { 'list': true });
+    `,
+    },
+    { list: true }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toEqual(`Listing tests:
   a.test.js:3:7 › test 1

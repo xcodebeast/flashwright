@@ -38,7 +38,7 @@ const resume = defineTool({
     type: 'action',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, params, _response) => {
     const browserContext = await context.ensureBrowserContext();
     const pausedPromise = new Promise<void>(resolve => {
       const listener = () => {
@@ -55,14 +55,15 @@ const resume = defineTool({
     });
 
     if (params.location) {
-      // Split at the last colon, but not at the drive letter of a Windows path like "C:\tests\example.spec.ts".
+      /** Split at the last colon, but not at the drive letter of a Windows path like "C:\tests\example.spec.ts". */
       const separator = params.location.lastIndexOf(':');
       const [file, lineStr] = separator > 1 ? [params.location.slice(0, separator), params.location.slice(separator + 1)] : [params.location, ''];
       let location;
       if (lineStr) {
         const line = Number(lineStr);
-        if (isNaN(line))
+        if (isNaN(line)) {
           throw new Error(`Invalid location "${params.location}", expected format is <file>:<line>, e.g. "example.spec.ts:42"`);
+        }
         location = { file, line };
       } else {
         location = { file: params.location };
@@ -103,7 +104,10 @@ const hideHighlight = defineTabTool({
     title: 'Hide element highlight',
     description: 'Remove a highlight overlay previously added for the element.',
     inputSchema: optionalElementSchema.extend({
-      element: z.string().optional().describe('Human-readable element description used when adding the highlight; must match the value passed to browser_highlight.'),
+      element: z
+        .string()
+        .optional()
+        .describe('Human-readable element description used when adding the highlight; must match the value passed to browser_highlight.'),
     }),
     type: 'readOnly',
   },
@@ -125,22 +129,23 @@ const annotate = defineTabTool({
   schema: {
     name: 'browser_annotate',
     title: 'Annotate the current page',
-    description: 'Open the Playwright Dashboard in annotation mode for the current page and wait for the user to draw annotations. Returns the annotated screenshot, ARIA snapshot, and the list of annotations.',
+    description:
+      'Open the Playwright Dashboard in annotation mode for the current page and wait for the user to draw annotations. Returns the annotated screenshot, ARIA snapshot, and the list of annotations.',
     inputSchema: z.object({}),
     type: 'readOnly',
   },
 
-  handle: async (tab, params, response, signal) => {
+  handle: async (tab, _params, response, signal) => {
     // eslint-disable-next-line no-restricted-syntax -- _guid is the cross-process page identifier shared with the dashboard daemon.
     const pageId = (tab.page as any)._guid as string;
     const daemonScript = libPath('entry', 'dashboardApp.js');
     const daemonArgs = [daemonScript, `--pageId=${pageId}`];
 
-    // Spawn the dashboard daemon (idempotent — the singleton socket guards against duplicates).
+    /** Spawn the dashboard daemon (idempotent — the singleton socket guards against duplicates). */
     const daemon = spawn(process.execPath, daemonArgs, { detached: true, stdio: 'ignore', windowsHide: true });
     daemon.unref();
 
-    // Spawn the annotate client in JSON mode to capture the raw payload over stdout.
+    /** Spawn the annotate client in JSON mode to capture the raw payload over stdout. */
     const client = spawn(process.execPath, [...daemonArgs, '--annotate'], {
       stdio: ['pipe', 'pipe', 'inherit'],
     });
@@ -170,21 +175,35 @@ const annotate = defineTabTool({
     }
     const { frames, feedback } = result;
     const date = new Date();
-    if (feedback)
+    if (feedback) {
       response.addTextResult(feedback);
+    }
     const multi = frames.length > 1;
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
       const idx = i + 1;
       const session = frame.sessionTitle || 'session';
       const tab = frame.title || 'tab';
-      response.addTextResult(`${multi ? `## Screenshot ${idx}\n` : ''}${session} / ${tab} @ ${frame.url} (${frame.viewportWidth}x${frame.viewportHeight})`);
-      for (const a of frame.annotations)
+      response.addTextResult(
+        `${multi ? `## Screenshot ${idx}\n` : ''}${session} / ${tab} @ ${frame.url} (${frame.viewportWidth}x${frame.viewportHeight})`
+      );
+      for (const a of frame.annotations) {
         response.addTextResult(`  { x: ${a.x}, y: ${a.y}, width: ${a.width}, height: ${a.height} }: ${a.text}`);
-      if (frame.data)
-        await response.addResult(`Annotation image${multi ? ' ' + idx : ''}`, Buffer.from(frame.data, 'base64'), { prefix: `annotations${multi ? '-' + idx : ''}`, ext: 'png', date });
-      if (frame.ariaSnapshot)
-        await response.addResult(`Annotation snapshot${multi ? ' ' + idx : ''}`, Buffer.from(frame.ariaSnapshot, 'utf8'), { prefix: `annotations${multi ? '-' + idx : ''}`, ext: 'yaml', date });
+      }
+      if (frame.data) {
+        await response.addResult(`Annotation image${multi ? ' ' + idx : ''}`, Buffer.from(frame.data, 'base64'), {
+          prefix: `annotations${multi ? '-' + idx : ''}`,
+          ext: 'png',
+          date,
+        });
+      }
+      if (frame.ariaSnapshot) {
+        await response.addResult(`Annotation snapshot${multi ? ' ' + idx : ''}`, Buffer.from(frame.ariaSnapshot, 'utf8'), {
+          prefix: `annotations${multi ? '-' + idx : ''}`,
+          ext: 'yaml',
+          date,
+        });
+      }
     }
   },
 });

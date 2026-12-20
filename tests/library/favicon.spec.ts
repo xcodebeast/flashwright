@@ -17,12 +17,14 @@
 
 import { contextTest as it } from '../config/browserTest';
 
-it('should load svg favicon with prefer-color-scheme', async ({ page, server, browserName, headless, asset, channel }) => {
+it('should load svg favicon with prefer-color-scheme', async ({ page, server, browserName, headless, asset, channel: _channel }) => {
   it.skip(headless && browserName !== 'firefox', 'headless browsers, except firefox, do not request favicons');
   it.skip(!headless && browserName === 'webkit', 'headed webkit does not have a favicon feature');
 
-  // Browsers aggressively cache favicons, so force bust with the
-  // `d` parameter to make iterating on this test more predictable and isolated.
+  /**
+   * Browsers aggressively cache favicons, so force bust with the
+   * `d` parameter to make iterating on this test more predictable and isolated.
+   */
   const favicon = `/favicon.svg?d=${Date.now()}`;
   server.setRoute(favicon, (req, res) => {
     server.serveFile(req, res, asset('media-query-prefers-color-scheme.svg'));
@@ -44,16 +46,15 @@ it('should load svg favicon with prefer-color-scheme', async ({ page, server, br
 `);
   });
 
-  await Promise.all([
-    server.waitForRequest(favicon),
-    page.goto(server.PREFIX + '/page.html'),
-  ]);
+  await Promise.all([server.waitForRequest(favicon), page.goto(server.PREFIX + '/page.html')]);
 
-  // Add artificial delay since, just because we saw the request for the favicon,
-  // it does not mean the browser has processed it. There's not a great way to
-  // hook into something like "favicon is fully displayed" event, so hopefully
-  // 500ms is enough, but not too much!
+  /**
+   * Add artificial delay since, just because we saw the request for the favicon,
+   * it does not mean the browser has processed it. There's not a great way to
+   * hook into something like "favicon is fully displayed" event, so hopefully
+   * 500ms is enough, but not too much!
+   */
   await page.waitForTimeout(500);
-  // Text still being around ensures we haven't actually lost our browser to a crash.
+  /** Text still being around ensures we haven't actually lost our browser to a crash. */
   await page.waitForSelector('text=favicons');
 });

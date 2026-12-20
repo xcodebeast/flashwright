@@ -1,8 +1,10 @@
-// WebdriverIO port: `$()` element queries with WebdriverIO's automatic waiting, and the
-// expect-webdriverio matchers, which retry until `waitforTimeout`.
+/**
+ * WebdriverIO port: `$()` element queries with WebdriverIO's automatic waiting, and the
+ * expect-webdriverio matchers, which retry until `waitforTimeout`.
+ */
 import { parseTarget, selectors } from '../scenarios.mjs';
 
-// Exact text matches use XPath, the selector strategy WebdriverIO documents for text.
+/** Exact text matches use XPath, the selector strategy WebdriverIO documents for text. */
 const xpathString = text => text.includes("'") ? `concat('${text.split("'").join(`', "'", '`)}')` : `'${text}'`;
 const todo = text => `//ul[@class='todo-list']/li//label[.=${xpathString(text)}]`;
 const item = text => text === undefined ? selectors.item : `//ul[@class='todo-list']/li[.//label[.=${xpathString(text)}]]`;
@@ -23,8 +25,10 @@ function emitTest(scenario) {
   const lines = scenario.steps.map(([action, name, value]) => {
     switch (action) {
       case 'add': return `await $(${q(selectors.new)}).setValue(${q(name)});\n    await browser.keys('Enter');`;
-      // setValue() clears with WebDriver's Element Clear, which blurs the field: blur ends
-      // TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+      /**
+       * setValue() clears with WebDriver's Element Clear, which blurs the field: blur ends
+       * TodoMVC's edit mode, so the edit field is replaced the way a user does it.
+       */
       case 'fill': return name === 'edit'
         ? `await browser.keys([Key.Ctrl, 'a']);\n    await ${value ? `${element(name)}.addValue(${q(value)})` : `browser.keys('Backspace')`};`
         : `await ${element(name)}.setValue(${q(value)});`;
@@ -51,7 +55,7 @@ ${lines.map(line => `    ${line}\n`).join('')}  });
 `;
 }
 
-// One spec file per `file`: its scenarios in order, under their describe blocks.
+/** One spec file per `file`: its scenarios in order, under their describe blocks. */
 function emitFile(scenarios) {
   const groups = [];
   for (const scenario of scenarios) {
@@ -61,8 +65,10 @@ function emitFile(scenarios) {
     groups.at(-1).scenarios.push(scenario);
   }
   const usesKey = scenarios.some(scenario => scenario.steps.some(([action, name]) => action === 'fill' && name === 'edit'));
-  // A spec file gets a browser session of its own. When its tests share it, each one starts from
-  // empty storage: navigate, clear (the previous page may save todos as it unloads), reload.
+  /**
+   * A spec file gets a browser session of its own. When its tests share it, each one starts from
+   * empty storage: navigate, clear (the previous page may save todos as it unloads), reload.
+   */
   const reset = scenarios.length > 1 ? `
     await browser.execute(() => localStorage.clear());
     await browser.refresh();` : '';
@@ -117,6 +123,6 @@ export default {
     { path: 'wdio.conf.js', contents: config },
   ],
   command: ({ node }) => ({ command: node, args: ['node_modules/@wdio/cli/bin/wdio.js', 'run', 'wdio.conf.js'], env: {} }),
-  // The dot reporter prints one "." per passed test (F failed, - skipped) after its title.
+  /** The dot reporter prints one "." per passed test (F failed, - skipped) after its title. */
   passed: output => (/"dot" Reporter:\s*\n([.F-]+)/.exec(output)?.[1].match(/\./g) ?? []).length,
 };

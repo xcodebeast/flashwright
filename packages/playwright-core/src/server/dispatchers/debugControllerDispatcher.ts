@@ -23,8 +23,10 @@ import type { RegisteredListener } from '@utils/eventsHelper';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
 
-
-export class DebugControllerDispatcher extends Dispatcher<DebugController, channels.DebugControllerChannel, RootDispatcher> implements channels.DebugControllerChannel {
+export class DebugControllerDispatcher
+  extends Dispatcher<DebugController, channels.DebugControllerChannel, RootDispatcher>
+  implements channels.DebugControllerChannel
+{
   _type_DebugController;
   private _listeners: RegisteredListener[];
 
@@ -39,13 +41,13 @@ export class DebugControllerDispatcher extends Dispatcher<DebugController, chann
         this._dispatchEvent('inspectRequested', { selector, locator, ariaSnapshot });
       }),
       eventsHelper.addEventListener(this._object, DebugController.Events.SourceChanged, ({ text, header, footer, actions }) => {
-        this._dispatchEvent('sourceChanged', ({ text, header, footer, actions }));
+        this._dispatchEvent('sourceChanged', { text, header, footer, actions });
       }),
       eventsHelper.addEventListener(this._object, DebugController.Events.Paused, ({ paused }) => {
-        this._dispatchEvent('paused', ({ paused }));
+        this._dispatchEvent('paused', { paused });
       }),
       eventsHelper.addEventListener(this._object, DebugController.Events.SetModeRequested, ({ mode }) => {
-        this._dispatchEvent('setModeRequested', ({ mode }));
+        this._dispatchEvent('setModeRequested', { mode });
       }),
     ];
   }
@@ -66,15 +68,15 @@ export class DebugControllerDispatcher extends Dispatcher<DebugController, chann
     await this._object.highlight(progress, params);
   }
 
-  async hideHighlight(params: channels.DebugControllerHideHighlightParams, progress: Progress) {
+  async hideHighlight(_params: channels.DebugControllerHideHighlightParams, progress: Progress) {
     await this._object.hideHighlight(progress);
   }
 
-  async resume(params: channels.DebugControllerResumeParams, progress: Progress) {
+  async resume(_params: channels.DebugControllerResumeParams, progress: Progress) {
     await this._object.resume(progress);
   }
 
-  async kill(params: channels.DebugControllerKillParams, progress: Progress) {
+  async kill(_params: channels.DebugControllerKillParams, progress: Progress) {
     this._object.kill(progress);
   }
 

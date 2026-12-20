@@ -17,9 +17,9 @@
 import { blendWithWhite } from './colorUtils';
 
 export type PaddingOptions = {
-  paddingSize?: number,
-  paddingColorOdd?: number[],
-  paddingColorEven?: number[],
+  paddingSize?: number;
+  paddingColorOdd?: number[];
+  paddingColorEven?: number[];
 };
 
 export class ImageChannel {
@@ -28,11 +28,7 @@ export class ImageChannel {
   height: number;
 
   static intoRGB(width: number, height: number, data: Buffer, options: PaddingOptions = {}): ImageChannel[] {
-    const {
-      paddingSize = 0,
-      paddingColorOdd = [255, 0, 255],
-      paddingColorEven = [0, 255, 0],
-    } = options;
+    const { paddingSize = 0, paddingColorOdd = [255, 0, 255], paddingColorEven = [0, 255, 0] } = options;
     const newWidth = width + 2 * paddingSize;
     const newHeight = height + 2 * paddingSize;
     const r = new Uint8Array(newWidth * newHeight);
@@ -55,11 +51,7 @@ export class ImageChannel {
         }
       }
     }
-    return [
-      new ImageChannel(newWidth, newHeight, r),
-      new ImageChannel(newWidth, newHeight, g),
-      new ImageChannel(newWidth, newHeight, b),
-    ];
+    return [new ImageChannel(newWidth, newHeight, r), new ImageChannel(newWidth, newHeight, g), new ImageChannel(newWidth, newHeight, b)];
   }
 
   constructor(width: number, height: number, data: Uint8Array) {
@@ -73,9 +65,6 @@ export class ImageChannel {
   }
 
   boundXY(x: number, y: number) {
-    return [
-      Math.min(Math.max(x, 0), this.width - 1),
-      Math.min(Math.max(y, 0), this.height - 1),
-    ];
+    return [Math.min(Math.max(x, 0), this.width - 1), Math.min(Math.max(y, 0), this.height - 1)];
   }
 }

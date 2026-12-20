@@ -53,20 +53,23 @@ class LineReporter extends TerminalReporter {
   }
 
   private _dumpToStdio(test: TestCase | undefined, chunk: string | Buffer, stream: NodeJS.WriteStream) {
-    if (this.config.quiet)
+    if (this.config.quiet) {
       return;
-    if (!process.env.PW_TEST_DEBUG_REPORTERS)
+    }
+    if (!process.env.PW_TEST_DEBUG_REPORTERS) {
       stream.write(`\u001B[1A\u001B[2K`);
+    }
     if (test && this._lastTest !== test) {
-      // Write new header for the output.
+      /** Write new header for the output. */
       const title = this.screen.colors.dim(this.formatTestTitle(test));
       stream.write(this.fitToScreen(title) + `\n`);
       this._lastTest = test;
     }
 
     stream.write(chunk);
-    if (chunk[chunk.length - 1] !== '\n')
+    if (chunk[chunk.length - 1] !== '\n') {
       this.writeLine();
+    }
 
     this.writeLine();
   }
@@ -77,22 +80,26 @@ class LineReporter extends TerminalReporter {
   }
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep) {
-    if (this.screen.isTTY && step.category === 'test.step')
+    if (this.screen.isTTY && step.category === 'test.step') {
       this._updateLine(test, result, step);
+    }
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep) {
-    if (this.screen.isTTY && step.category === 'test.step')
+    if (this.screen.isTTY && step.category === 'test.step') {
       this._updateLine(test, result, step.parent);
+    }
   }
 
   async onTestPaused(test: TestCase, result: TestResult) {
-    // without TTY, user cannot interrupt the pause. let's skip it.
-    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS)
+    /** without TTY, user cannot interrupt the pause. let's skip it. */
+    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS) {
       return;
+    }
 
-    if (!process.env.PW_TEST_DEBUG_REPORTERS)
+    if (!process.env.PW_TEST_DEBUG_REPORTERS) {
       this.screen.stdout.write(`\u001B[1A\u001B[2K`);
+    }
 
     if (test.outcome() === 'unexpected') {
       this.writeLine(this.screen.colors.red(this.formatTestHeader(test, { indent: '  ', index: ++this._failures })));
@@ -112,8 +119,9 @@ class LineReporter extends TerminalReporter {
   override onTestEnd(test: TestCase, result: TestResult) {
     super.onTestEnd(test, result);
     if (!this.willRetry(test) && (test.outcome() === 'flaky' || test.outcome() === 'unexpected' || result.status === 'interrupted')) {
-      if (!process.env.PW_TEST_DEBUG_REPORTERS)
+      if (!process.env.PW_TEST_DEBUG_REPORTERS) {
         this.screen.stdout.write(`\u001B[1A\u001B[2K`);
+      }
       this.writeLine(this.formatFailure(test, ++this._failures));
       this.writeLine();
     }
@@ -124,25 +132,28 @@ class LineReporter extends TerminalReporter {
     const prefix = `[${this._current}/${this.totalTestCount}]${retriesPrefix} `;
     const currentRetrySuffix = result.retry ? this.screen.colors.yellow(` (retry #${result.retry})`) : '';
     const title = this.formatTestTitle(test, step) + currentRetrySuffix;
-    if (process.env.PW_TEST_DEBUG_REPORTERS)
+    if (process.env.PW_TEST_DEBUG_REPORTERS) {
       this.screen.stdout.write(`${prefix + title}\n`);
-    else
+    } else {
       this.screen.stdout.write(`\u001B[1A\u001B[2K${prefix + this.fitToScreen(title, prefix)}\n`);
+    }
   }
 
   override onError(error: TestError): void {
     super.onError(error);
 
     const message = this.formatError(error).message + '\n';
-    if (!process.env.PW_TEST_DEBUG_REPORTERS && this._didBegin)
+    if (!process.env.PW_TEST_DEBUG_REPORTERS && this._didBegin) {
       this.screen.stdout.write(`\u001B[1A\u001B[2K`);
+    }
     this.screen.stdout.write(message);
     this.writeLine();
   }
 
   override async onEnd(result: FullResult) {
-    if (!process.env.PW_TEST_DEBUG_REPORTERS && this._didBegin)
+    if (!process.env.PW_TEST_DEBUG_REPORTERS && this._didBegin) {
       this.screen.stdout.write(`\u001B[1A\u001B[2K`);
+    }
     await super.onEnd(result);
     this.epilogue(false);
   }

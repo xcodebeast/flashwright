@@ -33,7 +33,7 @@ export type SourceLocation = {
 };
 
 export type SourceModel = {
-  errors: { line: number, message: string }[];
+  errors: { line: number; message: string }[];
   content: string | undefined;
 };
 
@@ -109,7 +109,7 @@ export class TraceModel {
     this.options = libraryContext?.options || {};
     this.testTimeout = contexts.find(c => c.origin === 'testRunner')?.testTimeout;
     this.annotations = contexts.find(c => c.origin === 'testRunner')?.annotations;
-    // Next call updates all timestamps for all events in library contexts, so it must be done first.
+    /** Next call updates all timestamps for all events in library contexts, so it must be done first. */
     this.actions = mergeActionsAndUpdateTiming(contexts);
     this.pages = ([] as PageEntry[]).concat(...contexts.map(c => c.pages));
     this.videos = [];
@@ -123,21 +123,27 @@ export class TraceModel {
     this.hasStepData = contexts.some(context => context.origin === 'testRunner');
     this.resources = [];
     for (let i = 0; i < contexts.length; ++i) {
-      for (const entry of contexts[i].resources)
+      for (const entry of contexts[i].resources) {
         this.resources.push({ ...entry, id: `${resourceOwnerRef(entry) ?? i}-${entry.startedDateTime}-${entry.request.url}` });
+      }
     }
     for (const context of contexts) {
-      for (const event of context.screenshots || [])
+      for (const event of context.screenshots || []) {
         this._screenshots.set(`${event.callId}/${event.phase}`, event);
-      for (const event of context.ariaSnapshots || [])
+      }
+      for (const event of context.ariaSnapshots || []) {
         this._ariaSnapshots.set(`${event.callId}/${event.phase}`, event);
-      for (const entry of context.domSnapshots || [])
+      }
+      for (const entry of context.domSnapshots || []) {
         this._domSnapshots.add(`${entry.callId}/${entry.phase}`);
+      }
       this.videos.push(...(context.videos || []));
     }
     this.hasDomSnapshots = !!this._domSnapshots.size;
     this.hasAriaSnapshots = !!this._screenshots.size || !!this._ariaSnapshots.size;
-    this.attachments = this.actions.flatMap(action => action.attachments?.map(attachment => ({ ...attachment, callId: action.callId, traceUri })) ?? []);
+    this.attachments = this.actions.flatMap(
+      action => action.attachments?.map(attachment => ({ ...attachment, callId: action.callId, traceUri })) ?? []
+    );
     this.visibleAttachments = this.attachments.filter(attachment => !attachment.name.startsWith('_'));
 
     this.pages.forEach((page, index) => this.resourceOwnerRefToTitle.set(page.pageId, 'page#' + (index + 1)));
@@ -148,10 +154,12 @@ export class TraceModel {
     let serviceWorkerCount = 0;
     let apiRequestCount = 0;
     for (const resource of this.resources) {
-      if (resource._serviceWorkerRef && !this.resourceOwnerRefToTitle.has(resource._serviceWorkerRef))
+      if (resource._serviceWorkerRef && !this.resourceOwnerRefToTitle.has(resource._serviceWorkerRef)) {
         this.resourceOwnerRefToTitle.set(resource._serviceWorkerRef, `service-worker#${++serviceWorkerCount}`);
-      if (resource._apiRequestRef && !this.resourceOwnerRefToTitle.has(resource._apiRequestRef))
+      }
+      if (resource._apiRequestRef && !this.resourceOwnerRefToTitle.has(resource._apiRequestRef)) {
         this.resourceOwnerRefToTitle.set(resource._apiRequestRef, `api#${++apiRequestCount}`);
+      }
     }
     this.errorDescriptors = this.hasStepData ? this._errorDescriptorsFromTestRunner() : this._errorDescriptorsFromActions();
     this.sources = collectSources(this.actions, this.errorDescriptors);
@@ -159,8 +167,9 @@ export class TraceModel {
     this.actionCounters = new Map();
     for (const action of this.actions) {
       action.group = action.group ?? getActionGroup({ type: action.class, method: action.method });
-      if (action.group)
+      if (action.group) {
         this.actionCounters.set(action.group, 1 + (this.actionCounters.get(action.group) || 0));
+      }
     }
   }
 
@@ -171,7 +180,7 @@ export class TraceModel {
   }
 
   failedAction() {
-    // This find innermost action for nested ones.
+    /** This find innermost action for nested ones. */
     return this.actions.findLast(a => a.error);
   }
 
@@ -189,12 +198,14 @@ export class TraceModel {
 
   eventsForAction(action: ActionEntry): (trace.EventTraceEvent | trace.ConsoleMessageTraceEvent)[] {
     let result = this._eventsForAction.get(action);
-    if (result)
+    if (result) {
       return result;
+    }
 
     let nextAction = nextActionByStartTime(action);
-    while (nextAction && nextAction.class === 'Route')
+    while (nextAction && nextAction.class === 'Route') {
       nextAction = nextActionByStartTime(nextAction);
+    }
     result = this.events.filter(event => {
       return event.time >= action.startTime && (!nextAction || event.time < nextAction.startTime);
     });
@@ -202,19 +213,21 @@ export class TraceModel {
     return result;
   }
 
-  stats(action: ActionEntry): { errors: number, warnings: number } {
+  stats(action: ActionEntry): { errors: number; warnings: number } {
     let errors = 0;
     let warnings = 0;
     for (const event of this.eventsForAction(action)) {
       if (event.type === 'console') {
         const type = event.messageType;
-        if (type === 'warning')
+        if (type === 'warning') {
           ++warnings;
-        else if (type === 'error')
+        } else if (type === 'error') {
           ++errors;
+        }
       }
-      if (event.type === 'event' && event.method === 'pageError')
+      if (event.type === 'event' && event.method === 'pageError') {
         ++errors;
+      }
     }
     return { errors, warnings };
   }
@@ -231,8 +244,9 @@ export class TraceModel {
     const visit = (actionItem: ActionTreeItem, indent: string) => {
       const title = renderFullTitleForCall({ ...actionItem.action, type: actionItem.action.class });
       actionTree.push(`${indent}${title || actionItem.id}`);
-      for (const child of actionItem.children)
+      for (const child of actionItem.children) {
         visit(child, indent + '  ');
+      }
     };
     rootItem.children.forEach(a => visit(a, ''));
     return actionTree;
@@ -241,8 +255,9 @@ export class TraceModel {
   private _errorDescriptorsFromActions(): ErrorDescription[] {
     const errors: ErrorDescription[] = [];
     for (const action of this.actions || []) {
-      if (!action.error?.message)
+      if (!action.error?.message) {
         continue;
+      }
       errors.push({
         action,
         stack: action.stack,
@@ -253,10 +268,12 @@ export class TraceModel {
   }
 
   private _errorDescriptorsFromTestRunner(): ErrorDescription[] {
-    return this.errors.filter(e => !!e.message).map((error, i) => ({
-      stack: error.stack,
-      message: error.message,
-    }));
+    return this.errors
+      .filter(e => !!e.message)
+      .map((error, _i) => ({
+        stack: error.stack,
+        message: error.message,
+      }));
   }
 }
 
@@ -264,26 +281,32 @@ function mergeActionsAndUpdateTiming(contexts: ContextEntry[]) {
   const result = mergeActionsAndUpdateTimingSameTrace(contexts);
 
   result.sort((a1, a2) => {
-    if (a2.parentId === a1.callId)
+    if (a2.parentId === a1.callId) {
       return 1;
-    if (a1.parentId === a2.callId)
+    }
+    if (a1.parentId === a2.callId) {
       return -1;
+    }
     return a1.endTime - a2.endTime;
   });
 
-  for (let i = 1; i < result.length; ++i)
+  for (let i = 1; i < result.length; ++i) {
     (result[i] as any)[prevByEndTimeSymbol] = result[i - 1];
+  }
 
   result.sort((a1, a2) => {
-    if (a2.parentId === a1.callId)
+    if (a2.parentId === a1.callId) {
       return -1;
-    if (a1.parentId === a2.callId)
+    }
+    if (a1.parentId === a2.callId) {
       return 1;
+    }
     return a1.startTime - a2.startTime;
   });
 
-  for (let i = 0; i + 1 < result.length; ++i)
+  for (let i = 0; i + 1 < result.length; ++i) {
     (result[i] as any)[nextByStartTimeSymbol] = result[i + 1];
+  }
 
   return result;
 }
@@ -294,23 +317,27 @@ function mergeActionsAndUpdateTimingSameTrace(contexts: ContextEntry[]): ActionE
   const libraryContexts = contexts.filter(context => context.origin === 'library');
   const testRunnerContexts = contexts.filter(context => context.origin === 'testRunner');
 
-  // With library-only or test-runner-only traces there is nothing to match.
+  /** With library-only or test-runner-only traces there is nothing to match. */
   if (!testRunnerContexts.length || !libraryContexts.length) {
-    return contexts.map(context => {
-      return context.actions.map(action => ({ ...action }));
-    }).flat();
+    return contexts
+      .map(context => {
+        return context.actions.map(action => ({ ...action }));
+      })
+      .flat();
   }
 
   const timeOrigin = (context: ContextEntry) => context.wallTime - context.monotonicTime;
   const runnerContext = testRunnerContexts.find(context => context.monotonicTime);
   for (const context of libraryContexts) {
-    if (runnerContext && context.monotonicTime)
+    if (runnerContext && context.monotonicTime) {
       adjustMonotonicTime(context, timeOrigin(context) - timeOrigin(runnerContext));
+    }
   }
 
   for (const context of libraryContexts) {
-    for (const action of context.actions)
+    for (const action of context.actions) {
       map.set(action.callId, { ...action });
+    }
   }
 
   for (const context of testRunnerContexts) {
@@ -320,18 +347,25 @@ function mergeActionsAndUpdateTimingSameTrace(contexts: ContextEntry[]): ActionE
         map.set(action.callId, { ...action });
         continue;
       }
-      if (action.error)
+      if (action.error) {
         existing.error = action.error;
-      if (action.attachments)
+      }
+      if (action.attachments) {
         existing.attachments = action.attachments;
-      if (action.annotations)
+      }
+      if (action.annotations) {
         existing.annotations = action.annotations;
-      if (action.parentId)
+      }
+      if (action.parentId) {
         existing.parentId = action.parentId;
-      if (action.group)
+      }
+      if (action.group) {
         existing.group = action.group;
-      // For the events that are present in the test runner context, always take
-      // their time from the test runner context to preserve client side order.
+      }
+      /**
+       * For the events that are present in the test runner context, always take
+       * their time from the test runner context to preserve client side order.
+       */
       existing.startTime = action.startTime;
       existing.endTime = action.endTime;
     }
@@ -340,38 +374,48 @@ function mergeActionsAndUpdateTimingSameTrace(contexts: ContextEntry[]): ActionE
 }
 
 function adjustMonotonicTime(context: ContextEntry, monotonicTimeDelta: number) {
-  if (!monotonicTimeDelta)
+  if (!monotonicTimeDelta) {
     return;
+  }
   context.startTime += monotonicTimeDelta;
   context.endTime += monotonicTimeDelta;
   context.monotonicTime += monotonicTimeDelta;
   for (const action of context.actions) {
-    if (action.startTime)
+    if (action.startTime) {
       action.startTime += monotonicTimeDelta;
-    if (action.endTime)
+    }
+    if (action.endTime) {
       action.endTime += monotonicTimeDelta;
+    }
   }
-  for (const event of context.events)
+  for (const event of context.events) {
     event.time += monotonicTimeDelta;
-  for (const event of context.stdio)
-    event.timestamp += monotonicTimeDelta;
-  for (const page of context.pages) {
-    for (const frame of page.screencastFrames)
-      frame.timestamp += monotonicTimeDelta;
   }
-  for (const video of context.videos || [])
+  for (const event of context.stdio) {
+    event.timestamp += monotonicTimeDelta;
+  }
+  for (const page of context.pages) {
+    for (const frame of page.screencastFrames) {
+      frame.timestamp += monotonicTimeDelta;
+    }
+  }
+  for (const video of context.videos || []) {
     video.timestamp += monotonicTimeDelta;
-  for (const screenshot of context.screenshots || [])
+  }
+  for (const screenshot of context.screenshots || []) {
     screenshot.timestamp += monotonicTimeDelta;
-  for (const ariaSnapshot of context.ariaSnapshots || [])
+  }
+  for (const ariaSnapshot of context.ariaSnapshots || []) {
     ariaSnapshot.timestamp += monotonicTimeDelta;
+  }
   for (const resource of context.resources) {
-    if (resource._monotonicTime)
+    if (resource._monotonicTime) {
       resource._monotonicTime += monotonicTimeDelta;
+    }
   }
 }
 
-export function buildActionTree(actions: ActionEntry[]): { rootItem: ActionTreeItem, itemMap: Map<string, ActionTreeItem> } {
+export function buildActionTree(actions: ActionEntry[]): { rootItem: ActionTreeItem; itemMap: Map<string, ActionTreeItem> } {
   const itemMap = new Map<string, ActionTreeItem>();
 
   for (const action of actions) {
@@ -425,11 +469,12 @@ function collectSources(actions: trace.ActionTraceEvent[], errorDescriptors: Err
 
   for (const error of errorDescriptors) {
     const { action, stack, message } = error;
-    if (!action || !stack)
+    if (!action || !stack) {
       continue;
+    }
     result.get(stack[0].file)?.errors.push({
       line: stack[0].line || 0,
-      message
+      message,
     });
   }
   return result;

@@ -16,70 +16,78 @@
 
 import { test, expect, parseResponse } from './fixtures';
 
-// Enable the 'network' capability for context-level tools
+/** Enable the 'network' capability for context-level tools */
 test.use({
   mcpCaps: ['network'],
 });
 
 test('browser_network_state_set sets network to offline', async ({ client }) => {
-  // Set offline
-  const setResponse = parseResponse(await client.callTool({
-    name: 'browser_network_state_set',
-    arguments: { state: 'offline' },
-  }));
+  /** Set offline */
+  const setResponse = parseResponse(
+    await client.callTool({
+      name: 'browser_network_state_set',
+      arguments: { state: 'offline' },
+    })
+  );
   expect(setResponse.result).toContain('Network is now offline');
 });
 
 test('browser_network_state_set restores network to online', async ({ client }) => {
-  // Set offline first
+  /** Set offline first */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
   });
 
-  // Restore online
-  const setResponse = parseResponse(await client.callTool({
-    name: 'browser_network_state_set',
-    arguments: { state: 'online' },
-  }));
+  /** Restore online */
+  const setResponse = parseResponse(
+    await client.callTool({
+      name: 'browser_network_state_set',
+      arguments: { state: 'online' },
+    })
+  );
   expect(setResponse.result).toContain('Network is now online');
 });
 
 test('network requests fail when offline', async ({ client, server }) => {
-  // Navigate to a page first
+  /** Navigate to a page first */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  // Set offline
+  /** Set offline */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
   });
 
-  // Try to navigate - should fail
-  // Error messages vary by browser:
-  // - Chrome: net::ERR_INTERNET_DISCONNECTED
-  // - Firefox: NS_ERROR_OFFLINE
-  // - WebKit: WebKit encountered an internal error
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX + '/one-style.html' },
-  })).toHaveResponse({
+  /**
+   * Try to navigate - should fail
+   * Error messages vary by browser:
+   * - Chrome: net::ERR_INTERNET_DISCONNECTED
+   * - Firefox: NS_ERROR_OFFLINE
+   * - WebKit: WebKit encountered an internal error
+   */
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX + '/one-style.html' },
+    })
+  ).toHaveResponse({
     isError: true,
     error: expect.stringMatching(/net::ERR_INTERNET_DISCONNECTED|NS_ERROR_OFFLINE|WebKit encountered an internal error/),
   });
 });
 
 test('network requests succeed after restoring online', async ({ client, server }) => {
-  // Navigate to initial page
+  /** Navigate to initial page */
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.EMPTY_PAGE },
   });
 
-  // Set offline then back online
+  /** Set offline then back online */
   await client.callTool({
     name: 'browser_network_state_set',
     arguments: { state: 'offline' },
@@ -89,11 +97,13 @@ test('network requests succeed after restoring online', async ({ client, server 
     arguments: { state: 'online' },
   });
 
-  // Navigate should succeed
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX + '/one-style.html' },
-  })).toHaveResponse({
+  /** Navigate should succeed */
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.PREFIX + '/one-style.html' },
+    })
+  ).toHaveResponse({
     isError: undefined,
   });
 });

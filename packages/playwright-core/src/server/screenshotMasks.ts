@@ -22,46 +22,61 @@ import type { ParsedSelector } from '@isomorphic/selectorParser';
 
 type Masks = NonNullable<ScreenshotOptions['mask']>;
 
-// Flashwright: only batch selectors that can be queried directly against one isolated
-// document. Frame traversal, locator policy and custom engines need callOnSelector.
+/**
+ * Flashwright: only batch selectors that can be queried directly against one isolated
+ * document. Frame traversal, locator policy and custom engines need callOnSelector.
+ */
 export async function tryBatchScreenshotMasks(masks: Masks, color: string): Promise<boolean> {
   const { frame } = masks[0];
-  if (masks.some(mask => mask.frame !== frame))
+  if (masks.some(mask => mask.frame !== frame)) {
     return false;
+  }
   const { browserContext, delegate } = frame._page;
-  if (delegate.noUtilityWorld?.() || browserContext._options.locatorPolicy === 'test-id')
+  if (delegate.noUtilityWorld?.() || browserContext._options.locatorPolicy === 'test-id') {
     return false;
+  }
 
   const registry = browserContext.selectors();
   const selectors: ParsedSelector[] = [];
   for (const { selector } of masks) {
-    // Resolve frame boundaries before validating engines. A missing iframe means
-    // the selector inside it is never evaluated.
+    /**
+     * Resolve frame boundaries before validating engines. A missing iframe means
+     * the selector inside it is never evaluated.
+     */
     const parsed = parseSelector(selector);
     let canBatch = true;
     visitAllSelectorParts(parsed, part => {
-      if (part.name === 'internal:control' || part.name === 'aria-ref' || registry._engines.has(part.name))
+      if (part.name === 'internal:control' || part.name === 'aria-ref' || registry._engines.has(part.name)) {
         canBatch = false;
+      }
     });
-    if (!canBatch || registry.parseSelector(parsed, false).world !== 'utility')
+    if (!canBatch || registry.parseSelector(parsed, false).world !== 'utility') {
       return false;
+    }
     selectors.push(parsed);
   }
 
-  // Adding a mask rebuilds all previous highlights. Collect every match before
-  // drawing, including duplicates since mask colors can be translucent.
+  /**
+   * Adding a mask rebuilds all previous highlights. Collect every match before
+   * drawing, including duplicates since mask colors can be translucent.
+   */
   const context = await frame.utilityContext();
   const injected = await context.injectedScript();
-  await injected.evaluate((injected, { selectors, color }) => {
-    const elements: Element[] = [];
-    for (const selector of selectors) {
-      const matches = injected.querySelectorAll(selector, document);
-      injected.checkDeprecatedSelectorUsage(selector, matches);
-      for (const match of matches)
-        elements.push(match);
-    }
-    if (elements.length)
-      injected.addMaskedElements(elements, color);
-  }, { selectors, color });
+  await injected.evaluate(
+    (injected, { selectors, color }) => {
+      const elements: Element[] = [];
+      for (const selector of selectors) {
+        const matches = injected.querySelectorAll(selector, document);
+        injected.checkDeprecatedSelectorUsage(selector, matches);
+        for (const match of matches) {
+          elements.push(match);
+        }
+      }
+      if (elements.length) {
+        injected.addMaskedElements(elements, color);
+      }
+    },
+    { selectors, color }
+  );
   return true;
 }

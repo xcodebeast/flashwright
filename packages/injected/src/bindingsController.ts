@@ -21,11 +21,11 @@ import type { SerializedValue } from '@isomorphic/utilityScriptSerializers';
 export type BindingPayload = {
   name: string;
   seq: number;
-  serializedArgs: SerializedValue[],
+  serializedArgs: SerializedValue[];
 };
 
 type BindingData = {
-  callbacks: Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>;
+  callbacks: Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>;
   lastSeq: number;
   removed: boolean;
 };
@@ -47,14 +47,16 @@ export class BindingsController {
       removed: false,
     };
     this._bindings.set(bindingName, data);
-    if (!noGlobal)
+    if (!noGlobal) {
       (this._global as any)[bindingName] = (...args: any[]) => this.callBinding(bindingName, ...args);
+    }
   }
 
   callBinding(bindingName: string, ...args: any[]): Promise<any> {
     const data = this._bindings.get(bindingName);
-    if (!data || data.removed)
+    if (!data || data.removed) {
       throw new Error(`binding "${bindingName}" has been removed`);
+    }
     const seq = ++data.lastSeq;
     const promise = new Promise((resolve, reject) => data.callbacks.set(seq, { resolve, reject }));
     const serializedArgs = [];
@@ -69,25 +71,29 @@ export class BindingsController {
   }
 
   parseInitScriptArg(value: SerializedValue): any {
-    // Functions serialized as { fn } deserialize into wrappers
-    // that route the call through this controller.
+    /**
+     * Functions serialized as { fn } deserialize into wrappers
+     * that route the call through this controller.
+     */
     return parseEvaluationResultValue(value);
   }
 
   removeBinding(bindingName: string) {
     const data = this._bindings.get(bindingName);
-    if (data)
+    if (data) {
       data.removed = true;
+    }
     this._bindings.delete(bindingName);
     delete (this._global as any)[bindingName];
   }
 
-  deliverBindingResult(arg: { name: string, seq: number, result?: any, error?: any }) {
+  deliverBindingResult(arg: { name: string; seq: number; result?: any; error?: any }) {
     const callbacks = this._bindings.get(arg.name)!.callbacks;
-    if ('error' in arg)
+    if ('error' in arg) {
       callbacks.get(arg.seq)!.reject(arg.error);
-    else
+    } else {
       callbacks.get(arg.seq)!.resolve(arg.result);
+    }
     callbacks.delete(arg.seq);
   }
 }

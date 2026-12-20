@@ -34,7 +34,7 @@ test.describe('cli codegen', () => {
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick()
+      recorder.trustedClick(),
     ]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
@@ -52,7 +52,10 @@ test.describe('cli codegen', () => {
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).First.ClickAsync();`);
 
-    const clickAction = sources.get('JSON')!.actions.map(l => JSON.parse(l)).find(a => a.name === 'click');
+    const clickAction = sources
+      .get('JSON')!
+      .actions.map(l => JSON.parse(l))
+      .find(a => a.name === 'click');
     expect.soft(clickAction).toEqual({
       name: 'click',
       selector: 'internal:role=button[name="Submit"i] >> nth=0',
@@ -81,7 +84,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).First.ClickAsyn
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick()
+      recorder.trustedClick(),
     ]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
@@ -106,10 +109,7 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).Nth(1).ClickAsy
     const { page, recorder } = await openRecorder();
     const { frameHello1 } = await createFrameHierarchy(page, recorder, server);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Hello1'),
-      frameHello1.click('text=Hello1'),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'Hello1'), frameHello1.click('text=Hello1')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#frame1').contentFrame().getByText('Hello1').click();`);
@@ -126,16 +126,23 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).Nth(1).ClickAsy
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.Locator("#frame1").ContentFrame.GetByText("Hello1").ClickAsync();`);
 
-    const clickAction = sources.get('JSON')!.actions.map(l => JSON.parse(l)).find(a => a.name === 'click');
+    const clickAction = sources
+      .get('JSON')!
+      .actions.map(l => JSON.parse(l))
+      .find(a => a.name === 'click');
     expect.soft(clickAction).toEqual({
       name: 'click',
       selector: '#frame1 >> internal:control=enter-frame >> internal:text="Hello1"i',
       button: 'left',
       clickCount: 1,
       locator: {
-        body: '#frame1', kind: 'default', options: {},
+        body: '#frame1',
+        kind: 'default',
+        options: {},
         next: {
-          body: '', kind: 'frame', options: {},
+          body: '',
+          kind: 'frame',
+          options: {},
           next: { body: 'Hello1', kind: 'text', options: { exact: false } },
         },
       },
@@ -149,12 +156,9 @@ await page.Locator("#frame1").ContentFrame.GetByText("Hello1").ClickAsync();`);
     const { page, recorder } = await openRecorder();
     const { frameHello2 } = await createFrameHierarchy(page, recorder, server);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Hello2'),
-      frameHello2.click('text=Hello2'),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'Hello2'), frameHello2.click('text=Hello2')]);
 
-    // "Hello2" is unique across frames, so a bare frameLocator() replaces two frameLocator(selector) calls.
+    /** "Hello2" is unique across frames, so a bare frameLocator() replaces two frameLocator(selector) calls. */
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.frameLocator().getByText('Hello2').click();`);
 
@@ -170,14 +174,19 @@ await page.Locator("#frame1").ContentFrame.GetByText("Hello1").ClickAsync();`);
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.FrameLocator().GetByText("Hello2").ClickAsync();`);
 
-    const clickAction = sources.get('JSON')!.actions.map(l => JSON.parse(l)).find(a => a.name === 'click');
+    const clickAction = sources
+      .get('JSON')!
+      .actions.map(l => JSON.parse(l))
+      .find(a => a.name === 'click');
     expect.soft(clickAction).toEqual({
       name: 'click',
       selector: 'internal:control=any-frame >> internal:text="Hello2"i',
       button: 'left',
       clickCount: 1,
       locator: {
-        body: '', kind: 'any-frame', options: {},
+        body: '',
+        kind: 'any-frame',
+        options: {},
         next: { body: 'Hello2', kind: 'text', options: { exact: false } },
       },
       modifiers: 0,
@@ -210,14 +219,19 @@ await page.FrameLocator().GetByText("Hello2").ClickAsync();`);
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
 
-    const clickAction = sources.get('JSON')!.actions.map(l => JSON.parse(l)).find(a => a.name === 'click');
+    const clickAction = sources
+      .get('JSON')!
+      .actions.map(l => JSON.parse(l))
+      .find(a => a.name === 'click');
     expect.soft(clickAction).toEqual({
       name: 'click',
       selector: 'internal:control=any-frame >> internal:text="HelloNameAnonymous"i',
       button: 'left',
       clickCount: 1,
       locator: {
-        body: '', kind: 'any-frame', options: {},
+        body: '',
+        kind: 'any-frame',
+        options: {},
         next: { body: 'HelloNameAnonymous', kind: 'text', options: { exact: false } },
       },
       modifiers: 0,
@@ -228,7 +242,7 @@ await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
 
   test('should generate frame locators (4)', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    /*
+    /**
       iframe
         div Hello1
         iframe
@@ -238,9 +252,13 @@ await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
           iframe
             dev HelloAnonymous
     */
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">
-    `, server.EMPTY_PAGE, 6);
+    `,
+      server.EMPTY_PAGE,
+      6
+    );
     const frameHello1 = page.mainFrame().childFrames()[0];
     const frameHello2 = frameHello1.childFrames()[0];
     const frameTwo = page.frame({ name: 'two' })!;
@@ -248,10 +266,7 @@ await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
     const frameAnonymous = frameHello2.childFrames().find(f => !f.name())!;
     await frameAnonymous.setContent(`<div>HelloNameAnonymous</div>`);
 
-    let [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Hello1'),
-      frameHello1.click('text=Hello1'),
-    ]);
+    let [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'Hello1'), frameHello1.click('text=Hello1')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#frame1').contentFrame().getByText('Hello1').click();`);
@@ -268,13 +283,9 @@ await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.Locator("#frame1").ContentFrame.GetByText("Hello1").ClickAsync();`);
 
+    [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'Hello2'), frameHello2.click('text=Hello2')]);
 
-    [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Hello2'),
-      frameHello2.click('text=Hello2'),
-    ]);
-
-    // "Hello2" is unique across frames, so a bare frameLocator() replaces two frameLocator(selector) calls.
+    /** "Hello2" is unique across frames, so a bare frameLocator() replaces two frameLocator(selector) calls. */
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.frameLocator().getByText('Hello2').click();`);
 
@@ -290,10 +301,7 @@ await page.Locator("#frame1").ContentFrame.GetByText("Hello1").ClickAsync();`);
     expect.soft(sources.get('C#')!.text).toContain(`
 await page.FrameLocator().GetByText("Hello2").ClickAsync();`);
 
-    [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'HelloNameAnonymous'),
-      frameAnonymous.click('text=HelloNameAnonymous'),
-    ]);
+    [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'HelloNameAnonymous'), frameAnonymous.click('text=HelloNameAnonymous')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.frameLocator().getByText('HelloNameAnonymous').click();`);
@@ -313,9 +321,13 @@ await page.FrameLocator().GetByText("HelloNameAnonymous").ClickAsync();`);
 
   test('should generate frame locators with special characters in name attribute', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe srcdoc="<button>Click me</button>">
-    `, server.EMPTY_PAGE, 2);
+    `,
+      server.EMPTY_PAGE,
+      2
+    );
     await page.$eval('iframe', (frame: HTMLIFrameElement) => {
       frame.name = 'foo<bar\'"`>';
     });
@@ -341,130 +353,160 @@ await page.Locator("iframe[name=\\"foo<bar'\\\\\\"\`>\\"]").ContentFrame.GetByRo
 
   test('should generate frame locators with title attribute', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe title="hello world" srcdoc="<button>Click me</button>"></iframe>
-    `, server.EMPTY_PAGE, 1);
+    `,
+      server.EMPTY_PAGE,
+      1
+    );
 
     const [sources] = await Promise.all([
       recorder.waitForOutput('JavaScript', 'Click me'),
       page.locator('[title="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click(),
     ]);
 
-    expect.soft(sources.get('JavaScript')!.text).toContain(
-        `await page.locator('iframe[title="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`
-    );
+    expect
+      .soft(sources.get('JavaScript')!.text)
+      .toContain(`await page.locator('iframe[title="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`);
 
-    expect.soft(sources.get('Java')!.text).toContain(
+    expect
+      .soft(sources.get('Java')!.text)
+      .toContain(
         `page.locator(\"iframe[title=\\\"hello world\\\"]\").contentFrame().getByRole(AriaRole.BUTTON, new FrameLocator.GetByRoleOptions().setName(\"Click me\")).click();`
-    );
+      );
 
-    expect.soft(sources.get('Python')!.text).toContain(
-        `page.locator(\"iframe[title=\\\"hello world\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`
-    );
+    expect
+      .soft(sources.get('Python')!.text)
+      .toContain(`page.locator(\"iframe[title=\\\"hello world\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`);
 
-    expect.soft(sources.get('Python Async')!.text).toContain(
-        `await page.locator("iframe[title=\\\"hello world\\\"]").content_frame.get_by_role("button", name="Click me").click()`
-    );
+    expect
+      .soft(sources.get('Python Async')!.text)
+      .toContain(`await page.locator("iframe[title=\\\"hello world\\\"]").content_frame.get_by_role("button", name="Click me").click()`);
 
-    expect.soft(sources.get('C#')!.text).toContain(
+    expect
+      .soft(sources.get('C#')!.text)
+      .toContain(
         `await page.Locator("iframe[title=\\\"hello world\\\"]").ContentFrame.GetByRole(AriaRole.Button, new() { Name = "Click me" }).ClickAsync();`
-    );
+      );
   });
 
   test('should generate frame locators with name attribute', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe name="hello world" srcdoc="<button>Click me</button>"></iframe>
-    `, server.EMPTY_PAGE, 1);
+    `,
+      server.EMPTY_PAGE,
+      1
+    );
 
     const [sources] = await Promise.all([
       recorder.waitForOutput('JavaScript', 'Click me'),
       page.locator('[name="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click(),
     ]);
 
-    expect.soft(sources.get('JavaScript')!.text).toContain(
-        `await page.locator('iframe[name="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`
-    );
+    expect
+      .soft(sources.get('JavaScript')!.text)
+      .toContain(`await page.locator('iframe[name="hello world"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`);
 
-    expect.soft(sources.get('Java')!.text).toContain(
+    expect
+      .soft(sources.get('Java')!.text)
+      .toContain(
         `page.locator(\"iframe[name=\\\"hello world\\\"]\").contentFrame().getByRole(AriaRole.BUTTON, new FrameLocator.GetByRoleOptions().setName(\"Click me\")).click();`
-    );
+      );
 
-    expect.soft(sources.get('Python')!.text).toContain(
-        `page.locator(\"iframe[name=\\\"hello world\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`
-    );
+    expect
+      .soft(sources.get('Python')!.text)
+      .toContain(`page.locator(\"iframe[name=\\\"hello world\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`);
 
-    expect.soft(sources.get('Python Async')!.text).toContain(
-        `await page.locator("iframe[name=\\\"hello world\\\"]").content_frame.get_by_role("button", name="Click me").click()`
-    );
+    expect
+      .soft(sources.get('Python Async')!.text)
+      .toContain(`await page.locator("iframe[name=\\\"hello world\\\"]").content_frame.get_by_role("button", name="Click me").click()`);
 
-    expect.soft(sources.get('C#')!.text).toContain(
+    expect
+      .soft(sources.get('C#')!.text)
+      .toContain(
         `await page.Locator("iframe[name=\\\"hello world\\\"]").ContentFrame.GetByRole(AriaRole.Button, new() { Name = "Click me" }).ClickAsync();`
-    );
+      );
   });
 
   test('should generate frame locators with id attribute', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe id="hello-world" srcdoc="<button>Click me</button>"></iframe>
-    `, server.EMPTY_PAGE, 1);
+    `,
+      server.EMPTY_PAGE,
+      1
+    );
 
     const [sources] = await Promise.all([
       recorder.waitForOutput('JavaScript', 'Click me'),
       page.locator('[id="hello-world"]').contentFrame().getByRole('button', { name: 'Click me' }).click(),
     ]);
 
-    expect.soft(sources.get('JavaScript')!.text).toContain(
-        `await page.locator('#hello-world').contentFrame().getByRole('button', { name: 'Click me' }).click();`
-    );
+    expect
+      .soft(sources.get('JavaScript')!.text)
+      .toContain(`await page.locator('#hello-world').contentFrame().getByRole('button', { name: 'Click me' }).click();`);
 
-    expect.soft(sources.get('Java')!.text).toContain(
+    expect
+      .soft(sources.get('Java')!.text)
+      .toContain(
         `page.locator(\"#hello-world\").contentFrame().getByRole(AriaRole.BUTTON, new FrameLocator.GetByRoleOptions().setName(\"Click me\")).click();`
-    );
+      );
 
-    expect.soft(sources.get('Python')!.text).toContain(
-        `page.locator(\"#hello-world\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`
-    );
+    expect
+      .soft(sources.get('Python')!.text)
+      .toContain(`page.locator(\"#hello-world\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`);
 
-    expect.soft(sources.get('Python Async')!.text).toContain(
-        `await page.locator("#hello-world").content_frame.get_by_role("button", name="Click me").click()`
-    );
+    expect
+      .soft(sources.get('Python Async')!.text)
+      .toContain(`await page.locator("#hello-world").content_frame.get_by_role("button", name="Click me").click()`);
 
-    expect.soft(sources.get('C#')!.text).toContain(
-        `await page.Locator("#hello-world").ContentFrame.GetByRole(AriaRole.Button, new() { Name = "Click me" }).ClickAsync();`
-    );
+    expect
+      .soft(sources.get('C#')!.text)
+      .toContain(`await page.Locator("#hello-world").ContentFrame.GetByRole(AriaRole.Button, new() { Name = "Click me" }).ClickAsync();`);
   });
 
   test('should generate frame locators with testId', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
     <iframe data-testid="my-testid" srcdoc="<button>Click me</button>"></iframe>
-    `, server.EMPTY_PAGE, 1);
+    `,
+      server.EMPTY_PAGE,
+      1
+    );
 
     const [sources] = await Promise.all([
       recorder.waitForOutput('JavaScript', 'my-testid'),
       page.locator('iframe[data-testid="my-testid"]').contentFrame().getByRole('button', { name: 'Click me' }).click(),
     ]);
 
-    expect.soft(sources.get('JavaScript')!.text).toContain(
-        `await page.locator('[data-testid="my-testid"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`
-    );
+    expect
+      .soft(sources.get('JavaScript')!.text)
+      .toContain(`await page.locator('[data-testid="my-testid"]').contentFrame().getByRole('button', { name: 'Click me' }).click();`);
 
-    expect.soft(sources.get('Java')!.text).toContain(
+    expect
+      .soft(sources.get('Java')!.text)
+      .toContain(
         `page.locator(\"[data-testid=\\\"my-testid\\\"]\").contentFrame().getByRole(AriaRole.BUTTON, new FrameLocator.GetByRoleOptions().setName(\"Click me\")).click();`
-    );
+      );
 
-    expect.soft(sources.get('Python')!.text).toContain(
-        `page.locator(\"[data-testid=\\\"my-testid\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`
-    );
+    expect
+      .soft(sources.get('Python')!.text)
+      .toContain(`page.locator(\"[data-testid=\\\"my-testid\\\"]\").content_frame.get_by_role(\"button\", name=\"Click me\").click()`);
 
-    expect.soft(sources.get('Python Async')!.text).toContain(
-        `await page.locator("[data-testid=\\\"my-testid\\\"]").content_frame.get_by_role("button", name="Click me").click()`
-    );
+    expect
+      .soft(sources.get('Python Async')!.text)
+      .toContain(`await page.locator("[data-testid=\\\"my-testid\\\"]").content_frame.get_by_role("button", name="Click me").click()`);
 
-    expect.soft(sources.get('C#')!.text).toContain(
+    expect
+      .soft(sources.get('C#')!.text)
+      .toContain(
         `await page.Locator("[data-testid=\\\"my-testid\\\"]").ContentFrame.GetByRole(AriaRole.Button, new() { Name = "Click me" }).ClickAsync();`
-    );
+      );
   });
 
   test('should generate role locators undef frame locators', async ({ openRecorder, server }) => {
@@ -472,10 +514,7 @@ await page.Locator("iframe[name=\\"foo<bar'\\\\\\"\`>\\"]").ContentFrame.GetByRo
     await recorder.setContentAndWait(`<iframe id=frame1 srcdoc="<button>Submit</button>">`, server.EMPTY_PAGE, 2);
     const frame = page.mainFrame().childFrames()[0];
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      frame.click('button'),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), frame.click('button')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#frame1').contentFrame().getByRole('button', { name: 'Submit' }).click();`);
@@ -533,10 +572,7 @@ await page.GetByTestId("testid").ClickAsync();`);
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByRole('textbox', { name: 'Country' })`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('textbox', { name: 'Country' }).click();`);
@@ -562,10 +598,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = "Country" }).ClickAsync();
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByAltText('Country')`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByAltText('Country').click();`);
@@ -591,10 +624,7 @@ await page.GetByAltText("Country").ClickAsync();`);
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByRole('textbox', { name: 'Country' })`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('textbox', { name: 'Country' }).click();`);
@@ -620,10 +650,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = "Country" }).ClickAsync();
     const locator = await recorder.hoverOverElement('input');
     expect(locator).toBe(`getByRole('textbox', { name: 'Coun"try' })`);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      recorder.trustedClick(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), recorder.trustedClick()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByRole('textbox', { name: 'Coun\"try' }).click();`);
@@ -663,12 +690,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = \"Coun\\\"try\" }).ClickAs
       recorder.trustedClick(),
     ]);
     expect(message.text()).toBe('clicked');
-    expect(await page.evaluate('log')).toEqual([
-      'pointermove', 'mousemove',
-      'pointerdown', 'mousedown',
-      'pointerup', 'mouseup',
-      'click',
-    ]);
+    expect(await page.evaluate('log')).toEqual(['pointermove', 'mousemove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']);
   });
 
   test('should consume contextmenu events, despite a custom context menu', async ({ openRecorder, browserName, isWindows }) => {
@@ -714,7 +736,9 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = \"Coun\\\"try\" }).ClickAs
       action(),
     ]);
     expect(message.text()).toBe('right-clicked');
-    expect(await page.evaluate('log')).toEqual((isWindows && browserName === 'chromium') ? ['button: auxclick', 'button: contextmenu'] : ['button: contextmenu']);
+    expect(await page.evaluate('log')).toEqual(
+      isWindows && browserName === 'chromium' ? ['button: auxclick', 'button: contextmenu'] : ['button: contextmenu']
+    );
   });
 
   test('should generate click action from dialog', async ({ openRecorder }) => {
@@ -728,7 +752,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = \"Coun\\\"try\" }).ClickAs
       await recorder.page.getByRole('listitem', { name: 'Click', exact: true }).click();
     };
 
-    // The dialog kicks off a click; the page reacts and the click is recorded naturally.
+    /** The dialog kicks off a click; the page reacts and the click is recorded naturally. */
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error'),
       recorder.waitForOutput('JavaScript', 'click'),
@@ -750,7 +774,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = \"Coun\\\"try\" }).ClickAs
       await recorder.page.getByRole('listitem', { name: 'Double click' }).click();
     };
 
-    // The dialog kicks off a double click; it is recorded as a single dblclick action.
+    /** The dialog kicks off a double click; it is recorded as a single dblclick action. */
     const [message, sources] = await Promise.all([
       page.waitForEvent('console', msg => msg.type() !== 'error' && msg.text() === 'dblclicked'),
       recorder.waitForOutput('JavaScript', 'dblclick'),
@@ -782,10 +806,7 @@ await page.GetByRole(AriaRole.Textbox, new() { Name = \"Coun\\\"try\" }).ClickAs
       await recorder.page.getByRole('listitem', { name: 'Hover' }).click();
     };
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', `hover`),
-      action(),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', `hover`), action()]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.getByTestId('testid').hover();`);
@@ -815,10 +836,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#first');
-    const [sources1] = await Promise.all([
-      recorder.waitForOutput('JavaScript', '#first'),
-      recorder.trustedClick(),
-    ]);
+    const [sources1] = await Promise.all([recorder.waitForOutput('JavaScript', '#first'), recorder.trustedClick()]);
     expect.soft(sources1.get('JavaScript')!.text).toContain(`await expect(page.locator('#first')).toHaveValue('foo')`);
     expect.soft(sources1.get('Python')!.text).toContain(`expect(page.locator("#first")).to_have_value("foo")`);
     expect.soft(sources1.get('Python Async')!.text).toContain(`await expect(page.locator("#first")).to_have_value("foo")`);
@@ -827,10 +845,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#third');
-    const [sources3] = await Promise.all([
-      recorder.waitForOutput('JavaScript', '#third'),
-      recorder.trustedClick(),
-    ]);
+    const [sources3] = await Promise.all([recorder.waitForOutput('JavaScript', '#third'), recorder.trustedClick()]);
     expect.soft(sources3.get('JavaScript')!.text).toContain(`await expect(page.locator('#third')).toBeEmpty()`);
     expect.soft(sources3.get('Python')!.text).toContain(`expect(page.locator("#third")).to_be_empty()`);
     expect.soft(sources3.get('Python Async')!.text).toContain(`await expect(page.locator("#third")).to_be_empty()`);
@@ -839,10 +854,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#fourth');
-    const [sources4] = await Promise.all([
-      recorder.waitForOutput('JavaScript', '#fourth'),
-      recorder.trustedClick(),
-    ]);
+    const [sources4] = await Promise.all([recorder.waitForOutput('JavaScript', '#fourth'), recorder.trustedClick()]);
     expect.soft(sources4.get('JavaScript')!.text).toContain(`await expect(page.locator('#fourth')).toBeChecked()`);
     expect.soft(sources4.get('Python')!.text).toContain(`expect(page.locator("#fourth")).to_be_checked()`);
     expect.soft(sources4.get('Python Async')!.text).toContain(`await expect(page.locator("#fourth")).to_be_checked()`);
@@ -864,10 +876,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#second');
-    const [sources2] = await Promise.all([
-      recorder.waitForOutput('JavaScript', '#second'),
-      recorder.trustedClick(),
-    ]);
+    const [sources2] = await Promise.all([recorder.waitForOutput('JavaScript', '#second'), recorder.trustedClick()]);
     expect.soft(sources2.get('JavaScript')!.text).toContain(`await expect(page.locator('#second')).toHaveValue('bar')`);
     expect.soft(sources2.get('Python')!.text).toContain(`expect(page.locator("#second")).to_have_value("bar")`);
     expect.soft(sources2.get('Python Async')!.text).toContain(`await expect(page.locator("#second")).to_have_value("bar")`);
@@ -875,7 +884,7 @@ await page.GetByTestId("testid").HoverAsync();`);
     expect.soft(sources2.get('C#')!.text).toContain(`await Expect(page.Locator("#second")).ToHaveValueAsync("bar")`);
   });
 
-  test('should assert value on disabled select', async ({ openRecorder, browserName }) => {
+  test('should assert value on disabled select', async ({ openRecorder, browserName: _browserName }) => {
     const { recorder } = await openRecorder();
 
     await recorder.setContentAndWait(`
@@ -885,10 +894,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#second');
-    const [sources2] = await Promise.all([
-      recorder.waitForOutput('JavaScript', '#second'),
-      recorder.trustedClick(),
-    ]);
+    const [sources2] = await Promise.all([recorder.waitForOutput('JavaScript', '#second'), recorder.trustedClick()]);
     expect.soft(sources2.get('JavaScript')!.text).toContain(`await expect(page.locator('#second')).toHaveValue('bar2')`);
     expect.soft(sources2.get('Python')!.text).toContain(`expect(page.locator("#second")).to_have_value("bar2")`);
     expect.soft(sources2.get('Python Async')!.text).toContain(`await expect(page.locator("#second")).to_have_value("bar2")`);
@@ -903,10 +909,7 @@ await page.GetByTestId("testid").HoverAsync();`);
 
     await recorder.page.click('x-pw-tool-item.visibility');
     await recorder.hoverOverElement('input');
-    const [sources1] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'textbox'),
-      recorder.trustedClick(),
-    ]);
+    const [sources1] = await Promise.all([recorder.waitForOutput('JavaScript', 'textbox'), recorder.trustedClick()]);
     expect.soft(sources1.get('JavaScript')!.text).toContain(`await expect(page.getByRole('textbox')).toBeVisible()`);
     expect.soft(sources1.get('Python')!.text).toContain(`expect(page.get_by_role("textbox")).to_be_visible()`);
     expect.soft(sources1.get('Python Async')!.text).toContain(`await expect(page.get_by_role("textbox")).to_be_visible()`);
@@ -940,7 +943,9 @@ await page.GetByTestId("testid").HoverAsync();`);
     await recorder.trustedClick();
 
     const glassPane = frameHello1.locator('x-pw-glass');
-    await expect(glassPane.locator('> x-pw-dialog .accept > x-div').evaluate(elem => getComputedStyle(elem).clipPath)).resolves.toBe('url("#icon-check")');
+    await expect(glassPane.locator('> x-pw-dialog .accept > x-div').evaluate(elem => getComputedStyle(elem).clipPath)).resolves.toBe(
+      'url("#icon-check")'
+    );
     await expect(glassPane.locator('> svg > defs > clipPath#icon-check')).toBeAttached();
   });
 
@@ -969,15 +974,18 @@ await page.GetByTestId("testid").HoverAsync();`);
     await assertTextButton.click();
     await helloContent.click();
     await expect(dialog).toBeVisible();
-    // Like the user clicking outside the dialog
+    /** Like the user clicking outside the dialog */
     await page.locator('x-pw-glass').click();
     await expect(dialog).toBeHidden();
   });
 
-  test('should record when top layer popover is open', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } }, async ({ openRecorder }) => {
-    const { page, recorder } = await openRecorder();
+  test(
+    'should record when top layer popover is open',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } },
+    async ({ openRecorder }) => {
+      const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`
+      await recorder.setContentAndWait(`
       <div
         popover="manual"
         id="mypopover"
@@ -988,16 +996,20 @@ await page.GetByTestId("testid").HoverAsync();`);
       <button popovertarget="mypopover">Show Popover</button>
     `);
 
-    await page.getByRole('button', { name: 'Show Popover' }).click();
-    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+      await page.getByRole('button', { name: 'Show Popover' }).click();
+      await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
 
-    await page.getByTitle('Assert text').click();
-  });
+      await page.getByTitle('Assert text').click();
+    }
+  );
 
-  test('should record when top layer popover inside shadow DOM is open', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } }, async ({ openRecorder }) => {
-    const { page, recorder } = await openRecorder();
+  test(
+    'should record when top layer popover inside shadow DOM is open',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } },
+    async ({ openRecorder }) => {
+      const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`
+      await recorder.setContentAndWait(`
       <my-component></my-component>
       <script>
         class MyComponent extends HTMLElement {
@@ -1020,19 +1032,25 @@ await page.GetByTestId("testid").HoverAsync();`);
       </script>
     `);
 
-    await page.getByRole('button', { name: 'Show Popover' }).click();
-    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+      await page.getByRole('button', { name: 'Show Popover' }).click();
+      await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
 
-    await page.getByTitle('Assert text').click();
-  });
+      await page.getByTitle('Assert text').click();
+    }
+  );
 
-  test('should record when manual popover with fullscreen backdrop is open', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } }, async ({ openRecorder }) => {
-    const { page, recorder } = await openRecorder();
+  test(
+    'should record when manual popover with fullscreen backdrop is open',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } },
+    async ({ openRecorder }) => {
+      const { page, recorder } = await openRecorder();
 
-    // Mirrors the dialog pattern from Angular Material: https://material.angular.dev/components/dialog/examples
-    // A manual popover with a fullscreen backdrop and a dialog content area.
-    // Difference: the dialog is not centered, because Playwright recorder has trouble clicking on backdrops with centered occlusion.
-    await recorder.setContentAndWait(`
+      /**
+       * Mirrors the dialog pattern from Angular Material: https://material.angular.dev/components/dialog/examples
+       * A manual popover with a fullscreen backdrop and a dialog content area.
+       * Difference: the dialog is not centered, because Playwright recorder has trouble clicking on backdrops with centered occlusion.
+       */
+      await recorder.setContentAndWait(`
       <style>
         .cdk-overlay-backdrop {
           position: fixed;
@@ -1076,17 +1094,21 @@ await page.GetByTestId("testid").HoverAsync();`);
       </script>
     `);
 
-    await page.getByRole('button', { name: 'Open Dialog' }).click();
-    await expect(page.getByRole('button', { name: 'Close Dialog' })).toBeVisible();
+      await page.getByRole('button', { name: 'Open Dialog' }).click();
+      await expect(page.getByRole('button', { name: 'Close Dialog' })).toBeVisible();
 
-    await page.mouse.click(10, 10);
-    await expect(page.getByRole('button', { name: 'Close Dialog' })).toBeHidden();
-  });
+      await page.mouse.click(10, 10);
+      await expect(page.getByRole('button', { name: 'Close Dialog' })).toBeHidden();
+    }
+  );
 
-  test('should record when fullscreen element is open', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } }, async ({ openRecorder }) => {
-    const { page, recorder } = await openRecorder();
+  test(
+    'should record when fullscreen element is open',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39095' } },
+    async ({ openRecorder }) => {
+      const { page, recorder } = await openRecorder();
 
-    await recorder.setContentAndWait(`
+      await recorder.setContentAndWait(`
       <div id="fullscreen-container">
         <button id="closeBtn">Close Fullscreen</button>
       </div>
@@ -1101,62 +1123,74 @@ await page.GetByTestId("testid").HoverAsync();`);
       </script>
     `);
 
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Go Fullscreen'),
-      page.getByRole('button', { name: 'Go Fullscreen' }).click(),
-    ]);
-    expect(sources.get('JavaScript')!.text).toContain(`getByRole('button', { name: 'Go Fullscreen' }).click()`);
-    await page.waitForFunction(() => !!document.fullscreenElement);
+      const [sources] = await Promise.all([
+        recorder.waitForOutput('JavaScript', 'Go Fullscreen'),
+        page.getByRole('button', { name: 'Go Fullscreen' }).click(),
+      ]);
+      expect(sources.get('JavaScript')!.text).toContain(`getByRole('button', { name: 'Go Fullscreen' }).click()`);
+      await page.waitForFunction(() => !!document.fullscreenElement);
 
-    // Actions inside the fullscreen element are recorded.
-    const [sources2] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'Close Fullscreen'),
-      page.getByRole('button', { name: 'Close Fullscreen' }).click(),
-    ]);
-    expect(sources2.get('JavaScript')!.text).toContain(`getByRole('button', { name: 'Close Fullscreen' }).click()`);
-    await page.waitForFunction(() => !document.fullscreenElement);
+      /** Actions inside the fullscreen element are recorded. */
+      const [sources2] = await Promise.all([
+        recorder.waitForOutput('JavaScript', 'Close Fullscreen'),
+        page.getByRole('button', { name: 'Close Fullscreen' }).click(),
+      ]);
+      expect(sources2.get('JavaScript')!.text).toContain(`getByRole('button', { name: 'Close Fullscreen' }).click()`);
+      await page.waitForFunction(() => !document.fullscreenElement);
 
-    // After exiting fullscreen, the toolbar is clickable again.
-    await page.getByTitle('Assert text').click();
-  });
+      /** After exiting fullscreen, the toolbar is clickable again. */
+      await page.getByTitle('Assert text').click();
+    }
+  );
 });
 
 test.describe('cli codegen with frameLocator()', () => {
   test('should prepend the frame selector to disambiguate', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe id=frame1 srcdoc="<iframe srcdoc='<button>Hello</button>'></iframe>"></iframe>
       <iframe id=frame2 srcdoc="<iframe srcdoc='<button>Hello</button>'></iframe>"></iframe>
-    `, server.EMPTY_PAGE, 5);
+    `,
+      server.EMPTY_PAGE,
+      5
+    );
 
-    // The bare selector is ambiguous across frames, so a bare frameLocator() cannot pinpoint
-    // the target frame and the full frame chain is used instead.
+    /**
+     * The bare selector is ambiguous across frames, so a bare frameLocator() cannot pinpoint
+     * the target frame and the full frame chain is used instead.
+     */
     const frame = page.mainFrame().childFrames()[0].childFrames()[0];
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      frame.click('text=Hello'),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), frame.click('text=Hello')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#frame1').contentFrame().locator('iframe').contentFrame().getByRole('button', { name: 'Hello' }).click();`);
 
-    const clickAction = sources.get('JSON')!.actions.map(l => JSON.parse(l)).find(a => a.name === 'click');
-    expect.soft(clickAction.selector).toBe('#frame1 >> internal:control=enter-frame >> iframe >> internal:control=enter-frame >> internal:role=button[name="Hello"i]');
+    const clickAction = sources
+      .get('JSON')!
+      .actions.map(l => JSON.parse(l))
+      .find(a => a.name === 'click');
+    expect
+      .soft(clickAction.selector)
+      .toBe('#frame1 >> internal:control=enter-frame >> iframe >> internal:control=enter-frame >> internal:role=button[name="Hello"i]');
   });
 
   test('should not use frameLocator() when it saves a single frameLocator(selector)', async ({ openRecorder, server }) => {
     const { page, recorder } = await openRecorder();
-    await recorder.setContentAndWait(`
+    await recorder.setContentAndWait(
+      `
       <iframe id=frame1 srcdoc="<button>Hello</button>"></iframe>
-    `, server.EMPTY_PAGE, 2);
+    `,
+      server.EMPTY_PAGE,
+      2
+    );
 
-    // "Hello" is unique across frames, but a bare frameLocator() would only replace a single
-    // frameLocator(selector) call, so the plain frame chain is not any longer.
+    /**
+     * "Hello" is unique across frames, but a bare frameLocator() would only replace a single
+     * frameLocator(selector) call, so the plain frame chain is not any longer.
+     */
     const frame = page.mainFrame().childFrames()[0];
-    const [sources] = await Promise.all([
-      recorder.waitForOutput('JavaScript', 'click'),
-      frame.click('text=Hello'),
-    ]);
+    const [sources] = await Promise.all([recorder.waitForOutput('JavaScript', 'click'), frame.click('text=Hello')]);
 
     expect.soft(sources.get('JavaScript')!.text).toContain(`
   await page.locator('#frame1').contentFrame().getByRole('button', { name: 'Hello' }).click();`);
@@ -1164,7 +1198,7 @@ test.describe('cli codegen with frameLocator()', () => {
 });
 
 async function createFrameHierarchy(page: Page, recorder: Recorder, server: TestServer) {
-  /*
+  /**
     iframe
       div Hello1
       iframe
@@ -1174,9 +1208,13 @@ async function createFrameHierarchy(page: Page, recorder: Recorder, server: Test
         iframe
           dev HelloAnonymous
   */
-  await recorder.setContentAndWait(`
+  await recorder.setContentAndWait(
+    `
     <iframe id=frame1 srcdoc="<div>Hello1</div><iframe srcdoc='<div>Hello2</div><iframe name=one></iframe><iframe name=two></iframe><iframe></iframe>'>">
-  `, server.EMPTY_PAGE, 6);
+  `,
+    server.EMPTY_PAGE,
+    6
+  );
   const frameHello1 = page.mainFrame().childFrames()[0];
   const frameHello2 = frameHello1.childFrames()[0];
   const frameTwo = page.frame({ name: 'two' })!;

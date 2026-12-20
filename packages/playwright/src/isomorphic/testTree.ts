@@ -17,13 +17,13 @@
 export type TestItemStatus = 'none' | 'running' | 'scheduled' | 'passed' | 'failed' | 'skipped';
 import type * as reporterTypes from '../../types/testReporter';
 
-// -- Reuse boundary -- Everything below this line is reused in the vscode extension.
+/** -- Reuse boundary -- Everything below this line is reused in the vscode extension. */
 
 export type TreeItemBase = {
-  kind: 'root' | 'group' | 'case' | 'test',
+  kind: 'root' | 'group' | 'case' | 'test';
   id: string;
   title: string;
-  location: reporterTypes.Location,
+  location: reporterTypes.Location;
   duration: number;
   parent: TreeItem | undefined;
   children: TreeItem[];
@@ -38,7 +38,7 @@ export type GroupItem = TreeItemBase & {
 };
 
 export type TestCaseItem = TreeItemBase & {
-  kind: 'case',
+  kind: 'case';
   tests: reporterTypes.TestCase[];
   children: TestItem[];
   test: reporterTypes.TestCase | undefined;
@@ -47,7 +47,7 @@ export type TestCaseItem = TreeItemBase & {
 };
 
 export type TestItem = TreeItemBase & {
-  kind: 'test',
+  kind: 'test';
   test: reporterTypes.TestCase;
   project: reporterTypes.FullProject;
 };
@@ -60,7 +60,14 @@ export class TestTree {
   private _treeItemByTestId = new Map<string, TestItem | TestCaseItem>();
   readonly pathSeparator: string;
 
-  constructor(rootFolder: string, rootSuite: reporterTypes.Suite | undefined, loadErrors: reporterTypes.TestError[], projectFilters: Map<string, boolean> | undefined, pathSeparator: string, hideFiles: boolean) {
+  constructor(
+    rootFolder: string,
+    rootSuite: reporterTypes.Suite | undefined,
+    loadErrors: reporterTypes.TestError[],
+    projectFilters: Map<string, boolean> | undefined,
+    pathSeparator: string,
+    hideFiles: boolean
+  ) {
     const filterProjects = projectFilters && [...projectFilters.values()].some(Boolean);
     this.pathSeparator = pathSeparator;
     this.rootItem = {
@@ -77,10 +84,15 @@ export class TestTree {
     };
     this._treeItemById.set(rootFolder, this.rootItem);
 
-    const visitSuite = (project: reporterTypes.FullProject, parentSuite: reporterTypes.Suite, parentGroup: GroupItem, mode: 'tests' | 'suites' | 'all') => {
+    const visitSuite = (
+      project: reporterTypes.FullProject,
+      parentSuite: reporterTypes.Suite,
+      parentGroup: GroupItem,
+      mode: 'tests' | 'suites' | 'all'
+    ) => {
       for (const suite of mode === 'tests' ? [] : parentSuite.suites) {
         if (!suite.title) {
-          // Flatten anonymous describes.
+          /** Flatten anonymous describes. */
           visitSuite(project, suite, parentGroup, 'all');
           continue;
         }
@@ -90,7 +102,8 @@ export class TestTree {
           group = {
             kind: 'group',
             subKind: 'describe',
-            id: 'suite:' + parentSuite.titlePath().join('\x1e') + '\x1e' + suite.title,  // account for anonymous suites
+            /** account for anonymous suites */
+            id: 'suite:' + parentSuite.titlePath().join('\x1e') + '\x1e' + suite.title,
             title: suite.title,
             location: suite.location!,
             duration: 0,
@@ -127,18 +140,19 @@ export class TestTree {
 
         const result = test.results[0];
         let status: 'none' | 'running' | 'scheduled' | 'passed' | 'failed' | 'skipped' = 'none';
-        if ((result as any)?.[statusEx] === 'scheduled')
+        if ((result as any)?.[statusEx] === 'scheduled') {
           status = 'scheduled';
-        else if ((result as any)?.[statusEx] === 'running')
+        } else if ((result as any)?.[statusEx] === 'running') {
           status = 'running';
-        else if (result?.status === 'skipped')
+        } else if (result?.status === 'skipped') {
           status = 'skipped';
-        else if (result?.status === 'interrupted')
+        } else if (result?.status === 'interrupted') {
           status = 'none';
-        else if (result && test.outcome() !== 'expected')
+        } else if (result && test.outcome() !== 'expected') {
           status = 'failed';
-        else if (result && test.outcome() === 'expected')
+        } else if (result && test.outcome() === 'expected') {
           status = 'passed';
+        }
 
         testCaseItem.tests.push(test);
         const testItem: TestItem = {
@@ -160,8 +174,9 @@ export class TestTree {
     };
 
     for (const projectSuite of rootSuite?.suites || []) {
-      if (filterProjects && !projectFilters.get(projectSuite.title))
+      if (filterProjects && !projectFilters.get(projectSuite.title)) {
         continue;
+      }
       for (const fileSuite of projectSuite.suites) {
         if (hideFiles) {
           visitSuite(projectSuite.project()!, fileSuite, this.rootItem, 'suites');
@@ -177,8 +192,9 @@ export class TestTree {
     }
 
     for (const loadError of loadErrors) {
-      if (!loadError.location)
+      if (!loadError.location) {
         continue;
+      }
       const fileItem = this._fileItem(loadError.location.file.split(pathSeparator), true);
       fileItem.hasLoadErrors = true;
     }
@@ -196,8 +212,9 @@ export class TestTree {
 
     const filter = (testCase: TestCaseItem) => {
       const titleWithTags = [...testCase.tests[0].titlePath(), ...testCase.tests[0].tags].join(' ').toLowerCase();
-      if (!tokens.every(token => titleWithTags.includes(token)) && !testCase.tests.some(t => runningTestIds?.has(t.id)))
+      if (!tokens.every(token => titleWithTags.includes(token)) && !testCase.tests.some(t => runningTestIds?.has(t.id))) {
         return false;
+      }
       testCase.children = (testCase.children as TestItem[]).filter(test => {
         return !filtersStatuses || runningTestIds?.has(test.test.id) || statusFilters.get(test.status);
       });
@@ -209,12 +226,14 @@ export class TestTree {
       const newChildren: (GroupItem | TestCaseItem)[] = [];
       for (const child of treeItem.children) {
         if (child.kind === 'case') {
-          if (filter(child))
+          if (filter(child)) {
             newChildren.push(child);
+          }
         } else {
           visit(child);
-          if (child.children.length || child.hasLoadErrors)
+          if (child.children.length || child.hasLoadErrors) {
             newChildren.push(child);
+          }
         }
       }
       treeItem.children = newChildren;
@@ -223,12 +242,14 @@ export class TestTree {
   }
 
   private _fileItem(filePath: string[], isFile: boolean): GroupItem {
-    if (filePath.length === 0)
+    if (filePath.length === 0) {
       return this.rootItem;
+    }
     const fileName = filePath.join(this.pathSeparator);
     const existingFileItem = this._treeItemById.get(fileName);
-    if (existingFileItem)
+    if (existingFileItem) {
       return existingFileItem as GroupItem;
+    }
     const parentFileItem = this._fileItem(filePath.slice(0, filePath.length - 1), false);
     const fileItem: GroupItem = {
       kind: 'group',
@@ -286,8 +307,9 @@ export class TestTree {
 
   shortenRoot() {
     let shortRoot = this.rootItem;
-    while (shortRoot.children.length === 1 && shortRoot.children[0].kind === 'group' && shortRoot.children[0].subKind === 'folder')
+    while (shortRoot.children.length === 1 && shortRoot.children[0].kind === 'group' && shortRoot.children[0].subKind === 'folder') {
       shortRoot = shortRoot.children[0];
+    }
     shortRoot.location = this.rootItem.location;
     this.rootItem = shortRoot;
   }
@@ -295,10 +317,11 @@ export class TestTree {
   fileNames(): string[] {
     const result = new Set<string>();
     const visit = (treeItem: TreeItem) => {
-      if (treeItem.kind === 'group' && treeItem.subKind === 'file')
+      if (treeItem.kind === 'group' && treeItem.subKind === 'file') {
         result.add(treeItem.id);
-      else
+      } else {
         treeItem.children.forEach(visit);
+      }
     };
     visit(this.rootItem);
     return [...result];
@@ -324,8 +347,9 @@ export class TestTree {
 }
 
 export function sortAndPropagateStatus(treeItem: TreeItem) {
-  for (const child of treeItem.children)
+  for (const child of treeItem.children) {
     sortAndPropagateStatus(child);
+  }
 
   if (treeItem.kind === 'group') {
     treeItem.children.sort((a, b) => {
@@ -348,19 +372,20 @@ export function sortAndPropagateStatus(treeItem: TreeItem) {
     hasScheduled = hasScheduled || child.status === 'scheduled';
   }
 
-  if (hasRunning)
+  if (hasRunning) {
     treeItem.status = 'running';
-  else if (hasScheduled)
+  } else if (hasScheduled) {
     treeItem.status = 'scheduled';
-  else if (hasFailed)
+  } else if (hasFailed) {
     treeItem.status = 'failed';
-  else if (allSkipped)
+  } else if (allSkipped) {
     treeItem.status = 'skipped';
-  else if (allPassed)
+  } else if (allPassed) {
     treeItem.status = 'passed';
+  }
 }
 
-function collectTestIds(treeItem: TreeItem): { testIds: Set<string>, locations: Set<string> } {
+function collectTestIds(treeItem: TreeItem): { testIds: Set<string>; locations: Set<string> } {
   const testIds = new Set<string>();
   const locations = new Set<string>();
   const visit = (treeItem: TreeItem) => {
@@ -370,14 +395,16 @@ function collectTestIds(treeItem: TreeItem): { testIds: Set<string>, locations: 
     }
 
     let fileItem: TreeItem = treeItem;
-    while (fileItem && fileItem.parent && !(fileItem.kind === 'group' && fileItem.subKind === 'file'))
+    while (fileItem && fileItem.parent && !(fileItem.kind === 'group' && fileItem.subKind === 'file')) {
       fileItem = fileItem.parent;
+    }
     locations.add(fileItem.location.file);
 
-    if (treeItem.kind === 'case')
+    if (treeItem.kind === 'case') {
       treeItem.tests.forEach(test => testIds.add(test.id));
-    else
+    } else {
       testIds.add(treeItem.id);
+    }
   };
   visit(treeItem);
   return { testIds, locations };

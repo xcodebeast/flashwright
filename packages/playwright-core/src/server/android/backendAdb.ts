@@ -22,7 +22,6 @@ import { assert } from '@isomorphic/assert';
 import type { Backend, DeviceBackend, SocketBackend } from './android';
 import type * as channels from '../channels';
 
-
 export class AdbBackend implements Backend {
   async devices(options: channels.AndroidDevicesOptions = {}): Promise<DeviceBackend[]> {
     const result = await runCommand('host:devices', options.host, options.port);
@@ -48,22 +47,23 @@ class AdbDevice implements DeviceBackend {
     this.port = port;
   }
 
-  async init() {
-  }
+  async init() {}
 
   async close() {
     this._closed = true;
   }
 
   runCommand(command: string): Promise<Buffer> {
-    if (this._closed)
+    if (this._closed) {
       throw new Error('Device is closed');
+    }
     return runCommand(command, this.host, this.port, this.serial);
   }
 
   async open(command: string): Promise<SocketBackend> {
-    if (this._closed)
+    if (this._closed) {
       throw new Error('Device is closed');
+    }
     const result = await open(command, this.host, this.port, this.serial);
     result.becomeSocket();
     return result;
@@ -109,7 +109,7 @@ async function open(command: string, host: string = '127.0.0.1', port: number = 
 }
 
 function encodeMessage(message: string): Buffer {
-  let lenHex = (message.length).toString(16);
+  let lenHex = message.length.toString(16);
   lenHex = '0'.repeat(4 - lenHex.length) + lenHex;
   return Buffer.from(lenHex + message);
 }
@@ -135,13 +135,15 @@ class BufferedSocketWrapper extends EventEmitter implements SocketBackend {
         return;
       }
       this._buffer = Buffer.concat([this._buffer, data]);
-      if (this._notifyReader)
+      if (this._notifyReader) {
         this._notifyReader();
+      }
     });
     this._socket.on('close', () => {
       this._isClosed = true;
-      if (this._notifyReader)
+      if (this._notifyReader) {
         this._notifyReader();
+      }
       this.close();
       this.emit('close');
     });
@@ -155,8 +157,9 @@ class BufferedSocketWrapper extends EventEmitter implements SocketBackend {
   }
 
   close() {
-    if (this._isClosed)
+    if (this._isClosed) {
       return;
+    }
     debug('pw:adb')('Close ' + this._command);
     this._socket.destroy();
   }
@@ -164,8 +167,9 @@ class BufferedSocketWrapper extends EventEmitter implements SocketBackend {
   async read(length: number): Promise<Buffer> {
     await this._connectPromise;
     assert(!this._isSocket, 'Can not read by length in socket mode');
-    while (this._buffer.length < length)
-      await new Promise<void>(f => this._notifyReader = f);
+    while (this._buffer.length < length) {
+      await new Promise<void>(f => (this._notifyReader = f));
+    }
     const result = this._buffer.slice(0, length);
     this._buffer = this._buffer.slice(length);
     debug('pw:adb:recv')(result.toString().substring(0, 100) + '...');
@@ -173,8 +177,9 @@ class BufferedSocketWrapper extends EventEmitter implements SocketBackend {
   }
 
   async readAll(): Promise<Buffer> {
-    while (!this._isClosed)
-      await new Promise<void>(f => this._notifyReader = f);
+    while (!this._isClosed) {
+      await new Promise<void>(f => (this._notifyReader = f));
+    }
     return this._buffer;
   }
 

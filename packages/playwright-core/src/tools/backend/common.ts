@@ -29,9 +29,10 @@ const close = defineTool({
     type: 'action',
   },
 
-  handle: async (context, params, response) => {
-    if (context.config.sharedBrowserContext)
+  handle: async (context, _params, response) => {
+    if (context.config.sharedBrowserContext) {
       throw new Error('The browser context is shared between clients and cannot be closed.');
+    }
     const result = renderTabsMarkdown([]);
     response.addTextResult(result.join('\n'));
     response.addCode(`await page.close()`);
@@ -58,7 +59,4 @@ const resize = defineTabTool({
   },
 });
 
-export default [
-  close,
-  resize
-];
+export default [close, resize];

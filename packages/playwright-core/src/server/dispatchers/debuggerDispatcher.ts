@@ -44,8 +44,9 @@ export class DebuggerDispatcher extends Dispatcher<Debugger, channels.DebuggerCh
 
   private _serializePausedDetails(): channels.DebuggerPausedStateChangedEvent['pausedDetails'] {
     const details = this._object.pausedDetails();
-    if (!details)
+    if (!details) {
       return undefined;
+    }
     const { metadata, sdkObject } = details;
     return {
       location: {
@@ -57,15 +58,15 @@ export class DebuggerDispatcher extends Dispatcher<Debugger, channels.DebuggerCh
     };
   }
 
-  async requestPause(params: channels.DebuggerRequestPauseParams, progress: Progress): Promise<void> {
+  async requestPause(_params: channels.DebuggerRequestPauseParams, progress: Progress): Promise<void> {
     this._object.requestPause(progress);
   }
 
-  async resume(params: channels.DebuggerResumeParams, progress: Progress): Promise<void> {
+  async resume(_params: channels.DebuggerResumeParams, progress: Progress): Promise<void> {
     this._object.doResume(progress);
   }
 
-  async next(params: channels.DebuggerNextParams, progress: Progress): Promise<void> {
+  async next(_params: channels.DebuggerNextParams, progress: Progress): Promise<void> {
     this._object.next(progress);
   }
 
@@ -73,7 +74,7 @@ export class DebuggerDispatcher extends Dispatcher<Debugger, channels.DebuggerCh
     this._object.runTo(progress, params.location);
   }
 
-  async enable(params: channels.DebuggerEnableParams, progress: Progress): Promise<void> {
+  async enable(_params: channels.DebuggerEnableParams, _progress: Progress): Promise<void> {
     this._object.enableApiCalls();
   }
 }

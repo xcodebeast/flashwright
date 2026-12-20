@@ -24,11 +24,13 @@ import { projectUtils } from '../../runner';
 import type { config, FullConfigInternal } from '../../common';
 
 export function seedProject(fullConfig: FullConfigInternal, projectName?: string) {
-  if (!projectName)
+  if (!projectName) {
     return projectUtils.findTopLevelProjects(fullConfig)[0];
+  }
   const project = fullConfig.projects.find(p => p.project.name === projectName);
-  if (!project)
+  if (!project) {
     throw new Error(`Project ${projectName} not found`);
+  }
   return project;
 }
 
@@ -44,8 +46,9 @@ export function defaultSeedFile(project: config.FullProjectInternal) {
 
 export async function ensureSeedFile(project: config.FullProjectInternal) {
   const seedFile = await findSeedFile(project);
-  if (seedFile)
+  if (seedFile) {
     return seedFile;
+  }
   const seedFilePath = defaultSeedFile(project);
   await mkdirIfNeeded(seedFilePath);
   await fs.promises.writeFile(seedFilePath, seedFileContent);

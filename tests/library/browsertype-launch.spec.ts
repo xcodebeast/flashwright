@@ -23,23 +23,25 @@ it('should reject all promises when browser is closed', async ({ browserType }) 
   const browser = await browserType.launch();
   const page = await (await browser.newContext()).newPage();
   let error: Error | undefined;
-  const neverResolves = page.evaluate(() => new Promise(r => {})).catch(e => error = e);
+  const neverResolves = page.evaluate(() => new Promise(_r => {})).catch(e => (error = e));
   await page.evaluate(() => new Promise(f => window.builtins.setTimeout(f, 0)));
   await browser.close();
   await neverResolves;
-  // WebKit under task-set -c 1 is giving browser, rest are giving target.
+  /** WebKit under task-set -c 1 is giving browser, rest are giving target. */
   expect(error!.message).toContain(' closed');
 });
 
 it('should throw if userDataDir option is passed', async ({ browserType }) => {
   let waitError: Error | undefined;
-  await browserType.launch({ userDataDir: 'random-path' } as any).catch(e => waitError = e);
-  expect(waitError!.message).toContain('userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead');
+  await browserType.launch({ userDataDir: 'random-path' } as any).catch(e => (waitError = e));
+  expect(waitError!.message).toContain(
+    'userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead'
+  );
 });
 
 it('should throw if userDataDir is passed as an argument', async ({ browserType }) => {
   let waitError: Error | undefined;
-  await browserType.launch({ args: ['--user-data-dir=random-path', '--profile=random-path'] } as any).catch(e => waitError = e);
+  await browserType.launch({ args: ['--user-data-dir=random-path', '--profile=random-path'] } as any).catch(e => (waitError = e));
   expect(waitError!.message).toContain(`Pass userDataDir parameter to 'browserType.launchPersistentContext`);
 });
 
@@ -57,21 +59,22 @@ it('should throw if page argument is passed', async ({ browserType, browserName,
   it.skip(browserName === 'firefox' && !isBidi);
 
   let waitError: Error | undefined;
-  await browserType.launch({ args: ['http://example.com'] }).catch(e => waitError = e);
+  await browserType.launch({ args: ['http://example.com'] }).catch(e => (waitError = e));
   expect(waitError!.message).toContain('can not specify page');
 });
 
-it('should reject if launched browser fails immediately', async ({ mode, browserType, asset, channel }) => {
+it('should reject if launched browser fails immediately', async ({ mode: _mode, browserType, asset, channel }) => {
   const error = await browserType.launch({ executablePath: asset('dummy_bad_browser_executable.js') }).catch(e => e);
-  if (channel === 'webkit-wsl')
+  if (channel === 'webkit-wsl') {
     expect(error.message).toContain('Failed to launch');
-  else
+  } else {
     expect(error.message).toMatch(/browserType\.launch(.|\n)*(spawn UNKNOWN|spawn EFTYPE|Browser logs:)/gim);
+  }
 });
 
-it('should reject if executable path is invalid', async ({ browserType, mode }) => {
+it('should reject if executable path is invalid', async ({ browserType, mode: _mode }) => {
   let waitError: Error | undefined;
-  await browserType.launch({ executablePath: 'random-invalid-path' }).catch(e => waitError = e);
+  await browserType.launch({ executablePath: 'random-invalid-path' }).catch(e => (waitError = e));
   expect(waitError!.message).toContain('Failed to launch');
 });
 
@@ -89,13 +92,18 @@ it('should handle exception and report launch log', async ({ browserType, mode }
   it.skip(mode !== 'default');
 
   const e = new Error('Dummy');
-  const options = { __testHookBeforeCreateBrowser: () => { throw e; }, timeout: 15000 };
+  const options = {
+    __testHookBeforeCreateBrowser: () => {
+      throw e;
+    },
+    timeout: 15000,
+  };
   const error = await browserType.launch(options).catch(e => e);
   expect(error.message).toContain('Dummy');
   expect(error.message).toContain('<launching>');
 });
 
-it('should accept objects as options', async ({ mode,   browserType }) => {
+it('should accept objects as options', async ({ mode: _mode, browserType }) => {
   // @ts-expect-error process is not a real option.
   const browser = await browserType.launch({ process });
   await browser.close();
@@ -105,17 +113,14 @@ it('should fire close event for all contexts', async ({ browserType }) => {
   const browser = await browserType.launch();
   const context = await browser.newContext();
   let closed = false;
-  context.on('close', () => closed = true);
+  context.on('close', () => (closed = true));
   await browser.close();
   expect(closed).toBe(true);
 });
 
 it('should be callable twice', async ({ browserType }) => {
   const browser = await browserType.launch();
-  await Promise.all([
-    browser.close(),
-    browser.close(),
-  ]);
+  await Promise.all([browser.close(), browser.close()]);
   await browser.close();
 });
 

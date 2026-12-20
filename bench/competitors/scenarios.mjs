@@ -1,25 +1,27 @@
-// Playwright's TodoMVC example suite (bench/apps/todomvc/tests), as framework-neutral steps.
-// Every test keeps its original file, title and order of actions and assertions; each
-// framework's port is generated from these steps by its emitter (see generate.mjs), so all
-// frameworks run the same tests. `page` actions go to whatever has focus, like page.keyboard.
-//
-// Actions:     ['add', text]                      type text into the new-todo field and press Enter
-//              ['fill', field, text]              field: 'new' | 'edit'
-//              ['press', field, key]              key: 'Enter' | 'Escape'
-//              ['click', target]                  see targets below
-//              ['dblclick', 'title']              the only todo's title
-//              ['hover', item]                    item: 'item' (the only todo) | 'item:<text>'
-// Assertions:  ['visible' | 'hidden', target]
-//              ['value', field, text]             the field's value
-//              ['checked' | 'unchecked', toggle]  toggle: 'toggle' (the only todo's) | 'toggle:<text>'
-//              ['focused', 'new']
-//              ['count', n]                       number of todos in the list
-//              ['items', [texts]]                 the todos' titles, in order
-//              ['url', suffix]                    the URL ends with suffix
-// Targets:     'new', 'edit', 'todo:<text>' (a todo titled exactly text), 'counter:<text>' (the
-//              "n items left" counter reads text), 'toggle', 'toggle:<text>', 'toggleAll',
-//              'clearCompleted', 'heading', 'filter:Active', 'delete' (the shown delete button),
-//              'list' (the todo list), 'title' (the only todo's title)
+/**
+ * Playwright's TodoMVC example suite (bench/apps/todomvc/tests), as framework-neutral steps.
+ * Every test keeps its original file, title and order of actions and assertions; each
+ * framework's port is generated from these steps by its emitter (see generate.mjs), so all
+ * frameworks run the same tests. `page` actions go to whatever has focus, like page.keyboard.
+ *
+ * Actions:     ['add', text]                      type text into the new-todo field and press Enter
+ *              ['fill', field, text]              field: 'new' | 'edit'
+ *              ['press', field, key]              key: 'Enter' | 'Escape'
+ *              ['click', target]                  see targets below
+ *              ['dblclick', 'title']              the only todo's title
+ *              ['hover', item]                    item: 'item' (the only todo) | 'item:<text>'
+ * Assertions:  ['visible' | 'hidden', target]
+ *              ['value', field, text]             the field's value
+ *              ['checked' | 'unchecked', toggle]  toggle: 'toggle' (the only todo's) | 'toggle:<text>'
+ *              ['focused', 'new']
+ *              ['count', n]                       number of todos in the list
+ *              ['items', [texts]]                 the todos' titles, in order
+ *              ['url', suffix]                    the URL ends with suffix
+ * Targets:     'new', 'edit', 'todo:<text>' (a todo titled exactly text), 'counter:<text>' (the
+ *              "n items left" counter reads text), 'toggle', 'toggle:<text>', 'toggleAll',
+ *              'clearCompleted', 'heading', 'filter:Active', 'delete' (the shown delete button),
+ *              'list' (the todo list), 'title' (the only todo's title)
+ */
 
 export const scenarios = [
   { file: 'adding-todos/should-add-multiple-todos', describe: 'Adding Todos', title: 'should add multiple todos', steps: [
@@ -252,7 +254,7 @@ export const scenarios = [
   ] },
 ];
 
-// CSS selectors for the targets, shared by every port. Text targets add a text match on top.
+/** CSS selectors for the targets, shared by every port. Text targets add a text match on top. */
 export const selectors = {
   new: '.new-todo',
   edit: '.todo-list li .edit',

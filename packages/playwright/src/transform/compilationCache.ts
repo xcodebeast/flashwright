@@ -32,51 +32,62 @@ export type MemoryCache = {
 };
 
 export type SerializedCompilationCache = {
-  sourceMaps: [string, string][],
-  memoryCache: [string, MemoryCache][],
-  fileDependencies: [string, string[]][],
+  sourceMaps: [string, string][];
+  memoryCache: [string, MemoryCache][];
+  fileDependencies: [string, string[]][];
 };
 
-// Assumptions for the compilation cache:
-// - Files in the temp directory we work with can disappear at any moment, either some of them or all together.
-// - Multiple workers can be trying to read from the compilation cache at the same time.
-// - There is a single invocation of the test runner at a time.
-//
-// Therefore, we implement the following logic:
-// - Never assume that file is present, always try to read it to determine whether it's actually present.
-// - Never write to the cache from worker processes to avoid "multiple writers" races.
-// - Since we perform all static imports in the runner beforehand, most of the time
-//   workers should be able to read from the cache.
-// - For workers-only dynamic imports or some cache problems, we will re-transpile files in
-//   each worker anew.
+/**
+ * Assumptions for the compilation cache:
+ * - Files in the temp directory we work with can disappear at any moment, either some of them or all together.
+ * - Multiple workers can be trying to read from the compilation cache at the same time.
+ * - There is a single invocation of the test runner at a time.
+ *
+ * Therefore, we implement the following logic:
+ * - Never assume that file is present, always try to read it to determine whether it's actually present.
+ * - Never write to the cache from worker processes to avoid "multiple writers" races.
+ * - Since we perform all static imports in the runner beforehand, most of the time
+ *   workers should be able to read from the cache.
+ * - For workers-only dynamic imports or some cache problems, we will re-transpile files in
+ *   each worker anew.
+ */
 
-export const cacheDir = process.env.PWTEST_CACHE_DIR || (() => {
-  if (process.platform === 'win32')
-    return path.join(os.tmpdir(), `playwright-transform-cache`);
-  // Use `geteuid()` instead of more natural `os.userInfo().username`
-  // since `os.userInfo()` is not always available.
-  // Note: `process.geteuid()` is not available on windows.
-  // See https://github.com/microsoft/playwright/issues/22721
-  return path.join(os.tmpdir(), `playwright-transform-cache-` + process.geteuid?.());
-})();
+export const cacheDir =
+  process.env.PWTEST_CACHE_DIR ||
+  (() => {
+    if (process.platform === 'win32') {
+      return path.join(os.tmpdir(), `playwright-transform-cache`);
+    }
+    /**
+     * Use `geteuid()` instead of more natural `os.userInfo().username`
+     * since `os.userInfo()` is not always available.
+     * Note: `process.geteuid()` is not available on windows.
+     * See https://github.com/microsoft/playwright/issues/22721
+     */
+    return path.join(os.tmpdir(), `playwright-transform-cache-` + process.geteuid?.());
+  })();
 
 const sourceMaps: Map<string, string> = new Map();
 const memoryCache = new Map<string, MemoryCache>();
-// Dependencies resolved by the loader.
+/** Dependencies resolved by the loader. */
 const fileDependencies = new Map<string, Set<string>>();
 
 export function installSourceMapSupport() {
   Error.stackTraceLimit = 200;
 
-  // Stacks captured to locate API calls only need positions in transformed files mapped.
-  // The runner's own frames are filtered out of every stack it reports and only their position
-  // matters, so they skip the costly formatting. (The separator keeps playwright-core's frames,
-  // whose function names name the API call, out of this prefix.)
+  /**
+   * Stacks captured to locate API calls only need positions in transformed files mapped.
+   * The runner's own frames are filtered out of every stack it reports and only their position
+   * matters, so they skip the costly formatting. (The separator keeps playwright-core's frames,
+   * whose function names name the API call, out of this prefix.)
+   */
   const runnerFramePrefix = packageRoot + path.sep;
   const formatRunnerFrames = showInternalStackFrames();
-  // Frames of transformed files are mapped once: the same lines of a test call the API again and
-  // again, and mapping a frame costs more than the rest of an API call's stack. The key names the
-  // source map, which is named after the compiled content, and the frame as V8 formats it.
+  /**
+   * Frames of transformed files are mapped once: the same lines of a test call the API again and
+   * again, and mapping a frame costs more than the rest of an API call's stack. The key names the
+   * source map, which is named after the compiled content, and the frame as V8 formats it.
+   */
   const mappedFrames = new Map<string, string>();
   setRawStackFormatter((error, callSites) => {
     const lines = [String(error)];
@@ -88,7 +99,7 @@ export function installSourceMapSupport() {
       }
       const sourceMap = fileName ? sourceMaps.get(fileName) : undefined;
       if (!sourceMap) {
-        // Match source-map-support's formatting, which has no "async " prefix.
+        /** Match source-map-support's formatting, which has no "async " prefix. */
         lines.push('    at ' + String(callSite).replace(/^async /, ''));
         continue;
       }
@@ -96,8 +107,9 @@ export function installSourceMapSupport() {
       let line = mappedFrames.get(key);
       if (line === undefined) {
         line = '    at ' + String(sourceMapSupport.wrapCallSite(callSite as any)).replace(/^async /, '');
-        if (mappedFrames.size >= 10_000)
+        if (mappedFrames.size >= 10_000) {
           mappedFrames.clear();
+        }
         mappedFrames.set(key, line);
       }
       lines.push(line);
@@ -109,8 +121,9 @@ export function installSourceMapSupport() {
     environment: 'node',
     handleUncaughtExceptions: false,
     retrieveSourceMap(source) {
-      if (!sourceMaps.has(source))
+      if (!sourceMaps.has(source)) {
         return null;
+      }
       const sourceMapPath = sourceMaps.get(source)!;
       try {
         return {
@@ -120,7 +133,7 @@ export function installSourceMapSupport() {
       } catch {
         return null;
       }
-    }
+    },
   });
 }
 
@@ -135,8 +148,10 @@ function _innerAddToCompilationCacheAndSerialize(filename: string, entry: Memory
   };
 }
 
-// Cached code files are prefixed with a `// <sha1>` line so that a partially
-// written cache entry is detected and ignored when reading.
+/**
+ * Cached code files are prefixed with a `// <sha1>` line so that a partially
+ * written cache entry is detected and ignored when reading.
+ */
 function writeCodeCache(codePath: string, code: string) {
   fs.writeFileSync(codePath, `// ${calculateSha1(code)}\n${code}`, 'utf8');
 }
@@ -144,15 +159,18 @@ function writeCodeCache(codePath: string, code: string) {
 function readCodeCache(codePath: string): string {
   const content = fs.readFileSync(codePath, 'utf8');
   const newLineIndex = content.indexOf('\n');
-  if (newLineIndex === -1)
+  if (newLineIndex === -1) {
     throw new Error(`Cache file is missing the hash header`);
+  }
   const firstLine = content.substring(0, newLineIndex);
   const sha1Length = 40;
-  if (firstLine.length !== '// '.length + sha1Length || !firstLine.startsWith('// '))
+  if (firstLine.length !== '// '.length + sha1Length || !firstLine.startsWith('// ')) {
     throw new Error(`Cache file has a malformed hash header`);
+  }
   const code = content.substring(newLineIndex + 1);
-  if (calculateSha1(code) !== firstLine.substring('// '.length))
+  if (calculateSha1(code) !== firstLine.substring('// '.length)) {
     throw new Error(`Cache file content does not match the hash header`);
+  }
   return code;
 }
 
@@ -163,18 +181,20 @@ type CompilationCacheLookupResult = {
 };
 
 export function getFromCompilationCache(filename: string, contentHash: string, moduleUrl?: string): CompilationCacheLookupResult {
-  // First check the memory cache by filename, this cache will always work in the worker,
-  // because we just compiled this file in the loader.
+  /**
+   * First check the memory cache by filename, this cache will always work in the worker,
+   * because we just compiled this file in the loader.
+   */
   const cache = memoryCache.get(filename);
   if (cache?.codePath) {
     try {
       return { cachedCode: readCodeCache(cache.codePath) };
     } catch {
-      // Not able to read the file - fall through.
+      /** Not able to read the file - fall through. */
     }
   }
 
-  // Then do the disk cache, this cache works between the Playwright Test runs.
+  /** Then do the disk cache, this cache works between the Playwright Test runs. */
   const filePathHash = calculateFilePathHash(filename);
   const hashPrefix = filePathHash + '_' + contentHash.substring(0, 7);
   const cacheFolderName = filePathHash.substring(0, 2);
@@ -185,22 +205,23 @@ export function getFromCompilationCache(filename: string, contentHash: string, m
     const cachedCode = readCodeCache(codePath);
     const serializedCache = _innerAddToCompilationCacheAndSerialize(filename, { codePath, sourceMapPath, moduleUrl });
     return { cachedCode, serializedCache };
-  } catch {
-  }
+  } catch {}
 
   return {
     addToCache: (code: string, map: any | undefined | null) => {
-      if (isWorkerProcess())
+      if (isWorkerProcess()) {
         return {};
-      // Trim cache. This won't help with deleted files, but it will remove storing multiple copies of the same file
+      }
+      /** Trim cache. This won't help with deleted files, but it will remove storing multiple copies of the same file */
       clearOldCacheEntries(cacheFolderName, filePathHash);
       fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-      if (map)
+      if (map) {
         fs.writeFileSync(sourceMapPath, JSON.stringify(map), 'utf8');
+      }
       writeCodeCache(codePath, code);
       const serializedCache = _innerAddToCompilationCacheAndSerialize(filename, { codePath, sourceMapPath, moduleUrl });
       return { serializedCache };
-    }
+    },
   };
 }
 
@@ -208,15 +229,17 @@ export function serializeCompilationCache(): SerializedCompilationCache {
   return {
     sourceMaps: [...sourceMaps.entries()],
     memoryCache: [...memoryCache.entries()],
-    fileDependencies: [...fileDependencies.entries()].map(([filename, deps]) => ([filename, [...deps]])),
+    fileDependencies: [...fileDependencies.entries()].map(([filename, deps]) => [filename, [...deps]]),
   };
 }
 
 export function addToCompilationCache(payload: SerializedCompilationCache) {
-  for (const entry of payload.sourceMaps)
+  for (const entry of payload.sourceMaps) {
     sourceMaps.set(entry[0], entry[1]);
-  for (const entry of payload.memoryCache)
+  }
+  for (const entry of payload.memoryCache) {
     memoryCache.set(entry[0], entry[1]);
+  }
   for (const entry of payload.fileDependencies) {
     const existing = fileDependencies.get(entry[0]) || [];
     fileDependencies.set(entry[0], new Set([...entry[1], ...existing]));
@@ -224,7 +247,7 @@ export function addToCompilationCache(payload: SerializedCompilationCache) {
 }
 
 function calculateFilePathHash(filePath: string): string {
-  // Larger file path hash allows for fewer collisions compared to content, as we only check file path collision for deleting files
+  /** Larger file path hash allows for fewer collisions compared to content, as we only check file path collision for deleting files */
   return calculateSha1(filePath).substring(0, 10);
 }
 
@@ -237,14 +260,16 @@ function clearOldCacheEntries(cacheFolderName: string, filePathHash: string) {
   const cachePath = path.join(cacheDir, cacheFolderName);
   try {
     const cachedRelevantFiles = fs.readdirSync(cachePath).filter(file => file.startsWith(filePathHash));
-    for (const file of cachedRelevantFiles)
+    for (const file of cachedRelevantFiles) {
       fs.rmSync(path.join(cachePath, file), { force: true });
-  } catch {
-  }
+    }
+  } catch {}
 }
 
-// Since ESM and CJS collect dependencies differently,
-// we go via the global state to collect them.
+/**
+ * Since ESM and CJS collect dependencies differently,
+ * we go via the global state to collect them.
+ */
 let depsCollector: Set<string> | undefined;
 
 export function startCollectingFileDeps() {
@@ -252,12 +277,14 @@ export function startCollectingFileDeps() {
 }
 
 export function stopCollectingFileDeps(filename: string) {
-  if (!depsCollector)
+  if (!depsCollector) {
     return;
+  }
   depsCollector.delete(filename);
   for (const dep of depsCollector) {
-    if (belongsToNodeModules(dep))
+    if (belongsToNodeModules(dep)) {
       depsCollector.delete(dep);
+    }
   }
   fileDependencies.set(filename, depsCollector);
   depsCollector = undefined;
@@ -268,31 +295,32 @@ export function currentFileDepsCollector(): Set<string> | undefined {
 }
 
 export function fileDependenciesForTest() {
-  return Object.fromEntries([...fileDependencies.entries()].map(entry => (
-    [path.basename(entry[0]), [...entry[1]].map(f => path.basename(f)).sort()]
-  )));
+  return Object.fromEntries([...fileDependencies.entries()].map(entry => [path.basename(entry[0]), [...entry[1]].map(f => path.basename(f)).sort()]));
 }
 
 export function collectAffectedTestFiles(changedFile: string, testFileCollector: Set<string>) {
   const isTestFile = (file: string) => fileDependencies.has(file);
 
-  if (isTestFile(changedFile))
+  if (isTestFile(changedFile)) {
     testFileCollector.add(changedFile);
+  }
 
   for (const [testFile, deps] of fileDependencies) {
-    if (deps.has(changedFile))
+    if (deps.has(changedFile)) {
       testFileCollector.add(testFile);
+    }
   }
 }
 
 export function affectedTestFiles(changes: string[]): string[] {
   const result = new Set<string>();
-  for (const change of changes)
+  for (const change of changes) {
     collectAffectedTestFiles(change, result);
+  }
   return [...result];
 }
 
-export function internalDependenciesForTestFile(filename: string): Set<string> | undefined{
+export function internalDependenciesForTestFile(filename: string): Set<string> | undefined {
   return fileDependencies.get(filename);
 }
 
@@ -300,15 +328,19 @@ export function dependenciesForTestFile(filename: string): Set<string> {
   return fileDependencies.get(filename) || new Set();
 }
 
-// This is only used in the dev mode, specifically excluding
-// files from packages/playwright*. In production mode, node_modules covers
-// that.
+/**
+ * This is only used in the dev mode, specifically excluding
+ * files from packages/playwright*. In production mode, node_modules covers
+ * that.
+ */
 const kPlaywrightInternalPrefix = packageRoot;
 
 export function belongsToNodeModules(file: string) {
-  if (file.includes(`${path.sep}node_modules${path.sep}`))
+  if (file.includes(`${path.sep}node_modules${path.sep}`)) {
     return true;
-  if (file.startsWith(kPlaywrightInternalPrefix) && (file.endsWith('.js') || file.endsWith('.mjs')))
+  }
+  if (file.startsWith(kPlaywrightInternalPrefix) && (file.endsWith('.js') || file.endsWith('.mjs'))) {
     return true;
+  }
   return false;
 }

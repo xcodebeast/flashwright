@@ -43,13 +43,15 @@ const cookieList = defineTool({
         return cookieDomain === domain || cookieDomain.endsWith('.' + domain);
       });
     }
-    if (params.path)
+    if (params.path) {
       cookies = cookies.filter(c => pathMatches(c.path, params.path!));
+    }
 
-    if (cookies.length === 0)
+    if (cookies.length === 0) {
       response.addTextResult('No cookies found');
-    else
+    } else {
       response.addTextResult(cookies.map(c => `${c.name}=${c.value} (domain: ${c.domain}, path: ${c.path})`).join('\n'));
+    }
     response.addCode(`await page.context().cookies();`);
   },
 });
@@ -72,10 +74,13 @@ const cookieGet = defineTool({
     const cookies = await browserContext.cookies();
     const cookie = cookies.find(c => c.name === params.name);
 
-    if (!cookie)
+    if (!cookie) {
       response.addTextResult(`Cookie '${params.name}' not found`);
-    else
-      response.addTextResult(`${cookie.name}=${cookie.value} (domain: ${cookie.domain}, path: ${cookie.path}, httpOnly: ${cookie.httpOnly}, secure: ${cookie.secure}, sameSite: ${cookie.sameSite})`);
+    } else {
+      response.addTextResult(
+        `${cookie.name}=${cookie.value} (domain: ${cookie.domain}, path: ${cookie.path}, httpOnly: ${cookie.httpOnly}, secure: ${cookie.secure}, sameSite: ${cookie.sameSite})`
+      );
+    }
     response.addCode(`await page.context().cookies();`);
   },
 });
@@ -104,10 +109,11 @@ const cookieSet = defineTool({
     const browserContext = await context.currentBrowserContext();
     const tab = await context.ensureTab();
 
-    // Get the current page URL to determine default domain
+    /** Get the current page URL to determine default domain */
     const domain = params.domain || new URL(tab.page.url()).hostname;
-    if (!domain)
+    if (!domain) {
       throw new Error(`Cannot infer the cookie domain from the page URL "${tab.page.url()}", specify "domain".`);
+    }
     const cookie: any = {
       name: params.name,
       value: params.value,
@@ -115,14 +121,18 @@ const cookieSet = defineTool({
       path: params.path || '/',
     };
 
-    if (params.expires !== undefined)
+    if (params.expires !== undefined) {
       cookie.expires = params.expires;
-    if (params.httpOnly !== undefined)
+    }
+    if (params.httpOnly !== undefined) {
       cookie.httpOnly = params.httpOnly;
-    if (params.secure !== undefined)
+    }
+    if (params.secure !== undefined) {
       cookie.secure = params.secure;
-    if (params.sameSite !== undefined)
+    }
+    if (params.sameSite !== undefined) {
       cookie.sameSite = params.sameSite;
+    }
 
     await browserContext.addCookies([cookie]);
     response.addCode(`await page.context().addCookies([${JSON.stringify(cookie)}]);`);
@@ -160,7 +170,7 @@ const cookieClear = defineTool({
     type: 'action',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const browserContext = await context.currentBrowserContext();
     await browserContext.clearCookies();
     response.addCode(`await page.context().clearCookies();`);
@@ -172,16 +182,11 @@ function normalizeDomain(domain: string): string {
 }
 
 function pathMatches(cookiePath: string, filterPath: string): boolean {
-  if (cookiePath === filterPath)
+  if (cookiePath === filterPath) {
     return true;
+  }
   const prefix = filterPath.endsWith('/') ? filterPath : filterPath + '/';
   return cookiePath.startsWith(prefix);
 }
 
-export default [
-  cookieList,
-  cookieGet,
-  cookieSet,
-  cookieDelete,
-  cookieClear,
-];
+export default [cookieList, cookieGet, cookieSet, cookieDelete, cookieClear];

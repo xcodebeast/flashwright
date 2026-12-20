@@ -174,11 +174,4 @@ const mouseDrag = defineTabTool({
   },
 });
 
-export default [
-  mouseMove,
-  mouseClick,
-  mouseDrag,
-  mouseDown,
-  mouseUp,
-  mouseWheel,
-];
+export default [mouseMove, mouseClick, mouseDrag, mouseDown, mouseUp, mouseWheel];

@@ -22,8 +22,8 @@ it('should have different execution contexts', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   await attachFrame(page, 'frame1', server.EMPTY_PAGE);
   expect(page.frames().length).toBe(2);
-  await page.frames()[0].evaluate(() => window['FOO'] = 'foo');
-  await page.frames()[1].evaluate(() => window['FOO'] = 'bar');
+  await page.frames()[0].evaluate(() => (window['FOO'] = 'foo'));
+  await page.frames()[1].evaluate(() => (window['FOO'] = 'bar'));
   expect(await page.frames()[0].evaluate(() => window['FOO'])).toBe('foo');
   expect(await page.frames()[1].evaluate(() => window['FOO'])).toBe('bar');
 });
@@ -36,10 +36,11 @@ it('should have correct execution contexts @smoke', async ({ page, server }) => 
 });
 
 function expectContexts(pageImpl, count, browserName) {
-  if (browserName === 'chromium')
+  if (browserName === 'chromium') {
     expect(pageImpl.delegate._mainFrameSession._contextIdToContext.size).toBe(count);
-  else
+  } else {
     expect(pageImpl.delegate._contextIdToContext.size).toBe(count);
+  }
 }
 
 it('should dispose context on navigation', async ({ page, server, toImpl, browserName, isElectron }) => {
@@ -71,9 +72,11 @@ it('should execute after cross-site navigation', async ({ page, server }) => {
 });
 
 it('should not allow cross-frame js handles', async ({ page, server }) => {
-  // TODO: this should actually be possible because frames script each other,
-  // but protocol implementations do not support this. For now, assume current
-  // behavior.
+  /**
+   * TODO: this should actually be possible because frames script each other,
+   * but protocol implementations do not support this. For now, assume current
+   * behavior.
+   */
   await page.goto(server.PREFIX + '/frames/one-frame.html');
   const handle = await page.evaluateHandle(() => {
     const iframe = document.querySelector('iframe');
@@ -92,7 +95,7 @@ it('should allow cross-frame element handles', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/one-frame.html');
   const bodyHandle = await page.mainFrame().childFrames()[0].$('body');
   const result = await page.evaluate(body => body.innerHTML, bodyHandle);
-  expect(result.trim()).toBe('<div>Hi, I\'m frame</div>');
+  expect(result.trim()).toBe("<div>Hi, I'm frame</div>");
 });
 
 it('should not allow cross-frame element handles when frames do not script each other', async ({ page, server, isAndroid }) => {
@@ -109,7 +112,7 @@ it('should throw for detached frames', async ({ page, server }) => {
   const frame1 = await attachFrame(page, 'frame1', server.EMPTY_PAGE);
   await detachFrame(page, 'frame1');
   let error = null;
-  await frame1.evaluate(() => 7 * 8).catch(e => error = e);
+  await frame1.evaluate(() => 7 * 8).catch(e => (error = e));
   expect(error.message).toContain('frame.evaluate: Frame was detached');
 });
 
@@ -120,37 +123,34 @@ it('should be isolated between frames', async ({ page, server }) => {
   const [frame1, frame2] = page.frames();
   expect(frame1 !== frame2).toBeTruthy();
 
-  await Promise.all([
-    frame1.evaluate(() => window['a'] = 1),
-    frame2.evaluate(() => window['a'] = 2)
-  ]);
-  const [a1, a2] = await Promise.all([
-    frame1.evaluate(() => window['a']),
-    frame2.evaluate(() => window['a'])
-  ]);
+  await Promise.all([frame1.evaluate(() => (window['a'] = 1)), frame2.evaluate(() => (window['a'] = 2))]);
+  const [a1, a2] = await Promise.all([frame1.evaluate(() => window['a']), frame2.evaluate(() => window['a'])]);
   expect(a1).toBe(1);
   expect(a2).toBe(2);
 });
 
 it('should work in iframes that failed initial navigation', async ({ page, browserName }) => {
-  await page.setContent(`
+  await page.setContent(
+    `
     <meta http-equiv="Content-Security-Policy" content="script-src 'none';">
     <iframe src='javascript:""'></iframe>
-  `, { waitUntil: 'domcontentloaded' });
+  `,
+    { waitUntil: 'domcontentloaded' }
+  );
   await page.evaluate(() => {
     const iframe = document.querySelector('iframe');
     const div = iframe.contentDocument.createElement('div');
     iframe.contentDocument.body.appendChild(div);
   });
   expect(page.frames()[1].url()).toBe(browserName === 'webkit' ? 'about:blank' : '');
-  // Main world should work.
+  /** Main world should work. */
   expect(await page.frames()[1].evaluate(() => window.location.href)).toBe('about:blank');
-  // Utility world should work.
+  /** Utility world should work. */
   expect(await page.frames()[1].$('div')).toBeTruthy();
 });
 
-it('should work in iframes that interrupted initial javascript url navigation', async ({ page, server, browserName }) => {
-  // Chromium does not report isolated world for the iframe.
+it('should work in iframes that interrupted initial javascript url navigation', async ({ page, server, browserName: _browserName }) => {
+  /** Chromium does not report isolated world for the iframe. */
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(() => {
     const iframe = document.createElement('iframe');
@@ -160,9 +160,9 @@ it('should work in iframes that interrupted initial javascript url navigation', 
     iframe.contentDocument.write('<div>hello</div>');
     iframe.contentDocument.close();
   });
-  // Main world should work.
+  /** Main world should work. */
   expect(await page.frames()[1].evaluate(() => window.top.location.href)).toBe(server.EMPTY_PAGE);
-  // Utility world should work.
+  /** Utility world should work. */
   expect(await page.frames()[1].$('div')).toBeTruthy();
 });
 

@@ -33,8 +33,9 @@ export class ArtifactDispatcher extends Dispatcher<Artifact, channels.ArtifactCh
   }
 
   static fromNullable(parentScope: DispatcherScope, artifact: Artifact | undefined): ArtifactDispatcher | undefined {
-    if (!artifact)
+    if (!artifact) {
       return undefined;
+    }
     const result = parentScope.connection.existingDispatcher<ArtifactDispatcher>(artifact);
     return result || new ArtifactDispatcher(parentScope, artifact);
   }
@@ -45,70 +46,74 @@ export class ArtifactDispatcher extends Dispatcher<Artifact, channels.ArtifactCh
     });
   }
 
-  async pathAfterFinished(params: channels.ArtifactPathAfterFinishedParams, progress: Progress): Promise<channels.ArtifactPathAfterFinishedResult> {
+  async pathAfterFinished(_params: channels.ArtifactPathAfterFinishedParams, progress: Progress): Promise<channels.ArtifactPathAfterFinishedResult> {
     const path = await this._object.localPathAfterFinished(progress);
     return { value: path };
   }
 
   async saveAs(params: channels.ArtifactSaveAsParams, progress: Progress): Promise<channels.ArtifactSaveAsResult> {
-    return await progress.race(new Promise((resolve, reject) => {
-      this._object.saveAs(progress, async (localPath, error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        try {
-          await mkdirIfNeeded(params.path);
-          await fs.promises.copyFile(localPath, params.path);
-          resolve();
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }));
+    return await progress.race(
+      new Promise((resolve, reject) => {
+        this._object.saveAs(progress, async (localPath, error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          try {
+            await mkdirIfNeeded(params.path);
+            await fs.promises.copyFile(localPath, params.path);
+            resolve();
+          } catch (e) {
+            reject(e);
+          }
+        });
+      })
+    );
   }
 
-  async saveAsStream(params: channels.ArtifactSaveAsStreamParams, progress: Progress): Promise<channels.ArtifactSaveAsStreamResult> {
-    return await progress.race(new Promise((resolve, reject) => {
-      this._object.saveAs(progress, async (localPath, error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        try {
-          const readable = fs.createReadStream(localPath, { highWaterMark: 1024 * 1024 });
-          const stream = new StreamDispatcher(this, readable);
-          // Resolve with a stream, so that client starts saving the data.
-          resolve({ stream });
-          // Block the Artifact until the stream is consumed.
-          await new Promise<void>(resolve => {
-            readable.on('close', resolve);
-            readable.on('end', resolve);
-            readable.on('error', () => resolve());
-          });
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }));
+  async saveAsStream(_params: channels.ArtifactSaveAsStreamParams, progress: Progress): Promise<channels.ArtifactSaveAsStreamResult> {
+    return await progress.race(
+      new Promise((resolve, reject) => {
+        this._object.saveAs(progress, async (localPath, error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          try {
+            const readable = fs.createReadStream(localPath, { highWaterMark: 1024 * 1024 });
+            const stream = new StreamDispatcher(this, readable);
+            /** Resolve with a stream, so that client starts saving the data. */
+            resolve({ stream });
+            /** Block the Artifact until the stream is consumed. */
+            await new Promise<void>(resolve => {
+              readable.on('close', resolve);
+              readable.on('end', resolve);
+              readable.on('error', () => resolve());
+            });
+          } catch (e) {
+            reject(e);
+          }
+        });
+      })
+    );
   }
 
-  async stream(params: channels.ArtifactStreamParams, progress: Progress): Promise<channels.ArtifactStreamResult> {
+  async stream(_params: channels.ArtifactStreamParams, progress: Progress): Promise<channels.ArtifactStreamResult> {
     const fileName = await this._object.localPathAfterFinished(progress);
     const readable = fs.createReadStream(fileName, { highWaterMark: 1024 * 1024 });
     return { stream: new StreamDispatcher(this, readable) };
   }
 
-  async failure(params: channels.ArtifactFailureParams, progress: Progress): Promise<channels.ArtifactFailureResult> {
+  async failure(_params: channels.ArtifactFailureParams, progress: Progress): Promise<channels.ArtifactFailureResult> {
     const error = await this._object.failureError(progress);
     return { error: error || undefined };
   }
 
-  async cancel(params: channels.ArtifactCancelParams, progress: Progress): Promise<void> {
+  async cancel(_params: channels.ArtifactCancelParams, progress: Progress): Promise<void> {
     await this._object.cancel(progress);
   }
 
-  async delete(params: channels.ArtifactDeleteParams, progress: Progress): Promise<void> {
+  async delete(_params: channels.ArtifactDeleteParams, progress: Progress): Promise<void> {
     await this._object.delete(progress);
     this._dispose();
   }

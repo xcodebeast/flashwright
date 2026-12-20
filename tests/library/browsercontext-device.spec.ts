@@ -36,7 +36,7 @@ it.describe('device', () => {
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/input/button.html');
     const button = await page.$('button');
-    await page.evaluate(button => button!.style.marginTop = '200px', button);
+    await page.evaluate(button => (button!.style.marginTop = '200px'), button);
     await button!.click();
     expect(await page.evaluate('result')).toBe('Clicked');
     await context.close();
@@ -49,7 +49,7 @@ it.describe('device', () => {
         height: 400,
       },
       deviceScaleFactor: 1,
-      isMobile: true
+      isMobile: true,
     });
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/input/scrollable.html');
@@ -110,15 +110,19 @@ it.describe('device', () => {
     const page = await context.newPage();
     await page.setContent(`<meta name="viewport" content="width=device-width, user-scalable=no" />`);
 
-    expect(await page.evaluate(() => ({
-      width: window.screen.width,
-      height: window.screen.height
-    }))).toEqual({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => ({
+        width: window.screen.width,
+        height: window.screen.height,
+      }))
+    ).toEqual({ width: 390, height: 844 });
 
-    expect(await page.evaluate(() => ({
-      width: window.innerWidth,
-      height: window.innerHeight
-    }))).toEqual({ width: 390, height: 664 });
+    expect(
+      await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+    ).toEqual({ width: 390, height: 664 });
 
     await context.close();
   });
@@ -129,15 +133,19 @@ it.describe('device', () => {
     const page = await context.newPage();
     await page.setContent(`<meta name="viewport" content="width=device-width, user-scalable=no" />`);
 
-    expect(await page.evaluate(() => ({
-      width: window.screen.width,
-      height: window.screen.height
-    }))).toEqual({ width: 375, height: 667 });
+    expect(
+      await page.evaluate(() => ({
+        width: window.screen.width,
+        height: window.screen.height,
+      }))
+    ).toEqual({ width: 375, height: 667 });
 
-    expect(await page.evaluate(() => ({
-      width: window.innerWidth,
-      height: window.innerHeight
-    }))).toEqual({ width: 375, height: 667 });
+    expect(
+      await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
+    ).toEqual({ width: 375, height: 667 });
 
     await context.close();
   });

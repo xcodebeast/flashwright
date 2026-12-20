@@ -23,7 +23,7 @@ import { ManualPromise } from '@isomorphic/manualPromise';
 import { monotonicTime } from '@isomorphic/time';
 import { removeFolders } from '@utils/fileUtils';
 
-import { Dispatcher  } from './dispatcher';
+import { Dispatcher } from './dispatcher';
 import { ensureStandbys, ensureStandbysForConfig, recordWorkerCount } from './workerStandby';
 import { WebServerPlugin } from '../plugins/webServerPlugin';
 import { pruneSnapshots } from './pruneSnapshots';
@@ -57,8 +57,8 @@ type ProjectWithTestGroups = {
 };
 
 type Phase = {
-  dispatcher: Dispatcher,
-  projects: ProjectWithTestGroups[]
+  dispatcher: Dispatcher;
+  projects: ProjectWithTestGroups[];
 };
 
 export type TestRunOptions = {
@@ -85,7 +85,7 @@ export type TestRunOptions = {
 
 export type TestPausedParams = {
   errors: TestError[];
-  sendMessage: (params: { request: any }) => Promise<{ response: any, error?: TestError }>;
+  sendMessage: (params: { request: any }) => Promise<{ response: any; error?: TestError }>;
 };
 
 export class TestRun {
@@ -100,13 +100,13 @@ export class TestRun {
   topLevelProjects: commonConfig.FullProjectInternal[] = [];
   hasWorkerErrors = false;
   failedTestCount = 0;
-  // Flashwright: the snapshot files that tests resolved (see pruneSnapshots.ts).
+  /** Flashwright: the snapshot files that tests resolved (see pruneSnapshots.ts). */
   readonly usedSnapshotPaths = new Set<string>();
-  // Flashwright: by test, the snapshots of the test's last attempt that did not match (see acceptSnapshots.ts).
-  readonly snapshotsToAccept = new Map<string, { expected: string, actual: string }[]>();
-  // Flashwright: the web servers of projects that have run (see TestProject.webServer).
+  /** Flashwright: by test, the snapshots of the test's last attempt that did not match (see acceptSnapshots.ts). */
+  readonly snapshotsToAccept = new Map<string, { expected: string; actual: string }[]>();
+  /** Flashwright: the web servers of projects that have run (see TestProject.webServer). */
   readonly projectWebServers = new Map<commonConfig.FullProjectInternal, WebServerPlugin[]>();
-  // Flashwright: by test, the folder with the recording of its last attempt (see narratedVideo.ts).
+  /** Flashwright: by test, the folder with the recording of its last attempt (see narratedVideo.ts). */
   readonly narratedVideoRecordings = new Map<string, string>();
   readonly loadFileFilters: Matcher[] = [];
   readonly preOnlyTestFilters: TestCaseFilter[] = [];
@@ -132,15 +132,22 @@ export class TestRun {
   result(): 'failed' | 'passed' {
     const hasFailedTests = this.rootSuite?.allTests().some(test => !test.ok());
     const hasFlakyTests = this.rootSuite?.allTests().some(test => test.outcome() === 'flaky');
-    return this.hasWorkerErrors || this.reporter.hasReporterErrors() || this.hasReachedMaxFailures() || hasFailedTests || (this.config.config.failOnFlakyTests && hasFlakyTests) ? 'failed' : 'passed';
+    return this.hasWorkerErrors ||
+      this.reporter.hasReporterErrors() ||
+      this.hasReachedMaxFailures() ||
+      hasFailedTests ||
+      (this.config.config.failOnFlakyTests && hasFlakyTests)
+      ? 'failed'
+      : 'passed';
   }
 }
 
 export async function runTasks(testRun: TestRun, tasks: Task<TestRun>[], globalTimeout?: number, cancelPromise?: ManualPromise<void>) {
   const deadline = globalTimeout ? monotonicTime() + globalTimeout : 0;
   const taskRunner = new TaskRunner<TestRun>(testRun.reporter, globalTimeout || 0);
-  for (const task of tasks)
+  for (const task of tasks) {
     taskRunner.addTask(task);
+  }
   testRun.reporter.onConfigure(testRun.config.config);
   const status = await taskRunner.run(testRun, deadline, cancelPromise);
   return await finishTaskRun(testRun, status);
@@ -148,24 +155,30 @@ export async function runTasks(testRun: TestRun, tasks: Task<TestRun>[], globalT
 
 export async function runTasksDeferCleanup(testRun: TestRun, tasks: Task<TestRun>[]) {
   const taskRunner = new TaskRunner<TestRun>(testRun.reporter, 0);
-  for (const task of tasks)
+  for (const task of tasks) {
     taskRunner.addTask(task);
+  }
   testRun.reporter.onConfigure(testRun.config.config);
   const { status, cleanup } = await taskRunner.runDeferCleanup(testRun, 0);
   return { status: await finishTaskRun(testRun, status), cleanup };
 }
 
 async function finishTaskRun(testRun: TestRun, status: FullResult['status']) {
-  if (status === 'passed')
+  if (status === 'passed') {
     status = testRun.result();
+  }
   const modifiedResult = await testRun.reporter.onEnd({ status });
-  if (modifiedResult && modifiedResult.status)
+  if (modifiedResult && modifiedResult.status) {
     status = modifiedResult.status;
+  }
   await testRun.reporter.onExit();
-  // A reporter may have thrown during onEnd/onExit (or earlier), which is not
-  // reflected in testRun.result() computed above. Fail the run in that case.
-  if (status === 'passed' && testRun.reporter.hasReporterErrors())
+  /**
+   * A reporter may have thrown during onEnd/onExit (or earlier), which is not
+   * reflected in testRun.result() computed above. Fail the run in that case.
+   */
+  if (status === 'passed' && testRun.reporter.hasReporterErrors()) {
     status = 'failed';
+  }
   return status;
 }
 
@@ -180,15 +193,10 @@ export function createGlobalSetupTasks(config: FullConfigInternal) {
 
 export function createRunTestsTasks(config: FullConfigInternal) {
   ensureStandbysForConfig(config.config.workers, config.config.workersPerProcess);
-  return [
-    createPhasesTask(),
-    createReportBeginTask(),
-    createProjectWebServersTask(),
-    createRunTestsTask(),
-  ];
+  return [createPhasesTask(), createReportBeginTask(), createProjectWebServersTask(), createRunTestsTask()];
 }
 
-// Flashwright: stops the servers that projects started (see startProjectWebServers).
+/** Flashwright: stops the servers that projects started (see startProjectWebServers). */
 function createProjectWebServersTask(): Task<TestRun> {
   return {
     title: 'project web servers',
@@ -201,21 +209,26 @@ function createProjectWebServersTask(): Task<TestRun> {
 }
 
 async function startProjectWebServers(testRun: TestRun, projects: commonConfig.FullProjectInternal[]) {
-  await Promise.all(projects.filter(project => project.webServers.length && !testRun.projectWebServers.has(project)).map(async project => {
-    const servers: WebServerPlugin[] = [];
-    testRun.projectWebServers.set(project, servers);
-    for (const options of project.webServers) {
-      if (options.port && options.url)
-        throw new Error(`Either 'port' or 'url' should be specified in the webServer of project "${project.project.name}".`);
-      const url = options.url || (options.port ? `http://localhost:${options.port}` : undefined);
-      const server = new WebServerPlugin({ ...options, url }, options.port !== undefined);
-      await server.setup(testRun.config.config, testRun.config.configDir, testRun.reporter);
-      servers.push(server);
-    }
-  }));
+  await Promise.all(
+    projects
+      .filter(project => project.webServers.length && !testRun.projectWebServers.has(project))
+      .map(async project => {
+        const servers: WebServerPlugin[] = [];
+        testRun.projectWebServers.set(project, servers);
+        for (const options of project.webServers) {
+          if (options.port && options.url) {
+            throw new Error(`Either 'port' or 'url' should be specified in the webServer of project "${project.project.name}".`);
+          }
+          const url = options.url || (options.port ? `http://localhost:${options.port}` : undefined);
+          const server = new WebServerPlugin({ ...options, url }, options.port !== undefined);
+          await server.setup(testRun.config.config, testRun.config.configDir, testRun.reporter);
+          servers.push(server);
+        }
+      })
+  );
 }
 
-// Flashwright: a video that cannot be made is better found out before the tests run.
+/** Flashwright: a video that cannot be made is better found out before the tests run. */
 export function createNarratedVideoCheckTask(): Task<TestRun> {
   return {
     title: 'narrated video check',
@@ -227,15 +240,16 @@ export function createPruneSnapshotsTask(): Task<TestRun> {
   return {
     title: 'snapshot files',
     setup: async (testRun, errors) => {
-      if (testRun.options.pruneSnapshots)
+      if (testRun.options.pruneSnapshots) {
         pruneSnapshots(testRun);
+      }
       await recordSnapshotsToAccept(testRun);
       await renderNarratedVideo(testRun, errors);
     },
   };
 }
 
-export function createClearCacheTask(config: FullConfigInternal): Task<TestRun> {
+export function createClearCacheTask(_config: FullConfigInternal): Task<TestRun> {
   return {
     title: 'clear cache',
     setup: async () => {
@@ -258,10 +272,11 @@ export function createPluginSetupTasks(config: FullConfigInternal): Task<TestRun
   return config.plugins.map(plugin => ({
     title: 'plugin setup',
     setup: async ({ reporter }) => {
-      if (typeof plugin.factory === 'function')
+      if (typeof plugin.factory === 'function') {
         plugin.instance = await plugin.factory();
-      else
+      } else {
         plugin.instance = plugin.factory;
+      }
       await plugin.instance?.setup?.(config.config, config.configDir, reporter);
     },
     teardown: async () => {
@@ -272,8 +287,9 @@ export function createPluginSetupTasks(config: FullConfigInternal): Task<TestRun
 
 function createGlobalSetupTask(file: string, config: FullConfigInternal): Task<TestRun> {
   let title = 'global setup';
-  if (config.globalSetups.length > 1)
+  if (config.globalSetups.length > 1) {
     title += ` (${file})`;
+  }
 
   let globalSetupResult: any;
   return {
@@ -283,16 +299,18 @@ function createGlobalSetupTask(file: string, config: FullConfigInternal): Task<T
       globalSetupResult = await setupHook(config.config);
     },
     teardown: async () => {
-      if (typeof globalSetupResult === 'function')
+      if (typeof globalSetupResult === 'function') {
         await globalSetupResult();
+      }
     },
   };
 }
 
 function createGlobalTeardownTask(file: string, config: FullConfigInternal): Task<TestRun> {
   let title = 'global teardown';
-  if (config.globalTeardowns.length > 1)
+  if (config.globalTeardowns.length > 1) {
     title += ` (${file})`;
+  }
 
   return {
     title,
@@ -307,24 +325,32 @@ function createRemoveOutputDirsTask(): Task<TestRun> {
   return {
     title: 'clear output',
     setup: async testRun => {
-      if (testRun.options.preserveOutputDir)
+      if (testRun.options.preserveOutputDir) {
         return;
+      }
       const outputDirs = new Set<string>();
       testRun.filteredProjects.forEach(p => outputDirs.add(p.project.outputDir));
 
-      await Promise.all(Array.from(outputDirs).map(outputDir => removeFolders([outputDir]).then(async ([error]) => {
-        if (!error)
-          return;
-        if ((error as any).code === 'EBUSY') {
-          // We failed to remove folder, might be due to the whole folder being mounted inside a container:
-          //   https://github.com/microsoft/playwright/issues/12106
-          // Do a best-effort to remove all files inside of it instead.
-          const entries = await readDirAsync(outputDir).catch(e => []);
-          await Promise.all(entries.map(entry => removeFolders([path.join(outputDir, entry)])));
-        } else {
-          throw error;
-        }
-      })));
+      await Promise.all(
+        Array.from(outputDirs).map(outputDir =>
+          removeFolders([outputDir]).then(async ([error]) => {
+            if (!error) {
+              return;
+            }
+            if ((error as any).code === 'EBUSY') {
+              /**
+               * We failed to remove folder, might be due to the whole folder being mounted inside a container:
+               *   https://github.com/microsoft/playwright/issues/12106
+               * Do a best-effort to remove all files inside of it instead.
+               */
+              const entries = await readDirAsync(outputDir).catch(_e => []);
+              await Promise.all(entries.map(entry => removeFolders([path.join(outputDir, entry)])));
+            } else {
+              throw error;
+            }
+          })
+        )
+      );
     },
   };
 }
@@ -341,7 +367,7 @@ export function createListFilesTask(): Task<TestRun> {
         testRun.rootSuite!._addSuite(projectSuite);
         const suites = files.map(file => {
           const title = path.relative(testRun.config.config.rootDir, file);
-          const suite =  new testNs.Suite(title, 'file');
+          const suite = new testNs.Suite(title, 'file');
           suite.location = { file, line: 0, column: 0 };
           projectSuite._addSuite(suite);
           return suite;
@@ -352,7 +378,10 @@ export function createListFilesTask(): Task<TestRun> {
   };
 }
 
-export function createLoadTask(mode: 'out-of-process' | 'in-process', options: { filterOnly: boolean, failOnLoadErrors: boolean, doNotRunDepsOutsideProjectFilter?: boolean }): Task<TestRun> {
+export function createLoadTask(
+  mode: 'out-of-process' | 'in-process',
+  options: { filterOnly: boolean; failOnLoadErrors: boolean; doNotRunDepsOutsideProjectFilter?: boolean }
+): Task<TestRun> {
   return {
     title: 'load tests',
     setup: async (testRun, errors, softErrors) => {
@@ -369,10 +398,12 @@ export function createLoadTask(mode: 'out-of-process' | 'in-process', options: {
       }
 
       if (testRun.options.testListInvert) {
-        // Note: invert list does not mean we can filter files. For example, the following invert list
-        // can still run tests from foo.spec.ts:
-        //
-        // foo.spec.ts > some test
+        /**
+         * Note: invert list does not mean we can filter files. For example, the following invert list
+         * can still run tests from foo.spec.ts:
+         *
+         * foo.spec.ts > some test
+         */
         const { testFilter } = await loadTestList(testRun.config, testRun.options.testListInvert);
         testRun.preOnlyTestFilters.push(test => !testFilter(test));
       }
@@ -400,17 +431,24 @@ export function createLoadTask(mode: 'out-of-process' | 'in-process', options: {
       }
 
       await createRootSuite(testRun, options.failOnLoadErrors ? errors : softErrors, !!options.filterOnly);
-      // Fail when no tests.
-      if (options.failOnLoadErrors && !testRun.rootSuite?.allTests().length
-          && !testRun.options.passWithNoTests
-          && !testRun.config.config.shard && !testRun.options.onlyChanged
-          && !testRun.options.testList && !testRun.options.testListInvert) {
+      /** Fail when no tests. */
+      if (
+        options.failOnLoadErrors &&
+        !testRun.rootSuite?.allTests().length &&
+        !testRun.options.passWithNoTests &&
+        !testRun.config.config.shard &&
+        !testRun.options.onlyChanged &&
+        !testRun.options.testList &&
+        !testRun.options.testListInvert
+      ) {
         if (testRun.options.locations?.length) {
-          throw new Error([
-            `No tests found.`,
-            `Make sure that arguments are regular expressions matching test files.`,
-            `You may need to escape symbols like "$" or "*" and quote the arguments.`,
-          ].join('\n'));
+          throw new Error(
+            [
+              `No tests found.`,
+              `Make sure that arguments are regular expressions matching test files.`,
+              `You may need to escape symbols like "$" or "*" and quote the arguments.`,
+            ].join('\n')
+          );
         }
         throw new Error(`No tests found`);
       }
@@ -441,9 +479,13 @@ function createPhasesTask(): Task<TestRun> {
       const projectToSuite = new Map(testRun.rootSuite!.suites.map(suite => [suite._fullProject!, suite]));
       const allProjects = [...projectToSuite.keys()];
       const teardownToSetups = buildTeardownToSetupsMap(allProjects);
-      // Teardown projects keep running after maxFailures is reached, so that cleanup
-      // is not skipped. Nothing to ignore when maxFailures cannot stop the run.
-      const ignoreMaxFailuresProjectIds = new Set(testRun.config.config.maxFailures > 0 ? [...teardownToSetups.keys()].map(project => project.id) : []);
+      /**
+       * Teardown projects keep running after maxFailures is reached, so that cleanup
+       * is not skipped. Nothing to ignore when maxFailures cannot stop the run.
+       */
+      const ignoreMaxFailuresProjectIds = new Set(
+        testRun.config.config.maxFailures > 0 ? [...teardownToSetups.keys()].map(project => project.id) : []
+      );
       const teardownToSetupsDependents = new Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]>();
       for (const [teardown, setups] of teardownToSetups) {
         const closure = buildDependentProjects(setups, allProjects);
@@ -452,45 +494,52 @@ function createPhasesTask(): Task<TestRun> {
       }
 
       for (let i = 0; i < projectToSuite.size; i++) {
-        // Find all projects that have all their dependencies processed by previous phases.
+        /** Find all projects that have all their dependencies processed by previous phases. */
         const phaseProjects: commonConfig.FullProjectInternal[] = [];
         for (const project of projectToSuite.keys()) {
-          if (processed.has(project))
+          if (processed.has(project)) {
             continue;
+          }
           const projectsThatShouldFinishFirst = [...project.deps, ...(teardownToSetupsDependents.get(project) || [])];
-          if (projectsThatShouldFinishFirst.find(p => !processed.has(p)))
+          if (projectsThatShouldFinishFirst.find(p => !processed.has(p))) {
             continue;
+          }
           phaseProjects.push(project);
         }
 
-        for (const project of phaseProjects)
+        for (const project of phaseProjects) {
           processed.add(project);
-        // Projects that ignore maxFailures run in their own phase.
+        }
+        /** Projects that ignore maxFailures run in their own phase. */
         for (const ignoreMaxFailures of [false, true]) {
           const projects = phaseProjects.filter(project => ignoreMaxFailuresProjectIds.has(project.id) === ignoreMaxFailures);
-          if (!projects.length)
+          if (!projects.length) {
             continue;
+          }
           let testGroupsInPhase = 0;
           const phase: Phase = { dispatcher: new Dispatcher(testRun, { ignoreMaxFailures }), projects: [] };
           testRun.phases.push(phase);
           for (const project of projects) {
             const projectSuite = projectToSuite.get(project)!;
-            // Flashwright: see gpu: 'auto'.
+            /** Flashwright: see gpu: 'auto'. */
             routeTestsToGpuWorkers(project, projectSuite, gpuUsage);
             const testGroups = createTestGroups(projectSuite, testRun.config.config.workers);
             phase.projects.push({ project, projectSuite, testGroups });
             testGroupsInPhase += Math.min(project.workers ?? Number.MAX_SAFE_INTEGER, testGroups.length);
           }
-          debug('pw:test:task')(`created phase #${testRun.phases.length} with ${phase.projects.map(p => p.project.project.name).sort()} projects, ${testGroupsInPhase} testGroups`);
+          debug('pw:test:task')(
+            `created phase #${testRun.phases.length} with ${phase.projects.map(p => p.project.project.name).sort()} projects, ${testGroupsInPhase} testGroups`
+          );
           maxConcurrentTestGroups = Math.max(maxConcurrentTestGroups, testGroupsInPhase);
         }
       }
 
       testRun.config.config.metadata.actualWorkers = Math.min(testRun.config.config.workers, maxConcurrentTestGroups);
-      // Flashwright: the next run of this project pre-spawns this many workers.
+      /** Flashwright: the next run of this project pre-spawns this many workers. */
       recordWorkerCount(testRun.config.config.metadata.actualWorkers);
-      if (testRun.config.configCLIOverrides.shuffle)
+      if (testRun.config.configCLIOverrides.shuffle) {
         testRun.config.config.metadata.shuffleSeed = testRun.config.configCLIOverrides.shuffle;
+      }
     },
   };
 }
@@ -511,45 +560,57 @@ function createRunTestsTask(): Task<TestRun> {
       const durations = testRun.config.config.testOrder === 'longest-first' ? loadTestDurations(configFile) : undefined;
 
       for (const [phaseIndex, { dispatcher, projects }] of testRun.phases.entries()) {
-        // Flashwright: workers stop between phases; start the next phase's workers in the meantime,
-        // on top of the ones this phase is about to take.
+        /**
+         * Flashwright: workers stop between phases; start the next phase's workers in the meantime,
+         * on top of the ones this phase is about to take.
+         */
         const nextPhase = testRun.phases[phaseIndex + 1];
-        if (nextPhase)
-          ensureStandbys(phaseWorkers(testRun, projects) + phaseWorkers(testRun, nextPhase.projects), true /* forNextPhase */);
-        // Each phase contains dispatcher and a set of test groups.
-        // We don't want to run the test groups belonging to the projects
-        // that depend on the projects that failed previously.
+        if (nextPhase) {
+          /** forNextPhase = true */
+          ensureStandbys(phaseWorkers(testRun, projects) + phaseWorkers(testRun, nextPhase.projects), true);
+        }
+        /**
+         * Each phase contains dispatcher and a set of test groups.
+         * We don't want to run the test groups belonging to the projects
+         * that depend on the projects that failed previously.
+         */
         const phaseTestGroups: TestGroup[] = [];
         const projectsToRun: commonConfig.FullProjectInternal[] = [];
         for (const { project, testGroups } of projects) {
-          // Inherit extra environment variables from dependencies.
+          /** Inherit extra environment variables from dependencies. */
           let extraEnv: Record<string, string | undefined> = {};
-          for (const dep of project.deps)
+          for (const dep of project.deps) {
             extraEnv = { ...extraEnv, ...extraEnvByProjectId.get(dep.id) };
-          for (const setup of teardownToSetups.get(project) || [])
+          }
+          for (const setup of teardownToSetups.get(project) || []) {
             extraEnv = { ...extraEnv, ...extraEnvByProjectId.get(setup.id) };
+          }
           extraEnvByProjectId.set(project.id, extraEnv);
 
           const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
           if (!hasFailedDeps) {
             phaseTestGroups.push(...testGroups);
-            if (testGroups.length)
+            if (testGroups.length) {
               projectsToRun.push(project);
+            }
           }
         }
 
-        if (testRun.config.configCLIOverrides.shuffle)
+        if (testRun.config.configCLIOverrides.shuffle) {
           shuffleTestGroups(phaseTestGroups, testRun.config.configCLIOverrides.shuffle);
-        else if (durations && testRun.config.config.workers > 1)
+        } else if (durations && testRun.config.config.workers > 1) {
           orderTestGroupsByDuration(phaseTestGroups, durations);
+        }
 
         if (phaseTestGroups.length) {
           await startProjectWebServers(testRun, projectsToRun);
           await dispatcher!.run(phaseTestGroups, extraEnvByProjectId);
-          // Flashwright: this process ran what the next runs will, worth keeping compiled (see codeCache.ts).
+          /** Flashwright: this process ran what the next runs will, worth keeping compiled (see codeCache.ts). */
           (globalThis as any)[Symbol.for('flashwright.codeCache')]?.ranTests();
-          // Flashwright: in a warm session, the last phase's workers finish handing their browsers
-          // over after the run has reported its outcome (see the worker's canDetachTeardown).
+          /**
+           * Flashwright: in a warm session, the last phase's workers finish handing their browsers
+           * over after the run has reported its outcome (see the worker's canDetachTeardown).
+           */
           await dispatcher.stop({ detachTeardown: !nextPhase && isWarmSessionRun() });
           for (const [projectId, envProduced] of dispatcher.producedEnvByProjectId()) {
             const extraEnv = extraEnvByProjectId.get(projectId) || {};
@@ -557,23 +618,28 @@ function createRunTestsTask(): Task<TestRun> {
           }
         }
 
-        // If the worker broke, fail everything, we have no way of knowing which
-        // projects failed.
+        /**
+         * If the worker broke, fail everything, we have no way of knowing which
+         * projects failed.
+         */
         if (!testRun.hasWorkerErrors) {
           for (const { project, projectSuite } of projects) {
             const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
-            if (!hasFailedDeps && !projectSuite.allTests().some(test => !test.ok()))
+            if (!hasFailedDeps && !projectSuite.allTests().some(test => !test.ok())) {
               successfulProjects.add(project);
+            }
           }
         }
       }
-      if (durations)
+      if (durations) {
         saveTestDurations(configFile, durations, testRun.rootSuite?.allTests() ?? []);
+      }
       saveGpuUsage(configFile, loadGpuUsage(configFile));
     },
     teardown: async ({ phases }) => {
-      for (const { dispatcher } of phases.reverse())
+      for (const { dispatcher } of phases.reverse()) {
         await dispatcher.stop();
+      }
     },
   };
 }

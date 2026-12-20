@@ -16,8 +16,10 @@
 
 import { RelayConnection, debugLog } from './relayConnection';
 
-// Relay URLs recorded by `connectionRequested`, keyed by the connect page tab
-// id. The relay WebSocket opens lazily in `take` once the user clicks Allow.
+/**
+ * Relay URLs recorded by `connectionRequested`, keyed by the connect page tab
+ * id. The relay WebSocket opens lazily in `take` once the user clicks Allow.
+ */
 export class PendingConnections {
   private _map = new Map<number, string>();
 
@@ -29,15 +31,16 @@ export class PendingConnections {
     this._map.set(selectorTabId, mcpRelayUrl);
   }
 
-  // A connect page awaiting approval; no connection may claim its tab.
+  /** A connect page awaiting approval; no connection may claim its tab. */
   has(selectorTabId: number): boolean {
     return this._map.has(selectorTabId);
   }
 
   async take(selectorTabId: number): Promise<RelayConnection | undefined> {
     const mcpRelayUrl = this._map.get(selectorTabId);
-    if (mcpRelayUrl === undefined)
+    if (mcpRelayUrl === undefined) {
       return undefined;
+    }
     this._map.delete(selectorTabId);
     return openRelayConnection(mcpRelayUrl);
   }

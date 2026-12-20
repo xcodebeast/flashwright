@@ -28,38 +28,50 @@ import type { SdkObject } from '../instrumentation';
 import type { ConnectionTransport } from '../transport';
 import type * as types from '../types';
 
-
 export class BidiChromium extends BrowserType {
   constructor(parent: SdkObject) {
     super(parent, 'chromium');
   }
 
-  override async connectToTransport(transport: ConnectionTransport, options: BrowserOptions, browserLogsCollector: RecentLogsCollector): Promise<BidiBrowser> {
-    // Chrome doesn't support Bidi, we create Bidi over CDP which is used by Chrome driver.
-    // bidiOverCdp depends on chromium-bidi which we only have in devDependencies, so
-    // we load bidiOverCdp dynamically.
+  override async connectToTransport(
+    transport: ConnectionTransport,
+    options: BrowserOptions,
+    browserLogsCollector: RecentLogsCollector
+  ): Promise<BidiBrowser> {
+    /**
+     * Chrome doesn't support Bidi, we create Bidi over CDP which is used by Chrome driver.
+     * bidiOverCdp depends on chromium-bidi which we only have in devDependencies, so
+     * we load bidiOverCdp dynamically.
+     */
     const bidiOverCdp = require('./bidiOverCdp');
     const bidiTransport = await bidiOverCdp.connectBidiOverCdp(transport);
     (transport as any)[kBidiOverCdpWrapper] = bidiTransport;
     try {
-      // Chromium rejects Proxy-Authorization as an unsafe header, so answer the proxy's
-      // auth challenge with the credentials instead, like the CDP-based Chromium does.
+      /**
+       * Chromium rejects Proxy-Authorization as an unsafe header, so answer the proxy's
+       * auth challenge with the credentials instead, like the CDP-based Chromium does.
+       */
       return BidiBrowser.connect(this.attribution.playwright, bidiTransport, options, { proxyAuthentication: 'credentials' });
     } catch (e) {
       const error = profileInUseError(browserLogsCollector.recentLogs());
-      if (error)
+      if (error) {
         throw error;
+      }
       throw e;
     }
   }
 
   override doRewriteStartupLog(logs: string): string {
-    if (logs.includes('Missing X server'))
+    if (logs.includes('Missing X server')) {
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);
-    // These error messages are taken from Chromium source code as of July, 2020:
-    // https://github.com/chromium/chromium/blob/70565f67e79f79e17663ad1337dc6e63ee207ce9/content/browser/zygote_host/zygote_host_impl_linux.cc
-    if (!logs.includes('crbug.com/357670') && !logs.includes('No usable sandbox!') && !logs.includes('crbug.com/638180'))
+    }
+    /**
+     * These error messages are taken from Chromium source code as of July, 2020:
+     * https://github.com/chromium/chromium/blob/70565f67e79f79e17663ad1337dc6e63ee207ce9/content/browser/zygote_host/zygote_host_impl_linux.cc
+     */
+    if (!logs.includes('crbug.com/357670') && !logs.includes('No usable sandbox!') && !logs.includes('crbug.com/638180')) {
       return logs;
+    }
     return [
       `Chromium sandboxing failed!`,
       `================================`,
@@ -76,10 +88,11 @@ export class BidiChromium extends BrowserType {
   }
 
   override attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void {
-    // Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId.
+    /** Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId. */
     const bidiTransport = (transport as any)[kBidiOverCdpWrapper];
-    if (bidiTransport)
+    if (bidiTransport) {
       transport = bidiTransport;
+    }
     transport.send({ method: 'browser.close', params: {}, id: kBrowserCloseMessageId });
   }
 
@@ -91,10 +104,11 @@ export class BidiChromium extends BrowserType {
     const chromeArguments = this._innerDefaultArgs(options);
     chromeArguments.push(`--user-data-dir=${userDataDir}`);
     chromeArguments.push('--remote-debugging-port=0');
-    if (isPersistent)
+    if (isPersistent) {
       chromeArguments.push('about:blank');
-    else
+    } else {
       chromeArguments.push('--no-startup-window');
+    }
     return chromeArguments;
   }
 
@@ -105,43 +119,55 @@ export class BidiChromium extends BrowserType {
   private _innerDefaultArgs(options: types.LaunchOptions): string[] {
     const { args = [] } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('--user-data-dir'));
-    if (userDataDirArg)
+    if (userDataDirArg) {
       throw this._createUserDataDirArgMisuseError('--user-data-dir');
-    if (args.find(arg => arg.startsWith('--remote-debugging-pipe')))
+    }
+    if (args.find(arg => arg.startsWith('--remote-debugging-pipe'))) {
       throw new Error('Playwright manages remote debugging connection itself.');
-    if (args.find(arg => !arg.startsWith('-')))
+    }
+    if (args.find(arg => !arg.startsWith('-'))) {
       throw new Error('Arguments can not specify page to be opened');
+    }
     const chromeArguments = [...chromiumSwitches()];
 
     if (options.headless) {
       chromeArguments.push('--headless');
 
       chromeArguments.push(
-          '--hide-scrollbars',
-          '--mute-audio',
-          '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+        '--hide-scrollbars',
+        '--mute-audio',
+        '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
       );
     }
-    if (options.chromiumSandbox !== true)
+    if (options.chromiumSandbox !== true) {
       chromeArguments.push('--no-sandbox');
+    }
     const proxy = options.proxyOverride || options.proxy;
     if (proxy) {
       const proxyURL = new URL(proxy.server);
       const isSocks = proxyURL.protocol === 'socks5:';
-      // https://www.chromium.org/developers/design-documents/network-settings
+      /** https://www.chromium.org/developers/design-documents/network-settings */
       if (isSocks && !options.socksProxyPort) {
-        // https://www.chromium.org/developers/design-documents/network-stack/socks-proxy
+        /** https://www.chromium.org/developers/design-documents/network-stack/socks-proxy */
         chromeArguments.push(`--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE ${proxyURL.hostname}"`);
       }
       chromeArguments.push(`--proxy-server=${proxy.server}`);
       const proxyBypassRules = [];
-      // https://source.chromium.org/chromium/chromium/src/+/master:net/docs/proxy.md;l=548;drc=71698e610121078e0d1a811054dcf9fd89b49578
-      if (proxy.bypass)
-        proxyBypassRules.push(...proxy.bypass.split(',').map(t => t.trim()).map(t => t.startsWith('.') ? '*' + t : t));
-      if (options.socksProxyPort || shouldProxyLoopback(proxy.bypass))
+      /** https://source.chromium.org/chromium/chromium/src/+/master:net/docs/proxy.md;l=548;drc=71698e610121078e0d1a811054dcf9fd89b49578 */
+      if (proxy.bypass) {
+        proxyBypassRules.push(
+          ...proxy.bypass
+            .split(',')
+            .map(t => t.trim())
+            .map(t => (t.startsWith('.') ? '*' + t : t))
+        );
+      }
+      if (options.socksProxyPort || shouldProxyLoopback(proxy.bypass)) {
         proxyBypassRules.push('<-loopback>');
-      if (proxyBypassRules.length > 0)
+      }
+      if (proxyBypassRules.length > 0) {
         chromeArguments.push(`--proxy-bypass-list=${proxyBypassRules.join(';')}`);
+      }
     }
     chromeArguments.push(...args);
     return chromeArguments;

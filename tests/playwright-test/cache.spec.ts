@@ -20,46 +20,57 @@ import * as path from 'path';
 import { test, expect } from './playwright-test-fixtures';
 
 test('should clear cache with type:module', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `
+  const result = await runCLICommand(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({});
     `,
-    'package.json': `
+      'package.json': `
       { "type": "module" }
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('example', () => {});
     `,
-  }, 'clear-cache');
+    },
+    'clear-cache'
+  );
   expect(result.exitCode).toBe(0);
 });
 
 test('should clear cache for ct', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `
+  const result = await runCLICommand(
+    {
+      'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({});
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('example', () => {});
     `,
-  }, 'clear-cache', []);
+    },
+    'clear-cache',
+    []
+  );
   expect(result.exitCode).toBe(0);
 });
 
-test('should automatically clean cached versions of a changed file', async ({ runInlineTest, writeFiles }) => {
+test('should automatically clean cached versions of a changed file', async ({ runInlineTest, writeFiles: _writeFiles }) => {
   const cacheDir = test.info().outputPath('playwright-test-cache');
-  await runInlineTest({
-    'a.spec.ts': `
+  await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('example', () => {});
     `,
-  }, undefined, {
-    PWTEST_CACHE_DIR: cacheDir
-  });
+    },
+    undefined,
+    {
+      PWTEST_CACHE_DIR: cacheDir,
+    }
+  );
 
   const cacheDirectories = await fs.promises.readdir(cacheDir);
   expect(cacheDirectories).toHaveLength(1);
@@ -78,14 +89,18 @@ test('should automatically clean cached versions of a changed file', async ({ ru
   const firstPathHash = initialMatches[1];
   const firstTestHash = initialMatches[2];
 
-  await runInlineTest({
-    'a.spec.ts': `
+  await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('modified test', () => {});
     `,
-  }, undefined, {
-    PWTEST_CACHE_DIR: cacheDir
-  });
+    },
+    undefined,
+    {
+      PWTEST_CACHE_DIR: cacheDir,
+    }
+  );
 
   cachedFiles = await fs.promises.readdir(testCacheDirectory);
   cachedFiles.sort();

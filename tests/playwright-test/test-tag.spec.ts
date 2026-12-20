@@ -73,7 +73,7 @@ test('should have correct tags', async ({ runInlineTest }) => {
         test('fixme-bar-suite', () => {
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -90,7 +90,6 @@ test('should have correct tags', async ({ runInlineTest }) => {
     `title=fixme-bar-suite, tags=@global,@bar`,
   ]);
 });
-
 
 test('config.grep should work', async ({ runInlineTest }) => {
   const result = await runInlineTest({
@@ -109,32 +108,38 @@ test('config.grep should work', async ({ runInlineTest }) => {
 });
 
 test('config.project.grep should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { projects: [
         { name: 'p1' },
         { name: 'p2', grep: /@tag1/ }
       ] };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', { tag: '@tag1' }, async () => { console.log('\\n%% test1-' + test.info().project.name); });
       test('test2', async () => { console.log('\\n%% test2-' + test.info().project.name); });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(result.outputLines).toEqual(['test1-p1', 'test2-p1', 'test1-p2']);
 });
 
 test('--grep should work', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.test.ts': `
+  const result = await runInlineTest(
+    {
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('test1', { tag: '@tag1' }, async () => { console.log('\\n%% test1'); });
       test('test2', async () => { console.log('\\n%% test2'); });
     `,
-  }, { grep: '@tag1' });
+    },
+    { grep: '@tag1' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(result.outputLines).toEqual(['test1']);
@@ -146,13 +151,13 @@ test('should enforce @ symbol', async ({ runInlineTest }) => {
       import { test, expect } from '@playwright/test';
       test('test1', { tag: 'foo' }, () => {
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain(`Error: Tag must start with '@'`);
 });
 
-test('should be included in testInfo', async ({ runInlineTest }, testInfo) => {
+test('should be included in testInfo', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'a.test.ts': `
     import { test, expect } from '@playwright/test';
@@ -167,7 +172,7 @@ test('should be included in testInfo', async ({ runInlineTest }, testInfo) => {
   expect(result.exitCode).toBe(0);
 });
 
-test('should be included in testInfo if coming from describe or global tag', async ({ runInlineTest }, testInfo) => {
+test('should be included in testInfo if coming from describe or global tag', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       module.exports = { tag: ['@global1', '@global2'] };
@@ -221,7 +226,7 @@ test('should not parse file names as tags', async ({ runInlineTest }) => {
     `,
   });
   expect(result.exitCode).toBe(0);
-  // File names should NOT be parsed as tags, only inline tags in describe/test titles
+  /** File names should NOT be parsed as tags, only inline tags in describe/test titles */
   expect(result.outputLines).toEqual([
     `title=test in file, tags=`,
     `title=test with tag @inline, tags=@inline,@foo`,

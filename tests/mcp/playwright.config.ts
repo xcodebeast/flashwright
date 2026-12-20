@@ -29,13 +29,9 @@ const rootTestDir = path.join(__dirname, '..');
 const testDir = path.join(rootTestDir, 'mcp');
 
 const reporters = () => {
-  const result: ReporterDescription[] = process.env.CI ? [
-    ['dot'],
-    ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }],
-    ['../config/parquetReporter.ts'],
-  ] : [
-    ['list']
-  ];
+  const result: ReporterDescription[] = process.env.CI
+    ? [['dot'], ['blob', { outputDir: path.join(__dirname, '..', '..', 'blob-report') }], ['../config/parquetReporter.ts']]
+    : [['list']];
   return result;
 };
 
@@ -53,14 +49,18 @@ export default defineConfig<TestOptions>({
   workers: process.env.CI ? 1 : undefined,
   reporter: reporters(),
   tag: process.env.PW_TAG,
-  // Persistent context launch (the MCP default) is genuinely slow on Windows;
-  // most tests in this suite use it.
+  /**
+   * Persistent context launch (the MCP default) is genuinely slow on Windows;
+   * most tests in this suite use it.
+   */
   timeout: process.platform === 'win32' ? 60000 : 30000,
   projects: [
     { name: 'chrome', metadata: { ...metadata, browserName: 'chromium', channel: 'chrome' }, testDir },
     { name: 'chromium', use: { mcpBrowser: 'chromium' }, metadata: { ...metadata, browserName: 'chromium' }, testDir },
     { name: 'firefox', use: { mcpBrowser: 'firefox' }, metadata: { ...metadata, browserName: 'firefox' }, testDir },
     { name: 'webkit', use: { mcpBrowser: 'webkit' }, metadata: { ...metadata, browserName: 'webkit' }, testDir },
-    ... process.platform === 'win32' ? [{ name: 'msedge', use: { mcpBrowser: 'msedge' }, metadata: { ...metadata, browserName: 'chromium', channel: 'msedge' }, testDir }] : [],
+    ...(process.platform === 'win32'
+      ? [{ name: 'msedge', use: { mcpBrowser: 'msedge' }, metadata: { ...metadata, browserName: 'chromium', channel: 'msedge' }, testDir }]
+      : []),
   ],
 });

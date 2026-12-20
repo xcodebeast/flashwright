@@ -33,15 +33,18 @@ export function validate(value: unknown, schema: JsonSchema, path: string): stri
     let bestErrors: string[] | undefined;
     for (const variant of schema.oneOf) {
       const variantErrors = validate(value, variant, path);
-      if (variantErrors.length === 0)
+      if (variantErrors.length === 0) {
         return [];
-      // Prefer the variant with fewest errors (closest match).
-      if (!bestErrors || variantErrors.length < bestErrors.length)
+      }
+      /** Prefer the variant with fewest errors (closest match). */
+      if (!bestErrors || variantErrors.length < bestErrors.length) {
         bestErrors = variantErrors;
+      }
     }
-    // If the best match has only top-level type mismatches, use a generic message.
-    if (bestErrors!.length === 1 && bestErrors![0].startsWith(`${path}: expected `))
+    /** If the best match has only top-level type mismatches, use a generic message. */
+    if (bestErrors!.length === 1 && bestErrors![0].startsWith(`${path}: expected `)) {
       return [`${path}: does not match any of the expected types`];
+    }
     return bestErrors!;
   }
 
@@ -50,8 +53,9 @@ export function validate(value: unknown, schema: JsonSchema, path: string): stri
       errors.push(`${path}: expected string, got ${typeof value}`);
       return errors;
     }
-    if (schema.pattern && !cachedRegex(schema.pattern).test(value))
+    if (schema.pattern && !cachedRegex(schema.pattern).test(value)) {
       errors.push(schema.patternError || `${path}: must match pattern "${schema.pattern}"`);
+    }
     return errors;
   }
 
@@ -61,8 +65,9 @@ export function validate(value: unknown, schema: JsonSchema, path: string): stri
       return errors;
     }
     if (schema.items) {
-      for (let i = 0; i < value.length; i++)
+      for (let i = 0; i < value.length; i++) {
         errors.push(...validate(value[i], schema.items, `${path}[${i}]`));
+      }
     }
     return errors;
   }
@@ -74,12 +79,14 @@ export function validate(value: unknown, schema: JsonSchema, path: string): stri
     }
     const obj = value as Record<string, unknown>;
     for (const key of schema.required || []) {
-      if (obj[key] === undefined)
+      if (obj[key] === undefined) {
         errors.push(`${path}.${key}: required`);
+      }
     }
     for (const [key, propSchema] of Object.entries(schema.properties || {})) {
-      if (obj[key] !== undefined)
+      if (obj[key] !== undefined) {
         errors.push(...validate(obj[key], propSchema, `${path}.${key}`));
+      }
     }
     return errors;
   }

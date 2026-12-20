@@ -22,7 +22,7 @@ it('should work @smoke', async ({ page }) => {
   const aHandle = await page.evaluateHandle(() => ({
     one: 1,
     two: 2,
-    three: 3
+    three: 3,
   }));
   const twoHandle = await aHandle.getProperty('two');
   expect(await twoHandle.jsonValue()).toEqual(2);
@@ -46,7 +46,7 @@ it('should work with unserializable values', async ({ page }) => {
     infinity: Infinity,
     nInfinity: -Infinity,
     nan: NaN,
-    nzero: -0
+    nzero: -0,
   }));
   const infinityHandle = await aHandle.getProperty('infinity');
   expect(await infinityHandle.jsonValue()).toEqual(Infinity);
@@ -60,7 +60,7 @@ it('should work with unserializable values', async ({ page }) => {
 
 it('getProperties should work', async ({ page }) => {
   const aHandle = await page.evaluateHandle(() => ({
-    foo: 'bar'
+    foo: 'bar',
   }));
   const properties = await aHandle.getProperties();
   const foo = properties.get('foo');
@@ -96,25 +96,29 @@ it('getProperties should return properties inhertied from super class', async ({
   expect(await properties.get('b').jsonValue()).toBe('2');
 });
 
-it('getProperties should return own enumerable properties only', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42651' },
-}, async ({ page }) => {
-  const aHandle = await page.evaluateHandle(() => {
-    class A {
-      constructor() {
-        (this as any).own = 1;
-        Object.defineProperty(this, 'ownHidden', { value: 2, enumerable: false });
+it(
+  'getProperties should return own enumerable properties only',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42651' },
+  },
+  async ({ page }) => {
+    const aHandle = await page.evaluateHandle(() => {
+      class A {
+        constructor() {
+          (this as any).own = 1;
+          Object.defineProperty(this, 'ownHidden', { value: 2, enumerable: false });
+        }
       }
-    }
-    (A.prototype as any).inherited = 3;
-    return new A();
-  });
-  expect([...(await aHandle.getProperties()).keys()]).toEqual(['own']);
+      (A.prototype as any).inherited = 3;
+      return new A();
+    });
+    expect([...(await aHandle.getProperties()).keys()]).toEqual(['own']);
 
-  await page.setContent('<div id=d><span>a</span><span>b</span></div>');
-  const collection = await page.evaluateHandle(() => document.querySelector('#d').children);
-  expect([...(await collection.getProperties()).keys()]).toEqual(['0', '1']);
-});
+    await page.setContent('<div id=d><span>a</span><span>b</span></div>');
+    const collection = await page.evaluateHandle(() => document.querySelector('#d').children);
+    expect([...(await collection.getProperties()).keys()]).toEqual(['0', '1']);
+  }
+);
 
 it('getProperties should work with elements', async ({ page }) => {
   await page.setContent(`<div>Hello</div>`);

@@ -36,14 +36,16 @@ class DotReporter extends TerminalReporter {
 
   override onStdOut(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
     super.onStdOut(chunk, test, result);
-    if (!this.config.quiet)
+    if (!this.config.quiet) {
       this.screen.stdout.write(chunk);
+    }
   }
 
   override onStdErr(chunk: string | Buffer, test?: TestCase, result?: TestResult) {
     super.onStdErr(chunk, test, result);
-    if (!this.config.quiet)
+    if (!this.config.quiet) {
       this.screen.stderr.write(chunk);
+    }
   }
 
   override onTestEnd(test: TestCase, result: TestResult) {
@@ -62,9 +64,15 @@ class DotReporter extends TerminalReporter {
       return;
     }
     switch (test.outcome()) {
-      case 'expected': this.screen.stdout.write(this.screen.colors.green('·')); break;
-      case 'unexpected': this.screen.stdout.write(this.screen.colors.red(result.status === 'timedOut' ? 'T' : 'F')); break;
-      case 'flaky': this.screen.stdout.write(this.screen.colors.yellow('±')); break;
+      case 'expected':
+        this.screen.stdout.write(this.screen.colors.green('·'));
+        break;
+      case 'unexpected':
+        this.screen.stdout.write(this.screen.colors.red(result.status === 'timedOut' ? 'T' : 'F'));
+        break;
+      case 'flaky':
+        this.screen.stdout.write(this.screen.colors.yellow('±'));
+        break;
     }
   }
 
@@ -75,9 +83,10 @@ class DotReporter extends TerminalReporter {
   }
 
   async onTestPaused(test: TestCase, result: TestResult) {
-    // Without TTY, user cannot interrupt the pause. Let's skip it.
-    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS)
+    /** Without TTY, user cannot interrupt the pause. Let's skip it. */
+    if (!process.stdin.isTTY && !process.env.PW_TEST_DEBUG_REPORTERS) {
       return;
+    }
 
     this.screen.stdout.write('\n');
     if (test.outcome() === 'unexpected') {

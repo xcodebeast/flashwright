@@ -21,14 +21,15 @@ import { rafraf } from '../../page/pageTest';
 
 it('should output a trace', async ({ browser, server }, testInfo) => {
   let warning = null;
-  const warningHandler = w => warning = w;
+  const warningHandler = w => (warning = w);
   process.on('warning', warningHandler);
 
   const page = await browser.newPage();
   const outputTraceFile = testInfo.outputPath(path.join(`trace.json`));
   await browser.startTracing(page, { screenshots: true, path: outputTraceFile });
-  for (let i = 0; i < 11; i++)
+  for (let i = 0; i < 11; i++) {
     await page.goto(server.PREFIX + '/grid.html');
+  }
   await browser.stopTracing();
   expect(fs.existsSync(outputTraceFile)).toBe(true);
   await page.close();
@@ -56,8 +57,8 @@ it('should run with custom categories if provided', async ({ browser }, testInfo
 
   const traceJson = JSON.parse(fs.readFileSync(outputTraceFile).toString());
   expect(
-      // NOTE: trace-config is deprecated as per http://crrev.com/c/6628182
-      traceJson.metadata['trace-config']?.includes('disabled-by-default-cc.debug') ||
+    /** NOTE: trace-config is deprecated as per http://crrev.com/c/6628182 */
+    traceJson.metadata['trace-config']?.includes('disabled-by-default-cc.debug') ||
       traceJson.traceEvents.filter(event => event.cat === 'disabled-by-default-cc.debug').length > 0
   ).toBe(true);
   await page.close();
@@ -69,7 +70,7 @@ it('should throw if tracing on two pages', async ({ browser }, testInfo) => {
   await browser.startTracing(page, { path: outputTraceFile });
   const newPage = await browser.newPage();
   let error = null;
-  await browser.startTracing(newPage, { path: outputTraceFile }).catch(e => error = e);
+  await browser.startTracing(newPage, { path: outputTraceFile }).catch(e => (error = e));
   await newPage.close();
   expect(error).toBeTruthy();
   await browser.stopTracing();

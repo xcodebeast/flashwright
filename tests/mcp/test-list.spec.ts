@@ -31,14 +31,16 @@ test('test_list', async ({ startClient }) => {
       test('example2', async ({}) => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
 
   const { client } = await startClient();
-  expect(await client.callTool({
-    name: 'test_list',
-    arguments: {},
-  })).toHaveTextResponse(`Listing tests:
+  expect(
+    await client.callTool({
+      name: 'test_list',
+      arguments: {},
+    })
+  ).toHaveTextResponse(`Listing tests:
   [id=<ID>] [project=foo] › a.test.ts:3:11 › example1
   [id=<ID>] [project=foo] › a.test.ts:6:11 › example2
   [id=<ID>] a.test.ts:3:11 › example1
@@ -57,9 +59,11 @@ test('test_list config in cwd', async ({ startClient }) => {
   const { client } = await startClient({
     omitArgs: ['--config'],
   });
-  expect(await client.callTool({
-    name: 'test_list',
-  })).toHaveTextResponse(`Listing tests:
+  expect(
+    await client.callTool({
+      name: 'test_list',
+    })
+  ).toHaveTextResponse(`Listing tests:
   [id=<ID>] a.test.ts:3:11 › passes
 Total: 1 test in 1 file`);
 });

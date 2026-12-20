@@ -16,10 +16,12 @@
 
 const pwt = require('./lib/index');
 
-// Flashwright: the library half of these exports (browser types, devices, request, ...) starts an
-// in-process Playwright with its server when first created. The test runner's own process loads
-// this module for every config and test file but rarely touches the library, so it is created on
-// first access instead. Workers create it as soon as the browser fixtures run.
+/**
+ * Flashwright: the library half of these exports (browser types, devices, request, ...) starts an
+ * in-process Playwright with its server when first created. The test runner's own process loads
+ * this module for every config and test file but rarely touches the library, so it is created on
+ * first access instead. Workers create it as soon as the browser fixtures run.
+ */
 let playwright;
 const library = () => playwright ??= require('./index');
 const libraryKeys = ['request', 'chromium', 'firefox', 'webkit', '_android', '_electron', 'devices', 'selectors', 'errors'];

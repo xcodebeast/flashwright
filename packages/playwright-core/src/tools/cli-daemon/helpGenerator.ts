@@ -21,7 +21,7 @@ import { isVariadicArg } from './command';
 import type zodType from 'zod';
 import type { AnyCommandSchema, Category } from './command';
 
-type CommandArg = { name: string, description: string, optional: boolean, variadic: boolean };
+type CommandArg = { name: string; description: string; optional: boolean; variadic: boolean };
 
 function commandArgs(command: AnyCommandSchema): CommandArg[] {
   const args: CommandArg[] = [];
@@ -47,12 +47,7 @@ function commandArgsText(args: CommandArg[]) {
 
 function generateCommandHelp(command: AnyCommandSchema) {
   const args = commandArgs(command);
-  const lines: string[] = [
-    `playwright-cli ${command.name} ${commandArgsText(args)}`,
-    '',
-    command.description,
-    '',
-  ];
+  const lines: string[] = [`playwright-cli ${command.name} ${commandArgsText(args)}`, '', command.description, ''];
 
   if (args.length) {
     lines.push('Arguments:');
@@ -66,8 +61,9 @@ function generateCommandHelp(command: AnyCommandSchema) {
       const zodSchema = schema as zodType.ZodTypeAny;
       let description = (zodSchema.description ?? '').toLowerCase();
       const unwrapped = unwrapZodType(zodSchema);
-      if (unwrapped instanceof z.ZodEnum)
+      if (unwrapped instanceof z.ZodEnum) {
         description = `${description} (one of: ${unwrapped.options.join(', ')})`.trim();
+      }
       lines.push(formatWithGap(`  --${name}`, description));
     }
   }
@@ -75,7 +71,7 @@ function generateCommandHelp(command: AnyCommandSchema) {
   return lines.join('\n');
 }
 
-const categories: { name: Category, title: string }[] = [
+const categories: { name: Category; title: string }[] = [
   { name: 'core', title: 'Core' },
   { name: 'navigation', title: 'Navigation' },
   { name: 'keyboard', title: 'Keyboard' },
@@ -98,21 +94,25 @@ export function generateHelp() {
   lines.push('Usage: playwright-cli -s=<session> <command> [args] [options]');
 
   const commandsByCategory = new Map<string, AnyCommandSchema[]>();
-  for (const c of categories)
+  for (const c of categories) {
     commandsByCategory.set(c.name, []);
+  }
   for (const command of Object.values(commands)) {
-    if (command.hidden)
+    if (command.hidden) {
       continue;
+    }
     commandsByCategory.get(command.category)!.push(command);
   }
 
   for (const c of categories) {
     const cc = commandsByCategory.get(c.name)!;
-    if (!cc.length)
+    if (!cc.length) {
       continue;
+    }
     lines.push(`\n${c.title}:`);
-    for (const command of cc)
+    for (const command of cc) {
       lines.push(generateHelpEntry(command));
+    }
   }
 
   lines.push('\nGlobal options:');
@@ -124,25 +124,28 @@ export function generateHelp() {
   return lines.join('\n');
 }
 
-
 export function generateReadme() {
   const lines: string[] = [];
   lines.push('\n## Commands');
 
   const commandsByCategory = new Map<string, AnyCommandSchema[]>();
-  for (const c of categories)
+  for (const c of categories) {
     commandsByCategory.set(c.name, []);
-  for (const command of Object.values(commands))
+  }
+  for (const command of Object.values(commands)) {
     commandsByCategory.get(command.category)!.push(command);
+  }
 
   for (const c of categories) {
     const cc = commandsByCategory.get(c.name)!;
-    if (!cc.length)
+    if (!cc.length) {
       continue;
+    }
     lines.push(`\n### ${c.title}\n`);
     lines.push('```bash');
-    for (const command of cc)
+    for (const command of cc) {
       lines.push(generateReadmeEntry(command));
+    }
     lines.push('```');
   }
   return lines.join('\n');
@@ -163,8 +166,9 @@ function generateReadmeEntry(command: AnyCommandSchema): string {
 }
 
 function unwrapZodType(schema: zodType.ZodTypeAny): zodType.ZodTypeAny {
-  if ('unwrap' in schema && typeof schema.unwrap === 'function')
+  if ('unwrap' in schema && typeof schema.unwrap === 'function') {
     return unwrapZodType(schema.unwrap());
+  }
   return schema;
 }
 
@@ -175,7 +179,10 @@ function isBooleanSchema(schema: zodType.ZodTypeAny): boolean {
 export function generateHelpJSON() {
   const booleanOptions = new Set<string>();
 
-  const commandEntries: Record<string, { help: string, flags: Record<string, 'boolean' | 'string'>, args: string[], variadicArg?: boolean, raw?: boolean }> = {};
+  const commandEntries: Record<
+    string,
+    { help: string; flags: Record<string, 'boolean' | 'string'>; args: string[]; variadicArg?: boolean; raw?: boolean }
+  > = {};
   for (const [name, command] of Object.entries(commands)) {
     const flags: Record<string, 'boolean' | 'string'> = {};
     if (command.options) {
@@ -183,16 +190,19 @@ export function generateHelpJSON() {
       for (const [flagName, schema] of Object.entries(optionsShape)) {
         const isBoolean = isBooleanSchema(schema as zodType.ZodTypeAny);
         flags[flagName] = isBoolean ? 'boolean' : 'string';
-        if (isBoolean)
+        if (isBoolean) {
           booleanOptions.add(flagName);
+        }
       }
     }
     const args = commandArgs(command);
     commandEntries[name] = { help: generateCommandHelp(command), flags, args: args.map(a => a.name) };
-    if (args.some(a => a.variadic))
+    if (args.some(a => a.variadic)) {
       commandEntries[name].variadicArg = true;
-    if (command.raw)
+    }
+    if (command.raw) {
       commandEntries[name].raw = true;
+    }
   }
 
   return {

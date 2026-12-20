@@ -61,41 +61,52 @@ export class CRBrowser extends Browser {
   private _userAgent: string = '';
 
   static async connect(parent: SdkObject, transport: ConnectionTransport, options: BrowserOptions, devtools?: CRDevTools): Promise<CRBrowser> {
-    // Make a copy in case we need to update `headful` property below.
+    /** Make a copy in case we need to update `headful` property below. */
     options = { ...options };
     const connection = new CRConnection(parent, transport, options.protocolLogger, options.browserLogsCollector);
     const browser = new CRBrowser(parent, connection, options);
     browser._devtools = devtools;
-    if (browser.isClank())
+    if (browser.isClank()) {
       browser._isBrowserCollocatedWithServer = false;
+    }
     const session = connection.rootSession;
-    if ((options as any).__testHookOnConnectToBrowser)
+    if ((options as any).__testHookOnConnectToBrowser) {
       await (options as any).__testHookOnConnectToBrowser();
+    }
 
     const version = await session.send('Browser.getVersion');
     browser._revision = version.revision;
     browser._version = version.product.substring(version.product.indexOf('/') + 1);
     try {
       browser._majorVersion = +browser._version.split('.')[0];
-    } catch {
-    }
+    } catch {}
     browser._userAgent = version.userAgent;
-    // We don't trust the option as it may lie in case of connectOverCDP where remote browser
-    // may have been launched with different options.
+    /**
+     * We don't trust the option as it may lie in case of connectOverCDP where remote browser
+     * may have been launched with different options.
+     */
     browser.options.headful = !version.userAgent.includes('Headless');
     if (!options.persistent) {
-      // Flashwright: a browser handed over by another process (see browserHandoff.ts) brings its
-      // recycled contexts; they must be known before attaching to the tabs they kept open.
+      /**
+       * Flashwright: a browser handed over by another process (see browserHandoff.ts) brings its
+       * recycled contexts; they must be known before attaching to the tabs they kept open.
+       */
       let adopted = false;
       for (const handedOver of options.adoptContexts ?? []) {
-        if (await browser.adoptHandedOverContext(handedOver).then(() => true, () => false))
+        if (
+          await browser.adoptHandedOverContext(handedOver).then(
+            () => true,
+            () => false
+          )
+        ) {
           adopted = true;
-        else
+        } else {
           await session.send('Target.disposeBrowserContext', { browserContextId: handedOver.id }).catch(() => {});
+        }
       }
       await session.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
       if (adopted) {
-        // Target.setAutoAttach does not wait for existing targets to attach; a call afterwards does.
+        /** Target.setAutoAttach does not wait for existing targets to attach; a call afterwards does. */
         await session.send('Target.getTargetInfo');
         await browser._waitForAllPagesToBeInitialized();
         browser.startAdoptedContextRecycle();
@@ -107,9 +118,11 @@ export class CRBrowser extends Browser {
     try {
       await Promise.all([
         session.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }).then(async () => {
-          // Target.setAutoAttach has a bug where it does not wait for new Targets being attached.
-          // However making a dummy call afterwards fixes this.
-          // This can be removed after https://chromium-review.googlesource.com/c/chromium/src/+/2885888 lands in stable.
+          /**
+           * Target.setAutoAttach has a bug where it does not wait for new Targets being attached.
+           * However making a dummy call afterwards fixes this.
+           * This can be removed after https://chromium-review.googlesource.com/c/chromium/src/+/2885888 lands in stable.
+           */
           await session.send('Target.getTargetInfo');
         }),
         browser._defaultContext.initialize(),
@@ -136,10 +149,11 @@ export class CRBrowser extends Browser {
     const proxy = options.proxyOverride || options.proxy;
     let proxyBypassList = undefined;
     if (proxy) {
-      if (shouldProxyLoopback(proxy.bypass))
+      if (shouldProxyLoopback(proxy.bypass)) {
         proxyBypassList = '<-loopback>' + (proxy.bypass ? `,${proxy.bypass}` : '');
-      else
+      } else {
         proxyBypassList = proxy.bypass;
+      }
     }
 
     const { browserContextId } = await this._session.send('Target.createBrowserContext', {
@@ -160,15 +174,20 @@ export class CRBrowser extends Browser {
     return context;
   }
 
-  // Flashwright: leaves the browser as a new DevTools client would find it, attached to nothing,
-  // and gives up its pipe (see Browser.handoffForSession).
-  override async doDetachForHandoff(): Promise<{ write: NodeJS.WritableStream, read: NodeJS.ReadableStream, cbor: boolean } | undefined> {
+  /**
+   * Flashwright: leaves the browser as a new DevTools client would find it, attached to nothing,
+   * and gives up its pipe (see Browser.handoffForSession).
+   */
+  override async doDetachForHandoff(): Promise<{ write: NodeJS.WritableStream; read: NodeJS.ReadableStream; cbor: boolean } | undefined> {
     const transport = this._connection.transport();
-    if (!(transport instanceof PipeTransport))
+    if (!(transport instanceof PipeTransport)) {
       return;
+    }
     this._handingOff = true;
-    // The browser handles these in order, so they go out together. Every reply and event up to
-    // the last one has arrived once it has.
+    /**
+     * The browser handles these in order, so they go out together. Every reply and event up to
+     * the last one has arrived once it has.
+     */
     const sessionIds = [...this._connection._sessions.keys()].filter(sessionId => !!sessionId);
     const stopAttaching = this._session.send('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true });
     const detached = sessionIds.map(sessionId => this._session.send('Target.detachFromTarget', { sessionId }).catch(() => {}));
@@ -202,10 +221,12 @@ export class CRBrowser extends Browser {
   }
 
   _platform(): 'mac' | 'linux' | 'win' {
-    if (this._userAgent.includes('Windows'))
+    if (this._userAgent.includes('Windows')) {
       return 'win';
-    if (this._userAgent.includes('Macintosh'))
+    }
+    if (this._userAgent.includes('Macintosh')) {
       return 'mac';
+    }
     return 'linux';
   }
 
@@ -217,20 +238,25 @@ export class CRBrowser extends Browser {
     await Promise.all([...this._crPages.values()].map(crPage => crPage._page.waitForInitializedOrError()));
   }
 
-  _onAttachedToTarget({ targetInfo, sessionId, waitingForDebugger }: Protocol.Target.attachedToTargetPayload) {
-    if (targetInfo.type === 'browser')
+  _onAttachedToTarget({ targetInfo, sessionId, waitingForDebugger: _waitingForDebugger }: Protocol.Target.attachedToTargetPayload) {
+    if (targetInfo.type === 'browser') {
       return;
+    }
     const session = this._session.createChildSession(sessionId);
     if (!targetInfo.browserContextId) {
-      // A terminated shared worker that another client is still attached to is reported
-      // without a browser context, see https://issues.chromium.org/issues/578393908.
+      /**
+       * A terminated shared worker that another client is still attached to is reported
+       * without a browser context, see https://issues.chromium.org/issues/578393908.
+       */
       session.detach().catch(() => {});
       return;
     }
     let context = this._contexts.get(targetInfo.browserContextId) || null;
     if (!context) {
-      // TODO: auto attach only to pages from our contexts.
-      // assert(this._defaultContext);
+      /**
+       * TODO: auto attach only to pages from our contexts.
+       * assert(this._defaultContext);
+       */
       context = this._defaultContext as CRBrowserContext;
     }
 
@@ -259,29 +285,35 @@ export class CRBrowser extends Browser {
     if (targetInfo.type === 'service_worker') {
       const serviceWorker = new CRServiceWorker(context, session, targetInfo.url);
       this._serviceWorkers.set(targetInfo.targetId, serviceWorker);
-      // Flashwright: a goto cannot report a service worker started by a preloaded document.
+      /** Flashwright: a goto cannot report a service worker started by a preloaded document. */
       context.markPreloadsUnusable();
       context.emit(CRBrowserContext.CREvents.ServiceWorker, serviceWorker);
       return;
     }
 
-    // Flashwright: a shared worker keeps running while the pages that use it wait for their test's
-    // outcome (see BrowserContext.prepareFailureScreenshots).
-    if (targetInfo.type === 'shared_worker')
+    /**
+     * Flashwright: a shared worker keeps running while the pages that use it wait for their test's
+     * outcome (see BrowserContext.prepareFailureScreenshots).
+     */
+    if (targetInfo.type === 'shared_worker') {
       context.noteSharedWorker();
+    }
 
-    // Detach from any targets we are not interested in, to avoid side-effects.
-    //
-    // One example of a side effect: upon shared worker restart, we receive
-    // Inspector.targetReloadedAfterCrash and backend waits for Runtime.runIfWaitingForDebugger
-    // from any attached client. If we do not resume, shared worker will stall.
+    /**
+     * Detach from any targets we are not interested in, to avoid side-effects.
+     *
+     * One example of a side effect: upon shared worker restart, we receive
+     * Inspector.targetReloadedAfterCrash and backend waits for Runtime.runIfWaitingForDebugger
+     * from any attached client. If we do not resume, shared worker will stall.
+     */
     session.detach().catch(() => {});
   }
 
   _onDetachedFromTarget(payload: Protocol.Target.detachedFromTargetPayload) {
-    // Detaching to hand the browser over: its pages stay open, and close here on disconnect.
-    if (this._handingOff)
+    /** Detaching to hand the browser over: its pages stay open, and close here on disconnect. */
+    if (this._handingOff) {
       return;
+    }
     const targetId = payload.targetId!;
     const crPage = this._crPages.get(targetId);
     if (crPage) {
@@ -299,11 +331,13 @@ export class CRBrowser extends Browser {
   }
 
   private _didDisconnect() {
-    for (const crPage of this._crPages.values())
+    for (const crPage of this._crPages.values()) {
       crPage.didClose();
+    }
     this._crPages.clear();
-    for (const serviceWorker of this._serviceWorkers.values())
+    for (const serviceWorker of this._serviceWorkers.values()) {
       serviceWorker.didClose();
+    }
     this._serviceWorkers.clear();
     this.didClose();
   }
@@ -311,8 +345,9 @@ export class CRBrowser extends Browser {
   private _findOwningPage(frameId: string) {
     for (const crPage of this._crPages.values()) {
       const frame = crPage._page.frameManager.frame(frameId);
-      if (frame)
+      if (frame) {
         return crPage;
+      }
     }
     return null;
   }
@@ -320,27 +355,33 @@ export class CRBrowser extends Browser {
   _onDownloadWillBegin(payload: Protocol.Browser.downloadWillBeginPayload) {
     const page = this._findOwningPage(payload.frameId);
     if (!page) {
-      // There might be no page when download originates from something unusual, like
-      // a DevTools window or maybe an extension page.
-      // See https://github.com/microsoft/playwright/issues/22551.
+      /**
+       * There might be no page when download originates from something unusual, like
+       * a DevTools window or maybe an extension page.
+       * See https://github.com/microsoft/playwright/issues/22551.
+       */
       return;
     }
     page.willBeginDownload();
 
     let originPage = page._page.initializedOrUndefined();
-    // If it's a new window download, report it on the opener page.
-    if (!originPage && page._opener)
+    /** If it's a new window download, report it on the opener page. */
+    if (!originPage && page._opener) {
       originPage = page._opener._page.initializedOrUndefined();
-    if (!originPage)
+    }
+    if (!originPage) {
       return;
+    }
     this.downloadCreated(originPage, payload.guid, payload.url, payload.suggestedFilename);
   }
 
   _onDownloadProgress(payload: any) {
-    if (payload.state === 'completed')
+    if (payload.state === 'completed') {
       this.downloadFinished(payload.guid, '');
-    if (payload.state === 'canceled')
+    }
+    if (payload.state === 'canceled') {
       this.downloadFinished(payload.guid, this._closeReason || 'canceled');
+    }
   }
 
   async _closePage(crPage: CRPage) {
@@ -351,28 +392,34 @@ export class CRBrowser extends Browser {
     return await this._connection.createBrowserSession();
   }
 
-  async startTracing(page?: Page, options: { screenshots?: boolean; categories?: string[]; } = {}) {
+  async startTracing(page?: Page, options: { screenshots?: boolean; categories?: string[] } = {}) {
     assert(!this._tracingRecording, 'Cannot start recording trace while already recording trace.');
     this._tracingClient = page ? (page.delegate as CRPage)._mainFrameSession._client : this._session;
 
     const defaultCategories = [
-      '-*', 'devtools.timeline', 'v8.execute', 'disabled-by-default-devtools.timeline',
-      'disabled-by-default-devtools.timeline.frame', 'toplevel',
-      'blink.console', 'blink.user_timing', 'latencyInfo', 'disabled-by-default-devtools.timeline.stack',
-      'disabled-by-default-v8.cpu_profiler', 'disabled-by-default-v8.cpu_profiler.hires'
+      '-*',
+      'devtools.timeline',
+      'v8.execute',
+      'disabled-by-default-devtools.timeline',
+      'disabled-by-default-devtools.timeline.frame',
+      'toplevel',
+      'blink.console',
+      'blink.user_timing',
+      'latencyInfo',
+      'disabled-by-default-devtools.timeline.stack',
+      'disabled-by-default-v8.cpu_profiler',
+      'disabled-by-default-v8.cpu_profiler.hires',
     ];
-    const {
-      screenshots = false,
-      categories = defaultCategories,
-    } = options;
+    const { screenshots = false, categories = defaultCategories } = options;
 
-    if (screenshots)
+    if (screenshots) {
       categories.push('disabled-by-default-devtools.screenshot');
+    }
 
     this._tracingRecording = true;
     await this._tracingClient.send('Tracing.start', {
       transferMode: 'ReturnAsStream',
-      categories: categories.join(',')
+      categories: categories.join(','),
     });
   }
 
@@ -380,7 +427,7 @@ export class CRBrowser extends Browser {
     assert(this._tracingClient, 'Tracing was not started.');
     const [event] = await Promise.all([
       new Promise(f => this._tracingClient!.once('Tracing.tracingComplete', f)),
-      this._tracingClient.send('Tracing.end')
+      this._tracingClient.send('Tracing.end'),
     ]);
     const tracingPath = path.join(this.options.artifactsDir, createGuid() + '.crtrace');
     await saveProtocolStream(this._tracingClient, (event as any).stream!, tracingPath);
@@ -395,8 +442,9 @@ export class CRBrowser extends Browser {
   }
 
   async _clientRootSession(): Promise<CDPSession> {
-    if (!this._clientRootSessionPromise)
+    if (!this._clientRootSessionPromise) {
       this._clientRootSessionPromise = this._connection.createBrowserSession();
+    }
     return this._clientRootSessionPromise;
   }
 }
@@ -455,27 +503,32 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
 
   async doGetCookies(urls: string[]): Promise<channels.NetworkCookie[]> {
     const { cookies } = await this._browser._session.send('Storage.getCookies', { browserContextId: this._browserContextId });
-    return network.filterCookies(cookies.map(c => {
-      const { name, value, domain, path, expires, httpOnly, secure, sameSite } = c;
-      const copy: channels.NetworkCookie = {
-        name,
-        value,
-        domain,
-        path,
-        expires,
-        httpOnly,
-        secure,
-        sameSite: sameSite ?? 'Lax',
-      };
-      // If hasCrossSiteAncestor is false, the cookie is a partitioned first party cookie,
-      // this is Chromium specific, see https://chromestatus.com/feature/5144832583663616
-      // and https://github.com/explainers-by-googlers/CHIPS-spec.
-      if (c.partitionKey) {
-        copy._crHasCrossSiteAncestor = c.partitionKey.hasCrossSiteAncestor;
-        copy.partitionKey = c.partitionKey.topLevelSite;
-      }
-      return copy;
-    }), urls);
+    return network.filterCookies(
+      cookies.map(c => {
+        const { name, value, domain, path, expires, httpOnly, secure, sameSite } = c;
+        const copy: channels.NetworkCookie = {
+          name,
+          value,
+          domain,
+          path,
+          expires,
+          httpOnly,
+          secure,
+          sameSite: sameSite ?? 'Lax',
+        };
+        /**
+         * If hasCrossSiteAncestor is false, the cookie is a partitioned first party cookie,
+         * this is Chromium specific, see https://chromestatus.com/feature/5144832583663616
+         * and https://github.com/explainers-by-googlers/CHIPS-spec.
+         */
+        if (c.partitionKey) {
+          copy._crHasCrossSiteAncestor = c.partitionKey.hasCrossSiteAncestor;
+          copy.partitionKey = c.partitionKey.topLevelSite;
+        }
+        return copy;
+      }),
+      urls
+    );
   }
 
   async addCookies(cookies: channels.SetNetworkCookie[]) {
@@ -490,12 +543,12 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
         expires,
         httpOnly,
         secure,
-        sameSite
+        sameSite,
       };
       if (partitionKey) {
         copy.partitionKey = {
           topLevelSite: partitionKey,
-          // _crHasCrossSiteAncestor is non-standard, set it true by default if the cookie is partitioned.
+          /** _crHasCrossSiteAncestor is non-standard, set it true by default if the cookie is partitioned. */
           hasCrossSiteAncestor: _crHasCrossSiteAncestor ?? true,
         };
       }
@@ -504,7 +557,7 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
 
     await this._browser._session.send('Storage.setCookies', {
       cookies: network.rewriteCookies(cookies).map(toChromiumCookie),
-      browserContextId: this._browserContextId
+      browserContextId: this._browserContextId,
     });
   }
 
@@ -527,7 +580,7 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
       ['clipboard-read', 'clipboardReadWrite'],
       ['clipboard-write', 'clipboardSanitizedWrite'],
       ['payment-handler', 'paymentHandler'],
-      // chrome-specific permissions we have.
+      /** chrome-specific permissions we have. */
       ['midi-sysex', 'midiSysex'],
       ['storage-access', 'storageAccess'],
       ['local-fonts', 'localFonts'],
@@ -538,17 +591,22 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
     const grantPermissions = async (mapping: Map<string, Protocol.Browser.PermissionType | Protocol.Browser.PermissionType[]>) => {
       const filtered = permissions.flatMap(permission => {
         const protocolPermission = mapping.get(permission);
-        if (!protocolPermission)
+        if (!protocolPermission) {
           throw new Error('Unknown permission: ' + permission);
+        }
         return typeof protocolPermission === 'string' ? [protocolPermission] : protocolPermission;
       });
-      await this._browser._session.send('Browser.grantPermissions', { origin: origin === '*' ? undefined : origin, browserContextId: this._browserContextId, permissions: filtered });
+      await this._browser._session.send('Browser.grantPermissions', {
+        origin: origin === '*' ? undefined : origin,
+        browserContextId: this._browserContextId,
+        permissions: filtered,
+      });
     };
 
     try {
       await grantPermissions(webPermissionToProtocol);
-    } catch (e) {
-      // Old stable browsers dislike the new permission name, so we use the fallback mapping.
+    } catch {
+      /** Old stable browsers dislike the new permission name, so we use the fallback mapping. */
       const fallbackMapping = new Map(webPermissionToProtocol);
       fallbackMapping.set('local-network-access', ['localNetworkAccess']);
       await grantPermissions(fallbackMapping);
@@ -562,15 +620,18 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
   async setGeolocation(geolocation?: types.Geolocation): Promise<void> {
     verifyGeolocation(geolocation);
     this._options.geolocation = geolocation;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).updateGeolocation();
+    }
   }
 
   async doUpdateExtraHTTPHeaders(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).updateExtraHTTPHeaders();
-    for (const sw of this.serviceWorkers())
+    }
+    for (const sw of this.serviceWorkers()) {
       await (sw as CRServiceWorker).updateExtraHTTPHeaders();
+    }
   }
 
   async setUserAgent(userAgent: string | undefined): Promise<void> {
@@ -582,90 +643,107 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
   }
 
   async doUpdateOffline(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).updateOffline();
-    for (const sw of this.serviceWorkers())
+    }
+    for (const sw of this.serviceWorkers()) {
       await (sw as CRServiceWorker).updateOffline();
+    }
   }
 
   async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> {
     this._options.httpCredentials = httpCredentials;
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).updateHttpCredentials();
-    for (const sw of this.serviceWorkers())
+    }
+    for (const sw of this.serviceWorkers()) {
       await (sw as CRServiceWorker).updateHttpCredentials();
+    }
   }
 
   async doAddInitScript(initScript: InitScript) {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).addInitScript(initScript);
+    }
   }
 
   async doRemoveInitScripts(initScripts: InitScript[]) {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).removeInitScripts(initScripts);
+    }
   }
 
   async doUpdateRequestInterception(): Promise<void> {
-    for (const page of this.pages())
+    for (const page of this.pages()) {
       await (page.delegate as CRPage).updateRequestInterception();
-    for (const sw of this.serviceWorkers())
+    }
+    for (const sw of this.serviceWorkers()) {
       await (sw as CRServiceWorker).updateRequestInterception();
+    }
   }
 
   override async doUpdateDefaultViewport() {
-    // No-op, because each page resets its own viewport.
+    /** No-op, because each page resets its own viewport. */
   }
 
   override async doUpdateDefaultEmulatedMedia() {
-    // No-op, because each page resets its own color scheme.
+    /** No-op, because each page resets its own color scheme. */
   }
 
   override async doExposePlaywrightBinding() {
-    for (const page of this._crPages())
+    for (const page of this._crPages()) {
       await page.exposePlaywrightBinding();
+    }
   }
 
-  async doClose(reason: string | undefined): Promise<void | 'close-browser'> {
-    // Headful chrome cannot dispose browser context with opened 'beforeunload'
-    // dialogs, so we should close all that are currently opened.
-    // We also won't get new ones since `Target.disposeBrowserContext` does not trigger
-    // beforeunload.
+  async doClose(_reason: string | undefined): Promise<void | 'close-browser'> {
+    /**
+     * Headful chrome cannot dispose browser context with opened 'beforeunload'
+     * dialogs, so we should close all that are currently opened.
+     * We also won't get new ones since `Target.disposeBrowserContext` does not trigger
+     * beforeunload.
+     */
     await this.dialogManager.closeBeforeUnloadDialogs();
 
     if (!this._browserContextId) {
-      // Closing persistent context should close the browser.
+      /** Closing persistent context should close the browser. */
       return 'close-browser';
     }
 
-    // Ongoing downloads cause crashes in Edge, so cancel them first.
+    /** Ongoing downloads cause crashes in Edge, so cancel them first. */
     await Promise.all([...this._downloads].map(download => download.cancel().catch(() => {})));
 
     await this._browser._session.send('Target.disposeBrowserContext', { browserContextId: this._browserContextId });
     this._browser._contexts.delete(this._browserContextId);
     for (const [targetId, serviceWorker] of this._browser._serviceWorkers) {
-      if (serviceWorker.browserContext !== this)
+      if (serviceWorker.browserContext !== this) {
         continue;
-      // When closing a browser context, service workers are shutdown
-      // asynchronously and we get detached from them later.
-      // To avoid the wrong order of notifications, we manually fire
-      // "close" event here and forget about the service worker.
+      }
+      /**
+       * When closing a browser context, service workers are shutdown
+       * asynchronously and we get detached from them later.
+       * To avoid the wrong order of notifications, we manually fire
+       * "close" event here and forget about the service worker.
+       */
       serviceWorker.didClose();
       this._browser._serviceWorkers.delete(targetId);
     }
   }
 
   override async clearCache(): Promise<void> {
-    for (const page of this._crPages())
+    for (const page of this._crPages()) {
       await page._networkManager.clearCache();
+    }
   }
 
   override supportsRecycling(): boolean {
     return !!this._browserContextId;
   }
 
-  // Stops everything pages that are about to close could still do: once this returns, their
-  // scripts can no longer write storage or cookies.
+  /**
+   * Stops everything pages that are about to close could still do: once this returns, their
+   * scripts can no longer write storage or cookies.
+   */
   protected override async doStopPages(pages: Page[], onScriptsStopped: () => void): Promise<void> {
     const crPages = pages.map(page => page.delegate as CRPage);
     try {
@@ -677,25 +755,35 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
   }
 
   protected override async doFreezePages(pages: Page[], frozen: boolean): Promise<boolean> {
-    // CSS animations and transitions stand still as they would in a screenshot taken now. The
-    // evaluation is answered once the script that was running, if any, has finished.
+    /**
+     * CSS animations and transitions stand still as they would in a screenshot taken now. The
+     * evaluation is answered once the script that was running, if any, has finished.
+     */
     const scriptsDisabled = frozen || this._options.javaScriptEnabled === false;
     const playbackRate = frozen ? 0 : this._options.instantAnimations ? kInstantAnimationsPlaybackRate : 1;
-    await Promise.all(pages.flatMap(page => [...(page.delegate as CRPage)._sessions.values()].map(frameSession => Promise.all([
-      frameSession._client.send('Emulation.setScriptExecutionDisabled', { value: scriptsDisabled }),
-      frameSession._client.send('Animation.setPlaybackRate', { playbackRate }),
-      frameSession._client.send('Runtime.evaluate', { expression: '0' }),
-    ]).catch(() => {}))));
+    await Promise.all(
+      pages.flatMap(page =>
+        [...(page.delegate as CRPage)._sessions.values()].map(frameSession =>
+          Promise.all([
+            frameSession._client.send('Emulation.setScriptExecutionDisabled', { value: scriptsDisabled }),
+            frameSession._client.send('Animation.setPlaybackRate', { playbackRate }),
+            frameSession._client.send('Runtime.evaluate', { expression: '0' }),
+          ]).catch(() => {})
+        )
+      )
+    );
     return true;
   }
 
   protected override async doReadStyleSheets(frame: Frame, urls: string[]): Promise<string[] | undefined> {
     const session = (frame._page.delegate as CRPage)._sessionForFrame(frame);
     try {
-      return await Promise.all(urls.map(async url => {
-        const { content, base64Encoded } = await session._client.send('Page.getResourceContent', { frameId: frame._id, url });
-        return base64Encoded ? Buffer.from(content, 'base64').toString() : content;
-      }));
+      return await Promise.all(
+        urls.map(async url => {
+          const { content, base64Encoded } = await session._client.send('Page.getResourceContent', { frameId: frame._id, url });
+          return base64Encoded ? Buffer.from(content, 'base64').toString() : content;
+        })
+      );
     } catch {
       return undefined;
     }
@@ -717,19 +805,22 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
   }
 
   protected override async doClearCacheThrough(page: Page, reuseHttpCache = false): Promise<void> {
-    // Flashwright: clear through the new tab only, since the previous pages are closing.
+    /** Flashwright: clear through the new tab only, since the previous pages are closing. */
     await (page.delegate as CRPage)._networkManager.clearCache(reuseHttpCache);
   }
 
   protected override async doClearSiteData(page: Page, origins: string[]): Promise<void> {
-    // Storage.clearDataForOrigin acts on the storage partition of the session's browser context.
+    /** Storage.clearDataForOrigin acts on the storage partition of the session's browser context. */
     const session = (page.delegate as CRPage)._mainFrameSession._client;
     await Promise.all(origins.map(origin => session.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' })));
-    // A running service worker outlives the clearing of its registration, and would still be one
-    // of the next test's context's service workers: stop it, and wait until it is gone.
+    /**
+     * A running service worker outlives the clearing of its registration, and would still be one
+     * of the next test's context's service workers: stop it, and wait until it is gone.
+     */
     const serviceWorkers = this.serviceWorkers();
-    if (!serviceWorkers.length)
+    if (!serviceWorkers.length) {
       return;
+    }
     const gone = Promise.all(serviceWorkers.map(serviceWorker => new Promise<void>(f => serviceWorker.once(Worker.Events.Close, () => f()))));
     await session.send('ServiceWorker.enable');
     await session.send('ServiceWorker.stopAllWorkers');
@@ -738,9 +829,11 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
   }
 
   async cancelDownload(guid: string) {
-    // The upstream CDP method is implemented in a way that no explicit error would be given
-    // regarding the requested `guid`, even if the download is in a state not suitable for
-    // cancellation (finished, cancelled, etc.) or the guid is invalid at all.
+    /**
+     * The upstream CDP method is implemented in a way that no explicit error would be given
+     * regarding the requested `guid`, even if the download is in a state not suitable for
+     * cancellation (finished, cancelled, etc.) or the guid is invalid at all.
+     */
     await this._browser._session.send('Browser.cancelDownload', {
       guid: guid,
       browserContextId: this._browserContextId,
@@ -757,8 +850,9 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
       targetId = (page.delegate as CRPage)._targetId;
     } else if (page instanceof Frame) {
       const session = (page._page.delegate as CRPage)._sessions.get(page._id);
-      if (!session)
+      if (!session) {
         throw new Error(`This frame does not have a separate CDP session, it is a part of the parent frame's session`);
+      }
       targetId = session._targetId;
     } else {
       throw new Error('page: expected Page or Frame');
@@ -770,26 +864,35 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
 }
 
 export function shouldProxyLoopback(bypass: string | undefined) {
-  if (process.env.PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK)
+  if (process.env.PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK) {
     return false;
+  }
   const hosts = (bypass || '').split(',').map(s => s.trim());
   const shouldBypassSomeLoopback = ['localhost', '127.0.0.1', '::1', '[::]', '[::1]', '<loopback>', '<-loopback>'].some(host => hosts.includes(host));
   return !shouldBypassSomeLoopback;
 }
 
 async function disableScripts(crPage: CRPage) {
-  // The renderer applies this right away, even in the middle of a running script, and from then on
-  // runs none of the page's timers, event handlers or animation frame callbacks. The evaluation is
-  // answered once the script that was running, if any, has finished.
-  await Promise.all([...crPage._sessions.values()].map(frameSession => Promise.all([
-    frameSession._client.send('Emulation.setScriptExecutionDisabled', { value: true }),
-    frameSession._client.send('Runtime.evaluate', { expression: '0' }),
-  ]).catch(() => {})));
+  /**
+   * The renderer applies this right away, even in the middle of a running script, and from then on
+   * runs none of the page's timers, event handlers or animation frame callbacks. The evaluation is
+   * answered once the script that was running, if any, has finished.
+   */
+  await Promise.all(
+    [...crPage._sessions.values()].map(frameSession =>
+      Promise.all([
+        frameSession._client.send('Emulation.setScriptExecutionDisabled', { value: true }),
+        frameSession._client.send('Runtime.evaluate', { expression: '0' }),
+      ]).catch(() => {})
+    )
+  );
 }
 
-// Flashwright: a preloaded page goes back to the blank document of its first history entry, which
-// is what a new tab shows. A blank document navigated to is not quite the same: Chromium treats
-// it as public, and blocks the frames and requests it makes to local addresses.
+/**
+ * Flashwright: a preloaded page goes back to the blank document of its first history entry, which
+ * is what a new tab shows. A blank document navigated to is not quite the same: Chromium treats
+ * it as public, and blocks the frames and requests it makes to local addresses.
+ */
 async function restoreFirstDocument(crPage: CRPage) {
   const session = crPage._mainFrameSession._client;
   const { entries } = await session.send('Page.getNavigationHistory');
@@ -801,34 +904,39 @@ async function restoreFirstDocument(crPage: CRPage) {
 }
 
 async function replaceDocument(crPage: CRPage) {
-  // Closing the page detaches DevTools, which enables scripts again until the renderer has torn the
-  // page down, and a pending timer could then still write. Replacing the document drops its timers
-  // and callbacks for good; its unload handlers do not run while scripts are disabled. Closing the
-  // page before that navigation has stopped loading can leave the page open.
+  /**
+   * Closing the page detaches DevTools, which enables scripts again until the renderer has torn the
+   * page down, and a pending timer could then still write. Replacing the document drops its timers
+   * and callbacks for good; its unload handlers do not run while scripts are disabled. Closing the
+   * page before that navigation has stopped loading can leave the page open.
+   */
   const session = crPage._mainFrameSession._client;
   await waitForBlankDocument(crPage, async () => !(await session.send('Page.navigate', { url: 'about:blank' })).errorText);
 }
 
-// Runs a navigation to about:blank, then waits until the blank document has stopped loading.
+/** Runs a navigation to about:blank, then waits until the blank document has stopped loading. */
 async function waitForBlankDocument(crPage: CRPage, navigate: () => Promise<boolean>) {
   const session = crPage._mainFrameSession._client;
   let committed = false;
   const onNavigated = (event: Protocol.Page.frameNavigatedPayload) => {
-    if (!event.frame.parentId && event.frame.url === 'about:blank')
+    if (!event.frame.parentId && event.frame.url === 'about:blank') {
       committed = true;
+    }
   };
   let onStoppedLoading!: (event: Protocol.Page.frameStoppedLoadingPayload) => void;
   const stoppedLoading = new Promise<void>(f => {
     onStoppedLoading = event => {
-      if (committed && event.frameId === crPage._targetId)
+      if (committed && event.frameId === crPage._targetId) {
         f();
+      }
     };
   });
   session.on('Page.frameNavigated', onNavigated);
   session.on('Page.frameStoppedLoading', onStoppedLoading);
   try {
-    if (await navigate())
+    if (await navigate()) {
       await raceWithTimeout(stoppedLoading, kStopPageTimeout, undefined);
+    }
   } catch {
   } finally {
     session.off('Page.frameNavigated', onNavigated);

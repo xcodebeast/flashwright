@@ -18,7 +18,7 @@
 import { test as it, expect } from './pageTest';
 
 it('should work with _blank target', async ({ page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.end(`<a href="${server.EMPTY_PAGE}" target="_blank">Click me</a>`);
   });
   await page.goto(server.EMPTY_PAGE);
@@ -26,7 +26,7 @@ it('should work with _blank target', async ({ page, server }) => {
 });
 
 it('should work with cross-process _blank target', async ({ page, server }) => {
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.end(`<a href="${server.CROSS_PROCESS_PREFIX}/empty.html" target="_blank">Click me</a>`);
   });
   await page.goto(server.EMPTY_PAGE);
@@ -35,10 +35,10 @@ it('should work with cross-process _blank target', async ({ page, server }) => {
 
 it('should work with _blank target in form', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/18392' });
-  server.setRoute('/done.html?', (req, res) => {
+  server.setRoute('/done.html?', (_req, res) => {
     res.end(`Done`);
   });
-  server.setRoute('/done.html', (req, res) => {
+  server.setRoute('/done.html', (_req, res) => {
     res.end(`Done`);
   });
   await page.goto(server.EMPTY_PAGE);
@@ -46,22 +46,16 @@ it('should work with _blank target in form', async ({ page, server }) => {
   await page.setContent(`<form target="_blank" action="done.html" >
     <input type="submit" value="Click me">
   </form>`);
-  await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('"Click me"')
-  ]);
+  await Promise.all([page.waitForEvent('popup'), page.click('"Click me"')]);
 
   await page.setContent(`<form target="_blank" action="done.html" method="post">
     <input type="submit" value="Click me">
   </form>`);
-  await Promise.all([
-    page.waitForEvent('popup'),
-    page.click('"Click me"')
-  ]);
+  await Promise.all([page.waitForEvent('popup'), page.click('"Click me"')]);
 });
 
 it('should not throw TargetClosedException on cross-origin redirect after click', async ({ page, server }) => {
-  server.setRoute('/target.html', (req, res) => res.end('<title>final page</title>'));
+  server.setRoute('/target.html', (_req, res) => res.end('<title>final page</title>'));
   server.setRedirect('/redirect', server.CROSS_PROCESS_PREFIX + '/target.html');
   await page.goto(server.PREFIX + '/empty.html');
   await page.setContent(`
@@ -71,7 +65,7 @@ it('should not throw TargetClosedException on cross-origin redirect after click'
   `);
   await Promise.all([
     page.waitForNavigation(),
-    // triggers POST -> 302 -> cross-origin
+    /** triggers POST -> 302 -> cross-origin */
     page.click('button'),
   ]);
   await expect(page).toHaveURL(server.CROSS_PROCESS_PREFIX + '/target.html');

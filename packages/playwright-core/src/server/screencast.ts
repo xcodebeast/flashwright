@@ -28,10 +28,10 @@ import type { Progress } from './progress';
 export type ScreencastClient = {
   onFrame: (frame: types.ScreencastFrame) => Promise<void> | void;
   gracefulClose?: () => Promise<void> | void;
-  // Flashwright: rejects with the error that closing would report when the client could not start.
+  /** Flashwright: rejects with the error that closing would report when the client could not start. */
   launched?: () => Promise<void>;
-  // Flashwright: told about every input action, and makes actions wait for the frame that shows them.
-  onInputAction?: (action: { timestamp: number, point?: types.Point, box?: types.Rect }) => void;
+  /** Flashwright: told about every input action, and makes actions wait for the frame that shows them. */
+  onInputAction?: (action: { timestamp: number; point?: types.Point; box?: types.Rect }) => void;
   dispose: () => void;
   size?: types.Size;
   quality?: number;
@@ -41,11 +41,11 @@ export type ScreencastClient = {
 type AnnotatePosition = 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right';
 
 type ActionOptions = {
-  duration?: number,
-  position?: AnnotatePosition,
-  fontSize?: number,
-  cursor?: 'none' | 'pointer',
-  style?: { point?: string, highlight?: string, title?: string },
+  duration?: number;
+  position?: AnnotatePosition;
+  fontSize?: number;
+  cursor?: 'none' | 'pointer';
+  style?: { point?: string; highlight?: string; title?: string };
 };
 
 const kNoFrameAfterActionTimeout = 100;
@@ -64,42 +64,48 @@ export class Screencast implements InstrumentationListener {
     this.page = page;
     this.page.instrumentation.addListener(this, this.page.browserContext);
     this.page.on(Page.Events.InternalFrameNavigatedToNewDocument, frame => {
-      if (!frame.parentFrame() && this._cursorPoint)
+      if (!frame.parentFrame() && this._cursorPoint) {
         this._restoreCursor(this._cursorPoint).catch(e => debugLogger.log('error', e));
+      }
     });
   }
 
-  // Flashwright: see ScreencastClient.launched.
+  /** Flashwright: see ScreencastClient.launched. */
   clientsLaunched(): Promise<unknown> {
     return Promise.all([...this._clients.keys()].map(client => client.launched?.()));
   }
 
   async handlePageOrContextClose() {
     const clients = [...this._clients.keys()];
-    for (const scope of this._clients.values())
+    for (const scope of this._clients.values()) {
       scope.reject(new Error('Screencast closed'));
+    }
     this._clients.clear();
     for (const client of clients) {
-      if (client.gracefulClose)
+      if (client.gracefulClose) {
         await client.gracefulClose();
+      }
     }
   }
 
   dispose() {
-    for (const scope of this._clients.values())
+    for (const scope of this._clients.values()) {
       scope.reject(new Error('Screencast disposed'));
-    for (const client of this._clients.keys())
+    }
+    for (const client of this._clients.keys()) {
       client.dispose();
+    }
     this._clients.clear();
     this.page.instrumentation.removeListener(this);
   }
 
   showActions(options: ActionOptions) {
-    // Deprecated fontSize is folded into the title style, explicit title style wins.
+    /** Deprecated fontSize is folded into the title style, explicit title style wins. */
     const title = options.fontSize !== undefined ? `font-size: ${options.fontSize}px; ${options.style?.title ?? ''}` : options.style?.title;
     this._actions = { ...options, style: { ...options.style, title } };
-    if (options.cursor === 'none')
+    if (options.cursor === 'none') {
       this._hideCursor();
+    }
   }
 
   hideActions() {
@@ -113,14 +119,17 @@ export class Screencast implements InstrumentationListener {
   }
 
   private _hideCursor() {
-    if (!this._cursorPoint)
+    if (!this._cursorPoint) {
       return;
+    }
     this._cursorPoint = undefined;
     const frame = this.page.mainFrame();
-    frame.raceAgainstEvaluationStallingEvents(async () => {
-      const injectedScript = await frame.existingContext('utility')?.injectedScript();
-      await injectedScript?.evaluate(injected => injected.hideScreencastCursor());
-    }).catch(e => debugLogger.log('error', e));
+    frame
+      .raceAgainstEvaluationStallingEvents(async () => {
+        const injectedScript = await frame.existingContext('utility')?.injectedScript();
+        await injectedScript?.evaluate(injected => injected.hideScreencastCursor());
+      })
+      .catch(e => debugLogger.log('error', e));
   }
 
   addClient(client: ScreencastClient): { size: types.Size } {
@@ -129,13 +138,16 @@ export class Screencast implements InstrumentationListener {
     if (isFirst) {
       this._startScreencast(client.size, client.quality, client.fps);
     } else if (this._lastFrame) {
-      // Deliver the cached last frame to the new client so it does not have
-      // to wait for the next browser repaint. setTimeout(0) ensures the caller
-      // of addClient() finishes before the frame is dispatched.
+      /**
+       * Deliver the cached last frame to the new client so it does not have
+       * to wait for the next browser repaint. setTimeout(0) ensures the caller
+       * of addClient() finishes before the frame is dispatched.
+       */
       const frame = this._lastFrame;
       setTimeout(() => {
-        if (this._clients.has(client))
+        if (this._clients.has(client)) {
           void client.onFrame(frame);
+        }
       }, 0);
     }
     return { size: this._size! };
@@ -143,13 +155,15 @@ export class Screencast implements InstrumentationListener {
 
   removeClient(client: ScreencastClient) {
     const scope = this._clients.get(client);
-    if (!scope)
+    if (!scope) {
       return;
+    }
     this._clients.delete(client);
-    // A departing client must not block frame acks for the remaining clients.
+    /** A departing client must not block frame acks for the remaining clients. */
     scope.reject(new Error('Screencast client removed'));
-    if (!this._clients.size)
+    if (!this._clients.size) {
       this._stopScreencast();
+    }
   }
 
   private _startScreencast(size: types.Size | undefined, quality: number | undefined, fps: number | undefined) {
@@ -159,14 +173,14 @@ export class Screencast implements InstrumentationListener {
       const scale = Math.min(1, 800 / Math.max(viewport.width, viewport.height));
       this._size = {
         width: Math.floor(viewport.width * scale),
-        height: Math.floor(viewport.height * scale)
+        height: Math.floor(viewport.height * scale),
       };
     }
 
-    // Make sure both dimensions are even, ffmpeg's pad and crop filters round yuv420p frames down to even sizes.
+    /** Make sure both dimensions are even, ffmpeg's pad and crop filters round yuv420p frames down to even sizes. */
     this._size = {
       width: this._size.width & ~1,
-      height: this._size.height & ~1
+      height: this._size.height & ~1,
     };
 
     this.page.delegate.startScreencast({
@@ -182,23 +196,27 @@ export class Screencast implements InstrumentationListener {
     this.page.delegate.stopScreencast();
   }
 
-  // Flashwright: a fast test can finish its next action before the browser presents the result of
-  // this one, and that state would be missing from the video. The first frame to arrive may have
-  // been on its way already, so a second one is what shows the action; it only comes if the page
-  // keeps changing, hence the short wait for it. A page that does not change presents no frame.
+  /**
+   * Flashwright: a fast test can finish its next action before the browser presents the result of
+   * this one, and that state would be missing from the video. The first frame to arrive may have
+   * been on its way already, so a second one is what shows the action; it only comes if the page
+   * keeps changing, hence the short wait for it. A page that does not change presents no frame.
+   */
   async waitForFrameAfterAction() {
-    if (![...this._clients.keys()].some(client => client.onInputAction))
+    if (![...this._clients.keys()].some(client => client.onInputAction)) {
       return;
+    }
     let waiter: () => void;
     await new Promise<void>(resolve => {
       let frames = 0;
       let timer = setTimeout(resolve, kNoFrameAfterActionTimeout);
       waiter = () => {
         clearTimeout(timer);
-        if (++frames === 2)
+        if (++frames === 2) {
           resolve();
-        else
+        } else {
           timer = setTimeout(resolve, kSecondFrameAfterActionTimeout);
+        }
       };
       this._frameWaiters.add(waiter);
     });
@@ -207,63 +225,80 @@ export class Screencast implements InstrumentationListener {
 
   async onScreencastFrame(frame: types.ScreencastFrame) {
     this._lastFrame = frame;
-    for (const waiter of this._frameWaiters)
+    for (const waiter of this._frameWaiters) {
       waiter();
+    }
     let syncAck = false;
     const asyncResults: Promise<void>[] = [];
     for (const [client, scope] of this._clients) {
       const result = client.onFrame(frame);
-      if (result)
+      if (result) {
         asyncResults.push(scope.safeRace(result.catch(() => {})));
-      else
+      } else {
         syncAck = true;
+      }
     }
-    // Ack when any client resolves (OR logic). This ensures that even if
-    // tracing throttles its response, other clients (like video) that resolve
-    // immediately keep frames flowing.
-    if (!syncAck && asyncResults.length)
+    /**
+     * Ack when any client resolves (OR logic). This ensures that even if
+     * tracing throttles its response, other clients (like video) that resolve
+     * immediately keep frames flowing.
+     */
+    if (!syncAck && asyncResults.length) {
       await Promise.race(asyncResults);
+    }
   }
 
   async onBeforeInputAction(progress: Progress, sdkObject: SdkObject, point?: types.Point, box?: types.Rect): Promise<void> {
     if (sdkObject.attribution.page === this.page) {
-      for (const client of this._clients.keys())
+      for (const client of this._clients.keys()) {
         client.onInputAction?.({ timestamp: Date.now(), point, box });
+      }
     }
-    if (!this._actions)
+    if (!this._actions) {
       return;
+    }
 
     const page = sdkObject.attribution.page;
-    if (page !== this.page)
+    if (page !== this.page) {
       return;
+    }
 
-    if (!box && this._actions.style?.highlight && (sdkObject instanceof ElementHandle))
-      box = await sdkObject.boundingBox(nullProgress) || undefined;
+    if (!box && this._actions.style?.highlight && sdkObject instanceof ElementHandle) {
+      box = (await sdkObject.boundingBox(nullProgress)) || undefined;
+    }
 
     const actionTitle = renderFullTitleForCall(progress.metadata, this.page.browserContext._browser.sdkLanguage());
     const cursor = this._actions?.cursor ?? 'pointer';
     const lastCursorPoint = this._cursorPoint;
-    if (point && cursor !== 'none')
+    if (point && cursor !== 'none') {
       this._cursorPoint = point;
+    }
     const utility = await progress.race(page.mainFrame().utilityContext());
 
-    // Run this outside of the progress timer.
+    /** Run this outside of the progress timer. */
     const injected = await progress.race(utility.injectedScript());
-    await progress.race(utility.evaluate(async options => {
-      const { injected, duration } = options;
-      injected.setScreencastAnnotation(options);
-      await new Promise(f => injected.utils.builtins.setTimeout(f, duration));
-      injected.setScreencastAnnotation(null);
-    }, {
-      injected,
-      duration: this._actions?.duration ?? 500,
-      point,
-      box,
-      actionTitle,
-      position: this._actions?.position,
-      cursor,
-      style: this._actions?.style,
-      lastCursorPoint,
-    }).catch(e => debugLogger.log('error', e)));
+    await progress.race(
+      utility
+        .evaluate(
+          async options => {
+            const { injected, duration } = options;
+            injected.setScreencastAnnotation(options);
+            await new Promise(f => injected.utils.builtins.setTimeout(f, duration));
+            injected.setScreencastAnnotation(null);
+          },
+          {
+            injected,
+            duration: this._actions?.duration ?? 500,
+            point,
+            box,
+            actionTitle,
+            position: this._actions?.position,
+            cursor,
+            style: this._actions?.style,
+            lastCursorPoint,
+          }
+        )
+        .catch(e => debugLogger.log('error', e))
+    );
   }
 }

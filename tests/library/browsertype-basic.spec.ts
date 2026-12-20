@@ -18,7 +18,7 @@
 import fs from 'fs';
 import { playwrightTest as test, expect } from '../config/browserTest';
 
-test('browserType.executablePath should work', async ({ browserType, channel, mode }) => {
+test('browserType.executablePath should work', async ({ browserType, channel, mode: _mode }) => {
   test.skip(!!channel, 'We skip browser download when testing a channel');
   test.skip(!!(browserType as any)._playwright._defaultLaunchOptions.executablePath, 'Skip with custom executable path');
 

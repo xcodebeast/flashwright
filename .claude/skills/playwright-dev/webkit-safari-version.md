@@ -18,5 +18,5 @@ const DEFAULT_USER_AGENT = `Mozilla/5.0 ... Version/${BROWSER_VERSION} Safari/60
 3. **Run lint** to update any generated files that embed the version:
 
    ```bash
-   npm run flint
+   bun run flint
    ```

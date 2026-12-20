@@ -39,7 +39,13 @@ export class HarRecorder implements HarTracerDelegate {
   private _entries: har.Entry[] = [];
   private _writtenContentEntries = new Set<string>();
 
-  constructor(context: BrowserContext | APIRequestContext, fallbackDir: string, harId: string, page: Page | null, options: channels.RecordHarOptions) {
+  constructor(
+    context: BrowserContext | APIRequestContext,
+    fallbackDir: string,
+    harId: string,
+    page: Page | null,
+    options: channels.RecordHarOptions
+  ) {
     this._context = context;
     const isServer = !!context.attribution.playwright.options.isServer;
     this._harFilePath = !isServer && options.harPath ? options.harPath : path.join(fallbackDir, `${harId}.har`);
@@ -51,11 +57,14 @@ export class HarRecorder implements HarTracerDelegate {
       this._resourcesDir = harFileDir;
       this._relativeResourcesDir = '';
     } else {
-      // Staging layout for the zip archive, where resources end up next to har.har.
+      /** Staging layout for the zip archive, where resources end up next to har.har. */
       this._resourcesDir = path.join(fallbackDir, `${harId}-resources`);
       this._relativeResourcesDir = '';
     }
-    const urlFilterRe = options.urlRegexSource !== undefined && options.urlRegexFlags !== undefined ? new RegExp(options.urlRegexSource, options.urlRegexFlags) : undefined;
+    const urlFilterRe =
+      options.urlRegexSource !== undefined && options.urlRegexFlags !== undefined
+        ? new RegExp(options.urlRegexSource, options.urlRegexFlags)
+        : undefined;
     const content = options.content || 'embed';
     this._tracer = new HarTracer(context, page, this, {
       content,
@@ -72,24 +81,27 @@ export class HarRecorder implements HarTracerDelegate {
     this._entries.push(entry);
   }
 
-  onEntryFinished(entry: har.Entry) {
-  }
+  onEntryFinished(_entry: har.Entry) {}
 
   onContentBlob(shortName: string, buffer: Buffer): string {
     const fullName = this._harRelativePath(shortName);
-    if (this._writtenContentEntries.has(shortName))
+    if (this._writtenContentEntries.has(shortName)) {
       return fullName;
-    if (!this._writtenContentEntries.size)
+    }
+    if (!this._writtenContentEntries.size) {
       this._fs.mkdir(this._resourcesDir);
+    }
     this._writtenContentEntries.add(shortName);
-    this._fs.writeFile(path.join(this._resourcesDir, shortName), buffer, true /* skipIfExists */);
+    /** skipIfExists = true */
+    this._fs.writeFile(path.join(this._resourcesDir, shortName), buffer, true);
     return fullName;
   }
 
   onContentBlobAppend(shortName: string, text: string) {
     const fullName = this._harRelativePath(shortName);
-    if (!this._writtenContentEntries.size)
+    if (!this._writtenContentEntries.size) {
       this._fs.mkdir(this._resourcesDir);
+    }
     this._writtenContentEntries.add(shortName);
     this._fs.appendFile(path.join(this._resourcesDir, shortName), text);
     return fullName;
@@ -100,8 +112,9 @@ export class HarRecorder implements HarTracerDelegate {
   }
 
   private async _flush() {
-    if (this._isFlushed)
+    if (this._isFlushed) {
       return;
+    }
     this._isFlushed = true;
     await this._tracer.flush();
 
@@ -109,34 +122,41 @@ export class HarRecorder implements HarTracerDelegate {
     log.entries = this._entries;
 
     this._fs.mkdir(path.dirname(this._harFilePath));
-    // Stream the HAR field-by-field and entry-by-entry so the document is
-    // never held in memory in one piece - it can exceed V8's ~512MB string
-    // length limit.
+    /**
+     * Stream the HAR field-by-field and entry-by-entry so the document is
+     * never held in memory in one piece - it can exceed V8's ~512MB string
+     * length limit.
+     */
     const file = this._harFilePath;
     this._fs.writeFile(file, '');
     this._fs.appendFile(file, '{"log":{"version":' + JSON.stringify(log.version));
     this._fs.appendFile(file, ',"creator":' + JSON.stringify(log.creator));
-    if (log.browser)
+    if (log.browser) {
       this._fs.appendFile(file, ',"browser":' + JSON.stringify(log.browser));
+    }
     if (log.pages) {
       this._fs.appendFile(file, ',"pages":[');
       for (let i = 0; i < log.pages.length; i++) {
-        if (i)
+        if (i) {
           this._fs.appendFile(file, ',');
+        }
         this._fs.appendFile(file, JSON.stringify(log.pages[i]));
       }
       this._fs.appendFile(file, ']');
     }
     this._fs.appendFile(file, ',"entries":[');
     for (let i = 0; i < log.entries.length; i++) {
-      if (i)
+      if (i) {
         this._fs.appendFile(file, ',');
+      }
       this._fs.appendFile(file, JSON.stringify(log.entries[i]));
     }
     this._fs.appendFile(file, ']');
-    if (log.comment !== undefined)
+    if (log.comment !== undefined) {
       this._fs.appendFile(file, ',"comment":' + JSON.stringify(log.comment));
-    this._fs.appendFile(file, '}}', true /* flush */);
+    }
+    /** flush = true */
+    this._fs.appendFile(file, '}}', true);
   }
 
   async flush() {
@@ -144,17 +164,20 @@ export class HarRecorder implements HarTracerDelegate {
     await this._fs.sync();
   }
 
-  async export(mode: 'archive' | 'entries'): Promise<{ entries?: NameValue[], artifact?: Artifact }> {
+  async export(mode: 'archive' | 'entries'): Promise<{ entries?: NameValue[]; artifact?: Artifact }> {
     await this._flush();
     const entries: NameValue[] = [{ name: 'har.har', value: this._harFilePath }];
-    for (const sha1 of this._writtenContentEntries)
+    for (const sha1 of this._writtenContentEntries) {
       entries.push({ name: sha1, value: path.join(this._resourcesDir, sha1) });
+    }
     const zipPath = this._harFilePath + '.zip';
-    if (mode === 'archive')
+    if (mode === 'archive') {
       this._fs.zip(entries, zipPath);
+    }
     await this._fs.sync();
-    if (mode === 'entries')
+    if (mode === 'entries') {
       return { entries };
+    }
     const artifact = new Artifact(this._context, zipPath);
     artifact.reportFinished();
     return { artifact };

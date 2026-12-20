@@ -24,10 +24,12 @@ test('should work', async ({ page, server, toImpl }) => {
 
 test('should throw while pending navigation', async ({ page, server, toImpl }) => {
   await page.goto(server.EMPTY_PAGE);
-  await page.evaluate(() => document.body.textContent = 'HELLO WORLD');
+  await page.evaluate(() => (document.body.textContent = 'HELLO WORLD'));
   let error;
-  await page.route('**/empty.html', async (route, request) => {
-    error = await toImpl(page.mainFrame()).nonStallingRawEvaluateInExistingMainContext('2+2').catch(e => e);
+  await page.route('**/empty.html', async (route, _request) => {
+    error = await toImpl(page.mainFrame())
+      .nonStallingRawEvaluateInExistingMainContext('2+2')
+      .catch(e => e);
     await route.abort();
   });
   await page.goto(server.EMPTY_PAGE).catch(() => {});
@@ -37,14 +39,17 @@ test('should throw while pending navigation', async ({ page, server, toImpl }) =
 test('should throw when no main execution context', async ({ page, toImpl }) => {
   let errorPromise;
   page.on('frameattached', frame => {
-    errorPromise = toImpl(frame).nonStallingRawEvaluateInExistingMainContext('2+2').catch(e => e);
+    errorPromise = toImpl(frame)
+      .nonStallingRawEvaluateInExistingMainContext('2+2')
+      .catch(e => e);
   });
   await page.setContent('<iframe></iframe>');
   const error = await errorPromise;
-  // bail out if we accidentally succeeded
-  if (error === 4)
+  /** bail out if we accidentally succeeded */
+  if (error === 4) {
     return;
-  // Testing this as a race.
+  }
+  /** Testing this as a race. */
   expect([
     'Frame does not yet have a main execution context',
     'Frame is currently attempting a navigation',

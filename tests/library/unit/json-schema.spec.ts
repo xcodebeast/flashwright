@@ -77,8 +77,8 @@ it('should validate nested objects', () => {
         type: 'object',
         properties: { type: { type: 'string' } },
         required: ['type'],
-      }
-    }
+      },
+    },
   };
   expect(validate({ annotation: { type: 'info' } }, schema, '$')).toEqual([]);
   expect(validate({ annotation: {} }, schema, '$')).toEqual(['$.annotation.type: required']);
@@ -94,12 +94,17 @@ it('should validate test details schema', () => {
   const testDetailsSchema: JsonSchema = {
     type: 'object',
     properties: {
-      tag: { oneOf: [{ type: 'string', pattern: '^@' }, { type: 'array', items: { type: 'string', pattern: '^@' } }] },
+      tag: {
+        oneOf: [
+          { type: 'string', pattern: '^@' },
+          { type: 'array', items: { type: 'string', pattern: '^@' } },
+        ],
+      },
       annotation: { oneOf: [testAnnotationSchema, { type: 'array', items: testAnnotationSchema }] },
     },
   };
 
-  // Valid cases.
+  /** Valid cases. */
   expect(validate({}, testDetailsSchema, '$')).toEqual([]);
   expect(validate({ tag: '@fast' }, testDetailsSchema, '$')).toEqual([]);
   expect(validate({ tag: ['@fast', '@slow'] }, testDetailsSchema, '$')).toEqual([]);
@@ -108,7 +113,7 @@ it('should validate test details schema', () => {
   expect(validate({ annotation: [{ type: 'a' }, { type: 'b' }] }, testDetailsSchema, '$')).toEqual([]);
   expect(validate({ tag: '@fast', annotation: { type: 'issue' } }, testDetailsSchema, '$')).toEqual([]);
 
-  // Invalid cases.
+  /** Invalid cases. */
   expect(validate({ tag: 'no-at' }, testDetailsSchema, '$').length).toBeGreaterThan(0);
   expect(validate({ tag: ['@ok', 'no-at'] }, testDetailsSchema, '$').length).toBeGreaterThan(0);
   expect(validate({ annotation: 'not-object' }, testDetailsSchema, '$').length).toBeGreaterThan(0);

@@ -99,8 +99,8 @@ it('should focus and blur a button', async ({ page, server }) => {
 
   let focused = false;
   let blurred = false;
-  await page.exposeFunction('focusEvent', () => focused = true);
-  await page.exposeFunction('blurEvent', () => blurred = true);
+  await page.exposeFunction('focusEvent', () => (focused = true));
+  await page.exposeFunction('blurEvent', () => (blurred = true));
   await button.evaluate(button => {
     button.addEventListener('focus', window['focusEvent']);
     button.addEventListener('blur', window['blurEvent']);
@@ -117,9 +117,12 @@ it('should focus and blur a button', async ({ page, server }) => {
   expect(await button.evaluate(button => document.activeElement === button)).toBe(false);
 });
 
-it('focus should respect strictness', async ({ page, server }) => {
+it('focus should respect strictness', async ({ page, server: _server }) => {
   await page.setContent('<div>A</div><div>B</div>');
-  const error = await page.locator('div').focus().catch(e => e);
+  const error = await page
+    .locator('div')
+    .focus()
+    .catch(e => e);
   expect(error.message).toContain('strict mode violation');
 });
 

@@ -45,25 +45,33 @@ test('context options', async ({ cli, server }, testInfo) => {
 
 test('--mobile emulates a mobile viewport', async ({ cli, server, mcpBrowser }) => {
   test.skip(mcpBrowser !== 'chrome', 'Default --mobile device (Pixel 10) is Chromium; family mapping is covered by config-resolve tests.');
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
     <body></body>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await cli('open', '--mobile', server.PREFIX);
   const { output } = await cli('eval', 'window.innerWidth');
-  // Pixel 10 device width.
+  /** Pixel 10 device width. */
   expect(output).toContain('360');
 });
 
 test('--device emulates the given device', async ({ cli, server, mcpBrowser }) => {
   test.skip(mcpBrowser !== 'chrome', 'Device viewport is engine-independent; asserting one browser is enough.');
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
     <body></body>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   await cli('open', '--device=iPhone 15', server.PREFIX);
   const { output } = await cli('eval', 'window.innerWidth');
-  // iPhone 15 device width.
+  /** iPhone 15 device width. */
   expect(output).toContain('393');
 });
 
@@ -74,7 +82,7 @@ test('config-print prints merged config', async ({ cli }) => {
 });
 
 test('config-print prints merged config from file, env and cli', async ({ cli, server }, testInfo) => {
-  // Config file provides viewport and timeouts.
+  /** Config file provides viewport and timeouts. */
   const fileConfig = {
     browser: {
       contextOptions: {
@@ -109,7 +117,7 @@ test('context options with UTF-8 BOM', async ({ cli, server }, testInfo) => {
       },
     },
   };
-  // Write config with UTF-8 BOM prefix, as some Windows editors (Notepad, PowerShell) do.
+  /** Write config with UTF-8 BOM prefix, as some Windows editors (Notepad, PowerShell) do. */
   await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), '\uFEFF' + JSON.stringify(config, null, 2));
   await cli('open', server.PREFIX);
   const { output } = await cli('eval', 'window.innerWidth + "x" + window.innerHeight');
@@ -130,13 +138,20 @@ test('isolated', async ({ cli, server }, testInfo) => {
 test('global config', async ({ cli, server }, testInfo) => {
   const fakeHome = testInfo.outputPath('home');
   await fs.promises.mkdir(path.join(fakeHome, '.playwright'), { recursive: true });
-  await fs.promises.writeFile(path.join(fakeHome, '.playwright', 'cli.config.json'), JSON.stringify({
-    browser: {
-      contextOptions: {
-        viewport: { width: 800, height: 600 },
+  await fs.promises.writeFile(
+    path.join(fakeHome, '.playwright', 'cli.config.json'),
+    JSON.stringify(
+      {
+        browser: {
+          contextOptions: {
+            viewport: { width: 800, height: 600 },
+          },
+        },
       },
-    },
-  }, null, 2));
+      null,
+      2
+    )
+  );
 
   const env = { PWTEST_CLI_GLOBAL_CONFIG: fakeHome };
   await cli('open', server.PREFIX, { env });
@@ -147,21 +162,35 @@ test('global config', async ({ cli, server }, testInfo) => {
 test('project config overrides global config', async ({ cli, server }, testInfo) => {
   const fakeHome = testInfo.outputPath('home');
   await fs.promises.mkdir(path.join(fakeHome, '.playwright'), { recursive: true });
-  await fs.promises.writeFile(path.join(fakeHome, '.playwright', 'cli.config.json'), JSON.stringify({
-    browser: {
-      contextOptions: {
-        viewport: { width: 800, height: 600 },
+  await fs.promises.writeFile(
+    path.join(fakeHome, '.playwright', 'cli.config.json'),
+    JSON.stringify(
+      {
+        browser: {
+          contextOptions: {
+            viewport: { width: 800, height: 600 },
+          },
+        },
       },
-    },
-  }, null, 2));
+      null,
+      2
+    )
+  );
 
-  await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), JSON.stringify({
-    browser: {
-      contextOptions: {
-        viewport: { width: 1024, height: 768 },
+  await fs.promises.writeFile(
+    testInfo.outputPath('.playwright', 'cli.config.json'),
+    JSON.stringify(
+      {
+        browser: {
+          contextOptions: {
+            viewport: { width: 1024, height: 768 },
+          },
+        },
       },
-    },
-  }, null, 2));
+      null,
+      2
+    )
+  );
 
   const env = { PWTEST_CLI_GLOBAL_CONFIG: fakeHome };
   await cli('open', server.PREFIX, { env });

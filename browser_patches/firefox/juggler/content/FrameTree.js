@@ -1,4 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
@@ -27,7 +27,8 @@ export class FrameTree {
       "@mozilla.org/websocketevent/service;1"
     ].getService(Ci.nsIWebSocketEventService);
 
-    this._runtime = new Runtime(false /* isWorker */);
+    /** isWorker = false */
+    this._runtime = new Runtime(false);
     this._workers = new Map();
     this._frameIdToFrame = new Map();
     this._pageReady = false;
@@ -95,7 +96,7 @@ export class FrameTree {
       const existing = this._isolatedWorlds.has(worldName);
       const world = this._ensureWorld(worldName);
       world._scriptsToEvaluateOnNewDocument.push(script);
-      // FIXME: 'should inherit http credentials from browser context' fails without this
+      /** FIXME: 'should inherit http credentials from browser context' fails without this */
       if (worldName && !existing) {
         for (const frame of this.frames())
           frame._createIsolatedContext(worldName);
@@ -135,7 +136,7 @@ export class FrameTree {
   }
 
   _onWorkerCreated(workerDebugger) {
-    // Note: we do not interoperate with firefox devtools.
+    /** Note: we do not interoperate with firefox devtools. */
     if (workerDebugger.isInitialized)
       return;
     const frame = this._frameForWorker(workerDebugger);
@@ -163,8 +164,10 @@ export class FrameTree {
     for (const frameTree of (group.__jugglerFrameTrees || [])) {
       for (const frame of frameTree.frames()) {
         try {
-          // Try accessing docShell and domWindow to filter out dead frames.
-          // This might happen for print-preview frames, but maybe for something else as well.
+          /**
+           * Try accessing docShell and domWindow to filter out dead frames.
+           * This might happen for print-preview frames, but maybe for something else as well.
+           */
           frame.docShell();
           frame.domWindow();
           frames.push(frame);
@@ -290,17 +293,19 @@ export class FrameTree {
       return;
 
     if (!channel.isDocument) {
-      // Somehow, we can get worker requests here,
-      // while we are only interested in frame documents.
+      /**
+       * Somehow, we can get worker requests here,
+       * while we are only interested in frame documents.
+       */
       return;
     }
 
     const isStop = flag & Ci.nsIWebProgressListener.STATE_STOP;
     if (isStop && frame._pendingNavigationId && status) {
-      // Navigation is aborted.
+      /** Navigation is aborted. */
       const navigationId = frame._pendingNavigationId;
       frame._pendingNavigationId = null;
-      // Always report download navigation as failure to match other browsers.
+      /** Always report download navigation as failure to match other browsers. */
       const errorText = helper.getNetworkErrorStatusText(status);
       this.emit(FrameTree.Events.NavigationAborted, frame, navigationId, errorText);
       if (frame === this._mainFrame && status !== Cr.NS_BINDING_ABORTED)
@@ -319,7 +324,7 @@ export class FrameTree {
   }
 
   _onBrowsingContextAttached(browsingContext) {
-    // If this browsing context doesn't belong to our frame tree - do nothing.
+    /** If this browsing context doesn't belong to our frame tree - do nothing. */
     if (browsingContext.top !== this._rootBrowsingContext)
       return;
     this._createFrame(browsingContext);
@@ -342,20 +347,24 @@ export class FrameTree {
     if (browsingContext.docShell?.domWindow && browsingContext.docShell?.domWindow.location)
       frame._url = browsingContext.docShell.domWindow.location.href;
     this.emit(FrameTree.Events.FrameAttached, frame);
-    // Create execution context **after** reporting frame.
-    // This is our protocol contract.
+    /**
+     * Create execution context **after** reporting frame.
+     * This is our protocol contract.
+     */
     if (frame.domWindow())
       frame._onGlobalObjectCleared();
     return frame;
   }
 
   _detachFrame(frame) {
-    // Detach all children first
+    /** Detach all children first */
     for (const subframe of frame._children)
       this._detachFrame(subframe);
     if (frame === this._mainFrame) {
-      // Do not detach main frame (happens during cross-process navigation),
-      // as it confuses the client.
+      /**
+       * Do not detach main frame (happens during cross-process navigation),
+       * as it confuses the client.
+       */
       return;
     }
     this._frameIdToFrame.delete(frame.id());
@@ -416,8 +425,10 @@ class Frame {
     this._initialNavigationDone = false;
 
     this._webSocketListenerInnerWindowId = 0;
-    // WebSocketListener calls frameReceived event before webSocketOpened.
-    // To avoid this, serialize event reporting.
+    /**
+     * WebSocketListener calls frameReceived event before webSocketOpened.
+     * To avoid this, serialize event reporting.
+     */
     this._webSocketInfos = new Map();
 
     const dispatchWebSocketFrameReceived = (webSocketSerialID, frame) => this._frameTree.emit(FrameTree.Events.WebSocketFrameReceived, {
@@ -456,7 +467,7 @@ class Frame {
       },
 
       webSocketMessageAvailable: (webSocketSerialID, data, messageType) => {
-        // We don't use this event.
+        /** We don't use this event. */
       },
 
       webSocketClosed: (webSocketSerialID, wasClean, code, reason) => {
@@ -477,7 +488,7 @@ class Frame {
       },
 
       frameReceived: (webSocketSerialID, frame) => {
-        // Report only text and binary frames.
+        /** Report only text and binary frames. */
         if (frame.opCode !== 1 && frame.opCode !== 2)
           return;
         const info = this._webSocketInfos.get(webSocketSerialID);
@@ -488,7 +499,7 @@ class Frame {
       },
 
       frameSent: (webSocketSerialID, frame) => {
-        // Report only text and binary frames.
+        /** Report only text and binary frames. */
         if (frame.opCode !== 1 && frame.opCode !== 2)
           return;
         this._frameTree.emit(FrameTree.Events.WebSocketFrameSent, {
@@ -503,7 +514,8 @@ class Frame {
   }
 
   _createIsolatedContext(name) {
-    const principal = [this.domWindow()]; // extended principal
+    /** extended principal */
+    const principal = [this.domWindow()];
     const sandbox = Cu.Sandbox(principal, {
       sandboxPrototype: this.domWindow(),
       wantComponents: false,
@@ -553,7 +565,7 @@ class Frame {
     this._worldNameToContext.clear();
 
     if (this.domWindow().document?.documentElement) {
-      // Sometimes FrameTree is created too early, before the location has been set.
+      /** Sometimes FrameTree is created too early, before the location has been set. */
       this._url = this.domWindow().location?.href;
       this._frameTree.emit(FrameTree.Events.NavigationCommitted, this);
       this._initializeExecutionContexts();
@@ -563,8 +575,10 @@ class Frame {
   }
 
   _initializeExecutionContexts() {
-    // A global object may see multiple document element insertions and/or commits
-    // (document.open/write, initial about:blank) - only initialize once.
+    /**
+     * A global object may see multiple document element insertions and/or commits
+     * (document.open/write, initial about:blank) - only initialize once.
+     */
     if (this._worldNameToContext.has(''))
       return;
     this._worldNameToContext.set('', this._runtime.createExecutionContext(this.domWindow(), this.domWindow(), {
@@ -575,7 +589,7 @@ class Frame {
       if (name)
         this._createIsolatedContext(name);
       const executionContext = this._worldNameToContext.get(name);
-      // Add bindings before evaluating scripts.
+      /** Add bindings before evaluating scripts. */
       for (const [name, script] of world._bindings)
         executionContext.addBinding(name, script);
       for (const script of world._scriptsToEvaluateOnNewDocument)

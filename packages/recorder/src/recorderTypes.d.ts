@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import type { Language } from '@isomorphic/locatorGenerators';
 import type { AriaTemplateNode } from '@isomorphic/ariaSnapshot';
@@ -85,7 +85,7 @@ export type Source = {
   language: Language;
   highlight: SourceHighlight[];
   revealLine?: number;
-  // used to group the language generators
+  /** used to group the language generators */
   group?: string;
   header?: string;
   footer?: string;

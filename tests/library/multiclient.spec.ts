@@ -21,8 +21,8 @@ import type { Browser, BrowserContext, BrowserServer, ConnectOptions, Page } fro
 
 type ExtraFixtures = {
   remoteServer: BrowserServer;
-  connect: (wsEndpoint: string, options?: ConnectOptions) => Promise<Browser>,
-  twoPages: { pageA: Page, pageB: Page },
+  connect: (wsEndpoint: string, options?: ConnectOptions) => Promise<Browser>;
+  twoPages: { pageA: Page; pageB: Page };
 };
 const test = playwrightTest.extend<ExtraFixtures>({
   remoteServer: async ({ browserType }, use) => {
@@ -57,7 +57,7 @@ test.skip(({ mode }) => mode !== 'default');
 
 async function disconnect(page: Page) {
   await page.context().browser().close();
-  // Give disconnect some time to cleanup.
+  /** Give disconnect some time to cleanup. */
   await new Promise(f => setTimeout(f, 1000));
 }
 
@@ -87,7 +87,7 @@ test('should connect two clients', async ({ connect, remoteServer, server }) => 
   await pageA2.goto('/frames/frame.html');
   await expect(pageB2).toHaveURL('/frames/frame.html');
 
-  // Both contexts and pages should be still operational after any client disconnects.
+  /** Both contexts and pages should be still operational after any client disconnects. */
   await disconnect(pageA1);
 
   await expect(pageB1).toHaveURL(server.EMPTY_PAGE);
@@ -112,10 +112,7 @@ test('should have separate default timeouts', async ({ twoPages }) => {
   pageA.setDefaultTimeout(500);
   pageB.setDefaultTimeout(600);
 
-  const [errorA, errorB] = await Promise.all([
-    pageA.click('div').catch(e => e),
-    pageB.click('div').catch(e => e),
-  ]);
+  const [errorA, errorB] = await Promise.all([pageA.click('div').catch(e => e), pageB.click('div').catch(e => e)]);
   expect(errorA.message).toContain('Timeout 500ms exceeded');
   expect(errorB.message).toContain('Timeout 600ms exceeded');
 });
@@ -140,7 +137,7 @@ test('should not allow parallel js coverage and cleanup upon disconnect', async 
   const error = await pageB.coverage.startJSCoverage().catch(e => e);
   expect(error.message).toContain('JSCoverage is already enabled');
 
-  // Should cleanup coverage on disconnect and allow another client to start it.
+  /** Should cleanup coverage on disconnect and allow another client to start it. */
   await disconnect(pageA);
   await pageB.coverage.startJSCoverage();
 });
@@ -153,7 +150,7 @@ test('should not allow parallel css coverage', async ({ twoPages, browserName })
   const error = await pageB.coverage.startCSSCoverage().catch(e => e);
   expect(error.message).toContain('CSSCoverage is already enabled');
 
-  // Should cleanup coverage on disconnect and allow another client to start it.
+  /** Should cleanup coverage on disconnect and allow another client to start it. */
   await disconnect(pageA);
   await pageB.coverage.startCSSCoverage();
 });
@@ -180,18 +177,19 @@ test('last emulateMedia wins', async ({ twoPages }) => {
 test('should chain routes', async ({ twoPages, server }) => {
   const { pageA, pageB } = twoPages;
 
-  server.setRoute('/foo', (req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-foo</div>'));
-  server.setRoute('/bar', (req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-bar</div>'));
-  server.setRoute('/qux', (req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-qux</div>'));
+  server.setRoute('/foo', (_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-foo</div>'));
+  server.setRoute('/bar', (_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-bar</div>'));
+  server.setRoute('/qux', (_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-qux</div>'));
 
   let stall = false;
   let stallCallback;
-  const stallPromise = new Promise(f => stallCallback = f);
+  const stallPromise = new Promise(f => (stallCallback = f));
   await pageA.route('**/foo', async route => {
-    if (stall)
+    if (stall) {
       stallCallback();
-    else
+    } else {
       await route.fallback();
+    }
   });
   await pageA.route('**/bar', async route => {
     await route.fulfill({ body: '<div>intercepted-bar</div>', contentType: 'text/html' });
@@ -231,8 +229,8 @@ test('should chain routes', async ({ twoPages, server }) => {
 test.fixme('should chain routes with changed url', async ({ twoPages, server }) => {
   const { pageA, pageB } = twoPages;
 
-  server.setRoute('/foo', (req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-foo</div>'));
-  server.setRoute('/baz', (req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-baz</div>'));
+  server.setRoute('/foo', (_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-foo</div>'));
+  server.setRoute('/baz', (_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<div>server-baz</div>'));
 
   await pageA.route('**/foo', async route => {
     await route.fallback({ url: server.PREFIX + '/baz' });
@@ -287,24 +285,24 @@ test('should unroute websockets', async ({ twoPages, server }) => {
   await disconnect(pageA);
 
   let resolve;
-  const promise = new Promise(f => resolve = f);
+  const promise = new Promise(f => (resolve = f));
   await pageB.routeWebSocket(/.*/, resolve);
   await pageB.goto(server.EMPTY_PAGE);
-  await pageB.evaluate(host => (window as any).ws = new WebSocket('ws://' + host + '/ws'), server.HOST);
+  await pageB.evaluate(host => ((window as any).ws = new WebSocket('ws://' + host + '/ws')), server.HOST);
   await promise;
 });
 
 test('should remove init scripts upon disconnect', async ({ twoPages, server }) => {
   const { pageA, pageB } = twoPages;
 
-  await pageA.addInitScript(() => (window as any).pageValueA = 'pageValueA');
-  await pageA.context().addInitScript(() => (window as any).contextValueA = 'contextValueA');
+  await pageA.addInitScript(() => ((window as any).pageValueA = 'pageValueA'));
+  await pageA.context().addInitScript(() => ((window as any).contextValueA = 'contextValueA'));
   await pageB.goto(server.EMPTY_PAGE);
   expect(await pageB.evaluate(() => (window as any).pageValueA)).toBe('pageValueA');
   expect(await pageB.evaluate(() => (window as any).contextValueA)).toBe('contextValueA');
 
-  await pageB.addInitScript(() => (window as any).pageValueB = 'pageValueB');
-  await pageB.context().addInitScript(() => (window as any).contextValueB = 'contextValueB');
+  await pageB.addInitScript(() => ((window as any).pageValueB = 'pageValueB'));
+  await pageB.context().addInitScript(() => ((window as any).contextValueB = 'contextValueB'));
   await pageA.goto(server.EMPTY_PAGE);
   expect(await pageA.evaluate(() => (window as any).pageValueB)).toBe('pageValueB');
   expect(await pageA.evaluate(() => (window as any).contextValueB)).toBe('contextValueB');
@@ -347,7 +345,10 @@ test('should remove locator handlers upon disconnect', async ({ twoPages, server
 
   await disconnect(pageA);
 
-  const error = await pageB.locator('#target').click({ timeout: 3000 }).catch(e => e);
+  const error = await pageB
+    .locator('#target')
+    .click({ timeout: 3000 })
+    .catch(e => e);
   expect(error.message).toContain('Timeout 3000ms exceeded');
   expect(error.message).toContain('intercepts pointer events');
   expect(error.message).not.toContain('locator handler');
@@ -361,22 +362,29 @@ test('should launch persistent', async ({ browserType }) => {
   await browserServer.close();
 });
 
-test('should avoid side effects upon disconnect', async ({ twoPages, server }) => {
+test('should avoid side effects upon disconnect', async ({ twoPages, server: _server }) => {
   const { pageA, pageB } = twoPages;
 
   let counter = 0;
   pageB.on('console', () => ++counter);
 
-  const promise = pageA.waitForFunction(() => {
-    window['counter'] = (window['counter'] || 0) + 1;
-    console.log(window['counter']);
-  }, {}, { polling: 1, timeout: 10000 }).catch(e => e);
+  const promise = pageA
+    .waitForFunction(
+      () => {
+        window['counter'] = (window['counter'] || 0) + 1;
+        console.log(window['counter']);
+      },
+      {},
+      { polling: 1, timeout: 10000 }
+    )
+    .catch(e => e);
 
   await disconnect(pageA);
   const error = await promise;
   const savedCounter = counter;
 
-  await pageB.waitForTimeout(2000); // Give it some time to produce more logs.
+  /** Give it some time to produce more logs. */
+  await pageB.waitForTimeout(2000);
 
   expect(error.message).toContain(kTargetClosedErrorMessage);
   expect(counter).toBe(savedCounter);
@@ -388,7 +396,7 @@ test('screencast should deliver cached last frame to a new client', async ({ two
 
   const { pageA, pageB } = twoPages;
   await pageA.goto(server.EMPTY_PAGE);
-  await pageA.evaluate(() => document.body.style.backgroundColor = 'red');
+  await pageA.evaluate(() => (document.body.style.backgroundColor = 'red'));
 
   const framesA: Buffer[] = [];
   await pageA.screencast.start({ onFrame: ({ data }) => framesA.push(data), size: { width: 320, height: 240 } });
@@ -398,7 +406,7 @@ test('screencast should deliver cached last frame to a new client', async ({ two
 
   const framesB: Buffer[] = [];
   await pageB.screencast.start({ onFrame: ({ data }) => framesB.push(data) });
-  // Second client should receive the cached last frame without waiting for a browser repaint.
+  /** Second client should receive the cached last frame without waiting for a browser repaint. */
   await expect.poll(() => framesB.length, { timeout: 5000 }).toBeGreaterThan(0);
   expect(framesB[0].equals(lastFrameA)).toBe(true);
 
@@ -412,7 +420,10 @@ test('should stop tracing upon disconnect', async ({ twoPages, trace }) => {
   const { pageA, pageB } = twoPages;
 
   await pageA.context().tracing.start();
-  const error = await pageB.context().tracing.start().catch(e => e);
+  const error = await pageB
+    .context()
+    .tracing.start()
+    .catch(e => e);
   expect(error.message).toContain('Tracing has been already started');
 
   await disconnect(pageA);
@@ -420,55 +431,66 @@ test('should stop tracing upon disconnect', async ({ twoPages, trace }) => {
   await pageB.context().tracing.start();
 });
 
-test('should not deliver an action buffered before the second recording started', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43282' },
-}, async ({ twoPages }) => {
-  const { pageA, pageB } = twoPages;
-  await pageA.setContent(`<button>Before</button><button>After</button>`);
+test(
+  'should not deliver an action buffered before the second recording started',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43282' },
+  },
+  async ({ twoPages }) => {
+    const { pageA, pageB } = twoPages;
+    await pageA.setContent(`<button>Before</button><button>After</button>`);
 
-  const recorder = () => {
-    const selectors: string[] = [];
-    return { selectors, actionAdded: (page, action) => selectors.push(action.selector), actionUpdated: () => {}, signalAdded: () => {} };
-  };
-  const recorderA = recorder();
-  const recorderB = recorder();
-  await (pageA.context() as any)._startRecording({}, recorderA);
-  await pageA.getByRole('button', { name: 'Before' }).click();
-  await (pageB.context() as any)._startRecording({}, recorderB);
-  await (pageA.context() as any)._stopRecording();
-  await pageB.getByRole('button', { name: 'After' }).click();
-  await (pageB.context() as any)._stopRecording();
+    const recorder = () => {
+      const selectors: string[] = [];
+      return { selectors, actionAdded: (_page, action) => selectors.push(action.selector), actionUpdated: () => {}, signalAdded: () => {} };
+    };
+    const recorderA = recorder();
+    const recorderB = recorder();
+    await (pageA.context() as any)._startRecording({}, recorderA);
+    await pageA.getByRole('button', { name: 'Before' }).click();
+    await (pageB.context() as any)._startRecording({}, recorderB);
+    await (pageA.context() as any)._stopRecording();
+    await pageB.getByRole('button', { name: 'After' }).click();
+    await (pageB.context() as any)._stopRecording();
 
-  expect(recorderA.selectors).toEqual(['internal:role=button[name="Before"i]']);
-  expect(recorderB.selectors).toEqual(['internal:role=button[name="After"i]']);
-});
+    expect(recorderA.selectors).toEqual(['internal:role=button[name="Before"i]']);
+    expect(recorderB.selectors).toEqual(['internal:role=button[name="After"i]']);
+  }
+);
 
-test('should run locator handlers after reconnecting with a pending callback', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43607' },
-}, async ({ connect, remoteServer, server }) => {
-  const browser = await connect(remoteServer.wsEndpoint());
-  const page = await browser.newPage();
-  await page.goto(server.PREFIX + '/input/handle-locator.html');
+test(
+  'should run locator handlers after reconnecting with a pending callback',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43607' },
+  },
+  async ({ connect, remoteServer, server }) => {
+    const browser = await connect(remoteServer.wsEndpoint());
+    const page = await browser.newPage();
+    await page.goto(server.PREFIX + '/input/handle-locator.html');
 
-  let called = 0;
-  await page.addLocatorHandler(page.getByText('This interstitial covers the button'), async () => {
-    ++called;
-    await new Promise(() => {});
-  });
-  await page.evaluate(() => {
-    (window as any).setupAnnoyingInterstitial('none', 1);
-  });
-  const error = await page.locator('#target').click({ timeout: 1000 }).catch(e => e);
-  expect(error.message).toContain('Timeout 1000ms exceeded');
-  expect(called).toBe(1);
+    let called = 0;
+    await page.addLocatorHandler(page.getByText('This interstitial covers the button'), async () => {
+      ++called;
+      await new Promise(() => {});
+    });
+    await page.evaluate(() => {
+      (window as any).setupAnnoyingInterstitial('none', 1);
+    });
+    const error = await page
+      .locator('#target')
+      .click({ timeout: 1000 })
+      .catch(e => e);
+    expect(error.message).toContain('Timeout 1000ms exceeded');
+    expect(called).toBe(1);
 
-  await disconnect(page);
+    await disconnect(page);
 
-  const reconnectedBrowser = await connect(remoteServer.wsEndpoint());
-  const reconnectedPage = reconnectedBrowser.contexts()[0].pages()[0];
-  await reconnectedPage.addLocatorHandler(reconnectedPage.getByText('This interstitial covers the button'), async () => {
-    await reconnectedPage.locator('#close').click();
-  });
-  await reconnectedPage.locator('#target').click({ timeout: 3000 });
-  expect(await reconnectedPage.evaluate('window.clicked')).toBe(1);
-});
+    const reconnectedBrowser = await connect(remoteServer.wsEndpoint());
+    const reconnectedPage = reconnectedBrowser.contexts()[0].pages()[0];
+    await reconnectedPage.addLocatorHandler(reconnectedPage.getByText('This interstitial covers the button'), async () => {
+      await reconnectedPage.locator('#close').click();
+    });
+    await reconnectedPage.locator('#target').click({ timeout: 3000 });
+    expect(await reconnectedPage.evaluate('window.clicked')).toBe(1);
+  }
+);

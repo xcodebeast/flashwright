@@ -49,8 +49,9 @@ async function traceInfo() {
   console.log(`  Browser:      ${info.browser}`);
   console.log(`  Platform:     ${info.platform}`);
   console.log(`  Playwright:   ${info.playwrightVersion}`);
-  if (info.title)
+  if (info.title) {
     console.log(`  Title:        ${info.title}`);
+  }
   console.log(`  Duration:     ${info.duration}`);
   console.log(`  Start time:   ${info.startTime}`);
   console.log(`  Viewport:     ${info.viewport}`);

@@ -25,8 +25,9 @@ test('generator tools intent', async ({ startClient }) => {
   const { tools } = await client.listTools();
   const toolsWithIntent: string[] = [];
   for (const tool of tools) {
-    if (tool.inputSchema.properties?.intent)
+    if (tool.inputSchema.properties?.intent) {
       toolsWithIntent.push(tool.name);
+    }
   }
   toolsWithIntent.sort();
 
@@ -72,7 +73,8 @@ test('generator_setup_page', async ({ startClient }) => {
     },
   });
 
-  expect(response).toHaveTextResponse(expect.stringContaining(`### Paused at end of test. ready for interaction
+  expect(response).toHaveTextResponse(
+    expect.stringContaining(`### Paused at end of test. ready for interaction
 
 ### Page state
 - Page URL: about:blank
@@ -81,7 +83,8 @@ test('generator_setup_page', async ({ startClient }) => {
 \`\`\`yaml
 - button "Submit" [ref=e2]
 \`\`\`
-`));
+`)
+  );
 
   await client.callTool({
     name: 'browser_click',
@@ -92,10 +95,13 @@ test('generator_setup_page', async ({ startClient }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'generator_read_log',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`# Plan
+  expect(
+    await client.callTool({
+      name: 'generator_read_log',
+      arguments: {},
+    })
+  ).toHaveTextResponse(
+    expect.stringContaining(`# Plan
 
 Test plan
 
@@ -123,7 +129,8 @@ await page.getByRole('button', { name: 'Submit' }).click();
 
 
 # Best practices
-`));
+`)
+  );
 });
 
 test('click after generator_log_action', async ({ startClient }) => {
@@ -147,22 +154,27 @@ test('click after generator_log_action', async ({ startClient }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      intent: 'Click submit button',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        intent: 'Click submit button',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByRole('button', { name: 'Submit' }).click();`,
     snapshot: expect.stringContaining(`- button "Submit"`),
   });
 
-  expect(await client.callTool({
-    name: 'generator_read_log',
-    arguments: {},
-  })).toHaveTextResponse(expect.stringContaining(`# Plan
+  expect(
+    await client.callTool({
+      name: 'generator_read_log',
+      arguments: {},
+    })
+  ).toHaveTextResponse(
+    expect.stringContaining(`# Plan
 
 Test plan
 
@@ -190,7 +202,8 @@ await page.getByRole('button', { name: 'Submit' }).click();
 
 
 # Best practices
-`));
+`)
+  );
 });
 
 test('generator_setup_page is required', async ({ startClient }) => {
@@ -207,29 +220,35 @@ test('generator_setup_page is required', async ({ startClient }) => {
 
   const { client } = await startClient();
 
-  expect(await client.callTool({
-    name: 'generator_read_log',
-    arguments: {},
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'generator_read_log',
+      arguments: {},
+    })
+  ).toEqual({
     content: [{ type: 'text', text: `Error: Please setup page using "generator_setup_page" first.` }],
     isError: true,
   });
 
-  expect(await client.callTool({
-    name: 'generator_write_test',
-    arguments: {
-      fileName: 'a.test.ts',
-      code: '// Test content',
-    },
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'generator_write_test',
+      arguments: {
+        fileName: 'a.test.ts',
+        code: '// Test content',
+      },
+    })
+  ).toEqual({
     content: [{ type: 'text', text: `Error: Please setup page using "generator_setup_page" first.` }],
     isError: true,
   });
 
-  expect(await client.callTool({
-    name: 'generator_read_log',
-    arguments: {},
-  })).toEqual({
+  expect(
+    await client.callTool({
+      name: 'generator_read_log',
+      arguments: {},
+    })
+  ).toEqual({
     content: [{ type: 'text', text: `Error: Please setup page using "generator_setup_page" first.` }],
     isError: true,
   });
@@ -257,13 +276,15 @@ test('generator_write_test', async ({ startClient }, testInfo) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'generator_write_test',
-    arguments: {
-      fileName: 'a.test.ts',
-      code: `// Test content`,
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'generator_write_test',
+      arguments: {
+        fileName: 'a.test.ts',
+        code: `// Test content`,
+      },
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`Test written to a.test.ts`),
   });
 
@@ -300,14 +321,16 @@ test('should respect custom test id', async ({ startClient }) => {
     },
   });
 
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: {
-      element: 'Submit button',
-      target: 'e2',
-      intent: 'Click submit button',
-    },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_click',
+      arguments: {
+        element: 'Submit button',
+        target: 'e2',
+        intent: 'Click submit button',
+      },
+    })
+  ).toHaveResponse({
     code: `await page.getByTestId('submit').click();`,
   });
 });

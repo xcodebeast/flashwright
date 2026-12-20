@@ -1,5 +1,7 @@
-// Demonstrates the migration paths from removed launch options to
-// built-in Electron APIs. Behavior is configured via PWTEST_OPTION_* env vars.
+/**
+ * Demonstrates the migration paths from removed launch options to
+ * built-in Electron APIs. Behavior is configured via PWTEST_OPTION_* env vars.
+ */
 
 if (process.env.PWTEST_OPTION_TZ)
   process.env.TZ = process.env.PWTEST_OPTION_TZ;

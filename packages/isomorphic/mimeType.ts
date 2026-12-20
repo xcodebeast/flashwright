@@ -23,28 +23,35 @@ export function isXmlMimeType(mimeType: string) {
 }
 
 export function isTextualMimeType(mimeType: string) {
-  return !!mimeType.match(/^(text\/.*?|application\/(json|(x-)?javascript|xml.*?|ecmascript|graphql|x-www-form-urlencoded)|image\/svg(\+xml)?|application\/.*?(\+json|\+xml))(;\s*charset=.*)?$/);
+  return !!mimeType.match(
+    /^(text\/.*?|application\/(json|(x-)?javascript|xml.*?|ecmascript|graphql|x-www-form-urlencoded)|image\/svg(\+xml)?|application\/.*?(\+json|\+xml))(;\s*charset=.*)?$/
+  );
 }
 export function getMimeTypeForPath(path: string): string | null {
   const dotIndex = path.lastIndexOf('.');
-  if (dotIndex === -1)
+  if (dotIndex === -1) {
     return null;
+  }
   const extension = path.substring(dotIndex + 1).toLowerCase();
   return types.get(extension) || null;
 }
 
 export function getExtensionForMimeType(contentType: string | undefined): string {
   const subtype = (contentType ?? '').split(';')[0].split('/')[1]?.trim().toLowerCase() ?? '';
-  if (!subtype)
+  if (!subtype) {
     return 'bin';
-  // image/svg+xml → xml, application/ld+json → json
+  }
+  /** image/svg+xml → xml, application/ld+json → json */
   const tail = subtype.includes('+') ? subtype.split('+').pop()! : subtype;
-  if (tail === 'plain')
+  if (tail === 'plain') {
     return 'txt';
-  if (tail === 'javascript' || tail === 'ecmascript')
+  }
+  if (tail === 'javascript' || tail === 'ecmascript') {
     return 'js';
-  if (tail === 'jpeg')
+  }
+  if (tail === 'jpeg') {
     return 'jpg';
+  }
   return tail.replace(/[^a-z0-9]/g, '') || 'bin';
 }
 
@@ -461,5 +468,5 @@ const types: Map<string, string> = new Map([
   ['ogv', 'video/ogg'],
   ['mov', 'video/quicktime'],
   ['qt', 'video/quicktime'],
-  ['webm', 'video/webm']
+  ['webm', 'video/webm'],
 ]);

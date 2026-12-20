@@ -32,36 +32,42 @@ import type { HeadersArray, NameValue } from '@isomorphic/types';
 import type * as channels from './channels';
 import type { Progress } from './progress';
 
-
 export function filterCookies(cookies: channels.NetworkCookie[], urls: string[]): channels.NetworkCookie[] {
   const parsedURLs = urls.map(s => new URL(s));
-  // Chromiums's cookies are missing sameSite when it is 'None'
+  /** Chromiums's cookies are missing sameSite when it is 'None' */
   return cookies.filter(c => {
-    if (!parsedURLs.length)
+    if (!parsedURLs.length) {
       return true;
+    }
     for (const parsedURL of parsedURLs) {
       let domain = c.domain;
-      if (!domain.startsWith('.'))
+      if (!domain.startsWith('.')) {
         domain = '.' + domain;
-      if (!('.' + parsedURL.hostname).endsWith(domain))
+      }
+      if (!('.' + parsedURL.hostname).endsWith(domain)) {
         continue;
-      if (!parsedURL.pathname.startsWith(c.path))
+      }
+      if (!parsedURL.pathname.startsWith(c.path)) {
         continue;
-      if (parsedURL.protocol !== 'https:' && !isLocalHostname(parsedURL.hostname) && c.secure)
+      }
+      if (parsedURL.protocol !== 'https:' && !isLocalHostname(parsedURL.hostname) && c.secure) {
         continue;
+      }
       return true;
     }
     return false;
   });
 }
 
-// Mirrors Chromium's net::IsLocalhost(): localhost, *.localhost, 127.0.0.0/8 and [::1].
+/** Mirrors Chromium's net::IsLocalhost(): localhost, *.localhost, 127.0.0.0/8 and [::1]. */
 export function isLocalHostname(hostname: string): boolean {
   return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(hostname);
 }
 
-// Forbidden request headers according to https://developer.mozilla.org/en-US/docs/Glossary/Forbidden_request_header
-// These headers cannot be set or modified programmatically.
+/**
+ * Forbidden request headers according to https://developer.mozilla.org/en-US/docs/Glossary/Forbidden_request_header
+ * These headers cannot be set or modified programmatically.
+ */
 const FORBIDDEN_HEADER_NAMES = new Set([
   'accept-charset',
   'accept-encoding',
@@ -85,26 +91,28 @@ const FORBIDDEN_HEADER_NAMES = new Set([
   'via',
 ]);
 
-// Forbidden method names for X-HTTP-Method-* headers
+/** Forbidden method names for X-HTTP-Method-* headers */
 const FORBIDDEN_METHODS = new Set(['CONNECT', 'TRACE', 'TRACK']);
 
 function isForbiddenHeader(name: string, value?: string): boolean {
   const lowerName = name.toLowerCase();
 
-  if (FORBIDDEN_HEADER_NAMES.has(lowerName))
+  if (FORBIDDEN_HEADER_NAMES.has(lowerName)) {
     return true;
+  }
 
-  if (lowerName.startsWith('proxy-'))
+  if (lowerName.startsWith('proxy-')) {
     return true;
+  }
 
-  if (lowerName.startsWith('sec-'))
+  if (lowerName.startsWith('sec-')) {
     return true;
+  }
 
-  if (lowerName === 'x-http-method' ||
-      lowerName === 'x-http-method-override' ||
-      lowerName === 'x-method-override') {
-    if (value && FORBIDDEN_METHODS.has(value.toUpperCase()))
+  if (lowerName === 'x-http-method' || lowerName === 'x-http-method-override' || lowerName === 'x-method-override') {
+    if (value && FORBIDDEN_METHODS.has(value.toUpperCase())) {
       return true;
+    }
   }
 
   return false;
@@ -116,12 +124,14 @@ export function applyHeadersOverrides(original: HeadersArray, overrides: Headers
   return mergeHeaders([allowedHeaders, forbiddenHeaders]);
 }
 
-// Rollover to 5-digit year:
-// 253402300799 == Fri, 31 Dec 9999 23:59:59 +0000 (UTC)
-// 253402300800 == Sat,  1 Jan 1000 00:00:00 +0000 (UTC)
+/**
+ * Rollover to 5-digit year:
+ * 253402300799 == Fri, 31 Dec 9999 23:59:59 +0000 (UTC)
+ * 253402300800 == Sat,  1 Jan 1000 00:00:00 +0000 (UTC)
+ */
 export const kMaxCookieExpiresDateInSeconds = 253402300799;
 
-export type ClearCookiesOptions = { name?: string | RegExp, domain?: string | RegExp, path?: string | RegExp };
+export type ClearCookiesOptions = { name?: string | RegExp; domain?: string | RegExp; path?: string | RegExp };
 
 export function hasClearCookiesFilter(options: ClearCookiesOptions): boolean {
   return options.name !== undefined || options.domain !== undefined || options.path !== undefined;
@@ -129,8 +139,9 @@ export function hasClearCookiesFilter(options: ClearCookiesOptions): boolean {
 
 export function cookieMatchesClearFilter(cookie: channels.NetworkCookie, options: ClearCookiesOptions): boolean {
   const matches = (prop: 'name' | 'domain' | 'path', value: string | RegExp | undefined) => {
-    if (value === undefined)
+    if (value === undefined) {
       return true;
+    }
     if (value instanceof RegExp) {
       value.lastIndex = 0;
       return value.test(cookie[prop]);
@@ -145,8 +156,14 @@ export function rewriteCookies(cookies: channels.SetNetworkCookie[]): channels.S
     assert(c.url || (c.domain && c.path), 'Cookie should have a url or a domain/path pair');
     assert(!(c.url && c.domain), 'Cookie should have either url or domain');
     assert(!(c.url && c.path), 'Cookie should have either url or path');
-    assert(!(c.expires && c.expires < 0 && c.expires !== -1), 'Cookie should have a valid expires, only -1 or a positive number for the unix timestamp in seconds is allowed');
-    assert(!(c.expires && c.expires > 0 && c.expires > kMaxCookieExpiresDateInSeconds), 'Cookie should have a valid expires, only -1 or a positive number for the unix timestamp in seconds is allowed');
+    assert(
+      !(c.expires && c.expires < 0 && c.expires !== -1),
+      'Cookie should have a valid expires, only -1 or a positive number for the unix timestamp in seconds is allowed'
+    );
+    assert(
+      !(c.expires && c.expires > 0 && c.expires > kMaxCookieExpiresDateInSeconds),
+      'Cookie should have a valid expires, only -1 or a positive number for the unix timestamp in seconds is allowed'
+    );
     const copy = { ...c };
     if (copy.url) {
       assert(copy.url !== 'about:blank', `Blank page can not have cookie "${c.name}"`);
@@ -163,34 +180,36 @@ export function rewriteCookies(cookies: channels.SetNetworkCookie[]): channels.S
 export function parseURL(url: string): URL | null {
   try {
     return new URL(url);
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
 export function stripFragmentFromUrl(url: string): string {
-  if (!url.includes('#'))
+  if (!url.includes('#')) {
     return url;
+  }
   return url.substring(0, url.indexOf('#'));
 }
 
-export type ResourceType = 'document'
-| 'stylesheet'
-| 'image'
-| 'media'
-| 'font'
-| 'script'
-| 'fetch'
-| 'xhr'
-| 'websocket'
-| 'eventsource'
-| 'manifest'
-| 'texttrack'
-| 'beacon'
-| 'ping'
-| 'cspreport'
-// 'prefetch', 'signedexchange', 'preflight', 'fedcm'
-| 'other';
+export type ResourceType =
+  | 'document'
+  | 'stylesheet'
+  | 'image'
+  | 'media'
+  | 'font'
+  | 'script'
+  | 'fetch'
+  | 'xhr'
+  | 'websocket'
+  | 'eventsource'
+  | 'manifest'
+  | 'texttrack'
+  | 'beacon'
+  | 'ping'
+  | 'cspreport'
+  /** 'prefetch', 'signedexchange', 'preflight', 'fedcm' */
+  | 'other';
 
 export class Request extends SdkObject {
   private _response: Response | null = null;
@@ -198,7 +217,7 @@ export class Request extends SdkObject {
   _redirectedTo: Request | null = null;
   readonly _documentId?: string;
   readonly _isFavicon: boolean;
-  // Flashwright: the preload whose document made this request (see pagePreload.ts).
+  /** Flashwright: the preload whose document made this request (see pagePreload.ts). */
   _preload: PagePreload | undefined;
   _failureText: string | null = null;
   private _url: string;
@@ -215,22 +234,34 @@ export class Request extends SdkObject {
   private _overrides: NormalizedContinueOverrides | undefined;
   private _bodySize: number | undefined;
   private _wallTimeMs: number | undefined;
-  _responseBodyOverride: { body: string; isBase64: boolean; } | undefined;
+  _responseBodyOverride: { body: string; isBase64: boolean } | undefined;
 
   static Events = {
     Response: 'response',
   };
 
-  constructor(context: contexts.BrowserContext, frame: frames.Frame | null, serviceWorker: pages.Worker | null, redirectedFrom: Request | null, documentId: string | undefined,
-    url: string, resourceType: ResourceType, method: string, postData: Buffer | null, headers: HeadersArray, wallTimeMs?: number) {
+  constructor(
+    context: contexts.BrowserContext,
+    frame: frames.Frame | null,
+    serviceWorker: pages.Worker | null,
+    redirectedFrom: Request | null,
+    documentId: string | undefined,
+    url: string,
+    resourceType: ResourceType,
+    method: string,
+    postData: Buffer | null,
+    headers: HeadersArray,
+    wallTimeMs?: number
+  ) {
     super(frame || context, 'request');
     assert(!url.startsWith('data:'), 'Data urls should not fire requests');
     this._context = context;
     this._frame = frame;
     this._serviceWorker = serviceWorker;
     this._redirectedFrom = redirectedFrom;
-    if (redirectedFrom)
+    if (redirectedFrom) {
       redirectedFrom._redirectedTo = this;
+    }
     this._documentId = documentId;
     this._url = stripFragmentFromUrl(url);
     this._resourceType = resourceType;
@@ -247,8 +278,9 @@ export class Request extends SdkObject {
 
   async raceWithPageClosure<T>(progress: Progress, promise: Promise<T>): Promise<T> {
     const scope = this._serviceWorker?.openScope ?? this._frame?._page.openScope;
-    if (scope)
+    if (scope) {
       return await progress.race(scope.race(promise));
+    }
     return await progress.race(promise);
   }
 
@@ -311,10 +343,11 @@ export class Request extends SdkObject {
     return this.headers().find(h => h.name.toLowerCase() === lowerCaseName)?.value;
   }
 
-  // "null" means no raw headers available - we'll use provisional headers as raw headers.
+  /** "null" means no raw headers available - we'll use provisional headers as raw headers. */
   setRawRequestHeaders(headers: HeadersArray | null) {
-    if (!this._rawRequestHeadersPromise.isDone())
+    if (!this._rawRequestHeadersPromise.isDone()) {
       this._rawRequestHeadersPromise.resolve(headers || this._headers);
+    }
   }
 
   async internalRawRequestHeaders(): Promise<HeadersArray> {
@@ -356,14 +389,15 @@ export class Request extends SdkObject {
   }
 
   failure(): { errorText: string } | null {
-    if (this._failureText === null)
+    if (this._failureText === null) {
       return null;
+    }
     return {
-      errorText: this._failureText
+      errorText: this._failureText,
     };
   }
 
-  // TODO(bidi): remove once post body is available.
+  /** TODO(bidi): remove once post body is available. */
   _setBodySize(size: number) {
     this._bodySize = size;
   }
@@ -428,7 +462,9 @@ export class Route extends SdkObject {
     let isBase64 = overrides.isBase64 || false;
     if (body === undefined) {
       if (overrides.fetchResponseUid) {
-        const buffer = this._request._context.fetchRequest.fetchResponses.get(overrides.fetchResponseUid) || APIRequestContext.findResponseBody(overrides.fetchResponseUid);
+        const buffer =
+          this._request._context.fetchRequest.fetchResponses.get(overrides.fetchResponseUid) ||
+          APIRequestContext.findResponseBody(overrides.fetchResponseUid);
         assert(buffer, 'Fetch response has been disposed');
         body = buffer.toString('base64');
         isBase64 = true;
@@ -451,19 +487,23 @@ export class Route extends SdkObject {
     this._endHandling();
   }
 
-  // See https://github.com/microsoft/playwright/issues/12929
+  /** See https://github.com/microsoft/playwright/issues/12929 */
   private _maybeAddCorsHeaders(headers: NameValue[]) {
     const origin = this._request.headerValue('origin');
-    if (!origin)
+    if (!origin) {
       return;
+    }
     const requestUrl = new URL(this._request.url());
-    if (!requestUrl.protocol.startsWith('http'))
+    if (!requestUrl.protocol.startsWith('http')) {
       return;
-    if (requestUrl.origin === origin.trim())
+    }
+    if (requestUrl.origin === origin.trim()) {
       return;
+    }
     const corsHeader = headers.find(({ name }) => name === 'access-control-allow-origin');
-    if (corsHeader)
+    if (corsHeader) {
       return;
+    }
     headers.push({ name: 'access-control-allow-origin', value: origin });
     headers.push({ name: 'access-control-allow-credentials', value: 'true' });
     headers.push({ name: 'vary', value: 'Origin' });
@@ -473,12 +513,15 @@ export class Route extends SdkObject {
     if (overrides.url) {
       const newUrl = new URL(overrides.url);
       const oldUrl = new URL(this._request.url());
-      if (oldUrl.protocol !== newUrl.protocol)
+      if (oldUrl.protocol !== newUrl.protocol) {
         throw new Error('New URL must have same protocol as overridden URL');
+      }
     }
     if (overrides.headers) {
-      // Filter out forbidden headers from overrides - they cannot be overridden
-      // and will be passed as-is from the original request
+      /**
+       * Filter out forbidden headers from overrides - they cannot be overridden
+       * and will be passed as-is from the original request
+       */
       overrides.headers = applyHeadersOverrides(this._request._headers, overrides.headers);
     }
     overrides = this._request._applyOverrides(overrides);
@@ -490,8 +533,9 @@ export class Route extends SdkObject {
       return;
     }
 
-    if (!overrides.isFallback)
+    if (!overrides.isFallback) {
       this._request._context.emit(BrowserContext.Events.RequestContinued, this._request);
+    }
     this._startHandling();
     await this._delegate.continue(overrides);
     this._endHandling();
@@ -526,11 +570,11 @@ export type ResourceTiming = {
 };
 
 export type ResourceSizes = {
-  requestBodySize: number,
-  requestHeadersSize: number,
-  responseBodySize: number,
-  responseHeadersSize: number,
-  transferSize: number,
+  requestBodySize: number;
+  requestHeadersSize: number;
+  responseBodySize: number;
+  responseHeadersSize: number;
+  transferSize: number;
 };
 
 export type RemoteAddr = {
@@ -565,7 +609,15 @@ export class Response extends SdkObject {
   private _transferSizePromise = new ManualPromise<number | null>();
   private _responseHeadersSizePromise = new ManualPromise<number | null>();
 
-  constructor(request: Request, status: number, statusText: string, headers: HeadersArray, timing: ResourceTiming, getResponseBodyCallback: GetResponseBodyCallback, fromServiceWorker: boolean) {
+  constructor(
+    request: Request,
+    status: number,
+    statusText: string,
+    headers: HeadersArray,
+    timing: ResourceTiming,
+    getResponseBodyCallback: GetResponseBodyCallback,
+    fromServiceWorker: boolean
+  ) {
     super(request.frame() || request._context, 'response');
     this._request = request;
     this._timing = timing;
@@ -573,8 +625,9 @@ export class Response extends SdkObject {
     this._statusText = statusText;
     this._url = request.url();
     this._headers = headers;
-    for (const { name, value } of this._headers)
+    for (const { name, value } of this._headers) {
       this._headersMap.set(name.toLowerCase(), value);
+    }
     this._getResponseBodyCallback = getResponseBodyCallback;
     this._request._setResponse(this);
     this._fromServiceWorker = fromServiceWorker;
@@ -614,9 +667,10 @@ export class Response extends SdkObject {
 
   _requestFinished(responseEndTiming: number) {
     this._request._responseEndTiming = Math.max(responseEndTiming, this._timing.responseStart);
-    // Set start time equal to end when request is served from memory cache.
-    if (this._timing.requestStart === -1)
+    /** Set start time equal to end when request is served from memory cache. */
+    if (this._timing.requestStart === -1) {
       this._timing.requestStart = this._request._responseEndTiming;
+    }
     this._finishedPromise.resolve();
   }
 
@@ -644,10 +698,11 @@ export class Response extends SdkObject {
     return this._headersMap.get(name);
   }
 
-  // "null" means no raw headers available - we'll use provisional headers as raw headers.
+  /** "null" means no raw headers available - we'll use provisional headers as raw headers. */
   setRawResponseHeaders(headers: HeadersArray | null) {
-    if (!this._rawResponseHeadersPromise.isDone())
+    if (!this._rawResponseHeadersPromise.isDone()) {
       this._rawResponseHeadersPromise.resolve(headers || this._headers);
+    }
   }
 
   setTransferSize(size: number | null) {
@@ -666,12 +721,12 @@ export class Response extends SdkObject {
     return this._timing;
   }
 
-  async internalSecurityDetails(): Promise<SecurityDetails|null> {
-    return await this._securityDetailsPromise || null;
+  async internalSecurityDetails(): Promise<SecurityDetails | null> {
+    return (await this._securityDetailsPromise) || null;
   }
 
   async internalServerAddr(): Promise<RemoteAddr | null> {
-    return await this._serverAddrPromise || null;
+    return (await this._serverAddrPromise) || null;
   }
 
   async internalRawResponseHeaders(): Promise<HeadersArray> {
@@ -680,8 +735,9 @@ export class Response extends SdkObject {
 
   async internalBody(): Promise<Buffer> {
     await this._finishedPromise;
-    if (this._status >= 300 && this._status <= 399)
+    if (this._status >= 300 && this._status <= 399) {
       throw new Error('Response body is unavailable for redirect responses');
+    }
     if (this._request._responseBodyOverride) {
       const { body, isBase64 } = this._request._responseBodyOverride;
       return Buffer.from(body, isBase64 ? 'base64' : 'utf-8');
@@ -689,8 +745,13 @@ export class Response extends SdkObject {
     try {
       return await this._getResponseBodyCallback();
     } catch (e) {
-      if (isProtocolError(e) && e.type === 'error')
-        rewriteErrorMessage(e, e.message + '\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.');
+      if (isProtocolError(e) && e.type === 'error') {
+        rewriteErrorMessage(
+          e,
+          e.message +
+            '\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.'
+        );
+      }
       throw e;
     }
   }
@@ -708,13 +769,16 @@ export class Response extends SdkObject {
   }
 
   async internalHttpVersion(): Promise<string> {
-    const httpVersion = await this._httpVersionPromise || null;
-    if (!httpVersion)
+    const httpVersion = (await this._httpVersionPromise) || null;
+    if (!httpVersion) {
       return 'HTTP/1.1';
-    if (httpVersion === 'http/1.1')
+    }
+    if (httpVersion === 'http/1.1') {
       return 'HTTP/1.1';
-    if (httpVersion === 'h2')
+    }
+    if (httpVersion === 'h2') {
       return 'HTTP/2.0';
+    }
     return httpVersion;
   }
 
@@ -724,10 +788,11 @@ export class Response extends SdkObject {
 
   async responseHeadersSize(): Promise<number> {
     const availableSize = await this._responseHeadersSizePromise;
-    if (availableSize !== null)
+    if (availableSize !== null) {
       return availableSize;
+    }
 
-    // Fallback to calculating it manually.
+    /** Fallback to calculating it manually. */
     return responseHeadersSize(await this._rawResponseHeadersPromise, this.statusText());
   }
 
@@ -737,7 +802,7 @@ export class Response extends SdkObject {
 
     let encodedBodySize = await this._encodedBodySizePromise;
     if (encodedBodySize === null) {
-      // Fallback to calculating it manually.
+      /** Fallback to calculating it manually. */
       const headers = await this._rawResponseHeadersPromise;
       const contentLength = headers.find(h => h.name.toLowerCase() === 'content-length')?.value;
       encodedBodySize = contentLength ? +contentLength : 0;
@@ -745,7 +810,7 @@ export class Response extends SdkObject {
 
     let transferSize = await this._transferSizePromise;
     if (transferSize === null) {
-      // Fallback to calculating it manually.
+      /** Fallback to calculating it manually. */
       transferSize = responseHeadersSize + encodedBodySize;
     }
 
@@ -783,11 +848,14 @@ export class WebSocket extends SdkObject {
   }
 
   markAsNotified() {
-    // Sometimes we get "onWebSocketRequest" twice, at least in Chromium.
-    // Perhaps websocket is restarted because of chrome.webRequest extensions api?
-    // Or maybe the handshake response was a redirect?
-    if (this._notified)
+    /**
+     * Sometimes we get "onWebSocketRequest" twice, at least in Chromium.
+     * Perhaps websocket is restarted because of chrome.webRequest extensions api?
+     * Or maybe the handshake response was a redirect?
+     */
+    if (this._notified) {
       return false;
+    }
     this._notified = true;
     return true;
   }
@@ -835,7 +903,7 @@ export interface RouteDelegate {
   continue(overrides: types.NormalizedContinueOverrides): Promise<void>;
 }
 
-// List taken from https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml with extra 306 and 418 codes.
+/** List taken from https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml with extra 306 and 418 codes. */
 const STATUS_TEXTS: { [status: string]: string } = {
   '100': 'Continue',
   '101': 'Switching Protocols',
@@ -878,7 +946,7 @@ const STATUS_TEXTS: { [status: string]: string } = {
   '415': 'Unsupported Media Type',
   '416': 'Range Not Satisfiable',
   '417': 'Expectation Failed',
-  '418': 'I\'m a teapot',
+  '418': "I'm a teapot",
   '421': 'Misdirected Request',
   '422': 'Unprocessable Entity',
   '423': 'Locked',
@@ -914,8 +982,9 @@ export function mergeHeaders(headers: (HeadersArray | undefined | null)[]): Head
   const lowerCaseToValue = new Map<string, string>();
   const lowerCaseToOriginalCase = new Map<string, string>();
   for (const h of headers) {
-    if (!h)
+    if (!h) {
       continue;
+    }
     for (const { name, value } of h) {
       const lower = name.toLowerCase();
       lowerCaseToOriginalCase.set(lower, name);
@@ -923,33 +992,42 @@ export function mergeHeaders(headers: (HeadersArray | undefined | null)[]): Head
     }
   }
   const result: HeadersArray = [];
-  for (const [lower, value] of lowerCaseToValue)
+  for (const [lower, value] of lowerCaseToValue) {
     result.push({ name: lowerCaseToOriginalCase.get(lower)!, value });
+  }
   return result;
 }
 
 function headersSize(headers: HeadersArray): number {
   let result = 0;
-  for (const header of headers)
-    result += header.name.length + header.value.length + 4; // 4 = ': ' + '\r\n'
+  for (const header of headers) {
+    result += header.name.length + header.value.length + 4;
+    /** 4 = ': ' + '\r\n' */
+  }
   return result;
 }
 
 export function requestHeadersSize(headers: HeadersArray, url: string, method: string): number {
-  let result = 4; // 4 = 2 spaces + 2 line breaks (GET /path \r\n)
+  /** 4 = 2 spaces + 2 line breaks (GET /path \r\n) */
+  let result = 4;
   result += method.length;
-  result += (new URL(url)).pathname.length;
-  result += 8; // httpVersion
+  result += new URL(url).pathname.length;
+  /** httpVersion */
+  result += 8;
   result += headersSize(headers);
   return result;
 }
 
 export function responseHeadersSize(headers: HeadersArray, statusText: string): number {
-  let result = 4; // 4 = 2 spaces + 2 line breaks (HTTP/1.1 200 Ok\r\n)
-  result += 8; // httpVersion;
-  result += 3; // statusCode;
+  /** 4 = 2 spaces + 2 line breaks (HTTP/1.1 200 Ok\r\n) */
+  let result = 4;
+  /** httpVersion; */
+  result += 8;
+  /** statusCode; */
+  result += 3;
   result += statusText.length;
   result += headersSize(headers);
-  result += 2; // '\r\n'
+  /** '\r\n' */
+  result += 2;
   return result;
 }

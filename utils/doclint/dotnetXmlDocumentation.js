@@ -46,7 +46,7 @@ function _innerRenderNodes(nodes, maxColumns = 80, wrapParagraphs = true) {
 
   let lastNode;
   visitAll(nodes, node => {
-    // handle special cases first
+    /** handle special cases first */
     if (_nodeShouldBeIgnored(node))
       return;
     if (node.text && node.text.startsWith('extends: ')) {

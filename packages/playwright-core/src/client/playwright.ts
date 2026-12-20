@@ -37,7 +37,7 @@ export class Playwright extends ChannelOwner<channels.PlaywrightChannel> {
   readonly request: APIRequest;
   readonly errors: { TimeoutError: typeof TimeoutError };
 
-  // Instrumentation.
+  /** Instrumentation. */
   _defaultLaunchOptions?: LaunchOptions;
   _defaultContextTimeout?: number;
   _defaultContextNavigationTimeout?: number;

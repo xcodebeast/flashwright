@@ -1,17 +1,17 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 const {t} = ChromeUtils.importESModule('chrome://juggler/content/protocol/PrimitiveTypes.js');
 
-// Protocol-specific types.
+/** Protocol-specific types. */
 const browserTypes = {};
 
 browserTypes.TargetInfo = {
   type: t.Enum(['page']),
   targetId: t.String,
   browserContextId: t.Optional(t.String),
-  // PageId of parent tab, if any.
+  /** PageId of parent tab, if any. */
   openerId: t.Optional(t.String),
 };
 
@@ -463,10 +463,10 @@ const Network = {
   types: networkTypes,
   events: {
     'requestWillBeSent': {
-      // frameId may be absent for redirected requests.
+      /** frameId may be absent for redirected requests. */
       frameId: t.Optional(t.String),
       requestId: t.String,
-      // RequestID of redirected request.
+      /** RequestID of redirected request. */
       redirectedFrom: t.Optional(t.String),
       postData: t.Optional(t.String),
       headers: t.Array(networkTypes.HTTPHeader),
@@ -534,7 +534,8 @@ const Network = {
         status: t.Number,
         statusText: t.String,
         headers: t.Array(networkTypes.HTTPHeader),
-        base64body: t.Optional(t.String),  // base64-encoded
+        /** base64-encoded */
+        base64body: t.Optional(t.String),
       },
     },
     'getResponseBody': {
@@ -572,7 +573,7 @@ const Runtime = {
   methods: {
     'evaluate': {
       params: {
-        // Pass frameId here.
+        /** Pass frameId here. */
         executionContextId: t.String,
         expression: t.String,
         returnByValue: t.Optional(t.Boolean),
@@ -585,7 +586,7 @@ const Runtime = {
     },
     'callFunction': {
       params: {
-        // Pass frameId here.
+        /** Pass frameId here. */
         executionContextId: t.String,
         functionDeclaration: t.String,
         returnByValue: t.Optional(t.Boolean),
@@ -649,10 +650,10 @@ const Page = {
     },
     'navigationCommitted': {
       frameId: t.String,
-      // |navigationId| can only be null in response to enable.
+      /** |navigationId| can only be null in response to enable. */
       navigationId: t.Optional(t.String),
       url: t.String,
-      // frame.id or frame.name
+      /** frame.id or frame.name */
       name: t.String,
     },
     'navigationAborted': {
@@ -840,7 +841,7 @@ const Page = {
     'adoptNode': {
       params: {
         frameId: t.String,
-        // Missing objectId adopts frame owner.
+        /** Missing objectId adopts frame owner. */
         objectId: t.Optional(t.String),
         executionContextId: t.String,
       },

@@ -20,10 +20,14 @@ import path from 'path';
 import { test, expect, parseResponse } from './fixtures';
 
 test('browser_network_requests', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/json')">Click me</button>
     <img src="/image.png" />
-  `, 'text/html');
+  `,
+    'text/html'
+  );
 
   server.setContent('/json', JSON.stringify({ name: 'John Doe' }), 'application/json');
 
@@ -43,9 +47,11 @@ test('browser_network_requests', async ({ client, server }) => {
   });
 
   {
-    const response = parseResponse(await client.callTool({
-      name: 'browser_network_requests',
-    }));
+    const response = parseResponse(
+      await client.callTool({
+        name: 'browser_network_requests',
+      })
+    );
     expect(response.result).not.toContain(`[GET] ${`${server.PREFIX}/`} => [200] OK`);
     expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/json`)} => \[200\] OK$`, 'm'));
     expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/image.png`)} => \[404\]`, 'm'));
@@ -53,12 +59,14 @@ test('browser_network_requests', async ({ client, server }) => {
   }
 
   {
-    const response = parseResponse(await client.callTool({
-      name: 'browser_network_requests',
-      arguments: {
-        static: true,
-      },
-    }));
+    const response = parseResponse(
+      await client.callTool({
+        name: 'browser_network_requests',
+        arguments: {
+          static: true,
+        },
+      })
+    );
     expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/`)} => \[200\] OK$`, 'm'));
     expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/json`)} => \[200\] OK$`, 'm'));
     expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/image.png`)} => \[404\]`, 'm'));
@@ -84,10 +92,12 @@ test('browser_network_requests filter', async ({ client, server }) => {
   });
 
   {
-    const response = parseResponse(await client.callTool({
-      name: 'browser_network_requests',
-      arguments: { filter: '/api/', static: true },
-    }));
+    const response = parseResponse(
+      await client.callTool({
+        name: 'browser_network_requests',
+        arguments: { filter: '/api/', static: true },
+      })
+    );
     expect(response.result).toContain(`${server.PREFIX}/api/users`);
     expect(response.result).toContain(`${server.PREFIX}/api/orders`);
     expect(response.result).not.toContain(`${server.PREFIX}/static/image.png`);
@@ -127,20 +137,26 @@ test('browser_network_requests numbers requests with stable indexes', async ({ c
     },
   });
 
-  // Index assignment is stable across calls — the same request keeps the same number.
-  const response = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
+  /** Index assignment is stable across calls — the same request keeps the same number. */
+  const response = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+      arguments: { static: true },
+    })
+  );
   const lines = response.result.split('\n').filter(Boolean);
   expect(lines[0]).toMatch(/^1\. \[GET\] /);
   expect(lines).toHaveLength(3);
 });
 
 test('browser_network_request shows full request and response details', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');
@@ -157,18 +173,22 @@ test('browser_network_request shows full request and response details', async ({
     arguments: { element: 'Click me button', target: 'e2' },
   });
 
-  // Find the index of the /api request from the listing.
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-  }));
+  /** Find the index of the /api request from the listing. */
+  const list = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+    })
+  );
   const match = list.result.match(/^(\d+)\. \[POST\] [^ ]+\/api =>/m);
   expect(match).not.toBeNull();
   const index = Number(match![1]);
 
-  const detail = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index },
-  }));
+  const detail = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index },
+    })
+  );
   expect(detail.result).toContain(`#${index} [POST] ${server.PREFIX}/api`);
   expect(detail.result).toContain('General');
   expect(detail.result).toContain('status:    [200] OK');
@@ -192,17 +212,21 @@ test('browser_network_request reports failed requests', async ({ client, server 
     arguments: { url: server.PREFIX },
   });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
+  const list = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+      arguments: { static: true },
+    })
+  );
   const match = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/missing\.png =>/m);
   expect(match).not.toBeNull();
 
-  const detail = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index: Number(match![1]) },
-  }));
+  const detail = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index: Number(match![1]) },
+    })
+  );
   expect(detail!.result).toContain(`#${match![1]} [GET] ${server.PREFIX}/missing.png`);
   expect(detail!.result).toContain('status:    [404]');
 });
@@ -215,17 +239,23 @@ test('browser_network_requests lists a failed request once', async ({ client, se
     arguments: { url: server.PREFIX },
   });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
+  const list = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+      arguments: { static: true },
+    })
+  );
   expect([...list!.result!.matchAll(/\/api\/x =>/g)]).toHaveLength(1);
 });
 
 test('browser_network_request returns individual parts', async ({ client, server }) => {
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/api', (_req, res) => {
     res.setHeader('X-Custom-Response', 'response-value');
     res.setHeader('Content-Type', 'application/json');
@@ -242,44 +272,58 @@ test('browser_network_request returns individual parts', async ({ client, server
     arguments: { element: 'Click me button', target: 'e2' },
   });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-  }));
+  const list = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+    })
+  );
   const match = list!.result!.match(/^(\d+)\. \[POST\] [^ ]+\/api =>/m);
   expect(match).not.toBeNull();
   const index = Number(match![1]);
 
-  const requestHeaders = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index, part: 'request-headers' },
-  }));
+  const requestHeaders = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index, part: 'request-headers' },
+    })
+  );
   expect(requestHeaders!.result).toContain('x-custom-header: test-value');
   expect(requestHeaders!.result).not.toContain('General');
 
-  const requestBody = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index, part: 'request-body' },
-  }));
+  const requestBody = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index, part: 'request-body' },
+    })
+  );
   expect(requestBody!.result).toBe('{"key":"value"}');
 
-  const responseHeaders = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index, part: 'response-headers' },
-  }));
+  const responseHeaders = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index, part: 'response-headers' },
+    })
+  );
   expect(responseHeaders!.result).toContain('x-custom-response: response-value');
 
-  const responseBody = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index, part: 'response-body' },
-  }));
+  const responseBody = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index, part: 'response-body' },
+    })
+  );
   expect(responseBody!.result).toBe('{"name":"John Doe"}');
 });
 
 test('browser_network_request response-body part saves binary to a file', async ({ client, server }) => {
   const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  server.setContent('/', `
+  server.setContent(
+    '/',
+    `
     <button onclick="fetch('/image.png')">Click me</button>
-  `, 'text/html');
+  `,
+    'text/html'
+  );
   server.setRoute('/image.png', (_req, res) => {
     res.setHeader('Content-Type', 'image/png');
     res.end(pngBytes);
@@ -295,17 +339,21 @@ test('browser_network_request response-body part saves binary to a file', async 
     arguments: { element: 'Click me button', target: 'e2' },
   });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
+  const list = parseResponse(
+    await client.callTool({
+      name: 'browser_network_requests',
+      arguments: { static: true },
+    })
+  );
   const match = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/image\.png =>/m);
   expect(match).not.toBeNull();
 
-  const detail = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index: Number(match![1]), part: 'response-body' },
-  }));
+  const detail = parseResponse(
+    await client.callTool({
+      name: 'browser_network_request',
+      arguments: { index: Number(match![1]), part: 'response-body' },
+    })
+  );
   const bodyPath = path.resolve(test.info().outputPath(), detail!.result!.trim());
   expect(fs.readFileSync(bodyPath)).toEqual(pngBytes);
 });

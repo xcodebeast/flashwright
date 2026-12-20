@@ -47,7 +47,7 @@ export class WebMCPScript {
 
   constructor(global: GlobalThis) {
     this._global = global;
-    // Chromium exposes the entry point on `document`, Firefox on `navigator`.
+    /** Chromium exposes the entry point on `document`, Firefox on `navigator`. */
     this._modelContext = (global.document as any)?.modelContext ?? (global.navigator as any)?.modelContext;
   }
 
@@ -57,13 +57,16 @@ export class WebMCPScript {
 
   async callTool(name: string, input: object): Promise<unknown> {
     const modelContext = this._modelContext;
-    if (!modelContext)
+    if (!modelContext) {
       throw new Error('WebMCP is not available on this page');
-    if (modelContext.invokeTool)
+    }
+    if (modelContext.invokeTool) {
       return await modelContext.invokeTool(name, input);
+    }
     const tool = (await this._ownTools()).find(tool => tool.name === name);
-    if (!tool || !modelContext.executeTool)
+    if (!tool || !modelContext.executeTool) {
       throw new Error(`WebMCP tool "${name}" is not registered in this frame`);
+    }
     return this._parseResult(await this._executeTool(modelContext, tool, input));
   }
 
@@ -71,19 +74,22 @@ export class WebMCPScript {
     try {
       return await modelContext.executeTool!(tool, input);
     } catch (e) {
-      // Chromium before 155 takes the input as a JSON string.
-      if (!String((e as Error)?.message).includes('Failed to parse input'))
+      /** Chromium before 155 takes the input as a JSON string. */
+      if (!String((e as Error)?.message).includes('Failed to parse input')) {
         throw e;
+      }
       return await modelContext.executeTool!(tool, JSON.stringify(input));
     }
   }
 
   private _parseResult(result: unknown): unknown {
-    // Chromium hands the result back as a string.
-    if (typeof result !== 'string')
+    /** Chromium hands the result back as a string. */
+    if (typeof result !== 'string') {
       return result;
-    if (result === 'undefined')
+    }
+    if (result === 'undefined') {
       return undefined;
+    }
     try {
       return JSON.parse(result);
     } catch {
@@ -92,8 +98,8 @@ export class WebMCPScript {
   }
 
   private async _ownTools(): Promise<RegisteredTool[]> {
-    const tools = await this._modelContext?.getTools?.() ?? [];
-    // Chromium's getTools() aggregates same-origin descendant frames, Firefox's does not.
+    const tools = (await this._modelContext?.getTools?.()) ?? [];
+    /** Chromium's getTools() aggregates same-origin descendant frames, Firefox's does not. */
     return tools.filter(tool => !('window' in tool) || tool.window === this._global.window);
   }
 
@@ -103,18 +109,21 @@ export class WebMCPScript {
       name: tool.name,
       description: tool.description ?? '',
       inputSchema: this._parseInputSchema(tool.inputSchema),
-      annotations: annotations ? {
-        readOnly: annotations.readOnlyHint,
-        untrustedContent: annotations.untrustedContentHint,
-        consequential: annotations.consequentialHint,
-      } : undefined,
+      annotations: annotations
+        ? {
+            readOnly: annotations.readOnlyHint,
+            untrustedContent: annotations.untrustedContentHint,
+            consequential: annotations.consequentialHint,
+          }
+        : undefined,
     };
   }
 
   private _parseInputSchema(inputSchema: unknown): unknown {
-    // Chromium before 155 hands the schema back as a JSON string.
-    if (typeof inputSchema !== 'string')
+    /** Chromium before 155 hands the schema back as a JSON string. */
+    if (typeof inputSchema !== 'string') {
       return inputSchema ?? undefined;
+    }
     try {
       return JSON.parse(inputSchema);
     } catch {

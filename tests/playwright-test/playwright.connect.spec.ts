@@ -71,13 +71,13 @@ test('should work with connectOptions', async ({ runInlineTest }) => {
     {
       name: 'attachment-a',
       contentType: 'text/plain',
-      body: 'dmFsdWUtYQ=='
+      body: 'dmFsdWUtYQ==',
     },
     {
       name: 'attachment-b',
       contentType: 'text/plain',
-      body: 'dmFsdWUtYg=='
-    }
+      body: 'dmFsdWUtYg==',
+    },
   ]);
 });
 
@@ -167,11 +167,13 @@ test('should print debug log when failed to connect', async ({ runInlineTest }) 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('b-debug-log-string');
-  expect(result.results[0].attachments).toEqual([{
-    name: 'error-context',
-    contentType: 'text/markdown',
-    path: expect.stringContaining('error-context.md'),
-  }]);
+  expect(result.results[0].attachments).toEqual([
+    {
+      name: 'error-context',
+      contentType: 'text/markdown',
+      path: expect.stringContaining('error-context.md'),
+    },
+  ]);
 });
 
 test('should record trace', async ({ runInlineTest }) => {
@@ -210,8 +212,10 @@ test('should record trace', async ({ runInlineTest }) => {
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
 
-  // One tracing artifact should be created for each tracing stream. We see each in the logs twice:
-  // as a regular message and wrapped inside a jsonPipe.
+  /**
+   * One tracing artifact should be created for each tracing stream. We see each in the logs twice:
+   * as a regular message and wrapped inside a jsonPipe.
+   */
   expect(countTimes(result.output, `"type":"Artifact","initializer"`)).toBe(4);
 
   expect(fs.existsSync(test.info().outputPath('test-results', 'a-pass', 'trace.zip'))).toBe(false);

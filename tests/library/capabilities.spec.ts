@@ -17,14 +17,16 @@
 import url from 'url';
 import { contextTest as it, expect } from '../config/browserTest';
 
-it('SharedArrayBuffer should work @smoke', async function({ contextFactory, httpsServer }) {
+it('SharedArrayBuffer should work @smoke', async function ({ contextFactory, httpsServer }) {
   const context = await contextFactory({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  httpsServer.setRoute('/sharedarraybuffer', (req, res) => {
+  httpsServer.setRoute('/sharedarraybuffer', (_req, res) => {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-    // Note: without 'onload', Firefox sometimes does not fire the load event
-    // over the protocol. The reason is unclear.
+    /**
+     * Note: without 'onload', Firefox sometimes does not fire the load event
+     * over the protocol. The reason is unclear.
+     */
     res.end(`
       <div>Hello there!</div>
       <script>window.onload = () => console.log('onload')</script>
@@ -43,17 +45,20 @@ it('WebSocket should work @smoke', async ({ page, server }) => {
   server.sendOnWebSocketConnection('incoming');
   const value = await page.evaluate(host => {
     let cb;
-    const result = new Promise(f => cb = f);
+    const result = new Promise(f => (cb = f));
     const ws = new WebSocket('ws://' + host + '/ws');
-    ws.addEventListener('message', data => { ws.close(); cb(data.data); });
-    ws.addEventListener('error', error => cb('Error'));
+    ws.addEventListener('message', data => {
+      ws.close();
+      cb(data.data);
+    });
+    ws.addEventListener('error', _error => cb('Error'));
     return result;
   }, server.HOST);
   expect(value).toBe('incoming');
 });
 
 it('should respect CSP @smoke', async ({ page, server }) => {
-  server.setRoute('/empty.html', async (req, res) => {
+  server.setRoute('/empty.html', async (_req, res) => {
     res.setHeader('Content-Security-Policy', `script-src 'unsafe-inline';`);
     res.end(`
       <script>
@@ -66,25 +71,32 @@ it('should respect CSP @smoke', async ({ page, server }) => {
   expect(await page.evaluate(() => window['testStatus'])).toBe('SUCCESS');
 });
 
-it('should play video @smoke', async ({ page, asset, browserName, isWindows, isLinux, mode }) => {
-  it.skip(browserName === 'webkit' && isWindows, 'passes locally but fails on GitHub Action bot, apparently due to a Media Pack issue in the Windows Server');
+it('should play video @smoke', async ({ page, asset, browserName, isWindows, isLinux: _isLinux, mode: _mode }) => {
+  it.skip(
+    browserName === 'webkit' && isWindows,
+    'passes locally but fails on GitHub Action bot, apparently due to a Media Pack issue in the Windows Server'
+  );
 
-  // Safari only plays mp4 so we test WebKit with an .mp4 clip.
+  /** Safari only plays mp4 so we test WebKit with an .mp4 clip. */
   const fileName = browserName === 'webkit' ? 'video_mp4.html' : 'video.html';
   const absolutePath = asset(fileName);
-  // Our test server doesn't support range requests required to play on Mac,
-  // so we load the page using a file url.
+  /**
+   * Our test server doesn't support range requests required to play on Mac,
+   * so we load the page using a file url.
+   */
   await page.goto(url.pathToFileURL(absolutePath).href);
   await page.$eval('video', v => v.play());
   await page.$eval('video', v => v.pause());
 });
 
-it('should play webm video @smoke', async ({ page, asset, browserName, platform, macVersion, mode }) => {
+it('should play webm video @smoke', async ({ page, asset, browserName, platform, macVersion: _macVersion, mode: _mode }) => {
   it.skip(browserName === 'webkit' && platform === 'win32', 'not supported');
 
   const absolutePath = asset('video_webm.html');
-  // Our test server doesn't support range requests required to play on Mac,
-  // so we load the page using a file url.
+  /**
+   * Our test server doesn't support range requests required to play on Mac,
+   * so we load the page using a file url.
+   */
   await page.goto(url.pathToFileURL(absolutePath).href);
   await page.$eval('video', v => v.play());
   await page.$eval('video', v => v.pause());
@@ -126,35 +138,46 @@ it('should not crash on page with mp4 @smoke', async ({ page, server, platform, 
   await page.waitForTimeout(1000);
 });
 
-it('should not crash on showDirectoryPicker', async ({ page, server, browserName, browserMajorVersion }) => {
+it('should not crash on showDirectoryPicker', async ({ page, server, browserName, browserMajorVersion: _browserMajorVersion }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/7339' });
   it.skip(browserName !== 'chromium', 'showDirectoryPicker is only available in Chromium');
   await page.goto(server.EMPTY_PAGE);
-  // "User activation is required to show a file picker." - so we click first.
+  /** "User activation is required to show a file picker." - so we click first. */
   await page.locator('body').click();
-  page.evaluate(async () => {
-    const dir = await (window as any).showDirectoryPicker();
-    return dir.name;
-    // In headless it throws (aborted), in headed it stalls (Test ended) and waits for the picker to be accepted.
-  }).catch(e => expect(e.message).toMatch(/((DOMException|AbortError): .*The user aborted a request|Test ended)/));
-  // The dialog will not be accepted, so we just wait for some time to
-  // to give the browser a chance to crash.
+  page
+    .evaluate(async () => {
+      const dir = await (window as any).showDirectoryPicker();
+      return dir.name;
+      /** In headless it throws (aborted), in headed it stalls (Test ended) and waits for the picker to be accepted. */
+    })
+    .catch(e => expect(e.message).toMatch(/((DOMException|AbortError): .*The user aborted a request|Test ended)/));
+  /**
+   * The dialog will not be accepted, so we just wait for some time to
+   * to give the browser a chance to crash.
+   */
   await page.waitForTimeout(3_000);
 });
 
-it('should not crash on storage.getDirectory()', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/18235' }
-}, async ({ page, server, browserName }) => {
-  await page.goto(server.EMPTY_PAGE);
-  const error = await page.evaluate(async () => {
-    const dir = await navigator.storage.getDirectory();
-    return dir.name;
-  }).catch(e => e);
-  if (browserName === 'webkit')
-    expect(error.message).toContain('UnknownError: The operation failed for an unknown transient reason');
-  else
-    expect(error).toBeFalsy();
-});
+it(
+  'should not crash on storage.getDirectory()',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/18235' },
+  },
+  async ({ page, server, browserName }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const error = await page
+      .evaluate(async () => {
+        const dir = await navigator.storage.getDirectory();
+        return dir.name;
+      })
+      .catch(e => e);
+    if (browserName === 'webkit') {
+      expect(error.message).toContain('UnknownError: The operation failed for an unknown transient reason');
+    } else {
+      expect(error).toBeFalsy();
+    }
+  }
+);
 
 it('navigator.clipboard should be present', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/18901' });
@@ -167,15 +190,19 @@ it('should set CloseEvent.wasClean to false when the server terminates a WebSock
   server.onceWebSocketConnection(socket => {
     socket.terminate();
   });
-  const wasClean = await page.evaluate(port => new Promise<boolean>(resolve => {
-    const ws = new WebSocket('ws://localhost:' + port + '/ws');
-    ws.addEventListener('close', error => resolve(error.wasClean));
-  }), server.PORT);
+  const wasClean = await page.evaluate(
+    port =>
+      new Promise<boolean>(resolve => {
+        const ws = new WebSocket('ws://localhost:' + port + '/ws');
+        ws.addEventListener('close', error => resolve(error.wasClean));
+      }),
+    server.PORT
+  );
   expect(wasClean).toBe(false);
 });
 
 it('serviceWorker should intercept document request', async ({ page, server }) => {
-  server.setRoute('/sw.js', (req, res) => {
+  server.setRoute('/sw.js', (_req, res) => {
     res.setHeader('Content-Type', 'application/javascript');
     res.end(`
       self.addEventListener('fetch', event => {
@@ -189,7 +216,7 @@ it('serviceWorker should intercept document request', async ({ page, server }) =
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/sw.js');
-    await new Promise(resolve => navigator.serviceWorker.oncontrollerchange = resolve);
+    await new Promise(resolve => (navigator.serviceWorker.oncontrollerchange = resolve));
   });
   await page.reload();
   expect(await page.textContent('body')).toBe('intercepted');
@@ -219,7 +246,7 @@ it('make sure that XMLHttpRequest upload events are emitted correctly', async ({
     xhr.upload.addEventListener('loadend', () => events.push('loadend'));
     xhr.open('POST', '/simple.json');
     xhr.send('hello');
-    await new Promise(f => xhr.onload = f);
+    await new Promise(f => (xhr.onload = f));
     return events;
   });
   expect(events).toEqual(['loadstart', 'progress', 'load', 'loadend']);
@@ -243,17 +270,26 @@ it('window.GestureEvent in WebKit', async ({ page, server, browserName }) => {
 
 it('requestFullscreen', async ({ page, server, browserName, headless }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22832' });
-  it.fixme(browserName === 'firefox' && !headless, 'Error: Request for fullscreen was denied because requesting element is not in the currently focused tab');
+  it.fixme(
+    browserName === 'firefox' && !headless,
+    'Error: Request for fullscreen was denied because requesting element is not in the currently focused tab'
+  );
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(() => {
     const result = new Promise(resolve => document.addEventListener('fullscreenchange', resolve));
-    void document.documentElement.requestFullscreen().then(() => console.log('success')).catch(e => console.log(e));
+    void document.documentElement
+      .requestFullscreen()
+      .then(() => console.log('success'))
+      .catch(e => console.log(e));
     return result;
   });
   expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBeTruthy();
   await page.evaluate(() => {
     const result = new Promise(resolve => document.addEventListener('fullscreenchange', resolve));
-    void document.exitFullscreen().then(() => console.log('success')).catch(e => console.log(e));
+    void document
+      .exitFullscreen()
+      .then(() => console.log('success'))
+      .catch(e => console.log(e));
     return result;
   });
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBeFalsy();
@@ -264,15 +300,17 @@ it('should send no Content-Length header for GET requests with a Content-Type', 
   await page.goto(server.EMPTY_PAGE);
   const [request] = await Promise.all([
     server.waitForRequest('/empty.html'),
-    page.evaluate(() => fetch('/empty.html', {
-      'headers': { 'Content-Type': 'application/json' },
-      'method': 'GET'
-    }))
+    page.evaluate(() =>
+      fetch('/empty.html', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'GET',
+      })
+    ),
   ]);
   expect(request.headers['content-length']).toBe(undefined);
 });
 
-it('Intl.ListFormat should work', async ({ page, server, browserName }) => {
+it('Intl.ListFormat should work', async ({ page, server, browserName: _browserName }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/23978' });
   await page.goto(server.EMPTY_PAGE);
   const formatted = await page.evaluate(() => {
@@ -289,7 +327,7 @@ it('Intl.ListFormat should work', async ({ page, server, browserName }) => {
 it('service worker should cover the iframe', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29267' });
 
-  server.setRoute('/sw.html', (req, res) => {
+  server.setRoute('/sw.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`
       <script>
         window.registrationPromise = navigator.serviceWorker.register('sw.js');
@@ -298,11 +336,11 @@ it('service worker should cover the iframe', async ({ page, server }) => {
     `);
   });
 
-  server.setRoute('/iframe.html', (req, res) => {
+  server.setRoute('/iframe.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`<div>from the server</div>`);
   });
 
-  server.setRoute('/sw.js', (req, res) => {
+  server.setRoute('/sw.js', (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/javascript' }).end(`
       const kIframeHtml = "<div>from the service worker</div>";
 
@@ -337,13 +375,13 @@ it('service worker should cover the iframe', async ({ page, server }) => {
 it('service worker should register in an iframe', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29267' });
 
-  server.setRoute('/main.html', (req, res) => {
+  server.setRoute('/main.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`
       <iframe src='/dir/iframe.html'></iframe>
     `);
   });
 
-  server.setRoute('/dir/iframe.html', (req, res) => {
+  server.setRoute('/dir/iframe.html', (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`
       <script>
         window.registrationPromise = navigator.serviceWorker.register('sw.js');
@@ -352,7 +390,7 @@ it('service worker should register in an iframe', async ({ page, server }) => {
     `);
   });
 
-  server.setRoute('/dir/sw.js', (req, res) => {
+  server.setRoute('/dir/sw.js', (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/javascript' }).end(`
       const kIframeHtml = "<div>from the service worker</div>";
 
@@ -383,30 +421,41 @@ it('service worker should register in an iframe', async ({ page, server }) => {
   expect(response).toBe('responseFromServiceWorker');
 });
 
-it('should be able to render avif images', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/32673',
+it(
+  'should be able to render avif images',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/32673',
+    },
+  },
+  async ({ page, server, browserName, platform, isFrozenWebkit }) => {
+    it.skip(browserName === 'webkit' && platform === 'win32');
+    it.skip(isFrozenWebkit);
+    await page.goto(server.EMPTY_PAGE);
+    await page.setContent(`<img src="${server.PREFIX}/rgb.avif" onerror="window.error = true">`);
+    await expect
+      .poll(() => page.locator('img').boundingBox())
+      .toEqual(
+        expect.objectContaining({
+          width: 128,
+          height: 128,
+        })
+      );
+    expect(await page.evaluate(() => (window as any).error)).toBe(undefined);
   }
-}, async ({ page, server, browserName, platform, isFrozenWebkit }) => {
-  it.skip(browserName === 'webkit' && platform === 'win32');
-  it.skip(isFrozenWebkit);
-  await page.goto(server.EMPTY_PAGE);
-  await page.setContent(`<img src="${server.PREFIX}/rgb.avif" onerror="window.error = true">`);
-  await expect.poll(() => page.locator('img').boundingBox()).toEqual(expect.objectContaining({
-    width: 128,
-    height: 128,
-  }));
-  expect(await page.evaluate(() => (window as any).error)).toBe(undefined);
-});
+);
 
-it('should not crash when clicking a label with a <input type="file"/>', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/33257'
-  }
-}, async ({ page }) => {
-  await page.setContent(`
+it(
+  'should not crash when clicking a label with a <input type="file"/>',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/33257',
+    },
+  },
+  async ({ page }) => {
+    await page.setContent(`
     <form>
       <label>
         A second file
@@ -414,40 +463,47 @@ it('should not crash when clicking a label with a <input type="file"/>', {
       </label>
     </form>
   `);
-  const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('A second file').click();
-  const fileChooser = await fileChooserPromise;
-  expect(fileChooser.page()).toBe(page);
-});
-
-it('should not crash when clicking a color input', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/33864'
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByText('A second file').click();
+    const fileChooser = await fileChooserPromise;
+    expect(fileChooser.page()).toBe(page);
   }
-}, async ({ page }) => {
+);
 
-  await page.setContent('<input type="color">');
-  const input = page.locator('input');
+it(
+  'should not crash when clicking a color input',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/33864',
+    },
+  },
+  async ({ page }) => {
+    await page.setContent('<input type="color">');
+    const input = page.locator('input');
 
-  await expect(input).toBeVisible();
-  await input.click();
-  await expect(input).toBeVisible();
-});
-
-it('should not auto play audio', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/33590'
+    await expect(input).toBeVisible();
+    await input.click();
+    await expect(input).toBeVisible();
   }
-}, async ({ page, browserName, isWindows }) => {
-  it.skip(browserName === 'webkit' && isWindows, 'audio does not play at all');
-  it.skip(process.env.PW_CLOCK === 'frozen', 'no way to inject real setTimeout');
-  await page.route('**/*', async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'text/html',
-      body: `
+);
+
+it(
+  'should not auto play audio',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/33590',
+    },
+  },
+  async ({ page, browserName, isWindows }) => {
+    it.skip(browserName === 'webkit' && isWindows, 'audio does not play at all');
+    it.skip(process.env.PW_CLOCK === 'frozen', 'no way to inject real setTimeout');
+    await page.route('**/*', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `
       <script>
         async function onLoad() {
           const log = document.getElementById('log');
@@ -465,41 +521,52 @@ it('should not auto play audio', {
       <body onload="onLoad()">
       <div id="log"></div>
       </body>`,
+      });
     });
-  });
-  await page.goto('http://127.0.0.1/audio.html');
-  if (browserName === 'webkit')
-    await expect(page.locator('#log')).toHaveText(/State: (interrupted|suspended)/);
-  else
-    await expect(page.locator('#log')).toHaveText('State: suspended');
-});
-
-it('should not crash on feature detection for PublicKeyCredential', {
-  annotation: [{
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/35433'
-  }, {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/43711'
-  }]
-}, async ({ page, server, context }) => {
-  await page.goto(server.EMPTY_PAGE);
-  expect(await page.evaluate(() => typeof PublicKeyCredential)).toBe('function');
-  expect(await page.evaluate(() => PublicKeyCredential.name)).toBe('PublicKeyCredential');
-  expect(await page.evaluate(() => ({}) instanceof PublicKeyCredential)).toBe(false);
-  expect(await page.evaluate(() => {
-    try {
-      new PublicKeyCredential();
-      return false;
-    } catch (e) {
-      return e instanceof TypeError;
+    await page.goto('http://127.0.0.1/audio.html');
+    if (browserName === 'webkit') {
+      await expect(page.locator('#log')).toHaveText(/State: (interrupted|suspended)/);
+    } else {
+      await expect(page.locator('#log')).toHaveText('State: suspended');
     }
-  })).toBe(true);
-  await page.evaluate(async () => {
-    await PublicKeyCredential.getClientCapabilities();
-    await PublicKeyCredential.isConditionalMediationAvailable();
-    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  });
-  await context.credentials.install();
-  expect(await page.evaluate(() => typeof PublicKeyCredential)).toBe('function');
-});
+  }
+);
+
+it(
+  'should not crash on feature detection for PublicKeyCredential',
+  {
+    annotation: [
+      {
+        type: 'issue',
+        description: 'https://github.com/microsoft/playwright/issues/35433',
+      },
+      {
+        type: 'issue',
+        description: 'https://github.com/microsoft/playwright/issues/43711',
+      },
+    ],
+  },
+  async ({ page, server, context }) => {
+    await page.goto(server.EMPTY_PAGE);
+    expect(await page.evaluate(() => typeof PublicKeyCredential)).toBe('function');
+    expect(await page.evaluate(() => PublicKeyCredential.name)).toBe('PublicKeyCredential');
+    expect(await page.evaluate(() => ({}) instanceof PublicKeyCredential)).toBe(false);
+    expect(
+      await page.evaluate(() => {
+        try {
+          new PublicKeyCredential();
+          return false;
+        } catch (e) {
+          return e instanceof TypeError;
+        }
+      })
+    ).toBe(true);
+    await page.evaluate(async () => {
+      await PublicKeyCredential.getClientCapabilities();
+      await PublicKeyCredential.isConditionalMediationAvailable();
+      await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    });
+    await context.credentials.install();
+    expect(await page.evaluate(() => typeof PublicKeyCredential)).toBe('function');
+  }
+);

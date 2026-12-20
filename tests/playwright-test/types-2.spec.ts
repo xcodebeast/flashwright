@@ -76,7 +76,7 @@ test('basics should work', async ({ runTSC }) => {
       test.describe.skip('title', { tag: '@foo' }, () => {});
       test.describe.fixme('title', { tag: '@foo' }, () => {});
       test.describe.only('title', { tag: '@foo' }, () => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -93,7 +93,7 @@ test('can pass sync functions everywhere', async ({ runTSC }) => {
       test.beforeAll(() => {});
       test.afterAll(() => {});
       test('my test', ({ foo }) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -106,7 +106,7 @@ test('can return anything from hooks', async ({ runTSC }) => {
       test.afterEach(() => 123);
       test.beforeAll(() => [123]);
       test.afterAll(() => ({ a: 123 }));
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -117,7 +117,7 @@ test('can return anything from test body', async ({ runTSC }) => {
       import { test } from '@playwright/test';
       test('sync body', () => 123);
       test('async body', async () => ({ ok: true }));
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -195,7 +195,7 @@ test('test.extend options should check types', async ({ runTSC }) => {
       test6('my test', async ({ bar, hey }) => {});
       // @ts-expect-error
       test6('my test', async ({ qux }) => {});
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -219,7 +219,7 @@ test('step should inherit return type from its callback ', async ({ runTSC }) =>
         await test.step('my step', async () => { });
         const good2: string = await test.step('my step', () => 'foo');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
@@ -235,14 +235,17 @@ test('step.skip returns void ', async ({ runTSC }) => {
           return 2024;
         });
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
 });
 
-test('calling custom matcher on expect.poll should return Promise', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35635' } }, async ({ runTSC }) => {
-  const result = await runTSC({
-    'a.spec.ts': `
+test(
+  'calling custom matcher on expect.poll should return Promise',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35635' } },
+  async ({ runTSC }) => {
+    const result = await runTSC({
+      'a.spec.ts': `
       import { test, expect as baseExpect } from '@playwright/test';
       const expect = baseExpect.extend({
         toBeFoo(actual) {
@@ -256,7 +259,8 @@ test('calling custom matcher on expect.poll should return Promise', { annotation
         const pollingPromise: Promise<any> = expect.poll(() => 'foo').toBeFoo();
         await pollingPromise;
       });
-    `
-  });
-  expect(result.exitCode).toBe(0);
-});
+    `,
+    });
+    expect(result.exitCode).toBe(0);
+  }
+);

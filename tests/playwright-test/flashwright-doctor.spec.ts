@@ -22,10 +22,13 @@ const passing = `
 `;
 
 test('doctor reports a healthy project', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `export default { projects: [{ name: 'chromium' }] };`,
-    'a.spec.ts': passing,
-  }, 'doctor');
+  const result = await runCLICommand(
+    {
+      'playwright.config.ts': `export default { projects: [{ name: 'chromium' }] };`,
+      'a.spec.ts': passing,
+    },
+    'doctor'
+  );
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain('✓ Node.js v');
   expect(result.stdout).toMatch(/✓ Flashwright \d+\.\d+\.\d+/);
@@ -37,41 +40,59 @@ test('doctor reports a healthy project', async ({ runCLICommand }) => {
 });
 
 test('doctor reports what would stop a run', async ({ startCLICommand }) => {
-  const child = await startCLICommand({
-    'playwright.config.ts': `export default { projects: [
+  const child = await startCLICommand(
+    {
+      'playwright.config.ts': `export default { projects: [
       { name: 'empty', testDir: 'nothing-here' },
       { name: 'custom', use: { launchOptions: { executablePath: '/does/not/exist' } } },
       { name: 'headed', use: { headless: false } },
     ] };`,
-    'a.spec.ts': passing,
-  }, 'doctor', [], {}, { DISPLAY: undefined, WAYLAND_DISPLAY: undefined, AI_AGENT: 'some-agent' });
+      'a.spec.ts': passing,
+    },
+    'doctor',
+    [],
+    {},
+    { DISPLAY: undefined, WAYLAND_DISPLAY: undefined, AI_AGENT: 'some-agent' }
+  );
   const { exitCode } = await child.exited;
   expect(exitCode).toBe(1);
   expect(child.output).toContain('! Project empty: no test files');
   expect(child.output).toContain('✗ Browser at /does/not/exist does not exist (used by custom)');
-  if (process.platform === 'linux')
+  if (process.platform === 'linux') {
     expect(child.output).toContain('✗ No display for headed projects: Project headed');
+  }
   expect(child.output).toContain('· Agent mode: on (AI_AGENT is set)');
   expect(child.output).toMatch(/\d problems?, 1 warning\./);
 });
 
 test('doctor reports a config that does not load', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `throw new Error('broken config');`,
-  }, 'doctor', ['--json']);
+  const result = await runCLICommand(
+    {
+      'playwright.config.ts': `throw new Error('broken config');`,
+    },
+    'doctor',
+    ['--json']
+  );
   expect(result.exitCode).toBe(1);
   const report = JSON.parse(result.stdout);
   expect(report.ok).toBe(false);
-  expect(report.checks).toContainEqual({ level: 'error', title: 'Config does not load', details: expect.arrayContaining([expect.stringContaining('broken config')]) });
+  expect(report.checks).toContainEqual({
+    level: 'error',
+    title: 'Config does not load',
+    details: expect.arrayContaining([expect.stringContaining('broken config')]),
+  });
 });
 
 test('doctor finds a second copy of Playwright', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `export default {};`,
-    'a.spec.ts': passing,
-    'node_modules/@playwright/test/package.json': JSON.stringify({ name: '@playwright/test', version: '1.50.0' }),
-    'node_modules/playwright/package.json': JSON.stringify({ name: 'playwright', version: '1.50.0' }),
-  }, 'doctor');
+  const result = await runCLICommand(
+    {
+      'playwright.config.ts': `export default {};`,
+      'a.spec.ts': passing,
+      'node_modules/@playwright/test/package.json': JSON.stringify({ name: '@playwright/test', version: '1.50.0' }),
+      'node_modules/playwright/package.json': JSON.stringify({ name: 'playwright', version: '1.50.0' }),
+    },
+    'doctor'
+  );
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toContain(`✗ The project's @playwright/test is another copy of Playwright (1.50.0)`);
 });

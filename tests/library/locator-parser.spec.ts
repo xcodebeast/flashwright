@@ -16,12 +16,20 @@
 
 import { test as it, expect as baseExpect } from '@playwright/test';
 import { iso } from '../../packages/playwright-core/lib/coreBundle';
-import { getByAltTextSelector, getByLabelSelector, getByPlaceholderSelector, getByRoleSelector, getByTestIdSelector, getByTextSelector, getByTitleSelector } from '../../packages/isomorphic/locatorUtils';
+import {
+  getByAltTextSelector,
+  getByLabelSelector,
+  getByPlaceholderSelector,
+  getByRoleSelector,
+  getByTestIdSelector,
+  getByTextSelector,
+  getByTitleSelector,
+} from '../../packages/isomorphic/locatorUtils';
 import type { FrameLocator, Locator, Page } from 'playwright-core';
 
 const { asLocators, kAnyFrameSelector, parseSelector, stringifySelector, unsafeLocatorOrSelectorAsSelector } = iso;
 
-// Client sources only type-check with the packages tsconfig, so they are loaded at runtime.
+/** Client sources only type-check with the packages tsconfig, so they are loaded at runtime. */
 const client: {
   Locator: new (frame: null, selector: string, options?: object) => Locator & { _selector: string };
   FrameLocator: new (frame: null, selector: string) => FrameLocator & { _frameSelector: string };
@@ -33,9 +41,9 @@ type Language = 'javascript' | 'python' | 'java' | 'csharp';
 type AriaRole = Parameters<Page['getByRole']>[0];
 type Built = Locator | FrameLocator;
 type Receiver = 'Page' | 'Locator' | 'FrameLocator';
-type Call = { method: string, args: any[] };
+type Call = { method: string; args: any[] };
 
-// One of the ways a user may format a locator in a given language.
+/** One of the ways a user may format a locator in a given language. */
 type Style = {
   name: string;
   quote: string;
@@ -52,7 +60,7 @@ type Styles = Partial<Record<Language, Style[]>>;
 
 const kLanguages: Language[] = ['javascript', 'python', 'java', 'csharp'];
 
-// The most common way to write a locator in each language.
+/** The most common way to write a locator in each language. */
 const kDefaultStyles: Styles = {
   javascript: [{ name: 'single quotes', quote: `'` }],
   python: [{ name: 'double quotes', quote: '"', rawRegex: true }],
@@ -60,7 +68,7 @@ const kDefaultStyles: Styles = {
   csharp: [{ name: 'default', quote: '"' }],
 };
 
-// Quotes and formatting that matter for string escaping and tokenizing.
+/** Quotes and formatting that matter for string escaping and tokenizing. */
 const kAllStyles: Styles = {
   javascript: [
     { name: 'single quotes', quote: `'` },
@@ -153,14 +161,88 @@ const kSelectors = [
 ];
 
 const kRoles: AriaRole[] = [
-  'alert', 'alertdialog', 'application', 'article', 'banner', 'blockquote', 'button', 'caption', 'cell', 'checkbox',
-  'code', 'columnheader', 'combobox', 'complementary', 'contentinfo', 'definition', 'deletion', 'dialog', 'directory',
-  'document', 'emphasis', 'feed', 'figure', 'form', 'generic', 'grid', 'gridcell', 'group', 'heading', 'img', 'insertion',
-  'link', 'list', 'listbox', 'listitem', 'log', 'main', 'marquee', 'math', 'meter', 'menu', 'menubar', 'menuitem',
-  'menuitemcheckbox', 'menuitemradio', 'navigation', 'none', 'note', 'option', 'paragraph', 'presentation', 'progressbar',
-  'radio', 'radiogroup', 'region', 'row', 'rowgroup', 'rowheader', 'scrollbar', 'search', 'searchbox', 'separator',
-  'slider', 'spinbutton', 'status', 'strong', 'subscript', 'superscript', 'switch', 'tab', 'table', 'tablist', 'tabpanel',
-  'term', 'textbox', 'time', 'timer', 'toolbar', 'tooltip', 'tree', 'treegrid', 'treeitem',
+  'alert',
+  'alertdialog',
+  'application',
+  'article',
+  'banner',
+  'blockquote',
+  'button',
+  'caption',
+  'cell',
+  'checkbox',
+  'code',
+  'columnheader',
+  'combobox',
+  'complementary',
+  'contentinfo',
+  'definition',
+  'deletion',
+  'dialog',
+  'directory',
+  'document',
+  'emphasis',
+  'feed',
+  'figure',
+  'form',
+  'generic',
+  'grid',
+  'gridcell',
+  'group',
+  'heading',
+  'img',
+  'insertion',
+  'link',
+  'list',
+  'listbox',
+  'listitem',
+  'log',
+  'main',
+  'marquee',
+  'math',
+  'meter',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'navigation',
+  'none',
+  'note',
+  'option',
+  'paragraph',
+  'presentation',
+  'progressbar',
+  'radio',
+  'radiogroup',
+  'region',
+  'row',
+  'rowgroup',
+  'rowheader',
+  'scrollbar',
+  'search',
+  'searchbox',
+  'separator',
+  'slider',
+  'spinbutton',
+  'status',
+  'strong',
+  'subscript',
+  'superscript',
+  'switch',
+  'tab',
+  'table',
+  'tablist',
+  'tabpanel',
+  'term',
+  'textbox',
+  'time',
+  'timer',
+  'toolbar',
+  'tooltip',
+  'tree',
+  'treegrid',
+  'treeitem',
 ];
 
 const kTextMethods = ['getByText', 'getByLabel', 'getByPlaceholder', 'getByAltText', 'getByTitle'] as const;
@@ -168,18 +250,23 @@ const kTextMethods = ['getByText', 'getByLabel', 'getByPlaceholder', 'getByAltTe
 const recordedCalls = new WeakMap<object, Call[]>();
 
 function record(calls: Call[]): any {
-  const recorder = new Proxy({}, {
-    get: (_, method) => typeof method === 'string' && method !== 'then' ? (...args: any[]) => record([...calls, { method, args }]) : undefined,
-  });
+  const recorder = new Proxy(
+    {},
+    {
+      get: (_, method) => (typeof method === 'string' && method !== 'then' ? (...args: any[]) => record([...calls, { method, args }]) : undefined),
+    }
+  );
   recordedCalls.set(recorder, calls);
   return recorder;
 }
 
-// Records API calls instead of building selectors. Each recorded locator is replayed
-// on client locators for the expected selector, and rendered as code in every language.
+/**
+ * Records API calls instead of building selectors. Each recorded locator is replayed
+ * on client locators for the expected selector, and rendered as code in every language.
+ */
 const $: Page = record([]);
 
-// Page methods that start a locator chain.
+/** Page methods that start a locator chain. */
 const kPageSelectors: Record<string, (...args: any[]) => string> = {
   getByAltText: getByAltTextSelector,
   getByLabel: getByLabelSelector,
@@ -197,7 +284,7 @@ const java = (code: string) => parse('java', code);
 const csharp = (code: string) => parse('csharp', code);
 
 const expect = baseExpect.extend({
-  // The locator parses in every language and style into the selector that the API builds.
+  /** The locator parses in every language and style into the selector that the API builds. */
   toParse(built: Built, styles: Styles = kDefaultStyles, testIdAttributeName = 'data-testid') {
     const expected = selectorOf(built);
     const failures: string[] = [];
@@ -205,26 +292,28 @@ const expect = baseExpect.extend({
       for (const style of styles[lang] ?? []) {
         const code = render(lang, built, style);
         const received = parse(lang, code, testIdAttributeName);
-        if (received !== expected)
+        if (received !== expected) {
           failures.push(`${lang} (${style.name}): ${code.replace(/\s*\n\s*/g, ' ')}\nReceived: ${received}`);
+        }
       }
     }
     return { name: 'toParse', pass: !failures.length, message: () => `Expected: ${expected}\n\n${failures.join('\n\n')}` };
   },
 
-  // The locator cannot be parsed in any language.
+  /** The locator cannot be parsed in any language. */
   toBeRejected(built: Built) {
     const failures: string[] = [];
     for (const lang of kLanguages) {
       const code = render(lang, built, kDefaultStyles[lang][0]);
       const received = parse(lang, code);
-      if (!received.startsWith('Error'))
+      if (!received.startsWith('Error')) {
         failures.push(`${lang}: ${code}\nReceived: ${received}`);
+      }
     }
     return { name: 'toBeRejected', pass: !failures.length, message: () => `Expected: Error\n\n${failures.join('\n\n')}` };
   },
 
-  // Every locator that the generator produces for the selector parses back into the selector.
+  /** Every locator that the generator produces for the selector parses back into the selector. */
   toRoundTrip(value: Built | string, languages: Language[] = kLanguages) {
     const selector = typeof value === 'string' ? value : selectorOf(value);
     const expected = canonicalSelector(selector);
@@ -232,8 +321,9 @@ const expect = baseExpect.extend({
     for (const lang of languages) {
       for (const code of asLocators(lang, selector)) {
         const received = parse(lang, code);
-        if (received !== expected)
+        if (received !== expected) {
           failures.push(`${lang}: ${code}\nReceived: ${received}`);
+        }
       }
     }
     return { name: 'toRoundTrip', pass: !failures.length, message: () => `Expected: ${expected}\n\n${failures.join('\n\n')}` };
@@ -251,8 +341,9 @@ it('should parse getByText, getByLabel, getByPlaceholder, getByAltText and getBy
       expect.soft($[method](text, { exact: true })).toParse(kAllStyles);
       expect.soft($[method](text, { exact: false })).toParse(kAllStyles);
     }
-    for (const regex of kRegexes)
+    for (const regex of kRegexes) {
       expect.soft($[method](regex)).toParse(kAllStyles);
+    }
     expect.soft($[method]('Hello', {})).toParse();
     expect.soft($[method](/hello/i, { exact: true })).toParse();
     expect.soft($.locator('div')[method]('Hello')).toParse();
@@ -262,10 +353,12 @@ it('should parse getByText, getByLabel, getByPlaceholder, getByAltText and getBy
 });
 
 it('should parse getByTestId', () => {
-  for (const text of kTexts)
+  for (const text of kTexts) {
     expect.soft($.getByTestId(text)).toParse(kAllStyles);
-  for (const regex of kRegexes)
+  }
+  for (const regex of kRegexes) {
     expect.soft($.getByTestId(regex)).toParse(kAllStyles);
+  }
   expect.soft($.locator('form').getByTestId('submit')).toParse();
   expect.soft($.frameLocator('iframe').getByTestId('submit')).toParse();
 });
@@ -280,17 +373,21 @@ it('should parse getByTestId with a custom test id attribute', () => {
   }
 });
 
-it('should parse getByRef', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43159' },
-}, () => {
-  expect.soft($.getByRef('e5')).toParse();
-  expect.soft($.getByRef('f1e3')).toParse();
-  expect.soft($.getByRef('e5').first()).toParse();
-  expect.soft($.getByRef('e5').locator('span')).toParse();
-  expect.soft($.getByRef('e5').contentFrame().getByRole('button')).toParse();
-  expect.soft($.locator('div').filter({ has: $.getByRef('e3') })).toParse();
-  expect.soft($.locator('div').and($.getByRef('e3'))).toParse();
-});
+it(
+  'should parse getByRef',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43159' },
+  },
+  () => {
+    expect.soft($.getByRef('e5')).toParse();
+    expect.soft($.getByRef('f1e3')).toParse();
+    expect.soft($.getByRef('e5').first()).toParse();
+    expect.soft($.getByRef('e5').locator('span')).toParse();
+    expect.soft($.getByRef('e5').contentFrame().getByRole('button')).toParse();
+    expect.soft($.locator('div').filter({ has: $.getByRef('e3') })).toParse();
+    expect.soft($.locator('div').and($.getByRef('e3'))).toParse();
+  }
+);
 
 it('should parse getByRole with every role', () => {
   for (const role of kRoles) {
@@ -320,7 +417,22 @@ it('should parse getByRole options', () => {
   expect.soft($.getByRole('button', { name: /submit/i, exact: true })).toParse();
   expect.soft($.getByRole('alert', { name: /upload/i, description: 'doc.pdf' })).toParse();
   expect.soft($.getByRole('alert', { name: 'Upload', description: /doc\.pdf/, exact: true })).toParse();
-  expect.soft($.getByRole('checkbox', { checked: true, disabled: false, selected: true, expanded: false, includeHidden: true, level: 2, name: 'Agree', description: 'Terms', pressed: false, exact: true })).toParse();
+  expect
+    .soft(
+      $.getByRole('checkbox', {
+        checked: true,
+        disabled: false,
+        selected: true,
+        expanded: false,
+        includeHidden: true,
+        level: 2,
+        name: 'Agree',
+        description: 'Terms',
+        pressed: false,
+        exact: true,
+      })
+    )
+    .toParse();
 });
 
 it('should parse getByRole name and description', () => {
@@ -346,7 +458,22 @@ it('should parse getByRole options in any order', () => {
   expect.soft($.getByRole('checkbox', { name: 'Agree', checked: true })).toParse();
   expect.soft($.getByRole('treeitem', { expanded: true, selected: false, disabled: true })).toParse();
   expect.soft($.getByRole('button', { includeHidden: true, checked: false })).toParse();
-  expect.soft($.getByRole('checkbox', { pressed: false, description: 'Terms', name: 'Agree', level: 2, includeHidden: true, expanded: false, selected: true, disabled: false, checked: true, exact: true })).toParse();
+  expect
+    .soft(
+      $.getByRole('checkbox', {
+        pressed: false,
+        description: 'Terms',
+        name: 'Agree',
+        level: 2,
+        includeHidden: true,
+        expanded: false,
+        selected: true,
+        disabled: false,
+        checked: true,
+        exact: true,
+      })
+    )
+    .toParse();
 });
 
 it('should parse locator with a selector', () => {
@@ -364,7 +491,14 @@ it('should parse locator and filter options', () => {
   expect.soft($.locator('section').locator($.getByRole('button'), { hasText: 'Hello' })).toParse();
   expect.soft($.locator('div').filter({ visible: true, hasNot: $.locator('a'), has: $.locator('b'), hasNotText: 'x', hasText: 'y' })).toParse();
   expect.soft($.locator('div', { hasNot: $.locator('a'), hasText: 'y' })).toParse();
-  expect.soft($.locator('div').filter({ hasText: 'a' }).filter({ hasText: 'b' }).filter({ has: $.locator('c') })).toParse();
+  expect
+    .soft(
+      $.locator('div')
+        .filter({ hasText: 'a' })
+        .filter({ hasText: 'b' })
+        .filter({ has: $.locator('c') })
+    )
+    .toParse();
 
   const values = [
     { hasText: 'Hello', hasNotText: 'Bye', has: $.getByRole('button'), hasNot: $.getByText('Sold out'), visible: true },
@@ -376,12 +510,14 @@ it('should parse locator and filter options', () => {
     for (let mask = 1; mask < 1 << keys.length; ++mask) {
       const options: any = {};
       keys.forEach((key, index) => {
-        if (mask & (1 << index))
+        if (mask & (1 << index)) {
           options[key] = value[key];
+        }
       });
       expect.soft($.locator('div').filter(options)).toParse(kAllStyles);
-      if ('visible' in options)
+      if ('visible' in options) {
         continue;
+      }
       expect.soft($.locator('div', options)).toParse(kAllStyles);
       expect.soft($.frameLocator('iframe').locator('div', options)).toParse(kAllStyles);
     }
@@ -391,8 +527,9 @@ it('should parse locator and filter options', () => {
 it('should parse first, last, nth and visible', () => {
   expect.soft($.locator('li').first()).toParse();
   expect.soft($.locator('li').last()).toParse();
-  for (const index of [0, 1, 2, 10, -1, -2])
+  for (const index of [0, 1, 2, 10, -1, -2]) {
     expect.soft($.locator('li').nth(index)).toParse();
+  }
   expect.soft($.locator('li').visible()).toParse();
   expect.soft($.locator('li').visible().first()).toParse();
   expect.soft($.locator('li').first().visible()).toParse();
@@ -402,34 +539,38 @@ it('should parse first, last, nth and visible', () => {
   expect.soft($.getByText('Item').visible().nth(-1)).toParse();
 });
 
-it('should parse and, or, locator and within with a locator argument', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43159' },
-}, () => {
-  const inners = [
-    $.locator('span'),
-    $.getByRole('button', { name: 'OK' }),
-    $.getByText('Say "hi"', { exact: true }),
-    $.getByTitle(/it's/i),
-    $.locator('div').first(),
-    $.getByTestId('x').filter({ hasText: 'y' }),
-    $.locator('a').and($.locator('.b')).or($.locator('.c')),
-    $.getByRole('cell').within($.getByRole('row')),
-  ];
-  for (const inner of inners) {
-    expect.soft($.locator('div').and(inner)).toParse();
-    expect.soft($.locator('div').or(inner)).toParse();
-    expect.soft($.locator('div').locator(inner)).toParse();
-    expect.soft($.locator('div').within(inner)).toParse();
-    expect.soft(inner.within($.locator('table'))).toParse();
-    expect.soft(inner.and($.locator('div')).first()).toParse();
+it(
+  'should parse and, or, locator and within with a locator argument',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43159' },
+  },
+  () => {
+    const inners = [
+      $.locator('span'),
+      $.getByRole('button', { name: 'OK' }),
+      $.getByText('Say "hi"', { exact: true }),
+      $.getByTitle(/it's/i),
+      $.locator('div').first(),
+      $.getByTestId('x').filter({ hasText: 'y' }),
+      $.locator('a').and($.locator('.b')).or($.locator('.c')),
+      $.getByRole('cell').within($.getByRole('row')),
+    ];
+    for (const inner of inners) {
+      expect.soft($.locator('div').and(inner)).toParse();
+      expect.soft($.locator('div').or(inner)).toParse();
+      expect.soft($.locator('div').locator(inner)).toParse();
+      expect.soft($.locator('div').within(inner)).toParse();
+      expect.soft(inner.within($.locator('table'))).toParse();
+      expect.soft(inner.and($.locator('div')).first()).toParse();
+    }
+    expect.soft($.getByRole('cell').nth(2).within($.getByRole('row'))).toParse();
+    expect.soft($.getByRole('cell').within($.getByRole('row')).first()).toParse();
+    expect.soft($.getByRole('cell').within($.getByRole('row').within($.getByRole('table')))).toParse();
+    expect.soft($.frameLocator('iframe').getByRole('cell').within($.locator('tr'))).toParse();
+    expect.soft($.locator('a').or($.locator('b')).or($.locator('c'))).toParse();
+    expect.soft($.locator('a').and($.locator('b').and($.locator('c')))).toParse();
   }
-  expect.soft($.getByRole('cell').nth(2).within($.getByRole('row'))).toParse();
-  expect.soft($.getByRole('cell').within($.getByRole('row')).first()).toParse();
-  expect.soft($.getByRole('cell').within($.getByRole('row').within($.getByRole('table')))).toParse();
-  expect.soft($.frameLocator('iframe').getByRole('cell').within($.locator('tr'))).toParse();
-  expect.soft($.locator('a').or($.locator('b')).or($.locator('c'))).toParse();
-  expect.soft($.locator('a').and($.locator('b').and($.locator('c')))).toParse();
-});
+);
 
 it('should parse chained refinements', () => {
   const atoms: Locator[] = [
@@ -462,12 +603,14 @@ it('should parse chained refinements', () => {
     locator => locator.frameLocator('iframe').getByText('y'),
   ];
   for (const atom of atoms) {
-    for (const refine of refinements)
+    for (const refine of refinements) {
       expect.soft(refine(atom)).toParse();
+    }
   }
   for (const first of refinements) {
-    for (const second of refinements)
+    for (const second of refinements) {
       expect.soft(second(first($.locator('div')))).toParse();
+    }
   }
 });
 
@@ -526,165 +669,220 @@ it('should parse FrameLocator.locator with a locator argument', () => {
   expect.soft($.frameLocator().locator($.getByRole('button'))).toParse();
 });
 
-it('should parse owner', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43183' },
-}, () => {
-  expect.soft($.frameLocator('iframe').owner()).toParse();
-  expect.soft($.locator('iframe').contentFrame().owner()).toParse();
-  expect.soft($.frameLocator('iframe').first().owner()).toParse();
-  expect.soft($.frameLocator('iframe').nth(2).owner()).toParse();
-  expect.soft($.frameLocator('#outer').frameLocator('#inner').owner()).toParse();
-  expect.soft($.frameLocator('iframe').owner().locator('..')).toParse();
-  expect.soft($.frameLocator('iframe').owner().first()).toParse();
-  expect.soft($.frameLocator('iframe').owner().contentFrame().locator('body')).toParse();
-  expect.soft($.locator('div').filter({ has: $.frameLocator('iframe').owner() })).toParse();
-});
+it(
+  'should parse owner',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43183' },
+  },
+  () => {
+    expect.soft($.frameLocator('iframe').owner()).toParse();
+    expect.soft($.locator('iframe').contentFrame().owner()).toParse();
+    expect.soft($.frameLocator('iframe').first().owner()).toParse();
+    expect.soft($.frameLocator('iframe').nth(2).owner()).toParse();
+    expect.soft($.frameLocator('#outer').frameLocator('#inner').owner()).toParse();
+    expect.soft($.frameLocator('iframe').owner().locator('..')).toParse();
+    expect.soft($.frameLocator('iframe').owner().first()).toParse();
+    expect.soft($.frameLocator('iframe').owner().contentFrame().locator('body')).toParse();
+    expect.soft($.locator('div').filter({ has: $.frameLocator('iframe').owner() })).toParse();
+  }
+);
 
-it('should parse describe', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43181' },
-}, () => {
-  expect.soft($.getByTestId('btn-sub').describe('Subscribe button')).toParse();
-  expect.soft($.locator('div').describe('Say "hi"')).toParse();
-  expect.soft($.locator('div').describe(`It's here`)).toParse();
-  expect.soft($.getByRole('button').describe('Submit').first()).toParse();
-  expect.soft($.getByRole('button').describe('Submit').locator('span')).toParse();
-  expect.soft($.locator('div').filter({ has: $.getByText('x').describe('Inner') })).toParse();
-  expect.soft($.frameLocator('iframe').locator('div').describe('In frame')).toParse();
-  expect.soft($.locator('a').describe('A').or($.locator('b').describe('B'))).toParse();
-});
+it(
+  'should parse describe',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43181' },
+  },
+  () => {
+    expect.soft($.getByTestId('btn-sub').describe('Subscribe button')).toParse();
+    expect.soft($.locator('div').describe('Say "hi"')).toParse();
+    expect.soft($.locator('div').describe(`It's here`)).toParse();
+    expect.soft($.getByRole('button').describe('Submit').first()).toParse();
+    expect.soft($.getByRole('button').describe('Submit').locator('span')).toParse();
+    expect.soft($.locator('div').filter({ has: $.getByText('x').describe('Inner') })).toParse();
+    expect.soft($.frameLocator('iframe').locator('div').describe('In frame')).toParse();
+    expect.soft($.locator('a').describe('A').or($.locator('b').describe('B'))).toParse();
+  }
+);
 
 it('should parse deeply nested locators', () => {
-  expect.soft($.locator('section').filter({ has: $.locator('div').filter({ has: $.getByText('Say "hi"').and($.getByRole('link', { name: /a"b/ })) }) })).toParse(kAllStyles);
-  expect.soft($.getByRole('row').filter({ hasNot: $.getByRole('cell').or($.getByText(`It's`)) }).within($.getByRole('table').filter({ has: $.getByText('line1\nline2') }))).toParse(kAllStyles);
+  expect
+    .soft($.locator('section').filter({ has: $.locator('div').filter({ has: $.getByText('Say "hi"').and($.getByRole('link', { name: /a"b/ })) }) }))
+    .toParse(kAllStyles);
+  expect
+    .soft(
+      $.getByRole('row')
+        .filter({ hasNot: $.getByRole('cell').or($.getByText(`It's`)) })
+        .within($.getByRole('table').filter({ has: $.getByText('line1\nline2') }))
+    )
+    .toParse(kAllStyles);
   expect.soft($.locator('a').and($.locator('b').or($.locator('c').and($.locator('d').or($.getByText('C:\\path')))))).toParse(kAllStyles);
   expect.soft($.locator('ul').locator($.locator('li').filter({ has: $.locator('span').locator($.getByText('x >> y')) }))).toParse(kAllStyles);
   expect.soft($.locator('div', { has: $.locator('p', { has: $.locator('span', { hasText: '"quoted"' }) }) })).toParse(kAllStyles);
 });
 
-it('should parse generated locators', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42891' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43158' },
-  ],
-}, () => {
-  expect.soft($.getByTestId('Hello')).toRoundTrip();
-  expect.soft($.getByTestId('He"llo')).toRoundTrip();
-  expect.soft($.getByTestId(/He"llo/)).toRoundTrip();
-  expect.soft($.getByTestId(/He\\"llo/)).toRoundTrip();
-  expect.soft($.getByText('Hello', { exact: true })).toRoundTrip();
-  expect.soft($.getByText('Hello')).toRoundTrip();
-  expect.soft($.getByText(/Hello/)).toRoundTrip();
-  expect.soft($.getByText('hello my\nwo"rld')).toRoundTrip();
-  expect.soft($.getByText('hello       my     wo"rld')).toRoundTrip();
-  expect.soft($.getByText(/he\/\sl\nlo/)).toRoundTrip();
-  expect.soft($.getByText(/hel"lo/)).toRoundTrip();
-  expect.soft($.getByLabel('Name')).toRoundTrip();
-  expect.soft($.getByLabel('Last Name', { exact: true })).toRoundTrip();
-  expect.soft($.getByLabel(/Last\s+name/i)).toRoundTrip();
-  expect.soft($.getByLabel('hello my\nwo"rld')).toRoundTrip();
-  expect.soft($.getByPlaceholder('hello')).toRoundTrip();
-  expect.soft($.getByPlaceholder('Hello', { exact: true })).toRoundTrip();
-  expect.soft($.getByPlaceholder(/wor/i)).toRoundTrip();
-  expect.soft($.getByPlaceholder('hello my\nwo"rld')).toRoundTrip();
-  expect.soft($.getByPlaceholder(/he\/\sl\nlo/)).toRoundTrip();
-  expect.soft($.getByPlaceholder(/hel"lo/)).toRoundTrip();
-  expect.soft($.getByAltText('hello')).toRoundTrip();
-  expect.soft($.getByAltText('Hello', { exact: true })).toRoundTrip();
-  expect.soft($.getByAltText(/wor/i)).toRoundTrip();
-  expect.soft($.getByAltText('hello my\nwo"rld')).toRoundTrip();
-  expect.soft($.getByTitle('hello')).toRoundTrip();
-  expect.soft($.getByTitle('Hello', { exact: true })).toRoundTrip();
-  expect.soft($.getByTitle(/wor/i)).toRoundTrip();
-  expect.soft($.getByTitle('hello my\nwo"rld')).toRoundTrip();
-  expect.soft($.getByRole('button')).toRoundTrip();
-  expect.soft($.getByRole('heading', {})).toRoundTrip();
-  expect.soft($.getByRole('button', { name: 'Hello' })).toRoundTrip();
-  expect.soft($.getByRole('button', { name: /Hello/ })).toRoundTrip();
-  expect.soft($.getByRole('button', { name: 'He"llo', exact: true })).toRoundTrip();
-  expect.soft($.getByRole('button', { checked: true, pressed: false, level: 3 })).toRoundTrip();
-  expect.soft($.getByRole('alert', { name: 'Upload', description: 'doc.pdf' })).toRoundTrip();
-  expect.soft($.getByRole('alert', { description: 'doc.pdf' })).toRoundTrip();
-  expect.soft($.getByRole('alert', { description: /doc\.pdf/ })).toRoundTrip();
-  expect.soft($.getByRole('alert', { name: 'Upload', description: 'doc.pdf', exact: true })).toRoundTrip();
-  expect.soft($.locator('div').nth(3).first().last()).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ hasText: 'wo"rld\n' })).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ hasText: /wo\/\srld\n/ })).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ hasText: /wor"ld/ })).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ hasNotText: 'wo"rld\n' })).toRoundTrip();
-  expect.soft($.getByText('Hello').visible().locator('div')).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ visible: false }).locator('div')).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ has: $.locator('div').getByText('bye') })).toRoundTrip();
-  expect.soft($.getByText('Hello').filter({ hasNot: $.locator('div').getByText('bye') })).toRoundTrip();
-  expect.soft($.locator('section').filter({ has: $.locator('div').filter({ has: $.locator('span') }) }).filter({ hasText: 'foo' }).filter({ has: $.locator('a') })).toRoundTrip();
-  expect.soft($.locator('section').filter({ has: $.locator('div').filter({ hasNot: $.locator('span') }) }).filter({ hasText: 'foo' }).filter({ hasNot: $.locator('a') })).toRoundTrip();
-  expect.soft($.locator('section').filter({ hasText: 'foo', has: $.locator('div') }).locator('a')).toRoundTrip();
-  expect.soft($.locator('div', { hasText: 'foo' }).nth(0).filter({ has: $.locator('span', { hasNotText: 'bar' }).nth(-1) })).toRoundTrip();
-  expect.soft($.frameLocator('iframe').getByText('foo', { exact: true }).frameLocator('frame').first().frameLocator('iframe').locator('span')).toRoundTrip();
-  expect.soft($.frameLocator().getByText('foo').locator('span')).toRoundTrip();
-  expect.soft($.getByTitle('iframe title').contentFrame()).toRoundTrip();
-  expect.soft($.getByRole('row').locator($.getByRole('cell').nth(2))).toRoundTrip();
-  expect.soft($.locator('div').and($.getByText('foo')).or($.locator('span').locator($.locator('a'))).first()).toRoundTrip();
+it(
+  'should parse generated locators',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42891' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43158' },
+    ],
+  },
+  () => {
+    expect.soft($.getByTestId('Hello')).toRoundTrip();
+    expect.soft($.getByTestId('He"llo')).toRoundTrip();
+    expect.soft($.getByTestId(/He"llo/)).toRoundTrip();
+    expect.soft($.getByTestId(/He\\"llo/)).toRoundTrip();
+    expect.soft($.getByText('Hello', { exact: true })).toRoundTrip();
+    expect.soft($.getByText('Hello')).toRoundTrip();
+    expect.soft($.getByText(/Hello/)).toRoundTrip();
+    expect.soft($.getByText('hello my\nwo"rld')).toRoundTrip();
+    expect.soft($.getByText('hello       my     wo"rld')).toRoundTrip();
+    expect.soft($.getByText(/he\/\sl\nlo/)).toRoundTrip();
+    expect.soft($.getByText(/hel"lo/)).toRoundTrip();
+    expect.soft($.getByLabel('Name')).toRoundTrip();
+    expect.soft($.getByLabel('Last Name', { exact: true })).toRoundTrip();
+    expect.soft($.getByLabel(/Last\s+name/i)).toRoundTrip();
+    expect.soft($.getByLabel('hello my\nwo"rld')).toRoundTrip();
+    expect.soft($.getByPlaceholder('hello')).toRoundTrip();
+    expect.soft($.getByPlaceholder('Hello', { exact: true })).toRoundTrip();
+    expect.soft($.getByPlaceholder(/wor/i)).toRoundTrip();
+    expect.soft($.getByPlaceholder('hello my\nwo"rld')).toRoundTrip();
+    expect.soft($.getByPlaceholder(/he\/\sl\nlo/)).toRoundTrip();
+    expect.soft($.getByPlaceholder(/hel"lo/)).toRoundTrip();
+    expect.soft($.getByAltText('hello')).toRoundTrip();
+    expect.soft($.getByAltText('Hello', { exact: true })).toRoundTrip();
+    expect.soft($.getByAltText(/wor/i)).toRoundTrip();
+    expect.soft($.getByAltText('hello my\nwo"rld')).toRoundTrip();
+    expect.soft($.getByTitle('hello')).toRoundTrip();
+    expect.soft($.getByTitle('Hello', { exact: true })).toRoundTrip();
+    expect.soft($.getByTitle(/wor/i)).toRoundTrip();
+    expect.soft($.getByTitle('hello my\nwo"rld')).toRoundTrip();
+    expect.soft($.getByRole('button')).toRoundTrip();
+    expect.soft($.getByRole('heading', {})).toRoundTrip();
+    expect.soft($.getByRole('button', { name: 'Hello' })).toRoundTrip();
+    expect.soft($.getByRole('button', { name: /Hello/ })).toRoundTrip();
+    expect.soft($.getByRole('button', { name: 'He"llo', exact: true })).toRoundTrip();
+    expect.soft($.getByRole('button', { checked: true, pressed: false, level: 3 })).toRoundTrip();
+    expect.soft($.getByRole('alert', { name: 'Upload', description: 'doc.pdf' })).toRoundTrip();
+    expect.soft($.getByRole('alert', { description: 'doc.pdf' })).toRoundTrip();
+    expect.soft($.getByRole('alert', { description: /doc\.pdf/ })).toRoundTrip();
+    expect.soft($.getByRole('alert', { name: 'Upload', description: 'doc.pdf', exact: true })).toRoundTrip();
+    expect.soft($.locator('div').nth(3).first().last()).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ hasText: 'wo"rld\n' })).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ hasText: /wo\/\srld\n/ })).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ hasText: /wor"ld/ })).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ hasNotText: 'wo"rld\n' })).toRoundTrip();
+    expect.soft($.getByText('Hello').visible().locator('div')).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ visible: false }).locator('div')).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ has: $.locator('div').getByText('bye') })).toRoundTrip();
+    expect.soft($.getByText('Hello').filter({ hasNot: $.locator('div').getByText('bye') })).toRoundTrip();
+    expect
+      .soft(
+        $.locator('section')
+          .filter({ has: $.locator('div').filter({ has: $.locator('span') }) })
+          .filter({ hasText: 'foo' })
+          .filter({ has: $.locator('a') })
+      )
+      .toRoundTrip();
+    expect
+      .soft(
+        $.locator('section')
+          .filter({ has: $.locator('div').filter({ hasNot: $.locator('span') }) })
+          .filter({ hasText: 'foo' })
+          .filter({ hasNot: $.locator('a') })
+      )
+      .toRoundTrip();
+    expect
+      .soft(
+        $.locator('section')
+          .filter({ hasText: 'foo', has: $.locator('div') })
+          .locator('a')
+      )
+      .toRoundTrip();
+    expect
+      .soft(
+        $.locator('div', { hasText: 'foo' })
+          .nth(0)
+          .filter({ has: $.locator('span', { hasNotText: 'bar' }).nth(-1) })
+      )
+      .toRoundTrip();
+    expect
+      .soft($.frameLocator('iframe').getByText('foo', { exact: true }).frameLocator('frame').first().frameLocator('iframe').locator('span'))
+      .toRoundTrip();
+    expect.soft($.frameLocator().getByText('foo').locator('span')).toRoundTrip();
+    expect.soft($.getByTitle('iframe title').contentFrame()).toRoundTrip();
+    expect.soft($.getByRole('row').locator($.getByRole('cell').nth(2))).toRoundTrip();
+    expect
+      .soft(
+        $.locator('div')
+          .and($.getByText('foo'))
+          .or($.locator('span').locator($.locator('a')))
+          .first()
+      )
+      .toRoundTrip();
 
-  expect.soft('div').toRoundTrip();
-  expect.soft('.foo').toRoundTrip();
-  expect.soft('//div').toRoundTrip();
-  expect.soft('internal:text="hello"i').toRoundTrip();
-  expect.soft('internal:text="hello"s').toRoundTrip();
-  expect.soft('internal:text=/he\\"llo/i').toRoundTrip();
-  expect.soft('internal:text=/a\\/b/').toRoundTrip();
-  expect.soft('internal:text=/a.b/ims').toRoundTrip();
-  expect.soft('internal:role=button[name=/a.b/ms]').toRoundTrip();
-  expect.soft('internal:role=button[name=/a.b/s]').toRoundTrip();
-  expect.soft('internal:text="a\'b\\"c`d"i').toRoundTrip();
-  expect.soft('internal:text="a\\\\b"i').toRoundTrip();
-  expect.soft('internal:text="tab\\there\\nnewline"i').toRoundTrip();
-  expect.soft('internal:text="\\u0001"i').toRoundTrip();
-  expect.soft('internal:label="x"s').toRoundTrip();
-  expect.soft('internal:label=/x/').toRoundTrip();
-  expect.soft('internal:attr=[placeholder="p"i]').toRoundTrip();
-  expect.soft('internal:attr=[alt="a"s]').toRoundTrip();
-  expect.soft('internal:attr=[title=/t/i]').toRoundTrip();
-  expect.soft('internal:testid=[data-testid="id"s]').toRoundTrip();
-  expect.soft('internal:testid=[data-testid=/id/]').toRoundTrip();
-  expect.soft('internal:role=button').toRoundTrip();
-  expect.soft('internal:role=button[name="ok"s]').toRoundTrip();
-  expect.soft('internal:role=button[name=/ok/i]').toRoundTrip();
-  expect.soft('internal:role=checkbox[checked=true][include-hidden=true]').toRoundTrip();
-  expect.soft('internal:role=checkbox[checked=mixed]').toRoundTrip();
-  expect.soft('internal:role=button[pressed=mixed]').toRoundTrip();
-  expect.soft('internal:role=heading[level=2][name="h"s]').toRoundTrip();
-  expect.soft('internal:role=alert[name="Upload"s][description="doc.pdf"s]').toRoundTrip();
-  expect.soft('internal:role=alert[name=/U/][description="d"i]').toRoundTrip();
-  expect.soft('internal:role=alert[name=/Upload/][description="doc.pdf"i]').toRoundTrip();
-  expect.soft('internal:role=alert[name="Upload"i][description=/doc\\.pdf/]').toRoundTrip();
-  expect.soft('internal:role=button[disabled=true][selected=true][expanded=true][pressed=false]').toRoundTrip();
-  expect.soft('div >> nth=0').toRoundTrip();
-  expect.soft('div >> nth=-1').toRoundTrip();
-  expect.soft('div >> nth=3').toRoundTrip();
-  expect.soft('div >> visible=true').toRoundTrip();
-  expect.soft('div >> visible=false').toRoundTrip();
-  expect.soft('div >> internal:has-text="foo"i >> span').toRoundTrip();
-  expect.soft('div >> internal:has-text="Goodbye world"i >> span').toRoundTrip();
-  expect.soft('div >> internal:has-not-text=/foo/').toRoundTrip();
-  expect.soft('div >> internal:has="span >> internal:has=\\"b\\""').toRoundTrip();
-  expect.soft('div >> internal:has-not="internal:role=button[name=\\"x\\"i]"').toRoundTrip();
-  expect.soft('iframe >> internal:control=enter-frame >> div').toRoundTrip();
-  expect.soft('iframe >> nth=0 >> internal:control=enter-frame >> div').toRoundTrip();
-  expect.soft('internal:attr=[title="t"i] >> internal:control=enter-frame').toRoundTrip();
-  expect.soft('internal:control=any-frame >> div').toRoundTrip();
-  expect.soft('div >> internal:and="span >> nth=0"').toRoundTrip();
-  expect.soft('div >> internal:and="span >> article"').toRoundTrip();
-  expect.soft('div >> internal:or="span"').toRoundTrip();
-  expect.soft('div >> internal:or="span >> article"').toRoundTrip();
-  expect.soft('div >> internal:chain="span >> article"').toRoundTrip();
-  expect.soft('div >> internal:chain="span >> internal:has-text=\\"x\\"i"').toRoundTrip();
+    expect.soft('div').toRoundTrip();
+    expect.soft('.foo').toRoundTrip();
+    expect.soft('//div').toRoundTrip();
+    expect.soft('internal:text="hello"i').toRoundTrip();
+    expect.soft('internal:text="hello"s').toRoundTrip();
+    expect.soft('internal:text=/he\\"llo/i').toRoundTrip();
+    expect.soft('internal:text=/a\\/b/').toRoundTrip();
+    expect.soft('internal:text=/a.b/ims').toRoundTrip();
+    expect.soft('internal:role=button[name=/a.b/ms]').toRoundTrip();
+    expect.soft('internal:role=button[name=/a.b/s]').toRoundTrip();
+    expect.soft('internal:text="a\'b\\"c`d"i').toRoundTrip();
+    expect.soft('internal:text="a\\\\b"i').toRoundTrip();
+    expect.soft('internal:text="tab\\there\\nnewline"i').toRoundTrip();
+    expect.soft('internal:text="\\u0001"i').toRoundTrip();
+    expect.soft('internal:label="x"s').toRoundTrip();
+    expect.soft('internal:label=/x/').toRoundTrip();
+    expect.soft('internal:attr=[placeholder="p"i]').toRoundTrip();
+    expect.soft('internal:attr=[alt="a"s]').toRoundTrip();
+    expect.soft('internal:attr=[title=/t/i]').toRoundTrip();
+    expect.soft('internal:testid=[data-testid="id"s]').toRoundTrip();
+    expect.soft('internal:testid=[data-testid=/id/]').toRoundTrip();
+    expect.soft('internal:role=button').toRoundTrip();
+    expect.soft('internal:role=button[name="ok"s]').toRoundTrip();
+    expect.soft('internal:role=button[name=/ok/i]').toRoundTrip();
+    expect.soft('internal:role=checkbox[checked=true][include-hidden=true]').toRoundTrip();
+    expect.soft('internal:role=checkbox[checked=mixed]').toRoundTrip();
+    expect.soft('internal:role=button[pressed=mixed]').toRoundTrip();
+    expect.soft('internal:role=heading[level=2][name="h"s]').toRoundTrip();
+    expect.soft('internal:role=alert[name="Upload"s][description="doc.pdf"s]').toRoundTrip();
+    expect.soft('internal:role=alert[name=/U/][description="d"i]').toRoundTrip();
+    expect.soft('internal:role=alert[name=/Upload/][description="doc.pdf"i]').toRoundTrip();
+    expect.soft('internal:role=alert[name="Upload"i][description=/doc\\.pdf/]').toRoundTrip();
+    expect.soft('internal:role=button[disabled=true][selected=true][expanded=true][pressed=false]').toRoundTrip();
+    expect.soft('div >> nth=0').toRoundTrip();
+    expect.soft('div >> nth=-1').toRoundTrip();
+    expect.soft('div >> nth=3').toRoundTrip();
+    expect.soft('div >> visible=true').toRoundTrip();
+    expect.soft('div >> visible=false').toRoundTrip();
+    expect.soft('div >> internal:has-text="foo"i >> span').toRoundTrip();
+    expect.soft('div >> internal:has-text="Goodbye world"i >> span').toRoundTrip();
+    expect.soft('div >> internal:has-not-text=/foo/').toRoundTrip();
+    expect.soft('div >> internal:has="span >> internal:has=\\"b\\""').toRoundTrip();
+    expect.soft('div >> internal:has-not="internal:role=button[name=\\"x\\"i]"').toRoundTrip();
+    expect.soft('iframe >> internal:control=enter-frame >> div').toRoundTrip();
+    expect.soft('iframe >> nth=0 >> internal:control=enter-frame >> div').toRoundTrip();
+    expect.soft('internal:attr=[title="t"i] >> internal:control=enter-frame').toRoundTrip();
+    expect.soft('internal:control=any-frame >> div').toRoundTrip();
+    expect.soft('div >> internal:and="span >> nth=0"').toRoundTrip();
+    expect.soft('div >> internal:and="span >> article"').toRoundTrip();
+    expect.soft('div >> internal:or="span"').toRoundTrip();
+    expect.soft('div >> internal:or="span >> article"').toRoundTrip();
+    expect.soft('div >> internal:chain="span >> article"').toRoundTrip();
+    expect.soft('div >> internal:chain="span >> internal:has-text=\\"x\\"i"').toRoundTrip();
 
-  // Python, Java and C# drop the regular expression flags they cannot express.
-  for (const flags of ['u', 'y', 'd', 'v', 'gm']) {
-    expect.soft(`internal:text=/Hello/${flags}`).toRoundTrip(['javascript']);
-    expect.soft(`internal:label=/Hello/${flags}`).toRoundTrip(['javascript']);
+    /** Python, Java and C# drop the regular expression flags they cannot express. */
+    for (const flags of ['u', 'y', 'd', 'v', 'gm']) {
+      expect.soft(`internal:text=/Hello/${flags}`).toRoundTrip(['javascript']);
+      expect.soft(`internal:label=/Hello/${flags}`).toRoundTrip(['javascript']);
+    }
   }
-});
+);
 
 it('should parse javascript string escapes', () => {
   expect.soft(javascript(String.raw`getByText('It\'s')`)).toBe(selectorOf($.getByText(`It's`)));
@@ -710,7 +908,7 @@ it('should parse python string escapes', () => {
   expect.soft(python(String.raw`get_by_text("\u0041")`)).toBe(selectorOf($.getByText('A')));
   expect.soft(python(String.raw`get_by_text("\U0001F600")`)).toBe(selectorOf($.getByText('😀')));
   expect.soft(python(String.raw`get_by_text("a\xa0b")`)).toBe(selectorOf($.getByText('a\u00a0b')));
-  // Python keeps the backslash of unknown escape sequences.
+  /** Python keeps the backslash of unknown escape sequences. */
   expect.soft(python(String.raw`get_by_text("\d")`)).toBe(selectorOf($.getByText('\\d')));
 });
 
@@ -754,7 +952,9 @@ it('should parse python regular expressions', () => {
   expect.soft(python(String.raw`get_by_text(re.compile("\d+"))`)).toBe(selectorOf($.getByText(/\d+/)));
   expect.soft(python(String.raw`get_by_text(re.compile(r"a.b", flags=re.DOTALL))`)).toBe(selectorOf($.getByText(/a.b/s)));
   expect.soft(python(String.raw`get_by_text(re.compile(r'say "hi"'))`)).toBe(selectorOf($.getByText(/say "hi"/)));
-  expect.soft(python(String.raw`get_by_role("button", name=re.compile(r"^submit$", re.IGNORECASE))`)).toBe(selectorOf($.getByRole('button', { name: /^submit$/i })));
+  expect
+    .soft(python(String.raw`get_by_role("button", name=re.compile(r"^submit$", re.IGNORECASE))`))
+    .toBe(selectorOf($.getByRole('button', { name: /^submit$/i })));
 
   const flagAliases: Styles = { python: [{ name: 'flag aliases', quote: '"', rawRegex: true, regexFlagAliases: true }] };
   expect.soft($.getByText(/hello/i)).toParse(flagAliases);
@@ -766,7 +966,9 @@ it('should parse python regular expressions', () => {
 it('should parse java regular expressions', () => {
   expect.soft(java(String.raw`getByText(Pattern.compile("hello", Pattern.CASE_INSENSITIVE))`)).toBe(selectorOf($.getByText(/hello/i)));
   expect.soft(java(String.raw`getByText(Pattern.compile("\\d+"))`)).toBe(selectorOf($.getByText(/\d+/)));
-  expect.soft(java(String.raw`getByText(Pattern.compile("a.b", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL))`)).toBe(selectorOf($.getByText(/a.b/ims)));
+  expect
+    .soft(java(String.raw`getByText(Pattern.compile("a.b", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE | Pattern.DOTALL))`))
+    .toBe(selectorOf($.getByText(/a.b/ims)));
   expect.soft(java(String.raw`getByText(Pattern.compile("say \"hi\""))`)).toBe(selectorOf($.getByText(/say "hi"/)));
 });
 
@@ -775,11 +977,14 @@ it('should parse csharp regular expressions', () => {
   expect.soft(csharp(String.raw`GetByText(new Regex("\\d+"))`)).toBe(selectorOf($.getByText(/\d+/)));
   expect.soft(csharp(String.raw`GetByText(new Regex(@"\d+"))`)).toBe(selectorOf($.getByText(/\d+/)));
   expect.soft(csharp(String.raw`GetByText(new Regex(@"say ""hi"""))`)).toBe(selectorOf($.getByText(/say "hi"/)));
-  expect.soft(csharp(String.raw`GetByText(new Regex("a.b", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline))`)).toBe(selectorOf($.getByText(/a.b/ims)));
+  expect
+    .soft(csharp(String.raw`GetByText(new Regex("a.b", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline))`))
+    .toBe(selectorOf($.getByText(/a.b/ims)));
 
   const verbatimStrings: Styles = { csharp: [{ name: 'verbatim strings', quote: '"', verbatimRegex: true }] };
-  for (const regex of kRegexes)
+  for (const regex of kRegexes) {
     expect.soft($.getByText(regex)).toParse(verbatimStrings);
+  }
   expect.soft($.getByRole('button', { name: /submit/i })).toParse(verbatimStrings);
   expect.soft($.locator('div').filter({ hasText: /hello/ })).toParse(verbatimStrings);
 });
@@ -807,25 +1012,45 @@ it('should parse trailing commas', () => {
     csharp: [{ name: 'trailing commas', quote: '"', multiline: true, trailingCommas: true }],
   };
   expect.soft($.getByRole('button', { name: 'Submit', exact: true })).toParse(trailingCommas);
-  expect.soft($.locator('div', { hasText: 'Hello' }).filter({ has: $.getByRole('button') }).first()).toParse(trailingCommas);
+  expect
+    .soft(
+      $.locator('div', { hasText: 'Hello' })
+        .filter({ has: $.getByRole('button') })
+        .first()
+    )
+    .toParse(trailingCommas);
   expect.soft($.getByText(/hello/i).nth(1)).toParse(trailingCommas);
   expect.soft($.frameLocator('iframe').getByLabel('Name', { exact: true })).toParse(trailingCommas);
 });
 
 it('should parse unusual whitespace', () => {
   const goodbye = selectorOf($.locator('div').filter({ hasText: 'Goodbye world' }).locator('span'));
-  expect.soft(javascript(`getByRole ( 'button' , { name : 'Submit' } ) . first ( )`)).toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
+  expect
+    .soft(javascript(`getByRole ( 'button' , { name : 'Submit' } ) . first ( )`))
+    .toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
   expect.soft(javascript(`\n\tgetByRole('button')\n\t\t.first()\n`)).toBe(selectorOf($.getByRole('button').first()));
   expect.soft(javascript(`locator\n('div')\n\n.filter({ hasText  : 'Goodbye world'\n }\n).locator('span')\n`)).toBe(goodbye);
-  expect.soft(javascript(`\n    locator("[id*=freetext-field]")\n        .locator('input:below(:text("Assigned Number:"))')\n        .locator(\`visible=true\`)\n  `)).toBe(selectorOf($.locator('[id*=freetext-field]').locator('input:below(:text("Assigned Number:"))').locator('visible=true')));
+  expect
+    .soft(
+      javascript(
+        `\n    locator("[id*=freetext-field]")\n        .locator('input:below(:text("Assigned Number:"))')\n        .locator(\`visible=true\`)\n  `
+      )
+    )
+    .toBe(selectorOf($.locator('[id*=freetext-field]').locator('input:below(:text("Assigned Number:"))').locator('visible=true')));
   expect.soft(python(`get_by_role ( "button" , name = "Submit" ) . first`)).toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
   expect.soft(python(`get_by_text(re . compile ( r"hello" , re . IGNORECASE ))`)).toBe(selectorOf($.getByText(/hello/i)));
   expect.soft(python(`\tlocator(\t"div").filter(\thas_text="Goodbye world"\t).locator\t("span")`)).toBe(goodbye);
   expect.soft(python(`locator("div").filter(has_text='Goodbye world').locator('span')`)).toBe(goodbye);
-  expect.soft(java(`getByRole ( AriaRole . BUTTON , new Page . GetByRoleOptions ( ) . setName ( "Submit" ) ) . first ( )`)).toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
+  expect
+    .soft(java(`getByRole ( AriaRole . BUTTON , new Page . GetByRoleOptions ( ) . setName ( "Submit" ) ) . first ( )`))
+    .toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
   expect.soft(java(`getByText(Pattern . compile ( "hello" , Pattern . CASE_INSENSITIVE ))`)).toBe(selectorOf($.getByText(/hello/i)));
-  expect.soft(java(`  locator("div"  ).  filter(  new    Locator. FilterOptions    ( ) .setHasText(   "Goodbye world" ) ).locator(   "span")`)).toBe(goodbye);
-  expect.soft(csharp(`GetByRole ( AriaRole . Button , new ( ) { Name = "Submit" } ) . First`)).toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
+  expect
+    .soft(java(`  locator("div"  ).  filter(  new    Locator. FilterOptions    ( ) .setHasText(   "Goodbye world" ) ).locator(   "span")`))
+    .toBe(goodbye);
+  expect
+    .soft(csharp(`GetByRole ( AriaRole . Button , new ( ) { Name = "Submit" } ) . First`))
+    .toBe(selectorOf($.getByRole('button', { name: 'Submit' }).first()));
   expect.soft(csharp(`GetByText(new Regex ( "hello" , RegexOptions . IgnoreCase ))`)).toBe(selectorOf($.getByText(/hello/i)));
   expect.soft(csharp(`Locator("div")  .  Filter (new ( ) {  HasText =    "Goodbye world" }).Locator(  "span"   )`)).toBe(goodbye);
 });
@@ -843,8 +1068,9 @@ it('should return selectors as is', () => {
     'internal:role=button[name="Submit"i]',
     'iframe >> internal:control=enter-frame >> div',
   ]) {
-    for (const lang of kLanguages)
+    for (const lang of kLanguages) {
       expect.soft(parse(lang, selector), `${lang}: ${selector}`).toBe(selector);
+    }
   }
 });
 
@@ -954,7 +1180,7 @@ it('should reject methods that the receiver does not have', () => {
   expect.soft(frame.contentFrame()).toBeRejected();
   expect.soft(frame.getByRef('e1')).toBeRejected();
   expect.soft(frame.frameLocator()).toBeRejected();
-  // frameLocator() matches any frame, so there is no frame element to pick.
+  /** frameLocator() matches any frame, so there is no frame element to pick. */
   expect.soft(anyFrame.first()).toBeRejected();
   expect.soft(anyFrame.nth(1)).toBeRejected();
   expect.soft(locator.owner()).toBeRejected();
@@ -1017,7 +1243,7 @@ it('should reject arguments of a wrong type or count', () => {
   expect.soft(locator.contentFrame('iframe')).toBeRejected();
 });
 
-// Allows calls that the typed API does not have.
+/** Allows calls that the typed API does not have. */
 function untyped(value: Page | Built): Record<string, (...args: any[]) => Built> {
   return value as any;
 }
@@ -1030,14 +1256,16 @@ function parse(lang: Language, code: string, testIdAttributeName = 'data-testid'
   }
 }
 
-// The selector that the API builds for a recorded locator.
+/** The selector that the API builds for a recorded locator. */
 function selectorOf(built: Built): string {
   const result = replay(built);
-  if (result instanceof client.Locator)
+  if (result instanceof client.Locator) {
     return canonicalSelector(result._selector);
+  }
   const frameSelector = result._frameSelector;
-  if (frameSelector === kAnyFrameSelector)
+  if (frameSelector === kAnyFrameSelector) {
     return frameSelector;
+  }
   return canonicalSelector(frameSelector + ' >> internal:control=enter-frame');
 }
 
@@ -1045,29 +1273,35 @@ function replay(value: any): any {
   if (recordedCalls.has(value)) {
     const [{ method, args }, ...calls] = recordedCalls.get(value)!;
     let result: any = startChain(method, args.map(replay));
-    for (const { method, args } of calls)
+    for (const { method, args } of calls) {
       result = result[method](...args.map(replay));
+    }
     return result;
   }
-  if (isOptions(value))
+  if (isOptions(value)) {
     return Object.fromEntries(Object.entries(value).map(([name, option]) => [name, replay(option)]));
+  }
   return value;
 }
 
 function startChain(method: string, args: any[]): Built {
-  if (method === 'frameLocator')
+  if (method === 'frameLocator') {
     return new client.FrameLocator(null, args[0] ?? kAnyFrameSelector);
-  if (method === 'locator')
+  }
+  if (method === 'locator') {
     return new client.Locator(null, args[0], args[1]);
+  }
   return new client.Locator(null, kPageSelectors[method](...args));
 }
 
-// The parser normalizes selector strings, e.g. "css=div" into "div", including nested selectors.
+/** The parser normalizes selector strings, e.g. "css=div" into "div", including nested selectors. */
 function canonicalSelector(selector: string): string {
   const parsed = parseSelector(selector);
   return stringifySelector({
     ...parsed,
-    parts: parsed.parts.map(part => typeof part.body === 'object' && 'parsed' in part.body ? { ...part, source: JSON.stringify(canonicalSelector(JSON.parse(part.source))) } : part),
+    parts: parsed.parts.map(part =>
+      typeof part.body === 'object' && 'parsed' in part.body ? { ...part, source: JSON.stringify(canonicalSelector(JSON.parse(part.source))) } : part
+    ),
   });
 }
 
@@ -1086,134 +1320,160 @@ function render(lang: Language, built: Built, style: Style): string {
 }
 
 function returnType(receiver: Receiver, method: string): Receiver {
-  if (method === 'frameLocator' || method === 'contentFrame')
+  if (method === 'frameLocator' || method === 'contentFrame') {
     return 'FrameLocator';
-  if (receiver === 'FrameLocator' && ['first', 'last', 'nth'].includes(method))
+  }
+  if (receiver === 'FrameLocator' && ['first', 'last', 'nth'].includes(method)) {
     return 'FrameLocator';
+  }
   return 'Locator';
 }
 
 function renderCall(lang: Language, receiver: Receiver, { method, args }: Call, style: Style): string {
   const name = methodName(lang, method);
-  // Python and C# expose methods without arguments as properties, e.g. `.first` and `.First`.
-  if (!args.length && (lang === 'python' || lang === 'csharp') && ['first', 'last', 'contentFrame', 'owner', 'visible'].includes(method))
+  /** Python and C# expose methods without arguments as properties, e.g. `.first` and `.First`. */
+  if (!args.length && (lang === 'python' || lang === 'csharp') && ['first', 'last', 'contentFrame', 'owner', 'visible'].includes(method)) {
     return name;
+  }
   const items = args.flatMap((arg, index) => {
-    if (method === 'getByRole' && index === 0)
+    if (method === 'getByRole' && index === 0) {
       return [renderRole(lang, arg, style)];
-    if (isOptions(arg))
+    }
+    if (isOptions(arg)) {
       return renderOptions(lang, receiver, method, arg, style);
+    }
     return [renderValue(lang, arg, style)];
   });
   return `${name}(${renderList(items, style, style.trailingCommas && (lang === 'javascript' || lang === 'python'), '        ', '    ')})`;
 }
 
 function methodName(lang: Language, method: string): string {
-  if (lang === 'python')
+  if (lang === 'python') {
     return method === 'and' || method === 'or' ? method + '_' : method.replace(/[A-Z]/g, char => '_' + char.toLowerCase());
-  if (lang === 'csharp')
+  }
+  if (lang === 'csharp') {
     return upperFirst(method);
+  }
   return method;
 }
 
 function renderOptions(lang: Language, receiver: Receiver, method: string, options: object, style: Style): string[] {
   const entries = Object.entries(options);
-  if (lang === 'python')
+  if (lang === 'python') {
     return entries.map(([name, value]) => `${name.replace(/[A-Z]/g, char => '_' + char.toLowerCase())}=${renderValue(lang, value, style)}`);
+  }
   if (lang === 'java') {
     const setters = entries.map(([name, value]) => `.set${upperFirst(name)}(${renderValue(lang, value, style)})`);
     return [`new ${receiver}.${upperFirst(method)}Options()${setters.join(style.multiline ? '\n            ' : '')}`];
   }
-  const separator = style.compact ? (lang === 'csharp' ? '=' : ':') : (lang === 'csharp' ? ' = ' : ': ');
+  const separator = style.compact ? (lang === 'csharp' ? '=' : ':') : lang === 'csharp' ? ' = ' : ': ';
   const properties = entries.map(([name, value]) => {
-    // C# has a separate property for regular expressions, e.g. `NameRegex`.
+    /** C# has a separate property for regular expressions, e.g. `NameRegex`. */
     const property = lang === 'csharp' ? upperFirst(name) + (value instanceof RegExp ? 'Regex' : '') : name;
     return property + separator + renderValue(lang, value, style);
   });
   const body = properties.length ? renderBag(properties, style) : '{}';
-  if (lang === 'javascript')
+  if (lang === 'javascript') {
     return [body];
+  }
   const type = style.optionsType ? ` ${receiver}${upperFirst(method)}Options${style.optionsType === 'typed()' ? '()' : ''}` : '()';
   return [`new${type}${style.compact ? '' : ' '}${body}`];
 }
 
 function renderBag(properties: string[], style: Style): string {
   const trailingComma = style.trailingCommas ? ',' : '';
-  if (style.multiline)
+  if (style.multiline) {
     return `{\n            ${properties.join(',\n            ')}${trailingComma}\n        }`;
-  if (style.compact)
+  }
+  if (style.compact) {
     return `{${properties.join(',')}${trailingComma}}`;
+  }
   return `{ ${properties.join(', ')}${trailingComma} }`;
 }
 
 function renderList(items: string[], style: Style, trailingComma: boolean, indent: string, closingIndent: string): string {
-  if (!items.length)
+  if (!items.length) {
     return '';
+  }
   const comma = trailingComma ? ',' : '';
-  if (style.multiline)
+  if (style.multiline) {
     return `\n${indent}${items.join(`,\n${indent}`)}${comma}\n${closingIndent}`;
+  }
   return items.join(style.compact ? ',' : ', ') + comma;
 }
 
 function renderRole(lang: Language, role: string, style: Style): string {
-  if (lang === 'java')
+  if (lang === 'java') {
     return `AriaRole.${role.toUpperCase()}`;
-  if (lang === 'csharp')
+  }
+  if (lang === 'csharp') {
     return `AriaRole.${upperFirst(role)}`;
+  }
   return quote(role, style.quote);
 }
 
 function renderValue(lang: Language, value: any, style: Style): string {
-  if (recordedCalls.has(value))
+  if (recordedCalls.has(value)) {
     return render(lang, value, style);
-  if (value instanceof RegExp)
+  }
+  if (value instanceof RegExp) {
     return renderRegex(lang, value, style);
-  if (typeof value === 'string')
+  }
+  if (typeof value === 'string') {
     return quote(value, style.quote);
-  if (typeof value === 'boolean' && lang === 'python')
+  }
+  if (typeof value === 'boolean' && lang === 'python') {
     return value ? 'True' : 'False';
+  }
   return String(value);
 }
 
 function renderRegex(lang: Language, regex: RegExp, style: Style): string {
-  if (lang === 'javascript')
+  if (lang === 'javascript') {
     return String(regex);
+  }
   const flagNames = {
     python: style.regexFlagAliases ? { i: 're.I', m: 're.M', s: 're.S' } : { i: 're.IGNORECASE', m: 're.MULTILINE', s: 're.DOTALL' },
     java: { i: 'Pattern.CASE_INSENSITIVE', m: 'Pattern.MULTILINE', s: 'Pattern.DOTALL' },
     csharp: { i: 'RegexOptions.IgnoreCase', m: 'RegexOptions.Multiline', s: 'RegexOptions.Singleline' },
   }[lang];
   const flags = [...regex.flags].map(flag => {
-    if (!flagNames[flag])
+    if (!flagNames[flag]) {
       throw new Error(`Regular expression flag "${flag}" cannot be expressed in ${lang}`);
+    }
     return flagNames[flag];
   });
   let source = quote(regex.source, style.quote);
-  if (lang === 'python' && style.rawRegex)
+  if (lang === 'python' && style.rawRegex) {
     source = 'r' + style.quote + regex.source.replaceAll(style.quote, '\\' + style.quote) + style.quote;
-  if (lang === 'csharp' && style.verbatimRegex)
+  }
+  if (lang === 'csharp' && style.verbatimRegex) {
     source = '@"' + regex.source.replaceAll('"', '""') + '"';
+  }
   const args = [source, ...(flags.length ? [flags.join(' | ')] : [])].join(', ');
-  if (lang === 'python')
+  if (lang === 'python') {
     return `re.compile(${args})`;
-  if (lang === 'java')
+  }
+  if (lang === 'java') {
     return `Pattern.compile(${args})`;
+  }
   return `new Regex(${args})`;
 }
 
 function quote(text: string, quoteChar: string): string {
   let result = '';
   for (const char of text) {
-    if (char === '\\' || char === quoteChar || (quoteChar === '`' && char === '$'))
+    if (char === '\\' || char === quoteChar || (quoteChar === '`' && char === '$')) {
       result += '\\' + char;
-    else if (char === '\n')
+    } else if (char === '\n') {
       result += '\\n';
-    else if (char === '\r')
+    } else if (char === '\r') {
       result += '\\r';
-    else if (char === '\t')
+    } else if (char === '\t') {
       result += '\\t';
-    else
+    } else {
       result += char;
+    }
   }
   return quoteChar + result + quoteChar;
 }

@@ -30,10 +30,14 @@ it.describe('launch server', () => {
     await expect(browserType.launchServer({ channel: null })).rejects.toThrow(/channel: expected string, got object/);
   });
 
-  it('should handle timeout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43819' } }, async ({ browserType }) => {
-    const options = { timeout: 5000, __testHookBeforeCreateBrowser: () => new Promise(f => setTimeout(f, 6000)) };
-    await expect(browserType.launchServer(options).then(server => server.close())).rejects.toThrow('Timeout 5000ms exceeded.');
-  });
+  it(
+    'should handle timeout',
+    { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43819' } },
+    async ({ browserType }) => {
+      const options = { timeout: 5000, __testHookBeforeCreateBrowser: () => new Promise(f => setTimeout(f, 6000)) };
+      await expect(browserType.launchServer(options).then(server => server.close())).rejects.toThrow('Timeout 5000ms exceeded.');
+    }
+  );
 
   it('should work with host', async ({ browserType }) => {
     const host = '0.0.0.0';
@@ -79,14 +83,13 @@ it.describe('launch server', () => {
   it('should fire "close" event during kill', async ({ browserType }) => {
     const order = [];
     const browserServer = await browserType.launchServer();
-    const closedPromise = new Promise<void>(f => browserServer.on('close', () => {
-      order.push('closed');
-      f();
-    }));
-    await Promise.all([
-      browserServer.kill().then(() => order.push('killed')),
-      closedPromise,
-    ]);
+    const closedPromise = new Promise<void>(f =>
+      browserServer.on('close', () => {
+        order.push('closed');
+        f();
+      })
+    );
+    await Promise.all([browserServer.kill().then(() => order.push('killed')), closedPromise]);
     expect(order).toEqual(['closed', 'killed']);
   });
 
@@ -110,12 +113,12 @@ it.describe('launch server', () => {
   it('should log protocol', async ({ browserType }) => {
     const logs: string[] = [];
     const logger = {
-      isEnabled(name: string) {
+      isEnabled(_name: string) {
         return true;
       },
       log(name: string, severity: string, message: string) {
         logs.push(`${name}:${severity}:${message}`);
-      }
+      },
     };
 
     const browserServer = await browserType.launchServer({ logger });

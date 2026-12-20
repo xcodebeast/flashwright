@@ -313,7 +313,7 @@ test('should list parametrized tests', async ({ runUITest }) => {
           });
         }
       })
-    `
+    `,
   });
 
   await page.getByText('cookies').click();
@@ -349,7 +349,7 @@ test('should update parametrized tests', async ({ runUITest, writeFiles }) => {
           });
         }
       })
-    `
+    `,
   });
 
   await page.getByText('cookies').click();
@@ -383,9 +383,8 @@ test('should update parametrized tests', async ({ runUITest, writeFiles }) => {
           });
         }
       })
-    `
+    `,
   });
-
 
   await expect.poll(dumpTestTree(page)).toBe(`
     ▼ ◯ a.test.ts
@@ -439,20 +438,23 @@ test('should collapse all', async ({ runUITest }) => {
   `);
 });
 
-test('should expand all', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32825' }
-}, async ({ runUITest }) => {
-  const { page } = await runUITest(basicTestTree);
+test(
+  'should expand all',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32825' },
+  },
+  async ({ runUITest }) => {
+    const { page } = await runUITest(basicTestTree);
 
-  await page.getByTestId('test-tree').getByText('suite').click();
-  await page.getByTitle('Collapse all').click();
-  await expect.poll(dumpTestTree(page)).toContain(`
+    await page.getByTestId('test-tree').getByText('suite').click();
+    await page.getByTitle('Collapse all').click();
+    await expect.poll(dumpTestTree(page)).toContain(`
     ► ◯ a.test.ts
     ► ◯ b.test.ts
   `);
 
-  await page.getByTitle('Expand all').click();
-  await expect.poll(dumpTestTree(page)).toContain(`
+    await page.getByTitle('Expand all').click();
+    await expect.poll(dumpTestTree(page)).toContain(`
     ▼ ◯ a.test.ts
         ◯ passes
         ◯ fails
@@ -463,7 +465,7 @@ test('should expand all', {
         ◯ passes
         ◯ fails
   `);
-  await expect(page).toMatchAriaSnapshot(`
+    await expect(page).toMatchAriaSnapshot(`
     - tree:
       - treeitem "[icon-circle-outline] a.test.ts" [expanded]:
         - group:
@@ -478,7 +480,8 @@ test('should expand all', {
           - treeitem "[icon-circle-outline] passes"
           - treeitem "[icon-circle-outline] fails"
   `);
-});
+  }
+);
 
 test('should allow expanding entire subtrees', async ({ runUITest }) => {
   const { page } = await runUITest(basicTestTree);
@@ -554,7 +557,7 @@ test('should resolve title conflicts', async ({ runUITest }) => {
       test.describe("foo", () => {
         test("bar 2", () => {});
       });
-    `
+    `,
   });
 
   await page.getByTestId('test-tree').getByText('foo').last().click();
@@ -601,7 +604,7 @@ test('should merge files', async ({ runUITest }) => {
       });
 
       test("sixth", () => {});
-    `
+    `,
   });
 
   await page.getByText('Settings', { exact: true }).click();

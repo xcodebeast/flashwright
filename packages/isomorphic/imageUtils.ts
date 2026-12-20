@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-export type ImageData = { width: number, height: number, data: Buffer };
+export type ImageData = { width: number; height: number; data: Buffer };
 
-export function padImageToSize(image: ImageData, size: { width: number, height: number }): ImageData {
-  if (image.width === size.width && image.height === size.height)
+export function padImageToSize(image: ImageData, size: { width: number; height: number }): ImageData {
+  if (image.width === size.width && image.height === size.height) {
     return image;
+  }
   const buffer = new Uint8Array(size.width * size.height * 4);
   for (let y = 0; y < size.height; y++) {
     for (let x = 0; x < size.width; x++) {
@@ -45,17 +46,20 @@ export function scaleImageToSize(image: ImageData, size: { width: number; height
   const w2 = Math.max(1, Math.floor(size.width));
   const h2 = Math.max(1, Math.floor(size.height));
 
-  if (w1 === w2 && h1 === h2)
+  if (w1 === w2 && h1 === h2) {
     return image;
+  }
 
-  if (w1 <= 0 || h1 <= 0)
+  if (w1 <= 0 || h1 <= 0) {
     throw new Error('Invalid input image');
-  if (size.width <= 0 || size.height <= 0 || !isFinite(size.width) || !isFinite(size.height))
+  }
+  if (size.width <= 0 || size.height <= 0 || !isFinite(size.width) || !isFinite(size.height)) {
     throw new Error('Invalid output dimensions');
+  }
 
   const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
-  // Catmull–Rom weights
+  /** Catmull–Rom weights */
   const weights = (t: number, o: Float32Array) => {
     const t2 = t * t;
     const t3 = t2 * t;
@@ -68,8 +72,9 @@ export function scaleImageToSize(image: ImageData, size: { width: number; height
   const srcRowStride = w1 * 4;
   const dstRowStride = w2 * 4;
 
-  // Precompute X: indices, weights, and byte offsets (idx*4)
-  const xOff = new Int32Array(w2 * 4); // byte offsets = xIdx*4
+  /** Precompute X: indices, weights, and byte offsets (idx*4) */
+  /** byte offsets = xIdx*4 */
+  const xOff = new Int32Array(w2 * 4);
   const xW = new Float32Array(w2 * 4);
   const wx = new Float32Array(4);
   const xScale = w1 / w2;
@@ -83,12 +88,19 @@ export function scaleImageToSize(image: ImageData, size: { width: number; height
     const i1 = clamp(sxi + 0, 0, w1 - 1);
     const i2 = clamp(sxi + 1, 0, w1 - 1);
     const i3 = clamp(sxi + 2, 0, w1 - 1);
-    xOff[b + 0] = i0 << 2; xOff[b + 1] = i1 << 2; xOff[b + 2] = i2 << 2; xOff[b + 3] = i3 << 2;
-    xW[b + 0] = wx[0]; xW[b + 1] = wx[1]; xW[b + 2] = wx[2]; xW[b + 3] = wx[3];
+    xOff[b + 0] = i0 << 2;
+    xOff[b + 1] = i1 << 2;
+    xOff[b + 2] = i2 << 2;
+    xOff[b + 3] = i3 << 2;
+    xW[b + 0] = wx[0];
+    xW[b + 1] = wx[1];
+    xW[b + 2] = wx[2];
+    xW[b + 3] = wx[3];
   }
 
-  // Precompute Y: indices, weights, and row-base byte offsets (y*rowStride)
-  const yRow = new Int32Array(h2 * 4); // row base in bytes
+  /** Precompute Y: indices, weights, and row-base byte offsets (y*rowStride) */
+  /** row base in bytes */
+  const yRow = new Int32Array(h2 * 4);
   const yW = new Float32Array(h2 * 4);
   const wy = new Float32Array(4);
   const yScale = h1 / h2;
@@ -106,7 +118,10 @@ export function scaleImageToSize(image: ImageData, size: { width: number; height
     yRow[b + 1] = j1 * srcRowStride;
     yRow[b + 2] = j2 * srcRowStride;
     yRow[b + 3] = j3 * srcRowStride;
-    yW[b + 0] = wy[0]; yW[b + 1] = wy[1]; yW[b + 2] = wy[2]; yW[b + 3] = wy[3];
+    yW[b + 0] = wy[0];
+    yW[b + 1] = wy[1];
+    yW[b + 2] = wy[2];
+    yW[b + 3] = wy[3];
   }
 
   const dst = new Uint8Array(w2 * h2 * 4);
@@ -135,7 +150,7 @@ export function scaleImageToSize(image: ImageData, size: { width: number; height
       const wx3 = xW[xb + 3];
       const di = dstBase + (x << 2);
 
-      // unrolled RGBA
+      /** unrolled RGBA */
       for (let c = 0; c < 4; c++) {
         const r0 = src[rb0 + xo0 + c] * wx0 + src[rb0 + xo1 + c] * wx1 + src[rb0 + xo2 + c] * wx2 + src[rb0 + xo3 + c] * wx3;
         const r1 = src[rb1 + xo0 + c] * wx0 + src[rb1 + xo1 + c] * wx1 + src[rb1 + xo2 + c] * wx2 + src[rb1 + xo3 + c] * wx3;

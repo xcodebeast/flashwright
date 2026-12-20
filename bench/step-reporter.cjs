@@ -1,4 +1,4 @@
-// Prints step timings for every test: category, title, duration; plus process-relative milestones.
+/** Prints step timings for every test: category, title, duration; plus process-relative milestones. */
 const { writeFileSync } = require('node:fs');
 const t0 = (() => {
   try {

@@ -24,7 +24,7 @@ export function isHttpUrl(url: string, base?: string): boolean {
   }
 }
 
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#escaping
+/** https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#escaping */
 const escapedChars = new Set(['$', '^', '+', '.', '*', '(', ')', '|', '\\', '?', '{', '}', '[', ']']);
 
 export function globToRegexPattern(glob: string): string {
@@ -46,12 +46,13 @@ export function globToRegexPattern(glob: string): string {
       }
       if (starCount > 1) {
         const charAfter = glob[i + 1];
-        // Match either /..something../ or /.
+        /** Match either /..something../ or /. */
         if (charAfter === '/') {
-          if (charBefore === '/')
+          if (charBefore === '/') {
             tokens.push('((.+/)|)');
-          else
+          } else {
             tokens.push('(.*/)');
+          }
           ++i;
         } else {
           tokens.push('(.*)');
@@ -64,14 +65,16 @@ export function globToRegexPattern(glob: string): string {
 
     switch (c) {
       case '{':
-        if (inGroup)
+        if (inGroup) {
           throw new Error(`Invalid glob pattern ${JSON.stringify(glob)}: nested '{' is not supported`);
+        }
         inGroup = true;
         tokens.push('(');
         break;
       case '}':
-        if (!inGroup)
+        if (!inGroup) {
           throw new Error(`Invalid glob pattern ${JSON.stringify(glob)}: unmatched '}'`);
+        }
         inGroup = false;
         tokens.push(')');
         break;
@@ -86,8 +89,9 @@ export function globToRegexPattern(glob: string): string {
         tokens.push(escapedChars.has(c) ? '\\' + c : c);
     }
   }
-  if (inGroup)
+  if (inGroup) {
     throw new Error(`Invalid glob pattern ${JSON.stringify(glob)}: unmatched '{'`);
+  }
   tokens.push('$');
   return tokens.join('');
 }
@@ -97,7 +101,7 @@ function isRegExp(obj: any): obj is RegExp {
 }
 
 export type URLMatch = string | RegExp | ((url: URL) => boolean) | URLPattern;
-// URLPattern is not in @types/node@18, so we polyfill it ourselves
+/** URLPattern is not in @types/node@18, so we polyfill it ourselves */
 export type URLPattern = {
   test(input: string | URL): boolean;
   hash: string;
@@ -127,77 +131,101 @@ export function serializeURLPattern(v: URLPattern) {
   };
 }
 
-export type SerializedURLMatch = { glob?: string, regexSource?: string, regexFlags?: string, urlPattern?: ReturnType<typeof serializeURLPattern> };
+export type SerializedURLMatch = { glob?: string; regexSource?: string; regexFlags?: string; urlPattern?: ReturnType<typeof serializeURLPattern> };
 
 export function serializeURLMatch(match: URLMatch): SerializedURLMatch | undefined {
-  if (isString(match))
+  if (isString(match)) {
     return { glob: match };
-  if (isRegExp(match))
+  }
+  if (isRegExp(match)) {
     return { regexSource: match.source, regexFlags: match.flags };
-  if (isURLPattern(match))
+  }
+  if (isURLPattern(match)) {
     return { urlPattern: serializeURLPattern(match) };
-  // Functions cannot be serialized
+  }
+  /** Functions cannot be serialized */
   return undefined;
 }
 
 function deserializeURLPattern(v: ReturnType<typeof serializeURLPattern>): URLPattern | ((url: URL) => boolean) {
-  // Client is on Node 24+ and can use URLPattern, Server is not. Let's match all URLs on the server, they'll be filtered again on the client.
+  /** Client is on Node 24+ and can use URLPattern, Server is not. Let's match all URLs on the server, they'll be filtered again on the client. */
   // @ts-ignore URLPattern is not in @types/node yet
   // eslint-disable-next-line no-restricted-globals
-  if (typeof globalThis.URLPattern !== 'function')
+  if (typeof globalThis.URLPattern !== 'function') {
     return () => true;
+  }
 
-  // URLPattern does not expose ignoreCase, so match case-insensitively on the server
-  // to avoid false negatives. The client filters again with the original pattern.
+  /**
+   * URLPattern does not expose ignoreCase, so match case-insensitively on the server
+   * to avoid false negatives. The client filters again with the original pattern.
+   */
   // @ts-ignore URLPattern is not in @types/node yet
   // eslint-disable-next-line no-restricted-globals
-  return new globalThis.URLPattern({
-    hash: v.hash,
-    hostname: v.hostname,
-    password: v.password,
-    pathname: v.pathname,
-    port: v.port,
-    protocol: v.protocol,
-    search: v.search,
-    username: v.username,
-  }, { ignoreCase: true });
+  return new globalThis.URLPattern(
+    {
+      hash: v.hash,
+      hostname: v.hostname,
+      password: v.password,
+      pathname: v.pathname,
+      port: v.port,
+      protocol: v.protocol,
+      search: v.search,
+      username: v.username,
+    },
+    { ignoreCase: true }
+  );
 }
 
-export function deserializeURLMatch(match: { glob?: string, regexSource?: string, regexFlags?: string, urlPattern?: ReturnType<typeof serializeURLPattern> }): URLMatch {
-  if (match.regexSource)
+export function deserializeURLMatch(match: {
+  glob?: string;
+  regexSource?: string;
+  regexFlags?: string;
+  urlPattern?: ReturnType<typeof serializeURLPattern>;
+}): URLMatch {
+  if (match.regexSource) {
     return new RegExp(match.regexSource, match.regexFlags);
-  if (match.urlPattern)
+  }
+  if (match.urlPattern) {
     return deserializeURLPattern(match.urlPattern);
+  }
   return match.glob!;
 }
 
 export function urlMatchesEqual(match1: URLMatch, match2: URLMatch) {
-  if (isRegExp(match1) && isRegExp(match2))
+  if (isRegExp(match1) && isRegExp(match2)) {
     return match1.source === match2.source && match1.flags === match2.flags;
+  }
   return match1 === match2;
 }
 
 export function urlMatches(baseURL: string | undefined, urlString: string, match: URLMatch | undefined, webSocketUrl?: boolean): boolean {
-  if (match === undefined || match === '')
+  if (match === undefined || match === '') {
     return true;
-  if (isString(match))
+  }
+  if (isString(match)) {
     match = globRegex(baseURL, match, webSocketUrl);
+  }
   if (isRegExp(match)) {
     match.lastIndex = 0;
     return match.test(urlString);
   }
   const url = parseURL(urlString);
-  if (!url)
+  if (!url) {
     return false;
-  if (isURLPattern(match))
+  }
+  if (isURLPattern(match)) {
     return match.test(url.href);
-  if (typeof match !== 'function')
+  }
+  if (typeof match !== 'function') {
     throw new Error('url parameter should be string, RegExp, URLPattern or function');
+  }
   return match(url);
 }
 
-// Flashwright: a route's glob was turned into a regular expression again for every request it was
-// matched against. The expressions have no flags, so they keep no state between matches.
+/**
+ * Flashwright: a route's glob was turned into a regular expression again for every request it was
+ * matched against. The expressions have no flags, so they keep no state between matches.
+ */
 const globRegexCache = new Map<string, RegExp>();
 const kGlobRegexCacheSize = 1000;
 
@@ -205,8 +233,9 @@ function globRegex(baseURL: string | undefined, glob: string, webSocketUrl?: boo
   const key = `${webSocketUrl ? 'ws' : ''}\n${baseURL === undefined ? '\u0000' : baseURL}\n${glob}`;
   let regex = globRegexCache.get(key);
   if (!regex) {
-    if (globRegexCache.size >= kGlobRegexCacheSize)
+    if (globRegexCache.size >= kGlobRegexCacheSize) {
       globRegexCache.clear();
+    }
     regex = new RegExp(resolveGlobToRegexPattern(baseURL, glob, webSocketUrl));
     globRegexCache.set(key, regex);
   }
@@ -214,17 +243,21 @@ function globRegex(baseURL: string | undefined, glob: string, webSocketUrl?: boo
 }
 
 export function resolveGlobToRegexPattern(baseURL: string | undefined, glob: string, webSocketUrl?: boolean): string {
-  if (webSocketUrl)
+  if (webSocketUrl) {
     baseURL = toWebSocketBaseUrl(baseURL);
+  }
   glob = resolveGlobBase(baseURL, glob);
   return globToRegexPattern(glob);
 }
 
 function toWebSocketBaseUrl(baseURL: string | undefined) {
-  // Allow http(s) baseURL to match ws(s) urls. Schemes are case-insensitive,
-  // same as elsewhere in this file, so 'HTTP://...' should be rewritten too.
-  if (baseURL && /^https?:\/\//i.test(baseURL))
-    baseURL = baseURL.replace(/^https?/i, scheme => scheme.toLowerCase() === 'https' ? 'wss' : 'ws');
+  /**
+   * Allow http(s) baseURL to match ws(s) urls. Schemes are case-insensitive,
+   * same as elsewhere in this file, so 'HTTP://...' should be rewritten too.
+   */
+  if (baseURL && /^https?:\/\//i.test(baseURL)) {
+    baseURL = baseURL.replace(/^https?/i, scheme => (scheme.toLowerCase() === 'https' ? 'wss' : 'ws'));
+  }
   return baseURL;
 }
 
@@ -232,51 +265,72 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
   if (!match.startsWith('*')) {
     const tokenMap = new Map<string, string>();
     function mapToken(original: string, replacement: string) {
-      if (original.length === 0)
+      if (original.length === 0) {
         return '';
+      }
       tokenMap.set(replacement, original);
       return replacement;
     }
-    // Escaped `\\?` behaves the same as `?` in our glob patterns.
+    /** Escaped `\\?` behaves the same as `?` in our glob patterns. */
     match = match.replaceAll(/\\\\\?/g, '?');
-    // Special case about: URLs as they are not relative to baseURL
-    if (match.startsWith('about:') || match.startsWith('data:')
-      || match.startsWith('chrome:') || match.startsWith('edge:')
-      || match.startsWith('file:'))
+    /** Special case about: URLs as they are not relative to baseURL */
+    if (
+      match.startsWith('about:') ||
+      match.startsWith('data:') ||
+      match.startsWith('chrome:') ||
+      match.startsWith('edge:') ||
+      match.startsWith('file:')
+    ) {
       return match;
-    // Glob symbols may be escaped in the URL and some of them such as ? affect resolution,
-    // so we replace them with safe components first.
-    const relativePath = match.split('/').map((token, index) => {
-      if (token === '.' || token === '..' || token === '')
-        return token;
-      // Handle special case of http*://, note that the new schema has to be
-      // a web schema so that slashes are properly inserted after domain.
-      if (index === 0 && token.endsWith(':')) {
-        // Replace any pattern with http:
-        if (token.indexOf('*') !== -1 || token.indexOf('{') !== -1)
-          return mapToken(token, 'http:');
-        // Preserve explicit schema as is as it may affect trailing slashes after domain.
-        return token;
-      }
-      // Components without glob metacharacters are literal, so let them round-trip
-      // through new URL() to preserve normalization (default ports such as :80/:443,
-      // percent-encoding, IDN hosts). Only opaque tokens defeat that normalization.
-      if (!/[*?{}\\]/.test(token))
-        return token;
-      const questionIndex = token.indexOf('?');
-      if (questionIndex === -1)
-        return mapToken(token, `$_${index}_$`);
-      const newPrefix = mapToken(token.substring(0, questionIndex), `$_${index}_$`);
-      const newSuffix = mapToken(token.substring(questionIndex), `?$_${index}_$`);
-      return newPrefix + newSuffix;
-    }).join('/');
+    }
+    /**
+     * Glob symbols may be escaped in the URL and some of them such as ? affect resolution,
+     * so we replace them with safe components first.
+     */
+    const relativePath = match
+      .split('/')
+      .map((token, index) => {
+        if (token === '.' || token === '..' || token === '') {
+          return token;
+        }
+        /**
+         * Handle special case of http*://, note that the new schema has to be
+         * a web schema so that slashes are properly inserted after domain.
+         */
+        if (index === 0 && token.endsWith(':')) {
+          /** Replace any pattern with http: */
+          if (token.indexOf('*') !== -1 || token.indexOf('{') !== -1) {
+            return mapToken(token, 'http:');
+          }
+          /** Preserve explicit schema as is as it may affect trailing slashes after domain. */
+          return token;
+        }
+        /**
+         * Components without glob metacharacters are literal, so let them round-trip
+         * through new URL() to preserve normalization (default ports such as :80/:443,
+         * percent-encoding, IDN hosts). Only opaque tokens defeat that normalization.
+         */
+        if (!/[*?{}\\]/.test(token)) {
+          return token;
+        }
+        const questionIndex = token.indexOf('?');
+        if (questionIndex === -1) {
+          return mapToken(token, `$_${index}_$`);
+        }
+        const newPrefix = mapToken(token.substring(0, questionIndex), `$_${index}_$`);
+        const newSuffix = mapToken(token.substring(questionIndex), `?$_${index}_$`);
+        return newPrefix + newSuffix;
+      })
+      .join('/');
     const result = resolveBaseURL(baseURL, relativePath);
     let resolved = result.resolved;
     for (const [token, original] of tokenMap) {
       const normalize = result.caseInsensitivePart?.includes(token);
       const replacement = normalize ? original.toLowerCase() : original;
-      // '$$', '$&', '$`' and "$'" are special in String.prototype.replace with a string argument.
-      // Instead, use the function argument form that treats the string argument literally.
+      /**
+       * '$$', '$&', '$`' and "$'" are special in String.prototype.replace with a string argument.
+       * Instead, use the function argument form that treats the string argument literally.
+       */
       resolved = resolved.replace(token, () => replacement);
     }
     match = resolved;
@@ -287,7 +341,7 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
 function parseURL(url: string): URL | null {
   try {
     return new URL(url);
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -295,7 +349,7 @@ function parseURL(url: string): URL | null {
 export function constructURLBasedOnBaseURL(baseURL: string | undefined, givenURL: string): string {
   try {
     return resolveBaseURL(baseURL, givenURL).resolved;
-  } catch (e) {
+  } catch {
     return givenURL;
   }
 }
@@ -304,10 +358,10 @@ function resolveBaseURL(baseURL: string | undefined, givenURL: string) {
   try {
     const url = new URL(givenURL, baseURL);
     const resolved = url.toString();
-    // Schema and domain are case-insensitive.
+    /** Schema and domain are case-insensitive. */
     const caseInsensitivePrefix = url.origin;
     return { resolved, caseInsensitivePart: caseInsensitivePrefix };
-  } catch (e) {
+  } catch {
     return { resolved: givenURL };
   }
 }

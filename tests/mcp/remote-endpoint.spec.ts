@@ -65,7 +65,7 @@ test('remoteEndpoint accepts ConnectOptions object with headers', async ({ start
 });
 
 test('browserInfo reports the browser running on the remote endpoint, not the configured one', async ({ wsEndpoint }, testInfo) => {
-  // Empty env to isolate the test from the host environment.
+  /** Empty env to isolate the test from the host environment. */
   const config = await resolveCLIConfigForMCP({ browser: 'firefox', endpoint: wsEndpoint }, {});
   const { browser, browserInfo } = await createBrowserWithInfo(config, { clientName: 'test-client', cwd: testInfo.outputPath() }, {});
   try {

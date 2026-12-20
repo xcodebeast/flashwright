@@ -32,26 +32,32 @@ for (const [mode, workerResponse] of Object.entries({
     }
   })()`,
 })) {
-  it(`should allow ${mode} service worker navigation while offline`, {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42775' },
-  }, async ({ context, page, server, browserName, isElectron, isFrozenWebkit }) => {
-    it.skip(isElectron);
-    it.skip(isFrozenWebkit, 'Requires offline emulation in the network process.');
-    it.fixme(browserName === 'firefox' && (mode === 'network-fallback' || mode === 'preload-fallback'), 'Firefox does not apply offline emulation to service worker requests.');
+  it(
+    `should allow ${mode} service worker navigation while offline`,
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42775' },
+    },
+    async ({ context, page, server, browserName, isElectron, isFrozenWebkit }) => {
+      it.skip(isElectron);
+      it.skip(isFrozenWebkit, 'Requires offline emulation in the network process.');
+      it.fixme(
+        browserName === 'firefox' && (mode === 'network-fallback' || mode === 'preload-fallback'),
+        'Firefox does not apply offline emulation to service worker requests.'
+      );
 
-    let networkRequests = 0;
-    server.setRoute('/target.html', (request, response) => {
-      ++networkRequests;
-      response.setHeader('Cache-Control', 'no-store');
-      response.end('online');
-    });
-    server.setRoute('/offline.html', (request, response) => {
-      response.setHeader('Content-Type', 'text/html');
-      response.end('<h1>offline</h1>');
-    });
-    server.setRoute('/sw.js', (request, response) => {
-      response.setHeader('Content-Type', 'application/javascript');
-      response.end(`
+      let networkRequests = 0;
+      server.setRoute('/target.html', (_request, response) => {
+        ++networkRequests;
+        response.setHeader('Cache-Control', 'no-store');
+        response.end('online');
+      });
+      server.setRoute('/offline.html', (_request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end('<h1>offline</h1>');
+      });
+      server.setRoute('/sw.js', (_request, response) => {
+        response.setHeader('Content-Type', 'application/javascript');
+        response.end(`
         self.addEventListener('install', event => event.waitUntil((async () => {
           const cache = await caches.open('offline');
           await cache.add('/offline.html');
@@ -66,35 +72,36 @@ for (const [mode, workerResponse] of Object.entries({
             event.respondWith(${workerResponse});
         });
       `);
-    });
+      });
 
-    await page.goto(server.EMPTY_PAGE);
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-    });
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await context.setOffline(true);
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.ready;
+      });
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await context.setOffline(true);
 
-    const response = await page.goto(server.PREFIX + '/target.html');
-    expect(response.status()).toBe(200);
-    expect(response.fromServiceWorker()).toBe(true);
-    await expect(page.locator('h1')).toHaveText('offline');
-    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    expect(networkRequests).toBe(0);
+      const response = await page.goto(server.PREFIX + '/target.html');
+      expect(response.status()).toBe(200);
+      expect(response.fromServiceWorker()).toBe(true);
+      await expect(page.locator('h1')).toHaveText('offline');
+      expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+      expect(networkRequests).toBe(0);
 
-    const newPage = await context.newPage();
-    const newResponse = await newPage.goto(server.PREFIX + '/target.html');
-    expect(newResponse.status()).toBe(200);
-    expect(newResponse.fromServiceWorker()).toBe(true);
-    await expect(newPage.locator('h1')).toHaveText('offline');
-    expect(await newPage.evaluate(() => navigator.onLine)).toBe(false);
-    expect(networkRequests).toBe(0);
+      const newPage = await context.newPage();
+      const newResponse = await newPage.goto(server.PREFIX + '/target.html');
+      expect(newResponse.status()).toBe(200);
+      expect(newResponse.fromServiceWorker()).toBe(true);
+      await expect(newPage.locator('h1')).toHaveText('offline');
+      expect(await newPage.evaluate(() => navigator.onLine)).toBe(false);
+      expect(networkRequests).toBe(0);
 
-    await context.setOffline(false);
-    expect(await page.evaluate(() => fetch('/target.html').then(response => response.text()))).toBe('online');
-    expect(networkRequests).toBe(1);
-  });
+      await context.setOffline(false);
+      expect(await page.evaluate(() => fetch('/target.html').then(response => response.text()))).toBe('online');
+      expect(networkRequests).toBe(1);
+    }
+  );
 }
 
 it.describe('block', () => {

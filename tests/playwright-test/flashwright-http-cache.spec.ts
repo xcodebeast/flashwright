@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-// Flashwright: check reuse through the runner, including transitions between tests and workers.
+/** Flashwright: check reuse through the runner, including transitions between tests and workers. */
 import { test as base, expect } from './playwright-test-fixtures';
 
-const test = base.extend<{ app: { url: string, requests: string[] } }>({
+const test = base.extend<{ app: { url: string; requests: string[] } }>({
   app: async ({ server }, use) => {
     const requests: string[] = [];
-    server.setRoute('/', (req, res) => {
+    server.setRoute('/', (_req, res) => {
       requests.push('/');
       res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
       res.end('<script src="/asset.js"></script>');
     });
-    server.setRoute('/asset.js', (req, res) => {
+    server.setRoute('/asset.js', (_req, res) => {
       requests.push('/asset.js');
       res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=3600, immutable' });
       res.end('document.title = "loaded"');
@@ -35,8 +35,9 @@ const test = base.extend<{ app: { url: string, requests: string[] } }>({
 });
 
 test('should keep HTTP responses only between opted-in tests and reset storage', async ({ app, runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       for (const [index, reuseHttpCache] of [true, true, false, false, true].entries()) {
         test('visit ' + index, { use: { reuseHttpCache } }, async ({ page }) => {
@@ -52,7 +53,9 @@ test('should keep HTTP responses only between opted-in tests and reset storage',
         });
       }
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(5);
   expect(app.requests).toEqual(['/', '/asset.js', '/', '/', '/asset.js', '/', '/asset.js', '/', '/asset.js']);
@@ -60,14 +63,17 @@ test('should keep HTTP responses only between opted-in tests and reset storage',
 
 test('should start cold by default and with strict isolation', async ({ app, runInlineTest }) => {
   for (const use of [{}, { reuseHttpCache: true, isolation: 'strict' }]) {
-    const result = await runInlineTest({
-      'playwright.config.ts': `export default { use: ${JSON.stringify(use)} };`,
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'playwright.config.ts': `export default { use: ${JSON.stringify(use)} };`,
+        'a.spec.ts': `
         import { test } from '@playwright/test';
         for (const name of ['first', 'second'])
           test(name, async ({ page }) => { await page.goto('${app.url}'); });
       `,
-    }, { workers: 1 });
+      },
+      { workers: 1 }
+    );
     expect(result.exitCode).toBe(0);
     expect(app.requests.splice(0)).toEqual(['/', '/asset.js', '/', '/asset.js']);
   }
@@ -82,8 +88,9 @@ test('should respect no-store and Vary when a test changes users', async ({ serv
     res.writeHead(200, { 'Cache-Control': 'no-store' });
     res.end(req.headers.cookie || 'guest');
   });
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.use({ reuseHttpCache: true });
       for (const user of ['user=alex', 'guest']) {
@@ -98,7 +105,9 @@ test('should respect no-store and Vary when a test changes users', async ({ serv
         });
       }
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 });
@@ -115,8 +124,9 @@ test('should clear cached CORS preflights when reuse is turned off', async ({ se
     });
     res.end('ok');
   });
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       for (const [index, reuseHttpCache] of [true, true, false].entries()) {
         test('put ' + index, { use: { reuseHttpCache } }, async ({ page }) => {
@@ -126,18 +136,31 @@ test('should clear cached CORS preflights when reuse is turned off', async ({ se
         });
       }
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(methods).toEqual(['OPTIONS', 'PUT', 'PUT', 'OPTIONS', 'PUT']);
 });
 
 test('should let routes and HAR replay override a cached script', async ({ app, runInlineTest }) => {
-  const result = await runInlineTest({
-    'app.har': JSON.stringify({ log: { entries: [{
-      request: { method: 'GET', url: app.url + '/asset.js' },
-      response: { status: 200, headers: [{ name: 'Content-Type', value: 'application/javascript' }], content: { text: 'document.title = "replayed"' } },
-    }] } }),
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'app.har': JSON.stringify({
+        log: {
+          entries: [
+            {
+              request: { method: 'GET', url: app.url + '/asset.js' },
+              response: {
+                status: 200,
+                headers: [{ name: 'Content-Type', value: 'application/javascript' }],
+                content: { text: 'document.title = "replayed"' },
+              },
+            },
+          ],
+        },
+      }),
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.use({ reuseHttpCache: true });
       test('prime', async ({ page }) => {
@@ -155,16 +178,19 @@ test('should let routes and HAR replay override a cached script', async ({ app, 
         await expect(page).toHaveTitle('replayed');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(app.requests).toEqual(['/', '/asset.js', '/', '/']);
 });
 
 test('should start cold when a replacement worker takes a shared browser slot', async ({ app, runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `export default { workersPerProcess: 2, testOrder: 'file', use: { reuseHttpCache: true } };`,
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workersPerProcess: 2, testOrder: 'file', use: { reuseHttpCache: true } };`,
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('prime', async ({ page }, info) => {
         await expect.poll(() => globalThis.ready).toBe(true);
@@ -172,14 +198,14 @@ test('should start cold when a replacement worker takes a shared browser slot', 
         globalThis.previous = info.workerIndex;
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('keep the shared browser open', async ({ browser }) => {
         globalThis.ready = browser.isConnected();
         await expect.poll(() => globalThis.finished).toBe(true);
       });
     `,
-    'c.spec.ts': `
+      'c.spec.ts': `
       import { test, expect } from '@playwright/test';
       // A different worker fixture forces replacement without changing the launch options.
       test.use({ preloadPages: false });
@@ -190,7 +216,9 @@ test('should start cold when a replacement worker takes a shared browser slot', 
         globalThis.finished = true;
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
   expect(app.requests).toEqual(['/', '/asset.js', '/', '/asset.js']);

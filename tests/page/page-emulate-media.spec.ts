@@ -23,10 +23,11 @@ const expect = baseExpect.extend({
     const pass = await page.evaluate(mediaQuery => matchMedia(mediaQuery).matches, mediaQuery).catch(() => false);
     return {
       message() {
-        if (pass)
+        if (pass) {
           return `Expected "${mediaQuery}" not to match, but it did`;
-        else
+        } else {
           return `Expected "${mediaQuery}" to match, but it did not`;
+        }
       },
       pass,
       name: 'toMatchMedia',
@@ -51,7 +52,7 @@ it('should emulate type @smoke', async ({ page }) => {
 it('should throw in case of bad media argument', async ({ page }) => {
   let error = null;
   // @ts-expect-error 'bad' is not a valid media type
-  await page.emulateMedia({ media: 'bad' }).catch(e => error = e);
+  await page.emulateMedia({ media: 'bad' }).catch(e => (error = e));
   expect(error.message).toContain('media: expected one of (screen|print|no-override)');
 });
 
@@ -80,7 +81,7 @@ it('should default to light', async ({ page }) => {
 it('should throw in case of bad colorScheme argument', async ({ page }) => {
   let error = null;
   // @ts-expect-error 'bad' is not a valid media type
-  await page.emulateMedia({ colorScheme: 'bad' }).catch(e => error = e);
+  await page.emulateMedia({ colorScheme: 'bad' }).catch(e => (error = e));
   expect(error.message).toContain('colorScheme: expected one of (dark|light|no-preference|no-override)');
 });
 
@@ -88,10 +89,7 @@ it('should work during navigation', async ({ page, server }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   const navigated = page.goto(server.EMPTY_PAGE);
   for (let i = 0; i < 9; i++) {
-    await Promise.all([
-      page.emulateMedia({ colorScheme: (['dark', 'light'] as const)[i & 1] }),
-      new Promise(f => setTimeout(f, 1)),
-    ]);
+    await Promise.all([page.emulateMedia({ colorScheme: (['dark', 'light'] as const)[i & 1] }), new Promise(f => setTimeout(f, 1))]);
   }
   await navigated;
   expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(true);
@@ -144,20 +142,22 @@ it('should emulate reduced motion', async ({ page }) => {
 it('should keep reduced motion and color emulation after reload', async ({ page, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31328' });
 
-  // Pre-conditions
+  /** Pre-conditions */
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toEqual(false);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(false);
 
-  // Emulation
+  /** Emulation */
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toEqual(true);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 
-  // Force CanonicalBrowsingContext replacement in Firefox.
-  server.setRoute('/empty.html', (req, res) => {
+  /** Force CanonicalBrowsingContext replacement in Firefox. */
+  server.setRoute('/empty.html', (_req, res) => {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    // Note: without 'onload', Firefox sometimes does not fire the load event
-    // over the protocol. The reason is unclear.
+    /**
+     * Note: without 'onload', Firefox sometimes does not fire the load event
+     * over the protocol. The reason is unclear.
+     */
     res.end(`
       <div>Hello there!</div>
       <script>window.onload = () => console.log('onload')</script>
@@ -169,7 +169,7 @@ it('should keep reduced motion and color emulation after reload', async ({ page,
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 });
 
-it('should emulate forcedColors ', async ({ page, browserName }) => {
+it('should emulate forcedColors ', async ({ page, browserName: _browserName }) => {
   expect(await page.evaluate(() => matchMedia('(forced-colors: none)').matches)).toBe(true);
   await page.emulateMedia({ forcedColors: 'none' });
   expect(await page.evaluate(() => matchMedia('(forced-colors: none)').matches)).toBe(true);

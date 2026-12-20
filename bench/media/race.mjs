@@ -1,11 +1,13 @@
-// Renders a side-by-side replay of two recorded test runs: each line of `npx playwright test`
-// output appears at the time it arrived in the real run, next to a stopwatch.
-//
-// Record runs first (the median run of each engine is replayed):
-//   BENCH_TIMELINE=workbench/race-timeline node bench/run.mjs todomvc 1 7 stock,fork
-// Then render:
-//   node bench/media/race.mjs workbench/race-timeline docs/media/race
-// Writes <out>.mp4 and <out>.gif. Needs ffmpeg.
+/**
+ * Renders a side-by-side replay of two recorded test runs: each line of `npx playwright test`
+ * output appears at the time it arrived in the real run, next to a stopwatch.
+ *
+ * Record runs first (the median run of each engine is replayed):
+ *   BENCH_TIMELINE=workbench/race-timeline node bench/run.mjs todomvc 1 7 stock,fork
+ * Then render:
+ *   node bench/media/race.mjs workbench/race-timeline docs/media/race
+ * Writes <out>.mp4 and <out>.gif. Needs ffmpeg.
+ */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,7 +23,7 @@ function medianRun(engine) {
   return runs[Math.floor(runs.length / 2)];
 }
 
-// "  ✓   3 tests/a/b.spec.ts:7:3 › Suite › title (101ms)" -> { title: 'Suite › title', ms: 101 }
+/** "  ✓   3 tests/a/b.spec.ts:7:3 › Suite › title (101ms)" -> { title: 'Suite › title', ms: 101 } */
 function parse(run) {
   const tests = [];
   for (const { t, line } of run.lines) {

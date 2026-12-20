@@ -18,8 +18,10 @@ import { createInstrumenter } from 'istanbul-lib-instrument';
 
 import type { Plugin } from 'vite';
 
-// Instruments the sources under packages/ before the other transforms, so that the
-// counters point at the originals.
+/**
+ * Instruments the sources under packages/ before the other transforms, so that the
+ * counters point at the originals.
+ */
 export function istanbul(): Plugin {
   return {
     name: 'playwright-istanbul',

@@ -14,19 +14,21 @@
  * limitations under the License.
  */
 
-// Flashwright: the failFastWhenIdle context option. An assertion that does not pass yet fails as
-// soon as nothing can change the page before its timeout: no timer due before then, no animation
-// frame, idle callback, message or DOM change for a while, no request in flight, no open web
-// socket, no navigation, no worker or service worker, no other page that could message it, no
-// highlight that Playwright keeps up to date, and no other call from the client on the page. Anything this cannot
-// see (a test that acts on the page later from a concurrent async function, for example) can make
-// an assertion fail that would have passed, which is why the option is off by default.
+/**
+ * Flashwright: the failFastWhenIdle context option. An assertion that does not pass yet fails as
+ * soon as nothing can change the page before its timeout: no timer due before then, no animation
+ * frame, idle callback, message or DOM change for a while, no request in flight, no open web
+ * socket, no navigation, no worker or service worker, no other page that could message it, no
+ * highlight that Playwright keeps up to date, and no other call from the client on the page. Anything this cannot
+ * see (a test that acts on the page later from a concurrent async function, for example) can make
+ * an assertion fail that would have passed, which is why the option is off by default.
+ */
 
 import { monotonicTime } from '@isomorphic/time';
 
 import type { Page } from './page';
 
-// The page side, installed in the main world of every frame before the page's own scripts run.
+/** The page side, installed in the main world of every frame before the page's own scripts run. */
 export const idleTrackerSource = `
 const key = Symbol.for('flashwright.idle');
 if (globalThis[key])
@@ -146,20 +148,20 @@ const isIdle = remaining => {
 Object.defineProperty(globalThis, key, { value: { state: remaining => ({ idle: isIdle(remaining), activity }) } });
 `;
 
-// How long everything has to stay quiet before an assertion gives up.
+/** How long everything has to stay quiet before an assertion gives up. */
 const kQuietPeriod = 50;
-// Timers due this soon after the deadline still count, for clock differences between processes.
+/** Timers due this soon after the deadline still count, for clock differences between processes. */
 const kDeadlineMargin = 20;
 
 export class IdleDetector {
   private _page: Page;
-  private _quietSince: { time: number, activity: string } | undefined;
+  private _quietSince: { time: number; activity: string } | undefined;
 
   constructor(page: Page) {
     this._page = page;
   }
 
-  // True once the page has been idle for the quiet period, with nothing due before the deadline.
+  /** True once the page has been idle for the quiet period, with nothing due before the deadline. */
   async isIdle(deadline: number): Promise<boolean> {
     const remaining = deadline ? deadline - monotonicTime() : Number.MAX_SAFE_INTEGER;
     if (remaining <= kQuietPeriod || !this._serverSideIdle()) {
@@ -167,7 +169,9 @@ export class IdleDetector {
       return false;
     }
     const expression = `globalThis[Symbol.for('flashwright.idle')]?.state(${remaining + kDeadlineMargin})`;
-    const states = await Promise.all(this._page.frames().map(frame => frame.nonStallingEvaluateInExistingContext(expression, 'main').catch(() => undefined)));
+    const states = await Promise.all(
+      this._page.frames().map(frame => frame.nonStallingEvaluateInExistingContext(expression, 'main').catch(() => undefined))
+    );
     if (!this._serverSideIdle() || states.some(state => !state?.idle)) {
       this._quietSince = undefined;
       return false;
@@ -182,12 +186,16 @@ export class IdleDetector {
   }
 
   private _serverSideIdle(): boolean {
-    // The assertion itself is one call; any other one (a waitForTimeout() the test races against
-    // the assertion, for example) may still change the page.
-    if (this._page.activeClientCalls > 1 || this._page.highlightController.hasHighlights())
+    /**
+     * The assertion itself is one call; any other one (a waitForTimeout() the test races against
+     * the assertion, for example) may still change the page.
+     */
+    if (this._page.activeClientCalls > 1 || this._page.highlightController.hasHighlights()) {
       return false;
-    if (this._page.browserContext.pages().length > 1 || this._page.hasWorkers() || this._page.frameManager.hasOpenWebSockets())
+    }
+    if (this._page.browserContext.pages().length > 1 || this._page.hasWorkers() || this._page.frameManager.hasOpenWebSockets()) {
       return false;
+    }
     return this._page.frames().every(frame => !frame.hasPendingNetworkOrNavigation());
   }
 }

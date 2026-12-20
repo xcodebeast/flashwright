@@ -24,12 +24,13 @@ const startRecording = defineTool({
   schema: {
     name: 'browser_start_recording',
     title: 'Start recording user actions',
-    description: 'Start recording actions that the user performs in the browser as Playwright code. Use it when the user wants to demonstrate a flow manually. Call browser_stop_recording when the user says they are done to retrieve the recorded actions.',
+    description:
+      'Start recording actions that the user performs in the browser as Playwright code. Use it when the user wants to demonstrate a flow manually. Call browser_stop_recording when the user says they are done to retrieve the recorded actions.',
     inputSchema: z.object({}),
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const tab = await context.ensureTab();
     await context.startRecording();
     await tab.page.bringToFront();
@@ -48,10 +49,11 @@ const stopRecording = defineTool({
     type: 'readOnly',
   },
 
-  handle: async (context, params, response) => {
+  handle: async (context, _params, response) => {
     const recordedActions = await context.stopRecording();
-    if (!recordedActions)
+    if (!recordedActions) {
       throw new Error(`No recording in progress, use ${startRecording.schema.name} to start one.`);
+    }
     if (!recordedActions.length) {
       response.addTextResult('Recording stopped. No actions were recorded.');
     } else {
@@ -62,7 +64,4 @@ const stopRecording = defineTool({
   },
 });
 
-export default [
-  startRecording,
-  stopRecording,
-];
+export default [startRecording, stopRecording];

@@ -63,114 +63,139 @@ export type CaptureOptions = {
   paperFormat?: string;
 };
 
-async function launchContext(options: Options, extraOptions: LaunchOptions): Promise<{ browser: Browser, browserName: string, launchOptions: LaunchOptions, contextOptions: BrowserContextOptions, context: BrowserContext, closeBrowser: () => Promise<void> }> {
+async function launchContext(
+  options: Options,
+  extraOptions: LaunchOptions
+): Promise<{
+  browser: Browser;
+  browserName: string;
+  launchOptions: LaunchOptions;
+  contextOptions: BrowserContextOptions;
+  context: BrowserContext;
+  closeBrowser: () => Promise<void>;
+}> {
   validateOptions(options);
   const browserType = lookupBrowserType(options);
   const launchOptions: LaunchOptions = extraOptions;
-  if (options.channel)
+  if (options.channel) {
     launchOptions.channel = options.channel as any;
+  }
   launchOptions.handleSIGINT = false;
 
   const contextOptions: BrowserContextOptions =
-    // Copy the device descriptor since we have to compare and modify the options.
+    /** Copy the device descriptor since we have to compare and modify the options. */
     options.device ? { ...playwright.devices[options.device] } : {};
 
-  // In headful mode, use host device scale factor for things to look nice.
-  // In headless, keep things the way it works in Playwright by default.
-  // Assume high-dpi on MacOS. TODO: this is not perfect.
-  if (!extraOptions.headless)
+  /**
+   * In headful mode, use host device scale factor for things to look nice.
+   * In headless, keep things the way it works in Playwright by default.
+   * Assume high-dpi on MacOS. TODO: this is not perfect.
+   */
+  if (!extraOptions.headless) {
     contextOptions.deviceScaleFactor = os.platform() === 'darwin' ? 2 : 1;
+  }
 
-  // Work around the WebKit GTK scrolling issue.
+  /** Work around the WebKit GTK scrolling issue. */
   if (browserType.name() === 'webkit' && process.platform === 'linux') {
     delete contextOptions.hasTouch;
     delete contextOptions.isMobile;
   }
 
-  if (options.blockServiceWorkers)
+  if (options.blockServiceWorkers) {
     contextOptions.serviceWorkers = 'block';
+  }
 
-  // Proxy
+  /** Proxy */
 
   if (options.proxyServer) {
     launchOptions.proxy = proxySettingsFromString(options.proxyServer);
-    if (options.proxyBypass)
+    if (options.proxyBypass) {
       launchOptions.proxy.bypass = options.proxyBypass;
+    }
   }
 
-  // Viewport size
+  /** Viewport size */
   if (options.viewportSize) {
     try {
       const [width, height] = options.viewportSize.split(',').map(n => +n);
-      if (isNaN(width) || isNaN(height))
+      if (isNaN(width) || isNaN(height)) {
         throw new Error('bad values');
+      }
       contextOptions.viewport = { width, height };
-    } catch (e) {
+    } catch {
       throw new Error('Invalid viewport size format: use "width,height", for example --viewport-size="800,600"');
     }
   }
 
-  // Geolocation
+  /** Geolocation */
 
   if (options.geolocation) {
     try {
       const [latitude, longitude] = options.geolocation.split(',').map(n => parseFloat(n.trim()));
       contextOptions.geolocation = {
         latitude,
-        longitude
+        longitude,
       };
-    } catch (e) {
+    } catch {
       throw new Error('Invalid geolocation format, should be "lat,long". For example --geolocation="37.819722,-122.478611"');
     }
     contextOptions.permissions = ['geolocation'];
   }
 
-  // HTTP credentials
+  /** HTTP credentials */
 
   if (options.httpCredentials) {
     const separator = options.httpCredentials.indexOf(':');
-    if (separator === -1)
+    if (separator === -1) {
       throw new Error('Invalid http credentials format: use "username:password", for example --http-credentials="admin:secret"');
+    }
     contextOptions.httpCredentials = {
       username: options.httpCredentials.substring(0, separator),
       password: options.httpCredentials.substring(separator + 1),
     };
   }
 
-  // User agent
+  /** User agent */
 
-  if (options.userAgent)
+  if (options.userAgent) {
     contextOptions.userAgent = options.userAgent;
+  }
 
-  // Lang
+  /** Lang */
 
-  if (options.lang)
+  if (options.lang) {
     contextOptions.locale = options.lang;
+  }
 
-  // Color scheme
+  /** Color scheme */
 
-  if (options.colorScheme)
+  if (options.colorScheme) {
     contextOptions.colorScheme = options.colorScheme as 'dark' | 'light';
+  }
 
-  // Timezone
+  /** Timezone */
 
-  if (options.timezone)
+  if (options.timezone) {
     contextOptions.timezoneId = options.timezone;
+  }
 
-  // Storage
+  /** Storage */
 
-  if (options.loadStorage)
+  if (options.loadStorage) {
     contextOptions.storageState = options.loadStorage;
+  }
 
-  if (options.ignoreHttpsErrors)
+  if (options.ignoreHttpsErrors) {
     contextOptions.ignoreHTTPSErrors = true;
+  }
 
-  // HAR
+  /** HAR */
 
   if (options.saveHar) {
     contextOptions.recordHar = { path: path.resolve(process.cwd(), options.saveHar), mode: 'minimal' };
-    if (options.saveHarGlob)
+    if (options.saveHarGlob) {
       contextOptions.recordHar.urlFilter = options.saveHarGlob;
+    }
     contextOptions.serviceWorkers = 'block';
   }
 
@@ -187,25 +212,32 @@ async function launchContext(options: Options, extraOptions: LaunchOptions): Pro
 
   let closingBrowser = false;
   async function closeBrowser() {
-    // We can come here multiple times. For example, saving storage creates
-    // a temporary page and we call closeBrowser again when that page closes.
-    if (closingBrowser)
+    /**
+     * We can come here multiple times. For example, saving storage creates
+     * a temporary page and we call closeBrowser again when that page closes.
+     */
+    if (closingBrowser) {
       return;
+    }
     closingBrowser = true;
-    if (options.saveStorage)
-      await context.storageState({ path: options.saveStorage }).catch(e => null);
-    if (options.saveHar)
+    if (options.saveStorage) {
+      await context.storageState({ path: options.saveStorage }).catch(_e => null);
+    }
+    if (options.saveHar) {
       await context.close();
+    }
     await browser.close();
   }
 
   context.on('page', page => {
-    page.on('dialog', () => {});  // Prevent dialogs from being automatically dismissed.
+    /** Prevent dialogs from being automatically dismissed. */
+    page.on('dialog', () => {});
     page.on('close', () => {
       const hasPage = browser.contexts().some(context => context.pages().length > 0);
-      if (hasPage)
+      if (hasPage) {
         return;
-      // Avoid the error when the last page is closed because the browser has been closed.
+      }
+      /** Avoid the error when the last page is closed because the browser has been closed. */
       closeBrowser().catch(() => {});
     });
   });
@@ -218,7 +250,7 @@ async function launchContext(options: Options, extraOptions: LaunchOptions): Pro
   context.setDefaultTimeout(timeout);
   context.setDefaultNavigationTimeout(timeout);
 
-  // Omit options that we add automatically for presentation purpose.
+  /** Omit options that we add automatically for presentation purpose. */
   delete launchOptions.headless;
   delete launchOptions.executablePath;
   delete launchOptions.handleSIGINT;
@@ -228,25 +260,30 @@ async function launchContext(options: Options, extraOptions: LaunchOptions): Pro
 
 async function openPage(context: BrowserContext, url: string | undefined): Promise<Page> {
   let page = context.pages()[0];
-  if (!page)
+  if (!page) {
     page = await context.newPage();
+  }
   if (url) {
-    if (fs.existsSync(url))
+    if (fs.existsSync(url)) {
       url = 'file://' + path.resolve(url);
-    else if (!url.startsWith('http') && !url.startsWith('file://') && !url.startsWith('about:') && !url.startsWith('data:'))
+    } else if (!url.startsWith('http') && !url.startsWith('file://') && !url.startsWith('about:') && !url.startsWith('data:')) {
       url = 'http://' + url;
+    }
     await page.goto(url);
   }
   return page;
 }
 
 export async function open(options: Options, url: string | undefined) {
-  const { context } = await launchContext(options, { headless: !!process.env.PWTEST_CLI_HEADLESS, executablePath: process.env.PWTEST_CLI_EXECUTABLE_PATH });
+  const { context } = await launchContext(options, {
+    headless: !!process.env.PWTEST_CLI_HEADLESS,
+    executablePath: process.env.PWTEST_CLI_EXECUTABLE_PATH,
+  });
   await context._exposeConsoleApi();
   await openPage(context, url);
 }
 
-export async function codegen(options: Options & { target: string, output?: string, testIdAttribute?: string }, url: string | undefined) {
+export async function codegen(options: Options & { target: string; output?: string; testIdAttribute?: string }, url: string | undefined) {
   const { target: language, output: outputFile, testIdAttribute: testIdAttributeName } = options;
   const tracesDir = path.join(os.tmpdir(), `playwright-recorder-trace-${Date.now()}`);
   const { context, browser, launchOptions, contextOptions, closeBrowser } = await launchContext(options, {
@@ -273,10 +310,11 @@ export async function codegen(options: Options & { target: string, output?: stri
 }
 
 async function maybeSetupTestHooks(browser: Browser, closeBrowser: () => Promise<void>, donePromise: Promise<void>) {
-  if (!process.env.PWTEST_CLI_IS_UNDER_TEST)
+  if (!process.env.PWTEST_CLI_IS_UNDER_TEST) {
     return;
+  }
 
-  // Make sure we exit abnormally when browser crashes.
+  /** Make sure we exit abnormally when browser crashes. */
   const logs: string[] = [];
   debug.log = (...args: any[]) => {
     const line = require('util').format(...args) + '\n';
@@ -303,7 +341,7 @@ async function maybeSetupTestHooks(browser: Browser, closeBrowser: () => Promise
     return;
   }
 
-  // Note: we cannot use SIGINT, as it is not available on Windows.
+  /** Note: we cannot use SIGINT, as it is not available on Windows. */
   let stdin = '';
   process.stdin.on('data', data => {
     stdin += data.toString();
@@ -332,20 +370,21 @@ export async function screenshot(options: Options, captureOptions: CaptureOption
   await waitForPage(page, captureOptions);
   console.log('Capturing screenshot into ' + path);
   await page.screenshot({ path, fullPage: !!captureOptions.fullPage });
-  // launchContext takes care of closing the browser.
+  /** launchContext takes care of closing the browser. */
   await page.close();
 }
 
 export async function pdf(options: Options, captureOptions: CaptureOptions, url: string, path: string) {
-  if (options.browser !== 'chromium')
+  if (options.browser !== 'chromium') {
     throw new Error('PDF creation is only working with Chromium');
+  }
   const { context } = await launchContext({ ...options, browser: 'chromium' }, { headless: true });
   console.log('Navigating to ' + url);
   const page = await openPage(context, url);
   await waitForPage(page, captureOptions);
   console.log('Saving as pdf into ' + path);
   await page.pdf!({ path, format: captureOptions.paperFormat });
-  // launchContext takes care of closing the browser.
+  /** launchContext takes care of closing the browser. */
   await page.close();
 }
 
@@ -357,25 +396,40 @@ function lookupBrowserType(options: Options): BrowserType {
   }
   let browserType: any;
   switch (name) {
-    case 'chromium': browserType = playwright.chromium; break;
-    case 'webkit': browserType = playwright.webkit; break;
-    case 'firefox': browserType = playwright.firefox; break;
-    case 'cr': browserType = playwright.chromium; break;
-    case 'wk': browserType = playwright.webkit; break;
-    case 'ff': browserType = playwright.firefox; break;
+    case 'chromium':
+      browserType = playwright.chromium;
+      break;
+    case 'webkit':
+      browserType = playwright.webkit;
+      break;
+    case 'firefox':
+      browserType = playwright.firefox;
+      break;
+    case 'cr':
+      browserType = playwright.chromium;
+      break;
+    case 'wk':
+      browserType = playwright.webkit;
+      break;
+    case 'ff':
+      browserType = playwright.firefox;
+      break;
   }
-  if (browserType)
+  if (browserType) {
     return browserType;
+  }
   program.help();
 }
 
 function validateOptions(options: Options) {
   if (options.device && !(options.device in playwright.devices)) {
     const lines = [`Device descriptor not found: '${options.device}', available devices are:`];
-    for (const name in playwright.devices)
+    for (const name in playwright.devices) {
       lines.push(`  "${name}"`);
+    }
     throw new Error(lines.join('\n'));
   }
-  if (options.colorScheme && !['light', 'dark'].includes(options.colorScheme))
+  if (options.colorScheme && !['light', 'dark'].includes(options.colorScheme)) {
     throw new Error('Invalid color scheme, should be one of "light", "dark"');
+  }
 }

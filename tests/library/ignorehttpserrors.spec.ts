@@ -21,7 +21,7 @@ it('should work @smoke', async ({ browser, httpsServer }) => {
   let error = null;
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const response = await page.goto(httpsServer.EMPTY_PAGE).catch(e => error = e);
+  const response = await page.goto(httpsServer.EMPTY_PAGE).catch(e => (error = e));
   expect(error).toBe(null);
   expect(response.ok()).toBe(true);
   await context.close();
@@ -32,7 +32,7 @@ it('should isolate contexts', async ({ browser, httpsServer }) => {
     let error = null;
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
-    const response = await page.goto(httpsServer.EMPTY_PAGE).catch(e => error = e);
+    const response = await page.goto(httpsServer.EMPTY_PAGE).catch(e => (error = e));
     expect(error).toBe(null);
     expect(response.ok()).toBe(true);
     await context.close();
@@ -41,45 +41,53 @@ it('should isolate contexts', async ({ browser, httpsServer }) => {
     let error = null;
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.goto(httpsServer.EMPTY_PAGE).catch(e => error = e);
+    await page.goto(httpsServer.EMPTY_PAGE).catch(e => (error = e));
     expect(error).not.toBe(null);
     await context.close();
   }
 });
 
-it('should isolated contexts that share network process', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35870' }
-}, async ({ browser, httpsServer, browserName, isLinux }) => {
-  it.fixme(browserName === 'webkit' && isLinux, 'See https://bugs.webkit.org/show_bug.cgi?id=293148');
+it(
+  'should isolated contexts that share network process',
   {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
-    const page = await context.newPage();
-    const response = await page.goto(httpsServer.EMPTY_PAGE);
-    expect(response.ok()).toBe(true);
-    // Closing the context will remove WebsiteDataStore and stop the network process
-    // which will make the test pass.
-    // await context.close();
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35870' },
+  },
+  async ({ browser, httpsServer, browserName, isLinux }) => {
+    it.fixme(browserName === 'webkit' && isLinux, 'See https://bugs.webkit.org/show_bug.cgi?id=293148');
+    {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const response = await page.goto(httpsServer.EMPTY_PAGE);
+      expect(response.ok()).toBe(true);
+      /**
+       * Closing the context will remove WebsiteDataStore and stop the network process
+       * which will make the test pass.
+       * await context.close();
+       */
+    }
+    {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      let error = null;
+      await page.goto(httpsServer.EMPTY_PAGE).catch(e => (error = e));
+      expect(error, 'A TLS error expected, but the request succeeded.').not.toBe(null);
+      await context.close();
+    }
   }
-  {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    let error = null;
-    await page.goto(httpsServer.EMPTY_PAGE).catch(e => error = e);
-    expect(error, 'A TLS error expected, but the request succeeded.').not.toBe(null);
-    await context.close();
-  }
-});
+);
 
 it('should work with mixed content', async ({ browser, server, httpsServer }) => {
-  httpsServer.setRoute('/mixedcontent.html', (req, res) => {
+  httpsServer.setRoute('/mixedcontent.html', (_req, res) => {
     res.end(`<iframe src=${server.EMPTY_PAGE}></iframe>`);
   });
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(httpsServer.PREFIX + '/mixedcontent.html', { waitUntil: 'load' });
   expect(page.frames().length).toBe(2);
-  // Make sure blocked iframe has functional execution context
-  // @see https://github.com/GoogleChrome/puppeteer/issues/2709
+  /**
+   * Make sure blocked iframe has functional execution context
+   * @see https://github.com/GoogleChrome/puppeteer/issues/2709
+   */
   expect(await page.frames()[0].evaluate('1 + 2')).toBe(3);
   expect(await page.frames()[1].evaluate('2 + 3')).toBe(5);
   await context.close();
@@ -89,14 +97,20 @@ it('should work with WebSocket', async ({ browser, httpsServer }) => {
   httpsServer.sendOnWebSocketConnection('incoming');
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const value = await page.evaluate(endpoint => {
-    let cb;
-    const result = new Promise(f => cb = f);
-    const ws = new WebSocket(endpoint);
-    ws.addEventListener('message', data => { ws.close(); cb(data.data); });
-    ws.addEventListener('error', error => cb('Error'));
-    return result;
-  }, httpsServer.PREFIX.replace(/https/, 'wss') + '/ws');
+  const value = await page.evaluate(
+    endpoint => {
+      let cb;
+      const result = new Promise(f => (cb = f));
+      const ws = new WebSocket(endpoint);
+      ws.addEventListener('message', data => {
+        ws.close();
+        cb(data.data);
+      });
+      ws.addEventListener('error', _error => cb('Error'));
+      return result;
+    },
+    httpsServer.PREFIX.replace(/https/, 'wss') + '/ws'
+  );
   expect(value).toBe('incoming');
   await context.close();
 });
@@ -104,14 +118,20 @@ it('should work with WebSocket', async ({ browser, httpsServer }) => {
 it('should fail with WebSocket if not ignored', async ({ browser, httpsServer }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const value = await page.evaluate(endpoint => {
-    let cb;
-    const result = new Promise(f => cb = f);
-    const ws = new WebSocket(endpoint);
-    ws.addEventListener('message', data => { ws.close(); cb(data.data); });
-    ws.addEventListener('error', error => cb('Error'));
-    return result;
-  }, httpsServer.PREFIX.replace(/https/, 'wss') + '/ws');
+  const value = await page.evaluate(
+    endpoint => {
+      let cb;
+      const result = new Promise(f => (cb = f));
+      const ws = new WebSocket(endpoint);
+      ws.addEventListener('message', data => {
+        ws.close();
+        cb(data.data);
+      });
+      ws.addEventListener('error', _error => cb('Error'));
+      return result;
+    },
+    httpsServer.PREFIX.replace(/https/, 'wss') + '/ws'
+  );
   expect(value).toBe('Error');
   await context.close();
 });
@@ -122,7 +142,7 @@ it('serviceWorker should intercept document request', async ({ browser, httpsSer
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await context.route('**/*', route => route.continue());
-  httpsServer.setRoute('/sw.js', (req, res) => {
+  httpsServer.setRoute('/sw.js', (_req, res) => {
     res.setHeader('Content-Type', 'application/javascript');
     res.end(`
       self.addEventListener('fetch', event => {
@@ -135,7 +155,7 @@ it('serviceWorker should intercept document request', async ({ browser, httpsSer
   });
   await page.goto(httpsServer.EMPTY_PAGE);
   await page.evaluate(async () => {
-    const waitForControllerChange = new Promise(resolve => navigator.serviceWorker.oncontrollerchange = resolve);
+    const waitForControllerChange = new Promise(resolve => (navigator.serviceWorker.oncontrollerchange = resolve));
     await navigator.serviceWorker.register('/sw.js');
     await waitForControllerChange;
   });

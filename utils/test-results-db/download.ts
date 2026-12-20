@@ -19,8 +19,10 @@ import { GitHubClient, extractSingle } from './github.ts';
 
 const DB_ARTIFACT_NAME = 'test-results-db';
 
-// Fetch the latest maintained database artifact. If none exists yet (the cron
-// hasn't produced one), start from a fresh empty file.
+/**
+ * Fetch the latest maintained database artifact. If none exists yet (the cron
+ * hasn't produced one), start from a fresh empty file.
+ */
 export async function cmdDownload(dbPath: string, token: string): Promise<void> {
   const github = new GitHubClient(token);
   const artifactId = await github.findLatestArtifact(DB_ARTIFACT_NAME);

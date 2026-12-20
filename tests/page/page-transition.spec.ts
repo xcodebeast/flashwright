@@ -28,18 +28,20 @@ it('should not crash when filter transition completes', async ({ page, browserNa
     ${'<div>hello</div>'.repeat(10)}
   `);
   let crashed = false;
-  page.on('crash', () => crashed = true);
+  page.on('crash', () => (crashed = true));
   for (let i = 0; i < 10 && !crashed; i++) {
-    await page.evaluate(async () => {
-      const divs = [...document.querySelectorAll('div')];
-      const settled = () => Promise.all(divs.map(div => new Promise(f => div.addEventListener('transitionend', f, { once: true }))));
-      let promise = settled();
-      divs.forEach(div => div.classList.add('dim'));
-      await promise;
-      promise = settled();
-      divs.forEach(div => div.classList.remove('dim'));
-      await promise;
-    }).catch(() => {});
+    await page
+      .evaluate(async () => {
+        const divs = [...document.querySelectorAll('div')];
+        const settled = () => Promise.all(divs.map(div => new Promise(f => div.addEventListener('transitionend', f, { once: true }))));
+        let promise = settled();
+        divs.forEach(div => div.classList.add('dim'));
+        await promise;
+        promise = settled();
+        divs.forEach(div => div.classList.remove('dim'));
+        await promise;
+      })
+      .catch(() => {});
   }
   expect(crashed).toBe(false);
 });

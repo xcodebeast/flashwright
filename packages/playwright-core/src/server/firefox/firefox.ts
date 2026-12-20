@@ -42,14 +42,20 @@ export class Firefox extends BrowserType {
   }
 
   override launch(progress: Progress, options: types.LaunchOptions, protocolLogger?: types.ProtocolLogger): Promise<Browser> {
-    if (options.channel?.startsWith('moz-'))
+    if (options.channel?.startsWith('moz-')) {
       return this._bidiFirefox.launch(progress, options, protocolLogger);
+    }
     return super.launch(progress, options, protocolLogger);
   }
 
-  override async launchPersistentContext(progress: Progress, userDataDir: string, options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean, socksProxyPort?: number }): Promise<BrowserContext> {
-    if (options.channel?.startsWith('moz-'))
+  override async launchPersistentContext(
+    progress: Progress,
+    userDataDir: string,
+    options: channels.BrowserTypeLaunchPersistentContextOptions & { internalIgnoreHTTPSErrors?: boolean; socksProxyPort?: number }
+  ): Promise<BrowserContext> {
+    if (options.channel?.startsWith('moz-')) {
       return this._bidiFirefox.launchPersistentContext(progress, userDataDir, options);
+    }
     return super.launchPersistentContext(progress, userDataDir, options);
   }
 
@@ -58,32 +64,44 @@ export class Firefox extends BrowserType {
   }
 
   override doRewriteStartupLog(logs: string): string {
-    // https://github.com/microsoft/playwright/issues/6500
-    if (logs.includes(`as root in a regular user's session is not supported.`))
-      logs = '\n' + wrapInASCIIBox(`Firefox is unable to launch if the $HOME folder isn't owned by the current user.\nWorkaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ? ' in your GitHub Actions workflow file' : ''} when running Playwright.`, 1);
-    if (logs.includes('no DISPLAY environment variable specified'))
+    /** https://github.com/microsoft/playwright/issues/6500 */
+    if (logs.includes(`as root in a regular user's session is not supported.`)) {
+      logs =
+        '\n' +
+        wrapInASCIIBox(
+          `Firefox is unable to launch if the $HOME folder isn't owned by the current user.\nWorkaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ? ' in your GitHub Actions workflow file' : ''} when running Playwright.`,
+          1
+        );
+    }
+    if (logs.includes('no DISPLAY environment variable specified')) {
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);
+    }
     return logs;
   }
 
   override amendEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-    if (!path.isAbsolute(os.homedir()))
-      throw new Error(`Cannot launch Firefox with relative home directory. Did you set ${os.platform() === 'win32' ? 'USERPROFILE' : 'HOME'} to a relative path?`);
+    if (!path.isAbsolute(os.homedir())) {
+      throw new Error(
+        `Cannot launch Firefox with relative home directory. Did you set ${os.platform() === 'win32' ? 'USERPROFILE' : 'HOME'} to a relative path?`
+      );
+    }
     env = {
-      'MOZ_DISABLE_SAFE_MODE_KEY': '1',
+      MOZ_DISABLE_SAFE_MODE_KEY: '1',
       ...env,
     };
     if (os.platform() === 'linux') {
-      // Always remove SNAP_NAME and SNAP_INSTANCE_NAME env variables since they
-      // confuse Firefox: in our case, builds never come from SNAP.
-      // See https://github.com/microsoft/playwright/issues/20555
+      /**
+       * Always remove SNAP_NAME and SNAP_INSTANCE_NAME env variables since they
+       * confuse Firefox: in our case, builds never come from SNAP.
+       * See https://github.com/microsoft/playwright/issues/20555
+       */
       return { ...env, SNAP_NAME: undefined, SNAP_INSTANCE_NAME: undefined };
     }
     return env;
   }
 
   override attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void {
-    // Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId.
+    /** Note that it's fine to reuse the transport, since our connection ignores kBrowserCloseMessageId. */
     const message = { method: 'Browser.close', params: {}, id: kBrowserCloseMessageId };
     transport.send(message);
   }
@@ -91,10 +109,12 @@ export class Firefox extends BrowserType {
   override async defaultArgs(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string) {
     const { args = [], headless } = options;
     const userDataDirArg = args.find(arg => arg.startsWith('-profile') || arg.startsWith('--profile'));
-    if (userDataDirArg)
+    if (userDataDirArg) {
       throw this._createUserDataDirArgMisuseError('--profile');
-    if (args.find(arg => arg.startsWith('-juggler')))
+    }
+    if (args.find(arg => arg.startsWith('-juggler'))) {
       throw new Error('Use the port parameter instead of -juggler argument');
+    }
     const firefoxArguments = ['-no-remote'];
     if (headless) {
       firefoxArguments.push('-headless');
@@ -105,18 +125,20 @@ export class Firefox extends BrowserType {
     firefoxArguments.push(`-profile`, userDataDir);
     firefoxArguments.push('-juggler-pipe');
     firefoxArguments.push(...args);
-    if (isPersistent)
+    if (isPersistent) {
       firefoxArguments.push('about:blank');
-    else
+    } else {
       firefoxArguments.push('-silent');
+    }
     return firefoxArguments;
   }
 
-  override waitForReadyState(options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
+  override waitForReadyState(_options: types.LaunchOptions, browserLogsCollector: RecentLogsCollector): Promise<{ wsEndpoint?: string }> {
     const result = new ManualPromise<{ wsEndpoint?: string }>();
     browserLogsCollector.onMessage(message => {
-      if (message.includes('Juggler listening to the pipe'))
+      if (message.includes('Juggler listening to the pipe')) {
         result.resolve({});
+      }
     });
     return result;
   }

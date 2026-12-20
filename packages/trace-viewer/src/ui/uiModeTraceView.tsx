@@ -26,14 +26,14 @@ import { TraceModel } from '@isomorphic/trace/traceModel';
 import { Workbench } from './workbench';
 
 export const TraceView: React.FC<{
-  item: { treeItem?: TreeItem, testFile?: SourceLocation, testCase?: reporterTypes.TestCase },
-  rootDir?: string,
-  onOpenExternally?: (location: SourceLocation) => void,
-  revealSource?: boolean,
-  pathSeparator: string,
-  onModelChange?: (model: TraceModel | undefined) => void,
+  item: { treeItem?: TreeItem; testFile?: SourceLocation; testCase?: reporterTypes.TestCase };
+  rootDir?: string;
+  onOpenExternally?: (location: SourceLocation) => void;
+  revealSource?: boolean;
+  pathSeparator: string;
+  onModelChange?: (model: TraceModel | undefined) => void;
 }> = ({ item, rootDir, onOpenExternally, revealSource, pathSeparator, onModelChange }) => {
-  const [model, setModel] = React.useState<{ model: TraceModel, isLive: boolean } | undefined>(undefined);
+  const [model, setModel] = React.useState<{ model: TraceModel; isLive: boolean } | undefined>(undefined);
   const [counter, setCounter] = React.useState(0);
 
   const { outputDir } = React.useMemo(() => {
@@ -51,13 +51,16 @@ export const TraceView: React.FC<{
     const abortController = new AbortController();
     const { signal } = abortController;
 
-    // Test finished.
+    /** Test finished. */
     const attachment = result && result.duration >= 0 && result.attachments.find(a => a.name === 'trace');
     if (attachment && attachment.path) {
-      loadSingleTraceFile(attachment.path, result.startTime.getTime(), signal).then(model => setModel({ model, isLive: false })).catch(e => {
-        if (!signal.aborted)
-          throw e;
-      });
+      loadSingleTraceFile(attachment.path, result.startTime.getTime(), signal)
+        .then(model => setModel({ model, isLive: false }))
+        .catch(e => {
+          if (!signal.aborted) {
+            throw e;
+          }
+        });
       return () => abortController.abort();
     }
 
@@ -66,22 +69,18 @@ export const TraceView: React.FC<{
       return;
     }
 
-    const traceLocation = [
-      outputDir,
-      artifactsFolderName(result.workerIndex),
-      'traces',
-      `${item.testCase?.id}.json`
-    ].join(pathSeparator);
-    // Start polling running test.
+    const traceLocation = [outputDir, artifactsFolderName(result.workerIndex), 'traces', `${item.testCase?.id}.json`].join(pathSeparator);
+    /** Start polling running test. */
     const pollTimer = setTimeout(async () => {
       try {
         const model = await loadSingleTraceFile(traceLocation, Date.now(), signal);
         setModel({ model, isLive: true });
       } catch {
-        if (signal.aborted)
+        if (signal.aborted) {
           return;
+        }
         const model = new TraceModel('', []);
-        model.errorDescriptors.push(...result.errors.flatMap(error => !!error.message ? [{ message: error.message }] : []));
+        model.errorDescriptors.push(...result.errors.flatMap(error => (!!error.message ? [{ message: error.message }] : [])));
         setModel({ model, isLive: false });
       }
       setCounter(counter + 1);
@@ -96,24 +95,27 @@ export const TraceView: React.FC<{
     onModelChange?.(model?.model);
   }, [model, onModelChange]);
 
-  return <Workbench
-    model={model?.model}
-    key='workbench'
-    showSourcesFirst={true}
-    rootDir={rootDir}
-    fallbackLocation={item.testFile}
-    isLive={model?.isLive}
-    status={item.treeItem?.status}
-    defaultAnnotations={item.testCase?.annotations ?? []}
-    onOpenExternally={onOpenExternally}
-    revealSource={revealSource}
-  />;
+  return (
+    <Workbench
+      model={model?.model}
+      key='workbench'
+      showSourcesFirst={true}
+      rootDir={rootDir}
+      fallbackLocation={item.testFile}
+      isLive={model?.isLive}
+      status={item.treeItem?.status}
+      defaultAnnotations={item.testCase?.annotations ?? []}
+      onOpenExternally={onOpenExternally}
+      revealSource={revealSource}
+    />
+  );
 };
 
 const outputDirForTestCase = (testCase: reporterTypes.TestCase): string | undefined => {
   for (let suite: reporterTypes.Suite | undefined = testCase.parent; suite; suite = suite.parent) {
-    if (suite.project())
+    if (suite.project()) {
       return suite.project()?.outputDir;
+    }
   }
   return undefined;
 };
@@ -123,6 +125,6 @@ async function loadSingleTraceFile(absolutePath: string, timestamp: number, sign
   const params = new URLSearchParams();
   params.set('trace', traceUri);
   const response = await fetch(`contexts?${params.toString()}`, { signal });
-  const contextEntries = await response.json() as ContextEntry[];
+  const contextEntries = (await response.json()) as ContextEntry[];
   return new TraceModel(traceUri, contextEntries);
 }

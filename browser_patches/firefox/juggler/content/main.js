@@ -1,11 +1,13 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Load SimpleChannel and Runtime in content process's global.
-// NOTE: since these have to exist in both Worker and main threads, and we do
-// not know a way to load ES Modules in worker threads, we have to use the loadSubScript
-// utility instead.
+/**
+ * Load SimpleChannel and Runtime in content process's global.
+ * NOTE: since these have to exist in both Worker and main threads, and we do
+ * not know a way to load ES Modules in worker threads, we have to use the loadSubScript
+ * utility instead.
+ */
 Services.scriptloader.loadSubScript('chrome://juggler/content/SimpleChannel.js');
 Services.scriptloader.loadSubScript('chrome://juggler/content/content/Runtime.js');
 
@@ -31,7 +33,8 @@ export function initialize(browsingContext, docShell) {
             heading: NaN,
             speed: NaN,
           },
-          timestamp: Date.now() + 24 * 60 * 60 * 1000,  // Make sure it does not expire for a day.
+          /** Make sure it does not expire for a day. */
+          timestamp: Date.now() + 24 * 60 * 60 * 1000,
         });
       } else {
         browsingContext.setGeolocationServiceOverride();
@@ -49,7 +52,7 @@ export function initialize(browsingContext, docShell) {
   const contextCrossProcessCookie = Services.cpmm.sharedData.get('juggler:context-cookie-' + browsingContext.originAttributes.userContextId) || { initScripts: [], bindings: [], settings: {} };
   const pageCrossProcessCookie = Services.cpmm.sharedData.get('juggler:page-cookie-' + browsingContext.browserId) || { initScripts: [], bindings: [], interceptFileChooserDialog: false };
 
-  // Enforce focused state for all top level documents.
+  /** Enforce focused state for all top level documents. */
   docShell.overrideHasFocus = true;
   docShell.forceActiveState = true;
   docShell.disallowBFCache = true;
@@ -83,7 +86,7 @@ export function initialize(browsingContext, docShell) {
     },
 
     ensurePermissions() {
-      // noop, just a rountrip.
+      /** noop, just a rountrip. */
     },
 
     async awaitViewportDimensions({width, height}) {
@@ -95,8 +98,10 @@ export function initialize(browsingContext, docShell) {
             resolve();
             return;
           }
-          // Note: "domWindow" listeners are often removed upon navigation, as specced.
-          // To survive viewport changes across navigations, re-install listeners upon commit.
+          /**
+           * Note: "domWindow" listeners are often removed upon navigation, as specced.
+           * To survive viewport changes across navigations, re-install listeners upon commit.
+           */
           listeners.push(helper.addEventListener(docShell.domWindow, 'resize', check));
           listeners.push(helper.addEventListener(data.frameTree, 'navigationcommitted', check));
         };

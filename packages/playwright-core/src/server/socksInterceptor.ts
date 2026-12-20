@@ -22,7 +22,8 @@ import { ValidationError, findValidator } from '@protocol/validator';
 
 import type { WebSocketTransport } from './transport';
 import type { ValidatorContext } from '@protocol/validator';
-import type * as channels from '../client/channels'; // this file lives in server/, but since it runs via localUtils, client channels is still correct.
+/** this file lives in server/, but since it runs via localUtils, client channels is still correct. */
+import type * as channels from '../client/channels';
 
 export class SocksInterceptor {
   private _handler: socks.SocksProxyHandler;
@@ -31,30 +32,46 @@ export class SocksInterceptor {
   private _ids = new Set<number>();
 
   constructor(transport: WebSocketTransport, pattern: string | undefined, redirectPortForTest: number | undefined) {
-    this._handler = new socks.SocksProxyHandler(pattern,  redirectPortForTest);
+    this._handler = new socks.SocksProxyHandler(pattern, redirectPortForTest);
 
     let lastId = -1;
     this._channel = new Proxy(new EventEmitter(), {
       get: (obj: any, prop: string | symbol) => {
-        if ((prop in obj) || obj[prop] !== undefined || typeof prop !== 'string')
+        if (prop in obj || obj[prop] !== undefined || typeof prop !== 'string') {
           return obj[prop];
+        }
         return (params: any) => {
           try {
             const id = --lastId;
             this._ids.add(id);
             const validator = findValidator('SocksSupport', prop, 'Params');
             params = validator(params, '', { tChannelImpl: tChannelForSocks, binary: 'toBase64', isUnderTest });
-            transport.send({ id, guid: this._socksSupportObjectGuid, method: prop, params, metadata: { stack: [], apiName: '', internal: true, timeout: 0 } } as any);
-          } catch (e) {
-          }
+            transport.send({
+              id,
+              guid: this._socksSupportObjectGuid,
+              method: prop,
+              params,
+              metadata: { stack: [], apiName: '', internal: true, timeout: 0 },
+            } as any);
+          } catch {}
         };
       },
     }) as channels.SocksSupportChannel & EventEmitter;
-    this._handler.on(socks.SocksProxyHandler.Events.SocksConnected, (payload: socks.SocksSocketConnectedPayload) => this._channel.socksConnected(payload, { signal: undefined, timeout: 0 }));
-    this._handler.on(socks.SocksProxyHandler.Events.SocksData, (payload: socks.SocksSocketDataPayload) => this._channel.socksData(payload, { signal: undefined, timeout: 0 }));
-    this._handler.on(socks.SocksProxyHandler.Events.SocksError, (payload: socks.SocksSocketErrorPayload) => this._channel.socksError(payload, { signal: undefined, timeout: 0 }));
-    this._handler.on(socks.SocksProxyHandler.Events.SocksFailed, (payload: socks.SocksSocketFailedPayload) => this._channel.socksFailed(payload, { signal: undefined, timeout: 0 }));
-    this._handler.on(socks.SocksProxyHandler.Events.SocksEnd, (payload: socks.SocksSocketEndPayload) => this._channel.socksEnd(payload, { signal: undefined, timeout: 0 }));
+    this._handler.on(socks.SocksProxyHandler.Events.SocksConnected, (payload: socks.SocksSocketConnectedPayload) =>
+      this._channel.socksConnected(payload, { signal: undefined, timeout: 0 })
+    );
+    this._handler.on(socks.SocksProxyHandler.Events.SocksData, (payload: socks.SocksSocketDataPayload) =>
+      this._channel.socksData(payload, { signal: undefined, timeout: 0 })
+    );
+    this._handler.on(socks.SocksProxyHandler.Events.SocksError, (payload: socks.SocksSocketErrorPayload) =>
+      this._channel.socksError(payload, { signal: undefined, timeout: 0 })
+    );
+    this._handler.on(socks.SocksProxyHandler.Events.SocksFailed, (payload: socks.SocksSocketFailedPayload) =>
+      this._channel.socksFailed(payload, { signal: undefined, timeout: 0 })
+    );
+    this._handler.on(socks.SocksProxyHandler.Events.SocksEnd, (payload: socks.SocksSocketEndPayload) =>
+      this._channel.socksEnd(payload, { signal: undefined, timeout: 0 })
+    );
     this._channel.on('socksRequested', payload => this._handler.socketRequested(payload));
     this._channel.on('socksClosed', payload => this._handler.socketClosed(payload));
     this._channel.on('socksData', payload => this._handler.sendSocketData(payload));
@@ -83,6 +100,6 @@ export class SocksInterceptor {
   }
 }
 
-function tChannelForSocks(names: '*' | string[], arg: any, path: string, context: ValidatorContext) {
+function tChannelForSocks(_names: '*' | string[], _arg: any, path: string, _context: ValidatorContext) {
   throw new ValidationError(`${path}: channels are not expected in SocksSupport`);
 }

@@ -53,64 +53,71 @@ function downloadFile(options: DownloadParams): Promise<void> {
   const reportProgress = !getAsBooleanFromENV('PLAYWRIGHT_DOWNLOAD_NO_PROGRESS');
 
   const promise = new ManualPromise<void>();
-  httpRequest({
-    url: options.url,
-    headers: {
-      'User-Agent': options.userAgent,
+  httpRequest(
+    {
+      url: options.url,
+      headers: {
+        'User-Agent': options.userAgent,
+      },
+      socketTimeout: options.socketTimeout,
     },
-    socketTimeout: options.socketTimeout,
-  }, response => {
-    log(`-- response status code: ${response.statusCode}`);
-    if (response.statusCode !== 200) {
-      let content = '';
-      const handleError = () => {
-        const error = new Error(`Download failed: server returned code ${response.statusCode} body '${content}'. URL: ${options.url}`);
-        // consume response data to free up memory
-        response.resume();
-        promise.reject(error);
-      };
-      response
-          .on('data', chunk => content += chunk)
+    response => {
+      log(`-- response status code: ${response.statusCode}`);
+      if (response.statusCode !== 200) {
+        let content = '';
+        const handleError = () => {
+          const error = new Error(`Download failed: server returned code ${response.statusCode} body '${content}'. URL: ${options.url}`);
+          /** consume response data to free up memory */
+          response.resume();
+          promise.reject(error);
+        };
+        response
+          .on('data', chunk => (content += chunk))
           .on('end', handleError)
           .on('error', handleError);
-      return;
-    }
-
-    chunked = response.headers['transfer-encoding'] === 'chunked';
-    log(`-- is chunked: ${chunked}`);
-
-    totalBytes = parseInt(response.headers['content-length'] || '0', 10);
-    log(`-- total bytes: ${totalBytes}`);
-    const file = fs.createWriteStream(options.zipPath);
-    file.on('finish', () => {
-      if (!chunked && downloadedBytes !== totalBytes) {
-        log(`-- download failed, size mismatch: ${downloadedBytes} != ${totalBytes}`);
-        promise.reject(new Error(`Download failed: size mismatch, file size: ${downloadedBytes}, expected size: ${totalBytes} URL: ${options.url}`));
-      } else {
-        log(`-- download complete, size: ${downloadedBytes}`);
-        promise.resolve();
+        return;
       }
-    });
-    file.on('error', error => promise.reject(error));
-    response.pipe(file);
-    response.on('data', onData);
-    response.on('error', (error: any) => {
-      file.close();
-      if (error?.code === 'ECONNRESET') {
-        log(`-- download failed, server closed connection`);
-        promise.reject(new Error(`Download failed: server closed connection. URL: ${options.url}`));
-      } else {
-        log(`-- download failed, unexpected error`);
-        promise.reject(new Error(`Download failed: ${error?.message ?? error}. URL: ${options.url}`));
-      }
-    });
-  }, (error: any) => promise.reject(error));
+
+      chunked = response.headers['transfer-encoding'] === 'chunked';
+      log(`-- is chunked: ${chunked}`);
+
+      totalBytes = parseInt(response.headers['content-length'] || '0', 10);
+      log(`-- total bytes: ${totalBytes}`);
+      const file = fs.createWriteStream(options.zipPath);
+      file.on('finish', () => {
+        if (!chunked && downloadedBytes !== totalBytes) {
+          log(`-- download failed, size mismatch: ${downloadedBytes} != ${totalBytes}`);
+          promise.reject(
+            new Error(`Download failed: size mismatch, file size: ${downloadedBytes}, expected size: ${totalBytes} URL: ${options.url}`)
+          );
+        } else {
+          log(`-- download complete, size: ${downloadedBytes}`);
+          promise.resolve();
+        }
+      });
+      file.on('error', error => promise.reject(error));
+      response.pipe(file);
+      response.on('data', onData);
+      response.on('error', (error: any) => {
+        file.close();
+        if (error?.code === 'ECONNRESET') {
+          log(`-- download failed, server closed connection`);
+          promise.reject(new Error(`Download failed: server closed connection. URL: ${options.url}`));
+        } else {
+          log(`-- download failed, unexpected error`);
+          promise.reject(new Error(`Download failed: ${error?.message ?? error}. URL: ${options.url}`));
+        }
+      });
+    },
+    (error: any) => promise.reject(error)
+  );
   return promise;
 
   function onData(chunk: string) {
     downloadedBytes += chunk.length;
-    if (!chunked && reportProgress)
+    if (!chunked && reportProgress) {
       progress(downloadedBytes, totalBytes);
+    }
   }
 }
 
@@ -145,6 +152,8 @@ export function runOopDownloadBrowserMain() {
     }
   });
 
-  // eslint-disable-next-line no-restricted-syntax
-  process.on('disconnect', () => { processExit(0); });
+  process.on('disconnect', () => {
+    // eslint-disable-next-line no-restricted-syntax
+    processExit(0);
+  });
 }

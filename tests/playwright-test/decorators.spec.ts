@@ -40,13 +40,9 @@ test('should decorate', async ({ runInlineTest }) => {
           console.log('%% Hello, world!');
         }
       }
-    `
+    `,
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
-  expect(result.outputLines).toEqual([
-    'Entering method.',
-    'Hello, world!',
-    'Exiting method.',
-  ]);
+  expect(result.outputLines).toEqual(['Entering method.', 'Hello, world!', 'Exiting method.']);
 });

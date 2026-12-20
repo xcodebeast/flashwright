@@ -31,52 +31,67 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
 
   const visitText = (text: string, depth: number) => {
     const escaped = yamlEscapeValueIfNeeded(renderString(text));
-    if (escaped)
+    if (escaped) {
       lines.push(indent(depth) + '- text: ' + escaped);
+    }
   };
 
   const createKey = (node: AriaNodeJSON): string => {
     let key: string = node.role;
-    // Yaml has a limit of 1024 characters per key, and we leave some space for role and attributes.
+    /** Yaml has a limit of 1024 characters per key, and we leave some space for role and attributes. */
     if (node.name && node.name.length <= 900) {
       const name = renderString(node.name);
       if (name) {
-        // Only a name that was actually converted to a regex may be left unquoted.
+        /** Only a name that was actually converted to a regex may be left unquoted. */
         const isRegex = options.convertStringsToRegex && name !== node.name;
         key += ' ' + (isRegex ? name : JSON.stringify(name));
       }
     }
-    if (node.checked === 'mixed')
+    if (node.checked === 'mixed') {
       key += ` [checked=mixed]`;
-    if (node.checked === true)
+    }
+    if (node.checked === true) {
       key += ` [checked]`;
-    if (node.disabled)
+    }
+    if (node.disabled) {
       key += ` [disabled]`;
-    if (node.expanded)
+    }
+    if (node.expanded) {
       key += ` [expanded]`;
-    if (node.active)
+    }
+    if (node.active) {
       key += ` [active]`;
-    if (node.invalid === 'grammar' || node.invalid === 'spelling')
+    }
+    if (node.invalid === 'grammar' || node.invalid === 'spelling') {
       key += ` [invalid=${node.invalid}]`;
-    if (node.invalid === true)
+    }
+    if (node.invalid === true) {
       key += ` [invalid]`;
-    if (node.level)
+    }
+    if (node.level) {
       key += ` [level=${node.level}]`;
-    if (node.pressed === 'mixed')
+    }
+    if (node.pressed === 'mixed') {
       key += ` [pressed=mixed]`;
-    if (node.pressed === true)
+    }
+    if (node.pressed === true) {
       key += ` [pressed]`;
-    if (node.selected === true)
+    }
+    if (node.selected === true) {
       key += ` [selected]`;
-    if (node.ariaHidden)
+    }
+    if (node.ariaHidden) {
       key += ` [aria-hidden]`;
+    }
     if (node.ref) {
       key += ` [ref=${node.ref}]`;
-      if (node.cursor === 'pointer')
+      if (node.cursor === 'pointer') {
         key += ' [cursor=pointer]';
+      }
     }
-    if (node.box)
+    if (node.box) {
       key += ` [box=${node.box.x},${node.box.y},${node.box.width},${node.box.height}]`;
+    }
     return key;
   };
 
@@ -89,40 +104,46 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
     options.lineToNode?.set(lines.length, node);
     const escapedKey = indent(depth) + '- ' + yamlEscapeKeyIfNeeded(createKey(node));
     const props: [string, string][] = [];
-    if (node.url !== undefined)
+    if (node.url !== undefined) {
       props.push(['url', node.url]);
-    if (node.placeholder !== undefined)
+    }
+    if (node.placeholder !== undefined) {
       props.push(['placeholder', node.placeholder]);
+    }
 
     if (node.text === undefined && !props.length && !node.children?.length) {
-      // Leaf node without children.
+      /** Leaf node without children. */
       lines.push(escapedKey);
     } else if (node.text !== undefined && !props.length) {
-      // Leaf node with just some text inside.
-      if (includeText(node, node.text))
+      /** Leaf node with just some text inside. */
+      if (includeText(node, node.text)) {
         lines.push(escapedKey + ': ' + yamlEscapeValueIfNeeded(renderString(node.text)));
-      else
+      } else {
         lines.push(escapedKey);
+      }
     } else {
-      // Node with (optional) props and some children.
+      /** Node with (optional) props and some children. */
       lines.push(escapedKey + ':');
-      for (const [name, value] of props)
+      for (const [name, value] of props) {
         lines.push(indent(depth + 1) + '- /' + name + ': ' + yamlEscapeValueIfNeeded(value));
+      }
       if (node.text !== undefined) {
         visitText(includeText(node, node.text) ? node.text : '', depth + 1);
       } else {
         for (const child of node.children || []) {
-          if (typeof child === 'string')
+          if (typeof child === 'string') {
             visitText(includeText(node, child) ? child : '', depth + 1);
-          else
+          } else {
             visit(child, depth + 1);
+          }
         }
       }
     }
   };
 
-  for (const node of snapshot)
+  for (const node of snapshot) {
     visit(node, 0);
+  }
   return lines.join('\n');
 }
 
@@ -132,15 +153,17 @@ function indent(depth: number): string {
 
 function convertToBestGuessRegex(text: string): string {
   const dynamicContent = [
-    // 550e8400-e29b-41d4-a716-446655440000
+    /** 550e8400-e29b-41d4-a716-446655440000 */
     { regex: /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/, replacement: '[0-9a-fA-F-]+' },
-    // 2mb
+    /** 2mb */
     { regex: /\b[\d,.]+[bkmBKM]+\b/, replacement: '[\\d,.]+[bkmBKM]+' },
-    // 2ms, 20s
+    /** 2ms, 20s */
     { regex: /\b\d+[hmsp]+\b/, replacement: '\\d+[hmsp]+' },
     { regex: /\b[\d,.]+[hmsp]+\b/, replacement: '[\\d,.]+[hmsp]+' },
-    // Do not replace single digits with regex by default.
-    // 2+ digits: [Issue 22, 22.3, 2.33, 2,333]
+    /**
+     * Do not replace single digits with regex by default.
+     * 2+ digits: [Issue 22, 22.3, 2.33, 2,333]
+     */
     { regex: /\b\d+,\d+\b/, replacement: '\\d+,\\d+' },
     { regex: /\b\d+\.\d{2,}\b/, replacement: '\\d+\\.\\d+' },
     { regex: /\b\d{2,}\.\d+\b/, replacement: '\\d+\\.\\d+' },
@@ -165,24 +188,28 @@ function convertToBestGuessRegex(text: string): string {
     lastIndex = offset + match.length;
     return match;
   });
-  if (!pattern)
+  if (!pattern) {
     return text;
+  }
 
   pattern += escapeRegExp(text.slice(lastIndex));
   return String(new RegExp(pattern));
 }
 
 function textContributesInfo(node: AriaNodeJSON, text: string): boolean {
-  if (!text.length)
+  if (!text.length) {
     return false;
+  }
 
-  if (!node.name)
+  if (!node.name) {
     return true;
+  }
 
-  // Figure out if text adds any value. "longestCommonSubstring" is expensive, so limit strings length.
-  const substr = (text.length <= 200 && node.name.length <= 200) ? longestCommonSubstring(text, node.name) : '';
+  /** Figure out if text adds any value. "longestCommonSubstring" is expensive, so limit strings length. */
+  const substr = text.length <= 200 && node.name.length <= 200 ? longestCommonSubstring(text, node.name) : '';
   let filtered = text;
-  while (substr && filtered.includes(substr))
+  while (substr && filtered.includes(substr)) {
     filtered = filtered.replace(substr, '');
+  }
   return filtered.trim().length / text.length > 0.1;
 }

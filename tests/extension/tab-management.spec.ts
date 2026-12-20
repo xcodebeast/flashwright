@@ -118,13 +118,15 @@ test(`cmd+click opens new tab visible in tab list`, async ({ startExtensionClien
     arguments: { element: 'click me', target: 'f1e2', modifiers: ['ControlOrMeta'] },
   });
 
-  await expect.poll(async () => {
-    const listResponse = await client.callTool({
-      name: 'browser_tabs',
-      arguments: { action: 'list' },
-    });
-    return (listResponse as any).content?.[0]?.text ?? '';
-  }).toContain('TargetPage');
+  await expect
+    .poll(async () => {
+      const listResponse = await client.callTool({
+        name: 'browser_tabs',
+        arguments: { action: 'list' },
+      });
+      return (listResponse as any).content?.[0]?.text ?? '';
+    })
+    .toContain('TargetPage');
 
   const listResponse = await client.callTool({
     name: 'browser_tabs',
@@ -136,7 +138,11 @@ test(`cmd+click opens new tab visible in tab list`, async ({ startExtensionClien
 });
 
 test(`window.open from tracked tab auto-attaches new tab`, async ({ startExtensionClient, server }) => {
-  server.setContent('/opener-page', `<title>Opener</title><body><button onclick="window.open('${server.PREFIX}/opened-page', '_blank', 'noopener')">open</button></body>`, 'text/html');
+  server.setContent(
+    '/opener-page',
+    `<title>Opener</title><body><button onclick="window.open('${server.PREFIX}/opened-page', '_blank', 'noopener')">open</button></body>`,
+    'text/html'
+  );
   server.setContent('/opened-page', '<title>Opened</title><body>Opened content</body>', 'text/html');
   const { browserContext, client } = await startExtensionClient();
 
@@ -150,13 +156,15 @@ test(`window.open from tracked tab auto-attaches new tab`, async ({ startExtensi
     arguments: { element: 'open', target: 'f1e2' },
   });
 
-  await expect.poll(async () => {
-    const listResponse = await client.callTool({
-      name: 'browser_tabs',
-      arguments: { action: 'list' },
-    });
-    return (listResponse as any).content?.[0]?.text ?? '';
-  }).toContain('Opened');
+  await expect
+    .poll(async () => {
+      const listResponse = await client.callTool({
+        name: 'browser_tabs',
+        arguments: { action: 'list' },
+      });
+      return (listResponse as any).content?.[0]?.text ?? '';
+    })
+    .toContain('Opened');
 
   const listResponse = await client.callTool({
     name: 'browser_tabs',
@@ -167,47 +175,52 @@ test(`window.open from tracked tab auto-attaches new tab`, async ({ startExtensi
   });
 });
 
-test(`pending attach is released when the connection closes`, {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43005' },
-}, async ({ startExtensionClient, server }) => {
-  server.setContent('/second.html', '<title>Second</title><body>Second page</body>', 'text/html');
-  const { browserContext, client } = await startExtensionClient();
-  await connectAndNavigate(browserContext, client, server.HELLO_WORLD);
+test(
+  `pending attach is released when the connection closes`,
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43005' },
+  },
+  async ({ startExtensionClient, server }) => {
+    server.setContent('/second.html', '<title>Second</title><body>Second page</body>', 'text/html');
+    const { browserContext, client } = await startExtensionClient();
+    await connectAndNavigate(browserContext, client, server.HELLO_WORLD);
 
-  const [sw] = browserContext.serviceWorkers();
-  await sw.evaluate(() => {
-    const g = globalThis as any;
-    const originalAttach = g.chrome.debugger.attach.bind(g.chrome.debugger);
-    g.__originalAttach = originalAttach;
-    g.chrome.debugger.attach = (target: any, version: string) => {
-      g.__heldTabId = target.tabId;
-      g.__pendingAttach = new Promise(resolve => g.__releaseAttach = resolve).then(() => originalAttach(target, version));
-      return g.__pendingAttach;
-    };
-  });
+    const [sw] = browserContext.serviceWorkers();
+    await sw.evaluate(() => {
+      const g = globalThis as any;
+      const originalAttach = g.chrome.debugger.attach.bind(g.chrome.debugger);
+      g.__originalAttach = originalAttach;
+      g.chrome.debugger.attach = (target: any, version: string) => {
+        g.__heldTabId = target.tabId;
+        g.__pendingAttach = new Promise(resolve => (g.__releaseAttach = resolve)).then(() => originalAttach(target, version));
+        return g.__pendingAttach;
+      };
+    });
 
-  void client.callTool({ name: 'browser_tabs', arguments: { action: 'new', url: server.PREFIX + '/second.html' } }).catch(() => {});
-  await expect.poll(() => sw.evaluate(() => (globalThis as any).__heldTabId)).toBeTruthy();
+    void client.callTool({ name: 'browser_tabs', arguments: { action: 'new', url: server.PREFIX + '/second.html' } }).catch(() => {});
+    await expect.poll(() => sw.evaluate(() => (globalThis as any).__heldTabId)).toBeTruthy();
 
-  await client.close();
-  const statusPage = await browserContext.newPage();
-  await statusPage.goto(`chrome-extension://${extensionId}/status.html`);
-  await expect(statusPage.locator('.client-info')).toHaveCount(0);
+    await client.close();
+    const statusPage = await browserContext.newPage();
+    await statusPage.goto(`chrome-extension://${extensionId}/status.html`);
+    await expect(statusPage.locator('.client-info')).toHaveCount(0);
 
-  await sw.evaluate(async () => {
-    const g = globalThis as any;
-    g.__releaseAttach();
-    await g.__pendingAttach;
-  });
-  const isAttached = () => sw.evaluate(async () => {
-    const g = globalThis as any;
-    try {
-      await g.__originalAttach({ tabId: g.__heldTabId }, '1.3');
-    } catch {
-      return true;
-    }
-    await g.chrome.debugger.detach({ tabId: g.__heldTabId });
-    return false;
-  });
-  await expect.poll(isAttached).toBe(false);
-});
+    await sw.evaluate(async () => {
+      const g = globalThis as any;
+      g.__releaseAttach();
+      await g.__pendingAttach;
+    });
+    const isAttached = () =>
+      sw.evaluate(async () => {
+        const g = globalThis as any;
+        try {
+          await g.__originalAttach({ tabId: g.__heldTabId }, '1.3');
+        } catch {
+          return true;
+        }
+        await g.chrome.debugger.detach({ tabId: g.__heldTabId });
+        return false;
+      });
+    await expect.poll(isAttached).toBe(false);
+  }
+);

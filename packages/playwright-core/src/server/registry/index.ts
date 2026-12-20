@@ -45,9 +45,12 @@ const PACKAGE_PATH = packageRoot;
 const BIN_PATH = binPath;
 
 const PLAYWRIGHT_CDN_MIRRORS = [
-  'https://cdn.playwright.dev/dbazure/download/playwright', // ESRP CDN
-  'https://playwright.download.prss.microsoft.com/dbazure/download/playwright', // Directly hit ESRP CDN
-  'https://cdn.playwright.dev', // Hit the Storage Bucket directly
+  /** ESRP CDN */
+  'https://cdn.playwright.dev/dbazure/download/playwright',
+  /** Directly hit ESRP CDN */
+  'https://playwright.download.prss.microsoft.com/dbazure/download/playwright',
+  /** Hit the Storage Bucket directly */
+  'https://cdn.playwright.dev',
 ];
 
 if (process.env.PW_TEST_CDN_THAT_SHOULD_WORK) {
@@ -112,15 +115,13 @@ const EXECUTABLE_PATHS = {
   },
 };
 
-type DownloadPathFunction = (params: BrowsersJSONDescriptor) => { path: string, mirrors: string[] };
+type DownloadPathFunction = (params: BrowsersJSONDescriptor) => { path: string; mirrors: string[] };
 
 function cftUrl(suffix: string): DownloadPathFunction {
   return ({ browserVersion }) => {
     return {
       path: `builds/cft/${browserVersion}/${suffix}`,
-      mirrors: [
-        'https://cdn.playwright.dev',
-      ],
+      mirrors: ['https://cdn.playwright.dev'],
     };
   };
 }
@@ -375,19 +376,22 @@ const DOWNLOAD_PATHS: Record<string, DownloadPaths> = {
 };
 
 function computeDefaultCacheDirectory(): string {
-  if (process.platform === 'linux')
+  if (process.platform === 'linux') {
     return process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
-  if (process.platform === 'darwin')
+  }
+  if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'Caches');
-  if (process.platform === 'win32')
+  }
+  if (process.platform === 'win32') {
     return process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  }
   throw new Error('Unsupported platform: ' + process.platform);
 }
 
 let _defaultCacheDirectory: string | undefined;
 
 export function defaultCacheDirectory(): string {
-  return _defaultCacheDirectory ??= computeDefaultCacheDirectory();
+  return (_defaultCacheDirectory ??= computeDefaultCacheDirectory());
 }
 
 export function defaultRegistryDirectory(): string {
@@ -398,19 +402,22 @@ export const registryDirectory = (() => {
   let result: string;
 
   const envDefined = getFromENV('PLAYWRIGHT_BROWSERS_PATH');
-  if (envDefined === '0')
+  if (envDefined === '0') {
     result = path.join(packageRoot, '.local-browsers');
-  else if (envDefined)
+  } else if (envDefined) {
     result = envDefined;
-  else
+  } else {
     result = defaultRegistryDirectory();
+  }
 
   if (!path.isAbsolute(result)) {
-    // It is important to resolve to the absolute path:
-    //   - for unzipping to work correctly;
-    //   - so that registry directory matches between installation and execution.
-    // INIT_CWD points to the root of `npm/yarn install` and is probably what
-    // the user meant when typing the relative path.
+    /**
+     * It is important to resolve to the absolute path:
+     *   - for unzipping to work correctly;
+     *   - so that registry directory matches between installation and execution.
+     * INIT_CWD points to the root of `npm/yarn install` and is probably what
+     * the user meant when typing the relative path.
+     */
     result = path.resolve(getFromENV('INIT_CWD') || process.cwd(), result);
   }
   return result;
@@ -419,43 +426,44 @@ export const registryDirectory = (() => {
 function isBrowserDirectory(browserDirectory: string): boolean {
   const baseName = path.basename(browserDirectory);
   for (const browserName of allDownloadableDirectoriesThatEverExisted) {
-    if (baseName.startsWith(browserName.replace(/-/g, '_') + '-'))
+    if (baseName.startsWith(browserName.replace(/-/g, '_') + '-')) {
       return true;
+    }
   }
   return false;
 }
 
 type BrowsersJSON = {
-  comment: string
+  comment: string;
   browsers: {
-    name: string,
-    revision: string,
-    browserVersion?: string,
-    title?: string,
-    installByDefault: boolean,
-    revisionOverrides?: {[os: string]: string},
-  }[]
+    name: string;
+    revision: string;
+    browserVersion?: string;
+    title?: string;
+    installByDefault: boolean;
+    revisionOverrides?: { [os: string]: string };
+  }[];
 };
 
 type BrowsersJSONDescriptor = {
-  name: string,
-  revision: string,
-  hasRevisionOverride: boolean
-  browserVersion?: string,
-  title?: string,
-  installByDefault: boolean,
-  dir: string,
+  name: string;
+  revision: string;
+  hasRevisionOverride: boolean;
+  browserVersion?: string;
+  title?: string;
+  installByDefault: boolean;
+  dir: string;
 };
 
 export type BrowserInfo = {
-  browserName: string,
-  browserVersion: number,
-  browserPath: string
-  referenceDir: string,
+  browserName: string;
+  browserVersion: number;
+  browserPath: string;
+  referenceDir: string;
 };
 
 function readDescriptors(browsersJSON: BrowsersJSON): BrowsersJSONDescriptor[] {
-  return (browsersJSON['browsers']).map(obj => {
+  return browsersJSON['browsers'].map(obj => {
     const name = obj.name;
     const revisionOverride = (obj.revisionOverrides || {})[hostPlatform];
     const revision = revisionOverride || obj.revision;
@@ -464,15 +472,17 @@ function readDescriptors(browsersJSON: BrowsersJSON): BrowsersJSONDescriptor[] {
       name,
       revision,
       hasRevisionOverride: !!revisionOverride,
-      // We only put browser version for the supported operating systems.
+      /** We only put browser version for the supported operating systems. */
       browserVersion: revisionOverride ? undefined : obj.browserVersion,
       title: obj['title'],
       installByDefault: !!obj.installByDefault,
-      // Method `isBrowserDirectory` determines directory to be browser iff
-      // it starts with some browser name followed by '-'. Some browser names
-      // are prefixes of others, e.g. 'webkit' is a prefix of `webkit-technology-preview`.
-      // To avoid older registries erroneously removing 'webkit-technology-preview', we have to
-      // ensure that browser folders to never include dashes inside.
+      /**
+       * Method `isBrowserDirectory` determines directory to be browser iff
+       * it starts with some browser name followed by '-'. Some browser names
+       * are prefixes of others, e.g. 'webkit' is a prefix of `webkit-technology-preview`.
+       * To avoid older registries erroneously removing 'webkit-technology-preview', we have to
+       * ensure that browser folders to never include dashes inside.
+       */
       dir: path.join(registryDirectory, browserDirectoryPrefix.replace(/-/g, '_') + '-' + revision),
     };
     return descriptor;
@@ -480,7 +490,18 @@ function readDescriptors(browsersJSON: BrowsersJSON): BrowsersJSONDescriptor[] {
 }
 
 export type BrowserName = 'chromium' | 'firefox' | 'webkit';
-const allDownloadableDirectoriesThatEverExisted = ['android', 'chromium', 'firefox', 'webkit', 'ffmpeg', 'firefox-beta', 'chromium-tip-of-tree', 'chromium-headless-shell', 'chromium-tip-of-tree-headless-shell', 'winldd'];
+const allDownloadableDirectoriesThatEverExisted = [
+  'android',
+  'chromium',
+  'firefox',
+  'webkit',
+  'ffmpeg',
+  'firefox-beta',
+  'chromium-tip-of-tree',
+  'chromium-headless-shell',
+  'chromium-tip-of-tree-headless-shell',
+  'winldd',
+];
 const chromiumAliases = ['chrome-for-testing'];
 
 export interface Executable {
@@ -488,14 +509,14 @@ export interface Executable {
   browserName: BrowserName | undefined;
   installType: 'download-by-default' | 'download-on-demand' | 'install-script' | 'none';
   directory: string | undefined;
-  downloadURLs?: string[],
-  title?: string,
-  revision?: string,
-  browserVersion?: string,
+  downloadURLs?: string[];
+  title?: string;
+  revision?: string;
+  browserVersion?: string;
   executablePathOrDie(sdkLanguage: string): string;
   executablePath(): string | undefined;
   _validateHostRequirements(sdkLanguage: string): Promise<void>;
-  wslExecutablePath?: string
+  wslExecutablePath?: string;
 }
 
 interface ExecutableImpl extends Executable {
@@ -514,8 +535,9 @@ export class Registry {
       return tokens ? path.join(dir, ...tokens) : undefined;
     };
     const executablePathOrDie = (name: string, e: string | undefined, installByDefault: boolean, sdkLanguage: string) => {
-      if (!e)
+      if (!e) {
         throw new Error(`${name} is not supported on ${hostPlatform}`);
+      }
       const installCommand = buildPlaywrightCLICommand(sdkLanguage, `install${installByDefault ? '' : ' ' + name}`);
       if (!canAccessFile(e)) {
         const currentDockerVersion = readDockerVersionSync();
@@ -571,7 +593,8 @@ export class Registry {
       executablePath: () => chromiumExecutable,
       executablePathOrDie: (sdkLanguage: string) => executablePathOrDie('chromium', chromiumExecutable, chromium.installByDefault, sdkLanguage),
       installType: chromium.installByDefault ? 'download-by-default' : 'download-on-demand',
-      _validateHostRequirements: (sdkLanguage: string) => this._validateHostRequirements(sdkLanguage, chromium.dir, ['chrome-linux'], [], ['chrome-win']),
+      _validateHostRequirements: (sdkLanguage: string) =>
+        this._validateHostRequirements(sdkLanguage, chromium.dir, ['chrome-linux'], [], ['chrome-win']),
       downloadURLs: this._downloadURLs(chromium),
       title: chromium.title,
       revision: chromium.revision,
@@ -588,9 +611,11 @@ export class Registry {
       browserName: 'chromium',
       directory: chromiumHeadlessShell.dir,
       executablePath: () => chromiumHeadlessShellExecutable,
-      executablePathOrDie: (sdkLanguage: string) => executablePathOrDie('chromium', chromiumHeadlessShellExecutable, chromiumHeadlessShell.installByDefault, sdkLanguage),
+      executablePathOrDie: (sdkLanguage: string) =>
+        executablePathOrDie('chromium', chromiumHeadlessShellExecutable, chromiumHeadlessShell.installByDefault, sdkLanguage),
       installType: chromiumHeadlessShell.installByDefault ? 'download-by-default' : 'download-on-demand',
-      _validateHostRequirements: (sdkLanguage: string) => this._validateHostRequirements(sdkLanguage, chromiumHeadlessShell.dir, ['chrome-linux'], [], ['chrome-win']),
+      _validateHostRequirements: (sdkLanguage: string) =>
+        this._validateHostRequirements(sdkLanguage, chromiumHeadlessShell.dir, ['chrome-linux'], [], ['chrome-win']),
       downloadURLs: this._downloadURLs(chromiumHeadlessShell),
       title: chromiumHeadlessShell.title,
       revision: chromiumHeadlessShell.revision,
@@ -600,89 +625,136 @@ export class Registry {
       _isHermeticInstallation: true,
     });
 
-    this._executables.push(this._createChromiumChannel('chrome', {
-      'linux': '/opt/google/chrome/chrome',
-      'darwin': '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      'win32': `\\Google\\Chrome\\Application\\chrome.exe`,
-    }, () => this._installChromiumChannel('chrome', {
-      'linux': 'reinstall_chrome_stable_linux.sh',
-      'darwin': 'reinstall_chrome_stable_mac.sh',
-      'win32': 'reinstall_chrome_stable_win.ps1',
-    })));
+    this._executables.push(
+      this._createChromiumChannel(
+        'chrome',
+        {
+          linux: '/opt/google/chrome/chrome',
+          darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          win32: `\\Google\\Chrome\\Application\\chrome.exe`,
+        },
+        () =>
+          this._installChromiumChannel('chrome', {
+            linux: 'reinstall_chrome_stable_linux.sh',
+            darwin: 'reinstall_chrome_stable_mac.sh',
+            win32: 'reinstall_chrome_stable_win.ps1',
+          })
+      )
+    );
 
-    this._executables.push(this._createChromiumChannel('chrome-beta', {
-      'linux': '/opt/google/chrome-beta/chrome',
-      'darwin': '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta',
-      'win32': `\\Google\\Chrome Beta\\Application\\chrome.exe`,
-    }, () => this._installChromiumChannel('chrome-beta', {
-      'linux': 'reinstall_chrome_beta_linux.sh',
-      'darwin': 'reinstall_chrome_beta_mac.sh',
-      'win32': 'reinstall_chrome_beta_win.ps1',
-    })));
+    this._executables.push(
+      this._createChromiumChannel(
+        'chrome-beta',
+        {
+          linux: '/opt/google/chrome-beta/chrome',
+          darwin: '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta',
+          win32: `\\Google\\Chrome Beta\\Application\\chrome.exe`,
+        },
+        () =>
+          this._installChromiumChannel('chrome-beta', {
+            linux: 'reinstall_chrome_beta_linux.sh',
+            darwin: 'reinstall_chrome_beta_mac.sh',
+            win32: 'reinstall_chrome_beta_win.ps1',
+          })
+      )
+    );
 
-    this._executables.push(this._createChromiumChannel('chrome-dev', {
-      'linux': '/opt/google/chrome-unstable/chrome',
-      'darwin': '/Applications/Google Chrome Dev.app/Contents/MacOS/Google Chrome Dev',
-      'win32': `\\Google\\Chrome Dev\\Application\\chrome.exe`,
-    }));
+    this._executables.push(
+      this._createChromiumChannel('chrome-dev', {
+        linux: '/opt/google/chrome-unstable/chrome',
+        darwin: '/Applications/Google Chrome Dev.app/Contents/MacOS/Google Chrome Dev',
+        win32: `\\Google\\Chrome Dev\\Application\\chrome.exe`,
+      })
+    );
 
-    this._executables.push(this._createChromiumChannel('chrome-canary', {
-      'linux': '/opt/google/chrome-canary/chrome',
-      'darwin': '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
-      'win32': `\\Google\\Chrome SxS\\Application\\chrome.exe`,
-    }));
+    this._executables.push(
+      this._createChromiumChannel('chrome-canary', {
+        linux: '/opt/google/chrome-canary/chrome',
+        darwin: '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
+        win32: `\\Google\\Chrome SxS\\Application\\chrome.exe`,
+      })
+    );
 
-    this._executables.push(this._createChromiumChannel('msedge', {
-      'linux': '/opt/microsoft/msedge/msedge',
-      'darwin': '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-      'win32': `\\Microsoft\\Edge\\Application\\msedge.exe`,
-    }, () => this._installMSEdgeChannel('msedge', {
-      'linux': 'reinstall_msedge_stable_linux.sh',
-      'darwin': 'reinstall_msedge_stable_mac.sh',
-      'win32': 'reinstall_msedge_stable_win.ps1',
-    })));
+    this._executables.push(
+      this._createChromiumChannel(
+        'msedge',
+        {
+          linux: '/opt/microsoft/msedge/msedge',
+          darwin: '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+          win32: `\\Microsoft\\Edge\\Application\\msedge.exe`,
+        },
+        () =>
+          this._installMSEdgeChannel('msedge', {
+            linux: 'reinstall_msedge_stable_linux.sh',
+            darwin: 'reinstall_msedge_stable_mac.sh',
+            win32: 'reinstall_msedge_stable_win.ps1',
+          })
+      )
+    );
 
-    this._executables.push(this._createChromiumChannel('msedge-beta', {
-      'linux': '/opt/microsoft/msedge-beta/msedge',
-      'darwin': '/Applications/Microsoft Edge Beta.app/Contents/MacOS/Microsoft Edge Beta',
-      'win32': `\\Microsoft\\Edge Beta\\Application\\msedge.exe`,
-    }, () => this._installMSEdgeChannel('msedge-beta', {
-      'darwin': 'reinstall_msedge_beta_mac.sh',
-      'linux': 'reinstall_msedge_beta_linux.sh',
-      'win32': 'reinstall_msedge_beta_win.ps1',
-    })));
+    this._executables.push(
+      this._createChromiumChannel(
+        'msedge-beta',
+        {
+          linux: '/opt/microsoft/msedge-beta/msedge',
+          darwin: '/Applications/Microsoft Edge Beta.app/Contents/MacOS/Microsoft Edge Beta',
+          win32: `\\Microsoft\\Edge Beta\\Application\\msedge.exe`,
+        },
+        () =>
+          this._installMSEdgeChannel('msedge-beta', {
+            darwin: 'reinstall_msedge_beta_mac.sh',
+            linux: 'reinstall_msedge_beta_linux.sh',
+            win32: 'reinstall_msedge_beta_win.ps1',
+          })
+      )
+    );
 
-    this._executables.push(this._createChromiumChannel('msedge-dev', {
-      'linux': '/opt/microsoft/msedge-dev/msedge',
-      'darwin': '/Applications/Microsoft Edge Dev.app/Contents/MacOS/Microsoft Edge Dev',
-      'win32': `\\Microsoft\\Edge Dev\\Application\\msedge.exe`,
-    }, () => this._installMSEdgeChannel('msedge-dev', {
-      'darwin': 'reinstall_msedge_dev_mac.sh',
-      'linux': 'reinstall_msedge_dev_linux.sh',
-      'win32': 'reinstall_msedge_dev_win.ps1',
-    })));
+    this._executables.push(
+      this._createChromiumChannel(
+        'msedge-dev',
+        {
+          linux: '/opt/microsoft/msedge-dev/msedge',
+          darwin: '/Applications/Microsoft Edge Dev.app/Contents/MacOS/Microsoft Edge Dev',
+          win32: `\\Microsoft\\Edge Dev\\Application\\msedge.exe`,
+        },
+        () =>
+          this._installMSEdgeChannel('msedge-dev', {
+            darwin: 'reinstall_msedge_dev_mac.sh',
+            linux: 'reinstall_msedge_dev_linux.sh',
+            win32: 'reinstall_msedge_dev_win.ps1',
+          })
+      )
+    );
 
-    this._executables.push(this._createChromiumChannel('msedge-canary', {
-      'linux': '',
-      'darwin': '/Applications/Microsoft Edge Canary.app/Contents/MacOS/Microsoft Edge Canary',
-      'win32': `\\Microsoft\\Edge SxS\\Application\\msedge.exe`,
-    }));
+    this._executables.push(
+      this._createChromiumChannel('msedge-canary', {
+        linux: '',
+        darwin: '/Applications/Microsoft Edge Canary.app/Contents/MacOS/Microsoft Edge Canary',
+        win32: `\\Microsoft\\Edge SxS\\Application\\msedge.exe`,
+      })
+    );
 
-    this._executables.push(this._createBidiFirefoxChannel('moz-firefox', {
-      'linux': '/snap/bin/firefox',
-      'darwin': '/Applications/Firefox.app/Contents/MacOS/firefox',
-      'win32': '\\Mozilla Firefox\\firefox.exe',
-    }));
-    this._executables.push(this._createBidiFirefoxChannel('moz-firefox-beta', {
-      'linux': '/opt/firefox-beta/firefox',
-      'darwin': '/Applications/Firefox.app/Contents/MacOS/firefox',
-      'win32': '\\Mozilla Firefox\\firefox.exe',
-    }));
-    this._executables.push(this._createBidiFirefoxChannel('moz-firefox-nightly', {
-      'linux': '/opt/firefox-nightly/firefox',
-      'darwin': '/Applications/Firefox Nightly.app/Contents/MacOS/firefox',
-      'win32': '\\Mozilla Firefox\\firefox.exe',
-    }));
+    this._executables.push(
+      this._createBidiFirefoxChannel('moz-firefox', {
+        linux: '/snap/bin/firefox',
+        darwin: '/Applications/Firefox.app/Contents/MacOS/firefox',
+        win32: '\\Mozilla Firefox\\firefox.exe',
+      })
+    );
+    this._executables.push(
+      this._createBidiFirefoxChannel('moz-firefox-beta', {
+        linux: '/opt/firefox-beta/firefox',
+        darwin: '/Applications/Firefox.app/Contents/MacOS/firefox',
+        win32: '\\Mozilla Firefox\\firefox.exe',
+      })
+    );
+    this._executables.push(
+      this._createBidiFirefoxChannel('moz-firefox-nightly', {
+        linux: '/opt/firefox-nightly/firefox',
+        darwin: '/Applications/Firefox Nightly.app/Contents/MacOS/firefox',
+        win32: '\\Mozilla Firefox\\firefox.exe',
+      })
+    );
 
     const firefox = descriptors.find(d => d.name === 'firefox')!;
     const firefoxExecutable = findExecutablePath(firefox.dir, 'firefox');
@@ -722,7 +794,8 @@ export class Registry {
       executablePath: () => webkitExecutable,
       executablePathOrDie: (sdkLanguage: string) => executablePathOrDie('webkit', webkitExecutable, webkit.installByDefault, sdkLanguage),
       installType: webkit.installByDefault ? 'download-by-default' : 'download-on-demand',
-      _validateHostRequirements: (sdkLanguage: string) => this._validateHostRequirements(sdkLanguage, webkit.dir, webkitLinuxLddDirectories, ['libGLESv2.so.2', 'libx264.so'], ['']),
+      _validateHostRequirements: (sdkLanguage: string) =>
+        this._validateHostRequirements(sdkLanguage, webkit.dir, webkitLinuxLddDirectories, ['libGLESv2.so.2', 'libx264.so'], ['']),
       downloadURLs: this._downloadURLs(webkit),
       title: webkit.title,
       revision: webkit.revision,
@@ -738,28 +811,28 @@ export class Registry {
       directory: webkit.dir,
       executablePath: () => wslExecutable,
       executablePathOrDie: () => {
-        if (!wslExecutable)
+        if (!wslExecutable) {
           throw new Error(`webkit-wsl is only supported on Windows`);
+        }
         return wslExecutable;
       },
-      // WebKit is installed inside the WSL distribution by install_webkit_wsl.ps1.
+      /** WebKit is installed inside the WSL distribution by install_webkit_wsl.ps1. */
       wslExecutablePath: `/home/pwuser/.cache/ms-playwright/webkit-${webkit.revision}/pw_run.sh`,
       installType: 'download-on-demand',
       title: 'Webkit in WSL',
-      _validateHostRequirements: (sdkLanguage: string) => Promise.resolve(),
+      _validateHostRequirements: (_sdkLanguage: string) => Promise.resolve(),
       _isHermeticInstallation: true,
       _install: async () => {
-        if (process.platform !== 'win32')
+        if (process.platform !== 'win32') {
           throw new Error(`WebKit via WSL is only supported on Windows`);
+        }
         const script = path.join(BIN_PATH, 'install_webkit_wsl.ps1');
-        const { code } = await spawnAsync('powershell.exe', [
-          '-ExecutionPolicy', 'Bypass',
-          '-File', script,
-        ], {
+        const { code } = await spawnAsync('powershell.exe', ['-ExecutionPolicy', 'Bypass', '-File', script], {
           stdio: 'inherit',
         });
-        if (code !== 0)
+        if (code !== 0) {
           throw new Error(`Failed to install WebKit via WSL`);
+        }
       },
     });
 
@@ -819,26 +892,33 @@ export class Registry {
     const executablePath = (sdkLanguage: string, shouldThrow: boolean) => {
       const suffix = lookAt[process.platform as 'linux' | 'darwin' | 'win32'];
       if (!suffix) {
-        if (shouldThrow)
+        if (shouldThrow) {
           throw new Error(`Chromium distribution '${name}' is not supported on ${process.platform}`);
+        }
         return undefined;
       }
-      const prefixes = (process.platform === 'win32' ? [
-        process.env.LOCALAPPDATA,
-        process.env.PROGRAMFILES,
-        process.env['PROGRAMFILES(X86)'],
-        // In some cases there is no PROGRAMFILES/(86) env var set but HOMEDRIVE is set.
-        process.env.HOMEDRIVE + '\\Program Files',
-        process.env.HOMEDRIVE + '\\Program Files (x86)',
-      ].filter(Boolean) : ['']) as string[];
+      const prefixes = (
+        process.platform === 'win32'
+          ? [
+              process.env.LOCALAPPDATA,
+              process.env.PROGRAMFILES,
+              process.env['PROGRAMFILES(X86)'],
+              /** In some cases there is no PROGRAMFILES/(86) env var set but HOMEDRIVE is set. */
+              process.env.HOMEDRIVE + '\\Program Files',
+              process.env.HOMEDRIVE + '\\Program Files (x86)',
+            ].filter(Boolean)
+          : ['']
+      ) as string[];
 
       for (const prefix of prefixes) {
         const executablePath = path.join(prefix, suffix);
-        if (canAccessFile(executablePath))
+        if (canAccessFile(executablePath)) {
           return executablePath;
+        }
       }
-      if (!shouldThrow)
+      if (!shouldThrow) {
         return undefined;
+      }
 
       const location = prefixes.length ? ` at ${path.join(prefixes[0], suffix)}` : ``;
       const installation = install ? `\nRun "${buildPlaywrightCLICommand(sdkLanguage, 'install ' + name)}"` : '';
@@ -857,30 +937,43 @@ export class Registry {
     };
   }
 
-  private _createBidiFirefoxChannel(name: string, lookAt: Record<'linux' | 'darwin' | 'win32', string>, install?: () => Promise<void>): ExecutableImpl {
-    const executablePath = (sdkLanguage: string, shouldThrow: boolean) => {
+  private _createBidiFirefoxChannel(
+    name: string,
+    lookAt: Record<'linux' | 'darwin' | 'win32', string>,
+    install?: () => Promise<void>
+  ): ExecutableImpl {
+    const executablePath = (_sdkLanguage: string, shouldThrow: boolean) => {
       const suffix = lookAt[process.platform as 'linux' | 'darwin' | 'win32'];
       if (!suffix) {
-        if (shouldThrow)
+        if (shouldThrow) {
           throw new Error(`Firefox distribution '${name}' is not supported on ${process.platform}`);
+        }
         return undefined;
       }
-      const prefixes = (process.platform === 'win32' ? [
-        process.env.LOCALAPPDATA,
-        process.env.PROGRAMFILES,
-        process.env['PROGRAMFILES(X86)'],
-        // In some cases there is no PROGRAMFILES/(86) env var set but HOMEDRIVE is set.
-        process.env.HOMEDRIVE + '\\Program Files',
-        process.env.HOMEDRIVE + '\\Program Files (x86)',
-      ].filter(Boolean) : ['']) as string[];
+      const prefixes = (
+        process.platform === 'win32'
+          ? [
+              process.env.LOCALAPPDATA,
+              process.env.PROGRAMFILES,
+              process.env['PROGRAMFILES(X86)'],
+              /** In some cases there is no PROGRAMFILES/(86) env var set but HOMEDRIVE is set. */
+              process.env.HOMEDRIVE + '\\Program Files',
+              process.env.HOMEDRIVE + '\\Program Files (x86)',
+            ].filter(Boolean)
+          : ['']
+      ) as string[];
 
       for (const prefix of prefixes) {
         const executablePath = path.join(prefix, suffix);
-        if (canAccessFile(executablePath))
+        if (canAccessFile(executablePath)) {
           return executablePath;
+        }
       }
-      if (shouldThrow)
-        throw new Error(`Cannot find Firefox installation for channel '${name}' at the standard system paths. ${`Tried paths:\n  ${prefixes.map(p => path.join(p, suffix)).join('\n  ')}`}`);
+      if (shouldThrow) {
+        throw new Error(
+          `Cannot find Firefox installation for channel '${name}' at the standard system paths. ${`Tried paths:\n  ${prefixes.map(p => path.join(p, suffix)).join('\n  ')}`}`
+        );
+      }
       return undefined;
     };
     return {
@@ -914,28 +1007,46 @@ export class Registry {
     return Array.from(new Set(executables as ExecutableImpl[]));
   }
 
-  private async _validateHostRequirements(sdkLanguage: string, browserDirectory: string, linuxLddDirectories: string[], dlOpenLibraries: string[], windowsExeAndDllDirectories: string[]) {
-    if (os.platform() === 'linux')
-      return await validateDependenciesLinux(sdkLanguage, linuxLddDirectories.map(d => path.join(browserDirectory, d)), dlOpenLibraries);
-    if (os.platform() === 'win32' && os.arch() === 'x64')
-      return await validateDependenciesWindows(sdkLanguage, windowsExeAndDllDirectories.map(d => path.join(browserDirectory, d)));
+  private async _validateHostRequirements(
+    sdkLanguage: string,
+    browserDirectory: string,
+    linuxLddDirectories: string[],
+    dlOpenLibraries: string[],
+    windowsExeAndDllDirectories: string[]
+  ) {
+    if (os.platform() === 'linux') {
+      return await validateDependenciesLinux(
+        sdkLanguage,
+        linuxLddDirectories.map(d => path.join(browserDirectory, d)),
+        dlOpenLibraries
+      );
+    }
+    if (os.platform() === 'win32' && os.arch() === 'x64') {
+      return await validateDependenciesWindows(
+        sdkLanguage,
+        windowsExeAndDllDirectories.map(d => path.join(browserDirectory, d))
+      );
+    }
   }
 
   async installDeps(executablesToInstallDeps: Executable[], dryRun: boolean) {
     const executables = this._dedupe(executablesToInstallDeps);
     const targets = new Set<DependencyGroup>();
     for (const executable of executables) {
-      if (executable._dependencyGroup)
+      if (executable._dependencyGroup) {
         targets.add(executable._dependencyGroup);
+      }
     }
     targets.add('tools');
-    if (os.platform() === 'win32')
+    if (os.platform() === 'win32') {
       return await installDependenciesWindows(targets, dryRun);
-    if (os.platform() === 'linux')
+    }
+    if (os.platform() === 'linux') {
       return await installDependenciesLinux(targets, dryRun);
+    }
   }
 
-  async install(executablesToInstall: Executable[], options?: { force?: boolean, gc?: boolean }) {
+  async install(executablesToInstall: Executable[], options?: { force?: boolean; gc?: boolean }) {
     const executables = this._dedupe(executablesToInstall);
     await fs.promises.mkdir(registryDirectory, { recursive: true });
     const lockfilePath = path.join(registryDirectory, '__dirlock');
@@ -945,9 +1056,11 @@ export class Registry {
     try {
       releaseLock = await lock(registryDirectory, {
         retries: {
-          // Retry 20 times during 10 minutes with
-          // exponential back-off.
-          // See documentation at: https://www.npmjs.com/package/retry#retrytimeoutsoptions
+          /**
+           * Retry 20 times during 10 minutes with
+           * exponential back-off.
+           * See documentation at: https://www.npmjs.com/package/retry#retrytimeoutsoptions
+           */
           retries: 20,
           factor: 1.27579,
         },
@@ -956,38 +1069,47 @@ export class Registry {
         },
         lockfilePath,
       });
-      // Create a link first, so that cache validation does not remove our own browsers.
+      /** Create a link first, so that cache validation does not remove our own browsers. */
       await fs.promises.mkdir(linksDir, { recursive: true });
       await fs.promises.writeFile(path.join(linksDir, calculateSha1(PACKAGE_PATH)), PACKAGE_PATH);
 
-      // Remove stale browsers.
-      if (options?.gc !== false && !getAsBooleanFromENV('PLAYWRIGHT_SKIP_BROWSER_GC'))
+      /** Remove stale browsers. */
+      if (options?.gc !== false && !getAsBooleanFromENV('PLAYWRIGHT_SKIP_BROWSER_GC')) {
         await this._validateInstallationCache(linksDir);
+      }
 
-      // Install browsers for this package.
+      /** Install browsers for this package. */
       for (const executable of executables) {
-        if (!executable._install)
+        if (!executable._install) {
           throw new Error(`ERROR: Playwright does not support installing ${executable.name}`);
+        }
 
         if (!getAsBooleanFromENV('CI') && !executable._isHermeticInstallation && !options?.force && executable.executablePath()) {
           const { embedderName } = getEmbedderName();
           const command = buildPlaywrightCLICommand(embedderName, 'install --force ' + executable.name);
           // eslint-disable-next-line no-restricted-properties
-          process.stderr.write('\n' + wrapInASCIIBox([
-            `ATTENTION: "${executable.name}" is already installed on the system!`,
-            ``,
-            `"${executable.name}" installation is not hermetic; installing newer version`,
-            `requires *removal* of a current installation first.`,
-            ``,
-            `To *uninstall* current version and re-install latest "${executable.name}":`,
-            ``,
-            `- Close all running instances of "${executable.name}", if any`,
-            `- Use "--force" to install browser:`,
-            ``,
-            `    ${command}`,
-            ``,
-            `<3 Playwright Team`,
-          ].join('\n'), 1) + '\n\n');
+          process.stderr.write(
+            '\n' +
+              wrapInASCIIBox(
+                [
+                  `ATTENTION: "${executable.name}" is already installed on the system!`,
+                  ``,
+                  `"${executable.name}" installation is not hermetic; installing newer version`,
+                  `requires *removal* of a current installation first.`,
+                  ``,
+                  `To *uninstall* current version and re-install latest "${executable.name}":`,
+                  ``,
+                  `- Close all running instances of "${executable.name}", if any`,
+                  `- Use "--force" to install browser:`,
+                  ``,
+                  `    ${command}`,
+                  ``,
+                  `<3 Playwright Team`,
+                ].join('\n'),
+                1
+              ) +
+              '\n\n'
+          );
           return;
         }
         await executable._install(!!options?.force);
@@ -995,27 +1117,35 @@ export class Registry {
     } catch (e) {
       if (e.code === 'ELOCKED') {
         const rmCommand = process.platform === 'win32' ? 'rm -R' : 'rm -rf';
-        throw new Error('\n' + wrapInASCIIBox([
-          `An active lockfile is found at:`,
-          ``,
-          `  ${lockfilePath}`,
-          ``,
-          `Either:`,
-          `- wait a few minutes if other Playwright is installing browsers in parallel`,
-          `- remove lock manually with:`,
-          ``,
-          `    ${rmCommand} ${lockfilePath}`,
-          ``,
-          `<3 Playwright Team`,
-        ].join('\n'), 1));
+        throw new Error(
+          '\n' +
+            wrapInASCIIBox(
+              [
+                `An active lockfile is found at:`,
+                ``,
+                `  ${lockfilePath}`,
+                ``,
+                `Either:`,
+                `- wait a few minutes if other Playwright is installing browsers in parallel`,
+                `- remove lock manually with:`,
+                ``,
+                `    ${rmCommand} ${lockfilePath}`,
+                ``,
+                `<3 Playwright Team`,
+              ].join('\n'),
+              1
+            )
+        );
       } else {
-        if (!releaseLock && (e.code === 'EACCES' || e.code === 'EROFS'))
+        if (!releaseLock && (e.code === 'EACCES' || e.code === 'EROFS')) {
           e.message += '\nSet PLAYWRIGHT_BROWSERS_PATH to a writable directory.';
+        }
         throw e;
       }
     } finally {
-      if (releaseLock)
+      if (releaseLock) {
         await releaseLock();
+      }
     }
   }
 
@@ -1023,17 +1153,20 @@ export class Registry {
     const linksDir = path.join(registryDirectory, '.links');
     if (all) {
       const links = await fs.promises.readdir(linksDir).catch(() => []);
-      for (const link of links)
+      for (const link of links) {
         await fs.promises.unlink(path.join(linksDir, link));
+      }
     } else {
       await fs.promises.unlink(path.join(linksDir, calculateSha1(PACKAGE_PATH))).catch(() => {});
     }
 
-    // Remove stale browsers.
+    /** Remove stale browsers. */
     await this._validateInstallationCache(linksDir);
 
     return {
-      numberOfBrowsersLeft: (await fs.promises.readdir(registryDirectory).catch(() => [])).filter(browserDirectory => isBrowserDirectory(browserDirectory)).length
+      numberOfBrowsersLeft: (await fs.promises.readdir(registryDirectory).catch(() => [])).filter(browserDirectory =>
+        isBrowserDirectory(browserDirectory)
+      ).length,
     };
   }
 
@@ -1051,21 +1184,31 @@ export class Registry {
         errors.push(error);
       }
     }
-    if (errors.length === 1)
+    if (errors.length === 1) {
       throw errors[0];
-    if (errors.length)
+    }
+    if (errors.length) {
       throw new Error(errors.map(error => error.message).join('\n'));
+    }
   }
 
   private async _validateHostRequirementsForExecutableIfNeeded(executable: Executable, sdkLanguage: string) {
-    const kMaximumReValidationPeriod = 30 * 24 * 60 * 60 * 1000; // 30 days
-    // Executable does not require validation.
-    if (!executable.directory)
+    /** 30 days */
+    const kMaximumReValidationPeriod = 30 * 24 * 60 * 60 * 1000;
+    /** Executable does not require validation. */
+    if (!executable.directory) {
       return;
+    }
     const markerFile = path.join(executable.directory, 'DEPENDENCIES_VALIDATED');
-    // Executable is already validated.
-    if (await fs.promises.stat(markerFile).then(stat => (Date.now() - stat.mtime.getTime()) < kMaximumReValidationPeriod).catch(() => false))
+    /** Executable is already validated. */
+    if (
+      await fs.promises
+        .stat(markerFile)
+        .then(stat => Date.now() - stat.mtime.getTime() < kMaximumReValidationPeriod)
+        .catch(() => false)
+    ) {
       return;
+    }
 
     debugLogger.log('install', `validating host requirements for "${executable.name}"`);
     try {
@@ -1081,9 +1224,10 @@ export class Registry {
 
   private _downloadURLs(descriptor: BrowsersJSONDescriptor): string[] {
     const paths = (DOWNLOAD_PATHS as any)[descriptor.name];
-    const downloadPathTemplate: string|DownloadPathFunction|undefined = paths[hostPlatform] || paths['<unknown>'];
-    if (!downloadPathTemplate)
+    const downloadPathTemplate: string | DownloadPathFunction | undefined = paths[hostPlatform] || paths['<unknown>'];
+    if (!downloadPathTemplate) {
       return [];
+    }
     let downloadPath: string;
     let mirrors: string[];
     if (typeof downloadPathTemplate === 'function') {
@@ -1096,54 +1240,69 @@ export class Registry {
     }
 
     let downloadHostEnv;
-    if (descriptor.name.startsWith('chromium'))
+    if (descriptor.name.startsWith('chromium')) {
       downloadHostEnv = 'PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST';
-    else if (descriptor.name.startsWith('firefox'))
+    } else if (descriptor.name.startsWith('firefox')) {
       downloadHostEnv = 'PLAYWRIGHT_FIREFOX_DOWNLOAD_HOST';
-    else if (descriptor.name.startsWith('webkit'))
+    } else if (descriptor.name.startsWith('webkit')) {
       downloadHostEnv = 'PLAYWRIGHT_WEBKIT_DOWNLOAD_HOST';
+    }
 
     const customHostOverride = (downloadHostEnv && getFromENV(downloadHostEnv)) || getFromENV('PLAYWRIGHT_DOWNLOAD_HOST');
-    if (customHostOverride)
+    if (customHostOverride) {
       mirrors = [customHostOverride];
+    }
 
     return mirrors.map(mirror => `${mirror}/${downloadPath}`);
   }
 
   private async _downloadExecutable(descriptor: BrowsersJSONDescriptor, force: boolean, executablePath?: string) {
     const downloadURLs = this._downloadURLs(descriptor);
-    if (!downloadURLs.length)
+    if (!downloadURLs.length) {
       throw new Error(`ERROR: Playwright does not support ${descriptor.name} on ${hostPlatform}`);
-    if (!isOfficiallySupportedPlatform)
+    }
+    if (!isOfficiallySupportedPlatform) {
       logPolitely(`BEWARE: your OS is not officially supported by Playwright; downloading fallback build for ${hostPlatform}.`);
+    }
     if (descriptor.hasRevisionOverride) {
       const message = `You are using a frozen ${descriptor.name} browser which does not receive updates anymore on ${hostPlatform}. Please update to the latest version of your operating system to test up-to-date browsers.`;
-      if (process.env.GITHUB_ACTIONS)
-        console.log(`::warning title=Playwright::${message}`);  // eslint-disable-line no-console
-      else
+      if (process.env.GITHUB_ACTIONS) {
+        // eslint-disable-next-line no-console
+        console.log(`::warning title=Playwright::${message}`);
+      } else {
         logPolitely(message);
+      }
     }
 
     const title = this.calculateDownloadTitle(descriptor);
     const downloadFileName = `playwright-download-${descriptor.name}-${hostPlatform}-${descriptor.revision}.zip`;
-    // PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT is a misnomer, it actually controls the socket's
-    // max idle timeout. Unfortunately, we cannot rename it without breaking existing user workflows.
+    /**
+     * PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT is a misnomer, it actually controls the socket's
+     * max idle timeout. Unfortunately, we cannot rename it without breaking existing user workflows.
+     */
     const downloadSocketTimeoutEnv = getFromENV('PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT');
     const downloadSocketTimeout = +(downloadSocketTimeoutEnv || '0') || NET_DEFAULT_TIMEOUT;
-    await downloadBrowserWithProgressBar(title, descriptor.dir, executablePath, downloadURLs, downloadFileName, downloadSocketTimeout, force).catch(e => {
-      throw new Error(`Failed to download ${title}, caused by\n${e.stack}`);
-    });
+    await downloadBrowserWithProgressBar(title, descriptor.dir, executablePath, downloadURLs, downloadFileName, downloadSocketTimeout, force).catch(
+      e => {
+        throw new Error(`Failed to download ${title}, caused by\n${e.stack}`);
+      }
+    );
   }
 
   calculateDownloadTitle(descriptor: BrowsersJSONDescriptor | Executable) {
-    const title = descriptor.title ?? descriptor.name.split('-').map(word => {
-      return word === 'ffmpeg' ? 'FFmpeg' : word.charAt(0).toUpperCase() + word.slice(1);
-    }).join(' ');
+    const title =
+      descriptor.title ??
+      descriptor.name
+        .split('-')
+        .map(word => {
+          return word === 'ffmpeg' ? 'FFmpeg' : word.charAt(0).toUpperCase() + word.slice(1);
+        })
+        .join(' ');
     const version = descriptor.browserVersion ? ' ' + descriptor.browserVersion : '';
     return `${title}${version} (playwright ${descriptor.name} v${descriptor.revision})`;
   }
 
-  private async _installMSEdgeChannel(channel: 'msedge'|'msedge-beta'|'msedge-dev', scripts: Record<'linux' | 'darwin' | 'win32', string>) {
+  private async _installMSEdgeChannel(channel: 'msedge' | 'msedge-beta' | 'msedge-dev', scripts: Record<'linux' | 'darwin' | 'win32', string>) {
     const scriptArgs: string[] = [];
     if (process.platform !== 'linux') {
       const products = lowercaseAllKeys(JSON.parse(await fetchData(undefined, { url: 'https://edgeupdates.microsoft.com/api/products' })));
@@ -1154,43 +1313,52 @@ export class Registry {
         'msedge-dev': 'Dev',
       }[channel];
       const product = products.find((product: any) => product.product === productName);
-      const searchConfig = ({
-        darwin: { platform: 'MacOS', arch: 'universal', artifact: 'pkg' },
-        win32: { platform: 'Windows', arch: 'x64', artifact: 'msi' },
-      } as any)[process.platform];
-      const release = searchConfig ? product.releases.find((release: any) => release.platform === searchConfig.platform && release.architecture === searchConfig.arch && release.artifacts.length > 0) : null;
+      const searchConfig = (
+        {
+          darwin: { platform: 'MacOS', arch: 'universal', artifact: 'pkg' },
+          win32: { platform: 'Windows', arch: 'x64', artifact: 'msi' },
+        } as any
+      )[process.platform];
+      const release = searchConfig
+        ? product.releases.find(
+            (release: any) => release.platform === searchConfig.platform && release.architecture === searchConfig.arch && release.artifacts.length > 0
+          )
+        : null;
       const artifact = release ? release.artifacts.find((artifact: any) => artifact.artifactname === searchConfig.artifact) : null;
-      if (artifact)
-        scriptArgs.push(artifact.location /* url */);
-      else
+      if (artifact) {
+        /** url */
+        scriptArgs.push(artifact.location);
+      } else {
         throw new Error(`Cannot install ${channel} on ${process.platform}`);
+      }
     }
     await this._installChromiumChannel(channel, scripts, scriptArgs);
   }
 
   private async _installChromiumChannel(channel: string, scripts: Record<'linux' | 'darwin' | 'win32', string>, scriptArgs: string[] = []) {
     const scriptName = scripts[process.platform as 'linux' | 'darwin' | 'win32'];
-    if (!scriptName)
+    if (!scriptName) {
       throw new Error(`Cannot install ${channel} on ${process.platform}`);
+    }
     const cwd = BIN_PATH;
     const isPowerShell = scriptName.endsWith('.ps1');
     if (isPowerShell) {
-      const args = [
-        '-ExecutionPolicy', 'Bypass', '-File',
-        path.join(BIN_PATH, scriptName),
-        ...scriptArgs
-      ];
+      const args = ['-ExecutionPolicy', 'Bypass', '-File', path.join(BIN_PATH, scriptName), ...scriptArgs];
       const { code } = await spawnAsync('powershell.exe', args, { cwd, stdio: 'inherit' });
-      if (code !== 0)
+      if (code !== 0) {
         throw new Error(`Failed to install ${channel}`);
+      }
     } else {
       const shellArgs = scriptArgs.map(a => `'${a.replace(/'/g, `'\\''`)}'`).join(' ');
       const { command, args, elevatedPermissions } = await transformCommandsForRoot([`bash "${path.join(BIN_PATH, scriptName)}" ${shellArgs}`]);
-      if (elevatedPermissions)
-        console.log('Switching to root user to install dependencies...'); // eslint-disable-line no-console
+      if (elevatedPermissions) {
+        // eslint-disable-next-line no-console
+        console.log('Switching to root user to install dependencies...');
+      }
       const { code } = await spawnAsync(command, args, { cwd, stdio: 'inherit' });
-      if (code !== 0)
+      if (code !== 0) {
         throw new Error(`Failed to install ${channel}`);
+      }
     }
   }
 
@@ -1206,7 +1374,7 @@ export class Registry {
     await this._deleteBrokenInstallations(brokenLinks);
   }
 
-  private async _traverseBrowserInstallations(linksDir: string): Promise<{ browsers: BrowserInfo[], brokenLinks: string[] }> {
+  private async _traverseBrowserInstallations(linksDir: string): Promise<{ browsers: BrowserInfo[]; brokenLinks: string[] }> {
     const browserList: BrowserInfo[] = [];
     const brokenLinks: string[] = [];
     for (const fileName of await fs.promises.readdir(linksDir)) {
@@ -1217,14 +1385,17 @@ export class Registry {
         const browsersJSON = require(path.join(linkTarget, 'browsers.json'));
         const descriptors = readDescriptors(browsersJSON);
         for (const browserName of allDownloadableDirectoriesThatEverExisted) {
-          // We retain browsers if they are found in the descriptor.
-          // Note, however, that there are older versions out in the wild that rely on
-          // the "download" field in the browser descriptor and use its value
-          // to retain and download browsers.
-          // As of v1.10, we decided to abandon "download" field.
+          /**
+           * We retain browsers if they are found in the descriptor.
+           * Note, however, that there are older versions out in the wild that rely on
+           * the "download" field in the browser descriptor and use its value
+           * to retain and download browsers.
+           * As of v1.10, we decided to abandon "download" field.
+           */
           const descriptor = descriptors.find(d => d.name === browserName);
-          if (!descriptor)
+          if (!descriptor) {
             continue;
+          }
 
           const browserPath = descriptor.dir;
           const browserVersion = parseInt(descriptor.revision, 10);
@@ -1235,7 +1406,7 @@ export class Registry {
             referenceDir: linkTarget,
           });
         }
-      } catch (e) {
+      } catch {
         brokenLinks.push(linkPath);
       }
     }
@@ -1248,43 +1419,54 @@ export class Registry {
     for (const browser of browserList) {
       const { browserName, browserVersion, browserPath } = browser;
 
-      // Old browser installations don't have marker file.
-      // We switched chromium from 999999 to 1000, 300000 is the new Y2K.
-      const shouldHaveMarkerFile = (browserName === 'chromium' && (browserVersion >= 786218 || browserVersion < 300000)) ||
-          (browserName === 'firefox' && browserVersion >= 1128) ||
-          (browserName === 'webkit' && browserVersion >= 1307) ||
-          // All new applications have a marker file right away.
-          (browserName !== 'firefox' && browserName !== 'chromium' && browserName !== 'webkit');
-      if (!shouldHaveMarkerFile || (await existsAsync(browserDirectoryToMarkerFilePath(browserPath))))
+      /**
+       * Old browser installations don't have marker file.
+       * We switched chromium from 999999 to 1000, 300000 is the new Y2K.
+       */
+      const shouldHaveMarkerFile =
+        (browserName === 'chromium' && (browserVersion >= 786218 || browserVersion < 300000)) ||
+        (browserName === 'firefox' && browserVersion >= 1128) ||
+        (browserName === 'webkit' && browserVersion >= 1307) ||
+        /** All new applications have a marker file right away. */
+        (browserName !== 'firefox' && browserName !== 'chromium' && browserName !== 'webkit');
+      if (!shouldHaveMarkerFile || (await existsAsync(browserDirectoryToMarkerFilePath(browserPath)))) {
         usedBrowserPaths.add(browserPath);
+      }
     }
 
     let downloadedBrowsers = (await fs.promises.readdir(registryDirectory)).map(file => path.join(registryDirectory, file));
     downloadedBrowsers = downloadedBrowsers.filter(file => isBrowserDirectory(file));
     const directories = new Set<string>(downloadedBrowsers);
-    for (const browserDirectory of usedBrowserPaths)
+    for (const browserDirectory of usedBrowserPaths) {
       directories.delete(browserDirectory);
-    for (const directory of directories)
+    }
+    for (const directory of directories) {
       logPolitely('Removing unused browser at ' + directory);
+    }
     await removeFolders([...directories]);
   }
 
   private async _deleteBrokenInstallations(brokenLinks: string[]) {
-    for (const linkPath of brokenLinks)
-      await fs.promises.unlink(linkPath).catch(e => {});
+    for (const linkPath of brokenLinks) {
+      await fs.promises.unlink(linkPath).catch(_e => {});
+    }
   }
 
   private _defaultBrowsersToInstall(options: { shell?: 'no' | 'only' }): Executable[] {
     let executables = this.defaultExecutables();
-    if (options.shell === 'no')
+    if (options.shell === 'no') {
       executables = executables.filter(e => e.name !== 'chromium-headless-shell');
-    if (options.shell === 'only')
+    }
+    if (options.shell === 'only') {
       executables = executables.filter(e => e.name !== 'chromium');
+    }
     return executables;
   }
 
   suggestedBrowsersToInstall(): string {
-    const names: string[] = this.executables().filter(e => e.installType !== 'none').map(e => e.name);
+    const names: string[] = this.executables()
+      .filter(e => e.installType !== 'none')
+      .map(e => e.name);
     names.push(...chromiumAliases);
     return names.sort().join(', ');
   }
@@ -1294,37 +1476,46 @@ export class Registry {
   }
 
   resolveBrowsers(aliases: string[], options: { shell?: 'no' | 'only' }): Executable[] {
-    if (aliases.length === 0)
+    if (aliases.length === 0) {
       return this._defaultBrowsersToInstall(options);
+    }
 
     const faultyArguments: string[] = [];
     const executables: Executable[] = [];
     const handleArgument = (arg: string) => {
       const executable = this.findExecutable(arg);
-      if (!executable || executable.installType === 'none')
+      if (!executable || executable.installType === 'none') {
         faultyArguments.push(arg);
-      else
+      } else {
         executables.push(executable);
-      if (executable?.browserName)
+      }
+      if (executable?.browserName) {
         executables.push(this.findExecutable('ffmpeg')!);
+      }
     };
 
     for (const alias of aliases) {
       if (alias === 'chromium' || chromiumAliases.includes(alias)) {
-        if (options.shell !== 'only')
+        if (options.shell !== 'only') {
           handleArgument('chromium');
-        if (options.shell !== 'no')
+        }
+        if (options.shell !== 'no') {
           handleArgument('chromium-headless-shell');
+        }
       } else {
         handleArgument(alias);
       }
     }
 
-    if (process.platform === 'win32')
+    if (process.platform === 'win32') {
       executables.push(this.findExecutable('winldd')!);
+    }
 
-    if (faultyArguments.length)
-      throw new Error(`Invalid installation targets: ${faultyArguments.map(name => `'${name}'`).join(', ')}. Expecting one of: ${this.suggestedBrowsersToInstall()}`);
+    if (faultyArguments.length) {
+      throw new Error(
+        `Invalid installation targets: ${faultyArguments.map(name => `'${name}'`).join(', ')}. Expecting one of: ${this.suggestedBrowsersToInstall()}`
+      );
+    }
     return [...new Set(executables)];
   }
 }
@@ -1349,36 +1540,39 @@ export function buildPlaywrightCLICommand(sdkLanguage: string, parameters: strin
 }
 
 export async function installBrowsersForNpmInstall(browsers: string[]) {
-  // PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD should have a value of 0 or 1
+  /** PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD should have a value of 0 or 1 */
   if (getAsBooleanFromENV('PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD')) {
     logPolitely('Skipping browsers download because `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` env variable is set');
     return false;
   }
   const executables: Executable[] = [];
-  if (process.platform === 'win32')
+  if (process.platform === 'win32') {
     executables.push(registry.findExecutable('winldd')!);
+  }
   for (const browserName of browsers) {
     const executable = registry.findExecutable(browserName);
-    if (!executable || executable.installType === 'none')
+    if (!executable || executable.installType === 'none') {
       throw new Error(`Cannot install ${browserName}`);
+    }
     executables.push(executable);
   }
 
   await registry.install(executables);
 }
 
-// for launchApp -> UI Mode / Trace Viewer
+/** for launchApp -> UI Mode / Trace Viewer */
 export function findChromiumChannelBestEffort(sdkLanguage: string): string | undefined {
-  // Fall back to the stable channels of popular vendors to work out of the box.
-  // Null means no installation and no channels found.
+  /**
+   * Fall back to the stable channels of popular vendors to work out of the box.
+   * Null means no installation and no channels found.
+   */
   let channel = null;
   for (const name of ['chromium', 'chrome', 'msedge']) {
     try {
       registry.findExecutable(name)!.executablePathOrDie(sdkLanguage);
       channel = name === 'chromium' ? undefined : name;
       break;
-    } catch (e) {
-    }
+    } catch {}
   }
 
   if (channel === null) {
@@ -1397,15 +1591,18 @@ export function findChromiumChannelBestEffort(sdkLanguage: string): string | und
 }
 
 function lowercaseAllKeys(json: any): any {
-  if (typeof json !== 'object' || !json)
+  if (typeof json !== 'object' || !json) {
     return json;
+  }
 
-  if (Array.isArray(json))
+  if (Array.isArray(json)) {
     return json.map(lowercaseAllKeys);
+  }
 
   const result: any = {};
-  for (const [key, value] of Object.entries(json))
+  for (const [key, value] of Object.entries(json)) {
     result[key.toLowerCase()] = lowercaseAllKeys(value);
+  }
   return result;
 }
 

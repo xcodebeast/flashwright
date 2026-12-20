@@ -38,7 +38,11 @@ export function deserializeBidiValue(result: bidi.Script.RemoteValue, internalId
     case 'date':
       return getValue(result, internalIdMap, () => new Date(result.value));
     case 'error':
-      return getValue(result, internalIdMap, () => { const error = new Error(); error.stack = ''; return error; });
+      return getValue(result, internalIdMap, () => {
+        const error = new Error();
+        error.stack = '';
+        return error;
+      });
     case 'function':
       return undefined;
     case 'generator':
@@ -93,8 +97,9 @@ function deserializeBidiList(
   internalIdMap: Map<bidi.Script.InternalId, any>
 ) {
   const result = getValue(bidiValue, internalIdMap, () => []);
-  for (const val of bidiValue.value || [])
+  for (const val of bidiValue.value || []) {
     result.push(deserializeBidiValue(val, internalIdMap));
+  }
   return result;
 }
 
@@ -104,10 +109,7 @@ function deserializeBidiMapping(
 ) {
   const result = getValue(bidiValue, internalIdMap, () => ({}));
   for (const [serializedKey, serializedValue] of bidiValue.value || []) {
-    const key =
-      typeof serializedKey === 'string'
-        ? serializedKey
-        : deserializeBidiValue(serializedKey, internalIdMap);
+    const key = typeof serializedKey === 'string' ? serializedKey : deserializeBidiValue(serializedKey, internalIdMap);
     if (key !== 'toString') {
       const value = deserializeBidiValue(serializedValue, internalIdMap);
       result[key] = value;

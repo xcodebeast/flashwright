@@ -25,7 +25,7 @@ test('should return the location of a syntax error', async ({ runInlineTest }) =
       const x = {
         foo: 'bar';
       };
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -74,7 +74,7 @@ test('should print an improper error', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'error.spec.js': `
       throw 123;
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -86,7 +86,7 @@ test('should print a null error', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'error.spec.js': `
       throw null;
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
@@ -95,15 +95,19 @@ test('should print a null error', async ({ runInlineTest }) => {
 });
 
 test('should return the location of a syntax error in typescript', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'error.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'error.spec.ts': `
       const x = {
         foo: 'bar';
       };
-    `
-  }, {}, {
-    FORCE_COLOR: '0'
-  });
+    `,
+    },
+    {},
+    {
+      FORCE_COLOR: '0',
+    }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.failed).toBe(0);
@@ -121,7 +125,7 @@ test('should allow export default form the config file', async ({ runInlineTest 
       test('fails', async ({}, testInfo) => {
         await new Promise(f => setTimeout(f, 2000));
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -137,7 +141,7 @@ test('should validate configuration object', async ({ runInlineTest }) => {
     'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('works', () => {});
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -174,7 +178,7 @@ test('should match tests well', async ({ runInlineTest }) => {
     'b.testspec.ts': `
       import { test, expect } from '@playwright/test';
       test('bad', () => { throw new Error('b.testspec.ts')});
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -188,7 +192,7 @@ test('should load an mjs file', async ({ runInlineTest }) => {
         test('succeeds', () => {
           expect(1 + 1).toBe(2);
         });
-      `
+      `,
   });
   expect(passed).toBe(1);
   expect(exitCode).toBe(0);
@@ -202,7 +206,7 @@ test('should allow using import', async ({ runInlineTest }) => {
         test('succeeds', () => {
           expect(1 + 1).toBe(2);
         });
-      `
+      `,
   });
   expect(exitCode).toBe(0);
 });
@@ -219,7 +223,7 @@ test('should load esm when package.json has type module', async ({ runInlineTest
       test('check project name', ({}, testInfo) => {
         expect(testInfo.project.name).toBe('foo');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -237,7 +241,7 @@ test('should load mjs config file', async ({ runInlineTest }) => {
       test('check project name', ({}, testInfo) => {
         expect(testInfo.project.name).toBe('foo');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -255,7 +259,7 @@ test('should load mts config file', async ({ runInlineTest }) => {
       test('check project name', ({}, testInfo) => {
         expect(testInfo.project.name).toBe('foo');
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -282,7 +286,7 @@ test('should load ts from esm when package.json has type module', async ({ runIn
     `,
     'foo.ts': `
       export const foo: string = 'foo';
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(0);
@@ -297,7 +301,7 @@ test('should filter stack trace for simple expect', async ({ runInlineTest }) =>
       test('should work', () => {
         test.expect(1+1).toEqual(3);
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).not.toContain(path.sep + `playwright-test`);
@@ -312,7 +316,7 @@ test('should filter stack trace for web-first assertions', async ({ runInlineTes
       test('should work', async ({page}) => {
         await expect(page.locator('x-foo'), 'x-foo must be visible').toBeVisible({timeout: 1});
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).not.toContain(path.sep + `playwright-test`);
@@ -330,14 +334,17 @@ test('should filter out event emitter from stack traces', async ({ runInlineTest
         emitter.on('event', function handle() { expect(1).toBe(2); });
         emitter.emit('event');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
-  const outputWithoutGoodStackFrames = result.output.split('\n').filter(line => !line.includes(testInfo.outputPath())).join('\n');
+  const outputWithoutGoodStackFrames = result.output
+    .split('\n')
+    .filter(line => !line.includes(testInfo.outputPath()))
+    .join('\n');
   expect(outputWithoutGoodStackFrames).not.toContain('EventEmitter.emit');
 });
 
-test('should filter out syntax error stack traces', async ({ runInlineTest }, testInfo) => {
+test('should filter out syntax error stack traces', async ({ runInlineTest }, _testInfo) => {
   const result = await runInlineTest({
     'expect-test.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -345,7 +352,7 @@ test('should filter out syntax error stack traces', async ({ runInlineTest }, te
         // syntax error: cannot have await in non-async function
         await Promise.resolve();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).not.toContain('babel');
@@ -359,7 +366,7 @@ test('should filter stack trace for raw errors', async ({ runInlineTest }) => {
       test('should work', async ({}) => {
         throw new Error('foobar!');
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('foobar!');
@@ -381,7 +388,7 @@ test('should not filter out POM', async ({ runInlineTest }) => {
       test('should work', ({}) => {
         foo();
       });
-    `
+    `,
   });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('foo');
@@ -393,23 +400,26 @@ test('should not filter out POM', async ({ runInlineTest }) => {
 });
 
 test('should work with cross-imports - 1', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'test1.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test1.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({}) => {
         await new Promise(x => setTimeout(x, 500));
         console.log('running TEST-1');
       });
     `,
-    'test2.spec.ts': `
+      'test2.spec.ts': `
       import * as _ from './test1.spec';
       import { test, expect } from '@playwright/test';
       test('test 2', async ({}) => {
         await new Promise(x => setTimeout(x, 500));
         console.log('running TEST-2');
       });
-    `
-  }, { workers: 2 });
+    `,
+    },
+    { workers: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(0);
@@ -418,8 +428,9 @@ test('should work with cross-imports - 1', async ({ runInlineTest }) => {
 });
 
 test('should work with cross-imports - 2', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'test1.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'test1.spec.ts': `
       import { test, expect } from '@playwright/test';
       import * as _ from './test2.spec';
       test('test 1', async ({}) => {
@@ -427,14 +438,16 @@ test('should work with cross-imports - 2', async ({ runInlineTest }) => {
         console.log('running TEST-1');
       });
     `,
-    'test2.spec.ts': `
+      'test2.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 2', async ({}) => {
         await new Promise(x => setTimeout(x, 500));
         console.log('running TEST-2');
       });
-    `
-  }, { workers: 2, reporter: 'list' });
+    `,
+    },
+    { workers: 2, reporter: 'list' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(0);
@@ -443,8 +456,9 @@ test('should work with cross-imports - 2', async ({ runInlineTest }) => {
 });
 
 test('should load web server w/o esm loader in esm module', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default {
         webServer: {
           command: 'node ws.js',
@@ -453,40 +467,47 @@ test('should load web server w/o esm loader in esm module', async ({ runInlineTe
         },
         projects: [{name: 'foo'}]
       }`,
-    'package.json': `{ "type": "module" }`,
-    'ws.js': `
+      'package.json': `{ "type": "module" }`,
+      'ws.js': `
       console.log('NODE_OPTIONS ' + process.env.NODE_OPTIONS);
       setTimeout(() => {}, 100000);
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {});
-    `
-  }, {}, { DEBUG: 'pw:webserver' });
+    `,
+    },
+    {},
+    { DEBUG: 'pw:webserver' }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(0);
   expect(result.output).toContain('NODE_OPTIONS undefined');
 });
 
-const jsxRuntimeFiles = (...names: string[]) => Object.assign({ 'package.json': JSON.stringify({ name: 'test-project' }) }, ...names.map(name => ({
-  [`node_modules/${name}/package.json`]: JSON.stringify({
-    name,
-    exports: {
-      './jsx-runtime': './jsx-runtime.js',
-      './jsx-dev-runtime': './jsx-dev-runtime.js',
-    },
-  }),
-  [`node_modules/${name}/jsx-runtime.js`]: `
+const jsxRuntimeFiles = (...names: string[]) =>
+  Object.assign(
+    { 'package.json': JSON.stringify({ name: 'test-project' }) },
+    ...names.map(name => ({
+      [`node_modules/${name}/package.json`]: JSON.stringify({
+        name,
+        exports: {
+          './jsx-runtime': './jsx-runtime.js',
+          './jsx-dev-runtime': './jsx-dev-runtime.js',
+        },
+      }),
+      [`node_modules/${name}/jsx-runtime.js`]: `
     exports.jsx = (type, props) => ({ runtime: '${name}', type, props });
     exports.jsxs = exports.jsx;
     exports.Fragment = '${name}-fragment';
   `,
-  [`node_modules/${name}/jsx-dev-runtime.js`]: `
+      [`node_modules/${name}/jsx-dev-runtime.js`]: `
     exports.jsxDEV = (type, props, key, isStatic, source) => ({ runtime: '${name}-dev', type, props, fileName: source.fileName });
     exports.Fragment = '${name}-fragment';
   `,
-})));
+    }))
+  );
 
 test('should load a jsx/tsx files', async ({ runInlineTest }) => {
   const { exitCode, passed } = await runInlineTest({
@@ -504,7 +525,7 @@ test('should load a jsx/tsx files', async ({ runInlineTest }) => {
       test('succeeds', () => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(passed).toBe(2);
   expect(exitCode).toBe(0);
@@ -514,7 +535,7 @@ test('should load a jsx/tsx files in ESM mode', async ({ runInlineTest }) => {
   const { exitCode, passed } = await runInlineTest({
     ...jsxRuntimeFiles('react'),
     'package.json': JSON.stringify({
-      type: 'module'
+      type: 'module',
     }),
     'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
@@ -533,7 +554,7 @@ test('should load a jsx/tsx files in ESM mode', async ({ runInlineTest }) => {
       test('succeeds', () => {
         expect(1 + 1).toBe(2);
       });
-    `
+    `,
   });
   expect(passed).toBe(2);
   expect(exitCode).toBe(0);
@@ -713,7 +734,7 @@ test('should load a jsx/tsx files with fragments', async ({ runInlineTest }) => 
       test('succeeds', () => {
         expect(add(1, 1)).toBe(2);
       });
-    `
+    `,
   });
   expect(passed).toBe(2);
   expect(exitCode).toBe(0);
@@ -905,7 +926,7 @@ test('should import export assignment from ts', async ({ runInlineTest }) => {
     `,
     'utils.ts': `
       export = 1;
-    `
+    `,
   });
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(0);
@@ -1030,49 +1051,58 @@ test('should resolve no-extension import of module into .ts file', async ({ runI
   expect(result.exitCode).toBe(0);
 });
 
-test('should resolve extensionless .ts subpath import across a workspace symlink in ESM', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41371' },
-}, async ({ runInlineTest }, testInfo) => {
-  const baseDir = testInfo.outputPath();
-  const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
-  const link = async (target: string, linkPath: string) => {
-    await fs.promises.mkdir(path.dirname(linkPath), { recursive: true });
-    await fs.promises.symlink(path.join(baseDir, target), linkPath, symlinkType);
-  };
-  // It is important to symlink so that our belongsToNodeModules() check does not trigger.
-  await link('packages/shared', path.join(baseDir, 'packages/core/node_modules/@repro/shared'));
-  await link('packages/core', path.join(baseDir, 'apps/e2e/node_modules/@repro/core'));
+test(
+  'should resolve extensionless .ts subpath import across a workspace symlink in ESM',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41371' },
+  },
+  async ({ runInlineTest }, testInfo) => {
+    const baseDir = testInfo.outputPath();
+    const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
+    const link = async (target: string, linkPath: string) => {
+      await fs.promises.mkdir(path.dirname(linkPath), { recursive: true });
+      await fs.promises.symlink(path.join(baseDir, target), linkPath, symlinkType);
+    };
+    /** It is important to symlink so that our belongsToNodeModules() check does not trigger. */
+    await link('packages/shared', path.join(baseDir, 'packages/core/node_modules/@repro/shared'));
+    await link('packages/core', path.join(baseDir, 'apps/e2e/node_modules/@repro/core'));
 
-  const result = await runInlineTest({
-    // Root package.json is required for workspace:* dependencies to work.
-    'package.json': JSON.stringify({ name: 'repro-root', private: true }),
-    'packages/shared/package.json': JSON.stringify({ name: '@repro/shared', private: true, type: 'module' }),
-    'packages/shared/lib/text.utils.ts': `
+    const result = await runInlineTest({
+      /** Root package.json is required for workspace:* dependencies to work. */
+      'package.json': JSON.stringify({ name: 'repro-root', private: true }),
+      'packages/shared/package.json': JSON.stringify({ name: '@repro/shared', private: true, type: 'module' }),
+      'packages/shared/lib/text.utils.ts': `
       export function greet(name: string) {
         return 'Hello, ' + name;
       }
     `,
-    'packages/core/package.json': JSON.stringify({ name: '@repro/core', private: true, type: 'module', dependencies: { '@repro/shared': 'workspace:*' } }),
-    'packages/core/lib/conversations.ts': `
+      'packages/core/package.json': JSON.stringify({
+        name: '@repro/core',
+        private: true,
+        type: 'module',
+        dependencies: { '@repro/shared': 'workspace:*' },
+      }),
+      'packages/core/lib/conversations.ts': `
       export { greet } from '@repro/shared/lib/text.utils';
     `,
-    'apps/e2e/tests/basic.spec.ts': `
+      'apps/e2e/tests/basic.spec.ts': `
       import { test, expect } from '@playwright/test';
       import { greet } from '@repro/core/lib/conversations';
       test('greet returns expected string', () => {
         expect(greet('world')).toBe('Hello, world');
       });
     `,
-  });
-  expect(result.passed).toBe(1);
-  expect(result.exitCode).toBe(0);
-});
+    });
+    expect(result.passed).toBe(1);
+    expect(result.exitCode).toBe(0);
+  }
+);
 
 test('should support node imports', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': 'export default {}',
     'package.json': JSON.stringify({
-      type: 'module'
+      type: 'module',
     }),
     'test.json': 'test data',
     'utils.mjs': `
@@ -1089,7 +1119,7 @@ test('should support node imports', async ({ runInlineTest }) => {
       test('pass', async () => {
         expect(await utilityModuleThatImportsNodeModule()).toBe('test data');
       });
-    `
+    `,
   });
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(0);
@@ -1118,25 +1148,26 @@ test('should complain when one test file imports another', async ({ runInlineTes
 });
 
 test('should support dynamic imports and requires of js, ts from js, ts and cjs', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       const foo: string = 'foo';
       module.exports.foo = foo;
     `,
-    'helper2.ts': `
+      'helper2.ts': `
       module.exports.bar = 'bar';
     `,
-    'helper3.js': `
+      'helper3.js': `
       module.exports.baz = 'baz';
     `,
-    'helper4.ts': `
+      'helper4.ts': `
       const foo: string = 'foo';
       module.exports.foo = foo;
     `,
-    'passthrough.cjs': `
+      'passthrough.cjs': `
       module.exports.load = () => import('./helper2');
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async () => {
@@ -1147,7 +1178,7 @@ test('should support dynamic imports and requires of js, ts from js, ts and cjs'
         expect(baz).toBe('baz');
       });
     `,
-    'b.test.ts': `
+      'b.test.ts': `
       import { test, expect } from '@playwright/test';
       import { load } from './passthrough.cjs';
 
@@ -1159,7 +1190,7 @@ test('should support dynamic imports and requires of js, ts from js, ts and cjs'
         expect(bar).toBe('bar');
       });
     `,
-    'c.test.js': `
+      'c.test.js': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async () => {
@@ -1167,7 +1198,7 @@ test('should support dynamic imports and requires of js, ts from js, ts and cjs'
         expect(foo).toBe('foo');
       });
     `,
-    'd.test.js': `
+      'd.test.js': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async () => {
@@ -1175,25 +1206,28 @@ test('should support dynamic imports and requires of js, ts from js, ts and cjs'
         expect(foo).toBe('foo');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(4);
   expect(result.exitCode).toBe(0);
 });
 
 test('should support dynamic imports of esm-only packages', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'node_modules/foo-pkg/package.json': `
+  const result = await runInlineTest(
+    {
+      'node_modules/foo-pkg/package.json': `
       {
         "name": "foo-pkg",
         "type": "module",
         "exports": { "default": "./index.js" }
       }
     `,
-    'node_modules/foo-pkg/index.js': `
+      'node_modules/foo-pkg/index.js': `
       export const foo = 'bar';
     `,
-    'package.json': `{ "name": "test-project" }`,
-    'a.test.ts': `
+      'package.json': `{ "name": "test-project" }`,
+      'a.test.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async () => {
@@ -1201,7 +1235,9 @@ test('should support dynamic imports of esm-only packages', async ({ runInlineTe
         expect(foo).toBe('bar');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.passed).toBe(1);
   expect(result.exitCode).toBe(0);
 });
@@ -1241,11 +1277,14 @@ test('should remove import css', async ({ runInlineTest }) => {
   expect(result.passed).toBe(1);
 });
 
-test('should dynamically import re-exported cjs namespace', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35812' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'node_modules/helper/package.json': `
+test(
+  'should dynamically import re-exported cjs namespace',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35812' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'node_modules/helper/package.json': `
       {
         "type": "module",
         "main": "./index.cjs",
@@ -1258,12 +1297,12 @@ test('should dynamically import re-exported cjs namespace', {
         }
       }
     `,
-    'node_modules/helper/index.js': `
+      'node_modules/helper/index.js': `
       import * as mod from './index.cjs'
       const { $ } = mod;
       export { $ };
     `,
-    'node_modules/helper/modules.cjs': `
+      'node_modules/helper/modules.cjs': `
       "use strict";
 
       function __toCommonJS(props) {
@@ -1283,7 +1322,7 @@ test('should dynamically import re-exported cjs namespace', {
 
       module.exports = { __toCommonJS, __reExport };
     `,
-    'node_modules/helper/index.cjs': `
+      'node_modules/helper/index.cjs': `
       "use strict";
       const { __toCommonJS, __reExport } = require('./modules.cjs');
 
@@ -1293,7 +1332,7 @@ test('should dynamically import re-exported cjs namespace', {
       // Annotate the CommonJS export names for ESM import in node:
       0 && (module.exports = { ...require('./inner.cjs') });
     `,
-    'node_modules/helper/inner.cjs': `
+      'node_modules/helper/inner.cjs': `
       "use strict";
       const { __toCommonJS, __reExport } = require('./modules.cjs');
 
@@ -1303,27 +1342,32 @@ test('should dynamically import re-exported cjs namespace', {
       // Annotate the CommonJS export names for ESM import in node:
       0 && (module.exports = { $ });
     `,
-    'package.json': `
+      'package.json': `
       { "type": "commonjs" }
     `,
-    'a.test.js': `
+      'a.test.js': `
       const { test, expect } = require('@playwright/test');
       test('pass', async () => {
         const $ = (await import('helper')).$;
         expect($).toBe('$ value');
       });
     `,
-  });
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-});
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+  }
+);
 
-test('should compose with a custom ESM loader before playwright', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
-}, async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'custom-loader.mjs': `
+test(
+  'should compose with a custom ESM loader before playwright',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
+  },
+  async ({ runInlineTest }, testInfo) => {
+    const result = await runInlineTest(
+      {
+        'package.json': JSON.stringify({ type: 'module' }),
+        'custom-loader.mjs': `
       export async function resolve(specifier, context, nextResolve) {
         console.log('%% resolve ' + specifier);
         return nextResolve(specifier, context);
@@ -1335,7 +1379,7 @@ test('should compose with a custom ESM loader before playwright', {
         return result;
       }
     `,
-    'playwright.config.ts': `
+        'playwright.config.ts': `
       import { register } from 'node:module';
       register('./custom-loader.mjs', import.meta.url);
 
@@ -1345,36 +1389,43 @@ test('should compose with a custom ESM loader before playwright', {
         build: { external: ['*'] },
       });
     `,
-    'a.test.js': `
+        'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('pass', () => {
         expect(1 + 1).toBe(2);
       });
     `,
-  }, {}, { PLAYWRIGHT_FORCE_ASYNC_LOADER: '1' });
+      },
+      {},
+      { PLAYWRIGHT_FORCE_ASYNC_LOADER: '1' }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  const testFile = url.pathToFileURL(testInfo.outputPath('a.test.js')).toString();
-  const expectedSequence = [
-    `resolve ${testFile}.esm.preflight`,
-    // no load for preflight, it falls through to the node default loader which cannot resolve it and thus errors out
-    `resolve ${testFile}`,
-    `load ${testFile} source=`,
-    `resolve @playwright/test`,
-  ];
-  expect(result.outputLines).toEqual([
-    ...expectedSequence, // test collection
-    ...expectedSequence, // worker
-  ]);
-});
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    const testFile = url.pathToFileURL(testInfo.outputPath('a.test.js')).toString();
+    const expectedSequence = [
+      `resolve ${testFile}.esm.preflight`,
+      /** no load for preflight, it falls through to the node default loader which cannot resolve it and thus errors out */
+      `resolve ${testFile}`,
+      `load ${testFile} source=`,
+      `resolve @playwright/test`,
+    ];
+    /** test collection */
+    /** worker */
+    expect(result.outputLines).toEqual([...expectedSequence, ...expectedSequence]);
+  }
+);
 
-test('should compose with a custom ESM loader after playwright', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
-}, async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'custom-loader.mjs': `
+test(
+  'should compose with a custom ESM loader after playwright',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
+  },
+  async ({ runInlineTest }, testInfo) => {
+    const result = await runInlineTest(
+      {
+        'package.json': JSON.stringify({ type: 'module' }),
+        'custom-loader.mjs': `
       import fs from 'node:fs';
       import { fileURLToPath } from 'url';
       const outputDir = ${JSON.stringify(url.pathToFileURL(testInfo.outputDir).toString())};
@@ -1395,50 +1446,57 @@ test('should compose with a custom ESM loader after playwright', {
         return result;
       }
     `,
-    'register-loader.mjs': `
+        'register-loader.mjs': `
       import { register } from 'node:module';
       register('./custom-loader.mjs', import.meta.url);
     `,
-    'playwright.config.ts': `
+        'playwright.config.ts': `
       import { defineConfig } from '@playwright/test';
       export default defineConfig({
         projects: [{ name: 'foo' }],
         build: { external: ['*'] },
       });
     `,
-    'a.test.js': `
+        'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('pass', () => {
         expect(1 + 1).toBe(2);
       });
     `,
-  }, {}, {
-    NODE_OPTIONS: `--import ${url.pathToFileURL(testInfo.outputPath('register-loader.mjs')).toString()}`,
-    PLAYWRIGHT_FORCE_ASYNC_LOADER: '1',
-  });
+      },
+      {},
+      {
+        NODE_OPTIONS: `--import ${url.pathToFileURL(testInfo.outputPath('register-loader.mjs')).toString()}`,
+        PLAYWRIGHT_FORCE_ASYNC_LOADER: '1',
+      }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  const outputDir = url.pathToFileURL(testInfo.outputDir).toString();
-  const expectedSequence = [
-    `resolve ${outputDir}/playwright.config.ts`,
-    `resolve ${outputDir}/playwright.config.ts`,
-    `resolve ${outputDir}/a.test.js`,
-    `resolve ${outputDir}/a.test.js`,
-    `load ${outputDir}/a.test.js source=`,
-  ];
-  expect(result.outputLines).toEqual([
-    ...expectedSequence, // test collection
-    ...expectedSequence, // worker
-  ]);
-});
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    const outputDir = url.pathToFileURL(testInfo.outputDir).toString();
+    const expectedSequence = [
+      `resolve ${outputDir}/playwright.config.ts`,
+      `resolve ${outputDir}/playwright.config.ts`,
+      `resolve ${outputDir}/a.test.js`,
+      `resolve ${outputDir}/a.test.js`,
+      `load ${outputDir}/a.test.js source=`,
+    ];
+    /** test collection */
+    /** worker */
+    expect(result.outputLines).toEqual([...expectedSequence, ...expectedSequence]);
+  }
+);
 
-test('preflight should survive faulty ESM loader ahead of playwright', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'package.json': JSON.stringify({ type: 'module' }),
-    'custom-loader.mjs': `
+test(
+  'preflight should survive faulty ESM loader ahead of playwright',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39172' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'package.json': JSON.stringify({ type: 'module' }),
+        'custom-loader.mjs': `
       export async function resolve(specifier, context, nextResolve) {
         if (specifier.endsWith('.esm.preflight'))
           throw new Error('could not find file, what the heck is preflight?');
@@ -1449,7 +1507,7 @@ test('preflight should survive faulty ESM loader ahead of playwright', {
         return await nextLoad(url, context);
       }
     `,
-    'playwright.config.ts': `
+        'playwright.config.ts': `
       import { register } from 'node:module';
       register('./custom-loader.mjs', import.meta.url);
 
@@ -1459,16 +1517,20 @@ test('preflight should survive faulty ESM loader ahead of playwright', {
         build: { external: ['*'] },
       });
     `,
-    'a.test.js': `
+        'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('pass', () => {
         expect(1 + 1).toBe(2);
       });
     `,
-  }, {}, { DEBUG: 'pw:test', PLAYWRIGHT_FORCE_ASYNC_LOADER: '1' });
+      },
+      {},
+      { DEBUG: 'pw:test', PLAYWRIGHT_FORCE_ASYNC_LOADER: '1' }
+    );
 
-  expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(1);
-  expect(result.output).toContain('Failed to load preflight');
-  expect(result.output).toContain('what the heck is preflight');
-});
+    expect(result.exitCode).toBe(0);
+    expect(result.passed).toBe(1);
+    expect(result.output).toContain('Failed to load preflight');
+    expect(result.output).toContain('what the heck is preflight');
+  }
+);

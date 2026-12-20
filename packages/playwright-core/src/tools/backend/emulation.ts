@@ -24,7 +24,8 @@ const emulateMedia = defineTabTool({
   schema: {
     name: 'browser_emulate_media',
     title: 'Emulate media features',
-    description: 'Emulate CSS media features for the page, for example switch between the light and dark color scheme. Omitted parameters are left unchanged; null clears an override.',
+    description:
+      'Emulate CSS media features for the page, for example switch between the light and dark color scheme. Omitted parameters are left unchanged; null clears an override.',
     inputSchema: z.object({
       colorScheme: z.enum(['light', 'dark']).nullable().optional().describe('Emulates the prefers-color-scheme media feature'),
       reducedMotion: z.enum(['reduce', 'no-preference']).nullable().optional().describe('Emulates the prefers-reduced-motion media feature'),
@@ -45,6 +46,4 @@ const emulateMedia = defineTabTool({
   },
 });
 
-export default [
-  emulateMedia,
-];
+export default [emulateMedia];

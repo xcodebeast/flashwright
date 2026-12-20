@@ -16,7 +16,7 @@
 
 import { test as it, expect } from './pageTest';
 
-it('should work @smoke', async function({ page, browserName, isBidi }) {
+it('should work @smoke', async function ({ page, browserName, isBidi }) {
   it.skip(browserName === 'firefox' && !isBidi);
 
   await page.setContent(`<div id=d1 tabIndex=0></div>`);
@@ -25,22 +25,22 @@ it('should work @smoke', async function({ page, browserName, isBidi }) {
   expect(await page.evaluate(() => document.activeElement.id)).toBe('d1');
 });
 
-it('should emit focus event', async function({ page }) {
+it('should emit focus event', async function ({ page }) {
   await page.setContent(`<div id=d1 tabIndex=0></div>`);
   let focused = false;
-  await page.exposeFunction('focusEvent', () => focused = true);
+  await page.exposeFunction('focusEvent', () => (focused = true));
   await page.$eval('#d1', d1 => d1.addEventListener('focus', window['focusEvent']));
   await page.focus('#d1');
   expect(focused).toBe(true);
 });
 
-it('should emit blur event', async function({ page }) {
+it('should emit blur event', async function ({ page }) {
   await page.setContent(`<div id=d1 tabIndex=0>DIV1</div><div id=d2 tabIndex=0>DIV2</div>`);
   await page.focus('#d1');
   let focused = false;
   let blurred = false;
-  await page.exposeFunction('focusEvent', () => focused = true);
-  await page.exposeFunction('blurEvent', () => blurred = true);
+  await page.exposeFunction('focusEvent', () => (focused = true));
+  await page.exposeFunction('blurEvent', () => (blurred = true));
   await page.$eval('#d1', d1 => d1.addEventListener('blur', window['blurEvent']));
   await page.$eval('#d2', d2 => d2.addEventListener('focus', window['focusEvent']));
   await page.focus('#d2');
@@ -48,10 +48,10 @@ it('should emit blur event', async function({ page }) {
   expect(blurred).toBe(true);
 });
 
-it('should traverse focus', async function({ page }) {
+it('should traverse focus', async function ({ page }) {
   await page.setContent(`<input id="i1"><input id="i2">`);
   let focused = false;
-  await page.exposeFunction('focusEvent', () => focused = true);
+  await page.exposeFunction('focusEvent', () => (focused = true));
   await page.$eval('#i2', i2 => (i2 as HTMLInputElement).addEventListener('focus', window['focusEvent']));
 
   await page.focus('#i1');
@@ -64,7 +64,7 @@ it('should traverse focus', async function({ page }) {
   expect(await page.$eval('#i2', e => (e as HTMLInputElement).value)).toBe('Last');
 });
 
-it('should traverse focus in all directions', async function({ page }) {
+it('should traverse focus in all directions', async function ({ page }) {
   await page.setContent(`<input value="1"><input value="2"><input value="3">`);
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe('1');
@@ -78,9 +78,11 @@ it('should traverse focus in all directions', async function({ page }) {
   expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value)).toBe('1');
 });
 
-it('should traverse only form elements', async function({ page, browserName, platform }) {
-  it.skip(platform !== 'darwin' || browserName !== 'webkit',
-      'Chromium and WebKit both have settings for tab traversing all links, but it is only on by default in WebKit.');
+it('should traverse only form elements', async function ({ page, browserName, platform }) {
+  it.skip(
+    platform !== 'darwin' || browserName !== 'webkit',
+    'Chromium and WebKit both have settings for tab traversing all links, but it is only on by default in WebKit.'
+  );
 
   await page.setContent(`
     <input id="input-1">
@@ -108,7 +110,7 @@ it('should traverse only form elements', async function({ page, browserName, pla
   expect(await page.evaluate(() => document.activeElement.id)).toBe('input-1');
 });
 
-it('clicking checkbox should activate it', async ({ page, browserName, headless, platform }) => {
+it('clicking checkbox should activate it', async ({ page, browserName, headless: _headless, platform: _platform }) => {
   it.skip(browserName === 'webkit', 'Safari does not focus on click');
 
   await page.setContent(`<input type=checkbox></input>`);
@@ -117,12 +119,15 @@ it('clicking checkbox should activate it', async ({ page, browserName, headless,
   expect(nodeName).toBe('INPUT');
 });
 
-it('tab should cycle between single input and browser', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32339' }
-}, async ({ page, browserName, isHeadlessShell }) => {
-  it.skip(browserName === 'chromium' && !isHeadlessShell, 'Chromium keeps input focused.');
-  it.fixme(browserName === 'firefox');
-  await page.setContent(`<label for="input1">input1</label>
+it(
+  'tab should cycle between single input and browser',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32339' },
+  },
+  async ({ page, browserName, isHeadlessShell }) => {
+    it.skip(browserName === 'chromium' && !isHeadlessShell, 'Chromium keeps input focused.');
+    it.fixme(browserName === 'firefox');
+    await page.setContent(`<label for="input1">input1</label>
     <input id="input1">
     <script>
     {
@@ -132,24 +137,28 @@ it('tab should cycle between single input and browser', {
       input.addEventListener('focus', () => focusEvents.push('focus'));
     }
     </script>`);
-  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus']);
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus', 'blur']);
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus', 'blur', 'focus']);
-});
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus', 'blur']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus', 'blur', 'focus']);
+  }
+);
 
-it('tab should cycle between document elements and browser', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32339' }
-}, async ({ page, browserName, isHeadlessShell }) => {
-  it.skip(browserName === 'chromium' && !isHeadlessShell, 'Chromium keeps last input focused.');
-  it.fixme(browserName === 'firefox');
-  await page.setContent(`
+it(
+  'tab should cycle between document elements and browser',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32339' },
+  },
+  async ({ page, browserName, isHeadlessShell }) => {
+    it.skip(browserName === 'chromium' && !isHeadlessShell, 'Chromium keeps last input focused.');
+    it.fixme(browserName === 'firefox');
+    await page.setContent(`
     <input id="input1">
     <input id="input2">
     <script>
@@ -165,20 +174,21 @@ it('tab should cycle between document elements and browser', {
         input.addEventListener('focus', () => focusEvents.push('focus2'));
       }
     </script>`);
-  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1']);
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('input2');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2']);
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2', 'blur2']);
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
-  expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2', 'blur2', 'focus1']);
-});
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('input2');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2', 'blur2']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('input1');
+    expect(await page.evaluate(() => (window as any).focusEvents)).toEqual(['focus1', 'blur1', 'focus2', 'blur2', 'focus1']);
+  }
+);
 
 it('keeps focus on element when attempting to focus a non-focusable element', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/14254' });
@@ -203,7 +213,5 @@ it('keeps focus on element when attempting to focus a non-focusable element', as
   expect.soft(await page.evaluate(() => document.activeElement?.id)).toBe('focusable');
   await page.locator('#non-focusable').focus();
   expect.soft(await page.evaluate(() => document.activeElement?.id)).toBe('focusable');
-  expect.soft(await page.evaluate(() => window['eventLog'])).toEqual([
-    'focus focusable',
-  ]);
+  expect.soft(await page.evaluate(() => window['eventLog'])).toEqual(['focus focusable']);
 });

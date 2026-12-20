@@ -36,8 +36,10 @@ export class TeleReporterEmitter implements ReporterV2 {
   private _emitterOptions: TeleReporterEmitterOptions;
   private _resultKnownAttachmentCounts = new Map<string, number>();
   private _resultKnownErrorCounts = new Map<string, number>();
-  // In case there is blob reporter and UI mode, make sure one doesn't override
-  // the id assigned by the other.
+  /**
+   * In case there is blob reporter and UI mode, make sure one doesn't override
+   * the id assigned by the other.
+   */
   private readonly _idSymbol = Symbol('id');
 
   constructor(messageSink: (message: teleReceiver.JsonEvent) => void, options: TeleReporterEmitterOptions = {}) {
@@ -56,8 +58,9 @@ export class TeleReporterEmitter implements ReporterV2 {
 
   onBegin(suite: reporterTypes.Suite) {
     const projects = suite.suites.map(projectSuite => this._serializeProject(projectSuite));
-    for (const project of projects)
+    for (const project of projects) {
       this._messageSink({ method: 'onProject', params: { project } });
+    }
     this._messageSink({ method: 'onBegin', params: undefined });
   }
 
@@ -67,8 +70,8 @@ export class TeleReporterEmitter implements ReporterV2 {
       method: 'onTestBegin',
       params: {
         testId: test.id,
-        result: this._serializeResultStart(result)
-      }
+        result: this._serializeResultStart(result),
+      },
     });
   }
 
@@ -81,9 +84,9 @@ export class TeleReporterEmitter implements ReporterV2 {
         testId: test.id,
         resultId,
         errors: result.errors,
-      }
+      },
     });
-    // keep the test paused until externally resumed
+    /** keep the test paused until externally resumed */
     await new Promise<void>(() => {});
   }
 
@@ -92,7 +95,7 @@ export class TeleReporterEmitter implements ReporterV2 {
       testId: test.id,
       expectedStatus: test.expectedStatus,
       timeout: test.timeout,
-      annotations: []
+      annotations: [],
     };
     this._sendNewAttachments(result, test.id);
     this._messageSink({
@@ -100,7 +103,7 @@ export class TeleReporterEmitter implements ReporterV2 {
       params: {
         test: testEnd,
         result: this._serializeResultEnd(result),
-      }
+      },
     });
 
     const resultId = (result as any)[this._idSymbol];
@@ -115,13 +118,13 @@ export class TeleReporterEmitter implements ReporterV2 {
       params: {
         testId: test.id,
         resultId: (result as any)[this._idSymbol],
-        step: this._serializeStepStart(step)
-      }
+        step: this._serializeStepStart(step),
+      },
     });
   }
 
   onStepEnd(test: reporterTypes.TestCase, result: reporterTypes.TestResult, step: reporterTypes.TestStep): void {
-    // Create synthetic onAttach event so we serialize the entire attachment along with the step
+    /** Create synthetic onAttach event so we serialize the entire attachment along with the step */
     const resultId = (result as any)[this._idSymbol] as string;
     this._sendNewAttachments(result, test.id);
 
@@ -130,8 +133,8 @@ export class TeleReporterEmitter implements ReporterV2 {
       params: {
         testId: test.id,
         resultId,
-        step: this._serializeStepEnd(step, result)
-      }
+        step: this._serializeStepEnd(step, result),
+      },
     });
   }
 
@@ -140,11 +143,13 @@ export class TeleReporterEmitter implements ReporterV2 {
       method: 'onError',
       params: {
         error,
-        workerInfo: workerInfo ? {
-          workerIndex: workerInfo.workerIndex,
-          parallelIndex: workerInfo.parallelIndex,
-          projectName: workerInfo.project.name,
-        } : undefined,
+        workerInfo: workerInfo
+          ? {
+              workerIndex: workerInfo.workerIndex,
+              parallelIndex: workerInfo.parallelIndex,
+              projectName: workerInfo.project.name,
+            }
+          : undefined,
       },
     });
   }
@@ -157,14 +162,20 @@ export class TeleReporterEmitter implements ReporterV2 {
     this._onStdIO('stderr', chunk, test, result);
   }
 
-  private _onStdIO(type: teleReceiver.JsonStdIOType, chunk: string | Buffer, test: void | reporterTypes.TestCase, result: void | reporterTypes.TestResult): void {
-    if (this._emitterOptions.omitOutput)
+  private _onStdIO(
+    type: teleReceiver.JsonStdIOType,
+    chunk: string | Buffer,
+    test: void | reporterTypes.TestCase,
+    result: void | reporterTypes.TestResult
+  ): void {
+    if (this._emitterOptions.omitOutput) {
       return;
+    }
     const isBase64 = typeof chunk !== 'string';
     const data = isBase64 ? chunk.toString('base64') : chunk;
     this._messageSink({
       method: 'onStdIO',
-      params: { testId: test?.id, resultId: result ? (result as any)[this._idSymbol] : undefined, type, data, isBase64 }
+      params: { testId: test?.id, resultId: result ? (result as any)[this._idSymbol] : undefined, type, data, isBase64 },
     });
   }
 
@@ -177,8 +188,8 @@ export class TeleReporterEmitter implements ReporterV2 {
     this._messageSink({
       method: 'onEnd',
       params: {
-        result: resultPayload
-      }
+        result: resultPayload,
+      },
     });
   }
 
@@ -241,10 +252,11 @@ export class TeleReporterEmitter implements ReporterV2 {
       title: suite.title,
       location: this._relativeLocation(suite.location),
       entries: suite.entries().map(e => {
-        if (e.type === 'test')
+        if (e.type === 'test') {
           return this._serializeTest(e);
+        }
         return this._serializeSuite(e);
-      })
+      }),
     };
     return result;
   }
@@ -284,7 +296,7 @@ export class TeleReporterEmitter implements ReporterV2 {
 
   private _sendNewAttachments(result: reporterTypes.TestResult, testId: string) {
     const resultId = (result as any)[this._idSymbol] as string;
-    // Track whether this step (or something else since the last step) has added attachments and send them
+    /** Track whether this step (or something else since the last step) has added attachments and send them */
     const knownAttachmentCount = this._resultKnownAttachmentCounts.get(resultId) ?? 0;
     if (result.attachments.length > knownAttachmentCount) {
       this._messageSink({
@@ -292,8 +304,8 @@ export class TeleReporterEmitter implements ReporterV2 {
         params: {
           testId,
           resultId,
-          attachments: this._serializeAttachments((result.attachments.slice(knownAttachmentCount))),
-        }
+          attachments: this._serializeAttachments(result.attachments.slice(knownAttachmentCount)),
+        },
       });
     }
 
@@ -305,8 +317,8 @@ export class TeleReporterEmitter implements ReporterV2 {
       const { body, ...rest } = a;
       return {
         ...rest,
-        // There is no Buffer in the browser, so there is no point in sending the data there.
-        base64: (body && !this._emitterOptions.omitBuffers) ? body.toString('base64') : undefined,
+        /** There is no Buffer in the browser, so there is no point in sending the data there. */
+        base64: body && !this._emitterOptions.omitBuffers ? body.toString('base64') : undefined,
       };
     });
   }
@@ -344,8 +356,9 @@ export class TeleReporterEmitter implements ReporterV2 {
   private _relativeLocation(location: reporterTypes.Location): reporterTypes.Location;
   private _relativeLocation(location?: reporterTypes.Location): reporterTypes.Location | undefined;
   private _relativeLocation(location: reporterTypes.Location | undefined): reporterTypes.Location | undefined {
-    if (!location)
+    if (!location) {
       return location;
+    }
     return {
       ...location,
       file: this._relativePath(location.file),
@@ -355,8 +368,9 @@ export class TeleReporterEmitter implements ReporterV2 {
   private _relativePath(absolutePath: string): string;
   private _relativePath(absolutePath?: string): string | undefined;
   private _relativePath(absolutePath?: string): string | undefined {
-    if (!absolutePath)
+    if (!absolutePath) {
       return absolutePath;
+    }
     return path.relative(this._rootDir, absolutePath);
   }
 }

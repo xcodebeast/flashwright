@@ -21,16 +21,20 @@ import { execSync } from 'child_process';
 test.describe.configure({ mode: 'parallel' });
 
 function trimPatch(patch: string) {
-  return patch.split('\n').map(line => line.trimEnd()).join('\n');
+  return patch
+    .split('\n')
+    .map(line => line.trimEnd())
+    .join('\n');
 }
 
 test('should update snapshot with the update-snapshots flag with multiple projects', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    '.git/marker': '',
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      '.git/marker': '',
+      'playwright.config.ts': `
       export default { projects: [{ name: 'p1' }, { name: 'p2' }] };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello</h1><h2>bye</h2>\`);
@@ -38,8 +42,10 @@ test('should update snapshot with the update-snapshots flag with multiple projec
           - heading "world"
         \`);
       });
-    `
-  }, { 'update-snapshots': true });
+    `,
+    },
+    { 'update-snapshots': true }
+  );
 
   expect(result.exitCode).toBe(0);
   const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -81,7 +87,7 @@ test('should update missing snapshots', async ({ runInlineTest }, testInfo) => {
         await page.setContent(\`<h1>hello</h1>\`);
         await expect(page).toMatchAriaSnapshot(\`\`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -118,16 +124,19 @@ test('should update missing snapshots', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should pass while updating missing snapshots with update-snapshots=missing', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    '.git/marker': '',
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      '.git/marker': '',
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent(\`<h1>hello</h1>\`);
         await expect(page).toMatchAriaSnapshot(\`\`);
       });
-    `
-  }, { 'update-snapshots': 'missing' });
+    `,
+    },
+    { 'update-snapshots': 'missing' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -161,7 +170,7 @@ test('should update multiple missing snapshots', async ({ runInlineTest }, testI
         await expect(page).toMatchAriaSnapshot(\`\`);
         await expect(page).toMatchAriaSnapshot(\`\`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -220,7 +229,7 @@ test('should generate baseline with regex', async ({ runInlineTest }, testInfo) 
         </ul>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot(\`\`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -281,7 +290,7 @@ test('should generate baseline with special characters', async ({ runInlineTest 
         </ul>\`);
         await expect(page.locator('body')).toMatchAriaSnapshot(\`\`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -446,7 +455,7 @@ test('should generate baseline for input values', async ({ runInlineTest }, test
         await page.setContent(\`<input value="hello world">\`);
         await expect(page.locator('body')).toMatchAriaSnapshot(\`\`);
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -486,7 +495,7 @@ test('should update when options are specified', async ({ runInlineTest }, testI
             timeout: 2500
           });
       });
-    `
+    `,
   });
 
   expect(result.exitCode).toBe(1);
@@ -518,16 +527,19 @@ test('should update when options are specified', async ({ runInlineTest }, testI
 });
 
 test('should not update snapshots when locator did not match', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    '.git/marker': '',
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      '.git/marker': '',
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test', async ({ page }) => {
         await page.setContent('<h1>hello</h1>');
         await expect(page.locator('div')).toMatchAriaSnapshot('- heading', { timeout: 3000 });
       });
     `,
-  }, { 'update-snapshots': true });
+    },
+    { 'update-snapshots': true }
+  );
 
   expect(result.exitCode).toBe(1);
   const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -539,16 +551,19 @@ test('should not update snapshots when locator did not match', async ({ runInlin
 
 test.describe('update-snapshots none', () => {
   test('should create new baseline for matching snapshot', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      '.git/marker': '',
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        '.git/marker': '',
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent(\`<h1>hello</h1><h1>world</h1>\`);
           await expect(page.locator('body')).toMatchAriaSnapshot(\`\`);
         });
-      `
-    }, { 'update-snapshots': 'none' });
+      `,
+      },
+      { 'update-snapshots': 'none' }
+    );
 
     expect(result.exitCode).toBe(1);
     const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -558,9 +573,10 @@ test.describe('update-snapshots none', () => {
 
 test.describe('update-snapshots all', () => {
   test('should create new baseline for matching snapshot', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      '.git/marker': '',
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        '.git/marker': '',
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent(\`<h1>hello</h1><h1>world</h1>\`);
@@ -568,8 +584,10 @@ test.describe('update-snapshots all', () => {
             - heading "hello"
           \`);
         });
-      `
-    }, { 'update-snapshots': 'all' });
+      `,
+      },
+      { 'update-snapshots': 'all' }
+    );
 
     expect(result.exitCode).toBe(0);
     const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -605,9 +623,10 @@ test.describe('update-snapshots all', () => {
 
 test.describe('update-source-method', () => {
   test('should overwrite source', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      '.git/marker': '',
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        '.git/marker': '',
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent(\`<h1>hello</h1>\`);
@@ -615,8 +634,10 @@ test.describe('update-source-method', () => {
             - heading "world"
           \`);
         });
-      `
-    }, { 'update-snapshots': 'all', 'update-source-method': 'overwrite' });
+      `,
+      },
+      { 'update-snapshots': 'all', 'update-source-method': 'overwrite' }
+    );
 
     expect(result.exitCode).toBe(0);
     const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -643,9 +664,10 @@ test.describe('update-source-method', () => {
   });
 
   test('should 3way source', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      '.git/marker': '',
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        '.git/marker': '',
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent(\`<h1>hello</h1>\`);
@@ -653,8 +675,10 @@ test.describe('update-source-method', () => {
             - heading "world"
           \`);
         });
-      `
-    }, { 'update-snapshots': 'all', 'update-source-method': '3way' });
+      `,
+      },
+      { 'update-snapshots': 'all', 'update-source-method': '3way' }
+    );
 
     expect(result.exitCode).toBe(0);
     const patchPath = testInfo.outputPath('test-results/rebaselines.patch');
@@ -682,12 +706,13 @@ test.describe('update-source-method', () => {
   });
 
   test('should overwrite source when specified in the config', async ({ runInlineTest }, testInfo) => {
-    const result = await runInlineTest({
-      '.git/marker': '',
-      'playwright.config.ts': `
+    const result = await runInlineTest(
+      {
+        '.git/marker': '',
+        'playwright.config.ts': `
         export default { updateSourceMethod: 'overwrite' };
       `,
-      'a.spec.ts': `
+        'a.spec.ts': `
         import { test, expect } from '@playwright/test';
         test('test', async ({ page }) => {
           await page.setContent(\`<h1>hello</h1>\`);
@@ -695,8 +720,10 @@ test.describe('update-source-method', () => {
             - heading "world"
           \`);
         });
-      `
-    }, { 'update-snapshots': 'all' });
+      `,
+      },
+      { 'update-snapshots': 'all' }
+    );
 
     expect(result.exitCode).toBe(0);
     const patchPath = testInfo.outputPath('test-results/rebaselines.patch');

@@ -1,4 +1,4 @@
-// Prints the full step tree (fixtures included) of one test, for setup attribution.
+/** Prints the full step tree (fixtures included) of one test, for setup attribution. */
 const { appendFileSync, writeFileSync } = require('node:fs');
 class StepTreeReporter {
   constructor() { this.lines = []; }
@@ -9,7 +9,7 @@ class StepTreeReporter {
     visit(result.steps, 0);
     this.lines.push(`total ${result.duration}`);
   }
-  // STEP_TREE_APPEND=1 keeps the trees of every run.
+  /** STEP_TREE_APPEND=1 keeps the trees of every run. */
   onExit() { (process.env.STEP_TREE_APPEND ? appendFileSync : writeFileSync)(process.env.STEP_OUT + '.tree', this.lines.join('\n') + '\n'); }
 }
 module.exports = StepTreeReporter;

@@ -23,15 +23,45 @@ import { ManualPromise } from '@isomorphic/manualPromise';
 import { defineTabTool } from './tool';
 
 const exposedGlobals = [
-  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask',
-  'URL', 'URLSearchParams', 'TextEncoder', 'TextDecoder', 'AbortController', 'AbortSignal',
-  'fetch', 'Headers', 'Request', 'Response', 'FormData', 'Blob',
-  'Buffer', 'crypto', 'atob', 'btoa', 'structuredClone',
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'setImmediate',
+  'clearImmediate',
+  'queueMicrotask',
+  'URL',
+  'URLSearchParams',
+  'TextEncoder',
+  'TextDecoder',
+  'AbortController',
+  'AbortSignal',
+  'fetch',
+  'Headers',
+  'Request',
+  'Response',
+  'FormData',
+  'Blob',
+  'Buffer',
+  'crypto',
+  'atob',
+  'btoa',
+  'structuredClone',
 ];
 
 const codeSchema = z.object({
-  code: z.string().optional().describe(`A JavaScript function containing Playwright code to execute. It will be invoked with a single argument, page, which you can use for any page interaction. For example: \`async (page) => { await page.getByRole('button', { name: 'Submit' }).click(); return await page.title(); }\``),
-  filename: z.string().optional().describe('Load code from the specified file. Relative file names are resolved against the workspace root. If both code and filename are provided, code will be ignored.'),
+  code: z
+    .string()
+    .optional()
+    .describe(
+      `A JavaScript function containing Playwright code to execute. It will be invoked with a single argument, page, which you can use for any page interaction. For example: \`async (page) => { await page.getByRole('button', { name: 'Submit' }).click(); return await page.title(); }\``
+    ),
+  filename: z
+    .string()
+    .optional()
+    .describe(
+      'Load code from the specified file. Relative file names are resolved against the workspace root. If both code and filename are provided, code will be ignored.'
+    ),
 });
 
 const runCode = defineTabTool({
@@ -56,37 +86,45 @@ const runCode = defineTabTool({
       page: tab.page,
       __end__,
     };
-    for (const name of exposedGlobals)
+    for (const name of exposedGlobals) {
       context[name] = globalThis[name as keyof typeof globalThis];
+    }
     vm.createContext(context);
-    // User-installed callbacks (e.g. page.route handlers) can throw
-    // asynchronously while __fn__ awaits an operation that depends on them
-    // (e.g. a page.evaluate awaiting a fetch the route never fulfills).
-    // Settle __end__ on the first such rejection so we unblock instead of
-    // waiting for a timeout. The Context-level handler still records it for
-    // surfacing on the response.
+    /**
+     * User-installed callbacks (e.g. page.route handlers) can throw
+     * asynchronously while __fn__ awaits an operation that depends on them
+     * (e.g. a page.evaluate awaiting a fetch the route never fulfills).
+     * Settle __end__ on the first such rejection so we unblock instead of
+     * waiting for a timeout. The Context-level handler still records it for
+     * surfacing on the response.
+     */
     const unsubscribe = tab.context.onUnhandledRejection(reason => {
-      if (!__end__.isDone())
+      if (!__end__.isDone()) {
         __end__.reject(reason as Error);
+      }
     });
     try {
       await tab.waitForCompletion(async () => {
-        // Compile the user function separately to avoid template literal escaping issues
-        // when the code contains backticks.
+        /**
+         * Compile the user function separately to avoid template literal escaping issues
+         * when the code contains backticks.
+         */
         context.__fn__ = vm.runInContext('(' + code + ')', context);
-        const snippet = '(async () => {\n' +
-            '  try {\n' +
-            '    const result = await __fn__(page);\n' +
-            '    __end__.resolve(JSON.stringify(result));\n' +
-            '  } catch (e) {\n' +
-            '    __end__.reject(e);\n' +
-            '  }\n' +
-            '})()';
+        const snippet =
+          '(async () => {\n' +
+          '  try {\n' +
+          '    const result = await __fn__(page);\n' +
+          '    __end__.resolve(JSON.stringify(result));\n' +
+          '  } catch (e) {\n' +
+          '    __end__.reject(e);\n' +
+          '  }\n' +
+          '})()';
         const iifePromise = vm.runInContext(snippet, context) as Promise<void>;
         await Promise.race([iifePromise, __end__]);
         const result = await __end__;
-        if (typeof result === 'string')
+        if (typeof result === 'string') {
           response.addTextResult(result);
+        }
       });
     } finally {
       unsubscribe();
@@ -94,6 +132,4 @@ const runCode = defineTabTool({
   },
 });
 
-export default [
-  runCode,
-];
+export default [runCode];

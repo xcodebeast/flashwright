@@ -19,22 +19,19 @@ import { browserTest as it, expect } from '../config/browserTest';
 
 it('should override extra headers from browser context', async ({ browser, server }) => {
   const context = await browser.newContext({
-    extraHTTPHeaders: { 'fOo': 'bAr', 'baR': 'foO' },
+    extraHTTPHeaders: { fOo: 'bAr', baR: 'foO' },
   });
   const page = await context.newPage();
   await page.setExtraHTTPHeaders({
-    'Foo': 'Bar'
+    Foo: 'Bar',
   });
-  const [request] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    page.goto(server.EMPTY_PAGE),
-  ]);
+  const [request] = await Promise.all([server.waitForRequest('/empty.html'), page.goto(server.EMPTY_PAGE)]);
   await context.close();
   expect(request.headers['foo']).toBe('Bar');
   expect(request.headers['bar']).toBe('foO');
 });
 
 it('should throw for non-string header values', async ({ browser }) => {
-  const error3 = await browser.newContext({ extraHTTPHeaders: { 'foo': null } }).catch(e => e);
+  const error3 = await browser.newContext({ extraHTTPHeaders: { foo: null } }).catch(e => e);
   expect(error3.message).toContain('Expected value of header "foo" to be String, but "object" is found.');
 });

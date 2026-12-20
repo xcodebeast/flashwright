@@ -36,24 +36,27 @@ export async function connectToBrowser(playwright: Playwright, params: ConnectOp
     exposeNetwork: params.exposeNetwork,
     slowMo: params.slowMo,
   };
-  if ((params as any).__testHookRedirectPortForwarding)
+  if ((params as any).__testHookRedirectPortForwarding) {
     connectParams.socksProxyRedirectPortForTest = (params as any).__testHookRedirectPortForwarding;
+  }
   const connection = await connectToEndpoint(playwright._connection, connectParams, { signal: undefined, timeout: params.timeout || 0 });
   let browser: Browser;
   connection.on('close', () => {
-    // Emulate all pages, contexts and the browser closing upon disconnect.
+    /** Emulate all pages, contexts and the browser closing upon disconnect. */
     for (const context of browser?.contexts() || []) {
-      for (const page of context.pages())
+      for (const page of context.pages()) {
         page._onClose();
+      }
       context._onClose();
     }
     setTimeout(() => browser?._didClose(), 0);
   });
 
   const result = await raceAgainstDeadline(async () => {
-    // For tests.
-    if ((params as any).__testHookBeforeCreateBrowser)
+    /** For tests. */
+    if ((params as any).__testHookBeforeCreateBrowser) {
       await (params as any).__testHookBeforeCreateBrowser();
+    }
 
     const playwright = await connection!.initializePlaywright();
     if (!playwright._initializer.preLaunchedBrowser) {
@@ -74,7 +77,11 @@ export async function connectToBrowser(playwright: Playwright, params: ConnectOp
   }
 }
 
-export async function connectToEndpoint(parentConnection: Connection, params: channels.LocalUtilsConnectParams, timeout: channels.TimeoutOptions): Promise<Connection> {
+export async function connectToEndpoint(
+  parentConnection: Connection,
+  params: channels.LocalUtilsConnectParams,
+  timeout: channels.TimeoutOptions
+): Promise<Connection> {
   const localUtils = parentConnection.localUtils();
   const transport = localUtils ? new JsonPipeTransport(localUtils) : new WebSocketTransport();
   const connectHeaders = await transport.connect(params, timeout);
@@ -141,7 +148,7 @@ class JsonPipeTransport implements Transport {
 class WebSocketTransport implements Transport {
   private _ws: WebSocket | undefined;
 
-  async connect(params: channels.LocalUtilsConnectParams, timeout: channels.TimeoutOptions) {
+  async connect(params: channels.LocalUtilsConnectParams, _timeout: channels.TimeoutOptions) {
     this._ws = new window.WebSocket(params.endpoint);
     return [];
   }

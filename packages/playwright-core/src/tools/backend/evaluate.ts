@@ -24,7 +24,12 @@ import type { Tab } from './tab';
 
 const evaluateSchema = optionalElementSchema.extend({
   function: z.string().describe('() => { /* code */ } or (element) => { /* code */ } when element is provided'),
-  filename: z.string().optional().describe('File name to save the result to. Relative file names are resolved against the workspace root. If not provided, result is returned as text.'),
+  filename: z
+    .string()
+    .optional()
+    .describe(
+      'File name to save the result to. Relative file names are resolved against the workspace root. If not provided, result is returned as text.'
+    ),
 });
 
 const evaluate = defineTabTool({
@@ -40,41 +45,43 @@ const evaluate = defineTabTool({
   handle: async (tab, params, response) => {
     let locator: Awaited<ReturnType<Tab['targetLocator']>> | undefined;
     const expression = params.function;
-    if (params.target)
+    if (params.target) {
       locator = await tab.targetLocator({ target: params.target, element: params.element || 'element' });
+    }
 
-    await tab.waitForCompletion(async () => {
-      let evalResult: { result: unknown, isFunction: boolean };
-      if (locator?.locator) {
-        evalResult = await locator.locator.evaluate(async (element, expr) => {
-          const value = eval(`(${expr})`);
-          const isFunction = typeof value === 'function';
-          const result = await (isFunction ? value(element) : value);
-          return { result, isFunction };
-        }, expression);
-      } else {
-        evalResult = await tab.page.evaluate(async expr => {
-          const value = eval(`(${expr})`);
-          const isFunction = typeof value === 'function';
-          const result = await (isFunction ? value() : value);
-          return { result, isFunction };
-        }, expression);
-      }
+    await tab
+      .waitForCompletion(async () => {
+        let evalResult: { result: unknown; isFunction: boolean };
+        if (locator?.locator) {
+          evalResult = await locator.locator.evaluate(async (element, expr) => {
+            const value = eval(`(${expr})`);
+            const isFunction = typeof value === 'function';
+            const result = await (isFunction ? value(element) : value);
+            return { result, isFunction };
+          }, expression);
+        } else {
+          evalResult = await tab.page.evaluate(async expr => {
+            const value = eval(`(${expr})`);
+            const isFunction = typeof value === 'function';
+            const result = await (isFunction ? value() : value);
+            return { result, isFunction };
+          }, expression);
+        }
 
-      const codeExpression = evalResult.isFunction ? expression : `() => (${expression})`;
-      if (locator)
-        response.addCode(`await page.${locator.resolved}.evaluate(${escapeWithQuotes(codeExpression)});`);
-      else
-        response.addCode(`await page.evaluate(${escapeWithQuotes(codeExpression)});`);
+        const codeExpression = evalResult.isFunction ? expression : `() => (${expression})`;
+        if (locator) {
+          response.addCode(`await page.${locator.resolved}.evaluate(${escapeWithQuotes(codeExpression)});`);
+        } else {
+          response.addCode(`await page.evaluate(${escapeWithQuotes(codeExpression)});`);
+        }
 
-      const text = JSON.stringify(evalResult.result, null, 2) ?? 'undefined';
-      await response.addResult('Evaluation result', text, { prefix: 'result', ext: 'json', suggestedFilename: params.filename });
-    }).catch(e => {
-      response.addError(e instanceof Error ? e.message : String(e));
-    });
+        const text = JSON.stringify(evalResult.result, null, 2) ?? 'undefined';
+        await response.addResult('Evaluation result', text, { prefix: 'result', ext: 'json', suggestedFilename: params.filename });
+      })
+      .catch(e => {
+        response.addError(e instanceof Error ? e.message : String(e));
+      });
   },
 });
 
-export default [
-  evaluate,
-];
+export default [evaluate];

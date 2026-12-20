@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import * as React from 'react';
 import { ToolbarButton } from './toolbarButton';
@@ -26,29 +26,31 @@ export interface DialogToolbarButtonProps {
   dialogDataTestId?: string;
 }
 
-export const DialogToolbarButton: React.FC<React.PropsWithChildren<DialogToolbarButtonProps>> = ({ title, icon, buttonChildren, anchorRef, dialogDataTestId, children }) => {
+export const DialogToolbarButton: React.FC<React.PropsWithChildren<DialogToolbarButtonProps>> = ({
+  title,
+  icon,
+  buttonChildren,
+  anchorRef,
+  dialogDataTestId,
+  children,
+}) => {
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const anchor = anchorRef ?? buttonRef;
 
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <ToolbarButton
-        ref={buttonRef}
-        icon={icon}
-        title={title}
-        onClick={() => setOpen(current => !current)}
-      >
+      <ToolbarButton ref={buttonRef} icon={icon} title={title} onClick={() => setOpen(current => !current)}>
         {buttonChildren}
       </ToolbarButton>
 
       <Dialog
         style={{
           backgroundColor: 'var(--vscode-sideBar-background)',
-          padding: '4px 8px'
+          padding: '4px 8px',
         }}
         open={open}
-        // TODO: Temporary spacing until design of toolbar buttons is revisited
+        /** TODO: Temporary spacing until design of toolbar buttons is revisited */
         verticalOffset={8}
         requestClose={() => setOpen(false)}
         anchor={anchor}

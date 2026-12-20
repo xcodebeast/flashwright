@@ -43,13 +43,20 @@ export function setMaxDispatchersForTest(value: number | undefined) {
   maxDispatchersOverride = value;
 }
 function maxDispatchersForBucket(gcBucket: string) {
-  return maxDispatchersOverride ?? {
-    'JSHandle': 100000,
-    'ElementHandle': 100000,
-  }[gcBucket] ?? 10000;
+  return (
+    maxDispatchersOverride ??
+    {
+      JSHandle: 100000,
+      ElementHandle: 100000,
+    }[gcBucket] ??
+    10000
+  );
 }
 
-export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType extends DispatcherScope> extends EventEmitter implements channels.Channel {
+export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType extends DispatcherScope>
+  extends EventEmitter
+  implements channels.Channel
+{
   readonly connection: DispatcherConnection;
   private _parent: ParentScopeType | undefined;
   private _dispatchers = new Map<string, DispatcherScope>();
@@ -61,7 +68,13 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
   readonly _gcBucket: string;
   _object: Type;
 
-  constructor(parent: ParentScopeType | DispatcherConnection, object: Type, type: string, initializer: channels.InitializerTraits<ChannelType>, gcBucket?: string) {
+  constructor(
+    parent: ParentScopeType | DispatcherConnection,
+    object: Type,
+    type: string,
+    initializer: channels.InitializerTraits<ChannelType>,
+    gcBucket?: string
+  ) {
     super();
 
     this.connection = parent instanceof DispatcherConnection ? parent : parent.connection;
@@ -79,8 +92,9 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
       this._parent._dispatchers.set(guid, this);
     }
 
-    if (this._parent)
+    if (this._parent) {
       this.connection.sendCreate(this._parent, type, guid, initializer);
+    }
     this.connection.maybeDisposeStaleDispatchers(this._gcBucket);
   }
 
@@ -88,13 +102,14 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
     return this._parent!;
   }
 
-  addObjectListener(eventName: (string | symbol), handler: (...args: any[]) => void) {
+  addObjectListener(eventName: string | symbol, handler: (...args: any[]) => void) {
     this._eventListeners.push(eventsHelper.addEventListener(this._object as unknown as EventEmitter, eventName, handler));
   }
 
   adopt(child: DispatcherScope) {
-    if (child._parent === this)
+    if (child._parent === this) {
       return;
+    }
     const oldParent = child._parent!;
     oldParent._dispatchers.delete(child._guid);
     this._dispatchers.set(child._guid, child);
@@ -108,9 +123,10 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
 
   _dispatchEvent<T extends keyof channels.EventsTraits<ChannelType>>(method: T, params?: channels.EventsTraits<ChannelType>[T]) {
     if (this._disposed) {
-      if (isUnderTest())
+      if (isUnderTest()) {
         throw new Error(`${this._guid} is sending "${String(method)}" event after being disposed`);
-      // Just ignore this event outside of tests.
+      }
+      /** Just ignore this event outside of tests. */
       return;
     }
     this.connection.sendEvent(this, method as string, params);
@@ -121,13 +137,13 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
     this.connection.sendDispose(this, reason);
   }
 
-  protected _onDispose() {
-  }
+  protected _onDispose() {}
 
   async stopPendingOperations(error: Error, settleTimeout = 0) {
     const guids = this._subtreeGuids();
-    if (settleTimeout)
+    if (settleTimeout) {
       await this.connection.settleControllersForGuids(guids, settleTimeout);
+    }
     await this.connection.abortControllersForGuids(guids, error);
   }
 
@@ -139,8 +155,9 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
     const guids = new Set<string>();
     const collect = (dispatcher: DispatcherScope) => {
       guids.add(dispatcher._guid);
-      for (const child of [...dispatcher._dispatchers.values()])
+      for (const child of [...dispatcher._dispatchers.values()]) {
         collect(child);
+      }
     };
     collect(this);
     return guids;
@@ -152,16 +169,17 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
     this._disposed = true;
     eventsHelper.removeEventListeners(this._eventListeners);
 
-    // Clean up from parent and connection.
+    /** Clean up from parent and connection. */
     this._parent?._dispatchers.delete(this._guid);
     const list = this.connection._dispatchersByBucket.get(this._gcBucket);
     list?.delete(this._guid);
     this.connection._dispatcherByGuid.delete(this._guid);
     this.connection._dispatcherByObject.delete(this._object);
 
-    // Dispose all children.
-    for (const dispatcher of [...this._dispatchers.values()])
+    /** Dispose all children. */
+    for (const dispatcher of [...this._dispatchers.values()]) {
       dispatcher._disposeRecursively(error);
+    }
     this._dispatchers.clear();
   }
 
@@ -178,12 +196,15 @@ export type DispatcherScope = Dispatcher<SdkObject, any, any>;
 export class RootDispatcher extends Dispatcher<SdkObject, any, any> {
   private _initialized = false;
 
-  constructor(connection: DispatcherConnection, private readonly createPlaywright?: (scope: RootDispatcher, options: channels.RootInitializeParams) => Promise<PlaywrightDispatcher>) {
+  constructor(
+    connection: DispatcherConnection,
+    private readonly createPlaywright?: (scope: RootDispatcher, options: channels.RootInitializeParams) => Promise<PlaywrightDispatcher>
+  ) {
     super(connection, createRootSdkObject(), 'Root', {});
   }
 
   async initialize(params: channels.RootInitializeParams, progress: Progress): Promise<channels.RootInitializeResult> {
-    // Note: progress is deliberately ignored here.
+    /** Note: progress is deliberately ignored here. */
     assert(this.createPlaywright);
     assert(!this._initialized);
     this._initialized = true;
@@ -197,26 +218,31 @@ export class DispatcherConnection {
   readonly _dispatcherByGuid = new Map<string, DispatcherScope>();
   readonly _dispatcherByObject = new Map<any, DispatcherScope>();
   readonly _dispatchersByBucket = new Map<string, Set<string>>();
-  onmessage = (message: object) => {};
+  onmessage = (_message: object) => {};
   private _waitOperations = new Map<string, CallMetadata>();
-  private _activeProgressControllers = new Map<string, { controller?: ProgressController, abortError?: Error }>();
+  private _activeProgressControllers = new Map<string, { controller?: ProgressController; abortError?: Error }>();
   private _isInProcess: boolean;
 
   constructor(isInProcess?: boolean) {
     this._isInProcess = !!isInProcess;
   }
 
-  // Flashwright: lets operations still running for these objects finish on their own for up to
-  // `timeout` ms. Used before a recycled context aborts them at test end, so in-flight calls get
-  // roughly the same chance to complete as they would while a context is being closed.
+  /**
+   * Flashwright: lets operations still running for these objects finish on their own for up to
+   * `timeout` ms. Used before a recycled context aborts them at test end, so in-flight calls get
+   * roughly the same chance to complete as they would while a context is being closed.
+   */
   hasControllersForGuids(guids: Set<string>): boolean {
-    return [...this._activeProgressControllers.values()].some(entry => entry.controller?.metadata.objectId && guids.has(entry.controller.metadata.objectId));
+    return [...this._activeProgressControllers.values()].some(
+      entry => entry.controller?.metadata.objectId && guids.has(entry.controller.metadata.objectId)
+    );
   }
 
   async settleControllersForGuids(guids: Set<string>, timeout: number) {
     const deadline = monotonicTime() + timeout;
-    while (this.hasControllersForGuids(guids) && monotonicTime() < deadline)
+    while (this.hasControllersForGuids(guids) && monotonicTime() < deadline) {
       await new Promise(f => setTimeout(f, 2));
+    }
   }
 
   async abortControllersForGuids(guids: Set<string>, error: Error) {
@@ -250,14 +276,17 @@ export class DispatcherConnection {
     this._send(dispatcher, { guid: dispatcher._guid, method: '__dispose__', params: { reason } });
   }
 
-  // Flashwright: an in-process client gets what happens in a browser context in the async context
-  // that created the context or took it for reuse (see BrowserContext.asyncResource).
+  /**
+   * Flashwright: an in-process client gets what happens in a browser context in the async context
+   * that created the context or took it for reuse (see BrowserContext.asyncResource).
+   */
   private _send(scope: DispatcherScope, message: object) {
-    const context = this._isInProcess ? scope._object?.attribution?.context as { asyncResource?: AsyncResource } | undefined : undefined;
-    if (context?.asyncResource)
+    const context = this._isInProcess ? (scope._object?.attribution?.context as { asyncResource?: AsyncResource } | undefined) : undefined;
+    if (context?.asyncResource) {
       context.asyncResource.runInAsyncScope(() => this.onmessage(message));
-    else
+    } else {
       this.onmessage(message);
+    }
   }
 
   private _validatorToWireContext(): ValidatorContext {
@@ -276,23 +305,26 @@ export class DispatcherConnection {
     };
   }
 
-  private _tChannelImplFromWire(names: '*' | string[], arg: any, path: string, context: ValidatorContext): any {
+  private _tChannelImplFromWire(names: '*' | string[], arg: any, path: string, _context: ValidatorContext): any {
     if (arg && typeof arg === 'object' && typeof arg.guid === 'string') {
       const guid = arg.guid;
       const dispatcher = this._dispatcherByGuid.get(guid);
-      if (!dispatcher)
+      if (!dispatcher) {
         throw new ValidationError(`${path}: no object with guid ${guid}`);
-      if (names !== '*' && !names.includes(dispatcher._type))
+      }
+      if (names !== '*' && !names.includes(dispatcher._type)) {
         throw new ValidationError(`${path}: object with guid ${guid} has type ${dispatcher._type}, expected ${names.toString()}`);
+      }
       return dispatcher;
     }
     throw new ValidationError(`${path}: expected guid for ${names.toString()}`);
   }
 
-  private _tChannelImplToWire(names: '*' | string[], arg: any, path: string, context: ValidatorContext): any {
-    if (arg instanceof Dispatcher)  {
-      if (names !== '*' && !names.includes(arg._type))
+  private _tChannelImplToWire(names: '*' | string[], arg: any, path: string, _context: ValidatorContext): any {
+    if (arg instanceof Dispatcher) {
+      if (names !== '*' && !names.includes(arg._type)) {
         throw new ValidationError(`${path}: dispatcher with guid ${arg._guid} has type ${arg._type}, expected ${names.toString()}`);
+      }
       return { guid: arg._guid };
     }
     throw new ValidationError(`${path}: expected dispatcher ${names.toString()}`);
@@ -317,32 +349,36 @@ export class DispatcherConnection {
   maybeDisposeStaleDispatchers(gcBucket: string) {
     const maxDispatchers = maxDispatchersForBucket(gcBucket);
     const list = this._dispatchersByBucket.get(gcBucket);
-    if (!list || list.size <= maxDispatchers)
+    if (!list || list.size <= maxDispatchers) {
       return;
+    }
     const dispatchersArray = [...list];
     const disposeCount = (maxDispatchers / 10) | 0;
     this._dispatchersByBucket.set(gcBucket, new Set(dispatchersArray.slice(disposeCount)));
     for (let i = 0; i < disposeCount; ++i) {
       const d = this._dispatcherByGuid.get(dispatchersArray[i]);
-      if (!d)
+      if (!d) {
         continue;
+      }
       d._dispose('gc');
     }
   }
 
   async dispatch(message: object) {
-    const { id, guid, method, params, metadata } = message as { id: string, guid: string, method: string, params: any, metadata: any };
+    const { id, guid, method, params, metadata } = message as { id: string; guid: string; method: string; params: any; metadata: any };
     const dispatcher = this._dispatcherByGuid.get(guid);
     if (method === '__waitInfo__') {
-      // Fire-and-forget: silently drop if the target is gone.
-      if (dispatcher)
+      /** Fire-and-forget: silently drop if the target is gone. */
+      if (dispatcher) {
         await this._dispatchWaitInfo(id, dispatcher, params, metadata);
+      }
       return;
     }
     if (method === '__abort__') {
       const entry = this._activeProgressControllers.get(params.id);
-      if (!entry)
+      if (!entry) {
         return;
+      }
       entry.abortError = new AbortError(params.reason);
       const controller = entry.controller;
       await controller?.abort(entry.abortError);
@@ -360,8 +396,9 @@ export class DispatcherConnection {
       const validatorContext = this._validatorFromWireContext();
       validParams = validator(params, '', validatorContext);
       validMetadata = metadataValidator(metadata, '', validatorContext);
-      if (typeof (dispatcher as any)[method] !== 'function')
+      if (typeof (dispatcher as any)[method] !== 'function') {
         throw new Error(`Mismatching dispatcher: "${dispatcher._type}" does not implement "${method}"`);
+      }
     } catch (e) {
       this.onmessage({ id, error: serializeError(e) });
       return;
@@ -369,8 +406,10 @@ export class DispatcherConnection {
 
     const metainfo = getMetainfo({ type: dispatcher._type, method });
     if (metainfo?.internal) {
-      // For non-js ports, it is easier to detect internal calls here rather
-      // than generate protocol metainfo for each language.
+      /**
+       * For non-js ports, it is easier to detect internal calls here rather
+       * than generate protocol metainfo for each language.
+       */
       validMetadata.internal = true;
     }
 
@@ -390,7 +429,7 @@ export class DispatcherConnection {
       log: [],
     };
 
-    const abortControllerEntry: { controller?: ProgressController, abortError?: Error } = {};
+    const abortControllerEntry: { controller?: ProgressController; abortError?: Error } = {};
     this._activeProgressControllers.set(id, abortControllerEntry);
     const swapProgressController = () => {
       const controller = dispatcher.createProgressController(callMetadata, abortControllerEntry.abortError);
@@ -398,24 +437,29 @@ export class DispatcherConnection {
       return controller;
     };
 
-    // Flashwright: a page preloaded for a test goes back to a blank tab when the test calls
-    // anything but its goto first (see pagePreload.ts).
+    /**
+     * Flashwright: a page preloaded for a test goes back to a blank tab when the test calls
+     * anything but its goto first (see pagePreload.ts).
+     */
     const preloadCheck = beforeClientCall(sdkObject, dispatcher._type, method);
-    if (preloadCheck)
+    if (preloadCheck) {
       await preloadCheck.catch(() => {});
+    }
 
     const beforeController = swapProgressController();
-    // Be generous with the tracing timeout in case it wants to capture a screenshot, fail silently.
+    /** Be generous with the tracing timeout in case it wants to capture a screenshot, fail silently. */
     await beforeController.run(progress => sdkObject.instrumentation.onBeforeCall(progress, sdkObject), 3000).catch(() => {});
 
     const response: any = { id };
     const page = sdkObject.attribution.page;
-    if (page)
+    if (page) {
       page.activeClientCalls++;
+    }
     try {
-      // If the dispatcher has been disposed while running the instrumentation call, error out.
-      if (this._dispatcherByGuid.get(guid) !== dispatcher)
+      /** If the dispatcher has been disposed while running the instrumentation call, error out. */
+      if (this._dispatcherByGuid.get(guid) !== dispatcher) {
         throw new TargetClosedError(sdkObject.closeReason());
+      }
       const controller = swapProgressController();
       const result = await controller.run(progress => (dispatcher as any)[method](validParams, progress), validMetadata.timeout);
       const validator = findValidator(dispatcher._type, method, 'Result');
@@ -425,36 +469,41 @@ export class DispatcherConnection {
       e = rewriteErrorForClosedTarget(e, sdkObject.closeReason());
       response.error = serializeError(e);
       const detailsValidator = maybeFindValidator(dispatcher._type, method, 'ErrorDetails');
-      if (detailsValidator)
+      if (detailsValidator) {
         response.errorDetails = detailsValidator((e as any)?.details ?? {}, '', this._validatorToWireContext());
-      // The command handler could have set error in the metadata, do not reset it if there was no exception.
+      }
+      /** The command handler could have set error in the metadata, do not reset it if there was no exception. */
       callMetadata.error = response.error;
     } finally {
-      if (page)
+      if (page) {
         page.activeClientCalls--;
+      }
       callMetadata.endTime = monotonicTime();
       const afterController = swapProgressController();
-      // Be generous with the tracing timeout in case it wants to capture a screenshot, fail silently.
+      /** Be generous with the tracing timeout in case it wants to capture a screenshot, fail silently. */
       await afterController.run(progress => sdkObject.instrumentation.onAfterCall(progress, sdkObject), 3000).catch(() => {});
-      if (metainfo?.slowMo)
+      if (metainfo?.slowMo) {
         await this._doSlowMo(sdkObject);
+      }
       this._activeProgressControllers.delete(id);
     }
 
-    if (response.error)
+    if (response.error) {
       response.log = compressCallLog(callMetadata.log);
+    }
     this.onmessage(response);
   }
 
   private async _doSlowMo(sdkObject: SdkObject): Promise<void> {
     const slowMo = sdkObject.attribution.browser?.options.slowMo;
-    if (slowMo)
+    if (slowMo) {
       await new Promise(f => setTimeout(f, slowMo));
+    }
     await sdkObject.attribution.page?.screencast.waitForFrameAfterAction();
   }
 
   private async _dispatchWaitInfo(id: string, dispatcher: DispatcherScope, params: any, metadata: any) {
-    // Fire-and-forget notification: never reply, never throw to the caller.
+    /** Fire-and-forget notification: never reply, never throw to the caller. */
     let info: channels.WaitInfo;
     let validMetadata: channels.Metadata;
     try {
@@ -487,8 +536,9 @@ export class DispatcherConnection {
     }
 
     const originalMetadata = this._waitOperations.get(info.waitId);
-    if (!originalMetadata)
+    if (!originalMetadata) {
       return;
+    }
     if (info.phase === 'log' && info.message) {
       originalMetadata.log.push(info.message);
       sdkObject.instrumentation.onCallLog(sdkObject, originalMetadata, 'api', info.message);

@@ -20,8 +20,10 @@ import type { CRSession } from './crConnection';
 
 const kBindingName = '__pw_devtools__';
 
-// This class intercepts preferences-related DevTools embedder methods
-// and stores preferences as a json file in the browser installation directory.
+/**
+ * This class intercepts preferences-related DevTools embedder methods
+ * and stores preferences as a json file in the browser installation directory.
+ */
 export class CRDevTools {
   private _preferencesPath: string;
   private _prefs: any;
@@ -34,8 +36,9 @@ export class CRDevTools {
 
   install(session: CRSession) {
     session.on('Runtime.bindingCalled', async event => {
-      if (event.name !== kBindingName)
+      if (event.name !== kBindingName) {
         return;
+      }
       const parsed = JSON.parse(event.payload);
       let result = undefined;
       if (parsed.method === 'getPreferences') {
@@ -43,7 +46,7 @@ export class CRDevTools {
           try {
             const json = await fs.promises.readFile(this._preferencesPath, 'utf8');
             this._prefs = JSON.parse(json);
-          } catch (e) {
+          } catch {
             this._prefs = {};
           }
         }
@@ -58,16 +61,19 @@ export class CRDevTools {
         this._prefs = {};
         this._save();
       }
-      session.send('Runtime.evaluate', {
-        expression: `window.DevToolsAPI.embedderMessageAck(${parsed.id}, ${JSON.stringify(result)})`,
-        contextId: event.executionContextId
-      }).catch(e => null);
+      session
+        .send('Runtime.evaluate', {
+          expression: `window.DevToolsAPI.embedderMessageAck(${parsed.id}, ${JSON.stringify(result)})`,
+          contextId: event.executionContextId,
+        })
+        .catch(_e => null);
     });
     Promise.all([
       session.send('Runtime.enable'),
       session.send('Runtime.addBinding', { name: kBindingName }),
       session.send('Page.enable'),
-      session.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      session.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `
         (() => {
           const init = () => {
             // Lazy init happens when InspectorFrontendHost is initialized.
@@ -89,15 +95,16 @@ export class CRDevTools {
             set(v) { value = v; init(); },
           });
         })()
-      ` }),
+      `,
+      }),
       session.send('Runtime.runIfWaitingForDebugger'),
-    ]).catch(e => null);
+    ]).catch(_e => null);
   }
 
   _save() {
-    // Serialize saves to avoid corruption.
+    /** Serialize saves to avoid corruption. */
     this._savePromise = this._savePromise.then(async () => {
-      await fs.promises.writeFile(this._preferencesPath, JSON.stringify(this._prefs)).catch(e => null);
+      await fs.promises.writeFile(this._preferencesPath, JSON.stringify(this._prefs)).catch(_e => null);
     });
   }
 }

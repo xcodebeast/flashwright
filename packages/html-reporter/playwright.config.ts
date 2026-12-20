@@ -28,14 +28,14 @@ export default defineConfig({
   outputDir,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [
-    ['dot'],
-    ['json', { outputFile: path.join(outputDir, 'report.json') }],
-    ['blob', { outputDir: path.join(dirname, '..', '..', 'blob-report') }],
-    ['../../tests/config/parquetReporter.ts'],
-  ] : [
-    ['html', { open: 'on-failure' }]
-  ],
+  reporter: process.env.CI
+    ? [
+        ['dot'],
+        ['json', { outputFile: path.join(outputDir, 'report.json') }],
+        ['blob', { outputDir: path.join(dirname, '..', '..', 'blob-report') }],
+        ['../../tests/config/parquetReporter.ts'],
+      ]
+    : [['html', { open: 'on-failure' }]],
   tag: process.env.PW_TAG,
   use: {
     baseURL: 'http://localhost:3101/tests/index.html',
@@ -43,10 +43,12 @@ export default defineConfig({
     reuseContext: true,
     trace: 'on-first-retry',
   },
-  projects: [{
-    name: 'chromium',
-    use: { ...devices['Desktop Chrome'] },
-  }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
   webServer: {
     command: 'npx vite --port 3101 --strictPort',
     url: 'http://localhost:3101/tests/index.html',

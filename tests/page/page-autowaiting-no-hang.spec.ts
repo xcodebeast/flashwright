@@ -24,14 +24,14 @@ it('clicking on links which do not commit navigation', async ({ page, server, ht
 });
 
 it('calling window.stop async', async ({ page, server }) => {
-  server.setRoute('/empty.html', async (req, res) => {});
+  server.setRoute('/empty.html', async (_req, _res) => {});
   await page.evaluate(url => {
     window.location.href = url;
     setTimeout(() => window.stop(), 100);
   }, server.EMPTY_PAGE);
 });
 
-it('calling window.stop sync', async ({ page, server, browserName }) => {
+it('calling window.stop sync', async ({ page, server, browserName: _browserName }) => {
   await page.evaluate(url => {
     window.location.href = url;
     window.stop();
@@ -44,13 +44,13 @@ it('assigning location to about:blank', async ({ page, server }) => {
 });
 
 it('assigning location to about:blank after non-about:blank', async ({ page, server }) => {
-  server.setRoute('/empty.html', async (req, res) => {});
+  server.setRoute('/empty.html', async (_req, _res) => {});
   await page.evaluate(`
       window.location.href = "${server.EMPTY_PAGE}";
       window.location.href = "about:blank";`);
 });
 
-it('calling window.open and window.close', async function({ page, server }) {
+it('calling window.open and window.close', async function ({ page, server }) {
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(() => {
     const popup = window.open(window.location.href);
@@ -58,22 +58,19 @@ it('calling window.open and window.close', async function({ page, server }) {
   });
 });
 
-it('opening a popup', async function({ page, server }) {
+it('opening a popup', async function ({ page, server }) {
   await page.goto(server.EMPTY_PAGE);
-  await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open(window.location.href) && 1),
-  ]);
+  await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open(window.location.href) && 1)]);
 });
 
 it('clicking in the middle of navigation that aborts', async ({ page, server }) => {
   let abortCallback;
-  const abortPromise = new Promise(f => abortCallback = f);
+  const abortPromise = new Promise(f => (abortCallback = f));
 
   let stallCallback;
-  const stallPromise = new Promise(f => stallCallback = f);
+  const stallPromise = new Promise(f => (stallCallback = f));
 
-  server.setRoute('/stall.html', async (req, res) => {
+  server.setRoute('/stall.html', async (req, _res) => {
     stallCallback();
     await abortPromise;
     req.socket.destroy();
@@ -92,12 +89,12 @@ it('clicking in the middle of navigation that aborts', async ({ page, server }) 
 
 it('clicking in the middle of navigation that commits', async ({ page, server }) => {
   let commitCallback;
-  const abortPromise = new Promise(f => commitCallback = f);
+  const abortPromise = new Promise(f => (commitCallback = f));
 
   let stallCallback;
-  const stallPromise = new Promise(f => stallCallback = f);
+  const stallPromise = new Promise(f => (stallCallback = f));
 
-  server.setRoute('/stall.html', async (req, res) => {
+  server.setRoute('/stall.html', async (_req, res) => {
     stallCallback();
     await abortPromise;
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -116,12 +113,15 @@ it('clicking in the middle of navigation that commits', async ({ page, server })
   await expect(page.locator('body')).toContainText('hello world');
 });
 
-it('clicking a link intercepted by the Navigation API same-document', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41125' },
-}, async ({ page, server }) => {
-  server.setRoute('/intercept.html', (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`
+it(
+  'clicking a link intercepted by the Navigation API same-document',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41125' },
+  },
+  async ({ page, server }) => {
+    server.setRoute('/intercept.html', (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`
       <a id="go" href="/other">go</a>
       <p id="status">initial</p>
       <script>
@@ -137,26 +137,27 @@ it('clicking a link intercepted by the Navigation API same-document', {
         });
       </script>
     `);
-  });
+    });
 
-  await page.goto(server.PREFIX + '/intercept.html');
-  await expect(page.locator('#status')).toHaveText('initial');
+    await page.goto(server.PREFIX + '/intercept.html');
+    await expect(page.locator('#status')).toHaveText('initial');
 
-  // Should not hang waiting for the same-document navigation to commit.
-  await page.locator('#go').click();
+    /** Should not hang waiting for the same-document navigation to commit. */
+    await page.locator('#go').click();
 
-  await expect(page.locator('#status')).toHaveText('intercepted:/other');
-  expect(new URL(page.url()).pathname).toBe('/other');
-});
+    await expect(page.locator('#status')).toHaveText('intercepted:/other');
+    expect(new URL(page.url()).pathname).toBe('/other');
+  }
+);
 
 it('goBack in the middle of navigation that commits', async ({ page, server }) => {
   let commitCallback;
-  const abortPromise = new Promise(f => commitCallback = f);
+  const abortPromise = new Promise(f => (commitCallback = f));
 
   let stallCallback;
-  const stallPromise = new Promise(f => stallCallback = f);
+  const stallPromise = new Promise(f => (stallCallback = f));
 
-  server.setRoute('/stall.html', async (req, res) => {
+  server.setRoute('/stall.html', async (_req, res) => {
     stallCallback();
     await abortPromise;
     res.writeHead(200, { 'Content-Type': 'text/html' });

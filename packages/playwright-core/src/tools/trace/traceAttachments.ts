@@ -30,7 +30,9 @@ export async function traceAttachments() {
   for (let i = 0; i < trace.model.attachments.length; i++) {
     const a = trace.model.attachments[i];
     const actionOrdinal = trace.callIdToOrdinal.get(a.callId);
-    console.log(`  ${((i + 1) + '.').padStart(4)} ${a.name.padEnd(40)} ${a.contentType.padEnd(30)} ${(actionOrdinal !== undefined ? String(actionOrdinal) : a.callId).padEnd(8)}`);
+    console.log(
+      `  ${(i + 1 + '.').padStart(4)} ${a.name.padEnd(40)} ${a.contentType.padEnd(30)} ${(actionOrdinal !== undefined ? String(actionOrdinal) : a.callId).padEnd(8)}`
+    );
   }
 }
 
@@ -38,9 +40,7 @@ export async function traceAttachment(attachmentId: string, options: { output?: 
   const trace = await loadTrace();
 
   const ordinal = parseInt(attachmentId, 10);
-  const attachment = !isNaN(ordinal) && ordinal >= 1 && ordinal <= trace.model.attachments.length
-    ? trace.model.attachments[ordinal - 1]
-    : undefined;
+  const attachment = !isNaN(ordinal) && ordinal >= 1 && ordinal <= trace.model.attachments.length ? trace.model.attachments[ordinal - 1] : undefined;
 
   if (!attachment) {
     console.error(`Attachment '${attachmentId}' not found. Use 'trace attachments' to see available attachments.`);
@@ -51,8 +51,9 @@ export async function traceAttachment(attachmentId: string, options: { output?: 
   let content: Buffer | undefined;
   if (attachment.file) {
     const blob = await trace.loader.resourceEntry(attachment.file);
-    if (blob)
+    if (blob) {
       content = Buffer.from(await blob.arrayBuffer());
+    }
   } else if (attachment.base64) {
     content = Buffer.from(attachment.base64, 'base64');
   }

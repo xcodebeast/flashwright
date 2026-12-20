@@ -16,7 +16,7 @@
 
 import { androidTest as test, expect } from './androidTest';
 
-test('androidDevice.webView', async function({ androidDevice }) {
+test('androidDevice.webView', async function ({ androidDevice }) {
   expect(androidDevice.webViews().length).toBe(0);
   await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
   const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
@@ -24,7 +24,7 @@ test('androidDevice.webView', async function({ androidDevice }) {
   expect(androidDevice.webViews().length).toBe(1);
 });
 
-test('webView.page', async function({ androidDevice }) {
+test('webView.page', async function ({ androidDevice }) {
   expect(androidDevice.webViews().length).toBe(0);
   await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
   const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
@@ -32,7 +32,7 @@ test('webView.page', async function({ androidDevice }) {
   expect(page.url()).toBe('about:blank');
 });
 
-test('should navigate page internally', async function({ androidDevice }) {
+test('should navigate page internally', async function ({ androidDevice }) {
   expect(androidDevice.webViews().length).toBe(0);
   await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
   const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
@@ -41,21 +41,20 @@ test('should navigate page internally', async function({ androidDevice }) {
   expect(await page.title()).toBe('Hello world!');
 });
 
-test('should navigate page externally', async function({ androidDevice }) {
+test('should navigate page externally', async function ({ androidDevice }) {
   expect(androidDevice.webViews().length).toBe(0);
   await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
   const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
   const page = await webview.page();
 
-  await androidDevice.fill({ res: 'org.chromium.webview_shell:id/url_field' }, 'data:text/html,<title>Hello world!</title>', { timeout: test.info().timeout });
-  await Promise.all([
-    page.waitForNavigation(),
-    androidDevice.press({ res: 'org.chromium.webview_shell:id/url_field' }, 'Enter')
-  ]);
+  await androidDevice.fill({ res: 'org.chromium.webview_shell:id/url_field' }, 'data:text/html,<title>Hello world!</title>', {
+    timeout: test.info().timeout,
+  });
+  await Promise.all([page.waitForNavigation(), androidDevice.press({ res: 'org.chromium.webview_shell:id/url_field' }, 'Enter')]);
   expect(await page.title()).toBe('Hello world!');
 });
 
-test('select webview from socketName', async function({ androidDevice }) {
+test('select webview from socketName', async function ({ androidDevice }) {
   const context = await androidDevice.launchBrowser();
   const newPage = await context.newPage();
   await newPage.goto('about:blank');
@@ -70,37 +69,43 @@ test('select webview from socketName', async function({ androidDevice }) {
   await context.close();
 });
 
-// Requires a newer WebView version with
-// https://chromium-review.googlesource.com/c/chromium/src/+/6411892
-test.fail('should be able to receive webView cookies', {
-  annotation: {
-    type: 'issue',
-    description: 'https://github.com/microsoft/playwright/issues/35392',
+/**
+ * Requires a newer WebView version with
+ * https://chromium-review.googlesource.com/c/chromium/src/+/6411892
+ */
+test.fail(
+  'should be able to receive webView cookies',
+  {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/35392',
+    },
+  },
+  async function ({ androidDevice, server }) {
+    expect(androidDevice.webViews().length).toBe(0);
+    server.setRoute('/cookies', (_req, res) => {
+      res.setHeader('Set-Cookie', 'cookie1=value1; Path=/; HttpOnly');
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<html><body>hello world</body></html>');
+    });
+    await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
+    const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
+    const page = await webview.page();
+    await page.goto(server.CROSS_PROCESS_PREFIX + '/cookies');
+    const cookies = await page.context().cookies();
+    expect(cookies.length).toBe(1);
+    expect(cookies).toEqual([
+      {
+        name: 'cookie1',
+        value: 'value1',
+        domain: new URL(server.CROSS_PROCESS_PREFIX).hostname,
+        path: '/',
+        expires: -1,
+        httpOnly: true,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ]);
+    await page.context().clearCookies();
   }
-}, async function({ androidDevice, server }) {
-  expect(androidDevice.webViews().length).toBe(0);
-  server.setRoute('/cookies', (req, res) => {
-    res.setHeader('Set-Cookie', 'cookie1=value1; Path=/; HttpOnly');
-    res.setHeader('Content-Type', 'text/html');
-    res.end('<html><body>hello world</body></html>');
-  });
-  await androidDevice.shell('am start org.chromium.webview_shell/.WebViewBrowserActivity');
-  const webview = await androidDevice.webView({ pkg: 'org.chromium.webview_shell' });
-  const page = await webview.page();
-  await page.goto(server.CROSS_PROCESS_PREFIX + '/cookies');
-  const cookies = await page.context().cookies();
-  expect(cookies.length).toBe(1);
-  expect(cookies).toEqual([
-    {
-      name: 'cookie1',
-      value: 'value1',
-      domain: new URL(server.CROSS_PROCESS_PREFIX).hostname,
-      path: '/',
-      expires: -1,
-      httpOnly: true,
-      secure: false,
-      sameSite: 'Lax'
-    }
-  ]);
-  await page.context().clearCookies();
-});
+);

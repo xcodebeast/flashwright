@@ -38,12 +38,12 @@ export class BrowserServerLauncherImpl implements BrowserServerLauncher {
     this._browserName = browserName;
   }
 
-  async launchServer(options: LaunchServerOptions & { _sharedBrowser?: boolean, _userDataDir?: string } = {}): Promise<BrowserServer> {
+  async launchServer(options: LaunchServerOptions & { _sharedBrowser?: boolean; _userDataDir?: string } = {}): Promise<BrowserServer> {
     const playwright = createPlaywright({ sdkLanguage: 'javascript', isServer: true });
-    // 1. Pre-launch the browser
+    /** 1. Pre-launch the browser */
     const metadata = { id: '', startTime: 0, endTime: 0, type: 'Internal', method: '', params: {}, log: [], internal: true };
     const validatorContext = {
-      tChannelImpl: (names: '*' | string[], arg: any, path: string) => {
+      tChannelImpl: (_names: '*' | string[], _arg: any, path: string) => {
         throw new validatorPrimitives.ValidationError(`${path}: channels are not expected in launchServer`);
       },
       binary: 'buffer',
@@ -80,12 +80,17 @@ export class BrowserServerLauncherImpl implements BrowserServerLauncher {
 
     const path = options.wsPath ? (options.wsPath.startsWith('/') ? options.wsPath : `/${options.wsPath}`) : `/${createGuid()}`;
 
-    // 2. Start the server
-    const server = new PlaywrightServer({ mode: options._sharedBrowser ? 'launchServerShared' : 'launchServer', path, maxConnections: Infinity, preLaunchedBrowser: browser });
+    /** 2. Start the server */
+    const server = new PlaywrightServer({
+      mode: options._sharedBrowser ? 'launchServerShared' : 'launchServer',
+      path,
+      maxConnections: Infinity,
+      preLaunchedBrowser: browser,
+    });
     const wsEndpoint = await server.listen(options.port, options.host);
 
-    // 3. Return the BrowserServer interface
-    const browserServer = new EventEmitter() as (BrowserServer & EventEmitter);
+    /** 3. Return the BrowserServer interface */
+    const browserServer = new EventEmitter() as BrowserServer & EventEmitter;
     browserServer.process = () => browser.options.browserProcess.process!;
     browserServer.wsEndpoint = () => wsEndpoint;
     browserServer.close = () => browser.options.browserProcess.close();
@@ -102,17 +107,21 @@ export class BrowserServerLauncherImpl implements BrowserServerLauncher {
 }
 
 function toProtocolLogger(logger: Logger | undefined): ProtocolLogger | undefined {
-  return logger ? (direction: 'send' | 'receive', message: object) => {
-    if (logger.isEnabled('protocol', 'verbose'))
-      logger.log('protocol', 'verbose', (direction === 'send' ? 'SEND ► ' : '◀ RECV ') + JSON.stringify(message), [], {});
-  } : undefined;
+  return logger
+    ? (direction: 'send' | 'receive', message: object) => {
+        if (logger.isEnabled('protocol', 'verbose')) {
+          logger.log('protocol', 'verbose', (direction === 'send' ? 'SEND ► ' : '◀ RECV ') + JSON.stringify(message), [], {});
+        }
+      }
+    : undefined;
 }
 
-function envObjectToArray(env: NodeJS.ProcessEnv): { name: string, value: string }[] {
-  const result: { name: string, value: string }[] = [];
+function envObjectToArray(env: NodeJS.ProcessEnv): { name: string; value: string }[] {
+  const result: { name: string; value: string }[] = [];
   for (const name in env) {
-    if (!Object.is(env[name], undefined))
+    if (!Object.is(env[name], undefined)) {
       result.push({ name, value: String(env[name]) });
+    }
   }
   return result;
 }

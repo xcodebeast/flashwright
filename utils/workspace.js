@@ -69,15 +69,15 @@ class Workspace {
     if (version.startsWith('v'))
       throw new Error('version must not start with "v"');
 
-    // 1. update workspace's package.json (playwright-internal) with the new version
+    /** 1. update workspace's package.json (playwright-internal) with the new version */
     const workspacePackageJSON = await readJSON(path.join(this._rootDir, 'package.json'));
     workspacePackageJSON.version = version;
     await writeJSON(path.join(this._rootDir, 'package.json'), workspacePackageJSON);
-    // 2. make workspace consistent.
-    await this.ensureConsistent();
+    /** 2. make workspace consistent. */
+    await this.ensureConsistent(true);
   }
 
-  async ensureConsistent() {
+  async ensureConsistent(updateLock = false) {
     let hasChanges = false;
 
     const maybeWriteJSON = async (jsonPath, json) => {
@@ -90,16 +90,10 @@ class Workspace {
     };
 
     const workspacePackageJSON = await readJSON(path.join(this._rootDir, 'package.json'));
-    const packageLockPath = path.join(this._rootDir, 'package-lock.json');
-    const packageLock = JSON.parse(await fs.promises.readFile(packageLockPath, 'utf8'));
     const version = workspacePackageJSON.version;
 
-    // Make sure package-lock version is consistent with root package.json version.
-    packageLock.version = version;
-    packageLock.packages[""].version = version;
-
     for (const pkg of this._packages) {
-      // 1. Copy package files.
+      /** 1. Copy package files. */
       for (const file of pkg.files) {
         const fromPath = path.join(this._rootDir, file);
         const toPath = path.join(pkg.path, file);
@@ -107,7 +101,7 @@ class Workspace {
         await fs.promises.copyFile(fromPath, toPath);
       }
 
-      // 2. Make sure package's package.jsons are consistent.
+      /** 2. Make sure package's package.jsons are consistent. */
       if (!pkg.isPrivate) {
         pkg.packageJSON.version = version;
         pkg.packageJSON.repository = workspacePackageJSON.repository;
@@ -126,14 +120,10 @@ class Workspace {
       await maybeWriteJSON(pkg.packageJSONPath, pkg.packageJSON);
     }
 
-    // Re-run npm i to make package-lock dirty.
-    child_process.execSync('npm i', {
-      env: {
-        ...process.env,
-        // Playwright would download the browsers because it has e.g. @playwright/browser-chromium or playwright-chromium
-        // in the workspace. We don't want to download browsers here.
-        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1',
-      }
+    /** Flashwright: only a version bump should rewrite the lockfile during this check. */
+    child_process.execFileSync('bun', ['install', '--lockfile-only', '--ignore-scripts', ...(updateLock ? [] : ['--frozen-lockfile'])], {
+      cwd: this._rootDir,
+      stdio: 'inherit',
     });
     return hasChanges;
   }
@@ -145,7 +135,7 @@ const workspace = new Workspace(ROOT_PATH, [
   new PWPackage({
     name: 'playwright',
     path: path.join(ROOT_PATH, 'packages', 'playwright'),
-    // We copy README.md additionally for playwright so that it looks nice on NPM.
+    /** We copy README.md additionally for playwright so that it looks nice on NPM. */
     files: [...LICENCE_FILES, 'README.md'],
   }),
   new PWPackage({
@@ -156,7 +146,7 @@ const workspace = new Workspace(ROOT_PATH, [
   new PWPackage({
     name: '@playwright/test',
     path: path.join(ROOT_PATH, 'packages', 'playwright-test'),
-    // We copy README.md additionally for @playwright/test so that it looks nice on NPM.
+    /** We copy README.md additionally for @playwright/test so that it looks nice on NPM. */
     files: [...LICENCE_FILES, 'README.md'],
   }),
   new PWPackage({
@@ -213,10 +203,6 @@ async function parseCLI() {
       const hasChanges = await workspace.ensureConsistent();
       if (hasChanges)
         die(`\n  ERROR: workspace is inconsistent! Run '//utils/workspace.js --ensure-consistent' and commit changes!`);
-      // Ensure lockfileVersion is 3
-      const packageLock = require(ROOT_PATH +  '/package-lock.json');
-      if (packageLock.lockfileVersion !== 3)
-        die(`\n  ERROR: package-lock.json lockfileVersion must be 3`);
     },
     '--list-public-package-paths': () => {
       for (const pkg of workspace.packages()) {

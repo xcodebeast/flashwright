@@ -20,7 +20,7 @@ import { browserTest as it, expect } from '../config/browserTest';
 import { attachFrame, verifyViewport } from '../config/utils';
 import type { Page } from '@playwright/test';
 
-it('should create new context @smoke', async function({ browser }) {
+it('should create new context @smoke', async function ({ browser }) {
   expect(browser.contexts().length).toBe(0);
   const context = await browser.newContext();
   expect(browser.contexts()).toEqual([context]);
@@ -33,7 +33,7 @@ it('should create new context @smoke', async function({ browser }) {
   await context2.close();
 });
 
-it('should be able to click across browser contexts', async function({ browser }) {
+it('should be able to click across browser contexts', async function ({ browser }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29096' });
   expect(browser.contexts().length).toBe(0);
 
@@ -48,8 +48,9 @@ it('should be able to click across browser contexts', async function({ browser }
   };
 
   const clickInPage = async (page, count) => {
-    for (let i = 0; i < count; ++i)
+    for (let i = 0; i < count; ++i) {
       await page.locator('button').click();
+    }
   };
 
   const getClicks = async page => page.evaluate(() => window['clicks']);
@@ -58,10 +59,7 @@ it('should be able to click across browser contexts', async function({ browser }
   const page2 = await createPage();
 
   const CLICK_COUNT = 20;
-  await Promise.all([
-    clickInPage(page1, CLICK_COUNT),
-    clickInPage(page2, CLICK_COUNT),
-  ]);
+  await Promise.all([clickInPage(page1, CLICK_COUNT), clickInPage(page2, CLICK_COUNT)]);
   expect(await getClicks(page1)).toBe(CLICK_COUNT);
   expect(await getClicks(page2)).toBe(CLICK_COUNT);
 
@@ -69,7 +67,7 @@ it('should be able to click across browser contexts', async function({ browser }
   await page2.close();
 });
 
-it('should be able to hover across browser contexts in parallel', async function({ browser, browserName, headless }) {
+it('should be able to hover across browser contexts in parallel', async function ({ browser, browserName, headless }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40562' });
   it.fixme(browserName === 'firefox' && !headless, 'Hover is flaky in headed Firefox');
 
@@ -88,41 +86,42 @@ it('should be able to hover across browser contexts in parallel', async function
     </script>
   `;
 
-  const pages: Page[] = await Promise.all([1, 2, 3, 4, 5].map(async () => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.setContent(html);
-    return page;
-  }));
+  const pages: Page[] = await Promise.all(
+    [1, 2, 3, 4, 5].map(async () => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.setContent(html);
+      return page;
+    })
+  );
 
-  await Promise.all(pages.map(async (page, index) => {
-    await page.getByRole('button', { name: 'Hover me' }).hover();
-    await expect.soft(page.getByRole('tooltip'), `Tooltip for page ${index + 1} should be visible`).toBeVisible();
-  }));
+  await Promise.all(
+    pages.map(async (page, index) => {
+      await page.getByRole('button', { name: 'Hover me' }).hover();
+      await expect.soft(page.getByRole('tooltip'), `Tooltip for page ${index + 1} should be visible`).toBeVisible();
+    })
+  );
 
   await Promise.all(pages.map(page => page.context().close()));
 });
 
-it('window.open should use parent tab context', async function({ browser, server }) {
+it('window.open should use parent tab context', async function ({ browser, server }) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(url => window.open(url), server.EMPTY_PAGE)
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(url => window.open(url), server.EMPTY_PAGE)]);
   expect(popup.context()).toBe(context);
   await context.close();
 });
 
-it('should isolate localStorage and cookies @smoke', async function({ browser, server }) {
-  // Create two incognito contexts.
+it('should isolate localStorage and cookies @smoke', async function ({ browser, server }) {
+  /** Create two incognito contexts. */
   const context1 = await browser.newContext();
   const context2 = await browser.newContext();
   expect(context1.pages().length).toBe(0);
   expect(context2.pages().length).toBe(0);
 
-  // Create a page in first incognito context.
+  /** Create a page in first incognito context. */
   const page1 = await context1.newPage();
   await page1.goto(server.EMPTY_PAGE);
   await page1.evaluate(() => {
@@ -133,7 +132,7 @@ it('should isolate localStorage and cookies @smoke', async function({ browser, s
   expect(context1.pages().length).toBe(1);
   expect(context2.pages().length).toBe(0);
 
-  // Create a page in second incognito context.
+  /** Create a page in second incognito context. */
   const page2 = await context2.newPage();
   await page2.goto(server.EMPTY_PAGE);
   await page2.evaluate(() => {
@@ -146,17 +145,14 @@ it('should isolate localStorage and cookies @smoke', async function({ browser, s
   expect(context1.pages()[0]).toBe(page1);
   expect(context2.pages()[0]).toBe(page2);
 
-  // Make sure pages don't share localstorage or cookies.
+  /** Make sure pages don't share localstorage or cookies. */
   expect(await page1.evaluate(() => localStorage.getItem('name'))).toBe('page1');
   expect(await page1.evaluate(() => document.cookie)).toBe('name=page1');
   expect(await page2.evaluate(() => localStorage.getItem('name'))).toBe('page2');
   expect(await page2.evaluate(() => document.cookie)).toBe('name=page2');
 
-  // Cleanup contexts.
-  await Promise.all([
-    context1.close(),
-    context2.close()
-  ]);
+  /** Cleanup contexts. */
+  await Promise.all([context1.close(), context2.close()]);
   expect(browser.contexts().length).toBe(0);
 });
 
@@ -214,32 +210,29 @@ it('close() should be callable twice', async ({ browser }) => {
 
 it('should pass self to close event', async ({ browser }) => {
   const newContext = await browser.newContext();
-  const [closedContext] = await Promise.all([
-    newContext.waitForEvent('close'),
-    newContext.close()
-  ]);
+  const [closedContext] = await Promise.all([newContext.waitForEvent('close'), newContext.close()]);
   expect(closedContext).toBe(newContext);
 });
 
 it('should not report frameless pages on error', async ({ browser, server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  server.setRoute('/empty.html', (req, res) => {
+  server.setRoute('/empty.html', (_req, res) => {
     res.end(`<a href="${server.EMPTY_PAGE}" target="_blank">Click me</a>`);
   });
   let popup: Page | undefined;
-  context.on('page', p => popup = p);
+  context.on('page', p => (popup = p));
   await page.goto(server.EMPTY_PAGE);
   await page.click('"Click me"');
   await context.close();
   if (popup) {
-    // This races on Firefox :/
+    /** This races on Firefox :/ */
     expect(popup.isClosed()).toBeTruthy();
     expect(popup.mainFrame()).toBeTruthy();
   }
 });
 
-it('should return all of the pages', async ({ browser, server }) => {
+it('should return all of the pages', async ({ browser, server: _server }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const second = await context.newPage();
@@ -250,7 +243,7 @@ it('should return all of the pages', async ({ browser, server }) => {
   await context.close();
 });
 
-it('should close all belonging pages once closing context', async function({ browser }) {
+it('should close all belonging pages once closing context', async function ({ browser }) {
   const context = await browser.newContext();
   await context.newPage();
   expect(context.pages().length).toBe(1);
@@ -265,11 +258,12 @@ it('should disable javascript', async ({ browser, browserName }) => {
     const page = await context.newPage();
     await page.goto('data:text/html, <script>var something = "forbidden"</script>');
     let error = null;
-    await page.evaluate('something').catch(e => error = e);
-    if (browserName === 'webkit')
-      expect(error!.message).toContain('Can\'t find variable: something');
-    else
+    await page.evaluate('something').catch(e => (error = e));
+    if (browserName === 'webkit') {
+      expect(error!.message).toContain("Can't find variable: something");
+    } else {
       expect(error!.message).toContain('something is not defined');
+    }
     await context.close();
   }
 
@@ -314,8 +308,11 @@ it('should retry click after disabling javascript', async ({ contextFactory }) =
     <div id="cover" style="position: fixed; inset: 0;"></div>
   `);
   let clicked = false;
-  const clickPromise = page.locator('summary').click().then(() => clicked = true);
-  // Give it enough time to go through a few retries while the button is covered.
+  const clickPromise = page
+    .locator('summary')
+    .click()
+    .then(() => (clicked = true));
+  /** Give it enough time to go through a few retries while the button is covered. */
   await page.waitForTimeout(2000);
   expect(clicked).toBe(false);
   await page.locator('#cover').evaluate(e => e.remove());
@@ -328,15 +325,14 @@ it('should work with offline option', async ({ browser, server, browserName }) =
   const page = await context.newPage();
   let error = null;
   if (browserName === 'firefox') {
-    // Firefox navigates to an error page, and this navigation might conflict with the
-    // next navigation we do in test.
-    // So we need to wait for the navigation explicitly.
-    await Promise.all([
-      page.goto(server.EMPTY_PAGE).catch(e => error = e),
-      page.waitForEvent('framenavigated'),
-    ]);
+    /**
+     * Firefox navigates to an error page, and this navigation might conflict with the
+     * next navigation we do in test.
+     * So we need to wait for the navigation explicitly.
+     */
+    await Promise.all([page.goto(server.EMPTY_PAGE).catch(e => (error = e)), page.waitForEvent('framenavigated')]);
   } else {
-    await page.goto(server.EMPTY_PAGE).catch(e => error = e);
+    await page.goto(server.EMPTY_PAGE).catch(e => (error = e));
   }
   expect(error).toBeTruthy();
   await context.setOffline(false);
@@ -345,92 +341,104 @@ it('should work with offline option', async ({ browser, server, browserName }) =
   await context.close();
 });
 
-it('fetch with keepalive should throw when offline', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35701' },
-}, async ({ contextFactory, server }) => {
-  const context = await contextFactory();
-  const page = await context.newPage();
-  await page.goto(server.EMPTY_PAGE);
+it(
+  'fetch with keepalive should throw when offline',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35701' },
+  },
+  async ({ contextFactory, server }) => {
+    const context = await contextFactory();
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
 
-  const url = server.PREFIX + '/fetch';
-  server.setRoute('/fetch', (req, res) => {
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify('hello'));
-  });
+    const url = server.PREFIX + '/fetch';
+    server.setRoute('/fetch', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify('hello'));
+    });
 
-  const okResponse = await page.evaluate(url => fetch(url, { cache: 'no-store', keepalive: true }).then(response => response.json()), url);
-  expect(okResponse).toEqual('hello');
+    const okResponse = await page.evaluate(url => fetch(url, { cache: 'no-store', keepalive: true }).then(response => response.json()), url);
+    expect(okResponse).toEqual('hello');
 
-  await context.setOffline(true);
-  const offlineResponse = await page.evaluate(async url => {
-    try {
-      const response = await fetch(url, { cache: 'no-store', keepalive: true });
-      return await response.json();
-    } catch {
-      return 'error';
-    }
-  }, url);
-  expect(offlineResponse).toEqual('error');
-});
-
-it('should emulate navigator.onLine', async ({ browser, server }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
-  await context.setOffline(true);
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
-  await context.setOffline(false);
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
-  await context.close();
-});
-
-it('should emulate navigator.onLine across navigations', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42174' },
-    { type: 'issue', description: 'https://issues.chromium.org/issues/544795254' },
-  ],
-}, async ({ browser, server, browserName, browserMajorVersion }) => {
-  it.skip(browserName === 'chromium' && browserMajorVersion < 155, 'does not survive cross-process navgiation');
-
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto(server.EMPTY_PAGE);
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
-  await context.setOffline(true);
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
-
-  await page.goto('about:blank');
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
-  await page.goto('data:text/html,<title>offline</title>');
-  expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
-
-  if (browserName === 'chromium') {
-    // Try a cross-process navigation in Chromium, which allows routing while offline.
-    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
-    await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
-    expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
+    await context.setOffline(true);
+    const offlineResponse = await page.evaluate(async url => {
+      try {
+        const response = await fetch(url, { cache: 'no-store', keepalive: true });
+        return await response.json();
+      } catch {
+        return 'error';
+      }
+    }, url);
+    expect(offlineResponse).toEqual('error');
   }
+);
 
+it('should emulate navigator.onLine', async ({ browser, server: _server }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
+  await context.setOffline(true);
+  expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
   await context.setOffline(false);
   expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
   await context.close();
 });
 
-it('should emulate offline event', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37295' } }, async ({ browser }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const events = await page.evaluateHandle(() => {
-    const events = [];
-    window.addEventListener('offline', () => events.push('offline'));
-    window.addEventListener('online', () => events.push('online'));
-    return events;
-  });
-  await context.setOffline(true);
-  await expect.poll(() => events.jsonValue()).toEqual(['offline']);
-  await context.setOffline(false);
-  await expect.poll(() => events.jsonValue()).toEqual(['offline', 'online']);
-  await context.close();
-});
+it(
+  'should emulate navigator.onLine across navigations',
+  {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42174' },
+      { type: 'issue', description: 'https://issues.chromium.org/issues/544795254' },
+    ],
+  },
+  async ({ browser, server, browserName, browserMajorVersion }) => {
+    it.skip(browserName === 'chromium' && browserMajorVersion < 155, 'does not survive cross-process navgiation');
+
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
+    await context.setOffline(true);
+    expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
+
+    await page.goto('about:blank');
+    expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
+    await page.goto('data:text/html,<title>offline</title>');
+    expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
+
+    if (browserName === 'chromium') {
+      /** Try a cross-process navigation in Chromium, which allows routing while offline. */
+      await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+      await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
+      expect(await page.evaluate(() => window.navigator.onLine)).toBe(false);
+    }
+
+    await context.setOffline(false);
+    expect(await page.evaluate(() => window.navigator.onLine)).toBe(true);
+    await context.close();
+  }
+);
+
+it(
+  'should emulate offline event',
+  { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/37295' } },
+  async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const events = await page.evaluateHandle(() => {
+      const events = [];
+      window.addEventListener('offline', () => events.push('offline'));
+      window.addEventListener('online', () => events.push('online'));
+      return events;
+    });
+    await context.setOffline(true);
+    await expect.poll(() => events.jsonValue()).toEqual(['offline']);
+    await context.setOffline(false);
+    await expect.poll(() => events.jsonValue()).toEqual(['offline', 'online']);
+    await context.close();
+  }
+);
 
 it('should emulate media in popup', async ({ browser, server }) => {
   {
@@ -439,7 +447,9 @@ it('should emulate media in popup', async ({ browser, server }) => {
     await page.goto(server.EMPTY_PAGE);
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
-      page.evaluate(url => { window.open(url); }, server.EMPTY_PAGE),
+      page.evaluate(url => {
+        window.open(url);
+      }, server.EMPTY_PAGE),
     ]);
     expect(await popup.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(false);
     expect(await popup.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(true);
@@ -450,7 +460,9 @@ it('should emulate media in popup', async ({ browser, server }) => {
     await page.goto(server.EMPTY_PAGE);
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
-      page.evaluate(url => { window.open(url); }, server.EMPTY_PAGE),
+      page.evaluate(url => {
+        window.open(url);
+      }, server.EMPTY_PAGE),
     ]);
     expect(await popup.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(true);
     expect(await popup.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(false);
@@ -467,29 +479,25 @@ it('should emulate media in cross-process iframe', async ({ browser, server }) =
   await page.close();
 });
 
-it('default user agent', async ({ launchPersistent, browser, page, mode }) => {
+it('default user agent', async ({ launchPersistent: _launchPersistent, browser, page, mode }) => {
   it.skip(mode !== 'default');
   const { userAgent } = await (browser as any)._channel.defaultUserAgentForTest();
   expect(await page.evaluate(() => navigator.userAgent)).toBe(userAgent);
 });
 
-it('should create two pages in parallel in various contexts', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34586' }
-}, async ({ browser }) => {
-  const context1 = await browser.newContext();
-  const context2 = await browser.newContext();
-  await Promise.all([
-    context1.newPage(),
-    context1.newPage(),
-    context2.newPage(),
-    context2.newPage(),
-  ]);
-  await context1.close();
-  await context2.close();
-  const context3 = await browser.newContext();
-  await Promise.all([
-    context3.newPage(),
-    context3.newPage(),
-  ]);
-  await context3.close();
-});
+it(
+  'should create two pages in parallel in various contexts',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/34586' },
+  },
+  async ({ browser }) => {
+    const context1 = await browser.newContext();
+    const context2 = await browser.newContext();
+    await Promise.all([context1.newPage(), context1.newPage(), context2.newPage(), context2.newPage()]);
+    await context1.close();
+    await context2.close();
+    const context3 = await browser.newContext();
+    await Promise.all([context3.newPage(), context3.newPage()]);
+    await context3.close();
+  }
+);

@@ -28,15 +28,18 @@ import type { Protocol } from './protocol';
 import type { RecentLogsCollector } from '@utils/debugLogger';
 import type { ProtocolLogger } from '../types';
 
-
-// WKPlaywright uses this special id to issue Browser.close command which we
-// should ignore.
+/**
+ * WKPlaywright uses this special id to issue Browser.close command which we
+ * should ignore.
+ */
 export const kBrowserCloseMessageId = -9999;
 
-// We emulate kPageProxyMessageReceived message to unify it with Browser.pageProxyCreated
-// and Browser.pageProxyDestroyed for easier management.
+/**
+ * We emulate kPageProxyMessageReceived message to unify it with Browser.pageProxyCreated
+ * and Browser.pageProxyDestroyed for easier management.
+ */
 export const kPageProxyMessageReceived = Symbol('kPageProxyMessageReceived');
-export type PageProxyMessageReceivedPayload = { pageProxyId: string, message: any };
+export type PageProxyMessageReceivedPayload = { pageProxyId: string; message: any };
 
 export class WKConnection {
   private readonly _transport: ConnectionTransport;
@@ -57,7 +60,7 @@ export class WKConnection {
       this.rawSend(message);
     });
     this._transport.onmessage = this._dispatchMessage.bind(this);
-    // onclose should be set last, since it can be immediately called.
+    /** onclose should be set last, since it can be immediately called. */
     this._transport.onclose = this._onClose.bind(this);
   }
 
@@ -72,8 +75,9 @@ export class WKConnection {
 
   private _dispatchMessage(message: ProtocolResponse) {
     this._protocolLogger('receive', message);
-    if (message.id === kBrowserCloseMessageId)
+    if (message.id === kBrowserCloseMessageId) {
       return;
+    }
     if (message.pageProxyId) {
       const payload: PageProxyMessageReceivedPayload = { message: message, pageProxyId: message.pageProxyId };
       this.browserSession.dispatchMessage({ method: kPageProxyMessageReceived, params: payload });
@@ -96,8 +100,9 @@ export class WKConnection {
   }
 
   close() {
-    if (!this._closed)
+    if (!this._closed) {
       this._transport.close();
+    }
   }
 }
 
@@ -107,7 +112,7 @@ export class WKSession extends EventEmitter<Protocol.EventMap & { [kPageProxyMes
 
   private _disposed = false;
   private readonly _rawSend: (message: any) => void;
-  private readonly _callbacks = new Map<number, { resolve: (o: any) => void, reject: (e: ProtocolError) => void, error: ProtocolError }>();
+  private readonly _callbacks = new Map<number, { resolve: (o: any) => void; reject: (e: ProtocolError) => void; error: ProtocolError }>();
   private _crashed: boolean = false;
 
   constructor(connection: WKConnection, sessionId: string, rawSend: (message: any) => void) {
@@ -122,8 +127,9 @@ export class WKSession extends EventEmitter<Protocol.EventMap & { [kPageProxyMes
     method: T,
     params?: Protocol.CommandParameters[T]
   ): Promise<Protocol.CommandReturnValues[T]> {
-    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs)
+    if (this._crashed || this._disposed || this.connection._browserDisconnectedLogs) {
       throw new ProtocolError(this._crashed ? 'crashed' : 'closed', undefined, this.connection._browserDisconnectedLogs);
+    }
     const id = this.connection.nextMessageId();
     const messageObj = { id, method, params };
     this._rawSend(messageObj);
@@ -132,7 +138,10 @@ export class WKSession extends EventEmitter<Protocol.EventMap & { [kPageProxyMes
     });
   }
 
-  sendMayFail<T extends keyof Protocol.CommandParameters>(method: T, params?: Protocol.CommandParameters[T]): Promise<Protocol.CommandReturnValues[T] | void> {
+  sendMayFail<T extends keyof Protocol.CommandParameters>(
+    method: T,
+    params?: Protocol.CommandParameters[T]
+  ): Promise<Protocol.CommandReturnValues[T] | void> {
     return this.send(method, params).catch(error => debugLogger.log('error', error));
   }
 
@@ -165,7 +174,7 @@ export class WKSession extends EventEmitter<Protocol.EventMap & { [kPageProxyMes
         callback.resolve(object.result);
       }
     } else if (object.id && !object.error) {
-      // Response might come after session has been disposed and rejected all callbacks.
+      /** Response might come after session has been disposed and rejected all callbacks. */
       assert(this.isDisposed(), JSON.stringify(object));
     } else {
       Promise.resolve().then(() => this.emit(object.method, object.params));

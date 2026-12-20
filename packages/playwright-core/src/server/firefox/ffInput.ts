@@ -21,9 +21,11 @@ import type { Progress } from '../progress';
 import type * as types from '../types';
 import type { FFSession } from './ffConnection';
 
-// Firefox exposes AudioVolume* as KeyboardEvent.key values, but synthesized
-// volume keys need Firefox-specific code/keyCode values (Volume* and 181-183).
-// See https://searchfox.org/firefox-main/source/dom/webidl/KeyEvent.webidl
+/**
+ * Firefox exposes AudioVolume* as KeyboardEvent.key values, but synthesized
+ * volume keys need Firefox-specific code/keyCode values (Volume* and 181-183).
+ * See https://searchfox.org/firefox-main/source/dom/webidl/KeyEvent.webidl
+ */
 const kFirefoxKeyOverrides = new Map<string, Pick<input.KeyDescription, 'code' | 'keyCodeWithoutLocation'>>([
   ['AudioVolumeMute', { code: 'VolumeMute', keyCodeWithoutLocation: 181 }],
   ['AudioVolumeDown', { code: 'VolumeDown', keyCodeWithoutLocation: 182 }],
@@ -32,8 +34,9 @@ const kFirefoxKeyOverrides = new Map<string, Pick<input.KeyDescription, 'code' |
 
 function toFirefoxKeyDescription(description: input.KeyDescription): input.KeyDescription {
   const override = kFirefoxKeyOverrides.get(description.key);
-  if (!override)
+  if (!override) {
     return description;
+  }
   return {
     ...description,
     ...override,
@@ -42,35 +45,45 @@ function toFirefoxKeyDescription(description: input.KeyDescription): input.KeyDe
 
 function toModifiersMask(modifiers: Set<types.KeyboardModifier>): number {
   let mask = 0;
-  if (modifiers.has('Alt'))
+  if (modifiers.has('Alt')) {
     mask |= 1;
-  if (modifiers.has('Control'))
+  }
+  if (modifiers.has('Control')) {
     mask |= 2;
-  if (modifiers.has('Shift'))
+  }
+  if (modifiers.has('Shift')) {
     mask |= 4;
-  if (modifiers.has('Meta'))
+  }
+  if (modifiers.has('Meta')) {
     mask |= 8;
+  }
   return mask;
 }
 
 function toButtonNumber(button: types.MouseButton): number {
-  if (button === 'left')
+  if (button === 'left') {
     return 0;
-  if (button === 'middle')
+  }
+  if (button === 'middle') {
     return 1;
-  if (button === 'right')
+  }
+  if (button === 'right') {
     return 2;
+  }
   return 0;
 }
 
 function toButtonsMask(buttons: Set<types.MouseButton>): number {
   let mask = 0;
-  if (buttons.has('left'))
+  if (buttons.has('left')) {
     mask |= 1;
-  if (buttons.has('right'))
+  }
+  if (buttons.has('right')) {
     mask |= 2;
-  if (buttons.has('middle'))
+  }
+  if (buttons.has('middle')) {
     mask |= 4;
+  }
   return mask;
 }
 
@@ -81,35 +94,46 @@ export class RawKeyboardImpl implements input.RawKeyboard {
     this._client = client;
   }
 
-  async keydown(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: input.KeyDescription, autoRepeat: boolean): Promise<void> {
+  async keydown(
+    progress: Progress,
+    _modifiers: Set<types.KeyboardModifier>,
+    _keyName: string,
+    description: input.KeyDescription,
+    autoRepeat: boolean
+  ): Promise<void> {
     const keyDescription = toFirefoxKeyDescription(description);
     let text = keyDescription.text;
-    // Firefox will figure out Enter by itself
-    if (text === '\r')
+    /** Firefox will figure out Enter by itself */
+    if (text === '\r') {
       text = '';
+    }
     const { code, key, location } = keyDescription;
-    await progress.race(this._client.send('Page.dispatchKeyEvent', {
-      type: 'keydown',
-      keyCode: keyDescription.keyCodeWithoutLocation,
-      code,
-      key,
-      repeat: autoRepeat,
-      location,
-      text,
-    }));
+    await progress.race(
+      this._client.send('Page.dispatchKeyEvent', {
+        type: 'keydown',
+        keyCode: keyDescription.keyCodeWithoutLocation,
+        code,
+        key,
+        repeat: autoRepeat,
+        location,
+        text,
+      })
+    );
   }
 
-  async keyup(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: input.KeyDescription): Promise<void> {
+  async keyup(progress: Progress, _modifiers: Set<types.KeyboardModifier>, _keyName: string, description: input.KeyDescription): Promise<void> {
     const keyDescription = toFirefoxKeyDescription(description);
     const { code, key, location } = keyDescription;
-    await progress.race(this._client.send('Page.dispatchKeyEvent', {
-      type: 'keyup',
-      key,
-      keyCode: keyDescription.keyCodeWithoutLocation,
-      code,
-      location,
-      repeat: false
-    }));
+    await progress.race(
+      this._client.send('Page.dispatchKeyEvent', {
+        type: 'keyup',
+        key,
+        keyCode: keyDescription.keyCodeWithoutLocation,
+        code,
+        location,
+        repeat: false,
+      })
+    );
   }
 
   async sendText(progress: Progress, text: string): Promise<void> {
@@ -125,52 +149,92 @@ export class RawMouseImpl implements input.RawMouse {
     this._client = client;
   }
 
-  async move(progress: Progress, x: number, y: number, button: types.MouseButton | 'none', buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, forClick: boolean): Promise<void> {
-    await progress.race(this._client.send('Page.dispatchMouseEvent', {
-      type: 'mousemove',
-      button: 0,
-      buttons: toButtonsMask(buttons),
-      x: Math.floor(x),
-      y: Math.floor(y),
-      modifiers: toModifiersMask(modifiers)
-    }));
+  async move(
+    progress: Progress,
+    x: number,
+    y: number,
+    _button: types.MouseButton | 'none',
+    buttons: Set<types.MouseButton>,
+    modifiers: Set<types.KeyboardModifier>,
+    _forClick: boolean
+  ): Promise<void> {
+    await progress.race(
+      this._client.send('Page.dispatchMouseEvent', {
+        type: 'mousemove',
+        button: 0,
+        buttons: toButtonsMask(buttons),
+        x: Math.floor(x),
+        y: Math.floor(y),
+        modifiers: toModifiersMask(modifiers),
+      })
+    );
   }
 
-  async down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
-    await progress.race(this._client.send('Page.dispatchMouseEvent', {
-      type: 'mousedown',
-      button: toButtonNumber(button),
-      buttons: toButtonsMask(buttons),
-      x: Math.floor(x),
-      y: Math.floor(y),
-      modifiers: toModifiersMask(modifiers),
-      clickCount
-    }));
+  async down(
+    progress: Progress,
+    x: number,
+    y: number,
+    button: types.MouseButton,
+    buttons: Set<types.MouseButton>,
+    modifiers: Set<types.KeyboardModifier>,
+    clickCount: number
+  ): Promise<void> {
+    await progress.race(
+      this._client.send('Page.dispatchMouseEvent', {
+        type: 'mousedown',
+        button: toButtonNumber(button),
+        buttons: toButtonsMask(buttons),
+        x: Math.floor(x),
+        y: Math.floor(y),
+        modifiers: toModifiersMask(modifiers),
+        clickCount,
+      })
+    );
   }
 
-  async up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
-    await progress.race(this._client.send('Page.dispatchMouseEvent', {
-      type: 'mouseup',
-      button: toButtonNumber(button),
-      buttons: toButtonsMask(buttons),
-      x: Math.floor(x),
-      y: Math.floor(y),
-      modifiers: toModifiersMask(modifiers),
-      clickCount
-    }));
+  async up(
+    progress: Progress,
+    x: number,
+    y: number,
+    button: types.MouseButton,
+    buttons: Set<types.MouseButton>,
+    modifiers: Set<types.KeyboardModifier>,
+    clickCount: number
+  ): Promise<void> {
+    await progress.race(
+      this._client.send('Page.dispatchMouseEvent', {
+        type: 'mouseup',
+        button: toButtonNumber(button),
+        buttons: toButtonsMask(buttons),
+        x: Math.floor(x),
+        y: Math.floor(y),
+        modifiers: toModifiersMask(modifiers),
+        clickCount,
+      })
+    );
   }
 
-  async wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void> {
-    // Wheel events hit the compositor first, so wait one frame for it to be synced.
+  async wheel(
+    progress: Progress,
+    x: number,
+    y: number,
+    _buttons: Set<types.MouseButton>,
+    modifiers: Set<types.KeyboardModifier>,
+    deltaX: number,
+    deltaY: number
+  ): Promise<void> {
+    /** Wheel events hit the compositor first, so wait one frame for it to be synced. */
     await this._page!.mainFrame().evaluateExpression(progress, `new Promise(requestAnimationFrame)`, { world: 'utility' });
-    await progress.race(this._client.send('Page.dispatchWheelEvent', {
-      deltaX,
-      deltaY,
-      x: Math.floor(x),
-      y: Math.floor(y),
-      deltaZ: 0,
-      modifiers: toModifiersMask(modifiers)
-    }));
+    await progress.race(
+      this._client.send('Page.dispatchWheelEvent', {
+        deltaX,
+        deltaY,
+        x: Math.floor(x),
+        y: Math.floor(y),
+        deltaZ: 0,
+        modifiers: toModifiersMask(modifiers),
+      })
+    );
   }
 
   setPage(page: Page) {
@@ -185,10 +249,12 @@ export class RawTouchscreenImpl implements input.RawTouchscreen {
     this._client = client;
   }
   async tap(progress: Progress, x: number, y: number, modifiers: Set<types.KeyboardModifier>) {
-    await progress.race(this._client.send('Page.dispatchTapEvent', {
-      x,
-      y,
-      modifiers: toModifiersMask(modifiers),
-    }));
+    await progress.race(
+      this._client.send('Page.dispatchTapEvent', {
+        x,
+        y,
+        modifiers: toModifiersMask(modifiers),
+      })
+    );
   }
 }

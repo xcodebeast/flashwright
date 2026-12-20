@@ -22,7 +22,9 @@ test('toMatchText-based assertions should have matcher result', async ({ page })
   const locator = page.locator('#node');
 
   {
-    const e = await expect(locator).toHaveText(/Text2/, { timeout: 1 }).catch(e => e);
+    const e = await expect(locator)
+      .toHaveText(/Text2/, { timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'Text content',
@@ -43,11 +45,12 @@ Received string:  \"Text content\"
 Timeout: 1ms
 
 Call log`);
-
   }
 
   {
-    const e = await expect(locator).not.toHaveText(/Text/, { timeout: 1 }).catch(e => e);
+    const e = await expect(locator)
+      .not.toHaveText(/Text/, { timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'Text content',
@@ -67,16 +70,16 @@ Received string: \"Text content\"
 Timeout: 1ms
 
 Call log`);
-
   }
-
 });
 
 test('toBeTruthy-based assertions should have matcher result', async ({ page }) => {
   await page.setContent('<div id=node>Text content</div>');
 
   {
-    const e = await expect(page.locator('#node2')).toBeVisible({ timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#node2'))
+      .toBeVisible({ timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       expected: 'visible',
@@ -97,11 +100,12 @@ Error: element(s) not found
 
 Call log:
 `);
-
   }
 
   {
-    const e = await expect(page.locator('#node')).not.toBeVisible({ timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#node'))
+      .not.toBeVisible({ timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'visible',
@@ -130,7 +134,9 @@ test('toEqual-based assertions should have matcher result', async ({ page }) => 
   await page.setContent('<div id=node>Text content</div>');
 
   {
-    const e = await expect(page.locator('#node2')).toHaveCount(1, { timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#node2'))
+      .toHaveCount(1, { timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 0,
@@ -153,7 +159,9 @@ Call log`);
   }
 
   {
-    const e = await expect(page.locator('#node')).not.toHaveCount(1, { timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#node'))
+      .not.toHaveCount(1, { timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 1,
@@ -173,7 +181,6 @@ Received: 1
 Timeout:  1ms
 
 Call log`);
-
   }
 });
 
@@ -184,7 +191,9 @@ test('toBeChecked({ checked }) should have expected', async ({ page }) => {
   `);
 
   {
-    const e = await expect(page.locator('#unchecked')).toBeChecked({ timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#unchecked'))
+      .toBeChecked({ timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'unchecked',
@@ -205,11 +214,12 @@ Received: unchecked
 Timeout:  1ms
 
 Call log`);
-
   }
 
   {
-    const e = await expect(page.locator('#checked')).not.toBeChecked({ timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#checked'))
+      .not.toBeChecked({ timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'checked',
@@ -230,11 +240,12 @@ Received: checked
 Timeout:  1ms
 
 Call log`);
-
   }
 
   {
-    const e = await expect(page.locator('#checked')).toBeChecked({ checked: false, timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#checked'))
+      .toBeChecked({ checked: false, timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'checked',
@@ -255,11 +266,12 @@ Received: checked
 Timeout:  1ms
 
 Call log`);
-
   }
 
   {
-    const e = await expect(page.locator('#unchecked')).not.toBeChecked({ checked: false, timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#unchecked'))
+      .not.toBeChecked({ checked: false, timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'unchecked',
@@ -280,11 +292,12 @@ Received: unchecked
 Timeout:  1ms
 
 Call log`);
-
   }
 
   {
-    const e = await expect(page.locator('#unchecked')).toBeChecked({ indeterminate: true, timeout: 1 }).catch(e => e);
+    const e = await expect(page.locator('#unchecked'))
+      .toBeChecked({ indeterminate: true, timeout: 1 })
+      .catch(e => e);
     e.matcherResult.message = stripAnsi(e.matcherResult.message);
     expect.soft(e.matcherResult).toEqual({
       actual: 'unchecked',
@@ -305,7 +318,6 @@ Received: unchecked
 Timeout:  1ms
 
 Call log`);
-
   }
 });
 
@@ -313,7 +325,9 @@ test('toHaveScreenshot should populate matcherResult', async ({ page, server, is
   test.skip(isAndroid);
   await page.setViewportSize({ width: 500, height: 500 });
   await page.goto(server.EMPTY_PAGE);
-  const e = await expect(page).toHaveScreenshot('screenshot-sanity.png').catch(e => e);
+  const e = await expect(page)
+    .toHaveScreenshot('screenshot-sanity.png')
+    .catch(e => e);
   e.matcherResult.message = stripAnsi(e.matcherResult.message);
 
   expect.soft(e.matcherResult).toEqual({

@@ -48,7 +48,7 @@ function getAllMarkdownFiles(dirPath, filePaths = []) {
 }
 
 async function run() {
-  // Patch README.md
+  /** Patch README.md */
   const versions = await getBrowserVersions();
   {
     const params = new Map();
@@ -75,9 +75,11 @@ async function run() {
   if (playwrightVersion.endsWith('-next'))
     playwrightVersion = playwrightVersion.substring(0, playwrightVersion.indexOf('-next'));
 
-  // Ensure browser versions in browsers.json. This is most important for WebKit
-  // since its version is hardcoded in Playwright library rather then in browser builds.
-  // @see https://github.com/microsoft/playwright/issues/15702
+  /**
+   * Ensure browser versions in browsers.json. This is most important for WebKit
+   * since its version is hardcoded in Playwright library rather then in browser builds.
+   * @see https://github.com/microsoft/playwright/issues/15702
+   */
   {
     const browsersJSONPath = path.join(__dirname, '..', '..', 'packages/playwright-core/browsers.json');
     const browsersJSON = JSON.parse(await fs.promises.readFile(browsersJSONPath, 'utf8'));
@@ -88,7 +90,7 @@ async function run() {
     writeAssumeNoop(browsersJSONPath, JSON.stringify(browsersJSON, null, 2) + '\n', dirtyFiles);
   }
 
-  // Update device descriptors
+  /** Update device descriptors */
   {
     const devicesDescriptorsSourceFile = path.join(PROJECT_DIR, 'packages', 'isomorphic', 'deviceDescriptorsSource.json')
     const devicesDescriptors = require(devicesDescriptorsSourceFile)
@@ -125,7 +127,7 @@ async function run() {
     writeAssumeNoop(devicesDescriptorsSourceFile, JSON.stringify(devicesDescriptors, null, 2), dirtyFiles);
   }
 
-  // Validate links/code snippet langs
+  /** Validate links/code snippet langs */
   {
     const langs = ['js', 'java', 'python', 'csharp'];
     const documentationRoot = path.join(PROJECT_DIR, 'docs', 'src');
@@ -150,9 +152,9 @@ async function run() {
         }
         documentation.filterForLanguage(lang);
 
-        // This validates member links.
+        /** This validates member links. */
         documentation.setLinkRenderer(() => undefined);
-        // This validates code snippet groups in comments.
+        /** This validates code snippet groups in comments. */
         documentation.setCodeGroupsTransformer(lang, tabs => tabs.map(tab => tab.spec));
         documentation.generateSourceCodeComments();
 
@@ -181,19 +183,21 @@ async function run() {
           if (!filePath.includes(`-${lang}`) && langs.some(other => other !== lang && filePath.includes(`-${other}`)))
             continue;
 
-          // Standardise naming and remove the filter in the file name
-          // Also, Internally (playwright.dev generator) we merge test-api and test-reporter-api into api.
+          /**
+           * Standardise naming and remove the filter in the file name
+           * Also, Internally (playwright.dev generator) we merge test-api and test-reporter-api into api.
+           */
           const canonicalName = filePath.replace(/(-(js|python|csharp|java))+/, '').replace(/(\/|\\)(test-api|test-reporter-api|electron-api|mobile-api)(\/|\\)/, `${path.sep}api${path.sep}`);
           mdSections.add(canonicalName);
 
           const data = fs.readFileSync(filePath, 'utf-8');
           let rootNode = md.filterNodesForLanguage(md.parse(data), lang);
-          // Validates code snippet groups.
+          /** Validates code snippet groups. */
           rootNode = docs.processCodeGroups(rootNode, lang, tabs => tabs.map(tab => tab.spec));
-          // Renders links.
+          /** Renders links. */
           if (!filePath.startsWith(apiRoot) && !filePath.startsWith(testApiRoot) && !filePath.startsWith(testReporterApiRoot) && !filePath.startsWith(electronApiRoot) && !filePath.startsWith(mobileApiRoot))
             documentation.renderLinksInNodes(rootNode);
-          // Validate links.
+          /** Validate links. */
           {
             md.visitAll(rootNode, node => {
               if (node.type === 'code') {
@@ -232,7 +236,7 @@ async function run() {
               }
               if (!node.text)
                 return;
-              // Match links in a lax way (.+), so they can include spaces, backticks etc.
+              /** Match links in a lax way (.+), so they can include spaces, backticks etc. */
               for (const [, mdLinkName, mdLink] of node.text.matchAll(/\[(.+)\]\((.*?)\)/g)) {
                 const isExternal = mdLink.startsWith('http://') || mdLink.startsWith('https://');
                 if (isExternal)
@@ -241,7 +245,7 @@ async function run() {
                 const [beforeHash, hash] = mdLink.split('#');
                 let linkWithoutHash = canonicalName;
                 if (beforeHash) {
-                  // Not same-file link.
+                  /** Not same-file link. */
                   linkWithoutHash = path.join(path.dirname(filePath), beforeHash);
                   if (path.extname(linkWithoutHash) !== '.md')
                     linkWithoutHash += '.md';

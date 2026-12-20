@@ -19,15 +19,16 @@ import * as path from 'path';
 import { test, expect } from './playwright-test-fixtures';
 
 test('should work and remove non-failures', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         name: 'chromium',
         preserveOutput: 'failures-only',
         testDir: 'dir',
       };
     `,
-    'dir/my-test.spec.js': `
+      'dir/my-test.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({}, testInfo) => {
         if (testInfo.retry) {
@@ -45,17 +46,19 @@ test('should work and remove non-failures', async ({ runInlineTest }, testInfo) 
           throw new Error('Give me retries');
       });
     `,
-  }, { retries: 2 });
+    },
+    { retries: 2 }
+  );
   expect(result.exitCode).toBe(0);
 
   expect(result.results[0].status).toBe('failed');
   expect(result.results[0].retry).toBe(0);
-  // Should only fail the last retry check.
+  /** Should only fail the last retry check. */
   expect(result.results[0].error.message).toBe('Error: Give me retries');
 
   expect(result.results[1].status).toBe('failed');
   expect(result.results[1].retry).toBe(1);
-  // Should only fail the last retry check.
+  /** Should only fail the last retry check. */
   expect(result.results[1].error.message).toBe('Error: Give me retries');
 
   expect(result.results[2].status).toBe('passed');
@@ -63,13 +66,14 @@ test('should work and remove non-failures', async ({ runInlineTest }, testInfo) 
 
   expect(fs.existsSync(testInfo.outputPath('test-results', 'my-test-test-1-chromium'))).toBe(true);
   expect(fs.existsSync(testInfo.outputPath('test-results', 'my-test-test-1-chromium-retry1'))).toBe(true);
-  // Last retry is successful, so output dir should be removed.
+  /** Last retry is successful, so output dir should be removed. */
   expect(fs.existsSync(testInfo.outputPath('test-results', 'my-test-test-1-chromium-retry2'))).toBe(false);
 });
 
 test('should include repeat token', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test', ({}, testInfo) => {
         if (testInfo.repeatEachIndex)
@@ -77,29 +81,36 @@ test('should include repeat token', async ({ runInlineTest }) => {
         else
           expect(testInfo.outputPath('')).not.toContain('repeat' + testInfo.repeatEachIndex);
       });
-    `
-  }, { 'repeat-each': 3 });
+    `,
+    },
+    { 'repeat-each': 3 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(3);
 });
 
 test('should default to package.json directory', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'foo/package.json': `{ "name": "foo" }`,
-    'foo/bar/playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'foo/package.json': `{ "name": "foo" }`,
+      'foo/bar/playwright.config.js': `
       module.exports = { reporters: [], projects: [ {} ] };
     `,
-    'foo/bar/baz/tests/a.spec.js': `
+      'foo/bar/baz/tests/a.spec.js': `
       import { test, expect } from '@playwright/test';
       const fs = require('fs');
       test('pass', ({}, testInfo) => {
         expect(process.cwd()).toBe(__dirname);
         fs.writeFileSync(testInfo.outputPath('foo.ts'), 'foobar');
       });
-    `
-  }, {}, { PW_TEST_REPORTER: '' }, {
-    cwd: 'foo/bar/baz/tests',
-  });
+    `,
+    },
+    {},
+    { PW_TEST_REPORTER: '' },
+    {
+      cwd: 'foo/bar/baz/tests',
+    }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   expect(fs.existsSync(testInfo.outputPath('test-results'))).toBe(false);
@@ -109,8 +120,9 @@ test('should default to package.json directory', async ({ runInlineTest }, testI
 });
 
 test('should be unique for beforeAll hook from different workers', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.js': `
+  const result = await runInlineTest(
+    {
+      'a.spec.js': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(({}, testInfo) => {
         console.log('\\n%%' + testInfo.outputDir);
@@ -120,8 +132,10 @@ test('should be unique for beforeAll hook from different workers', async ({ runI
       });
       test('passes', ({}, testInfo) => {
       });
-    `
-  }, { retries: '1' });
+    `,
+    },
+    { retries: '1' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
@@ -133,8 +147,9 @@ test('should be unique for beforeAll hook from different workers', async ({ runI
 });
 
 test('should include the project name', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'helper.ts': `
+  const result = await runInlineTest(
+    {
+      'helper.ts': `
       import { test as base, expect } from '@playwright/test';
       export const test = base.extend({
         auto: [ async ({}, run, testInfo) => {
@@ -149,7 +164,7 @@ test('should include the project name', async ({ runInlineTest }) => {
         }, { auto: true } ]
       });
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = { projects: [
         {},
         { name: 'foo' },
@@ -157,7 +172,7 @@ test('should include the project name', async ({ runInlineTest }) => {
         { name: 'Bar space!' },
       ] };
     `,
-    'my-test.spec.js': `
+      'my-test.spec.js': `
       const { test, test2 } = require('./helper');
       test('test 1', async ({}, testInfo) => {
         console.log(testInfo.outputPath('bar.txt').replace(/\\\\/g, '/'));
@@ -170,48 +185,50 @@ test('should include the project name', async ({ runInlineTest }) => {
         console.log(testInfo.snapshotPath('bar.txt').replace(/\\\\/g, '/'));
       });
     `,
-  }, { retries: 1 });
+    },
+    { retries: 1 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.results[0].status).toBe('failed');
   expect(result.results[1].status).toBe('passed');
 
-  // test1, run with empty
+  /** test1, run with empty */
   expect(result.output).toContain('test-results/my-test-test-1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar.txt');
   expect(result.output).toContain('test-results/my-test-test-1-retry1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar.txt');
 
-  // test1, run with foo #1
+  /** test1, run with foo #1 */
   expect(result.output).toContain('test-results/my-test-test-1-foo/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo.txt');
   expect(result.output).toContain('test-results/my-test-test-1-foo-retry1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo.txt');
 
-  // test1, run with foo #2
+  /** test1, run with foo #2 */
   expect(result.output).toContain('test-results/my-test-test-1-foo1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo.txt');
   expect(result.output).toContain('test-results/my-test-test-1-foo1-retry1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo.txt');
 
-  // test1, run with bar
+  /** test1, run with bar */
   expect(result.output).toContain('test-results/my-test-test-1-Bar-space-/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-Bar-space-.txt');
   expect(result.output).toContain('test-results/my-test-test-1-Bar-space--retry1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-Bar-space-.txt');
 
-  // test2, run with empty
+  /** test2, run with empty */
   expect(result.output).toContain('test-results/my-test-test-2/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-suffix.txt');
 
-  // test2, run with foo #1
+  /** test2, run with foo #1 */
   expect(result.output).toContain('test-results/my-test-test-2-foo/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo-suffix.txt');
 
-  // test2, run with foo #2
+  /** test2, run with foo #2 */
   expect(result.output).toContain('test-results/my-test-test-2-foo1/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-foo-suffix.txt');
 
-  // test2, run with bar
+  /** test2, run with bar */
   expect(result.output).toContain('test-results/my-test-test-2-Bar-space-/bar.txt');
   expect(result.output).toContain('my-test.spec.js-snapshots/bar-Bar-space--suffix.txt');
 });
@@ -289,18 +306,21 @@ test('should remove output dirs for projects run', async ({ runInlineTest }, tes
     files.push(f);
   }
 
-  const result = await runInlineTest({
-    'playwright.config.js': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.js': `
       module.exports = { projects: [
         { outputDir: ${JSON.stringify(paths[0])} },
         { outputDir: ${JSON.stringify(paths[2])} },
       ] };
     `,
-    'a.test.js': `
+      'a.test.js': `
       import { test, expect } from '@playwright/test';
       test('my test', ({}, testInfo) => {});
-    `
-  }, { output: '' });
+    `,
+    },
+    { output: '' }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
 
@@ -310,11 +330,12 @@ test('should remove output dirs for projects run', async ({ runInlineTest }, tes
 });
 
 test('should remove folders with preserveOutput=never', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default { preserveOutput: 'never' };
     `,
-    'dir/my-test.spec.js': `
+      'dir/my-test.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({}, testInfo) => {
         require('fs').writeFileSync(testInfo.outputPath('file.txt'), 'content', 'utf-8');
@@ -322,7 +343,9 @@ test('should remove folders with preserveOutput=never', async ({ runInlineTest }
           throw new Error('Give me retries');
       });
     `,
-  }, { retries: 2 });
+    },
+    { retries: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.results.length).toBe(3);
 
@@ -332,8 +355,9 @@ test('should remove folders with preserveOutput=never', async ({ runInlineTest }
 });
 
 test('should preserve failed results', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'dir/my-test.spec.js': `
+  const result = await runInlineTest(
+    {
+      'dir/my-test.spec.js': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({}, testInfo) => {
         require('fs').writeFileSync(testInfo.outputPath('file.txt'), 'content', 'utf-8');
@@ -341,14 +365,15 @@ test('should preserve failed results', async ({ runInlineTest }, testInfo) => {
           throw new Error('Give me retries');
       });
     `,
-  }, { 'retries': 2 });
+    },
+    { retries: 2 }
+  );
   expect(result.exitCode).toBe(0);
   expect(result.results.length).toBe(3);
 
   expect(fs.existsSync(testInfo.outputPath('test-results', 'dir-my-test-test-1'))).toBe(true);
   expect(fs.existsSync(testInfo.outputPath('test-results', 'dir-my-test-test-1-retry1'))).toBe(true);
 });
-
 
 test('should accept a relative path for outputDir', async ({ runInlineTest }, testInfo) => {
   const result = await runInlineTest({
@@ -386,7 +411,6 @@ test('should have output dir based on rootDir (cwd)', async ({ runInlineTest }, 
   expect(result.exitCode).toBe(0);
   expect(fs.existsSync(testInfo.outputPath('test-results', 'example-hello-world', 'foo.txt'))).toBe(true);
 });
-
 
 test('should allow nonAscii characters in the output dir', async ({ runInlineTest }, testInfo) => {
   const result = await runInlineTest({

@@ -41,7 +41,10 @@ export async function traceErrors() {
       console.log(`    at ${file}:${frame.line}:${frame.column}`);
     }
     console.log('');
-    const indented = error.message.split('\n').map(l => `    ${l}`).join('\n');
+    const indented = error.message
+      .split('\n')
+      .map(l => `    ${l}`)
+      .join('\n');
     console.log(indented);
   }
   console.log('');

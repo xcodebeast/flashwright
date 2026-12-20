@@ -26,7 +26,7 @@ it.describe('strict context mode', () => {
     contextOptions: async ({ contextOptions }, use) => {
       const options = { ...contextOptions, strictSelectors: true };
       await use(options);
-    }
+    },
   });
 
   it('should fail page.textContent in strict mode', async ({ page }) => {

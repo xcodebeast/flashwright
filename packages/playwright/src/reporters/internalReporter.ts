@@ -27,7 +27,7 @@ import type { AnyReporter, ReporterPreprocessParams, ReporterV2 } from './report
 import type { FullConfig, FullResult, TestCase, TestError, TestResult, TestStep, WorkerInfo } from '../../types/testReporter';
 import type * as BabelBundle from '../transform/babelBundle';
 
-// Flashwright: Babel loads on first use; most runs never need it here.
+/** Flashwright: Babel loads on first use; most runs never need it here. */
 const babel = new Proxy({}, { get: (_, name) => (require('../transform/babelBundle') as any)[name] }) as typeof BabelBundle;
 
 export class InternalReporter implements ReporterV2 {
@@ -89,7 +89,7 @@ export class InternalReporter implements ReporterV2 {
 
   async onEnd(result: { status: FullResult['status'] }) {
     if (!this._didBegin) {
-      // onBegin was not reported, emit it.
+      /** onBegin was not reported, emit it. */
       this.onBegin(new testNs.Suite('', 'root'));
     }
     return await this._reporter.onEnd?.({
@@ -122,38 +122,43 @@ export class InternalReporter implements ReporterV2 {
   }
 
   private _addSnippetToTestErrors(test: TestCase, result: TestResult) {
-    for (const error of result.errors)
+    for (const error of result.errors) {
       addLocationAndSnippetToError(this._config, error, test.location.file);
+    }
   }
 
   private _addSnippetToStepError(test: TestCase, step: TestStep) {
-    if (step.error)
+    if (step.error) {
       addLocationAndSnippetToError(this._config, step.error, test.location.file);
+    }
   }
 }
 
 export function addLocationAndSnippetToError(config: FullConfig, error: TestError, file?: string) {
-  if (error.stack && !error.location)
+  if (error.stack && !error.location) {
     error.location = prepareErrorStack(error.stack).location;
+  }
   const location = error.location;
-  if (!location)
+  if (!location) {
     return;
+  }
 
-  if (!!error.snippet)
+  if (!!error.snippet) {
     return;
+  }
 
   try {
     const tokens = [];
     const source = fs.readFileSync(location.file, 'utf8');
     const codeFrame = babel.codeFrameColumns(source, { start: location }, { highlightCode: true });
-    // Convert /var/folders to /private/var/folders on Mac.
+    /** Convert /var/folders to /private/var/folders on Mac. */
     if (!file || fs.realpathSync(file) !== location.file) {
       tokens.push(internalScreen.colors.gray(`   at `) + `${relativeFilePath(internalScreen, config, location.file)}:${location.line}`);
       tokens.push('');
     }
     tokens.push(codeFrame);
     error.snippet = tokens.join('\n');
-  } catch (e) {
-    // Failed to read the source file - that's ok.
+  } catch {
+    /** Failed to read the source file - that's ok. */
   }
 }

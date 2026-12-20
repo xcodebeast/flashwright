@@ -36,7 +36,7 @@ export interface BrowserServerLauncher {
   launchServer(options?: LaunchServerOptions): Promise<api.BrowserServer>;
 }
 
-// This is here just for api generation and checking.
+/** This is here just for api generation and checking. */
 export interface BrowserServer extends api.BrowserServer {
   process(): ChildProcess;
   wsEndpoint(): string;
@@ -54,8 +54,9 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
   }
 
   executablePath(): string {
-    if (!this._initializer.executablePath)
+    if (!this._initializer.executablePath) {
       throw new Error('Browser is not supported on current platform');
+    }
     return this._initializer.executablePath;
   }
 
@@ -64,7 +65,10 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
   }
 
   async launch(options: LaunchOptions = {}): Promise<Browser> {
-    assert(!(options as any).userDataDir, 'userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead');
+    assert(
+      !(options as any).userDataDir,
+      'userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead'
+    );
     assert(!(options as any).port, 'Cannot specify a port without launching as a server.');
 
     const logger = options.logger || this._playwright._defaultLaunchOptions?.logger;
@@ -83,8 +87,9 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
   }
 
   async launchServer(options: LaunchServerOptions = {}): Promise<api.BrowserServer> {
-    if (!this._serverLauncher)
+    if (!this._serverLauncher) {
       throw new Error('Launching server is not supported');
+    }
     options = { ...this._playwright._defaultLaunchOptions, ...options };
     return await this._serverLauncher.launchServer(options);
   }
@@ -105,7 +110,7 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
       ignoreAllDefaultArgs: !!options.ignoreDefaultArgs && !Array.isArray(options.ignoreDefaultArgs),
       env: options.env ? envObjectToArray(options.env) : undefined,
       channel: options.channel,
-      userDataDir: (path.isAbsolute(userDataDir) || !userDataDir) ? userDataDir : path.resolve(userDataDir),
+      userDataDir: path.isAbsolute(userDataDir) || !userDataDir ? userDataDir : path.resolve(userDataDir),
     };
     const context = await this._wrapApiCall(async () => {
       const result = await this._channel.launchPersistentContext(persistentParams, new TimeoutSettings().launchTimeout(options));
@@ -121,9 +126,10 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
 
   connect(options: api.ConnectOptions & { wsEndpoint: string }): Promise<Browser>;
   connect(endpoint: string, options?: api.ConnectOptions): Promise<Browser>;
-  async connect(optionsOrEndpoint: string | (api.ConnectOptions & { wsEndpoint?: string }), options?: api.ConnectOptions): Promise<Browser>{
-    if (typeof optionsOrEndpoint === 'string')
+  async connect(optionsOrEndpoint: string | (api.ConnectOptions & { wsEndpoint?: string }), options?: api.ConnectOptions): Promise<Browser> {
+    if (typeof optionsOrEndpoint === 'string') {
       return await this._connect({ ...options, endpoint: optionsOrEndpoint });
+    }
     assert(optionsOrEndpoint.wsEndpoint, 'options.wsEndpoint is required');
     return await this._connect({ ...optionsOrEndpoint, endpoint: optionsOrEndpoint.wsEndpoint });
   }
@@ -136,10 +142,13 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
     });
   }
 
-  async connectOverCDP(options: api.ConnectOverCDPOptions  & { wsEndpoint?: string }): Promise<api.Browser>;
+  async connectOverCDP(options: api.ConnectOverCDPOptions & { wsEndpoint?: string }): Promise<api.Browser>;
   async connectOverCDP(endpointURL: string, options?: api.ConnectOverCDPOptions): Promise<api.Browser>;
   async connectOverCDP(transport: api.ConnectOverCDPTransport, options?: api.ConnectOverCDPOptions): Promise<api.Browser>;
-  async connectOverCDP(overloaded: (api.ConnectOverCDPOptions & { wsEndpoint?: string }) | string | api.ConnectOverCDPTransport, options?: api.ConnectOverCDPOptions): Promise<Browser> {
+  async connectOverCDP(
+    overloaded: (api.ConnectOverCDPOptions & { wsEndpoint?: string }) | string | api.ConnectOverCDPTransport,
+    options?: api.ConnectOverCDPOptions
+  ): Promise<Browser> {
     let endpointURL: string | undefined;
     let transport: api.ConnectOverCDPTransport | undefined;
     let params: api.ConnectOverCDPOptions;
@@ -147,10 +156,12 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
       endpointURL = overloaded;
       params = options ?? {};
     } else if (isConnectionTransport(overloaded)) {
-      if (this.name() !== 'chromium' && this.name() !== 'webkit')
+      if (this.name() !== 'chromium' && this.name() !== 'webkit') {
         throw new Error('Connecting over CDP is only supported in Chromium and WebKit.');
-      if (this._connection.isRemote())
+      }
+      if (this._connection.isRemote()) {
         throw new Error('Passing a ConnectionTransport to connectOverCDP is not supported when connecting remotely.');
+      }
       transport = overloaded;
       params = options ?? {};
     } else {
@@ -158,36 +169,48 @@ export class BrowserType extends ChannelOwner<channels.BrowserTypeChannel> imple
       assert(endpointURL, 'Cannot connect over CDP without wsEndpoint.');
       params = overloaded;
     }
-    if (endpointURL && this.name() !== 'chromium' && this.name() !== 'webkit')
+    if (endpointURL && this.name() !== 'chromium' && this.name() !== 'webkit') {
       throw new Error('Connecting over CDP is only supported in Chromium and WebKit.');
+    }
 
-    const result = await this._channel.connectOverCDP({
-      endpointURL,
-      transport: transport as any,
-      headers: params.headers ? headersObjectToArray(params.headers) : undefined,
-      slowMo: params.slowMo,
-      isLocal: params.isLocal,
-      noDefaults: params.noDefaults,
-      isWebView: (params as any).isWebView,
-      artifactsDir: params.artifactsDir,
-    }, new TimeoutSettings().timeout(params));
+    const result = await this._channel.connectOverCDP(
+      {
+        endpointURL,
+        transport: transport as any,
+        headers: params.headers ? headersObjectToArray(params.headers) : undefined,
+        slowMo: params.slowMo,
+        isLocal: params.isLocal,
+        noDefaults: params.noDefaults,
+        isWebView: (params as any).isWebView,
+        artifactsDir: params.artifactsDir,
+      },
+      new TimeoutSettings().timeout(params)
+    );
     return await this._browserFromConnectResult(result);
   }
 
-  private async _browserFromConnectResult(result: { browser: channels.BrowserChannel, defaultContext?: channels.BrowserContextChannel }): Promise<Browser> {
+  private async _browserFromConnectResult(result: {
+    browser: channels.BrowserChannel;
+    defaultContext?: channels.BrowserContextChannel;
+  }): Promise<Browser> {
     const browser = Browser.from(result.browser);
     browser._connectToBrowserType(this, {}, undefined);
-    if (result.defaultContext)
+    if (result.defaultContext) {
       await this._instrumentation.runAfterCreateBrowserContext(BrowserContext.from(result.defaultContext));
+    }
     return browser;
   }
 
-  async _connectToWorker(endpoint: string, options: { timeout?: number } = {}): Promise<Worker>  {
-    if (this.name() !== 'chromium')
+  async _connectToWorker(endpoint: string, options: { timeout?: number } = {}): Promise<Worker> {
+    if (this.name() !== 'chromium') {
       throw new Error('Connecting to workers is only supported in Chromium.');
-    const result = await this._channel.connectToWorker({
-      endpoint,
-    }, new TimeoutSettings().timeout(options));
+    }
+    const result = await this._channel.connectToWorker(
+      {
+        endpoint,
+      },
+      new TimeoutSettings().timeout(options)
+    );
     return Worker.from(result.worker);
   }
 }

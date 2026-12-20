@@ -25,11 +25,8 @@ type SocksSocketDataPayload = utils.SocksSocketDataPayload;
 type SocksSocketRequestedPayload = utils.SocksSocketRequestedPayload;
 const { SocksProxy } = utils;
 
-// Certain browsers perform telemetry requests which we want to ignore.
-const kConnectHostsToIgnore = new Set([
-  'www.bing.com:443',
-  'www.google.com:443',
-]);
+/** Certain browsers perform telemetry requests which we want to ignore. */
+const kConnectHostsToIgnore = new Set(['www.bing.com:443', 'www.google.com:443']);
 
 export class TestProxy {
   readonly HOST: string;
@@ -43,7 +40,7 @@ export class TestProxy {
 
   private readonly _server: ProxyServer;
   private readonly _sockets = new Set<net.Socket>();
-  private _handlers: { event: string, handler: (...args: any[]) => void }[] = [];
+  private _handlers: { event: string; handler: (...args: any[]) => void }[] = [];
 
   static async create(port: number): Promise<TestProxy> {
     const proxy = new TestProxy(port);
@@ -61,46 +58,54 @@ export class TestProxy {
 
   async stop(): Promise<void> {
     this.reset();
-    for (const socket of this._sockets)
+    for (const socket of this._sockets) {
       socket.destroy();
+    }
     this._sockets.clear();
     await new Promise(x => this._server.close(x));
   }
 
-  forwardTo(port: number, options?: { allowConnectRequests?: boolean, removePrefix?: string, preserveHostname?: boolean }) {
+  forwardTo(port: number, options?: { allowConnectRequests?: boolean; removePrefix?: string; preserveHostname?: boolean }) {
     this._prependHandler('request', (req: IncomingMessage) => {
       this.requestUrls.push(req.url);
       this.requestHosts.push(req.headers.host);
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (options?.preserveHostname)
+      if (options?.preserveHostname) {
         url.port = '' + port;
-      else
+      } else {
         url.host = `127.0.0.1:${port}`;
-      if (options?.removePrefix)
+      }
+      if (options?.removePrefix) {
         url.pathname = url.pathname.replace(options.removePrefix, '');
+      }
       req.url = url.toString();
     });
     this._prependHandler('connect', (req: IncomingMessage) => {
-      if (!options?.allowConnectRequests)
+      if (!options?.allowConnectRequests) {
         return;
-      if (kConnectHostsToIgnore.has(req.url))
+      }
+      if (kConnectHostsToIgnore.has(req.url)) {
         return;
+      }
       this.connectHosts.push(req.url);
       req.url = `127.0.0.1:${port}`;
     });
     this._prependHandler('upgrade', (req: IncomingMessage) => {
       this.wsUrls.push(req.url);
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (options?.preserveHostname)
+      if (options?.preserveHostname) {
         url.port = '' + port;
-      else
+      } else {
         url.host = `127.0.0.1:${port}`;
-      if (options?.removePrefix)
+      }
+      if (options?.removePrefix) {
         url.pathname = url.pathname.replace(options.removePrefix, '');
-      if (url.protocol === 'ws:')
+      }
+      if (url.protocol === 'ws:') {
         url.protocol = 'http:';
-      else if (url.protocol === 'wss:')
+      } else if (url.protocol === 'wss:') {
         url.protocol = 'https:';
+      }
       req.url = url.toString();
     });
   }
@@ -109,7 +114,7 @@ export class TestProxy {
     this._server.authenticate = (req: IncomingMessage) => {
       try {
         return handler(req);
-      } catch (e) {
+      } catch {
         return false;
       }
     };
@@ -119,8 +124,9 @@ export class TestProxy {
     this.connectHosts = [];
     this.requestUrls = [];
     this.requestHosts = [];
-    for (const { event, handler } of this._handlers)
+    for (const { event, handler } of this._handlers) {
       this._server.removeListener(event, handler);
+    }
     this._handlers = [];
     this._server.authenticate = undefined;
   }
@@ -132,20 +138,27 @@ export class TestProxy {
 
   private _onSocket(socket: net.Socket) {
     this._sockets.add(socket);
-    // ECONNRESET and HPE_INVALID_EOF_STATE are legit errors given
-    // that tab closing aborts outgoing connections to the server.
+    /**
+     * ECONNRESET and HPE_INVALID_EOF_STATE are legit errors given
+     * that tab closing aborts outgoing connections to the server.
+     */
     socket.on('error', (error: any) => {
-      if (error.code !== 'ECONNRESET' && error.code !== 'HPE_INVALID_EOF_STATE')
+      if (error.code !== 'ECONNRESET' && error.code !== 'HPE_INVALID_EOF_STATE') {
         throw error;
+      }
     });
     socket.once('close', () => this._sockets.delete(socket));
   }
 }
 
 export async function setupSocksForwardingServer({
-  port, forwardPort, allowedTargetPort
+  port,
+  forwardPort,
+  allowedTargetPort,
 }: {
-  port: number, forwardPort: number, allowedTargetPort: number
+  port: number;
+  forwardPort: number;
+  allowedTargetPort: number;
 }) {
   const connectHosts = [];
   const connections = new Map<string, net.Socket>();
@@ -164,8 +177,9 @@ export async function setupSocksForwardingServer({
     target.connect(forwardPort, '127.0.0.1');
     target.on('connect', () => {
       connections.set(payload.uid, target);
-      if (!connectHosts.includes(`${payload.host}:${payload.port}`))
+      if (!connectHosts.includes(`${payload.host}:${payload.port}`)) {
         connectHosts.push(`${payload.host}:${payload.port}`);
+      }
       socksProxy.socketConnected({ uid: payload.uid, host: target.localAddress, port: target.localPort });
     });
   });

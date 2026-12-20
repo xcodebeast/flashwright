@@ -19,8 +19,9 @@ import fs from 'fs';
 import { test, expect } from './playwright-test-fixtures';
 
 test('codemod prints the rewrite of selector-based calls and leaves look-alikes', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'a.spec.ts': `
+  const result = await runCLICommand(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('a', async ({ page }) => {
         await page.click('#submit', { force: true });
@@ -39,7 +40,9 @@ test('codemod prints the rewrite of selector-based calls and leaves look-alikes'
         await page.keyboard.type('hello', { delay: 100 });
       });
     `,
-  }, 'codemod');
+    },
+    'codemod'
+  );
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain(`+        await page.locator('#submit').click({ force: true });`);
   expect(result.stdout).toContain(`+        await page.locator('#name').fill('Ann');`);
@@ -56,8 +59,9 @@ test('codemod prints the rewrite of selector-based calls and leaves look-alikes'
 });
 
 test('codemod lists what it cannot rewrite', async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'a.spec.ts': `
+  const result = await runCLICommand(
+    {
+      'a.spec.ts': `
       import { test } from '@playwright/test';
       test('a', async ({ page }) => {
         const handle = await page.$('#legacy');
@@ -68,7 +72,9 @@ test('codemod lists what it cannot rewrite', async ({ runCLICommand }) => {
         await page.goto('/', { waitUntil: 'networkidle' });
       });
     `,
-  }, 'codemod');
+    },
+    'codemod'
+  );
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain('No selector-based calls to rewrite.');
   expect(result.stdout).toContain('6 calls to change by hand:');
@@ -81,9 +87,11 @@ test('codemod lists what it cannot rewrite', async ({ runCLICommand }) => {
 });
 
 test('codemod --write rewrites files that still pass', async ({ runCLICommand, runInlineTest, server }) => {
-  server.setRoute('/page.html', (req, res) => {
+  server.setRoute('/page.html', (_req, res) => {
     res.setHeader('Content-Type', 'text/html');
-    res.end(`<input id=name><button id=go onclick="document.querySelector('#out').textContent = document.querySelector('#name').value">Go</button><div id=out></div>`);
+    res.end(
+      `<input id=name><button id=go onclick="document.querySelector('#out').textContent = document.querySelector('#name').value">Go</button><div id=out></div>`
+    );
   });
   const files = {
     'a.spec.ts': `

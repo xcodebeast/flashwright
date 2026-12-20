@@ -35,7 +35,7 @@ export class LoadedTrace {
   readonly ordinalToCallId: Map<number, string>;
   readonly callIdToOrdinal: Map<string, number>;
 
-  constructor(model: TraceModel, loader: TraceLoader, ordinals: { ordinalToCallId: Map<number, string>, callIdToOrdinal: Map<string, number> }) {
+  constructor(model: TraceModel, loader: TraceLoader, ordinals: { ordinalToCallId: Map<number, string>; callIdToOrdinal: Map<string, number> }) {
     this.model = model;
     this.loader = loader;
     this.ordinalToCallId = ordinals.ordinalToCallId;
@@ -46,34 +46,39 @@ export class LoadedTrace {
     const ordinal = parseInt(actionId, 10);
     if (!isNaN(ordinal)) {
       const callId = this.ordinalToCallId.get(ordinal);
-      if (callId)
+      if (callId) {
         return this.model.actions.find(a => a.callId === callId);
+      }
     }
     return this.model.actions.find(a => a.callId === actionId);
   }
 }
 
 function ensureTraceOpen(): string {
-  if (!fs.existsSync(traceDir))
+  if (!fs.existsSync(traceDir)) {
     throw new Error(`No trace opened. Run 'npx playwright trace open <file>' first.`);
+  }
   return traceDir;
 }
 
 export async function closeTrace() {
-  if (fs.existsSync(traceDir))
+  if (fs.existsSync(traceDir)) {
     await fs.promises.rm(traceDir, { recursive: true });
+  }
 }
 
 export async function openTrace(traceFile: string) {
   const filePath = path.resolve(traceFile);
-  if (!fs.existsSync(filePath))
+  if (!fs.existsSync(filePath)) {
     throw new Error(`Trace file not found: ${filePath}`);
+  }
   await closeTrace();
   await fs.promises.mkdir(traceDir, { recursive: true });
-  if (filePath.endsWith('.zip'))
+  if (filePath.endsWith('.zip')) {
     await extractTrace(filePath, traceDir);
-  else
+  } else {
     await fs.promises.writeFile(path.join(traceDir, '.link'), filePath, 'utf-8');
+  }
 }
 
 export async function loadTrace(): Promise<LoadedTrace> {
@@ -97,8 +102,9 @@ export async function loadTrace(): Promise<LoadedTrace> {
 
 export function formatTimestamp(ms: number, base: number): string {
   const relative = ms - base;
-  if (relative < 0)
+  if (relative < 0) {
     return '0:00.000';
+  }
   const totalMs = Math.floor(relative);
   const minutes = Math.floor(totalMs / 60000);
   const seconds = Math.floor((totalMs % 60000) / 1000);
@@ -124,8 +130,9 @@ export async function saveOutputFile(fileName: string, content: string | Buffer,
     outFile = explicitOutput;
   } else {
     const resolved = resolveWithinRoot(cliOutputDir, fileName);
-    if (!resolved)
+    if (!resolved) {
       throw new Error(`Attachment name '${fileName}' escapes output directory`);
+    }
     await fs.promises.mkdir(path.dirname(resolved), { recursive: true });
     outFile = resolved;
   }
@@ -133,10 +140,9 @@ export async function saveOutputFile(fileName: string, content: string | Buffer,
   return outFile;
 }
 
-
 export const kActionPhases: ActionPhase[] = ['before', 'action', 'after'];
 
-function buildOrdinalMap(model: TraceModel): { ordinalToCallId: Map<number, string>, callIdToOrdinal: Map<string, number> } {
+function buildOrdinalMap(model: TraceModel): { ordinalToCallId: Map<number, string>; callIdToOrdinal: Map<string, number> } {
   const actions = model.actions.filter(a => a.group !== 'configuration');
   const { rootItem } = buildActionTree(actions);
   const ordinalToCallId = new Map<number, string>();
@@ -146,10 +152,12 @@ function buildOrdinalMap(model: TraceModel): { ordinalToCallId: Map<number, stri
     ordinalToCallId.set(ordinal, item.action.callId);
     callIdToOrdinal.set(item.action.callId, ordinal);
     ordinal++;
-    for (const child of item.children)
+    for (const child of item.children) {
       visit(child);
+    }
   };
-  for (const child of rootItem.children)
+  for (const child of rootItem.children) {
     visit(child);
+  }
   return { ordinalToCallId, callIdToOrdinal };
 }

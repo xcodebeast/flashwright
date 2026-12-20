@@ -37,25 +37,13 @@ export const Recording: React.FC<RecordingProps> = ({ blob, blobUrl, onSave, onC
       <div className='modal'>
         <div className='modal-toolbar'>
           <div className='modal-title'>Recording</div>
-          <ToolbarButton
-            title='Save recording'
-            onClick={handleSave}
-          >
+          <ToolbarButton title='Save recording' onClick={handleSave}>
             <DownloadIcon />
           </ToolbarButton>
-          <ToolbarButton
-            title='Discard'
-            icon='close'
-            onClick={onClose}
-          />
+          <ToolbarButton title='Discard' icon='close' onClick={onClose} />
         </div>
         <div className='modal-body recording-body'>
-          <video
-            className='recording-video'
-            src={blobUrl}
-            controls
-            autoPlay
-          />
+          <video className='recording-video' src={blobUrl} controls autoPlay />
         </div>
       </div>
     </div>

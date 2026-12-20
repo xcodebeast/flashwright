@@ -51,18 +51,20 @@ export class CoverageRecorder {
   }
 
   async install(progress: Progress) {
-    if (this._initScript)
+    if (this._initScript) {
       return;
-    const source = this._moduleExpression(`new (module.exports.CoverageScript())(window, ${JSON.stringify(kCoverageTakeName)}, ${this._sessionId()});`);
+    }
+    const source = this._moduleExpression(
+      `new (module.exports.CoverageScript())(window, ${JSON.stringify(kCoverageTakeName)}, ${this._sessionId()});`
+    );
     this._initScript = await this._context.addInitScript(progress, source);
     await progress.race(this._context.safeNonStallingEvaluateInAllFrames(source, 'main'));
   }
 
   async uninstall() {
-    await Promise.all([
-      this._initScript?.dispose(),
-      this._context.safeNonStallingEvaluateInAllFrames(coverageDisposeExpression, 'main'),
-    ]).catch(() => {});
+    await Promise.all([this._initScript?.dispose(), this._context.safeNonStallingEvaluateInAllFrames(coverageDisposeExpression, 'main')]).catch(
+      () => {}
+    );
   }
 
   async flush(progress: Progress) {
@@ -76,59 +78,72 @@ export class CoverageRecorder {
       return;
     }
     await this.flush(progress);
-    if (this._stashError)
+    if (this._stashError) {
       throw this._stashError;
+    }
     this._stashedChunkIds.clear();
-    if (!this._coverage.size)
+    if (!this._coverage.size) {
       return;
+    }
     const sorted = sortedIstanbulCoverage(this._coverage);
     this._coverage.clear();
     return JSON.stringify(sorted);
   }
 
   async collectFromPage(page: Page) {
-    if (page.isStorageStatePage)
+    if (page.isStorageStatePage) {
       return;
-    // A page that is going away may never answer.
+    }
+    /** A page that is going away may never answer. */
     await Promise.race([page.closedPromise, this._collectFromPage(page)]);
   }
 
   private async _collectFromPage(page: Page) {
-    await Promise.all(page.frames().map(async frame => {
-      const chunks: string[] = await frame.nonStallingRawEvaluateInExistingMainContext(coverageTakeExpression).catch(error => this._takeFailed(error));
-      for (const json of chunks)
-        this._append(json);
-    }));
+    await Promise.all(
+      page.frames().map(async frame => {
+        const chunks: string[] = await frame
+          .nonStallingRawEvaluateInExistingMainContext(coverageTakeExpression)
+          .catch(error => this._takeFailed(error));
+        for (const json of chunks) {
+          this._append(json);
+        }
+      })
+    );
   }
 
   private async _harvestOriginsWithoutPage(progress: Progress) {
-    if (this._context.isClosingOrClosed())
+    if (this._context.isClosingOrClosed()) {
       return;
+    }
     const liveOrigins = new Set<string>();
     for (const page of this._context.pages()) {
       for (const frame of page.frames()) {
         const origin = frame.origin();
-        if (origin)
+        if (origin) {
           liveOrigins.add(origin);
+        }
       }
     }
-    // The origins that still have a page were drained by the sweep above.
+    /** The origins that still have a page were drained by the sweep above. */
     const origins = new Set([...this._context.visitedOrigins()].filter(origin => !liveOrigins.has(origin)));
-    if (!origins.size)
+    if (!origins.size) {
       return;
+    }
     const source = this._moduleExpression(`return (module.exports.takeCoverageStashes())(window, ${this._sessionId()});`);
     await this._context.visitOrigins(progress, origins, async frame => {
       const chunks: string[] = await frame.evaluateExpression(progress, source, { world: 'main' }).catch(error => this._takeFailed(error));
-      for (const json of chunks)
+      for (const json of chunks) {
         this._append(json);
+      }
     });
   }
 
-  // Evaluation fails for pages on their way out, only the stash error matters.
+  /** Evaluation fails for pages on their way out, only the stash error matters. */
   private _takeFailed(error: Error): string[] {
     const message = error.message?.split('\n')[0].replace(/^Error: /, '');
-    if (message?.includes(kCoverageStashError))
+    if (message?.includes(kCoverageStashError)) {
       this._stashError ??= new Error(message);
+    }
     return [];
   }
 
@@ -136,12 +151,12 @@ export class CoverageRecorder {
     try {
       const chunk: IstanbulCoverageChunk = JSON.parse(json);
       if (chunk.id) {
-        if (this._stashedChunkIds.has(chunk.id))
+        if (this._stashedChunkIds.has(chunk.id)) {
           return;
+        }
         this._stashedChunkIds.add(chunk.id);
       }
       mergeIstanbulCoverage(this._coverage, chunk.data);
-    } catch {
-    }
+    } catch {}
   }
 }

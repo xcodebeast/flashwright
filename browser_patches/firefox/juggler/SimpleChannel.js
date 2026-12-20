@@ -1,10 +1,12 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
+/** This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 "use strict";
-// Note: this file should be loadabale with eval() into worker environment.
-// Avoid Components.*, ChromeUtils and global const variables.
+/**
+ * Note: this file should be loadabale with eval() into worker environment.
+ * Avoid Components.*, ChromeUtils and global const variables.
+ */
 
 const SIMPLE_CHANNEL_MESSAGE_NAME = 'juggler:simplechannel';
 
@@ -25,9 +27,11 @@ class SimpleChannel {
     this._disposed = false;
 
     this._bufferedResponses = new Map();
-    // This is a "unique" identifier of this end of the channel. Two SimpleChannel instances
-    // on the same end of the channel (e.g. two content processes) must not have the same id.
-    // This way, the other end can distinguish between the old peer with a new transport and a new peer.
+    /**
+     * This is a "unique" identifier of this end of the channel. Two SimpleChannel instances
+     * on the same end of the channel (e.g. two content processes) must not have the same id.
+     * This way, the other end can distinguish between the old peer with a new transport and a new peer.
+     */
     this._uid = uid;
     this._connectedToUID = undefined;
   }
@@ -54,15 +58,17 @@ class SimpleChannel {
 
   setTransport(transport) {
     this.transport = transport;
-    // connection handshake:
-    // 1. There are two channel ends in different processes.
-    // 2. Both ends start in the `ready = false` state, meaning that they will
-    //    not send any messages over transport.
-    // 3. Once channel end is created, it sends { ack: `READY` } message to the other end.
-    // 4. Eventually, at least one of the ends receives { ack: `READY` } message and responds with
-    //    { ack: `READY_ACK` }. We assume at least one of the ends will receive { ack: "READY" } event from the other, since
-    //    channel ends have a "parent-child" relation, i.e. one end is always created before the other one.
-    // 5. Once channel end receives either { ack: `READY` } or { ack: `READY_ACK` }, it transitions to `ready` state.
+    /**
+     * connection handshake:
+     * 1. There are two channel ends in different processes.
+     * 2. Both ends start in the `ready = false` state, meaning that they will
+     *    not send any messages over transport.
+     * 3. Once channel end is created, it sends { ack: `READY` } message to the other end.
+     * 4. Eventually, at least one of the ends receives { ack: `READY` } message and responds with
+     *    { ack: `READY_ACK` }. We assume at least one of the ends will receive { ack: "READY" } event from the other, since
+     *    channel ends have a "parent-child" relation, i.e. one end is always created before the other one.
+     * 5. Once channel end receives either { ack: `READY` } or { ack: `READY_ACK` }, it transitions to `ready` state.
+     */
     this.transport.sendMessage({ ack: 'READY', uid: this._uid });
   }
 
@@ -78,7 +84,7 @@ class SimpleChannel {
   }
 
   _setTimeout(cb, timeout) {
-    // Lazy load on first call.
+    /** Lazy load on first call. */
     this._setTimeout = ChromeUtils.importESModule('resource://gre/modules/Timer.sys.mjs').setTimeout;
     this._setTimeout(cb, timeout);
   }
@@ -162,14 +168,16 @@ class SimpleChannel {
 
   _onMessage(data) {
     if (data?.ack === 'READY') {
-      // The "READY" and "READY_ACK" messages are a part of initialization sequence.
-      // This sequence happens when:
-      // 1. A new SimpleChannel instance is getting initialized on the other end.
-      //    In this case, it will have a different UID and we must clear
-      //    `this._bufferedResponses` since they are no longer relevant.
-      // 2. A new transport is assigned to communicate between 2 SimpleChannel instances.
-      //    In this case, we MUST NOT clear `this._bufferedResponses` since they are used
-      //    to address the double-dispatch issue.
+      /**
+       * The "READY" and "READY_ACK" messages are a part of initialization sequence.
+       * This sequence happens when:
+       * 1. A new SimpleChannel instance is getting initialized on the other end.
+       *    In this case, it will have a different UID and we must clear
+       *    `this._bufferedResponses` since they are no longer relevant.
+       * 2. A new transport is assigned to communicate between 2 SimpleChannel instances.
+       *    In this case, we MUST NOT clear `this._bufferedResponses` since they are used
+       *    to address the double-dispatch issue.
+       */
       if (this._connectedToUID !== data.uid)
         this._bufferedResponses.clear();
       this._connectedToUID = data.uid;
@@ -199,8 +207,10 @@ class SimpleChannel {
       this.transport.sendMessage({ ack: 'RESPONSE_ACK', responseId: data.responseId });
       const message = this._pendingMessages.get(data.responseId);
       if (!message) {
-        // During cross-process navigation, we might receive a response for
-        // the message sent by another process.
+        /**
+         * During cross-process navigation, we might receive a response for
+         * the message sent by another process.
+         */
         return;
       }
       this._pendingMessages.delete(data.responseId);
@@ -209,12 +219,14 @@ class SimpleChannel {
       else
         message.resolve(data.result);
     } else if (data.requestId) {
-      // When the underlying transport gets replaced, some responses might
-      // not get delivered. As a result, sender will repeat the same request once
-      // a new transport gets set.
-      //
-      // If this request was already processed, we can fulfill it with the cached response
-      // and fast-return.
+      /**
+       * When the underlying transport gets replaced, some responses might
+       * not get delivered. As a result, sender will repeat the same request once
+       * a new transport gets set.
+       *
+       * If this request was already processed, we can fulfill it with the cached response
+       * and fast-return.
+       */
       if (this._bufferedResponses.has(data.requestId)) {
         this.transport.sendMessage(this._bufferedResponses.get(data.requestId));
         return;
@@ -239,9 +251,11 @@ class SimpleChannel {
       } catch (error) {
         response = {responseId: data.requestId, error: `error in channel "${this._name}": exception while running method "${data.methodName}" in namespace "${namespace}": ${error.message} ${error.stack}`};
       }
-      // The connection might have changed during the ASYNCHRONOUS handler execution.
-      // We only need to buffer & send response if we are connected to the same
-      // end.
+      /**
+       * The connection might have changed during the ASYNCHRONOUS handler execution.
+       * We only need to buffer & send response if we are connected to the same
+       * end.
+       */
       if (connectedToUID === this._connectedToUID) {
         this._bufferedResponses.set(data.requestId, response);
         this.transport.sendMessage(response);

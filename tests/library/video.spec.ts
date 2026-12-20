@@ -21,7 +21,7 @@ import { expect, browserTest as it } from '../config/browserTest';
 import { ensureSomeFrames, parseTraceRaw } from '../config/utils';
 import { VideoPlayer } from './videoPlayer';
 
-type Pixel = { r: number, g: number, b: number, alpha: number };
+type Pixel = { r: number; g: number; b: number; alpha: number };
 type PixelPredicate = (pixel: Pixel) => boolean;
 
 function isAlmostRed({ r, g, b, alpha }: Pixel): boolean {
@@ -33,13 +33,10 @@ function isAlmostBlack({ r, g, b, alpha }: Pixel): boolean {
 }
 
 function isAlmostGray({ r, g, b, alpha }: Pixel): boolean {
-  return r > 70 && r < 185 &&
-    g > 70 && g < 185 &&
-    b > 70 && b < 185 &&
-    alpha === 255;
+  return r > 70 && r < 185 && g > 70 && g < 185 && b > 70 && b < 185 && alpha === 255;
 }
 
-function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel|undefined {
+function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel | undefined {
   for (let i = 0, n = pixels.length; i < n; i += 4) {
     const pixel = {
       r: pixels[i],
@@ -47,8 +44,9 @@ function findPixel(pixels: Buffer, pixelPredicate: PixelPredicate): Pixel|undefi
       b: pixels[i + 2],
       alpha: pixels[i + 3],
     };
-    if (pixelPredicate(pixel))
+    if (pixelPredicate(pixel)) {
       return pixel;
+    }
   }
   return undefined;
 }
@@ -60,13 +58,13 @@ function everyPixel(pixels: Buffer, pixelPredicate: PixelPredicate) {
 
 function expectAll(pixels: Buffer, pixelPredicate: PixelPredicate) {
   const badPixel = findPixel(pixels, pixel => !pixelPredicate(pixel));
-  if (!badPixel)
+  if (!badPixel) {
     return;
+  }
   const rgba = [badPixel.r, badPixel.g, badPixel.b, badPixel.alpha].join(', ');
-  throw new Error([
-    `Expected all pixels to satisfy ${pixelPredicate.name}, found bad pixel (${rgba})`,
-    `Actual pixels=[${pixels.join(',')}]`,
-  ].join('\n'));
+  throw new Error(
+    [`Expected all pixels to satisfy ${pixelPredicate.name}, found bad pixel (${rgba})`, `Actual pixels=[${pixels.join(',')}]`].join('\n')
+  );
 }
 
 function findVideos(videoDir: string) {
@@ -74,11 +72,11 @@ function findVideos(videoDir: string) {
   return files.filter(file => file.endsWith('webm')).map(file => path.join(videoDir, file));
 }
 
-function expectRedFrames(videoFile: string, size: { width: number, height: number }) {
+function expectRedFrames(videoFile: string, size: { width: number; height: number }) {
   expectFrames(videoFile, size, isAlmostRed);
 }
 
-function expectFrames(videoFile: string, size: { width: number, height: number }, pixelPredicate: PixelPredicate) {
+function expectFrames(videoFile: string, size: { width: number; height: number }, pixelPredicate: PixelPredicate) {
   const videoPlayer = new VideoPlayer(videoFile);
   const duration = videoPlayer.duration;
   expect(duration).toBeGreaterThan(0);
@@ -110,19 +108,19 @@ it.describe('screencast', () => {
     await browser.newContext({ recordVideo: {} });
   });
 
-  it('should capture static page', async ({ browser, browserName, trace, headless, isWindows }, testInfo) => {
-    // Firefox does not have a mobile variant and has a large minimum size (500 on windows and 450 elsewhere).
+  it('should capture static page', async ({ browser, browserName, trace: _trace, headless: _headless, isWindows: _isWindows }, testInfo) => {
+    /** Firefox does not have a mobile variant and has a large minimum size (500 on windows and 450 elsewhere). */
     const size = browserName === 'firefox' ? { width: 500, height: 400 } : { width: 320, height: 240 };
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
-        size
+        size,
       },
       viewport: size,
     });
     const page = await context.newPage();
 
-    await page.evaluate(() => document.body.style.backgroundColor = 'red');
+    await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
     await ensureSomeFrames(page);
     await context.close();
 
@@ -151,25 +149,23 @@ it.describe('screencast', () => {
 
   it('should continue recording main page after popup closes', async ({ browser, browserName }, testInfo) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30837' });
-    // Firefox does not have a mobile variant and has a large minimum size (500 on windows and 450 elsewhere).
+    /** Firefox does not have a mobile variant and has a large minimum size (500 on windows and 450 elsewhere). */
     const size = browserName === 'firefox' ? { width: 500, height: 400 } : { width: 320, height: 240 };
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
-        size
+        size,
       },
       viewport: size,
     });
     const page = await context.newPage();
     await page.setContent('<a target=_blank href="about:blank">clickme</a>');
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      await page.click('a'),
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), await page.click('a')]);
     await popup.close();
 
     await page.evaluate(() => {
-      document.body.textContent = ''; // remove link
+      /** remove link */
+      document.body.textContent = '';
       document.body.style.backgroundColor = 'red';
     });
     await ensureSomeFrames(page);
@@ -185,12 +181,12 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
     const page = await context.newPage();
-    await page.evaluate(() => document.body.style.backgroundColor = 'red');
+    await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
     const path = await page.video()!.path();
     expect(path).toContain(videosPath);
     await context.close();
@@ -203,13 +199,13 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
     const page = await context.newPage();
     const deletePromise = page.video().delete();
-    await page.evaluate(() => document.body.style.backgroundColor = 'red');
+    await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
     await ensureSomeFrames(page);
     await context.close();
 
@@ -224,7 +220,7 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
@@ -242,7 +238,7 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
@@ -260,7 +256,7 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
@@ -276,26 +272,23 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: videosPath,
-        size
+        size,
       },
       viewport: size,
     });
     const page = await context.newPage();
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate('window.open("about:blank")')
-    ]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate('window.open("about:blank")')]);
     const path = await popup.video()!.path();
     expect(path).toContain(videosPath);
     await context.close();
     expect(fs.existsSync(path)).toBeTruthy();
   });
 
-  it('should capture navigation', async ({ browser, browserName, server, trace }, testInfo) => {
+  it('should capture navigation', async ({ browser, browserName: _browserName, server, trace: _trace }, testInfo) => {
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
-        size: { width: 1280, height: 720 }
+        size: { width: 1280, height: 720 },
       },
     });
     const page = await context.newPage();
@@ -312,7 +305,7 @@ it.describe('screencast', () => {
     expect(duration).toBeGreaterThan(0);
 
     {
-      // Find a frame with all almost-black pixels.
+      /** Find a frame with all almost-black pixels. */
       const frame = videoPlayer.findFrame(pixels => everyPixel(pixels, isAlmostBlack));
       expect(frame).not.toBeUndefined();
     }
@@ -323,12 +316,12 @@ it.describe('screencast', () => {
     }
   });
 
-  it('should capture css transformation', async ({ browser, server, headless, browserName, platform, trace }, testInfo) => {
+  it('should capture css transformation', async ({ browser, server, headless, browserName, platform, trace: _trace }, testInfo) => {
     it.fixme(!headless, 'Fails on headed');
     it.fixme(browserName === 'webkit' && platform === 'win32');
 
     const size = { width: 600, height: 400 };
-    // Set viewport equal to screencast frame size to avoid scaling.
+    /** Set viewport equal to screencast frame size to avoid scaling. */
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
@@ -369,13 +362,12 @@ it.describe('screencast', () => {
     await page.goto(server.EMPTY_PAGE);
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
-      page.evaluate(() => { window.open('about:blank'); }),
+      page.evaluate(() => {
+        window.open('about:blank');
+      }),
     ]);
-    await popup.evaluate(() => document.body.style.backgroundColor = 'red');
-    await Promise.all([
-      ensureSomeFrames(page),
-      ensureSomeFrames(popup),
-    ]);
+    await popup.evaluate(() => (document.body.style.backgroundColor = 'red'));
+    await Promise.all([ensureSomeFrames(page), ensureSomeFrames(popup)]);
     await context.close();
 
     const pageVideoFile = await page.video().path();
@@ -394,7 +386,7 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
-        // Set size to 1/2 of the viewport.
+        /** Set size to 1/2 of the viewport. */
         size: { width: 320, height: 240 },
       },
       viewport: { width: 640, height: 480 },
@@ -402,7 +394,7 @@ it.describe('screencast', () => {
     const page = await context.newPage();
 
     await page.goto(server.PREFIX + '/checkerboard.html');
-    // Update the picture to ensure enough frames are generated.
+    /** Update the picture to ensure enough frames are generated. */
     await page.$eval('.container', container => {
       container.firstElementChild.classList.remove('red');
     });
@@ -489,12 +481,14 @@ it.describe('screencast', () => {
   });
 
   it('should throw on invalid fps', async ({ browser }, testInfo) => {
-    const error = await browser.newContext({
-      recordVideo: {
-        dir: testInfo.outputPath(''),
-        fps: 0,
-      },
-    }).catch(e => e);
+    const error = await browser
+      .newContext({
+        recordVideo: {
+          dir: testInfo.outputPath(''),
+          fps: 0,
+        },
+      })
+      .catch(e => e);
     expect(error.message).toContain('"recordVideo.fps" must be a positive number, got 0');
   });
 
@@ -505,7 +499,7 @@ it.describe('screencast', () => {
       recordVideo: {
         dir: testInfo.outputPath(''),
       },
-      viewport: null
+      viewport: null,
     });
 
     const page = await context.newPage();
@@ -518,8 +512,11 @@ it.describe('screencast', () => {
     expect(videoPlayer.videoHeight).toBe(600);
   });
 
-  it('should capture static page in persistent context @smoke', async ({ launchPersistent, browserName, trace, isMac }, testInfo) => {
-    it.skip(browserName === 'webkit' && isMac && process.arch === 'arm64', 'Is only failing on self-hosted github actions runner on M1 mac; not reproducible locally');
+  it('should capture static page in persistent context @smoke', async ({ launchPersistent, browserName, trace: _trace, isMac }, testInfo) => {
+    it.skip(
+      browserName === 'webkit' && isMac && process.arch === 'arm64',
+      'Is only failing on self-hosted github actions runner on M1 mac; not reproducible locally'
+    );
     const size = { width: 600, height: 400 };
     const { context, page } = await launchPersistent({
       recordVideo: {
@@ -529,7 +526,7 @@ it.describe('screencast', () => {
       viewport: size,
     });
 
-    await page.evaluate(() => document.body.style.backgroundColor = 'red');
+    await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
     await ensureSomeFrames(page);
     await context.close();
 
@@ -547,7 +544,7 @@ it.describe('screencast', () => {
     }
   });
 
-  it('should emulate an iphone', async ({ contextFactory, playwright, browserName }, testInfo) => {
+  it('should emulate an iphone', async ({ contextFactory, playwright, browserName: _browserName }, testInfo) => {
     const device = playwright.devices['iPhone 6'];
     const context = await contextFactory({
       ...device,
@@ -582,7 +579,10 @@ it.describe('screencast', () => {
     await browser.close();
 
     const file = testInfo.outputPath('saved-video-');
-    const saveResult = await page.video().saveAs(file).catch(e => e);
+    const saveResult = await page
+      .video()
+      .saveAs(file)
+      .catch(e => e);
     expect(saveResult.message).toContain('browser has been closed');
   });
 
@@ -603,7 +603,10 @@ it.describe('screencast', () => {
     await (browser as any)._channel.killForTests();
 
     const file = testInfo.outputPath('saved-video-');
-    const saveResult = await page.video().saveAs(file).catch(e => e);
+    const saveResult = await page
+      .video()
+      .saveAs(file)
+      .catch(e => e);
     expect(saveResult.message).toContain('rowser has been closed');
   });
 
@@ -633,36 +636,40 @@ it.describe('screencast', () => {
     expect(videoPlayer.videoHeight).toBe(240);
   });
 
-  it('should close ffmpeg even if there were no frames', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39872' }
-  }, async ({ browserType }, testInfo) => {
-    const size = { width: 320, height: 240 };
-    const browser = await browserType.launch();
+  it(
+    'should close ffmpeg even if there were no frames',
+    {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/39872' },
+    },
+    async ({ browserType }, testInfo) => {
+      const size = { width: 320, height: 240 };
+      const browser = await browserType.launch();
 
-    const videoDir = testInfo.outputPath('');
-    const context = await browser.newContext({
-      recordVideo: {
-        dir: videoDir,
-        size,
-      },
-      viewport: size,
-    });
+      const videoDir = testInfo.outputPath('');
+      const context = await browser.newContext({
+        recordVideo: {
+          dir: videoDir,
+          size,
+        },
+        viewport: size,
+      });
 
-    const page1 = await context.newPage();
-    await page1.close();
+      const page1 = await context.newPage();
+      await page1.close();
 
-    const page2 = await context.newPage();
-    await page2.close();
+      const page2 = await context.newPage();
+      await page2.close();
 
-    await context.close();
-    await browser.close();
+      await context.close();
+      await browser.close();
 
-    const videoFiles = findVideos(videoDir);
-    expect(videoFiles.length).toBe(2);
-  });
+      const videoFiles = findVideos(videoDir);
+      expect(videoFiles.length).toBe(2);
+    }
+  );
 
   it('should not create video for internal pages', async ({ browser, server }, testInfo) => {
-    server.setRoute('/empty.html', (req, res) => {
+    server.setRoute('/empty.html', (_req, res) => {
       res.setHeader('Set-Cookie', 'name=value');
       res.end();
     });
@@ -670,8 +677,8 @@ it.describe('screencast', () => {
     const videoDir = testInfo.outputPath('');
     const context = await browser.newContext({
       recordVideo: {
-        dir: videoDir
-      }
+        dir: videoDir,
+      },
     });
 
     const page = await context.newPage();
@@ -687,7 +694,7 @@ it.describe('screencast', () => {
     expect(files.length).toBe(1);
   });
 
-  it('should capture full viewport', async ({ browserType, browserName, isWindows, headless, isHeadlessShell }, testInfo) => {
+  it('should capture full viewport', async ({ browserType, browserName, isWindows, headless: _headless, isHeadlessShell }, testInfo) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22411' });
     it.fixme(browserName === 'chromium' && !isHeadlessShell, 'The square is not on the video');
     it.fixme(browserName === 'firefox' && isWindows, 'https://github.com/microsoft/playwright/issues/14405');
@@ -716,17 +723,30 @@ it.describe('screencast', () => {
     expect(videoPlayer.videoWidth).toBe(size.width);
     expect(videoPlayer.videoHeight).toBe(size.height);
 
-    // Bottom right corner should be part of the red border.
-    // However, headed browsers on mac have rounded corners, so offset by 10.
+    /**
+     * Bottom right corner should be part of the red border.
+     * However, headed browsers on mac have rounded corners, so offset by 10.
+     */
     const pixels = videoPlayer.seekLastFrame({ x: size.width - 20, y: size.height - 20 }).data;
     expectAll(pixels, isAlmostRed);
   });
 
-  it('should capture full viewport on hidpi', async ({ browserType, browserName, headless, isWindows, isLinux, isHeadlessShell, channel }, testInfo) => {
+  it('should capture full viewport on hidpi', async ({
+    browserType,
+    browserName,
+    headless,
+    isWindows,
+    isLinux,
+    isHeadlessShell,
+    channel,
+  }, testInfo) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22411' });
     it.fixme(browserName === 'chromium' && !isHeadlessShell, 'The square is not on the video');
     it.fixme(browserName === 'firefox' && isWindows, 'https://github.com/microsoft/playwright/issues/14405');
-    it.fixme(browserName === 'webkit' && !headless && (isLinux || (isWindows && channel === 'webkit-wsl')), 'https://github.com/microsoft/playwright/issues/22617');
+    it.fixme(
+      browserName === 'webkit' && !headless && (isLinux || (isWindows && channel === 'webkit-wsl')),
+      'https://github.com/microsoft/playwright/issues/22617'
+    );
     const size = { width: 600, height: 400 };
     const browser = await browserType.launch();
 
@@ -753,8 +773,10 @@ it.describe('screencast', () => {
     expect(videoPlayer.videoWidth).toBe(size.width);
     expect(videoPlayer.videoHeight).toBe(size.height);
 
-    // Bottom right corner should be part of the red border.
-    // However, headed browsers on mac have rounded corners, so offset by 10.
+    /**
+     * Bottom right corner should be part of the red border.
+     * However, headed browsers on mac have rounded corners, so offset by 10.
+     */
     const pixels = videoPlayer.seekLastFrame({ x: size.width - 20, y: size.height - 20 }).data;
     expectAll(pixels, isAlmostRed);
   });
@@ -770,14 +792,14 @@ it.describe('screencast', () => {
     const context = await browser.newContext({
       recordVideo: {
         dir: testInfo.outputPath(''),
-        size
+        size,
       },
       viewport: size,
     });
     await context.tracing.start({ screenshots: true });
     const page = await context.newPage();
 
-    await page.evaluate(() => document.body.style.backgroundColor = 'red');
+    await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
     await ensureSomeFrames(page);
     await context.tracing.stop({ path: traceFile });
     await context.close();
@@ -791,7 +813,8 @@ it.describe('screencast', () => {
     const image = jpegjs.decode(buffer);
     expect(image.width).toBe(size.width);
     expect(image.height).toBe(size.height);
-    const offset = size.width * size.height / 2 * 4 + size.width * 4 / 2; // Center should be red.
+    /** Center should be red. */
+    const offset = ((size.width * size.height) / 2) * 4 + (size.width * 4) / 2;
     const pixel: Pixel = {
       r: image.data.readUInt8(offset),
       g: image.data.readUInt8(offset + 1),
@@ -800,7 +823,6 @@ it.describe('screencast', () => {
     };
     expect(isAlmostRed(pixel)).toBe(true);
   });
-
 });
 
 it('should saveAs video', async ({ browser }, testInfo) => {
@@ -811,12 +833,12 @@ it('should saveAs video', async ({ browser }, testInfo) => {
   const context = await browser.newContext({
     recordVideo: {
       dir: videosPath,
-      size
+      size,
     },
     viewport: size,
   });
   const page = await context.newPage();
-  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await page.evaluate(() => (document.body.style.backgroundColor = 'red'));
   await ensureSomeFrames(page);
   await context.close();
 

@@ -1,4 +1,4 @@
-/*
+/**
   Copyright (c) Microsoft Corporation.
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +12,7 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License.
-*/
+ */
 
 import './callLog.css';
 import * as React from 'react';
@@ -24,48 +24,71 @@ export type CallLogProps = {
   log: CallLog[];
 };
 
-export const CallLogView: React.FC<CallLogProps> = ({
-  log,
-}) => {
+export const CallLogView: React.FC<CallLogProps> = ({ log }) => {
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
   const [expandOverrides, setExpandOverrides] = React.useState<Map<string, boolean>>(new Map());
   React.useLayoutEffect(() => {
-    if (log.find(callLog => callLog.reveal))
+    if (log.find(callLog => callLog.reveal)) {
       messagesEndRef.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
   }, [messagesEndRef, log]);
-  return <div className='call-log' style={{ flex: 'auto' }}>
-    {log.map(callLog => {
-      const expandOverride = expandOverrides.get(callLog.id);
-      const isExpanded = typeof expandOverride === 'boolean' ? expandOverride : callLog.status !== 'done';
-      return <div className={clsx('call-log-call', callLog.status)} key={callLog.id}>
-        <div className='call-log-call-header'>
-          <span className={clsx('codicon', `codicon-chevron-${isExpanded ? 'down' : 'right'}`)} style={{ cursor: 'pointer' }}onClick={() => {
-            const newOverrides = new Map(expandOverrides);
-            newOverrides.set(callLog.id, !isExpanded);
-            setExpandOverrides(newOverrides);
-          }}></span>
-          { callLog.subtitle ? callLog.title + ' ' : callLog.title }
-          { callLog.subtitle ? <span className='call-log-details'><span className='call-log-subtitle' title={callLog.subtitle}>{callLog.subtitle}</span></span> : undefined }
-          <span className={clsx('codicon', iconClass(callLog))}></span>
-          { typeof callLog.duration === 'number' ? <span className='call-log-time'>— {msToString(callLog.duration)}</span> : undefined}
-        </div>
-        { (isExpanded ? callLog.messages : []).map((message, i) => {
-          return <div className='call-log-message' key={i}>
-            { message.trim() }
-          </div>;
-        })}
-        { !!callLog.error && <div className='call-log-message error' hidden={!isExpanded}>{ callLog.error }</div> }
-      </div>;
-    })}
-    <div ref={messagesEndRef}></div>
-  </div>;
+  return (
+    <div className='call-log' style={{ flex: 'auto' }}>
+      {log.map(callLog => {
+        const expandOverride = expandOverrides.get(callLog.id);
+        const isExpanded = typeof expandOverride === 'boolean' ? expandOverride : callLog.status !== 'done';
+        return (
+          <div className={clsx('call-log-call', callLog.status)} key={callLog.id}>
+            <div className='call-log-call-header'>
+              <span
+                className={clsx('codicon', `codicon-chevron-${isExpanded ? 'down' : 'right'}`)}
+                style={{ cursor: 'pointer' }}
+                onClick={() => {
+                  const newOverrides = new Map(expandOverrides);
+                  newOverrides.set(callLog.id, !isExpanded);
+                  setExpandOverrides(newOverrides);
+                }}
+              ></span>
+              {callLog.subtitle ? callLog.title + ' ' : callLog.title}
+              {callLog.subtitle ? (
+                <span className='call-log-details'>
+                  <span className='call-log-subtitle' title={callLog.subtitle}>
+                    {callLog.subtitle}
+                  </span>
+                </span>
+              ) : undefined}
+              <span className={clsx('codicon', iconClass(callLog))}></span>
+              {typeof callLog.duration === 'number' ? <span className='call-log-time'>— {msToString(callLog.duration)}</span> : undefined}
+            </div>
+            {(isExpanded ? callLog.messages : []).map((message, i) => {
+              return (
+                <div className='call-log-message' key={i}>
+                  {message.trim()}
+                </div>
+              );
+            })}
+            {!!callLog.error && (
+              <div className='call-log-message error' hidden={!isExpanded}>
+                {callLog.error}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div ref={messagesEndRef}></div>
+    </div>
+  );
 };
 
 function iconClass(callLog: CallLog): string {
   switch (callLog.status) {
-    case 'done': return 'codicon-check';
-    case 'in-progress': return 'codicon-clock';
-    case 'paused': return 'codicon-debug-pause';
-    case 'error': return 'codicon-error';
+    case 'done':
+      return 'codicon-check';
+    case 'in-progress':
+      return 'codicon-clock';
+    case 'paused':
+      return 'codicon-debug-pause';
+    case 'error':
+      return 'codicon-error';
   }
 }

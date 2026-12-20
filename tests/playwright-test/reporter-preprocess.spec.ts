@@ -17,9 +17,10 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('preprocess sees the filtered corpus, can skip tests, and records the caller location', async ({ runInlineTest }) => {
-  // preprocess runs between project setup and onBegin and sees the .only-narrowed corpus.
-  const only = await runInlineTest({
-    'reporter.ts': `
+  /** preprocess runs between project setup and onBegin and sees the .only-narrowed corpus. */
+  const only = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           console.log('%% plan: ' + suite.allTests().map(t => t.title).join(','));
@@ -37,27 +38,30 @@ test('preprocess sees the filtered corpus, can skip tests, and records the calle
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('ignored-by-only', async () => {});
       test.only('run-me', async () => {});
       test.only('skip-me', async () => { throw new Error('should not run'); });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(only.exitCode).toBe(0);
   expect(only.outputLines).toEqual([
     'plan: run-me,skip-me',
     'onBegin: run-me,skip-me',
     'end run-me status=passed expected=passed ann= loc=none',
-    // The skip annotation location points at the reporter's `testRun.skip(...)` call (line 6 of reporter.ts).
+    /** The skip annotation location points at the reporter's `testRun.skip(...)` call (line 6 of reporter.ts). */
     'end skip-me status=skipped expected=skipped ann=skip:planned skip loc=reporter.ts:6',
   ]);
 
-  // preprocess respects --grep.
-  const grep = await runInlineTest({
-    'reporter.ts': `
+  /** preprocess respects --grep. */
+  const grep = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite }) {
           console.log('%% plan: ' + suite.allTests().map(t => t.title).join(','));
@@ -65,19 +69,22 @@ test('preprocess sees the filtered corpus, can skip tests, and records the calle
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('foo-one', async () => {});
       test('bar-two', async () => {});
     `,
-  }, { reporter: '', workers: 1, grep: 'foo' });
+    },
+    { reporter: '', workers: 1, grep: 'foo' }
+  );
   expect(grep.exitCode).toBe(0);
   expect(grep.outputLines).toEqual(['plan: foo-one']);
 
-  // preprocess respects --project.
-  const project = await runInlineTest({
-    'reporter.ts': `
+  /** preprocess respects --project. */
+  const project = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite }) {
           console.log('%% plan projects: ' + suite.suites.map(s => s.title).join(','));
@@ -85,24 +92,27 @@ test('preprocess sees the filtered corpus, can skip tests, and records the calle
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter.ts',
         projects: [{ name: 'one' }, { name: 'two' }],
       };
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('t', async () => {});
     `,
-  }, { reporter: '', workers: 1, project: 'one' });
+    },
+    { reporter: '', workers: 1, project: 'one' }
+  );
   expect(project.exitCode).toBe(0);
   expect(project.outputLines).toEqual(['plan projects: one']);
 });
 
 test('TestCase.exclude and Suite.exclude remove entries from the run and report', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           for (const t of suite.allTests())
@@ -122,8 +132,8 @@ test('TestCase.exclude and Suite.exclude remove entries from the run and report'
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('kept', async () => {});
       test('excluded-test', async () => { throw new Error('should not run'); });
@@ -131,18 +141,18 @@ test('TestCase.exclude and Suite.exclude remove entries from the run and report'
         test('doomed', async () => { throw new Error('should not run'); });
       });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'begin: kept',
-    'ran kept',
-  ]);
+  expect(result.outputLines).toEqual(['begin: kept', 'ran kept']);
 });
 
 test('Suite.skip cascades to all descendants', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           const visit = (s) => {
@@ -157,8 +167,8 @@ test('Suite.skip cascades to all descendants', async ({ runInlineTest }) => {
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test.describe('doomed', () => {
         test('one', async () => { throw new Error('nope'); });
@@ -166,19 +176,18 @@ test('Suite.skip cascades to all descendants', async ({ runInlineTest }) => {
       });
       test('keep', async () => {});
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines.sort()).toEqual([
-    'keep:passed:passed',
-    'one:skipped:skipped',
-    'two:skipped:skipped',
-  ]);
+  expect(result.outputLines.sort()).toEqual(['keep:passed:passed', 'one:skipped:skipped', 'two:skipped:skipped']);
 });
 
 test('TestRun methods throw outside preprocess, and the root suite cannot be excluded', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           this.testRun = testRun;
@@ -207,12 +216,14 @@ test('TestRun methods throw outside preprocess, and the root suite cannot be exc
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('t', async () => {});
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -229,8 +240,9 @@ test('TestRun methods throw outside preprocess, and the root suite cannot be exc
 });
 
 test('preprocess throwing aborts the run before onBegin', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite }) {
           throw new Error('plan-aborted');
@@ -244,22 +256,25 @@ test('preprocess throwing aborts the run before onBegin', async ({ runInlineTest
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('one', async () => {});
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).not.toBe(0);
   expect(result.outputLines).toContain('error: Error: plan-aborted');
-  // Synthetic empty-suite onBegin is OK; the real onBegin (size 1) must NOT happen.
+  /** Synthetic empty-suite onBegin is OK; the real onBegin (size 1) must NOT happen. */
   expect(result.outputLines).not.toContain('onBegin: 1');
 });
 
 test('multiple reporters: preprocess called in order, annotations accumulate, exclude prunes for next reporter', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'first.ts': `
+  const result = await runInlineTest(
+    {
+      'first.ts': `
       class R {
         async preprocess({ config, suite, testRun }) {
           console.log('%% first plan sees: ' + suite.allTests().map(t => t.title).join(','));
@@ -274,7 +289,7 @@ test('multiple reporters: preprocess called in order, annotations accumulate, ex
       }
       module.exports = R;
     `,
-    'second.ts': `
+      'second.ts': `
       class R {
         async preprocess({ config, suite, testRun }) {
           console.log('%% second plan sees: ' + suite.allTests().map(t => t.title).join(','));
@@ -283,26 +298,25 @@ test('multiple reporters: preprocess called in order, annotations accumulate, ex
       }
       module.exports = R;
     `,
-    'playwright.config.ts': `module.exports = { reporter: [['./first.ts'], ['./second.ts']] };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: [['./first.ts'], ['./second.ts']] };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('kept', async () => {});
       test('gone', async () => { throw new Error('should not run'); });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  // skip beats fail in expectedStatus, both annotations accumulate.
-  expect(result.outputLines).toEqual([
-    'first plan sees: kept,gone',
-    'second plan sees: kept',
-    'first onTestEnd: skipped ann=fail,skip',
-  ]);
+  /** skip beats fail in expectedStatus, both annotations accumulate. */
+  expect(result.outputLines).toEqual(['first plan sees: kept,gone', 'second plan sees: kept', 'first onTestEnd: skipped ann=fail,skip']);
 });
 
 test('multiple reporters: a later reporter observes an earlier reporter Suite.skip on the tests', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'first.ts': `
+  const result = await runInlineTest(
+    {
+      'first.ts': `
       class R {
         async preprocess({ config, suite, testRun }) {
           testRun.skip(suite.allTests()[0].parent, 'first reason');
@@ -310,7 +324,7 @@ test('multiple reporters: a later reporter observes an earlier reporter Suite.sk
       }
       module.exports = R;
     `,
-    'second.ts': `
+      'second.ts': `
       class R {
         async preprocess({ config, suite }) {
           const skipped = suite.allTests().filter(t => t.expectedStatus === 'skipped').map(t => t.title);
@@ -319,24 +333,27 @@ test('multiple reporters: a later reporter observes an earlier reporter Suite.sk
       }
       module.exports = R;
     `,
-    'playwright.config.ts': `module.exports = { reporter: [['./first.ts'], ['./second.ts']] };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: [['./first.ts'], ['./second.ts']] };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test.describe('group', () => {
         test('one', async () => {});
         test('two', async () => {});
       });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  // Suite.skip from the first reporter is applied before the second reporter runs.
+  /** Suite.skip from the first reporter is applied before the second reporter runs. */
   expect(result.outputLines).toContain('second sees skipped: one,two');
 });
 
 test('skipSharding disables the built-in shard filter; preprocess sees the full corpus', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class R {
         async preprocess({ config, suite, testRun }) {
           // preprocess observes the full, un-sharded corpus regardless of --shard.
@@ -353,49 +370,57 @@ test('skipSharding disables the built-in shard filter; preprocess sees the full 
       }
       module.exports = R;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts', shard: { current: 1, total: 2 } };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts', shard: { current: 1, total: 2 } };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       for (let i = 0; i < 4; i++)
         test('t' + i, async () => {});
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
-  // preprocess sees all four tests even though --shard=1/2 was configured.
+  /** preprocess sees all four tests even though --shard=1/2 was configured. */
   expect(result.outputLines).toContain('plan: t0,t1,t2,t3');
-  // The reporter's own exclusions define the shard; the built-in shard filter did NOT run
-  // (it would have produced a different split), so t0,t2 remain.
+  /**
+   * The reporter's own exclusions define the shard; the built-in shard filter did NOT run
+   * (it would have produced a different split), so t0,t2 remain.
+   */
   expect(result.outputLines).toContain('begin: t0,t2');
 });
 
 test('multiple reporters declaring custom sharding throws', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter-a.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter-a.ts': `
       class A {
         preprocess({ testRun }) { testRun.skipSharding(); }
         onError(err) { console.log('%% error: ' + err.message); }
       }
       module.exports = A;
     `,
-    'reporter-b.ts': `
+      'reporter-b.ts': `
       class B { preprocess({ testRun }) { testRun.skipSharding(); } }
       module.exports = B;
     `,
-    'playwright.config.ts': `module.exports = { reporter: [['./reporter-a.ts'], ['./reporter-b.ts']] };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: [['./reporter-a.ts'], ['./reporter-b.ts']] };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('t', async () => {});
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
 
   expect(result.exitCode).not.toBe(0);
   expect(result.outputLines.join('\n')).toContain(`Multiple reporters called 'skipSharding'`);
 });
 
 test('plan.suite exposes setup/teardown dependency projects but they are read-only', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           this.testRun = testRun;
@@ -435,7 +460,7 @@ test('plan.suite exposes setup/teardown dependency projects but they are read-on
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter.ts',
         projects: [
@@ -445,19 +470,23 @@ test('plan.suite exposes setup/teardown dependency projects but they are read-on
         ],
       };
     `,
-    'a.setup.ts': `
+      'a.setup.ts': `
       import { test } from '@playwright/test';
       test('setup-test', async () => {});
     `,
-    'a.teardown.ts': `
+      'a.teardown.ts': `
       import { test } from '@playwright/test';
       test('teardown-test', async () => {});
     `,
-    'a.test.ts': `
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('main-test', async () => {});
     `,
-  }, { reporter: '', workers: 1 }, undefined, { additionalArgs: ['--project=main'] });
+    },
+    { reporter: '', workers: 1 },
+    undefined,
+    { additionalArgs: ['--project=main'] }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.outputLines).toEqual([
@@ -477,8 +506,9 @@ test('plan.suite exposes setup/teardown dependency projects but they are read-on
 });
 
 test('plan.suite temporarily exposes dependencies without changing final project selection', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ config, suite, testRun }) {
           console.log('%% plan projects: ' + suite.suites.map(suite => suite.title).join(','));
@@ -490,7 +520,7 @@ test('plan.suite temporarily exposes dependencies without changing final project
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `
+      'playwright.config.ts': `
       module.exports = {
         reporter: './reporter.ts',
         projects: [
@@ -500,32 +530,34 @@ test('plan.suite temporarily exposes dependencies without changing final project
         ],
       };
     `,
-    'setup.spec.ts': `
+      'setup.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('setup-test', async () => {
         expect(1).toBe(2);
       });
     `,
-    'main.spec.ts': `
+      'main.spec.ts': `
       import { test } from '@playwright/test';
       test('main-test', async () => {});
     `,
-    'keep.spec.ts': `
+      'keep.spec.ts': `
       import { test } from '@playwright/test';
       test('keep-test', async () => {});
     `,
-  }, { reporter: '', workers: 1 }, undefined, { additionalArgs: ['setup.spec.ts', 'main.spec.ts', 'keep.spec.ts'] });
+    },
+    { reporter: '', workers: 1 },
+    undefined,
+    { additionalArgs: ['setup.spec.ts', 'main.spec.ts', 'keep.spec.ts'] }
+  );
 
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'plan projects: setup,main,keep',
-    'ran keep/keep-test',
-  ]);
+  expect(result.outputLines).toEqual(['plan projects: setup,main,keep', 'ran keep/keep-test']);
 });
 
 test('serial suites expose a serial annotation for custom sharding', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'reporter.ts': `
+  const result = await runInlineTest(
+    {
+      'reporter.ts': `
       class Reporter {
         async preprocess({ suite }) {
           for (const t of suite.allTests())
@@ -534,8 +566,8 @@ test('serial suites expose a serial annotation for custom sharding', async ({ ru
       }
       module.exports = Reporter;
     `,
-    'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
-    'a.test.ts': `
+      'playwright.config.ts': `module.exports = { reporter: './reporter.ts' };`,
+      'a.test.ts': `
       import { test } from '@playwright/test';
       test('plain', async () => {});
       test.describe.serial('s', () => {
@@ -551,12 +583,9 @@ test('serial suites expose a serial annotation for custom sharding', async ({ ru
         });
       });
     `,
-  }, { reporter: '', workers: 1 });
+    },
+    { reporter: '', workers: 1 }
+  );
   expect(result.exitCode).toBe(0);
-  expect(result.outputLines).toEqual([
-    'plain:0',
-    'serial:1',
-    'configure:1',
-    'nested:2',
-  ]);
+  expect(result.outputLines).toEqual(['plain:0', 'serial:1', 'configure:1', 'nested:2']);
 });

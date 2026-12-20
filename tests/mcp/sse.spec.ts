@@ -24,36 +24,44 @@ import { inheritAndCleanEnv } from '../config/utils';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
 
-const test = baseTest.extend<{ serverEndpoint: (options?: { args?: string[], noPort?: boolean }) => Promise<{ url: URL, stderr: () => string }> }>({
+const test = baseTest.extend<{ serverEndpoint: (options?: { args?: string[]; noPort?: boolean }) => Promise<{ url: URL; stderr: () => string }> }>({
   serverEndpoint: async ({ mcpHeadless }, use, testInfo) => {
     let cp: ChildProcess | undefined;
     const userDataDir = testInfo.outputPath('user-data-dir');
-    await use(async (options?: { args?: string[], noPort?: boolean }) => {
-      if (cp)
+    await use(async (options?: { args?: string[]; noPort?: boolean }) => {
+      if (cp) {
         throw new Error('Process already running');
+      }
 
-      cp = spawn('node', [
-        ...mcpServerPath,
-        ...(options?.noPort ? [] : ['--port=0']),
-        ...(!options?.args?.includes('--isolated') ? ['--user-data-dir=' + userDataDir] : []),
-        ...(mcpHeadless ? ['--headless'] : []),
-        ...(options?.args || []),
-      ], {
-        stdio: 'pipe',
-        env: inheritAndCleanEnv({
-          DEBUG: 'pw:mcp:test',
-          DEBUG_COLORS: '0',
-          DEBUG_HIDE_DATE: '1',
-        }),
-        cwd: testInfo.outputPath(),
-      });
+      cp = spawn(
+        'node',
+        [
+          ...mcpServerPath,
+          ...(options?.noPort ? [] : ['--port=0']),
+          ...(!options?.args?.includes('--isolated') ? ['--user-data-dir=' + userDataDir] : []),
+          ...(mcpHeadless ? ['--headless'] : []),
+          ...(options?.args || []),
+        ],
+        {
+          stdio: 'pipe',
+          env: inheritAndCleanEnv({
+            DEBUG: 'pw:mcp:test',
+            DEBUG_COLORS: '0',
+            DEBUG_HIDE_DATE: '1',
+          }),
+          cwd: testInfo.outputPath(),
+        }
+      );
       let stderr = '';
-      const url = await new Promise<string>(resolve => cp!.stderr?.on('data', data => {
-        stderr += data.toString();
-        const match = stderr.match(/Listening on (http:\/\/.*)/);
-        if (match)
-          resolve(match[1]);
-      }));
+      const url = await new Promise<string>(resolve =>
+        cp!.stderr?.on('data', data => {
+          stderr += data.toString();
+          const match = stderr.match(/Listening on (http:\/\/.*)/);
+          if (match) {
+            resolve(match[1]);
+          }
+        })
+      );
 
       return { url: new URL(url), stderr: () => stderr };
     });
@@ -73,7 +81,7 @@ test('sse transport (config)', async ({ serverEndpoint }) => {
   const config: Config = {
     server: {
       port: 0,
-    }
+    },
   };
   const configFile = test.info().outputPath('config.json');
   await fs.promises.writeFile(configFile, JSON.stringify(config, null, 2));
@@ -106,14 +114,16 @@ test('sse transport browser lifecycle (isolated)', async ({ serverEndpoint, serv
   });
   await client2.close();
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create SSE session': 2,
-    'delete SSE session': 2,
-    'create context': 2,
-    'create browser (isolated)': 2,
-    'connect to shared browser': 2,
-    'close browser': 2,
-  });
+  await expect
+    .poll(() => formatLog(stderr()))
+    .toEqual({
+      'create SSE session': 2,
+      'delete SSE session': 2,
+      'create context': 2,
+      'create browser (isolated)': 2,
+      'connect to shared browser': 2,
+      'close browser': 2,
+    });
 });
 
 test('sse transport browser lifecycle (isolated, multiclient)', async ({ serverEndpoint, server }) => {
@@ -138,10 +148,12 @@ test('sse transport browser lifecycle (isolated, multiclient)', async ({ serverE
     name: 'browser_navigate',
     arguments: { url: server.HELLO_WORLD },
   });
-  expect(await client2.callTool({
-    name: 'browser_evaluate',
-    arguments: { function: '() => localStorage.a' },
-  })).toHaveResponse({
+  expect(
+    await client2.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: '() => localStorage.a' },
+    })
+  ).toHaveResponse({
     result: 'undefined',
   });
   await client1.close();
@@ -157,15 +169,17 @@ test('sse transport browser lifecycle (isolated, multiclient)', async ({ serverE
   await client2.close();
   await client3.close();
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create SSE session': 3,
-    'delete SSE session': 3,
-    'create context': 3,
-    'create browser (isolated)': 1,
-    'connect to shared browser': 3,
-    'close context': 2,
-    'close browser': 1,
-  });
+  await expect
+    .poll(() => formatLog(stderr()))
+    .toEqual({
+      'create SSE session': 3,
+      'delete SSE session': 3,
+      'create context': 3,
+      'create browser (isolated)': 1,
+      'connect to shared browser': 3,
+      'close context': 2,
+      'close browser': 1,
+    });
 });
 
 test('sse transport browser lifecycle (persistent, multiclient)', async ({ serverEndpoint, server }) => {
@@ -216,27 +230,31 @@ test('sse transport browser lifecycle (persistent)', async ({ serverEndpoint, se
     name: 'browser_navigate',
     arguments: { url: server.HELLO_WORLD },
   });
-  expect(await client2.callTool({
-    name: 'browser_evaluate',
-    arguments: { function: '() => localStorage.a' },
-  })).toHaveResponse({
+  expect(
+    await client2.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: '() => localStorage.a' },
+    })
+  ).toHaveResponse({
     result: '"42"',
   });
   await client2.close();
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create SSE session': 2,
-    'delete SSE session': 2,
-    'create context': 2,
-    'create browser (persistent)': 2,
-    'close browser': 2,
-  });
+  await expect
+    .poll(() => formatLog(stderr()))
+    .toEqual({
+      'create SSE session': 2,
+      'delete SSE session': 2,
+      'create context': 2,
+      'create browser (persistent)': 2,
+      'close browser': 2,
+    });
 });
 
 test('sse transport shared context', async ({ serverEndpoint, server }) => {
   const { url, stderr } = await serverEndpoint({ args: ['--shared-browser-context'] });
 
-  // Create first client and navigate
+  /** Create first client and navigate */
   const transport1 = new SSEClientTransport(new URL('/sse', url));
   const client1 = new Client({ name: 'test1', version: '1.0.0' });
   await client1.connect(transport1);
@@ -245,23 +263,23 @@ test('sse transport shared context', async ({ serverEndpoint, server }) => {
     arguments: { url: server.HELLO_WORLD },
   });
 
-  // Create second client - should reuse the same browser context
+  /** Create second client - should reuse the same browser context */
   const transport2 = new SSEClientTransport(new URL('/sse', url));
   const client2 = new Client({ name: 'test2', version: '1.0.0' });
   await client2.connect(transport2);
 
-  // Get tabs from second client - should see the tab created by first client
+  /** Get tabs from second client - should see the tab created by first client */
   const tabsResult = await client2.callTool({
     name: 'browser_tabs',
     arguments: { action: 'list' },
   });
 
-  // Should have at least one tab (the one created by client1)
+  /** Should have at least one tab (the one created by client1) */
   expect(tabsResult.content[0]?.text).toContain('Title');
 
   await client1.close();
 
-  // Second client should still work since context is shared
+  /** Second client should still work since context is shared */
   await client2.callTool({
     name: 'browser_snapshot',
     arguments: {},
@@ -269,13 +287,15 @@ test('sse transport shared context', async ({ serverEndpoint, server }) => {
 
   await client2.close();
 
-  await expect.poll(() => formatLog(stderr())).toEqual({
-    'create SSE session': 2,
-    'delete SSE session': 2,
-    'create browser (persistent)': 1,
-    'connect to shared browser': 2,
-    'create context': 2,
-    'disconnect from shared browser': 1,
-    'close browser': 1,
-  });
+  await expect
+    .poll(() => formatLog(stderr()))
+    .toEqual({
+      'create SSE session': 2,
+      'delete SSE session': 2,
+      'create browser (persistent)': 1,
+      'connect to shared browser': 2,
+      'create context': 2,
+      'disconnect from shared browser': 1,
+      'close browser': 1,
+    });
 });

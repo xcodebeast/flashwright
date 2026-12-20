@@ -23,23 +23,29 @@ test('check that trace is saved with browser_start_tracing', async ({ startClien
 
   const { client } = await startClient({ args: [`--output-dir=${outputDir}`, '--caps=tracing'] });
 
-  expect(await client.callTool({
-    name: 'browser_start_tracing',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_start_tracing',
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`Trace recording started`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_stop_tracing',
-  })).toHaveResponse({
-    result: expect.stringMatching(/trace-\d+.trace/)
+  expect(
+    await client.callTool({
+      name: 'browser_stop_tracing',
+    })
+  ).toHaveResponse({
+    result: expect.stringMatching(/trace-\d+.trace/),
   });
 
   const files = await fs.promises.readdir(path.join(outputDir, 'traces'));
@@ -57,23 +63,29 @@ test('check that trace is saved with browser_start_tracing (no output dir)', asy
     args: ['--caps=tracing'],
   });
 
-  expect(await client.callTool({
-    name: 'browser_start_tracing',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_start_tracing',
+    })
+  ).toHaveResponse({
     result: expect.stringContaining(`Trace recording started`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })
+  ).toHaveResponse({
     code: expect.stringContaining(`page.goto('http://localhost`),
   });
 
-  expect(await client.callTool({
-    name: 'browser_stop_tracing',
-  })).toHaveResponse({
-    result: expect.stringMatching(/trace-\d+.trace/)
+  expect(
+    await client.callTool({
+      name: 'browser_stop_tracing',
+    })
+  ).toHaveResponse({
+    result: expect.stringMatching(/trace-\d+.trace/),
   });
 
   const files = await fs.promises.readdir(testInfo.outputPath('.playwright-mcp', 'traces'));
@@ -100,9 +112,11 @@ test('browser_start_tracing traces isolated contexts', async ({ startClient, ser
     arguments: { action: 'new', url: server.HELLO_WORLD, isolatedContext: 'alice' },
   });
 
-  expect(await client.callTool({
-    name: 'browser_stop_tracing',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_stop_tracing',
+    })
+  ).toHaveResponse({
     result: expect.stringMatching(/- \[Trace\]\(.*trace-\d+\.trace\)\n[^]*- \[Trace \(isolatedContext: alice\)\]\(.*trace-\d+-alice\.trace\)/),
   });
 
@@ -116,9 +130,11 @@ test('browser_stop_tracing without start returns error', async ({ startClient })
     args: ['--caps=tracing'],
   });
 
-  expect(await client.callTool({
-    name: 'browser_stop_tracing',
-  })).toHaveResponse({
+  expect(
+    await client.callTool({
+      name: 'browser_stop_tracing',
+    })
+  ).toHaveResponse({
     isError: true,
     error: expect.stringContaining('Tracing is not started'),
   });

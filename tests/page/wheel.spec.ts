@@ -23,22 +23,26 @@ it.skip(({ isAndroid }) => {
 let ignoreDelta = false;
 
 it.beforeAll(async ({ browserName, isElectron, platform }) => {
-  if (((browserName === 'chromium') || isElectron) && platform === 'darwin') {
-    // Chromium reports deltaX/deltaY scaled by host device scale factor.
-    // https://bugs.chromium.org/p/chromium/issues/detail?id=1324819
-    // https://github.com/microsoft/playwright/issues/7362
-    // Different bots have different scale factors (usually 1 or 2), so we just ignore the values
-    // instead of guessing the host scale factor.
+  if ((browserName === 'chromium' || isElectron) && platform === 'darwin') {
+    /**
+     * Chromium reports deltaX/deltaY scaled by host device scale factor.
+     * https://bugs.chromium.org/p/chromium/issues/detail?id=1324819
+     * https://github.com/microsoft/playwright/issues/7362
+     * Different bots have different scale factors (usually 1 or 2), so we just ignore the values
+     * instead of guessing the host scale factor.
+     */
     ignoreDelta = true;
   }
 });
 
 async function expectEvent(page: Page, expected: any) {
   let received: any;
-  await expect.poll(async () => {
-    received = await page.evaluate('window.lastEvent') as any;
-    return received;
-  }).toBeTruthy();
+  await expect
+    .poll(async () => {
+      received = (await page.evaluate('window.lastEvent')) as any;
+      return received;
+    })
+    .toBeTruthy();
   if (ignoreDelta) {
     delete received.deltaX;
     delete received.deltaY;
@@ -48,7 +52,7 @@ async function expectEvent(page: Page, expected: any) {
   expect(received).toEqual(expected);
 }
 
-it('should dispatch wheel events @smoke', async ({ page, server }) => {
+it('should dispatch wheel events @smoke', async ({ page, server: _server }) => {
   await page.setContent(`<div style="width: 5000px; height: 5000px;"></div>`);
   await page.mouse.move(50, 60);
   await listenForWheelEvents(page, 'div');
@@ -67,16 +71,13 @@ it('should dispatch wheel events @smoke', async ({ page, server }) => {
   });
 });
 
-it('should dispatch wheel events after popup was opened @smoke', async ({ page, server }) => {
+it('should dispatch wheel events after popup was opened @smoke', async ({ page, server: _server }) => {
   await page.setContent(`
     <div style="width: 5000px; height: 5000px;"></div>
   `);
   await page.mouse.move(50, 60);
   await listenForWheelEvents(page, 'div');
-  await Promise.all([
-    page.waitForEvent('popup'),
-    page.evaluate(() => window.open('')),
-  ]);
+  await Promise.all([page.waitForEvent('popup'), page.evaluate(() => window.open(''))]);
   await page.mouse.wheel(0, 100);
   await page.waitForFunction('window.scrollY === 100');
   await expectEvent(page, {
@@ -92,7 +93,7 @@ it('should dispatch wheel events after popup was opened @smoke', async ({ page, 
   });
 });
 
-it('should dispatch wheel event on svg element', async ({ page, browserName, headless, isLinux }) => {
+it('should dispatch wheel event on svg element', async ({ page, browserName: _browserName, headless: _headless, isLinux: _isLinux }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15566' });
   await page.setContent(`
     <body>
@@ -177,7 +178,7 @@ it('should work when the event is canceled', async ({ page }) => {
   await page.evaluate(() => {
     document.querySelector('div').addEventListener('wheel', e => e.preventDefault());
   });
-  // Give wheel listener a chance to propagate through all the layers in Firefox.
+  /** Give wheel listener a chance to propagate through all the layers in Firefox. */
   await rafraf(page, 10);
   await page.mouse.wheel(0, 100);
   await expectEvent(page, {
@@ -191,27 +192,31 @@ it('should work when the event is canceled', async ({ page }) => {
     altKey: false,
     metaKey: false,
   });
-  // Give the page a chance to scroll.
+  /** Give the page a chance to scroll. */
   await page.waitForFunction(`!!window['lastEvent']`);
-  // Ensure that it did not.
+  /** Ensure that it did not. */
   expect(await page.evaluate('window.scrollY')).toBe(0);
 });
 
 async function listenForWheelEvents(page: Page, selector: string) {
   await page.evaluate(selector => {
-    document.querySelector(selector).addEventListener('wheel', event => {
-      const e = event as WheelEvent;
-      window['lastEvent'] = {
-        deltaX: e.deltaX,
-        deltaY: e.deltaY,
-        clientX: e.clientX,
-        clientY: e.clientY,
-        deltaMode: e.deltaMode,
-        ctrlKey: e.ctrlKey,
-        shiftKey: e.shiftKey,
-        altKey: e.altKey,
-        metaKey: e.metaKey,
-      };
-    }, { passive: false });
+    document.querySelector(selector).addEventListener(
+      'wheel',
+      event => {
+        const e = event as WheelEvent;
+        window['lastEvent'] = {
+          deltaX: e.deltaX,
+          deltaY: e.deltaY,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          deltaMode: e.deltaMode,
+          ctrlKey: e.ctrlKey,
+          shiftKey: e.shiftKey,
+          altKey: e.altKey,
+          metaKey: e.metaKey,
+        };
+      },
+      { passive: false }
+    );
   }, selector);
 }

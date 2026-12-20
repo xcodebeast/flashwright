@@ -40,7 +40,7 @@ it.describe('element screenshot', () => {
     await page.goto(server.PREFIX + '/grid.html');
     const elementHandle = await page.$('.box:nth-of-type(3)');
     const webpImage = utils.decodeWebp(await elementHandle.screenshot({ type: 'webp' }));
-    // The default webp screenshot is lossless, so it must decode to the exact same pixels as png.
+    /** The default webp screenshot is lossless, so it must decode to the exact same pixels as png. */
     const pngImage = PNG.sync.read(await elementHandle.screenshot({ type: 'png' }));
     expect(webpImage.width).toBe(pngImage.width);
     expect(webpImage.height).toBe(pngImage.height);
@@ -59,7 +59,7 @@ it.describe('element screenshot', () => {
     expect(screenshot).toMatchSnapshot('screenshot-element-bounding-box.png');
   });
 
-  it('should take into account padding and border', async ({ page, isLinux, headless, browserName }) => {
+  it('should take into account padding and border', async ({ page, isLinux: _isLinux, headless: _headless, browserName: _browserName }) => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.setContent(`
       <div style="height: 14px">oooo</div>
@@ -77,7 +77,7 @@ it.describe('element screenshot', () => {
     expect(screenshot).toMatchSnapshot('screenshot-element-padding-border.png');
   });
 
-  it('should capture full element when larger than viewport in parallel', async ({ page, browserName }) => {
+  it('should capture full element when larger than viewport in parallel', async ({ page, browserName: _browserName }) => {
     await page.setViewportSize({ width: 500, height: 500 });
 
     await page.setContent(`
@@ -194,7 +194,7 @@ it.describe('element screenshot', () => {
     expect(screenshot).toMatchSnapshot('screenshot-element-rotate.png');
   });
 
-  it('should fail to screenshot a detached element', async ({ page, server }) => {
+  it('should fail to screenshot a detached element', async ({ page, server: _server }) => {
     await page.setContent('<h1>remove this</h1>');
     const elementHandle = await page.$('h1');
     await page.evaluate(element => element.remove(), elementHandle);
@@ -202,7 +202,7 @@ it.describe('element screenshot', () => {
     expect(screenshotError.message).toContain('Element is not attached to the DOM');
   });
 
-  it('should timeout waiting for visible', async ({ page, server }) => {
+  it('should timeout waiting for visible', async ({ page, server: _server }) => {
     await page.setContent('<div style="width: 50px; height: 0"></div>');
     const div = await page.$('div');
     const error = await div.screenshot({ timeout: 3000 }).catch(e => e);
@@ -215,7 +215,7 @@ it.describe('element screenshot', () => {
     await page.goto(server.PREFIX + '/grid.html');
     await page.evaluate(() => window.scrollBy(50, 100));
     const elementHandle = await page.$('.box:nth-of-type(3)');
-    await elementHandle.evaluate(e => e.style.visibility = 'hidden');
+    await elementHandle.evaluate(e => (e.style.visibility = 'hidden'));
     let done = false;
     const promise = elementHandle.screenshot().then(buffer => {
       done = true;
@@ -223,7 +223,7 @@ it.describe('element screenshot', () => {
     });
     await rafraf(page, 10);
     expect(done).toBe(false);
-    await elementHandle.evaluate(e => e.style.visibility = 'visible');
+    await elementHandle.evaluate(e => (e.style.visibility = 'visible'));
     const screenshot = await promise;
     expect(screenshot).toMatchSnapshot('screenshot-element-bounding-box.png');
   });
@@ -277,7 +277,7 @@ it.describe('element screenshot', () => {
     const elementHandle = await page.$('.box:nth-of-type(3)');
     const outputPath = testInfo.outputPath('file.png');
     const buffer = await elementHandle.screenshot({ path: outputPath, type: 'jpeg' });
-    expect([buffer[0], buffer[1], buffer[2]]).toEqual([0xFF, 0xD8, 0xFF]);
+    expect([buffer[0], buffer[1], buffer[2]]).toEqual([0xff, 0xd8, 0xff]);
   });
 
   it('should not issue resize event', async ({ page, server }) => {

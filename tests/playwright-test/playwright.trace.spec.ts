@@ -23,11 +23,12 @@ import path from 'path';
 test.describe.configure({ mode: 'parallel' });
 
 test('should stop tracing with trace: on-first-retry, when not retrying', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on-first-retry' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test.describe('shared', () => {
@@ -50,7 +51,9 @@ test('should stop tracing with trace: on-first-retry, when not retrying', async 
         });
       });
     `,
-  }, { workers: 1, retries: 1 });
+    },
+    { workers: 1, retries: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -59,11 +62,12 @@ test('should stop tracing with trace: on-first-retry, when not retrying', async 
 });
 
 test('should record api trace', async ({ runInlineTest, server }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async ({request, page}, testInfo) => {
@@ -82,12 +86,14 @@ test('should record api trace', async ({ runInlineTest, server }, testInfo) => {
         expect(1).toBe(2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(2);
   expect(result.failed).toBe(1);
-  // One trace file for request context and one for each APIRequestContext
+  /** One trace file for request context and one for each APIRequestContext */
   const trace1 = await parseTrace(testInfo.outputPath('test-results', 'a-pass', 'trace.zip'));
   expect(trace1.model.renderActionTree()).toEqual([
     'Before Hooks',
@@ -108,12 +114,7 @@ test('should record api trace', async ({ runInlineTest, server }, testInfo) => {
     '  Fixture "request"',
   ]);
   const trace2 = await parseTrace(testInfo.outputPath('test-results', 'a-api-pass', 'trace.zip'));
-  expect(trace2.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    'Create request context',
-    `GET ${server.HOST}/empty.html`,
-    'After Hooks',
-  ]);
+  expect(trace2.model.renderActionTree()).toEqual(['Before Hooks', 'Create request context', `GET ${server.HOST}/empty.html`, 'After Hooks']);
   const trace3 = await parseTrace(testInfo.outputPath('test-results', 'a-fail', 'trace.zip'));
   expect(trace3.model.renderActionTree()).toEqual([
     'Before Hooks',
@@ -137,7 +138,7 @@ test('should record api trace', async ({ runInlineTest, server }, testInfo) => {
   ]);
 });
 
-test('should not throw with trace: on-first-retry and two retries in the same worker', async ({ runInlineTest }, testInfo) => {
+test('should not throw with trace: on-first-retry and two retries in the same worker', async ({ runInlineTest }, _testInfo) => {
   const files = {};
   for (let i = 0; i < 6; i++) {
     files[`a${i}.spec.ts`] = `
@@ -151,12 +152,13 @@ test('should not throw with trace: on-first-retry and two retries in the same wo
       });
     `;
   }
-  const result = await runInlineTest({
-    ...files,
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      ...files,
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on-first-retry' } };
     `,
-    'helper.ts': `
+      'helper.ts': `
       import { test as base } from '@playwright/test';
       export * from '@playwright/test';
       export const test = base.extend({
@@ -167,7 +169,9 @@ test('should not throw with trace: on-first-retry and two retries in the same wo
         }, { scope: 'worker' }]
       })
     `,
-  }, { workers: 3, retries: 1 });
+    },
+    { workers: 3, retries: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(6);
@@ -175,14 +179,15 @@ test('should not throw with trace: on-first-retry and two retries in the same wo
 });
 
 test('should not mixup network files between contexts', async ({ runInlineTest, server }, testInfo) => {
-  // NOTE: this test reproduces the issue 10% of the time. Running with --repeat-each=20 helps.
+  /** NOTE: this test reproduces the issue 10% of the time. Running with --repeat-each=20 helps. */
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/22089' });
 
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       export default { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       let page1, page2;
@@ -207,17 +212,24 @@ test('should not mixup network files between contexts', async ({ runInlineTest, 
         await page.request.get("${server.PREFIX}/simple.json?context=3");
       });
     `,
-  }, { workers: 1, timeout: 15000 });
+    },
+    { workers: 1, timeout: 15000 }
+  );
   expect(result.exitCode).toEqual(0);
   expect(result.passed).toBe(1);
   const tracePath = testInfo.outputPath('test-results', 'a-example', 'trace.zip');
   const { resources } = await parseTraceRaw(tracePath);
-  const traceEntries = [...resources].filter(([name]) => name.endsWith('.trace')).map(([name, content]) => ({
-    prefix: name.slice(0, -'.trace'.length),
-    contextOptions: JSON.parse(content.toString().split('\n')[0]),
-  })).filter(entry => entry.contextOptions.origin === 'library');
-  // Each of the 3 browser contexts and 3 api request contexts produces
-  // a trace chunk per test phase it was recording during.
+  const traceEntries = [...resources]
+    .filter(([name]) => name.endsWith('.trace'))
+    .map(([name, content]) => ({
+      prefix: name.slice(0, -'.trace'.length),
+      contextOptions: JSON.parse(content.toString().split('\n')[0]),
+    }))
+    .filter(entry => entry.contextOptions.origin === 'library');
+  /**
+   * Each of the 3 browser contexts and 3 api request contexts produces
+   * a trace chunk per test phase it was recording during.
+   */
   const browserTraces = traceEntries.filter(entry => entry.contextOptions.browserName);
   const apiTraces = traceEntries.filter(entry => !entry.contextOptions.browserName);
   expect(browserTraces.length).toBeGreaterThanOrEqual(3);
@@ -226,13 +238,11 @@ test('should not mixup network files between contexts', async ({ runInlineTest, 
     const network = resources.get(entry.prefix + '.network')!.toString();
     expect(network).not.toContain('?context=');
   }
-  const apiURLs = [
-    server.PREFIX + '/simple.json?context=1',
-    server.PREFIX + '/simple.json?context=2',
-    server.PREFIX + '/simple.json?context=3',
-  ];
-  // Api request context network files are chunk-specific, so each of the requests
-  // must show up in exactly one network file.
+  const apiURLs = [server.PREFIX + '/simple.json?context=1', server.PREFIX + '/simple.json?context=2', server.PREFIX + '/simple.json?context=3'];
+  /**
+   * Api request context network files are chunk-specific, so each of the requests
+   * must show up in exactly one network file.
+   */
   const apiURLsByTrace = apiTraces.map(entry => {
     const network = resources.get(entry.prefix + '.network')!.toString();
     return apiURLs.filter(url => network.includes(url));
@@ -240,47 +250,58 @@ test('should not mixup network files between contexts', async ({ runInlineTest, 
   expect(apiURLsByTrace.every(urls => urls.length <= 1)).toBe(true);
   expect(apiURLsByTrace.flat().sort()).toEqual(apiURLs);
   const trace = await parseTrace(tracePath);
-  expect(trace.model.resources.filter(resource => resource._apiRequestRef).map(resource => resource.request.url).sort()).toEqual(apiURLs);
+  expect(
+    trace.model.resources
+      .filter(resource => resource._apiRequestRef)
+      .map(resource => resource.request.url)
+      .sort()
+  ).toEqual(apiURLs);
 });
 
 test('should save sources when requested', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           trace: 'on',
         }
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.evaluate(2 + 2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toEqual(0);
   const { resources } = await parseTraceRaw(testInfo.outputPath('test-results', 'a-pass', 'trace.zip'));
   expect([...resources.keys()].filter(name => name.startsWith('src/'))).toHaveLength(1);
 });
 
 test('should expand snapshots object in trace option', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           trace: { mode: 'on', snapshots: { dom: true, aria: true, screen: true } },
         }
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<button>Click me</button>');
         await page.locator('button').click();
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toEqual(0);
   expect(result.passed).toBe(1);
 
@@ -292,26 +313,29 @@ test('should expand snapshots object in trace option', async ({ runInlineTest },
 });
 
 test('should keep trace config options when forcing mode with --trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           trace: { mode: 'on-first-retry', snapshots: { dom: true, aria: true, screen: true } },
         }
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.setContent('<button>Click me</button>');
         await page.locator('button').click();
       });
     `,
-  }, { workers: 1, trace: 'on' });
+    },
+    { workers: 1, trace: 'on' }
+  );
   expect(result.exitCode).toEqual(0);
   expect(result.passed).toBe(1);
 
-  // The 'on' mode is forced, while the snapshots configuration is preserved.
+  /** The 'on' mode is forced, while the snapshots configuration is preserved. */
   const { model } = await parseTrace(testInfo.outputPath('test-results', 'a-pass', 'trace.zip'));
   const click = model.actions.find(a => a.method === 'click')!;
   expect(model.hasDomSnapshotForCall(click.callId, 'after')).toBeTruthy();
@@ -320,8 +344,9 @@ test('should keep trace config options when forcing mode with --trace', async ({
 });
 
 test('should not save sources when not requested', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: {
           trace: {
@@ -331,24 +356,27 @@ test('should not save sources when not requested', async ({ runInlineTest }, tes
         }
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         await page.evaluate(2 + 2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
   expect(result.exitCode).toEqual(0);
   const { resources } = await parseTraceRaw(testInfo.outputPath('test-results', 'a-pass', 'trace.zip'));
   expect([...resources.keys()].filter(name => name.startsWith('src/'))).toHaveLength(0);
 });
 
 test('should work in serial mode', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test.describe.serial('serial', () => {
@@ -369,7 +397,9 @@ test('should work in serial mode', async ({ runInlineTest }, testInfo) => {
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -379,11 +409,12 @@ test('should work in serial mode', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should not override trace file in afterAll', async ({ runInlineTest, server }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test('test 1', async ({ page }) => {
@@ -399,7 +430,9 @@ test('should not override trace file in afterAll', async ({ runInlineTest, serve
         await request.get('${server.EMPTY_PAGE}');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
@@ -434,25 +467,28 @@ test('should not override trace file in afterAll', async ({ runInlineTest, serve
 });
 
 test('should retain traces for interrupted tests', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' }, maxFailures: 1 };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({ page }) => {
         await page.waitForTimeout(2000);
         expect(1).toBe(2);
       });
     `,
-    'b.spec.ts': `
+      'b.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 2', async ({ page }) => {
         await page.goto('about:blank');
         await page.waitForTimeout(5000);
       });
     `,
-  }, { workers: 2 });
+    },
+    { workers: 2 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -462,14 +498,17 @@ test('should retain traces for interrupted tests', async ({ runInlineTest }, tes
 });
 
 test('should respect --trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({ page }) => {
         await page.goto('about:blank');
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -478,8 +517,9 @@ test('should respect --trace', async ({ runInlineTest }, testInfo) => {
 
 for (const mode of ['off', 'retain-on-failure', 'on-first-retry', 'on-all-retries', 'retain-on-first-failure', 'retain-on-failure-and-retries']) {
   test(`trace:${mode} should not create trace zip artifact if page test passed`, async ({ runInlineTest }) => {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test as base, expect } from '@playwright/test';
         import fs from 'fs';
         let artifactsDir;
@@ -495,14 +535,17 @@ for (const mode of ['off', 'retain-on-failure', 'on-first-retry', 'on-all-retrie
           await page.goto('about:blank');
         });
       `,
-    }, { trace: 'retain-on-failure' });
+      },
+      { trace: 'retain-on-failure' }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
   });
 
   test(`trace:${mode} should not create trace zip artifact if APIRequestContext test passed`, async ({ runInlineTest, server }) => {
-    const result = await runInlineTest({
-      'a.spec.ts': `
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
         import { test as base, expect } from '@playwright/test';
         import fs from 'fs';
         let artifactsDir;
@@ -518,18 +561,21 @@ for (const mode of ['off', 'retain-on-failure', 'on-first-retry', 'on-all-retrie
           expect(await request.get('${server.EMPTY_PAGE}')).toBeOK();
         });
       `,
-    }, { trace: 'retain-on-failure' });
+      },
+      { trace: 'retain-on-failure' }
+    );
     expect(result.exitCode).toBe(0);
     expect(result.passed).toBe(1);
   });
 }
 
 test(`trace:retain-on-failure should create trace if context is closed before failure in the test`, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passing test', async ({ page, context }) => {
         await page.goto('about:blank');
@@ -537,7 +583,9 @@ test(`trace:retain-on-failure should create trace if context is closed before fa
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-failure' });
+    },
+    { trace: 'retain-on-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-passing-test', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain('Navigate about:blank');
@@ -545,11 +593,12 @@ test(`trace:retain-on-failure should create trace if context is closed before fa
 });
 
 test(`trace:retain-on-failure should create trace if context is closed before failure in afterEach`, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passing test', async ({ page, context }) => {
       });
@@ -559,7 +608,9 @@ test(`trace:retain-on-failure should create trace if context is closed before fa
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-failure' });
+    },
+    { trace: 'retain-on-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-passing-test', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain('    Navigate about:blank');
@@ -567,11 +618,12 @@ test(`trace:retain-on-failure should create trace if context is closed before fa
 });
 
 test(`trace:retain-on-failure should create trace if request context is disposed before failure`, async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'retain-on-failure' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passing test', async ({ request }) => {
         expect(await request.get('${server.EMPTY_PAGE}')).toBeOK();
@@ -579,76 +631,79 @@ test(`trace:retain-on-failure should create trace if request context is disposed
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-failure' });
+    },
+    { trace: 'retain-on-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-passing-test', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain(`GET ${server.HOST}/empty.html`);
   expect(result.failed).toBe(1);
 });
 
-test('should include attachments by default', async ({ runInlineTest, server }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+test('should include attachments by default', async ({ runInlineTest, server: _server }, testInfo) => {
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async ({}, testInfo) => {
         testInfo.attach('foo', { body: 'bar' });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const tracePath = testInfo.outputPath('test-results', 'a-pass', 'trace.zip');
   const trace = await parseTrace(tracePath);
-  expect(trace.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    'Attach "foo"',
-    'After Hooks',
+  expect(trace.model.renderActionTree()).toEqual(['Before Hooks', 'Attach "foo"', 'After Hooks']);
+  expect(trace.model.actions[1].attachments).toEqual([
+    {
+      name: 'foo',
+      contentType: 'text/plain',
+      file: expect.any(String),
+    },
   ]);
-  expect(trace.model.actions[1].attachments).toEqual([{
-    name: 'foo',
-    contentType: 'text/plain',
-    file: expect.any(String),
-  }]);
   const { resources } = await parseTraceRaw(tracePath);
   expect([...resources.keys()]).toContain(trace.model.actions[1].attachments[0].file);
 });
 
-test('should opt out of attachments', async ({ runInlineTest, server }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+test('should opt out of attachments', async ({ runInlineTest, server: _server }, testInfo) => {
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: { mode: 'on', attachments: false } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
 
       test('pass', async ({}, testInfo) => {
         testInfo.attach('foo', { body: 'bar' });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const tracePath = testInfo.outputPath('test-results', 'a-pass', 'trace.zip');
   const trace = await parseTrace(tracePath);
-  expect(trace.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    `Attach "foo"`,
-    'After Hooks',
-  ]);
+  expect(trace.model.renderActionTree()).toEqual(['Before Hooks', `Attach "foo"`, 'After Hooks']);
   expect(trace.model.actions[1].attachments).toEqual(undefined);
   const { resources } = await parseTraceRaw(tracePath);
   expect([...resources.keys()].filter(f => f.startsWith('attachments/') || f.startsWith('resources/'))).toHaveLength(0);
 });
 
 test('should record with custom page fixture', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
 
       const test = base.extend({
@@ -664,23 +719,28 @@ test('should record with custom page fixture', async ({ runInlineTest }, testInf
         throw new Error('failure!');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
   expect(result.output).toContain('failure!');
   const trace = await parseTraceRaw(testInfo.outputPath('test-results', 'a-fails', 'trace.zip'));
-  expect(trace.events).toContainEqual(expect.objectContaining({
-    type: 'frame-snapshot',
-  }));
+  expect(trace.events).toContainEqual(
+    expect.objectContaining({
+      type: 'frame-snapshot',
+    })
+  );
 });
 
 test('should expand expect.toPass', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: { mode: 'on' } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         let i = 0;
@@ -690,7 +750,9 @@ test('should expand expect.toPass', async ({ runInlineTest }, testInfo) => {
         }).toPass();
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -718,11 +780,12 @@ test('should expand expect.toPass', async ({ runInlineTest }, testInfo) => {
 });
 
 test('should show non-expect error in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: { mode: 'on' } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         expect(1).toBe(1);
@@ -730,7 +793,9 @@ test('should show non-expect error in trace', async ({ runInlineTest }, testInfo
         expect(1).toBe(2);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -756,11 +821,12 @@ test('should show non-expect error in trace', async ({ runInlineTest }, testInfo
 });
 
 test('should show error from beforeAll in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: { mode: 'on' } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.beforeAll(async () => {
         throw new Error('Oh my!');
@@ -768,7 +834,9 @@ test('should show error from beforeAll in trace', async ({ runInlineTest }, test
       test('fail', async ({ page }) => {
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -776,9 +844,10 @@ test('should show error from beforeAll in trace', async ({ runInlineTest }, test
   expect(trace.model.errors.map(e => e.message)).toEqual(['Error: Oh my!']);
 });
 
-test('should throw when trace fixture is a function', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test('should throw when trace fixture is a function', async ({ runInlineTest }, _testInfo) => {
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test.use({
         trace: async ({}, use) => {
@@ -788,7 +857,9 @@ test('should throw when trace fixture is a function', async ({ runInlineTest }, 
       test('skipped', async ({ page }) => {
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -796,17 +867,20 @@ test('should throw when trace fixture is a function', async ({ runInlineTest }, 
 });
 
 test('should not throw when attachment is missing', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', async ({}) => {
         test.info().attachments.push({ name: 'screenshot', path: 'nothing-to-see-here', contentType: 'image/png' });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -815,17 +889,18 @@ test('should not throw when attachment is missing', async ({ runInlineTest }, te
 });
 
 test('should not throw when screenshot on failure fails', async ({ runInlineTest, server }, testInfo) => {
-  server.setRoute('/download', (req, res) => {
+  server.setRoute('/download', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment; filename=file.txt');
     res.end(`Hello world`);
   });
 
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on', screenshot: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('has download page', async ({ page }) => {
         await page.goto("${server.EMPTY_PAGE}");
@@ -836,22 +911,25 @@ test('should not throw when screenshot on failure fails', async ({ runInlineTest
         expect(download.suggestedFilename()).toBe('file.txt');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const trace = await parseTrace(testInfo.outputPath('test-results', 'a-has-download-page', 'trace.zip'));
   const attachedScreenshots = trace.model.actions.filter(a => a.attachments).flatMap(a => a.attachments);
-  // One screenshot for the page, no screenshot for the download page since it should have failed.
+  /** One screenshot for the page, no screenshot for the download page since it should have failed. */
   expect(attachedScreenshots.length).toBe(1);
 });
 
 test('should use custom expect message in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: { mode: 'on' } } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await expect(
@@ -860,7 +938,9 @@ test('should use custom expect message in trace', async ({ runInlineTest }, test
         ).toHaveCount(0);
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -884,11 +964,12 @@ test('should use custom expect message in trace', async ({ runInlineTest }, test
 test('should not throw when merging traces multiple times', async ({ runInlineTest, server }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/27286' });
 
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { BrowserContext, expect, Page, test as baseTest } from '@playwright/test';
 
       let pg: Page;
@@ -920,7 +1001,9 @@ test('should not throw when merging traces multiple times', async ({ runInlineTe
         await expect(page.frameLocator('iframe').nth(1).locator('div')).toHaveText("Hi, I'm frame");
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -928,14 +1011,15 @@ test('should not throw when merging traces multiple times', async ({ runInlineTe
 });
 
 test('should record nested steps, even after timeout', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: { trace: { mode: 'on' } },
         timeout: 5000,
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fooPage: async ({ page }, use) => {
@@ -1011,7 +1095,9 @@ test('should record nested steps, even after timeout', async ({ runInlineTest },
         });
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -1084,11 +1170,12 @@ test('should record nested steps, even after timeout', async ({ runInlineTest },
 });
 
 test('should not produce an action entry for calling a binding', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = { use: { trace: 'on' } };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', async ({ page }) => {
           let wasCalled = false;
@@ -1102,7 +1189,9 @@ test('should not produce an action entry for calling a binding', async ({ runInl
           expect(output).toBe('foo');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1126,13 +1215,14 @@ test('should not produce an action entry for calling a binding', async ({ runInl
 });
 
 test('should attribute worker fixture teardown to the right test', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `
       module.exports = {
         use: { trace: { mode: 'on' } },
       };
     `,
-    'a.spec.ts': `
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: [async ({}, use) => {
@@ -1149,18 +1239,15 @@ test('should attribute worker fixture teardown to the right test', async ({ runI
         throw new Error('failure');
       });
     `,
-  }, { workers: 1 });
+    },
+    { workers: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.passed).toBe(1);
   expect(result.failed).toBe(1);
   const trace1 = await parseTrace(testInfo.outputPath('test-results', 'a-one', 'trace.zip'));
-  expect(trace1.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    '  Fixture "foo"',
-    '    step in foo setup',
-    'After Hooks',
-  ]);
+  expect(trace1.model.renderActionTree()).toEqual(['Before Hooks', '  Fixture "foo"', '    step in foo setup', 'After Hooks']);
   const trace2 = await parseTrace(testInfo.outputPath('test-results', 'a-two', 'trace.zip'));
   expect(trace2.model.renderActionTree()).toEqual([
     'Before Hooks',
@@ -1173,15 +1260,18 @@ test('should attribute worker fixture teardown to the right test', async ({ runI
 });
 
 test('trace:retain-on-first-failure should create trace but only on first failure', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await page.goto('about:blank');
         expect(true).toBe(false);
       });
     `,
-  }, { trace: 'retain-on-first-failure', retries: 1 });
+    },
+    { trace: 'retain-on-first-failure', retries: 1 }
+  );
 
   const retryTracePath = test.info().outputPath('test-results', 'a-fail-retry1', 'trace.zip');
   const retryTraceExists = fs.existsSync(retryTracePath);
@@ -1194,8 +1284,9 @@ test('trace:retain-on-first-failure should create trace but only on first failur
 });
 
 test('trace:retain-on-first-failure should create trace if context is closed before failure in the test', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page, context }) => {
         await page.goto('about:blank');
@@ -1203,7 +1294,9 @@ test('trace:retain-on-first-failure should create trace if context is closed bef
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-first-failure' });
+    },
+    { trace: 'retain-on-first-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-fail', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain('Navigate about:blank');
@@ -1211,8 +1304,9 @@ test('trace:retain-on-first-failure should create trace if context is closed bef
 });
 
 test('trace:retain-on-first-failure should create trace if context is closed before failure in afterEach', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page, context }) => {
       });
@@ -1222,7 +1316,9 @@ test('trace:retain-on-first-failure should create trace if context is closed bef
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-first-failure' });
+    },
+    { trace: 'retain-on-first-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-fail', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain('    Navigate about:blank');
@@ -1230,8 +1326,9 @@ test('trace:retain-on-first-failure should create trace if context is closed bef
 });
 
 test('trace:retain-on-first-failure should create trace if request context is disposed before failure', async ({ runInlineTest, server }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ request }) => {
         expect(await request.get('${server.EMPTY_PAGE}')).toBeOK();
@@ -1239,7 +1336,9 @@ test('trace:retain-on-first-failure should create trace if request context is di
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'retain-on-first-failure' });
+    },
+    { trace: 'retain-on-first-failure' }
+  );
   const tracePath = test.info().outputPath('test-results', 'a-fail', 'trace.zip');
   const trace = await parseTrace(tracePath);
   expect(trace.model.renderActionTree()).toContain(`GET ${server.HOST}/empty.html`);
@@ -1247,15 +1346,18 @@ test('trace:retain-on-first-failure should create trace if request context is di
 });
 
 test('trace:retain-on-failure-and-retries should keep all traces when test is flaky', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('flaky', async ({ page }) => {
         await page.goto('about:blank');
         expect(test.info().retry).toBe(1);
       });
     `,
-  }, { trace: 'retain-on-failure-and-retries', retries: 1 });
+    },
+    { trace: 'retain-on-failure-and-retries', retries: 1 }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.flaky).toBe(1);
@@ -1267,15 +1369,18 @@ test('trace:retain-on-failure-and-retries should keep all traces when test is fl
 });
 
 test('trace:retain-on-failure-and-retries should keep all traces when test fails on retries', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ page }) => {
         await page.goto('about:blank');
         expect(true).toBe(false);
       });
     `,
-  }, { trace: 'retain-on-failure-and-retries', retries: 1 });
+    },
+    { trace: 'retain-on-failure-and-retries', retries: 1 }
+  );
 
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
@@ -1287,8 +1392,9 @@ test('trace:retain-on-failure-and-retries should keep all traces when test fails
 });
 
 test('should not corrupt actions when no library trace is present', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         foo: async ({}, use) => {
@@ -1301,7 +1407,9 @@ test('should not corrupt actions when no library trace is present', async ({ run
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
 
@@ -1323,8 +1431,9 @@ test('should not corrupt actions when no library trace is present', async ({ run
 test('should record trace for manually created context in a failed test', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31541' });
 
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('fail', async ({ browser }) => {
         const page = await browser.newPage();
@@ -1332,7 +1441,9 @@ test('should record trace for manually created context in a failed test', async 
         expect(1).toBe(2);
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
 
@@ -1350,20 +1461,24 @@ test('should record trace for manually created context in a failed test', async 
     'Worker Cleanup',
     '  Fixture "browser"',
   ]);
-  // Check console events to make sure that library trace is recorded.
+  /** Check console events to make sure that library trace is recorded. */
   expect(trace.model.events).toContainEqual(expect.objectContaining({ type: 'console', text: 'from the page' }));
 });
 
-test('should not nest top level expect into unfinished api calls ', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31959' }
-}, async ({ runInlineTest, server }) => {
-  server.setRoute('/index', (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.end(`<script>fetch('/api')</script><div>Hello!</div>`);
-  });
-  server.setRoute('/hang', () => {});
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should not nest top level expect into unfinished api calls ',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31959' },
+  },
+  async ({ runInlineTest, server }) => {
+    server.setRoute('/index', (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<script>fetch('/api')</script><div>Hello!</div>`);
+    });
+    server.setRoute('/hang', () => {});
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({ page }) => {
         // Flashwright: the expect starts while the fetch is unfinished, however fast the calls are.
@@ -1380,35 +1495,42 @@ test('should not nest top level expect into unfinished api calls ', {
         await page.unrouteAll({ behavior: 'ignoreErrors' });
       });
     `,
-  }, { trace: 'on' });
-  expect(result.exitCode).toBe(0);
-  expect(result.failed).toBe(0);
+      },
+      { trace: 'on' }
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.failed).toBe(0);
 
-  const tracePath = test.info().outputPath('test-results', 'a-pass', 'trace.zip');
-  const trace = await parseTrace(tracePath);
-  expect(trace.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    '  Fixture "browser"',
-    '    Launch browser',
-    '  Fixture "context"',
-    '    Create context',
-    '  Fixture "page"',
-    '    Create page',
-    `Navigate ${server.HOST}/index`,
-    `GET ${server.HOST}/hang`,
-    `Expect "toBeVisible" getByText('Hello!')`,
-    'After Hooks',
-    '  Fixture "page"',
-    '  Fixture "context"',
-    '    Close context',
-  ]);
-});
+    const tracePath = test.info().outputPath('test-results', 'a-pass', 'trace.zip');
+    const trace = await parseTrace(tracePath);
+    expect(trace.model.renderActionTree()).toEqual([
+      'Before Hooks',
+      '  Fixture "browser"',
+      '    Launch browser',
+      '  Fixture "context"',
+      '    Create context',
+      '  Fixture "page"',
+      '    Create page',
+      `Navigate ${server.HOST}/index`,
+      `GET ${server.HOST}/hang`,
+      `Expect "toBeVisible" getByText('Hello!')`,
+      'After Hooks',
+      '  Fixture "page"',
+      '  Fixture "context"',
+      '    Close context',
+    ]);
+  }
+);
 
-test('should record trace after fixture teardown timeout', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30718' },
-}, async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+test(
+  'should record trace after fixture teardown timeout',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30718' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'a.spec.ts': `
       import { test as base, expect } from '@playwright/test';
       const test = base.extend({
         fixture: async ({}, use) => {
@@ -1421,35 +1543,40 @@ test('should record trace after fixture teardown timeout', {
         await page.evaluate(() => console.log('from the page'));
       });
     `,
-  }, { trace: 'on', timeout: '3000' }, { DEBUG: 'pw:test' });
-  expect(result.exitCode).toBe(1);
-  expect(result.failed).toBe(1);
+      },
+      { trace: 'on', timeout: '3000' },
+      { DEBUG: 'pw:test' }
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.failed).toBe(1);
 
-  const tracePath = test.info().outputPath('test-results', 'a-fails', 'trace.zip');
-  const trace = await parseTrace(tracePath);
-  expect(trace.model.renderActionTree()).toEqual([
-    'Before Hooks',
-    '  Fixture "browser"',
-    '    Launch browser',
-    '  Fixture "context"',
-    '    Create context',
-    '  Fixture "page"',
-    '    Create page',
-    '  Fixture "fixture"',
-    'Evaluate',
-    'After Hooks',
-    '  Fixture "fixture"',
-    'Attach "error-context"',
-    'Worker Cleanup',
-    '  Fixture "browser"',
-  ]);
-  // Check console events to make sure that library trace is recorded.
-  expect(trace.model.events).toContainEqual(expect.objectContaining({ type: 'console', text: 'from the page' }));
-});
+    const tracePath = test.info().outputPath('test-results', 'a-fails', 'trace.zip');
+    const trace = await parseTrace(tracePath);
+    expect(trace.model.renderActionTree()).toEqual([
+      'Before Hooks',
+      '  Fixture "browser"',
+      '    Launch browser',
+      '  Fixture "context"',
+      '    Create context',
+      '  Fixture "page"',
+      '    Create page',
+      '  Fixture "fixture"',
+      'Evaluate',
+      'After Hooks',
+      '  Fixture "fixture"',
+      'Attach "error-context"',
+      'Worker Cleanup',
+      '  Fixture "browser"',
+    ]);
+    /** Check console events to make sure that library trace is recorded. */
+    expect(trace.model.events).toContainEqual(expect.objectContaining({ type: 'console', text: 'from the page' }));
+  }
+);
 
 test('should record trace snapshot for more obscure commands', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('test 1', async ({ browser }) => {
         const page = await browser.newPage();
@@ -1458,7 +1585,9 @@ test('should record trace snapshot for more obscure commands', async ({ runInlin
         await page.locator('div').boundingBox();
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1487,13 +1616,16 @@ test('should record trace snapshot for more obscure commands', async ({ runInlin
 });
 
 test('should record default test timeout in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1502,14 +1634,17 @@ test('should record default test timeout in trace', async ({ runInlineTest }, te
 });
 
 test('should record custom test timeout in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         test.setTimeout(120_000);
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1520,8 +1655,9 @@ test('should record custom test timeout in trace', async ({ runInlineTest }, tes
 test('should record test annotations in trace', async ({ runInlineTest }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42035' });
 
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', {
         annotation: { type: 'note1', description: 'static annotation' },
@@ -1530,7 +1666,9 @@ test('should record test annotations in trace', async ({ runInlineTest }, testIn
         test.info().annotations.push({ type: 'note3' });
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1543,15 +1681,18 @@ test('should record test annotations in trace', async ({ runInlineTest }, testIn
 });
 
 test('should record step params in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         expect(1).toBe(1);
         await test.step('my step', async () => {}, { params: { foo: 'bar' } });
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
@@ -1562,8 +1703,9 @@ test('should record step params in trace', async ({ runInlineTest }, testInfo) =
 });
 
 test('should record step stack in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       async function helper(page) {
         await test.step('my step', async () => {
@@ -1575,31 +1717,36 @@ test('should record step stack in trace', async ({ runInlineTest }, testInfo) =>
         await helper(page);
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
   const trace = await parseTrace(testInfo.outputPath('test-results', 'a-pass', 'trace.zip'));
   const stacks = trace.model.actions.filter(a => a.stack?.length).map(a => a.stack!.map(f => `${path.basename(f.file)}:${f.line}:${f.column}`));
   expect(stacks).toEqual([
-    // test.step
+    /** test.step */
     ['a.spec.ts:4:9', 'a.spec.ts:10:9'],
-    // page.setContent
+    /** page.setContent */
     ['a.spec.ts:5:22', 'a.spec.ts:4:9', 'a.spec.ts:10:9'],
-    // expect
+    /** expect */
     ['a.spec.ts:6:30', 'a.spec.ts:4:9', 'a.spec.ts:10:9'],
   ]);
 });
 
 test('should record step subtitle in trace', async ({ runInlineTest }, testInfo) => {
-  const result = await runInlineTest({
-    'a.spec.ts': `
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('pass', async ({}) => {
         await test.step('my step', async () => {}, { subtitle: 'my subtitle' });
       });
     `,
-  }, { trace: 'on' });
+    },
+    { trace: 'on' }
+  );
 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
