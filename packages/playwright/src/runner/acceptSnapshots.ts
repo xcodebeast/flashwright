@@ -16,6 +16,7 @@
 
 /* eslint-disable no-restricted-properties */
 
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -35,7 +36,7 @@ import type { TestRun } from './tasks';
  */
 
 type Entry = { expected: string; actual: string };
-type SnapshotsFile = { version: 1; snapshots: Entry[] };
+type SnapshotsFile = { version: 1; runId?: string; snapshots: Entry[] };
 
 const kFileName = '.last-run-snapshots.json';
 
@@ -62,32 +63,36 @@ export async function recordSnapshotsToAccept(testRun: TestRun) {
     actual: toPosix(path.relative(outputDir, entry.actual)),
   }));
   await fs.promises.mkdir(outputDir, { recursive: true });
-  await fs.promises.writeFile(file, JSON.stringify({ version: 1, snapshots } satisfies SnapshotsFile, undefined, 2));
+  const runId = randomUUID();
+  await fs.promises.writeFile(file, JSON.stringify({ version: 1, runId, snapshots } satisfies SnapshotsFile, undefined, 2));
   const count = snapshots.length;
+  const relative = (name: string) => JSON.stringify(path.relative(process.cwd(), name) || '.');
+  const config = testRun.config.config.configFile;
+  const configArg = config ? ' --config ' + relative(config) : '';
   process.stdout.write(
-    `\n  ${count} snapshot${count === 1 ? '' : 's'} did not match. To accept what this run produced: ${getPackageManagerExecCommand()} playwright accept-snapshots\n`
+    `\n  ${count} snapshot${count === 1 ? '' : 's'} did not match. To accept what this run produced: ${getPackageManagerExecCommand()} playwright accept-snapshots${configArg} --manifest ${relative(file)} --run-id ${runId}\n`
   );
 }
 
-export async function runAcceptSnapshots(options: { config?: string }): Promise<number> {
+export async function runAcceptSnapshots(options: { config?: string; manifest?: string; runId?: string }): Promise<number> {
   const config = await configLoader.loadConfigFromFile(options.config);
-  const project = filterProjects(config.projects)[0];
-  if (!project) {
-    process.stdout.write('No project in the config.\n');
+  const outputs = new Set(filterProjects(config.projects).map(project => project.project.outputDir));
+  if (!options.manifest && outputs.size !== 1) {
+    process.stdout.write('Cannot identify the run. Use --manifest with the snapshot file from the failing command.\n');
     return 1;
   }
-  const outputDir = project.project.outputDir;
-  const file = path.join(outputDir, kFileName);
-  let snapshots: Entry[];
-  try {
-    snapshots = (JSON.parse(await fs.promises.readFile(file, 'utf8')) as SnapshotsFile).snapshots;
-  } catch {
-    process.stdout.write(
-      `No snapshots to accept: the last run's snapshots matched, or ${path.relative(process.cwd(), outputDir) || outputDir} has no run.\n`
-    );
+  const file = options.manifest ? path.resolve(options.manifest) : path.join([...outputs][0], kFileName);
+  const outputDir = path.dirname(file);
+  if (!options.manifest && !fs.existsSync(file)) {
+    process.stdout.write('No snapshots to accept.\n');
     return 0;
   }
-
+  const manifest: SnapshotsFile = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+  if (manifest.version !== 1 || (options.runId && manifest.runId !== options.runId)) {
+    process.stdout.write('The snapshot manifest does not match this run.\n');
+    return 1;
+  }
+  const snapshots = manifest.snapshots;
   const accepted: string[] = [];
   const missing: string[] = [];
   for (const entry of snapshots) {

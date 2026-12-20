@@ -127,7 +127,9 @@ function addAcceptSnapshotsCommand(program: Command) {
     `make what the last run's failed screenshot and snapshot comparisons produced the expected snapshots, without running the tests`
   );
   command.option('-c, --config <file>', `Configuration file, or a test directory with optional "playwright.config.{m,c}?{js,ts}"`);
-  command.action(async (options: { config?: string }) => {
+  command.option('--manifest <file>', 'Path to the snapshot manifest produced by the failed run');
+  command.option('--run-id <id>', 'Reject a manifest replaced by a subsequent run');
+  command.action(async (options: { config?: string; manifest?: string; runId?: string }) => {
     const code = await acceptSnapshots().runAcceptSnapshots(options);
     gracefullyProcessExitDoNotHang(code);
   });

@@ -103,3 +103,25 @@ test('a retry that matches leaves nothing to accept', async ({ runInlineTest, ru
   const accept = await runCLICommand({}, 'accept-snapshots');
   expect(accept.stdout).toContain('No snapshots to accept');
 });
+
+test('accept-snapshots selects the failing run across project and output overrides', async ({ runInlineTest, runCLICommand }) => {
+  const files = {
+    'playwright.config.ts': "export default { projects: [{name:'A', outputDir:'first'}, {name:'B', outputDir:'second'}] }",
+    'a.spec.ts': "import {test,expect} from '@playwright/test'; test('change',()=>expect('new').toMatchSnapshot('s.txt'));",
+    [`a.spec.ts-snapshots/s-A-${platform}.txt`]: 'old',
+    [`a.spec.ts-snapshots/s-B-${platform}.txt`]: 'old',
+  };
+  const first = await runInlineTest(files, { project: 'A' });
+  expect(first.failed).toBe(1);
+  const second = await runInlineTest({}, { project: 'B', output: 'custom' });
+  expect(second.failed).toBe(1);
+  expect((await runCLICommand({}, 'accept-snapshots')).exitCode).toBe(1);
+  const manifest = 'custom/.last-run-snapshots.json';
+  expect(second.output).toContain('--manifest');
+  const id = /--run-id ([\w-]+)/.exec(second.output)![1];
+  expect((await runCLICommand({}, 'accept-snapshots', ['--manifest', manifest, '--run-id', 'stale'])).exitCode).toBe(1);
+  expect((await runCLICommand({}, 'accept-snapshots', ['--manifest', manifest, '--run-id', id])).exitCode).toBe(0);
+  const read = (name: string) => fs.readFileSync(test.info().outputPath(`a.spec.ts-snapshots/s-${name}-${platform}.txt`), 'utf8');
+  expect(read('A')).toBe('old');
+  expect(read('B')).toBe('new');
+});

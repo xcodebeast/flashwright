@@ -115,7 +115,31 @@ function whyNotComplete(testRun: TestRun): string | undefined {
   if (!testRun.rootSuite) {
     return 'no tests were loaded';
   }
+  /** Flashwright: config filters already removed tests before the root suite was built. */
+  for (const project of testRun.filteredProjects) {
+    const { grep, grepInvert, ignoreSnapshots, testIgnore, testMatch } = project.project;
+    if (ignoreSnapshots) {
+      return 'snapshot comparisons were disabled';
+    }
+    if (
+      String(grep) !== '/.*/' ||
+      grepInvert ||
+      !Array.isArray(testIgnore) ||
+      testIgnore.length ||
+      testMatch !== '**/*.@(spec|test).?(c|m)[jt]s?(x)'
+    ) {
+      return 'the configuration filters tests';
+    }
+    for (const { template } of templates(project)) {
+      if (template !== legacy && template !== aria && template !== '__snapshots__/{testFilePath}/{arg}{ext}') {
+        return 'the snapshot template does not identify a known snapshot directory';
+      }
+    }
+  }
   const tests = testRun.rootSuite.allTests();
+  if (!tests.length) {
+    return 'no tests were loaded';
+  }
   if (tests.some(test => hasOnly(test))) {
     return 'a test or group is marked .only';
   }
@@ -142,10 +166,10 @@ function hasOnly(test: TestCase): boolean {
   return false;
 }
 
+const legacy = '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}';
+const aria = '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}';
+
 function templates(project: FullProjectInternal): { template: string; ext: string }[] {
-  /** The same defaults as TestInfoImpl._resolveSnapshotPaths. */
-  const legacy = '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}';
-  const aria = '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}';
   const expectConfig = project.expect as any;
   return [
     { template: project.snapshotPathTemplate || legacy, ext: kAnyExtension },
@@ -229,7 +253,9 @@ function listFiles(root: string): string[] {
       }
     }
   };
-  visit(root);
+  if (!fs.lstatSync(root, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    visit(root);
+  }
   return result;
 }
 

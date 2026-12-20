@@ -119,7 +119,7 @@ npx playwright test --prune-snapshots
 
 After a complete passing run, this deletes and lists snapshot files that no test used, including renamed or removed screenshots and snapshot folders for deleted test files.
 
-It does not prune filtered or sharded runs, or runs with `.only`. It keeps all snapshots belonging to a test file with a skipped test. Only files matching a project's snapshot path template for the current platform are eligible, so other platforms' baselines stay.
+Pruning requires the default snapshot layout or `__snapshots__/{testFilePath}/{arg}{ext}`. It refuses other templates, filtered or sharded runs, custom test selection, disabled snapshot comparisons and runs with `.only`. It keeps all snapshots belonging to a test file with a skipped test. Only files matching a project's snapshot path template for the current platform are eligible, so other platforms' baselines stay.
 
 ### Accept snapshots without a rerun
 
@@ -127,7 +127,7 @@ It does not prune filtered or sharded runs, or runs with `.only`. It keeps all s
 npx playwright accept-snapshots
 ```
 
-This copies the actual snapshots from the previous run over the expected files, without re-running the tests with `--update-snapshots`. It uses each test's last attempt, so a retry that matched leaves nothing to accept. It also works with a `test-results` folder copied from CI.
+This copies the actual snapshots from the previous run over the expected files, without re-running the tests with `--update-snapshots`. It uses each test's last attempt, so a retry that matched leaves nothing to accept. Use the command printed after a mismatch. It includes `--manifest` and `--run-id` so a later run cannot silently replace the chosen result. With multiple output directories, pass the manifest explicitly. For artifacts copied from CI, point `--manifest` at the copied `.last-run-snapshots.json`.
 
 ## How the optimizations work
 
