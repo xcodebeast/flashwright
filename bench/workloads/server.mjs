@@ -107,6 +107,10 @@ export async function startWorkloadServer({ workload, backendDelay = 20, imageDe
       await setTimeout(backendDelay);
       response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
       response.end(`Saved ${Buffer.concat(chunks).toString('utf8')}`);
+    } else if (request.url === '/mask-grid') {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end('<!doctype html><style>div {display:inline-block;width:20px;height:20px;background:black}</style>' +
+        Array.from({ length: 200 }, (_, i) => `<div id="r${i}"></div>`).join(''));
     } else if (request.url.startsWith('/visual')) {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(visualDocument);
@@ -175,6 +179,11 @@ export function workloadSpec(workload, count) {
     screenshot: `await expect(page).toHaveScreenshot('visual.png');`,
     // An agent looking at its work: one viewport capture written to disk.
     capture: `await page.screenshot({ path: test.info().outputPath('capture.png') });`,
+    // Separate locators exercise mask batching. One locator matching all elements already draws once.
+    masks: `const mask = Array.from({ length: 16 }, (_, i) => page.locator('.card p').nth(i));
+    await page.screenshot({ mask, path: test.info().outputPath('capture.png') });`,
+    'mask-grid': `const mask = Array.from({ length: 200 }, (_, i) => page.locator('#r' + i));
+    await page.screenshot({ mask, path: test.info().outputPath('capture.png') });`,
     // Product details opened and closed on a page full of images.
     media: `await page.getByRole('button', { name: 'Details' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
@@ -192,6 +201,8 @@ export function workloadSpec(workload, count) {
     assets: '/playground',
     screenshot: '/visual',
     capture: '/visual',
+    masks: '/visual',
+    'mask-grid': '/mask-grid',
     iframe: '/embed',
     media: '/gallery',
     graphics: '/graphics',

@@ -17,6 +17,7 @@
 
 import { assert } from '@isomorphic/assert';
 import { helper } from './helper';
+import { tryBatchScreenshotMasks } from './screenshotMasks';
 
 import type * as dom from './dom';
 import type { Frame } from './frames';
@@ -281,6 +282,9 @@ export class Screenshotter {
     const cleanup = () => this._page.highlightController.hideHighlights();
     try {
       await progress.race(this._page.highlightController.hideHighlights());
+      // Flashwright: draw same-frame masks together to avoid a layout per locator.
+      if (options.mask.length > 1 && await progress.race(tryBatchScreenshotMasks(options.mask, options.maskColor || '#F0F')))
+        return cleanup;
       await progress.race(Promise.all((options.mask || []).map(async ({ frame, selector }) => {
         await frame.selectors.callOnSelector({ selector, strict: false }, ({ injected, elements }, color) => {
           injected.addMaskedElements(elements, color);
