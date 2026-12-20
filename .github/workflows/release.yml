@@ -56,8 +56,11 @@ jobs:
         run: |
           version=$(node -p "require('./workbench/npm/tarballs.json').version")
           # npm lists a new version a few minutes before its tarball downloads.
-          for attempt in $(seq 1 60); do
-            curl -sfI "https://registry.npmjs.org/flashwright-test/-/flashwright-test-$version.tgz" > /dev/null && break
-            sleep 10
+          # Wait for each tarball: flashwright-core's 404'd after flashwright-test's already downloaded.
+          for package in flashwright-core flashwright flashwright-test; do
+            for attempt in $(seq 1 60); do
+              curl -sfI "https://registry.npmjs.org/$package/-/$package-$version.tgz" > /dev/null && break
+              sleep 10
+            done
           done
           node bench/consumer-test.mjs --registry
