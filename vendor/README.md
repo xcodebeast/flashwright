@@ -14,6 +14,7 @@ bundled comes from npm as it is (see each bundle's `.js.LICENSE` file in `lib/`)
 | `zip.js/` | @zip.js/zip.js 2.24.0 | Web workers and WebAssembly codecs (Flashwright uses the browser's compression streams), the zip file system API |
 | `enquirer/` | enquirer 2.4.1 | Every prompt but the text and multiselect prompts watch mode uses. ansi-colors and strip-ansi are inlined |
 | `open/` | open 11.0.4 | Nothing, but its eleven helper packages are inlined in `deps/` |
+| `jest-message-util/` | jest-message-util 30.5.1 | Test matching and Jest runtime helpers. The code frame and stack helpers are inlined. |
 | `debug/` | debug 4.4.3 | The browser build. ms and supports-color are inlined |
 
 `stubs/browserslist.js` stands in for browserslist and its browser data in the Babel bundle; Babel only

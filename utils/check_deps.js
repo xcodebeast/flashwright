@@ -23,7 +23,7 @@ const ts = require('typescript');
 const nativePath = require('path');
 const path = nativePath.posix;
 const Module = require('module');
-const builtins = new Set(Module.builtinModules);
+
 /** path.posix.resolve() treats Windows drive-letter paths as relative, so resolve natively and keep forward slashes. */
 const resolvePath = (...segments) => nativePath.resolve(...segments).replace(/\\/g, '/');
 const packagesDir = resolvePath(__dirname, '..', 'packages');
@@ -41,6 +41,11 @@ const peerDependencies = ['electron', 'react', 'react-dom', 'react-dom/client', 
 const depsCache = {};
 
 async function checkDeps() {
+  await checkVendorRecipes();
+  for (const name of ['playwright', 'playwright-test', 'playwright-core'])
+    checkEntrypoints(path.join(packagesDir, name));
+  for (const shared of ['utils', 'isomorphic'])
+    await innerCheckDeps(path.join(packagesDir, shared), '.');
   await innerCheckDeps(path.join(packagesDir, 'html-reporter'));
   await innerCheckDeps(path.join(packagesDir, 'protocol'));
   await innerCheckDeps(path.join(packagesDir, 'recorder'));
@@ -59,14 +64,66 @@ async function checkDeps() {
       console.log(`Dependency version mismatch ${key}: ${value} != ${value2}`);
     }
   }
-  process.exit(hasVersionMismatch ? 1 : 0);
+  if (hasVersionMismatch)
+    process.exitCode = 1;
 }
 
-async function innerCheckDeps(root) {
+/** Flashwright: the type checker, bundler and installed packages have different resolvers. */
+async function checkVendorRecipes() {
+  const assert = require('node:assert/strict');
+  const { recipes } = await import('./vendor/recipes.mjs');
+  const vendor = resolvePath(packagesDir, '../vendor');
+  const aliases = {};
+  const types = {};
+  for (const [name, recipe] of Object.entries(recipes)) {
+    const dir = recipe.dir ?? name;
+    const manifest = require(path.join(vendor, dir, 'package.json'));
+    assert.equal(manifest.name, recipe.package);
+    assert.equal(manifest.version, recipe.version, name);
+    for (const [specifier, target] of Object.entries(recipe.aliases ?? {}))
+      aliases[specifier] = path.join(dir, target);
+    for (const [specifier, target] of Object.entries(recipe.typeAliases ?? {}))
+      types[specifier] = ['./vendor/' + path.join(dir, target)];
+  }
+  assert.deepEqual(require(path.join(vendor, 'aliases.json')), aliases);
+  const { config } = ts.readConfigFile(resolvePath(packagesDir, '../tsconfig.json'), ts.sys.readFile);
+  assert.deepEqual(Object.fromEntries(Object.entries(config.compilerOptions.paths).filter(([, paths]) => paths[0].startsWith('./vendor/'))), types);
+}
+
+function runtimeEdge(node) {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    if (node.isTypeOnly || node.exportClause?.elements?.every(item => item.isTypeOnly))
+      return;
+    return node.moduleSpecifier;
+  }
+  if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require')))
+    return node.arguments[0];
+}
+
+function checkEntrypoints(dir) {
+  const manifest = require(path.join(dir, 'package.json'));
+  for (const file of fs.readdirSync(dir).filter(name => /\.[cm]?js$/.test(name))) {
+    const source = ts.createSourceFile(file, fs.readFileSync(path.join(dir, file), 'utf8'), ts.ScriptTarget.Latest);
+    function visit(node) {
+      const specifier = runtimeEdge(node);
+      if (specifier && ts.isStringLiteralLike(specifier)) {
+        const name = specifier.text;
+        const pkg = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
+        if (!name.startsWith('.') && !Module.isBuiltin(name) && pkg !== manifest.name && !manifest.dependencies?.[pkg])
+          throw new Error(`${manifest.name}/${file} uses undeclared dependency ${name}`);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+}
+
+async function innerCheckDeps(root, directory = 'src') {
   console.log('Checking DEPS for ' + path.relative(packagesDir, root));
   /** @type {Map<string, Set<string>>} */
   const deps = new Map();
-  const src = path.join(root, 'src');
+  const src = path.join(root, directory);
 
   let packageJSON;
   try {
@@ -74,18 +131,14 @@ async function innerCheckDeps(root) {
   } catch {
   }
 
-  const program = ts.createProgram({
-    options: {
-      allowJs: true,
-      target: ts.ScriptTarget.ESNext,
-      strict: true,
-    },
-    rootNames: listAllFiles(src),
-  });
-  const sourceFiles = program.getSourceFiles();
   const errors = [];
-  /** Agent skills are shipped as-is (SKILL.md plus user-facing templates), they are not part of the program. */
-  sourceFiles.filter(x => !x.fileName.includes(path.sep + 'node_modules' + path.sep) && !x.fileName.includes(path.sep + 'bundles' + path.sep) && !x.fileName.includes('/tools/skills/')).map(x => visit(x, x.fileName, x.getFullText()));
+  /** Flashwright: parse each package once, without following imports into another package's built bundles. */
+  for (const file of listAllFiles(src)) {
+    if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file) || /\/(node_modules|bundles|tools\/skills)\//.test(file))
+      continue;
+    const text = fs.readFileSync(file, 'utf8');
+    visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest), file, text);
+  }
 
   if (errors.length) {
     for (const error of errors)
@@ -94,7 +147,7 @@ async function innerCheckDeps(root) {
     console.log(`Changing the project structure or adding new components?`);
     console.log(`Update DEPS in ${root}`);
     console.log(`--------------------------------------------------------`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 
   if (packageJSON) {
@@ -130,23 +183,24 @@ async function innerCheckDeps(root) {
         for (const file of files)
           console.log(`    ${path.relative(root, file)}`);
       }
-      process.exit(1);
+      process.exitCode = 1;
     }
   }
 
   return packageJSON;
 
   function visit(node, fileName, text) {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+    const specifier = runtimeEdge(node);
+    if (specifier && ts.isStringLiteralLike(specifier)) {
       if (node.importClause) {
         if (node.importClause.isTypeOnly)
           return;
-        if (node.importClause.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
+        if (!node.importClause.name && node.importClause.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
           if (node.importClause.namedBindings.elements.every(e => e.isTypeOnly))
             return;
         }
       }
-      const importName = node.moduleSpecifier.text;
+      const importName = specifier.text;
       let importPath;
       if (importName.startsWith('.')) {
         importPath = resolvePath(path.dirname(fileName), importName);
@@ -185,8 +239,8 @@ async function innerCheckDeps(root) {
       if (mergedDeps.includes('node_modules/' + importName))
         return;
 
-      if (mergedDeps.includes('"strict"') && !builtins.has(node.moduleSpecifier.text)) {
-        errors.push(`Disallowed import ${node.moduleSpecifier.text} in ${path.relative(root, fileName)}`);
+      if (mergedDeps.includes('"strict"') && !Module.isBuiltin(importName)) {
+        errors.push(`Disallowed import ${specifier.text} in ${path.relative(root, fileName)}`);
         return;
       }
 
@@ -281,10 +335,10 @@ async function innerCheckDeps(root) {
     if (peerDependencies.includes(importName))
       return true;
     if (!packageJSON)
-      return false;
+      return Module.isBuiltin(importName);
     const match = importName.match(/(@[\w-]+\/)?([^/]+)/);
     const dependency = match[1] ? match[1] + match[2] : match[2];
-    if (builtins.has(dependency))
+    if (Module.isBuiltin(importName))
       return true;
     return !!(packageJSON.dependencies || {})[dependency];
   }

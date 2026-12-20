@@ -18,7 +18,25 @@ server/
 @utils/**
 @isomorphic/**
 
+[coreBundle.ts]
+@isomorphic/**
+@utils/**
+client/
+cli/
+remote/
+server/
+server/registry/
+tools/
+
 [coreBundleRuntime.ts]
+@isomorphic/**
+@utils/**
+client/
+cli/
+remote/
+server/
+server/registry/
+tools/
 generated/
 
 [outofprocess.ts]
@@ -26,7 +44,36 @@ client/
 @isomorphic/**
 @utils/**
 
+[generated/utilsFacade.ts]
+@utils/**
+
+[tools/index.ts]
+@utils/fileUtils.ts
+tools/backend/
+tools/cli-client/
+tools/cli-daemon/
+tools/dashboard/
+tools/mcp/
+tools/trace/
+tools/utils/
+tools/utils/mcp/
+
+# The CLI loads these built entry points only for install-browser.
+[coreBundle.js]
+"strict"
+
+[utilsBundle.js]
+"strict"
+
 [utilsBundle.ts]
+node_modules/commander
+node_modules/pngjs
+node_modules/proxy-from-env
+node_modules/source-map/lib/quick-sort
+node_modules/source-map/lib/util
+node_modules/source-map/lib/source-map-consumer
+node_modules/yazl
+node_modules/yauzl
 node_modules/chokidar
 node_modules/colors/safe
 node_modules/debug

@@ -34,10 +34,11 @@ function run(command, prefix) {
     process.exitCode = 1;
     process.stderr.write(`${prefix} failed to start: ${error.message}\n`);
   });
-  child.on('close', code => {
-    if (code)
+  /** Flashwright: a check killed by a signal has no numeric exit code. */
+  child.on('close', (code, signal) => {
+    if (code !== 0 || signal)
       process.exitCode = 1;
-    process.stdout.write(`${prefix} ${command} exited with code ${code}\n`);
+    process.stdout.write(`${prefix} ${command} exited with ${signal || `code ${code}`}\n`);
   });
 }
 

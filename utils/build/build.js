@@ -737,7 +737,22 @@ const commonUtilsSrc = [filePath('packages/protocol/src'), filePath('packages/ut
  * (`0 && (module.exports = { a, b })`), taken from the lazy('name', ...) declarations.
  */
 function lazyExportsFooter(sourceFile) {
-  const names = [...fs.readFileSync(sourceFile, 'utf8').matchAll(/^lazy\('(\w+)'/gm)].map(match => match[1]);
+  /** Flashwright: formatters can split lazy calls over multiple lines. */
+  const { parse } = require('@babel/parser');
+  const { program } = parse(fs.readFileSync(sourceFile, 'utf8'), { sourceType: 'module', plugins: ['typescript'] });
+  const names = [];
+  for (const statement of program.body) {
+    if (statement.type !== 'ExpressionStatement' || statement.expression.type !== 'CallExpression')
+      continue;
+    const { callee, arguments: args } = statement.expression;
+    if (callee.type !== 'Identifier' || callee.name !== 'lazy')
+      continue;
+    if (args[0]?.type !== 'StringLiteral' || !/^\w+$/.test(args[0].value))
+      throw new Error(`Expected a literal lazy export name in ${sourceFile}`);
+    names.push(args[0].value);
+  }
+  if (!names.length)
+    throw new Error(`Missing lazy exports in ${sourceFile}`);
   return { js: `// Annotate the CommonJS export names for ESM import in node:\n0 && (module.exports = { ${names.join(', ')} });` };
 }
 

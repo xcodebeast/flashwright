@@ -42,7 +42,7 @@ const readme = name => `<img src="https://raw.githubusercontent.com/xcodebeast/f
 
 # ${name}
 
-Part of [Flashwright](${homepage}), the fastest end-to-end testing framework: a fork of [Playwright](https://playwright.dev) ${upstreamVersion} with the same API, test runner and browsers, at least 2× faster than Playwright on every scenario of its benchmark and faster than Cypress, WebdriverIO, Selenium, Puppeteer, TestCafe and Nightwatch on the same tests.
+Part of [Flashwright](${homepage}), the fastest end-to-end testing framework: a fork of [Playwright](https://playwright.dev) ${upstreamVersion} with the same API, test runner and browsers, with [published measurements and their test conditions](${homepage}/blob/main/docs/benchmarks.md).
 
 ![Playwright and Flashwright running the same 24 tests side by side](https://raw.githubusercontent.com/xcodebeast/flashwright/main/docs/media/race.gif)
 
@@ -67,9 +67,9 @@ if (fs.existsSync(viewerAssets) && fs.readdirSync(viewerAssets).filter(name => n
   process.exit(1);
 }
 
-fs.rmSync(out, { recursive: true, force: true });
-const staging = path.join(out, 'staging');
-fs.mkdirSync(staging, { recursive: true });
+fs.mkdirSync(out, { recursive: true });
+const staging = fs.mkdtempSync(path.join(out, '.pack-'));
+process.on('exit', () => fs.rmSync(staging, { recursive: true, force: true }));
 
 const tarballs = [];
 for (const pkg of packages) {
@@ -97,10 +97,12 @@ for (const pkg of packages) {
   for (const file of ['LICENSE', 'NOTICE'])
     fs.copyFileSync(path.join(root, file), path.join(unpacked, file));
 
-  const tarball = execFileSync('npm', ['pack', '--silent', '--pack-destination', out], { cwd: unpacked, encoding: 'utf8' }).trim().split('\n').pop();
+  const tarball = execFileSync('npm', ['pack', '--silent', '--pack-destination', staging], { cwd: unpacked, encoding: 'utf8' }).trim().split('\n').pop();
+  fs.renameSync(path.join(staging, tarball), path.join(out, tarball));
   tarballs.push(path.join(out, tarball));
   console.log(`${pkg.name}@${version}  ${path.join(out, tarball)}`);
   if (dryRunPublish)
     execFileSync('npm', ['publish', path.join(out, tarball), '--dry-run', '--tag', 'latest'], { stdio: 'inherit' });
 }
-fs.writeFileSync(path.join(out, 'tarballs.json'), JSON.stringify({ version, tarballs: Object.fromEntries(packages.map((pkg, i) => [pkg.name, tarballs[i]])) }, null, 2));
+fs.writeFileSync(path.join(staging, 'tarballs.json'), JSON.stringify({ version, tarballs: Object.fromEntries(packages.map((pkg, i) => [pkg.name, tarballs[i]])) }, null, 2));
+fs.renameSync(path.join(staging, 'tarballs.json'), path.join(out, 'tarballs.json'));

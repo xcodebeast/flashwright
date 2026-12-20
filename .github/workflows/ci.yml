@@ -30,17 +30,22 @@ jobs:
           bun-version-file: .bun-version
       - run: bun ci
       - run: bun run build
-      - run: bun lint
-      - run: bun run format-check
-      - run: node utils/lint/progress.mjs
-      - run: bun run tsc
-      - run: bun run test-types
+      - run: bun run playwright install --with-deps chromium firefox webkit
+      - run: bun run flint
+      - run: git diff --exit-code
+      - run: node --test utils/flashwright/*.test.mjs
+      - name: Verify packed entry points
+        run: |
+          node utils/flashwright/pack.mjs
+          node bench/consumer-test.mjs --npm --smoke
 
   test:
-    name: Playwright's page tests and Flashwright's own (Chromium)
+    name: Chromium page tests and fork regressions
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 26
@@ -50,12 +55,15 @@ jobs:
       - run: bun ci
       - run: bun run build
       - run: bun run playwright install --with-deps chromium
+      - run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Page tests
         run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
-      - name: Flashwright options and context recycling
-        run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-library --test-order=file tests/library/browsercontext-block-resources.spec.ts tests/library/browsercontext-instant-animations.spec.ts tests/library/browsercontext-fail-fast-when-idle.spec.ts
-      - name: Test runner changes
-        run: bun run ttest flashwright-options prepared-context test-ordering session.spec code-cache.spec
+      - name: Flashwright regression tests
+        run: node utils/flashwright/ci-tests.mjs
+      - name: Permission reset on Firefox and WebKit
+        run: |
+          bun run playwright install --with-deps firefox webkit
+          bun run playwright test --config=tests/library/playwright.config.ts --project=firefox-page --project=webkit-page --workers=1 --test-order=file tests/page/flashwright-context-reset.spec.ts
 
   # One macOS job, not two: since December 2026 a second macOS job queued at
   # the same time often gets no runner and is cancelled after 15 minutes.

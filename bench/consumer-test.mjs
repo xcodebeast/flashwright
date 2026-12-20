@@ -8,15 +8,19 @@
  * --registry installs the published packages from npm with exactly that command.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { applicationCorpusDirectory, loadApplicationCorpus, startApplicationServer } from './application-corpus.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 /** Outside the repository, like a real project: Bun would otherwise apply the repository's tsconfig paths. */
-const work = join(tmpdir(), 'flashwright-consumer');
-rmSync(work, { recursive: true, force: true });
+const work = mkdtempSync(join(tmpdir(), 'flashwright-consumer-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+const metadata = () => JSON.parse(readFileSync(process.env.FLASHWRIGHT_PACKS || join(root, 'workbench/npm/tarballs.json'), 'utf8'));
 mkdirSync(join(work, 'packs'), { recursive: true });
 
 const registry = process.argv.includes('--registry');
@@ -24,7 +28,7 @@ const packs = {};
 if (registry) {
   /** Nothing to pack: the project installs from npm below. */
 } else if (process.argv.includes('--npm')) {
-  const { tarballs } = JSON.parse(readFileSync(join(root, 'workbench/npm/tarballs.json'), 'utf8'));
+  const { tarballs } = metadata();
   packs['playwright-core'] = tarballs['flashwright-core'];
   packs['playwright'] = tarballs['flashwright'];
   packs['playwright-test'] = tarballs['flashwright-test'];
@@ -39,7 +43,7 @@ const project = join(work, 'project');
 mkdirSync(project, { recursive: true });
 if (registry) {
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'consumer', private: true }, null, 2));
-  execFileSync('npm', ['install', '-D', '@playwright/test@npm:flashwright-test', '--no-audit', '--no-fund', '--prefer-online'], { cwd: project, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' } });
+  execFileSync('npm', ['install', '-D', `@playwright/test@npm:flashwright-test@${metadata().version}`, '--no-audit', '--no-fund', '--prefer-online'], { cwd: project, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' } });
   console.log(readFileSync(join(project, 'package.json'), 'utf8'));
 } else {
   writeFileSync(join(project, 'package.json'), JSON.stringify({
@@ -48,6 +52,53 @@ if (registry) {
     overrides: { 'playwright': `file:${packs['playwright']}`, 'playwright-core': `file:${packs['playwright-core']}` },
   }, null, 2));
   execFileSync('npm', ['install', '--no-audit', '--no-fund', '--offline'], { cwd: project, stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' } });
+}
+
+const local = createRequire(join(project, 'package.json'));
+const testEntry = local.resolve('@playwright/test/package.json');
+const runnerEntry = createRequire(testEntry).resolve('playwright/package.json');
+const coreEntry = createRequire(runnerEntry).resolve('playwright-core/package.json');
+if (registry || process.argv.includes('--npm')) {
+  const { version } = metadata();
+  const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'));
+  for (const [entry, name] of [[testEntry, 'flashwright-test'], [runnerEntry, 'flashwright'], [coreEntry, 'flashwright-core']]) {
+    assert.equal(local(entry).version, version);
+    assert.equal(local(entry).name, name);
+    if (registry) {
+      const installed = lock.packages[dirname(entry).slice(project.length + 1).replaceAll('\\', '/')];
+      assert.equal(installed.resolved, `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`);
+    }
+  }
+}
+for (const bundle of ['coreBundle', 'utilsBundle']) {
+  const file = createRequire(runnerEntry).resolve('playwright-core/lib/' + bundle);
+  const esm = await import(pathToFileURL(file).href);
+  const cjs = local(file);
+  assert.ok(Object.keys(cjs).length);
+  for (const key of Object.keys(cjs))
+    assert.equal(esm[key], cjs[key], `${bundle} missing ESM export ${key}`);
+}
+function smoke() {
+  for (const entry of [testEntry, runnerEntry]) {
+    const version = execFileSync(process.execPath, [join(dirname(entry), 'cli.js'), 'cli', '--version'], { cwd: project, encoding: 'utf8' });
+    assert.ok(version.trim());
+  }
+}
+smoke();
+if (process.argv.includes('--smoke')) {
+  /** Flashwright: both CLI entries must resolve the runner's core even when another is hoisted. */
+  const nested = join(dirname(runnerEntry), 'node_modules', 'playwright-core');
+  if (dirname(coreEntry) !== nested) {
+    mkdirSync(dirname(nested), { recursive: true });
+    renameSync(dirname(coreEntry), nested);
+    smoke();
+    mkdirSync(dirname(coreEntry), { recursive: true });
+    writeFileSync(join(dirname(coreEntry), 'package.json'), JSON.stringify({ exports: { './lib/coreBundle': './index.js' } }));
+    writeFileSync(join(dirname(coreEntry), 'index.js'), 'module.exports = {};');
+    smoke();
+  }
+  console.log('Verified package exports and CLI entry points.');
+  process.exit(0);
 }
 
 /** The original upstream example tests import '@playwright/test' and visit the public demo; only the URL changes. */

@@ -9,7 +9,7 @@ Use Bun 1.5.0 for the workspace and Node 26 for the build and test tools. The re
 ```bash
 bun ci
 bun run build             # or `bun run watch` while you work
-bun run playwright install chromium
+bun run playwright install --with-deps chromium firefox webkit
 bun run ctest tests/page  # Playwright's page tests on Chromium
 bun run ttest <filter>    # test runner tests
 bun run flint             # lint, types and docs, before you commit

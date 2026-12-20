@@ -15,27 +15,5 @@
  * limitations under the License.
  */
 
-/**
- * Flashwright: keep V8's compiled code for Playwright's own modules across runs. Setting the
- * environment variable extends the cache to worker processes.
- */
-const nodeModule = require('module');
-if (nodeModule.enableCompileCache && !process.env.NODE_DISABLE_COMPILE_CACHE) {
-  const { directory } = nodeModule.enableCompileCache();
-  if (directory && !process.env.NODE_COMPILE_CACHE)
-    process.env.NODE_COMPILE_CACHE = directory;
-}
-
-/**
- * Flashwright: runs the command here, or in a runner process that the warm session prepared
- * ahead of time (see session.ts). `cli` commands only forward to a browser session.
- */
-require('playwright/lib/runner/session').runCli(process.argv, {
-  /** Compiles Playwright's bundles with code caches that include their lazily compiled functions. */
-  installCodeCache: role => require('playwright/lib/codeCache').installCodeCache(role),
-  /** Starts the first test workers while the CLI loads. */
-  prespawnWorkers: argv => require('playwright/lib/runner/workerStandby').prespawnWorkerForTestCommand(argv),
-  retargetWorkers: argv => require('playwright/lib/runner/workerStandby').retargetStandbys(argv),
-  loadProgram: () => require('playwright/lib/program').program,
-  runCliClient: () => require('playwright-core/lib/coreBundle').runCliClient(),
-});
+/** Flashwright: resolve core through the runner that owns it, including in nested installs. */
+require('playwright/cli');

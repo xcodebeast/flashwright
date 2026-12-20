@@ -19,7 +19,24 @@ node_modules/yazl
 [comparators.ts]
 ./image_tools
 ./third_party/pixelmatch
-./webp/webp
+./webp/webp.ts
 
 [env.ts]
 "strict"
+
+[index.ts]
+./webp/webp.ts
+./third_party/extractZip.ts
+./third_party/lockfile.ts
+./image_tools/
+
+[stringWidth.ts]
+node_modules/get-east-asian-width
+
+[third_party/extractZip.ts]
+node_modules/get-stream
+
+[third_party/lockfile.ts]
+node_modules/graceful-fs
+node_modules/retry
+node_modules/signal-exit
