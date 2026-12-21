@@ -105,6 +105,12 @@ See [`property: TestConfig.agentMode`].
 
 See [`property: TestConfig.narratedVideo`].
 
+## property: FullConfig.reportDiscouragedCalls
+* since: v1.64
+- type: <[boolean]>
+
+See [`property: TestConfig.reportDiscouragedCalls`].
+
 ## property: FullConfig.testOrder
 * since: v1.64
 - type: <[TestOrder]<"longest-first"|"file">>

@@ -26,7 +26,7 @@ import { debugLogger } from '@utils/debugLogger';
 import { defaultGpuMode } from '@utils/gpu';
 import { currentZone } from '@utils/zones';
 import { buildErrorContext } from './errorContext';
-import { config, testType } from './common';
+import { config, discouragedCalls, testType } from './common';
 import * as globals from './globals';
 import { createCustomMessageHandler, runDaemonForContext } from './mcp/test/browserBackend';
 import { handBrowsersToSession, rememberRecycledContext, reportLaunch, returnSpeculativeBrowser, takeSpeculativeBrowser } from './speculativeBrowser';
@@ -150,6 +150,8 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
           if ((channel.type === 'Page' && channel.method === 'expectScreenshot') || data.apiName.endsWith('.screenshot')) {
             noteScreenshotComparison();
           }
+          /** Flashwright: fixed waits, network idle and ignored timeouts are listed after the run. */
+          discouragedCalls.noteDiscouragedCall(testInfo.testId, data.apiName, data.title, data.frames, channel);
           const zone = currentZone().data<TestStepInternal>('stepZone');
           const isExpectCall =
             (channel.type === 'Frame' && channel.method === 'expect') || (channel.type === 'Page' && channel.method === 'expectScreenshot');
@@ -248,6 +250,10 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
       clientInstrumentation.removeListener(laneListener);
       await artifactsRecorder.didFinishTest();
       didFinishTest(testInfo as TestInfoImpl);
+      const calls = discouragedCalls.takeDiscouragedCalls(testInfo.testId);
+      if (calls.length && process.connected) {
+        process.send!({ method: '__flashwright_discouraged__', params: { testId: testInfo.testId, calls } });
+      }
     },
     { auto: 'all-hooks-included', title: 'trace recording', box: true, timeout: 0 } as any,
   ],

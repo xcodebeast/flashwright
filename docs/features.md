@@ -18,6 +18,7 @@ Each item links to the instructions, examples and limitations for that feature.
 - **[Set options on individual tests](configuration.md#options-for-one-test).** Put `use` directly on a test or `describe` block instead of adding a group for one test's options.
 - **[Remove stale snapshots](configuration.md#prune-stale-snapshots).** Prune unused files after a complete passing run, with safeguards for skipped tests, filters and other platforms.
 - **[Accept snapshots without another run](configuration.md#accept-snapshots-without-a-rerun).** Update baselines from the last run's actual files, including results copied from CI.
+- **[See the waits that slow tests down](configuration.md#calls-that-slow-tests-down).** After each run, fixed waits, waits for network idle and ignored timeouts are listed with their locations, and fixed waits with the time they took.
 - **See discouraged APIs in your editor.** Deprecated type annotations flag legacy methods while keeping them working.
 - **Migrate old calls with a codemod.** `npx playwright codemod` previews selector-to-locator changes, applies them with `--write`, and lists the calls to change by hand. `--keep-first` preserves first-match behaviour.
 - **Run TypeScript on Bun.** Run TypeScript configs and tests with `bunx --bun playwright test`.

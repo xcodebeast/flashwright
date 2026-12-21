@@ -125,6 +125,7 @@ export class FullConfigInternal {
       ],
       /** 5 minutes */
       reportSlowTests: takeFirst(userConfig.reportSlowTests, { max: 5, threshold: 300_000 }),
+      reportDiscouragedCalls: takeFirst(userConfig.reportDiscouragedCalls, true),
       shard: takeFirst(configCLIOverrides.shard, userConfig.shard, null),
       tags: globalTags,
       testOrder: takeFirst(configCLIOverrides.testOrder, userConfig.testOrder, 'longest-first'),

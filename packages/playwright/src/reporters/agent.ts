@@ -22,11 +22,13 @@ import { stripAnsiEscapes } from '@isomorphic/stringUtils';
 import { getPackageManagerExecCommand } from '@utils/env';
 
 import { groupFailures, splitDiagnostic } from './agentFailures';
+import { discouragedCalls } from '../common';
 import { kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
 
 import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
 import type { CommonReporterOptions, TerminalReporterOptions, TestResultOutput } from './base';
+import type { DiscouragedKind } from '../common/discouragedCalls';
 
 /**
  * Flashwright: the reporter that agent mode uses in place of list, line and dot. It prints what an
@@ -60,6 +62,7 @@ export type AgentSummary = {
   errors: { message: string; location?: string }[];
   rerun?: string;
   video?: string;
+  discouragedCalls?: { kind: DiscouragedKind; method: string; location: string; calls: number; tests: number; waitMs?: number }[];
 };
 
 class AgentReporter extends TerminalReporter {
@@ -143,6 +146,9 @@ class AgentReporter extends TerminalReporter {
     for (const [file, duration] of this.getSlowTests()) {
       this.writeLine(`  Slow test file: ${file} (${msToString(duration)})`);
     }
+    for (const line of this.formatDiscouragedCalls()) {
+      this.writeLine(line);
+    }
 
     this._failureGroups = repeated.length ? repeated.map(({ failureIndices }) => ({ failureIndices })) : undefined;
   }
@@ -195,6 +201,25 @@ class AgentReporter extends TerminalReporter {
     for (const line of tail) {
       this.writeLine('    | ' + (line.length > 300 ? line.slice(0, 300) + '...' : line));
     }
+  }
+
+  /** Flashwright: present only when the run made such calls; see common/discouragedCalls.ts. */
+  private _discouragedCalls(relative: (file: string) => string): AgentSummary['discouragedCalls'] {
+    if (this.config.reportDiscouragedCalls === false) {
+      return undefined;
+    }
+    const sites = discouragedCalls.discouragedCallSites();
+    if (!sites.length) {
+      return undefined;
+    }
+    return sites.map(site => ({
+      kind: site.kind,
+      method: site.method,
+      location: `${relative(site.file)}:${site.line}:${site.column}`,
+      calls: site.count,
+      tests: site.tests,
+      waitMs: site.kind === 'waitForTimeout' ? site.waitMs : undefined,
+    }));
   }
 
   private _summaryFile(): string | undefined {
@@ -281,6 +306,7 @@ class AgentReporter extends TerminalReporter {
       errors: this._errors.map(formatError),
       rerun: failed.length || summary.interrupted.length || summary.didNotRun ? `${exec} playwright test --last-failed` : undefined,
       video: (this.config as any)._narratedVideoFile ? relative((this.config as any)._narratedVideoFile) : undefined,
+      discouragedCalls: this._discouragedCalls(relative),
     };
   }
 }

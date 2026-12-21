@@ -872,6 +872,7 @@ export const baseFullConfig: reporterTypes.FullConfig = {
   reporter: [[process.env.CI ? 'dot' : 'list']],
   /** 5 minutes */
   reportSlowTests: { max: 5, threshold: 300_000 },
+  reportDiscouragedCalls: true,
   configFile: '',
   rootDir: '',
   quiet: false,

@@ -538,6 +538,22 @@ export default defineConfig({
 });
 ```
 
+## property: TestConfig.reportDiscouragedCalls
+* since: v1.64
+- type: ?<[boolean]>
+
+Whether terminal reporters list, after the run, the calls that pass but make tests slow or flaky. Defaults to `true`. They are fixed waits with [`method: Page.waitForTimeout`], waits for `'networkidle'`, and a `timeout` passed to [`method: Locator.isVisible`] or [`method: Locator.isHidden`], which ignore it. Each kind is listed with the places that call it, and fixed waits with the time they took. Agent mode also adds them to its JSON summary.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  reportDiscouragedCalls: false,
+});
+```
+
 ## property: TestConfig.reportSlowTests
 * since: v1.10
 - type: ?<[null]|[Object]>

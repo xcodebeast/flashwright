@@ -17,6 +17,7 @@
 export * as cc from '../transform/compilationCache';
 export * as config from './config';
 export * as configLoader from './configLoader';
+export * as discouragedCalls from './discouragedCalls';
 export * as fixtures from './fixtures';
 export * as ipc from './ipc';
 export * as poolBuilder from './poolBuilder';

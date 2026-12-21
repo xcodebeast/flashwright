@@ -25,6 +25,7 @@ import { getPackageManagerExecCommand } from '@utils/env';
 import { fitToWidth } from '@utils/stringWidth';
 
 import { resolveReporterOutputPath, stripAnsiEscapes } from '../util';
+import { discouragedCalls } from '../common';
 
 import type { ReporterV2 } from './reporterV2';
 import type { FullConfig, FullResult, Location, Suite, TestCase, TestError, TestResult, TestStep } from '../../types/testReporter';
@@ -395,7 +396,60 @@ export class TerminalReporter implements ReporterV2 {
       this._printFailures(summary.failuresToPrint);
     }
     this._printSlowTests();
+    for (const line of this.formatDiscouragedCalls()) {
+      this.writeLine(line);
+    }
     this._printSummary(summaryMessage);
+  }
+
+  /**
+   * Flashwright: the fixed waits, waits for network idle and ignored timeouts of this run, by kind,
+   * with the places that call them. See common/discouragedCalls.ts.
+   */
+  formatDiscouragedCalls(): string[] {
+    if (this.config.reportDiscouragedCalls === false) {
+      return [];
+    }
+    const sites = discouragedCalls.discouragedCallSites();
+    const lines: string[] = [];
+    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    const kinds = [
+      {
+        kind: 'waitForTimeout',
+        header: (calls: number, waitMs: number) =>
+          `Fixed waits took ${msToString(waitMs)} in ${plural(calls, 'call')}. Wait for what the test needs instead, with expect() or a locator action:`,
+      },
+      {
+        kind: 'networkidle',
+        header: (calls: number) =>
+          `'networkidle' waits for 500 ms without requests and never ends on pages that poll, in ${plural(calls, 'call')}. Wait for the content instead:`,
+      },
+      {
+        kind: 'ignoredTimeout',
+        header: (calls: number) =>
+          `isVisible() and isHidden() ignore their timeout and return at once, in ${plural(calls, 'call')}. Use expect(locator).toBeVisible() or toBeHidden() to wait:`,
+      },
+    ] as const;
+    const kMaxSites = 5;
+    for (const { kind, header } of kinds) {
+      const ofKind = sites.filter(site => site.kind === kind);
+      if (!ofKind.length) {
+        continue;
+      }
+      const calls = ofKind.reduce((sum, site) => sum + site.count, 0);
+      const waitMs = ofKind.reduce((sum, site) => sum + site.waitMs, 0);
+      lines.push(this.screen.colors.yellow(`  ${header(calls, waitMs)}`));
+      for (const site of ofKind.slice(0, kMaxSites)) {
+        const details = [site.count > 1 ? plural(site.count, 'call') : '', site.waitMs ? msToString(site.waitMs) : ''].filter(Boolean).join(', ');
+        lines.push(
+          `    ${site.method}() at ${relativeFilePath(this.screen, this.config, site.file)}:${site.line}:${site.column}${details ? this.screen.colors.dim(` (${details})`) : ''}`
+        );
+      }
+      if (ofKind.length > kMaxSites) {
+        lines.push(this.screen.colors.dim(`    and ${ofKind.length - kMaxSites} more`));
+      }
+    }
+    return lines;
   }
 
   private _printFailures(failures: TestCase[]) {

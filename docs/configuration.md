@@ -129,6 +129,20 @@ npx playwright accept-snapshots
 
 This copies the actual snapshots from the previous run over the expected files, without re-running the tests with `--update-snapshots`. It uses each test's last attempt, so a retry that matched leaves nothing to accept. Use the command printed after a mismatch. It includes `--manifest` and `--run-id` so a later run cannot silently replace the chosen result. With multiple output directories, pass the manifest explicitly. For artifacts copied from CI, point `--manifest` at the copied `.last-run-snapshots.json`.
 
+### Calls that slow tests down
+
+After a run, the terminal reporters list calls that pass but cost time or break later, with the places that make them:
+
+```txt
+  Fixed waits took 6.1s in 4 calls. Wait for what the test needs instead, with expect() or a locator action:
+    waitForTimeout() at tests/helpers.ts:3:18 (3 calls, 4.5s)
+    waitForTimeout() at tests/cart.spec.ts:12:18 (1.6s)
+  'networkidle' waits for 500 ms without requests and never ends on pages that poll, in 1 call. Wait for the content instead:
+    goto() at tests/cart.spec.ts:5:18
+```
+
+They are `waitForTimeout()`, `waitUntil: 'networkidle'` on `goto()`, `reload()`, `goBack()`, `goForward()` and `setContent()`, `waitForLoadState('networkidle')`, and a `timeout` passed to `isVisible()` or `isHidden()`, which ignore it. Fixed waits show the time they asked for. Agent mode also writes them to `discouragedCalls` in its JSON summary. Set `reportDiscouragedCalls: false` in the config to turn the list off.
+
 ## How the optimizations work
 
 The implementation explanations have moved to [Performance](performance.md#implementation-details). That page also lists which optimisations are enabled by default, apply to local workflows, or need an explicit option.

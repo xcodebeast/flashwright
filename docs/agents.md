@@ -28,6 +28,8 @@ It also writes `test-results/summary.json`, with an `outcome` that tells apart f
 
 When errors repeat, the version 1 summary also includes `failureGroups`. For example, `"failureGroups": [{ "failureIndices": [0, 2] }]` means the first and third entries in `failures` share an error. Indices start at zero. Every failure keeps its original position and details. Grouping compares the full message before the summary shortens it to 40 lines.
 
+When tests make [calls that slow them down](configuration.md#calls-that-slow-tests-down), the summary lists them in `discouragedCalls`, one entry per place, such as `{ "kind": "waitForTimeout", "method": "waitForTimeout", "location": "tests/helpers.ts:3:18", "calls": 3, "tests": 2, "waitMs": 4500 }`. The other kinds are `networkidle` and `ignoredTimeout`.
+
 ## Watch mode
 
 `npx playwright test --watch` runs, in the terminal, the tests of each test file you save and of the test files that import a file you save, with the command's filters. This is Playwright's terminal watch mode, exposed without its environment-variable switch. Press `h` for the other commands: run everything, run failures, repeat, change the project, file or title filter, or show the browser.

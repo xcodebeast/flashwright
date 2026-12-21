@@ -1746,6 +1746,30 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
   repeatEach?: number;
 
   /**
+   * Whether terminal reporters list, after the run, the calls that pass but make tests slow or flaky. Defaults to
+   * `true`. They are fixed waits with
+   * [page.waitForTimeout(timeout)](https://playwright.dev/docs/api/class-page#page-wait-for-timeout), waits for
+   * `'networkidle'`, and a `timeout` passed to
+   * [locator.isVisible([options])](https://playwright.dev/docs/api/class-locator#locator-is-visible) or
+   * [locator.isHidden([options])](https://playwright.dev/docs/api/class-locator#locator-is-hidden), which ignore it.
+   * Each kind is listed with the places that call it, and fixed waits with the time they took. Agent mode also adds
+   * them to its JSON summary.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   reportDiscouragedCalls: false,
+   * });
+   * ```
+   *
+   */
+  reportDiscouragedCalls?: boolean;
+
+  /**
    * Whether to report slow test files. Pass `null` to disable this feature.
    *
    * **Usage**
@@ -2363,6 +2387,12 @@ export interface FullConfig<TestArgs = {}, WorkerArgs = {}> {
    * See [testConfig.quiet](https://playwright.dev/docs/api/class-testconfig#test-config-quiet).
    */
   quiet: boolean;
+
+  /**
+   * See
+   * [testConfig.reportDiscouragedCalls](https://playwright.dev/docs/api/class-testconfig#test-config-report-discouraged-calls).
+   */
+  reportDiscouragedCalls: boolean;
 
   /**
    * See [testConfig.reportSlowTests](https://playwright.dev/docs/api/class-testconfig#test-config-report-slow-tests).
