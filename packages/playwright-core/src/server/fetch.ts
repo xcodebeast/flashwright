@@ -103,6 +103,8 @@ type SendRequestResult = {
 export abstract class APIRequestContext extends SdkObject {
   static Events = {
     Dispose: 'dispose',
+    /** Flashwright: the browser context was recycled for another test. */
+    Recycle: 'recycle',
 
     Request: 'request',
     RequestFinished: 'requestfinished',
@@ -651,6 +653,11 @@ export abstract class APIRequestContext extends SdkObject {
         eventsHelper.addEventListener(this, APIRequestContext.Events.Dispose, () => {
           reject(new TargetClosedError(this._closeReason || 'Request context disposed.'));
           request.destroy();
+        }),
+        /** Flashwright: as when the context closes, so that a late response cannot set cookies for the next test. */
+        eventsHelper.addEventListener(this, APIRequestContext.Events.Recycle, () => {
+          reject(new TargetClosedError(this._closeReason || 'Request context disposed.'));
+          request.destroy();
         })
       );
       request.on('close', () => eventsHelper.removeEventListeners(listeners));
@@ -794,6 +801,17 @@ export class BrowserContextAPIRequestContext extends APIRequestContext {
     this._closeReason = options.reason;
     await this._tracing.flush();
     this.fetchResponses.clear();
+  }
+
+  /**
+   * Flashwright: the context is recycled for another test. Requests still in flight end as they
+   * would when the context closes, and the previous test's responses and logs go.
+   */
+  recycle() {
+    this.emit(APIRequestContext.Events.Recycle);
+    this.fetchResponses.clear();
+    this.fetchLog.clear();
+    this._closeReason = undefined;
   }
 
   _defaultOptions(): FetchRequestOptions {

@@ -725,6 +725,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   private async _resetForRecycle(progress: Progress, onStorageStatePage: (page: Promise<Page>) => void): Promise<boolean> {
+    this.fetchRequest.recycle();
     Object.assign(this._options, structuredClone(this._recycleBaseline));
     await this.clock.uninstall(progress);
     await progress.race(this.dialogManager.dismissAllDialogs());

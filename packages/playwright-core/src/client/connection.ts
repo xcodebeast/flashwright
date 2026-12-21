@@ -219,7 +219,7 @@ export class Connection extends EventEmitter {
      * Fire-and-forget: server intentionally never replies to __waitInfo__,
      * so silently drop it after the connection is closed or the object was collected.
      */
-    if (method === '__waitInfo__' && (this._closedError || object._wasCollected)) {
+    if (method === '__waitInfo__' && (this._closedError || object._wasCollected || object._wasDisposed)) {
       return;
     }
     if (this._closedError) {
@@ -227,6 +227,10 @@ export class Connection extends EventEmitter {
     }
     if (object._wasCollected) {
       throw new Error('The object has been collected to prevent unbounded heap growth.');
+    }
+    /** Flashwright: what the server answers for a disposed object, before a recycled one takes its id. */
+    if (object._wasDisposed) {
+      throw new TargetClosedError();
     }
 
     const signal = options.signal;

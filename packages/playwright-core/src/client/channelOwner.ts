@@ -44,6 +44,11 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
   readonly _instrumentation: ClientInstrumentation;
   private _eventToSubscriptionMapping: Map<string, string> = new Map();
   _wasCollected: boolean = false;
+  /**
+   * Flashwright: the server disposed this object. A recycled context keeps its server id for the
+   * next test, so a call made through the previous test's object would reach the next test's.
+   */
+  _wasDisposed: boolean = false;
 
   constructor(parent: ChannelOwner | Connection, type: string, guid: string, initializer: channels.InitializerTraits<T>) {
     const connection = parent instanceof ChannelOwner ? parent._connection : parent;
@@ -140,6 +145,7 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
     }
     this._connection._objects.delete(this._guid);
     this._wasCollected = reason === 'gc';
+    this._wasDisposed = true;
 
     /** Dispose all children. */
     for (const object of [...this._objects.values()]) {
@@ -274,6 +280,10 @@ function logApiCall(logger: Logger | undefined, message: string) {
 
 function tChannelImplToWire(names: '*' | string[], arg: any, path: string, _context: ValidatorContext) {
   if (arg._object instanceof ChannelOwner && (names === '*' || names.includes(arg._object._type))) {
+    /** Flashwright: what the server answers for an object it disposed, before a recycled one takes its id. */
+    if (arg._object._wasDisposed && !arg._object._wasCollected) {
+      throw new ValidationError(`${path}: no object with guid ${arg._object._guid}`);
+    }
     return { guid: arg._object._guid };
   }
   throw new ValidationError(`${path}: expected channel ${names.toString()}`);
