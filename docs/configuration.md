@@ -33,6 +33,7 @@ test.use({
 | `workersPerProcess` | `1` | Workers that share one worker process (`--workers-per-process`). Each worker runs one test at a time; the workers of a process share Node.js, the code it loaded and the browser, where each worker's tests get contexts of their own. With 4 workers on TodoMVC, `2` takes a run from 795 to 590 MB and `4` to 493 MB, and makes it 1.08× and 1.12× faster. Each worker keeps its own `process.env`; tests that run at the same time in one process share global variables, the process and the browser: a crash, `process.exit()` or `browser.close()` ends them all. |
 | `instantAnimations` | `false` | The page's CSS transitions, CSS animations and Web Animations run 1000× faster, so fades and slides end at once (Chromium). On a page with a fading dialog: 2.3× faster than without. |
 | `blockResources` | none | Requests for these types (`image`, `media`, `font`, `stylesheet`, `script`) fail before any route sees them. On a 24-image product page: 1.4× faster, 6.8× with `instantAnimations`. |
+| [`networkThrottling`](#slow-networks) | none | Slow the pages' network down to `'slow-3g'`, `'fast-3g'` or `{ latency, downloadKbps, uploadKbps }`, to test loading states. Chromium only: other browsers fail with an error. |
 | `locatorPolicy` | `'any'` | `'test-id'` lets only `getByTestId()` locators, and the methods that combine them, select elements; any other locator or selector fails right away. A test id is one attribute lookup, while role, label and text locators work out the role and text of the page's elements: on the 8,500 elements of the `inventory` benchmark, a named `getByRole()` takes 14 ms and a test id lookup 0.7 ms. |
 | `webSecurity` | `true` | `false` launches Chromium without the same-origin policy and mixed-content blocking, for a front end whose API sends no CORS headers in tests. |
 | `gpu` | `'auto'` outside CI on Linux with a GPU, else `'off'` | `'on'` renders headless Chromium's pages on the GPU, `'auto'` only the test files that, in an earlier run, spent at least a second and half a CPU core rendering on the CPU, and take no screenshots. `FLASHWRIGHT_GPU` overrides the default. On a dashboard with a WebGL chart behind blurred, animated cards: 3.1× faster with one worker, 6.8× with four (`on`). Pages without such graphics gain nothing, and each GPU browser shows its first page 50–200 ms later. Linux with a GPU driver that Chromium can use through Vulkan; elsewhere it changes nothing. |
@@ -142,6 +143,32 @@ After a run, the terminal reporters list calls that pass but cost time or break 
 ```
 
 They are `waitForTimeout()`, `waitUntil: 'networkidle'` on `goto()`, `reload()`, `goBack()`, `goForward()` and `setContent()`, `waitForLoadState('networkidle')`, and a `timeout` passed to `isVisible()` or `isHidden()`, which ignore it. Fixed waits show the time they asked for. Agent mode also writes them to `discouragedCalls` in its JSON summary. Set `reportDiscouragedCalls: false` in the config to turn the list off.
+
+### Slow networks
+
+`networkThrottling` slows the network of every page, popup, frame and worker of a context down, to test what your app shows while it loads:
+
+```ts
+test.use({ networkThrottling: 'slow-3g' });
+
+test('shows a skeleton while products load', async ({ page }) => {
+  await page.goto('/products');
+  await expect(page.getByTestId('skeleton')).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(20);
+});
+```
+
+`'slow-3g'` and `'fast-3g'` are the connections of Chrome DevTools: 2 s latency and 400 kbps, and 562.5 ms, 1440 kbps down and 675 kbps up. For your own, pass any of `latency` in milliseconds, `downloadKbps` and `uploadKbps`. To load the page at full speed and slow down only the part under test, use the context method:
+
+```ts
+await page.goto('/products');
+await context.setNetworkThrottling({ latency: 1000 });
+await page.getByRole('button', { name: 'Load more' }).click();
+await expect(page.getByRole('progressbar')).toBeVisible();
+await context.setNetworkThrottling(null);
+```
+
+Only Chromium can do this. Firefox and WebKit fail with an error, so skip these tests there or set the option in a Chromium project. Responses from `route.fulfill()` and requests of the `request` fixture keep their speed.
 
 ### Shards that take equally long
 

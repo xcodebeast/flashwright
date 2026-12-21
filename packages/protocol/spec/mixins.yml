@@ -172,6 +172,12 @@ ContextOptions:
       type: array?
       items: NameValue
     offline: boolean?
+    networkThrottling:
+      type: object?
+      properties:
+        latency: float?
+        downloadKbps: float?
+        uploadKbps: float?
     httpCredentials:
       type: array?
       items: HttpCredentials

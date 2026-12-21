@@ -321,6 +321,7 @@ export interface PlaywrightTestOptions {
   locatorPolicy: 'any' | 'test-id';
   locale: string | undefined;
   offline: boolean;
+  networkThrottling: 'slow-3g' | 'fast-3g' | { latency?: number; downloadKbps?: number; uploadKbps?: number } | null | undefined;
   permissions: string[] | undefined;
   proxy: Proxy | undefined;
   reducedMotion: ReducedMotion;

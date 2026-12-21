@@ -1514,6 +1514,31 @@ Browsers may cache credentials per origin after a successful authentication, so 
 
 Pass an array to use different credentials for different origins. The first entry that matches the request origin is used, and entries with no origin match any request.
 
+## async method: BrowserContext.setNetworkThrottling
+* since: v1.64
+* langs: js
+
+Slows the network of all pages in the context down, or with `null` back to full speed. It applies to requests that start after the call. Chromium only: Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Use the `networkThrottling` option of [`method: Browser.newContext`] to throttle from the start.
+
+**Usage**
+
+```js
+await page.goto('/');
+await context.setNetworkThrottling('slow-3g');
+await page.getByRole('button', { name: 'Search' }).click();
+await expect(page.getByRole('progressbar')).toBeVisible();
+await context.setNetworkThrottling(null);
+```
+
+### param: BrowserContext.setNetworkThrottling.networkThrottling
+* since: v1.64
+- `networkThrottling` <[null]|[Object]|[NetworkConnection]<"slow-3g"|"fast-3g">>
+  - `latency` ?<[float]> Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+  - `downloadKbps` ?<[float]> Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+  - `uploadKbps` ?<[float]> Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+
+A named connection of Chrome DevTools or one of your own.
+
 ## async method: BrowserContext.setOffline
 * since: v1.8
 

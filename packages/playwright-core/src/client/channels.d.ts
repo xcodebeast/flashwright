@@ -408,6 +408,11 @@ export type AndroidDeviceLaunchBrowserParams = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -486,6 +491,11 @@ export type AndroidDeviceLaunchBrowserOptions = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -929,6 +939,11 @@ export type BrowserNewContextParams = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1010,6 +1025,11 @@ export type BrowserNewContextOptions = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1094,6 +1114,11 @@ export type BrowserNewContextForReuseParams = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1176,6 +1201,11 @@ export type BrowserNewContextForReuseOptions = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1268,6 +1298,11 @@ export type BrowserNewContextForRecycleParams = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1351,6 +1386,11 @@ export type BrowserNewContextForRecycleOptions = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -1513,6 +1553,11 @@ export type BrowserContextInitializer = {
     permissions?: string[],
     extraHTTPHeaders?: NameValue[],
     offline?: boolean,
+    networkThrottling?: {
+      latency?: number,
+      downloadKbps?: number,
+      uploadKbps?: number,
+    },
     httpCredentials?: HttpCredentials[],
     deviceScaleFactor?: number,
     isMobile?: boolean,
@@ -1585,6 +1630,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
   setNetworkInterceptionPatterns(params: BrowserContextSetNetworkInterceptionPatternsParams, options: TimeoutOptions): Promise<BrowserContextSetNetworkInterceptionPatternsResult>;
   setWebSocketInterceptionPatterns(params: BrowserContextSetWebSocketInterceptionPatternsParams, options: TimeoutOptions): Promise<BrowserContextSetWebSocketInterceptionPatternsResult>;
   setOffline(params: BrowserContextSetOfflineParams, options: TimeoutOptions): Promise<BrowserContextSetOfflineResult>;
+  setNetworkThrottling(params: BrowserContextSetNetworkThrottlingParams, options: TimeoutOptions): Promise<BrowserContextSetNetworkThrottlingResult>;
   storageState(params: BrowserContextStorageStateParams, options: TimeoutOptions): Promise<BrowserContextStorageStateResult>;
   setStorageState(params: BrowserContextSetStorageStateParams, options: TimeoutOptions): Promise<BrowserContextSetStorageStateResult>;
   pause(params: BrowserContextPauseParams, options: TimeoutOptions): Promise<BrowserContextPauseResult>;
@@ -1832,6 +1878,21 @@ export type BrowserContextSetOfflineOptions = {
 
 };
 export type BrowserContextSetOfflineResult = void;
+export type BrowserContextSetNetworkThrottlingParams = {
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
+};
+export type BrowserContextSetNetworkThrottlingOptions = {
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
+};
+export type BrowserContextSetNetworkThrottlingResult = void;
 export type BrowserContextStorageStateParams = {
   indexedDB?: boolean,
   opfs?: boolean,
@@ -2183,6 +2244,11 @@ export type BrowserTypeLaunchPersistentContextParams = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,
@@ -2279,6 +2345,11 @@ export type BrowserTypeLaunchPersistentContextOptions = {
   permissions?: string[],
   extraHTTPHeaders?: NameValue[],
   offline?: boolean,
+  networkThrottling?: {
+    latency?: number,
+    downloadKbps?: number,
+    uploadKbps?: number,
+  },
   httpCredentials?: HttpCredentials[],
   deviceScaleFactor?: number,
   isMobile?: boolean,

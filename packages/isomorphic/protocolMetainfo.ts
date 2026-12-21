@@ -99,6 +99,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['BrowserContext.setNetworkInterceptionPatterns', { title: 'Route requests', group: 'route', }],
   ['BrowserContext.setWebSocketInterceptionPatterns', { title: 'Route WebSockets', group: 'route', }],
   ['BrowserContext.setOffline', { title: 'Set offline mode', renderParams: ['offline'], }],
+  ['BrowserContext.setNetworkThrottling', { title: 'Set network throttling', }],
   ['BrowserContext.storageState', { title: 'Get storage state', group: 'configuration', }],
   ['BrowserContext.setStorageState', { title: 'Set storage state', group: 'configuration', }],
   ['BrowserContext.pause', { title: 'Pause', }],

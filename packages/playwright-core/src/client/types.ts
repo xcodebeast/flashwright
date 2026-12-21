@@ -18,6 +18,7 @@
 import type { Size } from '@isomorphic/types';
 import type { HttpCredentials } from '@protocol/structs';
 import type * as channels from './channels';
+import type { NetworkThrottling } from './networkThrottling';
 export type { HeadersArray, Point, Quad, Rect, Size } from '@isomorphic/types';
 
 type LoggerSeverity = 'verbose' | 'info' | 'warning' | 'error';
@@ -79,8 +80,10 @@ export type BrowserContextOptions = Omit<
   | 'contrast'
   | 'agent'
   | 'httpCredentials'
+  | 'networkThrottling'
 > & {
   viewport?: Size | null;
+  networkThrottling?: NetworkThrottling | null;
   extraHTTPHeaders?: Headers;
   httpCredentials?: HttpCredentials | HttpCredentials[];
   logger?: Logger;

@@ -267,6 +267,18 @@ import { test } from '@playwright/test';
 test.use({ blockResources: ['image', 'media', 'font'] });
 ```
 
+## property: TestOptions.networkThrottling = %%-context-option-networkthrottling-%%
+* since: v1.64
+
+**Usage**
+
+```js title="example.spec.ts"
+import { test } from '@playwright/test';
+
+// These tests check what the page shows while it loads.
+test.use({ networkThrottling: 'slow-3g' });
+```
+
 ## property: TestOptions.contrast = %%-context-option-contrast-%%
 * since: v1.50
 

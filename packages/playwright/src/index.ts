@@ -456,6 +456,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
   locatorPolicy: [({ contextOptions }, use) => use(contextOptions.locatorPolicy ?? 'any'), { option: true, box: true }],
   locale: [({ contextOptions }, use) => use(contextOptions.locale ?? 'en-US'), { option: true, box: true }],
   offline: [({ contextOptions }, use) => use(contextOptions.offline ?? false), { option: true, box: true }],
+  networkThrottling: [({ contextOptions }, use) => use(contextOptions.networkThrottling), { option: true, box: true }],
   permissions: [({ contextOptions }, use) => use(contextOptions.permissions), { option: true, box: true }],
   proxy: [({ contextOptions }, use) => use(contextOptions.proxy), { option: true, box: true }],
   reducedMotion: [
@@ -505,6 +506,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
         locatorPolicy,
         locale,
         offline,
+        networkThrottling,
         permissions,
         proxy,
         reducedMotion,
@@ -580,6 +582,9 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       }
       if (offline !== undefined) {
         options.offline = offline;
+      }
+      if (networkThrottling !== undefined) {
+        options.networkThrottling = networkThrottling;
       }
       if (permissions !== undefined) {
         options.permissions = permissions;

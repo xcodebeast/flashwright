@@ -176,6 +176,11 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({
   permissions: tOptional(tArray(tString)),
   extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
   offline: tOptional(tBoolean),
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
   httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
   deviceScaleFactor: tOptional(tFloat),
   isMobile: tOptional(tBoolean),
@@ -493,6 +498,11 @@ scheme.BrowserNewContextParams = tObject({
   permissions: tOptional(tArray(tString)),
   extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
   offline: tOptional(tBoolean),
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
   httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
   deviceScaleFactor: tOptional(tFloat),
   isMobile: tOptional(tBoolean),
@@ -577,6 +587,11 @@ scheme.BrowserNewContextForReuseParams = tObject({
   permissions: tOptional(tArray(tString)),
   extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
   offline: tOptional(tBoolean),
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
   httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
   deviceScaleFactor: tOptional(tFloat),
   isMobile: tOptional(tBoolean),
@@ -666,6 +681,11 @@ scheme.BrowserNewContextForRecycleParams = tObject({
   permissions: tOptional(tArray(tString)),
   extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
   offline: tOptional(tBoolean),
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
   httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
   deviceScaleFactor: tOptional(tFloat),
   isMobile: tOptional(tBoolean),
@@ -797,6 +817,11 @@ scheme.BrowserContextInitializer = tObject({
     permissions: tOptional(tArray(tString)),
     extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
     offline: tOptional(tBoolean),
+    networkThrottling: tOptional(tObject({
+      latency: tOptional(tFloat),
+      downloadKbps: tOptional(tFloat),
+      uploadKbps: tOptional(tFloat),
+    })),
     httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
     deviceScaleFactor: tOptional(tFloat),
     isMobile: tOptional(tBoolean),
@@ -999,6 +1024,14 @@ scheme.BrowserContextSetOfflineParams = tObject({
   offline: tBoolean,
 });
 scheme.BrowserContextSetOfflineResult = tOptional(tObject({}));
+scheme.BrowserContextSetNetworkThrottlingParams = tObject({
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
+});
+scheme.BrowserContextSetNetworkThrottlingResult = tOptional(tObject({}));
 scheme.BrowserContextStorageStateParams = tObject({
   indexedDB: tOptional(tBoolean),
   opfs: tOptional(tBoolean),
@@ -1213,6 +1246,11 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
   permissions: tOptional(tArray(tString)),
   extraHTTPHeaders: tOptional(tArray(tType('NameValue'))),
   offline: tOptional(tBoolean),
+  networkThrottling: tOptional(tObject({
+    latency: tOptional(tFloat),
+    downloadKbps: tOptional(tFloat),
+    uploadKbps: tOptional(tFloat),
+  })),
   httpCredentials: tOptional(tArray(tType('HttpCredentials'))),
   deviceScaleFactor: tOptional(tFloat),
   isMobile: tOptional(tBoolean),

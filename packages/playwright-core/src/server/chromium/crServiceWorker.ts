@@ -89,7 +89,7 @@ export class CRServiceWorker extends Worker {
     if (!this._isNetworkInspectionEnabled()) {
       return;
     }
-    await this._networkManager?.setOffline(!!this.browserContext._options.offline).catch(() => {});
+    await this._networkManager?.setNetworkConditions(this.browserContext._options).catch(() => {});
   }
 
   async updateHttpCredentials(): Promise<void> {

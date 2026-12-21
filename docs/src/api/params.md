@@ -747,6 +747,15 @@ Whether an assertion that does not pass yet fails as soon as nothing can change 
 
 Resource types that the context does not load: their requests fail, as if a route aborted them with `blockedbyclient`, before any route sees them. A test that does not need them saves loading, decoding and rendering them. On Chromium, other requests are not paused and the cache stays on, so blocking costs nothing when the context has no routes. Inline styles and scripts are not affected; set `javaScriptEnabled` to `false` to turn off JavaScript. Defaults to none.
 
+## context-option-networkthrottling
+* langs: js
+- `networkThrottling` <[null]|[Object]|[NetworkConnection]<"slow-3g"|"fast-3g">>
+  - `latency` ?<[float]> Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+  - `downloadKbps` ?<[float]> Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+  - `uploadKbps` ?<[float]> Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+
+Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675 kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of [APIRequestContext] are not slowed down. Chromium only: Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no throttling. Use [`method: BrowserContext.setNetworkThrottling`] to change it during a test.
+
 ## context-option-locatorpolicy
 * langs: js
 - `locatorPolicy` <[LocatorPolicy]<"any"|"test-id">>
@@ -1185,6 +1194,7 @@ between the same pixel in compared images, between zero (strict) and one (lax), 
 - %%-context-option-instantanimations-%%
 - %%-context-option-failfastwhenidle-%%
 - %%-context-option-blockresources-%%
+- %%-context-option-networkthrottling-%%
 - %%-context-option-locatorpolicy-%%
 - %%-context-option-timezoneid-%%
 - %%-context-option-geolocation-%%

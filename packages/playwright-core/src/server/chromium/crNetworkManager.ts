@@ -41,6 +41,11 @@ type SessionInfo = {
   eventListeners: RegisteredListener[];
 };
 
+/** Chromium takes -1 for a connection without a limit. */
+function toBytesPerSecond(kbps: number | undefined): number {
+  return kbps === undefined ? -1 : (kbps * 1000) / 8;
+}
+
 export class CRNetworkManager {
   private _page: Page | null;
   private _serviceWorker: CRServiceWorker | null;
@@ -57,6 +62,7 @@ export class CRNetworkManager {
    */
   private _blockedResourceTypes: Set<string>;
   private _offline = false;
+  private _throttling: types.BrowserContextOptions['networkThrottling'];
   private _extraHTTPHeaders: types.HeadersArray = [];
   private _requestIdToRequestPausedEvent = new Map<string, { sessionInfo: SessionInfo; event: Protocol.Fetch.requestPausedPayload }>();
   private _responseExtraInfoTracker = new ResponseExtraInfoTracker();
@@ -134,7 +140,7 @@ export class CRNetworkManager {
       /** initial = true */
       this._updateProtocolRequestInterceptionForSession(sessionInfo, true),
       /** initial = true */
-      this._setOfflineForSession(sessionInfo, true),
+      this._setNetworkConditionsForSession(sessionInfo, true),
       /** initial = true */
       this._setExtraHTTPHeadersForSession(sessionInfo, true),
     ]);
@@ -174,16 +180,18 @@ export class CRNetworkManager {
     await this._updateProtocolRequestInterception();
   }
 
-  async setOffline(offline: boolean) {
-    if (offline === this._offline) {
+  /** Flashwright: takes networkThrottling along with offline. */
+  async setNetworkConditions({ offline = false, networkThrottling }: Pick<types.BrowserContextOptions, 'offline' | 'networkThrottling'>) {
+    if (offline === this._offline && networkThrottling === this._throttling) {
       return;
     }
     this._offline = offline;
-    await this._forEachSession(info => this._setOfflineForSession(info));
+    this._throttling = networkThrottling;
+    await this._forEachSession(info => this._setNetworkConditionsForSession(info));
   }
 
-  private async _setOfflineForSession(info: SessionInfo, initial?: boolean) {
-    if (initial && !this._offline) {
+  private async _setNetworkConditionsForSession(info: SessionInfo, initial?: boolean) {
+    if (initial && !this._offline && !this._throttling) {
       return;
     }
     /** Workers are affected by the owner frame's Network.emulateNetworkConditions. */
@@ -193,9 +201,9 @@ export class CRNetworkManager {
     await info.session.send('Network.emulateNetworkConditions', {
       offline: this._offline,
       /** values of 0 remove any active throttling. crbug.com/456324#c9 */
-      latency: 0,
-      downloadThroughput: -1,
-      uploadThroughput: -1,
+      latency: this._throttling?.latency ?? 0,
+      downloadThroughput: toBytesPerSecond(this._throttling?.downloadKbps),
+      uploadThroughput: toBytesPerSecond(this._throttling?.uploadKbps),
     });
   }
 

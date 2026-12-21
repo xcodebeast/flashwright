@@ -132,7 +132,10 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   readonly dialogManager: DialogManager;
   private _consoleApiExposed = false;
   /** Options that context methods can change after creation, restored when the context is recycled. */
-  private _recycleBaseline: Pick<types.BrowserContextOptions, 'geolocation' | 'extraHTTPHeaders' | 'offline' | 'httpCredentials'>;
+  private _recycleBaseline: Pick<
+    types.BrowserContextOptions,
+    'geolocation' | 'extraHTTPHeaders' | 'offline' | 'networkThrottling' | 'httpCredentials'
+  >;
   private _recyclingPrevented = false;
   private _reusePrevented = false;
   private _preparingRecycledPage = false;
@@ -174,6 +177,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       geolocation: options.geolocation,
       extraHTTPHeaders: options.extraHTTPHeaders,
       offline: options.offline,
+      networkThrottling: options.networkThrottling,
       httpCredentials: options.httpCredentials,
     });
     this._browserContextId = browserContextId;
@@ -708,6 +712,10 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       this._options.offline = baseline.offline;
       await progress.race(this.doUpdateOffline());
     }
+    if (changed('networkThrottling')) {
+      this._options.networkThrottling = baseline.networkThrottling;
+      await progress.race(this.doUpdateNetworkThrottling());
+    }
     if (changed('geolocation')) {
       await progress.race(this.setGeolocation(baseline.geolocation));
     }
@@ -1241,6 +1249,24 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     }
   }
 
+  async setNetworkThrottling(progress: Progress, networkThrottling: types.BrowserContextOptions['networkThrottling']) {
+    const oldThrottling = this._options.networkThrottling;
+    this._options.networkThrottling = networkThrottling;
+    try {
+      await progress.race(this.doUpdateNetworkThrottling());
+    } catch (error) {
+      this._options.networkThrottling = oldThrottling;
+      /** Note: no await, throttling will be reset in the background as soon as possible. */
+      this.doUpdateNetworkThrottling().catch(() => {});
+      throw error;
+    }
+  }
+
+  /** Flashwright: only Chromium can slow the network down. */
+  protected async doUpdateNetworkThrottling(): Promise<void> {
+    throw new Error(networkThrottlingUnsupported);
+  }
+
   async loadDefaultContextAsIs(progress: Progress): Promise<Page | undefined> {
     if (!this.possiblyUninitializedPages().length) {
       const waitForEvent = helper.waitForEvent(progress, this, BrowserContext.Events.Page);
@@ -1679,7 +1705,12 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 }
 
+const networkThrottlingUnsupported = 'networkThrottling is only supported in Chromium';
+
 export function validateBrowserContextOptions(options: types.BrowserContextOptions, browserOptions: BrowserOptions) {
+  if (options.networkThrottling && browserOptions.browserType !== 'chromium') {
+    throw new Error(networkThrottlingUnsupported);
+  }
   if (options.noDefaultViewport && options.deviceScaleFactor !== undefined) {
     throw new Error(`"deviceScaleFactor" option is not supported with null "viewport"`);
   }

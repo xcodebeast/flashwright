@@ -369,6 +369,10 @@ export class BrowserContextDispatcher
     await this._context.setOffline(progress, params.offline);
   }
 
+  async setNetworkThrottling(params: channels.BrowserContextSetNetworkThrottlingParams, progress: Progress): Promise<void> {
+    await this._context.setNetworkThrottling(progress, params.networkThrottling);
+  }
+
   async setHTTPCredentials(params: channels.BrowserContextSetHTTPCredentialsParams, progress: Progress): Promise<void> {
     /** Note: this operation is deprecated, so we do not properly cleanup. */
     await this._context.setHTTPCredentials(progress, params.httpCredentials);

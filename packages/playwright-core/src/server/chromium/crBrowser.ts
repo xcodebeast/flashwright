@@ -651,6 +651,11 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
     }
   }
 
+  /** Flashwright: Chromium takes offline and throttling in one message. */
+  protected override async doUpdateNetworkThrottling(): Promise<void> {
+    await this.doUpdateOffline();
+  }
+
   async doSetHTTPCredentials(httpCredentials?: HttpCredentials[]): Promise<void> {
     this._options.httpCredentials = httpCredentials;
     for (const page of this.pages()) {

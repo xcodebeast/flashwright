@@ -8258,6 +8258,28 @@ export interface PlaywrightTestOptions {
    */
   offline: boolean;
   /**
+   * Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts
+   * and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675
+   * kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of
+   * [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) are not slowed down. Chromium only:
+   * Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no
+   * throttling. Use
+   * [browserContext.setNetworkThrottling(networkThrottling)](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-network-throttling)
+   * to change it during a test.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // example.spec.ts
+   * import { test } from '@playwright/test';
+   *
+   * // These tests check what the page shows while it loads.
+   * test.use({ networkThrottling: 'slow-3g' });
+   * ```
+   *
+   */
+  networkThrottling: 'slow-3g' | 'fast-3g' | { latency?: number; downloadKbps?: number; uploadKbps?: number } | null | undefined;
+  /**
    * A list of permissions to grant to all pages in this context. See
    * [browserContext.grantPermissions(permissions[, options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-grant-permissions)
    * for more details. Defaults to none.

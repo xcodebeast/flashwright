@@ -38,6 +38,7 @@ import { Frame } from './frame';
 import { HarRouter } from './harRouter';
 import { assertEvaluateOptions } from './jsHandle';
 import * as network from './network';
+import { toNetworkThrottlingProtocol } from './networkThrottling';
 import { BindingCall, Page, addInitScriptWithExposedFunctions } from './page';
 import { Tracing } from './tracing';
 import { Waiter } from './waiter';
@@ -47,6 +48,7 @@ import { TimeoutSettings, kNoTimeout } from './timeoutSettings';
 import { mkdirIfNeeded } from './fileUtils';
 
 import type { ExposeFunctionsOptions } from './jsHandle';
+import type { NetworkThrottling } from './networkThrottling';
 import type { BrowserContextOptions, Headers, SetStorageState, StorageState, WaitForEventOptions } from './types';
 import type { HttpCredentials } from '@protocol/structs';
 import type * as structs from '../../types/structs';
@@ -403,6 +405,10 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._channel.setOffline({ offline }, kNoTimeout);
   }
 
+  async setNetworkThrottling(throttling: NetworkThrottling | null): Promise<void> {
+    await this._channel.setNetworkThrottling({ networkThrottling: toNetworkThrottlingProtocol(throttling) }, kNoTimeout);
+  }
+
   async setHTTPCredentials(httpCredentials: HttpCredentials | HttpCredentials[] | null): Promise<void> {
     await this._channel.setHTTPCredentials({ httpCredentials: toHttpCredentialsProtocol(httpCredentials || undefined) }, kNoTimeout);
   }
@@ -671,6 +677,7 @@ export async function prepareBrowserContextParams(options: BrowserContextOptions
     acceptDownloads: toAcceptDownloadsProtocol(options.acceptDownloads),
     clientCertificates: await toClientCertificatesProtocol(options.clientCertificates),
     httpCredentials: toHttpCredentialsProtocol(options.httpCredentials),
+    networkThrottling: toNetworkThrottlingProtocol(options.networkThrottling),
   };
   if (contextParams.recordVideo && contextParams.recordVideo.dir) {
     contextParams.recordVideo.dir = path.resolve(contextParams.recordVideo.dir);

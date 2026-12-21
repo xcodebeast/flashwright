@@ -217,7 +217,7 @@ export class CRPage implements PageDelegate {
   }
 
   async updateOffline(): Promise<void> {
-    await this._networkManager.setOffline(!!this._browserContext._options.offline);
+    await this._networkManager.setNetworkConditions(this._browserContext._options);
   }
 
   async updateHttpCredentials(): Promise<void> {

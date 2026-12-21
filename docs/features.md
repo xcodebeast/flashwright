@@ -18,6 +18,7 @@ Each item links to the instructions, examples and limitations for that feature.
 - **[Set options on individual tests](configuration.md#options-for-one-test).** Put `use` directly on a test or `describe` block instead of adding a group for one test's options.
 - **[Remove stale snapshots](configuration.md#prune-stale-snapshots).** Prune unused files after a complete passing run, with safeguards for skipped tests, filters and other platforms.
 - **[Accept snapshots without another run](configuration.md#accept-snapshots-without-a-rerun).** Update baselines from the last run's actual files, including results copied from CI.
+- **[Test on a slow network](configuration.md#slow-networks).** `networkThrottling: 'slow-3g'` or `context.setNetworkThrottling()` slows the pages' network down, to test loading states (Chromium).
 - **[Split shards by time](configuration.md#shards-that-take-equally-long).** `merge-reports` saves how long the tests took and shows how evenly the shards were loaded. The next `--shard` runs use it to finish at about the same time.
 - **[See the waits that slow tests down](configuration.md#calls-that-slow-tests-down).** After each run, fixed waits, waits for network idle and ignored timeouts are listed with their locations, and fixed waits with the time they took.
 - **See discouraged APIs in your editor.** Deprecated type annotations flag legacy methods while keeping them working.

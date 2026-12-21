@@ -10847,6 +10847,42 @@ export interface BrowserContext {
   }>): Promise<void>;
 
   /**
+   * Slows the network of all pages in the context down, or with `null` back to full speed. It applies to requests that
+   * start after the call. Chromium only: Firefox and WebKit have no such setting, and fail with an error instead of
+   * ignoring it. Use the `networkThrottling` option of
+   * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) to throttle from
+   * the start.
+   *
+   * **Usage**
+   *
+   * ```js
+   * await page.goto('/');
+   * await context.setNetworkThrottling('slow-3g');
+   * await page.getByRole('button', { name: 'Search' }).click();
+   * await expect(page.getByRole('progressbar')).toBeVisible();
+   * await context.setNetworkThrottling(null);
+   * ```
+   *
+   * @param networkThrottling A named connection of Chrome DevTools or one of your own.
+   */
+  setNetworkThrottling(networkThrottling: null|{
+    /**
+     * Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+     */
+    latency?: number;
+
+    /**
+     * Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+     */
+    downloadKbps?: number;
+
+    /**
+     * Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+     */
+    uploadKbps?: number;
+  }|"slow-3g"|"fast-3g"): Promise<void>;
+
+  /**
    * @param offline Whether to emulate network being offline for the browser context.
    *
    * **NOTE** Offline emulation only affects requests that go through the browser's regular network stack, such as page
@@ -11761,6 +11797,33 @@ export interface Browser {
      * @deprecated The logs received by the logger are incomplete. Please use tracing instead.
      */
     logger?: Logger;
+
+    /**
+     * Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts
+     * and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675
+     * kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of
+     * [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) are not slowed down. Chromium only:
+     * Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no
+     * throttling. Use
+     * [browserContext.setNetworkThrottling(networkThrottling)](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-network-throttling)
+     * to change it during a test.
+     */
+    networkThrottling?: null|{
+      /**
+       * Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+       */
+      latency?: number;
+
+      /**
+       * Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      downloadKbps?: number;
+
+      /**
+       * Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      uploadKbps?: number;
+    }|"slow-3g"|"fast-3g";
 
     /**
      * Whether to emulate network being offline. Defaults to `false`. Learn more about
@@ -18347,6 +18410,33 @@ export interface BrowserType<Unused = {}> {
      * @deprecated The logs received by the logger are incomplete. Please use tracing instead.
      */
     logger?: Logger;
+
+    /**
+     * Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts
+     * and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675
+     * kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of
+     * [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) are not slowed down. Chromium only:
+     * Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no
+     * throttling. Use
+     * [browserContext.setNetworkThrottling(networkThrottling)](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-network-throttling)
+     * to change it during a test.
+     */
+    networkThrottling?: null|{
+      /**
+       * Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+       */
+      latency?: number;
+
+      /**
+       * Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      downloadKbps?: number;
+
+      /**
+       * Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      uploadKbps?: number;
+    }|"slow-3g"|"fast-3g";
 
     /**
      * Whether to emulate network being offline. Defaults to `false`. Learn more about
@@ -25637,6 +25727,33 @@ export interface AndroidDevice {
     logger?: Logger;
 
     /**
+     * Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts
+     * and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675
+     * kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of
+     * [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) are not slowed down. Chromium only:
+     * Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no
+     * throttling. Use
+     * [browserContext.setNetworkThrottling(networkThrottling)](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-network-throttling)
+     * to change it during a test.
+     */
+    networkThrottling?: null|{
+      /**
+       * Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+       */
+      latency?: number;
+
+      /**
+       * Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      downloadKbps?: number;
+
+      /**
+       * Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+       */
+      uploadKbps?: number;
+    }|"slow-3g"|"fast-3g";
+
+    /**
      * Whether to emulate network being offline. Defaults to `false`. Learn more about
      * [network emulation](https://playwright.dev/docs/emulation#offline).
      */
@@ -26939,6 +27056,33 @@ export interface BrowserContextOptions {
    * @deprecated The logs received by the logger are incomplete. Please use tracing instead.
    */
   logger?: Logger;
+
+  /**
+   * Slows the network of the context's pages down to that of a slower connection, for tests of loading states, timeouts
+   * and requests that overlap. `'slow-3g'` (2 s latency, 400 kbps) and `'fast-3g'` (562.5 ms, 1440 kbps down and 675
+   * kbps up) are the connections of Chrome DevTools. Requests that a route fulfills and requests of
+   * [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) are not slowed down. Chromium only:
+   * Firefox and WebKit have no such setting, and fail with an error instead of ignoring it. Defaults to `null`, no
+   * throttling. Use
+   * [browserContext.setNetworkThrottling(networkThrottling)](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-network-throttling)
+   * to change it during a test.
+   */
+  networkThrottling?: null|{
+    /**
+     * Least time from sending a request to receiving its response headers, in milliseconds. Defaults to no delay.
+     */
+    latency?: number;
+
+    /**
+     * Download speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+     */
+    downloadKbps?: number;
+
+    /**
+     * Upload speed shared by the page's requests, in kilobits per second. Defaults to no limit.
+     */
+    uploadKbps?: number;
+  }|"slow-3g"|"fast-3g";
 
   /**
    * Whether to emulate network being offline. Defaults to `false`. Learn more about

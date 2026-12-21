@@ -283,3 +283,44 @@ test('should apply failFastWhenIdle from test.use', async ({ runInlineTest }) =>
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(1);
 });
+
+test('should apply networkThrottling and reset it for the next test', async ({ runInlineTest, server }) => {
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+
+      const loadTime = async page => {
+        const start = Date.now();
+        await page.goto('${server.EMPTY_PAGE}');
+        return Date.now() - start;
+      };
+
+      test('slows down during the test', async ({ page, context }) => {
+        await context.setNetworkThrottling({ latency: 700 });
+        expect(await loadTime(page)).toBeGreaterThanOrEqual(700);
+      });
+
+      test('is back to full speed', async ({ page }) => {
+        expect(await loadTime(page)).toBeLessThan(700);
+      });
+
+      test.describe(() => {
+        test.use({ networkThrottling: { latency: 700 } });
+        test('is slow from the start', async ({ page, context }) => {
+          expect(await loadTime(page)).toBeGreaterThanOrEqual(700);
+          await context.setNetworkThrottling(null);
+          expect(await loadTime(page)).toBeLessThan(700);
+        });
+        test('is slow again', async ({ page }) => {
+          expect(await loadTime(page)).toBeGreaterThanOrEqual(700);
+        });
+      });
+    `,
+    },
+    { workers: 1 }
+  );
+  expect(result.output).not.toContain('Error');
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(4);
+});
