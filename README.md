@@ -35,6 +35,8 @@ Projects that use the library without the test runner replace `playwright` the s
 
 ## Documentation
 
+**[flashwright.dev/docs](https://flashwright.dev/docs/)** explains every feature with examples. The files here go into measurements and implementation:
+
 - [Performance](docs/performance.md): optimisations, defaults, opt-in settings and implementation details.
 - [Quality-of-life features](docs/features.md): videos, diagnostics, snapshots, project servers and migration tools.
 - [Configuration](docs/configuration.md): options, examples and limitations.

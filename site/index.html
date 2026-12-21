@@ -222,6 +222,7 @@ footer a:hover { color: var(--neon); }
   <div class="wrap">
     <a class="brand" href="./"><img src="logo-mark.png" width="36" height="36" alt="">&lt;Flashwright /&gt;</a>
     <nav aria-label="Main">
+      <a href="/docs/">Docs</a>
       <a href="#compare">Benchmarks</a>
       <a class="sm-hide" href="#how">How it works</a>
       <a class="sm-hide" href="#options">Options</a>
@@ -237,7 +238,7 @@ footer a:hover { color: var(--neon); }
       <p class="lead">A drop-in Playwright: same API, same test runner, same <code>npx playwright test</code>. Your suite runs unmodified, 2–4× faster than on Playwright and faster than on <a href="#compare">every framework we benchmarked</a>.</p>
       <div class="actions">
         <a class="btn" href="https://github.com/xcodebeast/flashwright">View on GitHub <span aria-hidden="true">→</span></a>
-        <a class="btn quiet" href="#compare">Benchmarks</a>
+        <a class="btn quiet" href="/docs/">Read the docs</a>
       </div>
       <div class="term">
         <div class="term-bar">
@@ -379,7 +380,7 @@ footer a:hover { color: var(--neon); }
     <div class="wrap">
       <p class="kicker">// Options</p>
       <h2>Fast by default, <span class="glow">Playwright on request</span></h2>
-      <p class="lead">Every default that changes behavior is a typed option. Turn Playwright's behavior back on per project, file or <code>describe</code> block.</p>
+      <p class="lead">Every default that changes behavior is a typed option. Turn Playwright's behavior back on for the whole config, a project or a file.</p>
       <div class="split">
         <div class="term">
           <div class="term-bar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="term-path">playwright.config.ts</span></div>
@@ -403,7 +404,7 @@ footer a:hover { color: var(--neon); }
           </table>
         </div>
       </div>
-      <p class="note">More, like <code>workersPerProcess</code>, <code>preloadPages</code>, <code>instantAnimations</code> and <code>blockResources</code>, in the <a href="https://github.com/xcodebeast/flashwright#speed-options">README</a>.</p>
+      <p class="note">More, like <code>workersPerProcess</code>, <code>preloadPages</code>, <code>instantAnimations</code> and <code>blockResources</code>, in the <a href="/docs/options/">docs</a>.</p>
     </div>
   </section>
 
@@ -418,7 +419,7 @@ footer a:hover { color: var(--neon); }
         </details>
         <details>
           <summary>What behaves differently?</summary>
-          <p>Contexts are recycled, pointer actions don't wait for animations, idle assertions fail early, and the longest tests run first. Each has an option to restore Playwright's behavior. The <a href="https://github.com/xcodebeast/flashwright#differences-from-playwright">README</a> lists every difference.</p>
+          <p>Contexts are recycled, pointer actions don't wait for animations, idle assertions fail early, and the longest tests run first. Each has an option to restore Playwright's behavior. The <a href="/docs/differences/">docs</a> list every difference.</p>
         </details>
         <details>
           <summary>Which browsers get faster?</summary>

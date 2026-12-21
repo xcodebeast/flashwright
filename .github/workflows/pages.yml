@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy the landing page
+    name: Deploy the site
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -28,11 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Assemble the site
-        run: |
-          mkdir -p _site/media
-          cp -R site/. _site/
-          cp docs/media/race.mp4 docs/media/race.gif _site/media/
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Build the site
+        run: bun site/build.ts _site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
