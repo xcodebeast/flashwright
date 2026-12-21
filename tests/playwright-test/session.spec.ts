@@ -361,3 +361,60 @@ test('a first run that outlasts the idle timeout keeps its session', async ({ ru
   expect(browsers).toHaveLength(2);
   expect(new Set(browsers).size).toBe(1);
 });
+
+test('two runs that arrive while the warm runner loads each run once', async ({ startCLICommand }) => {
+  /** Keeps the warm runner from finishing its loading while the hold file exists. */
+  const hold = path.join(tmpDir, 'hold');
+  const held = path.join(tmpDir, 'held');
+  const gate = path.join(tmpDir, 'gate.js');
+  fs.writeFileSync(
+    gate,
+    `
+    const fs = require('fs');
+    if (process.env.FLASHWRIGHT_SESSION_ROLE === 'warm' && fs.existsSync(${JSON.stringify(hold)})) {
+      fs.writeFileSync(${JSON.stringify(held)}, '');
+      while (fs.existsSync(${JSON.stringify(hold)}))
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  `
+  );
+  const runEnv = { ...env(), FLASHWRIGHT_SESSION_TIMEOUT: '12', NODE_OPTIONS: `--require ${gate}` };
+  const files = {
+    'playwright.config.js': `module.exports = { workers: 1 };`,
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('apple', async () => {
+        console.log('%%ran apple');
+      });
+      test('orange', async () => {
+        console.log('%%ran orange');
+        expect(1).toBe(2);
+      });
+    `,
+  };
+  const noFiles = { 'package.json': undefined, 'tsconfig.json': undefined };
+  const run = (files: any, name: string) =>
+    startCLICommand(files, 'test', ['--grep', name, '--output', `out-${name}`, '--reporter', 'line'], {}, runEnv);
+
+  fs.writeFileSync(hold, '');
+  const seed = await run(files, 'apple');
+  expect((await seed.exited).exitCode).toBe(0);
+  /** The session now prepares the next runner, which waits for the hold to go. */
+  await expect.poll(() => fs.existsSync(held), { timeout: 20000 }).toBe(true);
+
+  const runs = { apple: await run(noFiles, 'apple'), orange: await run(noFiles, 'orange') };
+  /**
+   * One of them has the held runner; the other must not wait for it. Both would run cold once the
+   * idle session exits, which hides the problem: the first must finish well before.
+   */
+  const first = await Promise.race([
+    ...Object.entries(runs).map(([name, child]) => child.exited.then(() => name)),
+    new Promise(f => setTimeout(() => f('none'), 9000)),
+  ]);
+  fs.rmSync(hold);
+  const exitCodes = Object.fromEntries(await Promise.all(Object.entries(runs).map(async ([name, child]) => [name, (await child.exited).exitCode])));
+  expect(first).not.toBe('none');
+  expect(exitCodes).toEqual({ apple: 0, orange: 1 });
+  expect(runs.apple.outputLines()).toEqual(['ran apple']);
+  expect(runs.orange.outputLines()).toEqual(['ran orange']);
+});

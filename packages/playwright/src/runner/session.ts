@@ -626,6 +626,8 @@ type WarmProcess = {
   key: string;
   ready: Promise<boolean>;
   running: boolean;
+  /** Taken by a run that waits for it to finish loading; no other run may take it. */
+  reserved: boolean;
   /** Until its channel closes, a running runner may still hand over its workers' browsers. */
   connected: boolean;
   parts: Map<string, Partial<Browser>>;
@@ -749,7 +751,7 @@ function runSession(socketFile: string, build: string) {
 
   const spawnWarm = (request: RunRequest) => {
     const key = warmKey(request);
-    if (warmProcesses.some(warm => warm.key === key && !warm.running)) {
+    if (warmProcesses.some(warm => warm.key === key && !warm.running && !warm.reserved)) {
       return;
     }
     /**
@@ -762,7 +764,7 @@ function runSession(socketFile: string, build: string) {
       env: { ...warmEnv(request), FLASHWRIGHT_SESSION_ROLE: 'warm', FLASHWRIGHT_SESSION_STANDBYS: String(standbys) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
-    const warm: WarmProcess = { child, key, ready: Promise.resolve(false), running: false, connected: true, parts: new Map() };
+    const warm: WarmProcess = { child, key, ready: Promise.resolve(false), running: false, reserved: false, connected: true, parts: new Map() };
     warm.ready = new Promise<boolean>(resolve => {
       child.on('message', (message: any, handle: any) => {
         if (message?.type === 'warm') {
@@ -808,8 +810,15 @@ function runSession(socketFile: string, build: string) {
     }
     lastRequest = request;
     const key = warmKey(request);
-    const index = warmProcesses.findIndex(warm => warm.key === key && !warm.running);
+    const index = warmProcesses.findIndex(warm => warm.key === key && !warm.running && !warm.reserved);
     const warm = index === -1 ? undefined : warmProcesses[index];
+    /**
+     * Take it before waiting for it: a request that arrives meanwhile would otherwise pick the same
+     * runner, which runs only one of them and reports its result to both.
+     */
+    if (warm) {
+      warm.reserved = true;
+    }
     if (!warm || !(await warm.ready)) {
       warm?.child.kill();
       socket.end(JSON.stringify({ type: 'cold' }) + '\n');
