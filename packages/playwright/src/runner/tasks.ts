@@ -38,6 +38,7 @@ import { TaskRunner } from './taskRunner';
 import { detectChangedTestFiles } from './vcs';
 import { cc, config as commonConfig, discouragedCalls, FullConfigInternal, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
+import { loadSharedTestDurations } from './sharedTestDurations';
 import { loadTestDurations, orderTestGroupsByDuration, saveTestDurations } from './testDurations';
 import { loadGpuUsage, routeTestsToGpuWorkers, saveGpuUsage } from './gpuRouting';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
@@ -560,7 +561,10 @@ function createRunTestsTask(): Task<TestRun> {
       const extraEnvByProjectId: EnvByProjectId = new Map();
       const teardownToSetups = buildTeardownToSetupsMap(testRun.phases.map(phase => phase.projects.map(p => p.project)).flat());
       const configFile = testRun.config.config.configFile;
-      const durations = testRun.config.config.testOrder === 'longest-first' ? loadTestDurations(configFile) : undefined;
+      /** On CI, only the file that merge-reports saved knows how long the tests take. */
+      const knownDurations = () =>
+        new Map([...loadSharedTestDurations(testRun.config.testDurationsFile).durations, ...loadTestDurations(configFile)]);
+      const durations = testRun.config.config.testOrder === 'longest-first' ? knownDurations() : undefined;
 
       for (const [phaseIndex, { dispatcher, projects }] of testRun.phases.entries()) {
         /**

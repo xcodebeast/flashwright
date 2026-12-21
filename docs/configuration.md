@@ -143,6 +143,81 @@ After a run, the terminal reporters list calls that pass but cost time or break 
 
 They are `waitForTimeout()`, `waitUntil: 'networkidle'` on `goto()`, `reload()`, `goBack()`, `goForward()` and `setContent()`, `waitForLoadState('networkidle')`, and a `timeout` passed to `isVisible()` or `isHidden()`, which ignore it. Fixed waits show the time they asked for. Agent mode also writes them to `discouragedCalls` in its JSON summary. Set `reportDiscouragedCalls: false` in the config to turn the list off.
 
+### Shards that take equally long
+
+Playwright gives every shard the same number of tests, so the shard with the slow ones keeps CI waiting. Flashwright splits them by how long they took. After merging the reports of a sharded run, `merge-reports` saves the durations to `test-durations.json` next to the config and shows how evenly the shards were loaded:
+
+```txt
+shard timing:
+  1/3  4.1m   slowest
+  2/3  2.0m   done 2.1m before the slowest
+  3/3  1.9m   done 2.2m before the slowest
+  evenly loaded shards would take about 2.7m instead of 4.1m
+saved test durations to test-durations.json, restore it before the next run to balance its shards
+```
+
+When the file is there, `--shard` uses it. Without it, or when it knows none of the tests, the tests are split by their number as before. Files, and neighbouring files, stay together, so a shard doesn't load everything. Machines that haven't run the tests also use it to start the longest tests first.
+
+All shards of a run must read the same file, or they would run some tests twice and others never. `merge-reports` compares them and fails when they differ. On GitHub Actions, one job picks the file for the whole run, so shards that are re-run later get the same one:
+
+```yaml
+jobs:
+  durations:
+    runs-on: ubuntu-latest
+    steps:
+      # Takes the latest durations and keeps them under this run's key.
+      - uses: actions/cache@v6
+        with:
+          path: test-durations.json
+          key: test-durations-plan-${{ github.run_id }}
+          restore-keys: test-durations-result-
+
+  test:
+    needs: durations
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npx playwright install --with-deps
+      - uses: actions/cache/restore@v6
+        with:
+          path: test-durations.json
+          key: test-durations-plan-${{ github.run_id }}
+      - run: npx playwright test --reporter=blob --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+
+  report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: test-durations.json
+          key: test-durations-plan-${{ github.run_id }}
+      - run: npx playwright merge-reports --reporter=html ./all-blob-reports
+      - uses: actions/cache/save@v6
+        with:
+          path: test-durations.json
+          key: test-durations-result-${{ github.run_id }}-${{ github.run_attempt }}
+```
+
+The first run finds no file and splits by number. Add `test-durations.json` to `.gitignore`. Set `testDurationsFile` in the config to keep it elsewhere, or to `null` to neither read nor write it. `PWTEST_SHARD_WEIGHTS` takes precedence over the durations.
+
 ## How the optimizations work
 
 The implementation explanations have moved to [Performance](performance.md#implementation-details). That page also lists which optimisations are enabled by default, apply to local workflows, or need an explicit option.

@@ -444,6 +444,22 @@ export default defineConfig({
 });
 ```
 
+## property: TestConfig.testDurationsFile
+* since: v1.64
+- type: ?<[null]|[string]>
+
+File with the durations of earlier tests, relative to the config file. Defaults to `'test-durations.json'`. `npx playwright merge-reports` writes it after merging the reports of a sharded run. When the file is there, `--shard` splits the tests so that all shards take about as long, instead of giving each shard the same number of tests, and [`property: TestConfig.testOrder`] uses it on machines that have not run the tests before. Every shard of a run needs the same file, and `merge-reports` fails when they differ. `null` neither reads nor writes it.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDurationsFile: './ci/test-durations.json',
+});
+```
+
 ## property: TestConfig.testOrder
 * since: v1.64
 - type: ?<[TestOrder]<"longest-first"|"file">>

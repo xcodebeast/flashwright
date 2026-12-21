@@ -27,9 +27,10 @@ import { getUserAgent } from 'playwright-core/lib/coreBundle';
 
 import { resolveOutputFile, CommonReporterOptions } from './base';
 import { TeleReporterEmitter } from './teleEmitter';
+import { shardPlan } from '../runner/sharedTestDurations';
 
 import type { BlobReporterOptions } from '../../types/test';
-import type { FullConfig, FullResult, TestCase, TestResult } from '../../types/testReporter';
+import type { FullConfig, FullResult, Suite, TestCase, TestResult } from '../../types/testReporter';
 import type { BlobReportMetadata, JsonAttachment, JsonEvent } from '../isomorphic/teleReceiver';
 import type { EventEmitter } from 'events';
 
@@ -41,6 +42,7 @@ export class BlobReporter extends TeleReporterEmitter {
   private readonly _options: BlobReporterOptions & CommonReporterOptions;
   private readonly _salt: string;
   private _config!: FullConfig;
+  private _metadata!: BlobReportMetadata;
 
   constructor(options: BlobReporterOptions & CommonReporterOptions) {
     super(message => this._messages.push(message));
@@ -64,9 +66,16 @@ export class BlobReporter extends TeleReporterEmitter {
       method: 'onBlobReportMetadata',
       params: metadata,
     });
+    this._metadata = metadata;
 
     this._config = config;
     super.onConfigure(config);
+  }
+
+  /** Flashwright: the tests are split between shards after onConfigure. */
+  override onBegin(suite: Suite) {
+    this._metadata.shardPlan = shardPlan(this._config);
+    super.onBegin(suite);
   }
 
   override async onTestPaused(_test: TestCase, _result: TestResult) {

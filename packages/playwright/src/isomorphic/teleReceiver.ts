@@ -264,6 +264,8 @@ export type BlobReportMetadata = {
   userAgent: string;
   name?: string;
   shard?: { total: number; current: number };
+  /** Flashwright: what the shard's tests were chosen from (see runner/sharedTestDurations.ts). */
+  shardPlan?: { tests: string; durations: string | null };
   pathSeparator?: string;
 };
 

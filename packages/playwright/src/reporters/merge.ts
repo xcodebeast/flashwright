@@ -22,6 +22,7 @@ import { ZipFile } from '@utils/zipFile';
 
 import { currentBlobReportVersion } from './blob';
 import { Multiplexer } from './multiplexer';
+import { ShardTiming } from './shardTiming';
 import { JsonStringInternalizer, StringInternPool } from '../isomorphic/stringInternPool';
 import { asFullConfig, asFullResult, TeleReporterReceiver } from '../isomorphic/teleReceiver';
 import { createReporters } from '../runner/reporters';
@@ -80,6 +81,8 @@ export async function createMergedReport(
     throw new Error(`No report files found in ${dir}`);
   }
   const eventData = await mergeEvents(dir, shardFiles, stringPool, printStatus, rootDirOverride);
+  const shardTiming = new ShardTiming(eventData.reports);
+  shardTiming.checkPlans();
   /** If explicit config is provided, use platform path separator, otherwise use the one from the report (if any). */
   const pathSeparator = rootDirOverride ? path.sep : (eventData.pathSeparatorFromMetadata ?? path.sep);
   const pathPackage = pathSeparator === '/' ? path.posix : path.win32;
@@ -119,6 +122,7 @@ export async function createMergedReport(
     const reportJsonl = await fs.promises.readFile(reportFile);
     const events = parseTestEvents(reportJsonl);
     new JsonStringInternalizer(stringPool).traverse(events);
+    shardTiming.addTestEvents(events);
     eventPatchers.patchers.push(new AttachmentPathPatcher(dir));
     if (metadata.name) {
       eventPatchers.patchers.push(new GlobalErrorPatcher(metadata.name));
@@ -137,6 +141,11 @@ export async function createMergedReport(
     });
   }
   await dispatchEvents(eventData.epilogue);
+  /** Flashwright: a reporter that writes to stdout may write a format that other lines would break. */
+  const printTiming = multiplexer.printsToStdio() ? printStatusToStderr : printStatusToStdout;
+  for (const line of [...shardTiming.formatProfile(), ...(await shardTiming.saveDurations(config.testDurationsFile))]) {
+    printTiming(line);
+  }
   /**
    * The merged report status is intentionally not surfaced as a failure - the
    * merge command only fails when a reporter itself errors.
@@ -423,6 +432,11 @@ async function sortedShardFiles(dir: string) {
 function printStatusToStdout(message: string) {
   // eslint-disable-next-line no-restricted-properties
   process.stdout.write(`${message}\n`);
+}
+
+function printStatusToStderr(message: string) {
+  // eslint-disable-next-line no-restricted-properties
+  process.stderr.write(`${message}\n`);
 }
 
 class UniqueFileNameGenerator {

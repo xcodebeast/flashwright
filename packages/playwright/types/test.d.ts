@@ -2068,6 +2068,28 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
   testDir?: string;
 
   /**
+   * File with the durations of earlier tests, relative to the config file. Defaults to `'test-durations.json'`. `npx
+   * playwright merge-reports` writes it after merging the reports of a sharded run. When the file is there, `--shard`
+   * splits the tests so that all shards take about as long, instead of giving each shard the same number of tests, and
+   * [testConfig.testOrder](https://playwright.dev/docs/api/class-testconfig#test-config-test-order) uses it on machines
+   * that have not run the tests before. Every shard of a run needs the same file, and `merge-reports` fails when they
+   * differ. `null` neither reads nor writes it.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   testDurationsFile: './ci/test-durations.json',
+   * });
+   * ```
+   *
+   */
+  testDurationsFile?: null|string;
+
+  /**
    * Files matching one of these patterns are not executed as test files. Matching is performed against the absolute
    * file path. Strings are treated as glob patterns.
    *

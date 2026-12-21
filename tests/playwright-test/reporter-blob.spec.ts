@@ -137,7 +137,9 @@ test('should call methods in right order', async ({ runInlineTest, mergeReports 
   expect(reportFiles).toEqual([expect.stringMatching(/report-.*.zip/), expect.stringMatching(/report-.*.zip/)]);
   const { exitCode, output } = await mergeReports(reportDir, {}, { additionalArgs: ['--reporter', test.info().outputPath('echo-reporter.js')] });
   expect(exitCode).toBe(0);
-  const lines = output.split('\n').filter(l => l.trim().length);
+  /** Flashwright: merging shards ends with their timing, on stderr. */
+  const [reporterOutput] = output.split('shard timing:');
+  const lines = reporterOutput.split('\n').filter(l => l.trim().length);
   expect(lines[0]).toBe('onBegin');
   expect(lines).toContain('onTestBegin');
   expect(lines).toContain('onEnd');

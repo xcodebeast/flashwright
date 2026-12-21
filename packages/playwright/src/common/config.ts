@@ -51,6 +51,8 @@ export class FullConfigInternal {
   readonly singleTSConfigPath?: string;
   readonly captureGitInfo: Config['captureGitInfo'];
   readonly retryStrategy: 'immediate' | 'isolated';
+  /** Flashwright: see runner/sharedTestDurations.ts. */
+  readonly testDurationsFile: string | undefined;
   defineConfigWasUsed = false;
 
   globalSetups: string[] = [];
@@ -72,6 +74,8 @@ export class FullConfigInternal {
     this.singleTSConfigPath = pathResolve(configDir, userConfig.tsconfig);
     this.captureGitInfo = userConfig.captureGitInfo;
     this.retryStrategy = takeFirst(userConfig.retryStrategy, 'immediate');
+    this.testDurationsFile =
+      userConfig.testDurationsFile === null ? undefined : path.resolve(configDir, userConfig.testDurationsFile ?? 'test-durations.json');
 
     this.globalSetups = (Array.isArray(userConfig.globalSetup) ? userConfig.globalSetup : [userConfig.globalSetup])
       .map(s => resolveScript(s, configDir))

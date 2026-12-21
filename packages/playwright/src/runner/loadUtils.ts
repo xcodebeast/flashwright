@@ -24,6 +24,7 @@ import { InProcessLoaderHost, OutOfProcessLoaderHost } from './loaderHost';
 import { createTitleMatcher, errorWithFile, parseLocationArg } from '../util';
 import { buildProjectsClosure, collectFilesForProject } from './projectUtils';
 import { ReporterTestRunImpl } from './reporterTestRun';
+import { filterForShardByDuration, loadSharedTestDurations, recordShardPlan } from './sharedTestDurations';
 import { createTestGroups, filterForShard } from './testGroups';
 import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as testNs, transform } from '../common';
 
@@ -208,7 +209,12 @@ export async function createRootSuite(testRun: TestRun, errors: TestError[], sho
       }
     }
 
-    const testGroupsInThisShard = filterForShard(config.config.shard, testRun.options.shardWeights, testGroups);
+    /** Flashwright: split by the durations of an earlier run when CI restored them, unless weights are set by hand. */
+    const { shardWeights } = testRun.options;
+    const { hash, durations } = loadSharedTestDurations(shardWeights ? undefined : config.testDurationsFile);
+    recordShardPlan(config.config, testGroups, hash);
+    const testGroupsInThisShard =
+      filterForShardByDuration(config.config.shard, testGroups, durations) ?? filterForShard(config.config.shard, shardWeights, testGroups);
     const testsInThisShard = new Set<testNs.TestCase>();
     for (const group of testGroupsInThisShard) {
       for (const test of group.tests) {

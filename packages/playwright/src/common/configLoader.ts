@@ -311,6 +311,12 @@ function validateConfig(file: string, config: Config) {
     }
   }
 
+  if ('testDurationsFile' in config && config.testDurationsFile !== undefined && config.testDurationsFile !== null) {
+    if (typeof config.testDurationsFile !== 'string') {
+      throw errorWithFile(file, `config.testDurationsFile must be a string or null`);
+    }
+  }
+
   if ('tsconfig' in config && config.tsconfig !== undefined) {
     if (typeof config.tsconfig !== 'string') {
       throw errorWithFile(file, `config.tsconfig must be a string`);
