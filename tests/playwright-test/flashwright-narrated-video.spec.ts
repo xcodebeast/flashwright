@@ -555,6 +555,25 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i anullsrc=r=22050:cl=mono -t 0
   expect(probe(test.info().outputPath('test-results', 'video.mp4')).codecs).toEqual(['h264', 'aac', 'mov_text']);
 });
 
+test('macOS say reads with Samantha unless voiceName picks another voice', async () => {
+  const { narratedVoice } = require('../../packages/playwright/lib/runner/index.js');
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-say-'));
+  fs.writeFileSync(path.join(bin, 'say'), '#!/bin/sh\n', { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${originalPath}`;
+  try {
+    expect(narratedVoice.resolveVoiceEngine({ voice: 'system' }, 'darwin')).toEqual({ engine: 'system', name: 'macOS say', voiceName: 'Samantha' });
+    expect(narratedVoice.resolveVoiceEngine({ voice: 'system', voiceName: 'Daniel' }, 'darwin').voiceName).toBe('Daniel');
+    if (!narratedVoice.isKokoroInstalled()) {
+      expect(narratedVoice.resolveVoiceEngine({ voice: 'auto' }, 'darwin').voiceName).toBe('Samantha');
+    }
+    expect(narratedVoice.resolveVoiceEngine({ voice: 'kokoro' }, 'darwin').voiceName).toBeUndefined();
+  } finally {
+    process.env.PATH = originalPath;
+    fs.rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test('the voice of this system speaks', async ({ runInlineTest }) => {
   test.skip(
     process.platform === 'linux' && spawnSync('espeak-ng', ['--version']).status !== 0 && spawnSync('espeak', ['--version']).status !== 0,

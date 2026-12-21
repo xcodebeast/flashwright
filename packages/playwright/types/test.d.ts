@@ -1157,7 +1157,7 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    * import { defineConfig } from '@playwright/test';
    *
    * export default defineConfig({
-   *   narratedVideo: { zoom: false, voiceName: 'Samantha' },
+   *   narratedVideo: { zoom: false, voiceName: 'Daniel' },
    * });
    * ```
    *

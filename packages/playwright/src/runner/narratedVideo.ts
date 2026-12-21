@@ -1221,7 +1221,7 @@ export function narratedVideoChecks(options: NarratedVideoOptions): { level: 'ok
       details: [`For a free, natural voice: ${installVoiceHint()}`],
     });
   } else {
-    checks.push({ level: 'info', title: `Video voice: ${engine.name}` });
+    checks.push({ level: 'info', title: `Video voice: ${engine.voiceName ? `${engine.name}, ${engine.voiceName}` : engine.name}` });
   }
   return checks;
 }

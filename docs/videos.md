@@ -40,7 +40,7 @@ The video is assembled after the tests. It holds real page frames while the voic
 
 ## Choose a voice
 
-The voice comes from your system by default: `say` on macOS, Windows' speech engine, or `espeak-ng` on Linux. Without one, the video has captions only. `npx playwright install-voice` downloads Kokoro, a free and much more natural voice that runs on your machine (about 500 MB, outside the project), and runs use it from then on. Sentences are kept between runs, so reruns do not read them again (`FLASHWRIGHT_VOICE_CACHE` sets the folder, for CI).
+The voice comes from your system by default: `say` on macOS, Windows' speech engine, or `espeak-ng` on Linux. On macOS it reads with Samantha unless `voiceName` picks another voice, so a video sounds the same on every Mac. Without one, the video has captions only. `npx playwright install-voice` downloads Kokoro, a free and much more natural voice that runs on your machine (about 500 MB, outside the project), and runs use it from then on. Sentences are kept between runs, so reruns do not read them again (`FLASHWRIGHT_VOICE_CACHE` sets the folder, for CI).
 
 ## Recording options
 
@@ -51,7 +51,7 @@ export default defineConfig({
     zoom: true,        // the camera; --no-video-zoom turns it off
     captions: true,    // --no-video-captions; the subtitle track stays, off unless a player asks for it
     voice: 'auto',     // 'auto', 'system', 'kokoro', false (--no-video-voice), or a function that returns the audio, for a paid voice
-    voiceName: 'Samantha',
+    voiceName: 'Daniel',   // defaults to Samantha for macOS say
   },
 });
 ```

@@ -426,7 +426,7 @@ export default defineConfig({
   - `zoom` ?<[boolean]> Whether the camera moves in on each action. Defaults to `true`.
   - `captions` ?<[boolean]> Whether captions are drawn under the page. Defaults to `true`.
   - `voice` ?<[string]|[boolean]|[function]> Which voice reads the narration: `'auto'`, `'system'`, `'kokoro'`, `false` for none, or a function that takes the text and returns the audio. Defaults to `'auto'`, which is Kokoro once `npx playwright install-voice` has set it up and the system's voice before that.
-  - `voiceName` ?<[string]> A voice of the engine, such as `'Samantha'` for macOS or `'af_heart'` for Kokoro.
+  - `voiceName` ?<[string]> A voice of the engine, such as `'Daniel'` for macOS or `'af_heart'` for Kokoro. Defaults to `'Samantha'` for macOS `say`, `'af_heart'` for Kokoro and the system's default voice elsewhere.
 
 Turns the run into one finished video with a voice, captions, a moving cursor and a camera, in `video.mp4` in the output directory, next to a clip of each test in the test's output directory. See [`property: Fixtures.narrate`]. The video is put together after the tests, which run about as fast as without it, so its timing is not the test's. It needs `ffmpeg`.
 
@@ -440,7 +440,7 @@ Recording replaces [`property: TestOptions.video`], turns off the screenshots of
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  narratedVideo: { zoom: false, voiceName: 'Samantha' },
+  narratedVideo: { zoom: false, voiceName: 'Daniel' },
 });
 ```
 

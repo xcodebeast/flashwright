@@ -121,26 +121,29 @@ export function isKokoroInstalled() {
   return fs.existsSync(path.join(kokoroDir(), 'node_modules', 'kokoro-js', 'package.json'));
 }
 
-type SystemVoice = { name: string; say: (text: string, voiceName: string | undefined, out: string) => void };
+/** `defaultVoiceName` is used when `voiceName` is unset, so the same test sounds the same on every machine. */
+type SystemVoice = { name: string; defaultVoiceName?: string; say: (text: string, voiceName: string | undefined, out: string) => void };
 
-function findSystemVoice(): SystemVoice | undefined {
+/** `platform` lets tests check another system's voice. */
+function findSystemVoice(platform: NodeJS.Platform = process.platform): SystemVoice | undefined {
   const run = (file: string, args: string[], env?: NodeJS.ProcessEnv) => {
     const result = child_process.spawnSync(file, args, { encoding: 'utf8', env: { ...process.env, ...env } });
     if (result.status !== 0) {
       throw new Error(`${path.basename(file)} failed: ${result.error?.message ?? result.stderr}`);
     }
   };
-  if (process.platform === 'darwin') {
+  if (platform === 'darwin') {
     const say = findExecutable('say');
     if (say) {
       return {
         name: 'macOS say',
+        defaultVoiceName: 'Samantha',
         say: (textFile, voiceName, out) => run(say, [...(voiceName ? ['-v', voiceName] : []), '-f', textFile, '-o', out + '.aiff']),
       };
     }
     return;
   }
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     const script = `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; if ($env:FW_VOICE) { $s.SelectVoice($env:FW_VOICE) }; $s.SetOutputToWaveFile($env:FW_OUT); $s.Speak((Get-Content -Raw -Encoding UTF8 $env:FW_IN)); $s.Dispose()`;
     return {
       name: 'Windows speech',
@@ -157,10 +160,11 @@ function findSystemVoice(): SystemVoice | undefined {
   }
 }
 
-export type VoiceEngine = { engine: 'kokoro' | 'system' | 'custom' | 'none'; name: string };
+/** `voiceName` is the system voice that speaks: the configured one, else the system's default. */
+export type VoiceEngine = { engine: 'kokoro' | 'system' | 'custom' | 'none'; name: string; voiceName?: string };
 
 /** Which engine the options select on this machine. */
-export function resolveVoiceEngine(options: NarratedVideoOptions): VoiceEngine {
+export function resolveVoiceEngine(options: NarratedVideoOptions, platform: NodeJS.Platform = process.platform): VoiceEngine {
   const voice = options.voice ?? 'auto';
   if (voice === false) {
     return { engine: 'none', name: 'off' };
@@ -171,8 +175,11 @@ export function resolveVoiceEngine(options: NarratedVideoOptions): VoiceEngine {
   if (voice === 'kokoro' || (voice === 'auto' && isKokoroInstalled())) {
     return { engine: 'kokoro', name: 'Kokoro' };
   }
-  const system = findSystemVoice();
-  return system ? { engine: 'system', name: system.name } : { engine: 'none', name: 'no voice on this system' };
+  const system = findSystemVoice(platform);
+  if (!system) {
+    return { engine: 'none', name: 'no voice on this system' };
+  }
+  return { engine: 'system', name: system.name, voiceName: options.voiceName ?? system.defaultVoiceName };
 }
 
 export function installVoiceHint() {
@@ -221,7 +228,7 @@ export class Voices {
         this._dir,
         crypto
           .createHash('sha1')
-          .update([this._engine.engine, this._engine.name, this._options.voiceName ?? '', voiceFunction, text].join('\0'))
+          .update([this._engine.engine, this._engine.name, this._engine.voiceName ?? this._options.voiceName ?? '', voiceFunction, text].join('\0'))
           .digest('hex') + '.f32'
       );
     const missing = [...new Set(texts)].filter(text => !fs.existsSync(fileFor(text)));
@@ -268,7 +275,7 @@ export class Voices {
       const base = `${fileFor(text)}.${process.pid}`;
       fs.writeFileSync(base + '.txt', text);
       try {
-        system.say(base + '.txt', this._options.voiceName, base);
+        system.say(base + '.txt', this._engine.voiceName, base);
         const audio = [base + '.aiff', base + '.wav'].find(file => fs.existsSync(file))!;
         this._toCache(['-i', audio], fileFor(text));
       } finally {
