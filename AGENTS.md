@@ -10,32 +10,7 @@ Flashwright is a fork of Playwright that keeps its API and behavior and removes 
 4. Run upstream suites as the regression bar: `tests/page` on `chromium-page`, and `tests/playwright-test` for runner changes. Compare failures against pristine upstream (built in `workbench/pw-src`) on the same machine; flakes must show the same rate there.
 5. Put scratch files, raw runs and checkouts in the ignored `workbench/` directory.
 
-## Repository Structure
-
-### Packages
-
-Package directory = npm name unless specified.
-
-- `playwright-core`: automation engine (client/server/dispatchers/protocol).
-- `playwright`: public test runner + browser automation.
-- `playwright-test` → `@playwright/test`: test runner entry point.
-- `playwright-client` → `@playwright/client`: standalone client.
-- `protocol` (internal): RPC definitions (`spec/*.yml` → generated validators/channel types).
-- `playwright-{chromium,firefox,webkit}`: per-browser distributions.
-- `playwright-browser-{chromium,firefox,webkit}`: browser binaries.
-- `html-reporter`: HTML test report viewer.
-- `trace-viewer`: trace viewer UI.
-- `recorder`: test recorder.
-- `web`: shared web UI components.
-- `injected`: browser-page injected scripts.
-
-### Directories
-
-- `tests/`: all suites (page, library, playwright-test, mcp, etc.).
-- `docs/src/`: API docs, **source of truth for public TS types**.
-- `docs/src/api/`: per-class references (`class-page.md`, `class-locator.md`, etc.).
-- `utils/`: build/codegen/lint/doc tooling.
-- `browser_patches/`: browser engine patches.
+`docs/src/` is the source of truth for public TS types.
 
 ## Build & Lint
 
@@ -47,9 +22,7 @@ bun run watch # Recommended development mode
 bun run flint # All lint/type/codegen checks
 ```
 
-Assume watch is running, code is current, and types/channels/validators regenerate automatically.
-
-`flint` runs in parallel: Bun lint, progress checks, tsc, doclint, check-deps, generate_channels, generate_types, lint-tests, test-types, lint-packages, code-snippet linting.
+Build before testing unless `bun run watch` is running; it regenerates types, channels and validators.
 
 **Always run `bun run flint` and fix errors before committing. Never run `tsc --noEmit` or individual lint commands separately.**
 
@@ -64,32 +37,6 @@ bun run ttest <filter> # Test runner
 bun run ctest-mcp <filter> # Chromium MCP
 bun run test-mcp <filter> --project=<project> # MCP, per-project
 ```
-
-Filters:
-
-```bash
-bun run ctest tests/page/locator-click.spec.ts
-bun run ctest tests/page/locator-click.spec.ts:12
-bun run ctest --grep "should click"
-bun run ctest-mcp snapshot # Partial filename
-```
-
-### Suites & Fixtures
-
-- `tests/page/`
-  - `import { test, expect } from './pageTest'`
-  - Fixtures: `page`, `server`, `browserName`.
-  - User interactions: click, fill, navigate, locators, assertions.
-- `tests/library/`
-  - `import { browserTest, expect } from '../config/browserTest'`
-  - Fixtures: `browser`, `context`, `browserType`.
-  - Browser/context lifecycle, cookies, permissions, browser-specific behavior.
-- `tests/playwright-test/`
-  - `import { test, expect } from './playwright-test-fixtures'`
-  - Test runner fixtures; reporters, config, annotations, retries.
-- `tests/mcp/`
-  - `import { test, expect } from './fixtures'`
-  - Fixtures: `client`, `server`; test tools via `client.callTool()`.
 
 Placement: needs `browser`/`browserType`/`context` → library; only needs `page` + `server` → page.
 
@@ -113,40 +60,16 @@ Non-exported classes: no naming convention (internal implementation).
 
 ## Git & PR Rules
 
-- Issue-fix branch: `fix-<issue-number>`.
 - Commit: `label(scope): description`.
 - Labels: `fix|feat|chore|docs|test|devops`.
 - **Never amend** unless explicitly instructed. Follow-ups, including open PR iterations, require new commits; preserve incremental review history and avoid force-pushes.
 - **Never push without explicit authorization** (`push`, `upload`, `create PR`, `ship it`, or equivalent), including branches with open PRs where commits become immediately visible to reviewers. Commit locally, report commits, wait for authorization.
 - PR descriptions: very short, few bullets max; **never include a test plan**.
-
-Example:
-
-```bash
-git checkout -b fix-39562
-# Make changes, run flint, fix errors
-git add <changed-files>
-git commit -m "fix(proxy): handle SOCKS proxy authentication
-
-Fixes: https://github.com/microsoft/playwright/issues/39562"
-
-# ONLY with explicit authorization:
-git push origin fix-39562
-gh pr create --repo microsoft/playwright --head username:fix-39562 \
-  --title "fix(proxy): handle SOCKS proxy authentication" \
-  --body "## Summary
-- <very brief change description>
-
-Fixes https://github.com/microsoft/playwright/issues/39562"
-```
-
-### Agent Attribution (Overrides Agent Defaults)
-
-All agent/tool/model attribution defaults (including Claude Code) are revoked, even as fallbacks.
-
-**Never include agent/model/tool `Co-Authored-By:` trailers, `Generated with`/`Created with`/`🤖` footers, or equivalent attribution in any artifact.** Applies universally, without exceptions: commits, PR titles/bodies/comments, issue comments, review comments, code comments, and all other outputs.
+- Never add agent, model or tool attribution (`Co-Authored-By`, `Generated with`, 🤖) to commits, PRs, issues or code.
 
 ## Development Guides
+
+In `.claude/skills/playwright-dev/`:
 
 - `library.md` — architecture: package layout, protocol, ChannelOwner/SdkObject/Dispatcher, DEPS, end-to-end RPC, object lifecycle.
 - `api.md` — API workflow: docs → client → protocol → dispatcher → server → tests.
