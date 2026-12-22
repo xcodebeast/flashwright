@@ -59,7 +59,7 @@ Agent mode also writes `test-results/summary.json`, so an agent or script doesn'
 }
 ```
 
-This is shortened, the real file has more details. `outcome` tells failed tests (`failed`) apart from a file that doesn't load (`error`), a filter that matches nothing (`no-tests`), and a run that was cut short (`timedout` or `interrupted`). [Slow calls](slow-calls.md) are listed in `discouragedCalls`.
+This is shortened, the real file has more details. `outcome` tells failed tests (`failed`) apart from a file that doesn't load (`error`), a filter that matches nothing (`no-tests`), and a run that was cut short (`timedout` or `interrupted`). [Slow calls](slow-calls.md) are listed in `discouragedCalls`, and [tests that almost failed](near-misses.md) in `nearMisses`.
 
 You can have this file without agent mode too:
 
@@ -70,6 +70,33 @@ npx playwright test --add-reporter=agent
 ## Fast re-runs
 
 Agents run the same test after every edit. With the [warm session](warm-session.md), that took 72 ms instead of 652 ms in our benchmark. It's on by default outside CI.
+
+## Read only what changed
+
+After each action, Playwright's MCP server gives the agent a new snapshot of the whole page. With this flag, the answer also lists what the action changed, so the agent rarely has to open it:
+
+```bash
+npx playwright mcp --snapshot-mode=diff
+```
+
+This is the answer to a click on "Add to cart":
+
+```diff
+  - generic [ref=e1]:
+    - banner [ref=e2]:
+-     - link "Cart (0)" [ref=e5] [cursor=pointer]:
++     - link "Cart (1)" [ref=e118] [cursor=pointer]:
++   - status [ref=e119]: Added to cart
+```
+
+The lines without a sign show where on the page the change is. If more than half of the page changed, the answer says so and the agent reads the new snapshot.
+
+| | Whole snapshots | Changes only |
+| --- | --- | --- |
+| Open a dialog on a page with 400 rows | 246 KB | **0.8 KB** |
+| Sign in, fill a cart and remove a product | 23 KB | **11 KB** |
+
+Available since 1.64.1-flashwright.19. In a config file, it's `snapshot: { mode: 'diff' }`.
 
 ## A faster MCP server
 

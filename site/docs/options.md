@@ -15,6 +15,7 @@ These go at the top level of `playwright.config.ts`.
 | `workersPerProcess` | `1` | [Workers that share a process](scheduling.md#several-workers-in-one-process) |
 | `testDurationsFile` | `'test-durations.json'` | [Balance shards by time](sharding.md) |
 | `reportDiscouragedCalls` | `true` | [List calls that slow tests down](slow-calls.md) |
+| `reportNearMisses` | `true` | [List tests that almost failed](near-misses.md) |
 | `narratedVideo` | `mode: 'off'` | [Narrated videos](videos.md#settings) |
 | `agentMode` | detected | [Short output for coding agents](agents.md#agent-mode) |
 | `projects[].webServer` | none | [A server for one project](web-servers.md) |
@@ -52,6 +53,7 @@ These work in the config, in a project, and in `test.use()`. Most also work in t
 | `npx playwright doctor` | [Check your setup](doctor.md) |
 | `npx playwright install-voice` | [Download a natural voice](videos.md#choose-a-voice) |
 | `npx playwright mcp --adaptive-settle` | [Answer as soon as the page is quiet](agents.md#a-faster-mcp-server) |
+| `npx playwright mcp --snapshot-mode=diff` | [Show agents only what changed](agents.md#read-only-what-changed) |
 
 ## Environment variables
 

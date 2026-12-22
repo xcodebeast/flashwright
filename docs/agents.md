@@ -11,6 +11,7 @@ Short test runs matter when an agent checks its work after every edit. Flashwrig
 - [Locator diagnostics](#locator-diagnostics) suggest what the page actually contains when an element never appears.
 - [Doctor](#check-the-project-setup) checks whether the project is ready to run without changing it.
 - [Adaptive MCP settling](#adaptive-mcp-settling) returns when the page settles instead of after a fixed delay.
+- [Page changes in MCP](#page-changes-in-mcp) lists what an action changed instead of making the agent read the whole page again.
 
 ## Agent mode
 
@@ -85,3 +86,20 @@ playwright mcp --adaptive-settle
 ```
 
 Set this flag, or `timeouts.adaptiveSettle: true`, to return once the page settles instead of waiting a fixed 500 ms. In the measured API-save example, a click returns in 234 ms instead of 1014 ms.
+
+## Page changes in MCP
+
+```bash
+playwright mcp --snapshot-mode=diff
+```
+
+By default (`full`), the answer to an action links to a snapshot of the whole page. `diff`, or `snapshot: { mode: 'diff' }` in the config, adds the lines that changed since the previous whole snapshot of that tab, each with the lines it is nested in. The link stays, and every element reference in the new snapshot works. The first snapshot of a tab has nothing to compare with. When the changes are longer than half of the page (and than 500 characters) or need more than 1000 changed lines, the answer says to read the snapshot instead.
+
+Characters an agent reads when it opens every snapshot (`full`) or only those whose changes aren't listed (`diff`):
+
+| Steps | `full` | `diff` |
+| --- | ---: | ---: |
+| Open the edit dialog on a page with 400 rows | 246,377 | 847 |
+| Sign in, add two products to the cart, remove one | 23,182 | 10,564 |
+
+An app that renders its whole list again gains nothing for that step, since every row gets a new reference. Comparing takes up to about 45 ms on such a page.
