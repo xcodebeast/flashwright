@@ -114,17 +114,28 @@ export function clearDiscouragedCalls() {
 
 export function recordDiscouragedCalls(params: { testId: string; calls: DiscouragedCall[] }) {
   for (const call of params.calls) {
-    const key = `${call.kind}\0${call.method}\0${call.file}:${call.line}:${call.column}`;
-    const site = sites.get(key) ?? { ...call, count: 0, waitMs: 0, tests: 0 };
+    const key = siteKey(call);
     const testIds = testIdsBySite.get(key) ?? new Set<string>();
-    testIds.add(params.testId);
-    site.count += call.count;
-    site.waitMs += call.waitMs;
-    site.tests = testIds.size;
-    sites.set(key, site);
     testIdsBySite.set(key, testIds);
+    const isNew = !testIds.has(params.testId);
+    testIds.add(params.testId);
+    addDiscouragedCallSite({ ...call, tests: isNew ? 1 : 0 });
   }
 }
+
+/** Also takes the places that another shard found (see reporters/callSites.ts). */
+export function addDiscouragedCallSite(site: DiscouragedCallSite) {
+  const known = sites.get(siteKey(site));
+  if (known) {
+    known.count += site.count;
+    known.waitMs += site.waitMs;
+    known.tests += site.tests;
+  } else {
+    sites.set(siteKey(site), { ...site });
+  }
+}
+
+const siteKey = (call: DiscouragedCall) => `${call.kind}\0${call.method}\0${call.file}:${call.line}:${call.column}`;
 
 /** Fixed waits first, the longest first; then by file and line. */
 export function discouragedCallSites(): DiscouragedCallSite[] {

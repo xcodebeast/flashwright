@@ -28,6 +28,9 @@ export interface ApiCallData {
   userData: any;
   callId?: string;
   error?: Error;
+  /** Flashwright: what the call was given, and whether it acted while scripts were loading. */
+  timeout?: number;
+  inputWhileLoading?: boolean;
 }
 
 export interface ClientInstrumentation {

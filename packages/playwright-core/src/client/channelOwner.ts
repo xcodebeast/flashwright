@@ -184,9 +184,10 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
                   if (!apiZone.internal && !apiZone.reported) {
                     /** Reporting/tracing/logging this api call for the first time. */
                     apiZone.reported = true;
+                    apiZone.timeout = timeout;
                     this._instrumentation.onApiCallBegin(apiZone, { type: this._type, method: prop, params });
                     logApiCall(this._logger, `=> ${apiZone.apiName} started`);
-                    return await this._connection.sendMessageToServer(this, prop, validatedParams, { ...apiZone, signal, timeout });
+                    return await this._connection.sendMessageToServer(this, prop, validatedParams, { ...apiZone, signal, timeout, apiCall: apiZone });
                   }
                   /**
                    * Since this api call is either internal, or has already been reported/traced once,
@@ -298,4 +299,6 @@ type ApiZone = {
   userData: any;
   callId?: string;
   error?: Error;
+  timeout?: number;
+  inputWhileLoading?: boolean;
 };

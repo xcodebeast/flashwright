@@ -26,6 +26,7 @@ import { removeFolders, sanitizeForFilePath } from '@utils/fileUtils';
 import { getUserAgent } from 'playwright-core/lib/coreBundle';
 
 import { resolveOutputFile, CommonReporterOptions } from './base';
+import { exportCallSites } from './callSites';
 import { TeleReporterEmitter } from './teleEmitter';
 import { shardPlan } from '../runner/sharedTestDurations';
 
@@ -87,6 +88,8 @@ export class BlobReporter extends TeleReporterEmitter {
 
   override async onEnd(result: FullResult): Promise<void> {
     await super.onEnd(result);
+    /** Flashwright: merge-reports lists the calls of all shards. */
+    this._metadata.callSites = exportCallSites(this._config.rootDir);
 
     const zipFileName = await this._prepareOutputFile();
 

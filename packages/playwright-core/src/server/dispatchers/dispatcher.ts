@@ -491,6 +491,10 @@ export class DispatcherConnection {
     if (response.error) {
       response.log = compressCallLog(callMetadata.log);
     }
+    /** Flashwright: for the test runner's near misses. */
+    if (callMetadata.inputWhileLoading) {
+      response.inputWhileLoading = true;
+    }
     this.onmessage(response);
   }
 

@@ -570,6 +570,22 @@ export default defineConfig({
 });
 ```
 
+## property: TestConfig.reportNearMisses
+* since: v1.64
+- type: ?<[boolean]>
+
+Whether terminal reporters list, after the run, where tests that passed came close to failing. Defaults to `true`. They are assertions, actions and tests that needed at least 80% of a timeout of one second or more, and actions on a page whose scripts were still loading, which an app that isn't listening yet misses. Agent mode also adds them to its JSON summary.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  reportNearMisses: false,
+});
+```
+
 ## property: TestConfig.reportSlowTests
 * since: v1.10
 - type: ?<[null]|[Object]>

@@ -96,6 +96,7 @@ export class Connection extends EventEmitter {
       title: string | undefined;
       type: string;
       method: string;
+      apiCall?: { inputWhileLoading?: boolean };
     }
   >();
   private _rootObject: Root;
@@ -213,6 +214,8 @@ export class Connection extends EventEmitter {
       callId?: string;
       signal?: AbortSignal;
       timeout: number;
+      /** Flashwright: told when the server says that the call acted while scripts were loading. */
+      apiCall?: { inputWhileLoading?: boolean };
     }
   ): Promise<any> {
     /**
@@ -271,7 +274,9 @@ export class Connection extends EventEmitter {
       signal.addEventListener('abort', abortListener, { once: true });
     }
     try {
-      return await new Promise((resolve, reject) => this._callbacks.set(id, { resolve, reject, signal, title: options.title, type, method }));
+      return await new Promise((resolve, reject) =>
+        this._callbacks.set(id, { resolve, reject, signal, title: options.title, type, method, apiCall: options.apiCall })
+      );
     } finally {
       if (abortListener) {
         signal!.removeEventListener('abort', abortListener);
@@ -292,7 +297,7 @@ export class Connection extends EventEmitter {
       return;
     }
 
-    const { id, guid, method, params, result, error, errorDetails, log } = message as any;
+    const { id, guid, method, params, result, error, errorDetails, log, inputWhileLoading } = message as any;
     if (id) {
       if (debugLogger.isEnabled('channel')) {
         debugLogger.log('channel', '<RECV ' + JSON.stringify(message));
@@ -302,6 +307,9 @@ export class Connection extends EventEmitter {
         throw new Error(`Cannot find command to respond: ${id}`);
       }
       this._callbacks.delete(id);
+      if (inputWhileLoading && callback.apiCall) {
+        callback.apiCall.inputWhileLoading = true;
+      }
       if (error && !result) {
         const parsedError = parseError(error);
         if (callback.signal?.aborted && parsedError instanceof AbortError) {

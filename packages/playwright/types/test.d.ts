@@ -1770,6 +1770,26 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
   reportDiscouragedCalls?: boolean;
 
   /**
+   * Whether terminal reporters list, after the run, where tests that passed came close to failing. Defaults to `true`.
+   * They are assertions, actions and tests that needed at least 80% of a timeout of one second or more, and actions on
+   * a page whose scripts were still loading, which an app that isn't listening yet misses. Agent mode also adds them to
+   * its JSON summary.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   reportNearMisses: false,
+   * });
+   * ```
+   *
+   */
+  reportNearMisses?: boolean;
+
+  /**
    * Whether to report slow test files. Pass `null` to disable this feature.
    *
    * **Usage**
@@ -2415,6 +2435,11 @@ export interface FullConfig<TestArgs = {}, WorkerArgs = {}> {
    * [testConfig.reportDiscouragedCalls](https://playwright.dev/docs/api/class-testconfig#test-config-report-discouraged-calls).
    */
   reportDiscouragedCalls: boolean;
+
+  /**
+   * See [testConfig.reportNearMisses](https://playwright.dev/docs/api/class-testconfig#test-config-report-near-misses).
+   */
+  reportNearMisses: boolean;
 
   /**
    * See [testConfig.reportSlowTests](https://playwright.dev/docs/api/class-testconfig#test-config-report-slow-tests).

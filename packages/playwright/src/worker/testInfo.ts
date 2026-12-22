@@ -35,7 +35,7 @@ import {
 } from '../util';
 import { TestTracing } from './testTracing';
 import { testInfoError } from './util';
-import { ipc, transform } from '../common';
+import { ipc, nearMisses, transform } from '../common';
 
 import type { RunnableDescription } from './timeoutManager';
 import type { FullProject, TestInfo, TestInfoError, TestStatus, TestStepInfo, TestAnnotation } from '../../types/test';
@@ -552,6 +552,17 @@ export class TestInfoImpl implements TestInfo {
 
   _isFailure() {
     return this.status !== 'skipped' && this.status !== this.expectedStatus;
+  }
+
+  /** Flashwright: expect.poll() and toPass() passed after `usedMs` (see common/nearMisses.ts). */
+  _didPassPolling(step: TestStepInternal, usedMs: number, timeout: number) {
+    nearMisses.notePassed(this.testId, nearMisses.expectMethod(step.title), step.stack[0], usedMs, timeout);
+  }
+
+  _takeNearMisses() {
+    const { elapsed, timeout } = this._timeoutManager.defaultSlot();
+    nearMisses.notePassed(this.testId, 'test', this, elapsed, timeout);
+    return nearMisses.takeNearMisses(this.testId, this.status === 'passed' && this.expectedStatus === 'passed');
   }
 
   _currentHookType() {

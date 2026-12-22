@@ -26,7 +26,7 @@ import { debugLogger } from '@utils/debugLogger';
 import { defaultGpuMode } from '@utils/gpu';
 import { currentZone } from '@utils/zones';
 import { buildErrorContext } from './errorContext';
-import { config, discouragedCalls, testType } from './common';
+import { config, discouragedCalls, nearMisses, testType } from './common';
 import * as globals from './globals';
 import { createCustomMessageHandler, runDaemonForContext } from './mcp/test/browserBackend';
 import { handBrowsersToSession, rememberRecycledContext, reportLaunch, returnSpeculativeBrowser, takeSpeculativeBrowser } from './speculativeBrowser';
@@ -155,7 +155,9 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
           const zone = currentZone().data<TestStepInternal>('stepZone');
           const isExpectCall =
             (channel.type === 'Frame' && channel.method === 'expect') || (channel.type === 'Page' && channel.method === 'expectScreenshot');
-          if (zone && zone.category === 'expect' && isExpectCall) {
+          const isMatcher = zone && zone.category === 'expect' && isExpectCall;
+          nearMisses.apiCallStarted(data, isMatcher ? zone.title : undefined);
+          if (isMatcher) {
             data.callId = zone.stepId;
             return;
           }
@@ -185,6 +187,10 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
         onApiCallEnd: data => {
           const completeStep = data.userData as ((error?: Error) => void) | undefined;
           completeStep?.(data.error);
+          const testInfo = globals.currentTestInfo();
+          if (testInfo) {
+            nearMisses.apiCallEnded(testInfo.testId, data);
+          }
         },
         onWillPause: ({ keepTestTimeout }) => {
           if (!keepTestTimeout) {
@@ -253,6 +259,10 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
       const calls = discouragedCalls.takeDiscouragedCalls(testInfo.testId);
       if (calls.length && process.connected) {
         process.send!({ method: '__flashwright_discouraged__', params: { testId: testInfo.testId, calls } });
+      }
+      const misses = (testInfo as TestInfoImpl)._takeNearMisses();
+      if (misses.length && process.connected) {
+        process.send!({ method: '__flashwright_near_misses__', params: { testId: testInfo.testId, misses } });
       }
     },
     { auto: 'all-hooks-included', title: 'trace recording', box: true, timeout: 0 } as any,

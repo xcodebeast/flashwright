@@ -19,6 +19,7 @@ import { renderFullTitleForCall } from '@isomorphic/protocolFormatter';
 import { monotonicTime } from '@isomorphic/time';
 import { SdkObject } from './instrumentation';
 import { BrowserContext } from './browserContext';
+import { noteInputWhileLoading } from './inputWhileLoading';
 
 import type { CallMetadata, InstrumentationListener } from './instrumentation';
 import type { Progress } from './progress';
@@ -150,6 +151,7 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
 
   async onBeforeInputAction(progress: Progress, sdkObject: SdkObject, point?: Point): Promise<void> {
     const { metadata } = progress;
+    noteInputWhileLoading(metadata, sdkObject);
     const call = this._ongoingCalls.get(metadata.id);
     if (call) {
       call.actionPoint = point;

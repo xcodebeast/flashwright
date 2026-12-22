@@ -21,6 +21,7 @@ import { isPathInside } from '@utils/fileUtils';
 import { ZipFile } from '@utils/zipFile';
 
 import { currentBlobReportVersion } from './blob';
+import { importCallSites } from './callSites';
 import { Multiplexer } from './multiplexer';
 import { ShardTiming } from './shardTiming';
 import { JsonStringInternalizer, StringInternPool } from '../isomorphic/stringInternPool';
@@ -140,6 +141,7 @@ export async function createMergedReport(
       result: asFullResult(fullResult),
     });
   }
+  importCallSites(eventData.rootDir, eventData.reports);
   await dispatchEvents(eventData.epilogue);
   /** Flashwright: a reporter that writes to stdout may write a format that other lines would break. */
   const printTiming = multiplexer.printsToStdio() ? printStatusToStderr : printStatusToStdout;
@@ -248,6 +250,7 @@ async function mergeEvents(
   printStatus: StatusCallback,
   rootDirOverride: string | undefined
 ): Promise<{
+  rootDir: string;
   prologue: JsonEvent[];
   reports: ReportData[];
   epilogue: JsonEvent[];
@@ -322,6 +325,7 @@ async function mergeEvents(
   }
 
   return {
+    rootDir: rootDirOverride ?? configureEvents[0]?.params.config.rootDir ?? '',
     prologue: [mergeConfigureEvents(configureEvents, rootDirOverride), ...projectEvents, { method: 'onBegin', params: undefined }],
     reports,
     epilogue: [mergeEndEvents(endEvents), { method: 'onExit', params: undefined }],
