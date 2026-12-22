@@ -32,7 +32,7 @@ Only the browsers stay. Every run gets new Node.js processes, so changes to your
 
 ## What it costs
 
-Memory, while it waits: about 0.4 GB after running one test and 1 GB after a suite with 4 workers. It goes away five minutes after your last run. To change that, give it a number of seconds:
+Memory, while it waits: about 0.4 GB after running one test and 1 GB after a suite with 4 workers. Runs with different environment variables or terminal sizes can't share it, so each kind gets its own. Only the last three are kept. It goes away five minutes after your last run. To change that, give it a number of seconds:
 
 ```bash
 export FLASHWRIGHT_SESSION_TIMEOUT=60
