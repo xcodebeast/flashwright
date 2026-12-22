@@ -114,7 +114,9 @@ const kBrowserRequest = '__flashwright_browser_request__';
 /** Asks a worker started ahead of time for its browser, which it confirms after sending it. */
 const kReturnBrowser = '__flashwright_return_browser__';
 const kBrowserReturned = '__flashwright_browser_returned__';
-/** Browsers kept per kind of run, at most; a session runs one project. */
+/** Flashwright: keep alternating commands warm without retaining a runner tree for every environment. */
+const kMaxWarmKeys = 2;
+/** Spare browsers across the whole session, excluding those already handed to workers. */
 const kMaxBrowsers = 8;
 
 /** Entry point of the playwright and @playwright/test CLIs. */
@@ -645,7 +647,9 @@ function runSession(socketFile: string, build: string) {
   let startingRunKey: string | undefined;
   let lastRequest: RunRequest | undefined;
   let idleTimer: NodeJS.Timeout | undefined;
-  let activeRuns = 0;
+  let recentKeys: string[] = [];
+
+  const isIdle = (warm: WarmProcess) => !warm.running && !warm.reserved;
 
   const shutdown = () => {
     for (const warm of warmProcesses.splice(0)) {
@@ -663,7 +667,7 @@ function runSession(socketFile: string, build: string) {
   const resetIdleTimer = () => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (!activeRuns && !startingRunKey) {
+      if (!startingRunKey && warmProcesses.every(isIdle)) {
         shutdown();
       }
     }, kIdleTimeout);
@@ -673,6 +677,9 @@ function runSession(socketFile: string, build: string) {
     (startingRunKey === key ? 1 : 0) + warmProcesses.filter(warm => warm.running && warm.connected && warm.key === key).length;
 
   const answer = (warm: WarmProcess, id: string) => {
+    if (!warm.child.connected || warm.child.killed) {
+      return;
+    }
     /** The browser that ran tests most recently has the most of the application compiled. */
     let browser: PooledBrowser | undefined;
     for (const candidate of browsers) {
@@ -680,19 +687,11 @@ function runSession(socketFile: string, build: string) {
         browser = candidate;
       }
     }
-    if (browser) {
-      remove(browser);
-    }
-    if (!warm.child.connected) {
-      if (browser) {
-        browsers.push(browser);
-      }
-      return;
-    }
     if (!browser) {
       warm.child.send({ method: kBrowserMessage, params: { id, none: true } });
       return;
     }
+    remove(browser);
     browser.read.removeAllListeners('data');
     browser.read.removeAllListeners('close');
     browser.read.pause();
@@ -715,43 +714,66 @@ function runSession(socketFile: string, build: string) {
   };
 
   const onBrowserReturned = (key: string, browser: Browser) => {
-    /** Anything the browser sends while nobody uses it would be lost for its next user. */
-    if (browser.read.readableLength) {
+    /** A run can outlive its key. Discard late returns as well as browsers with unread data. */
+    if (!recentKeys.includes(key) || browser.read.readableLength) {
       killBrowser(browser);
       return;
     }
     const pooled: PooledBrowser = { ...browser, key };
-    browser.read.on('data', () => {
-      remove(pooled);
-      killBrowser(pooled);
-    });
-    browser.read.on('close', () => {
-      remove(pooled);
-      killBrowser(pooled);
-    });
+    /** Eviction itself closes the pipe. Only the owner that removed the browser should kill it. */
+    const discard = () => {
+      if (remove(pooled)) {
+        killBrowser(pooled);
+      }
+    };
+    browser.read.on('data', discard);
+    browser.read.on('close', discard);
     browsers.push(pooled);
     const entry = waiting.find(entry => entry.warm.key === key);
     if (entry) {
       waiting.splice(waiting.indexOf(entry), 1);
       answer(entry.warm, entry.id);
     }
-    /** Too many: the ones that ran tests longest ago go. */
-    const sameKind = browsers.filter(browser => browser.key === key).sort((a, b) => (a.metadata.lastUsed ?? 0) - (b.metadata.lastUsed ?? 0));
-    for (const extra of sameKind.slice(0, Math.max(0, sameKind.length - kMaxBrowsers))) {
-      remove(extra);
-      killBrowser(extra);
+    if (browsers.length > kMaxBrowsers) {
+      browsers.sort((a, b) => (a.metadata.lastUsed ?? 0) - (b.metadata.lastUsed ?? 0));
+      killBrowser(browsers.shift()!);
     }
   };
   const remove = (browser: PooledBrowser) => {
     const index = browsers.indexOf(browser);
-    if (index !== -1) {
-      browsers.splice(index, 1);
+    if (index === -1) {
+      return false;
     }
+    browsers.splice(index, 1);
+    return true;
   };
 
-  const spawnWarm = (request: RunRequest) => {
+  const rememberRequest = (request: RunRequest) => {
+    lastRequest = request;
     const key = warmKey(request);
-    if (warmProcesses.some(warm => warm.key === key && !warm.running && !warm.reserved)) {
+    recentKeys = [key, ...recentKeys.filter(other => other !== key)];
+    if (recentKeys.length > kMaxWarmKeys) {
+      const oldest = recentKeys.pop();
+      /** Remove the idle runner before killing it: another request can arrive before its exit event. */
+      const index = warmProcesses.findIndex(warm => warm.key === oldest && isIdle(warm));
+      if (index !== -1) {
+        warmProcesses.splice(index, 1)[0].child.kill();
+      }
+      for (const browser of browsers.filter(browser => browser.key === oldest)) {
+        remove(browser);
+        killBrowser(browser);
+      }
+    }
+    return key;
+  };
+
+  const spawnWarm = () => {
+    const request = lastRequest;
+    if (!request || startingRunKey) {
+      return;
+    }
+    const key = recentKeys[0];
+    if (warmProcesses.some(warm => warm.key === key && isIdle(warm))) {
       return;
     }
     /**
@@ -793,6 +815,9 @@ function runSession(socketFile: string, build: string) {
       answerWaiting(entry => entry.warm === warm || !runsThatMayHandOver(entry.warm.key));
     });
     child.once('exit', () => {
+      if (!isIdle(warm)) {
+        resetIdleTimer();
+      }
       const index = warmProcesses.indexOf(warm);
       if (index !== -1) {
         warmProcesses.splice(index, 1);
@@ -808,10 +833,8 @@ function runSession(socketFile: string, build: string) {
       shutdown();
       return;
     }
-    lastRequest = request;
-    const key = warmKey(request);
-    const index = warmProcesses.findIndex(warm => warm.key === key && !warm.running && !warm.reserved);
-    const warm = index === -1 ? undefined : warmProcesses[index];
+    const key = rememberRequest(request);
+    const warm = warmProcesses.find(warm => warm.key === key && isIdle(warm));
     /**
      * Take it before waiting for it: a request that arrives meanwhile would otherwise pick the same
      * runner, which runs only one of them and reports its result to both.
@@ -822,13 +845,10 @@ function runSession(socketFile: string, build: string) {
     if (!warm || !(await warm.ready)) {
       warm?.child.kill();
       socket.end(JSON.stringify({ type: 'cold' }) + '\n');
-      if (!startingRunKey) {
-        spawnWarm(request);
-      }
+      spawnWarm();
       return;
     }
 
-    activeRuns++;
     warm.running = true;
     /** The run starts now: browsers that are not here yet will not be waited for. */
     answerWaiting(entry => entry.warm === warm);
@@ -856,7 +876,7 @@ function runSession(socketFile: string, build: string) {
        * Prepare the next one now that this run no longer needs the CPU: its runner may still be
        * handing its browsers over, which the next run waits for.
        */
-      spawnWarm(lastRequest ?? request);
+      spawnWarm();
     };
     const finishIfRelayed = () => {
       if (exiting && relayed.stdout >= exiting.stdout && relayed.stderr >= exiting.stderr) {
@@ -899,8 +919,6 @@ function runSession(socketFile: string, build: string) {
       }
     });
     warm.child.once('exit', (code, signal) => {
-      activeRuns--;
-      resetIdleTimer();
       /** Output events are delivered before 'close'; wait for it so that nothing is cut off. */
       if (warm.child.stdout!.readableEnded && warm.child.stderr!.readableEnded) {
         finish(code, signal);
@@ -949,8 +967,7 @@ function runSession(socketFile: string, build: string) {
   const parts = new Map<string, Partial<Browser>>();
   process.on('message', (message: any, handle: any) => {
     if (message?.method === 'request') {
-      lastRequest = message.params;
-      startingRunKey = warmKey(message.params);
+      startingRunKey = rememberRequest(message.params);
     } else if (message?.method === kBrowserMessage && startingRunKey) {
       const browser = collectBrowserPart(parts, message, handle);
       if (browser) {
@@ -965,9 +982,7 @@ function runSession(socketFile: string, build: string) {
     parts.clear();
     startingRunKey = undefined;
     resetIdleTimer();
-    if (lastRequest) {
-      spawnWarm(lastRequest);
-    }
+    spawnWarm();
   });
 }
 
