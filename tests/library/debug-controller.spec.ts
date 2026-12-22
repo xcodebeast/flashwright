@@ -161,12 +161,8 @@ test('should reset for reuse', async ({ backend: _backend, connectedBrowser }) =
   expect(context2.pages().length).toBe(1);
   expect(context2.pages()[0]).not.toBe(page1);
   expect(await context2.pages()[0].evaluate(() => window.location.href)).toBe('about:blank');
-  /**
-   * Note: ideally, `page1` would be unaccessible, because it was disposed.
-   * However, we currently do not check that, and since it keeps the same guid, sending
-   * messages to the server keeps working.
-   */
-  expect(await page1.evaluate(() => window.location.href)).toBe('about:blank');
+  /** Flashwright: `page1` was disposed, so it no longer reaches the page that took over its guid. */
+  expect(await page1.evaluate(() => window.location.href).catch(e => e.message)).toContain('Target page, context or browser has been closed');
   expect(await page2.evaluate(() => window.location.href).catch(e => e.message)).toContain('Target page, context or browser has been closed');
 });
 
