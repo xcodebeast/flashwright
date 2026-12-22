@@ -312,6 +312,77 @@ test('a run with a different environment runs on its own', async ({ runInlineTes
   }
 });
 
+/** Flashwright: an evicted browser must exit while the session is still serving other runs. */
+async function expectBrowserGone(pid: number) {
+  await expect
+    .poll(() => {
+      try {
+        process.kill(pid, 0);
+        return 'running';
+      } catch (error) {
+        return error.code;
+      }
+    })
+    .toBe('ESRCH');
+  expect(hasSession()).toBe(true);
+}
+
+test('evicts the oldest idle environment but keeps alternating runs warm', async ({ runInlineTest }) => {
+  const server = await startServer();
+  const run = async (value: string) => {
+    const result = await runInlineTest(files(server.url, value), {}, { ...env(), MY_VALUE: value, FLASHWRIGHT_SESSION_TIMEOUT: '8' });
+    expect(result.exitCode).toBe(0);
+    expect(result.outputLines).toHaveLength(1);
+    return Number(result.outputLines[0].split(' ')[1]);
+  };
+  try {
+    const a = await run('A');
+    await run('B');
+    expect(await run('A')).toBe(a);
+    await run('C');
+    expect(await run('A')).toBe(a);
+    await run('D');
+    await run('E');
+    await run('F');
+    await expectBrowserGone(a);
+  } finally {
+    server.close();
+  }
+});
+
+test('a run outlives its evicted environment and its late browser is discarded', async ({ startCLICommand, server }) => {
+  server.setContent('/', '<title>app</title>', 'text/html');
+  const run = (value: string) =>
+    startCLICommand(
+      files(server.PREFIX, value),
+      'test',
+      ['--reporter=list', '--output=' + value],
+      {},
+      {
+        ...env(),
+        MY_VALUE: value,
+        FLASHWRIGHT_SESSION_TIMEOUT: '8',
+      }
+    );
+  const first = await run('A');
+  await first.cleanExit();
+  const blocked = new Promise<http.ServerResponse>(resolve => server.setRoute('/', (_req, res) => resolve(res)));
+  const active = await run('A');
+  const response = await blocked;
+  server.setContent('/', '<title>app</title>', 'text/html');
+  try {
+    await active.waitForOutput('%%browser ');
+    expect(active.outputLines()).toEqual(first.outputLines());
+    for (const value of ['B', 'C', 'D']) {
+      await (await run(value)).cleanExit();
+    }
+  } finally {
+    response.end('<title>app</title>');
+  }
+  await active.cleanExit();
+  await expectBrowserGone(Number(active.outputLines()[0].split(' ')[1]));
+});
+
 /** Records the process id of every runner that a session prepares. */
 function recordRunners() {
   const directory = path.join(tmpDir, 'runners');
