@@ -161,3 +161,91 @@ test('should respect snapshot[filename]', async ({ client, server }, testInfo) =
 
   expect(await fs.promises.readFile(path.join(testInfo.outputPath(), 'snapshot1.yml'), 'utf8')).toContain(`- button "Button 1" [ref=e2]`);
 });
+
+test.describe('--snapshot-mode=diff', () => {
+  const todoPage = `
+    <main>
+      <h1>Todos</h1>
+      <button onclick="add()">Add</button>
+      <button onclick="document.querySelector('li').remove()">Remove</button>
+      <button>Nothing</button>
+      <button onclick="document.querySelector('main').innerHTML = Array.from({ length: 60 }, (_, i) => '<p>Line ' + i + '</p>').join('')">Replace</button>
+      <button onclick="alert('hi')">Alert</button>
+      <ul>${Array.from({ length: 30 }, (_, i) => `<li>Todo ${i}</li>`).join('')}</ul>
+      <section aria-label="Totals"><p>30 left</p></section>
+    </main>
+    <script>
+      function add() {
+        document.querySelector('ul').insertAdjacentHTML('beforeend', '<li>New <a href="#">link</a></li>');
+        document.querySelector('p').textContent = '31 left';
+      }
+    </script>
+  `;
+  const changes = (response: any) => response.content[0].text.match(/```diff\n([^]*?)\n```/)?.[1].split('\n');
+
+  test('should list what changed, with the elements around it', async ({ startClient, server }) => {
+    server.setContent('/', todoPage, 'text/html');
+    const { client } = await startClient({ args: ['--snapshot-mode=diff'] });
+    const click = (target: string) => client.callTool({ name: 'browser_click', arguments: { element: 'button', target } });
+
+    const first = await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+    expect(first).toHaveResponse({ snapshot: expect.stringContaining('- button "Add" [ref=e4]') });
+    expect(first).not.toHaveTextResponse(expect.stringContaining('previous snapshot'));
+
+    const added = await click('e4');
+    /** The whole snapshot is still there to read. */
+    expect(added).toHaveResponse({ snapshot: expect.stringContaining('Todo 17') });
+    expect(changes(added)).toEqual([
+      '  - main [ref=e2]:',
+      '-   - button "Add" [ref=e4]',
+      '+   - button "Add" [active] [ref=e4]',
+      '    - list [ref=e9]:',
+      '+     - listitem [ref=e42]:',
+      '+       - text: New',
+      '+       - link "link" [ref=e43] [cursor=pointer]:',
+      '+         - /url: "#"',
+      '    - region "Totals" [ref=e40]:',
+      '-     - paragraph [ref=e41]: 30 left',
+      '+     - paragraph [ref=e41]: 31 left',
+    ]);
+
+    /** Moves the focus only, then nothing at all. */
+    expect(changes(await click('e6'))).toHaveLength(5);
+    expect(await click('e6')).toHaveTextResponse(expect.stringContaining('- Same as the previous snapshot'));
+
+    const removed = await click('e5');
+    expect(changes(removed)).toContain('-     - listitem [ref=e10]: Todo 0');
+
+    expect(await click('e7')).toHaveTextResponse(expect.stringContaining('- Most of the page changed since the previous snapshot, read this one'));
+  });
+
+  test('should compare with the last whole snapshot of the same tab', async ({ startClient, server }) => {
+    server.setContent('/', todoPage, 'text/html');
+    server.setContent('/other', '<p>Other</p>', 'text/html');
+    const { client } = await startClient({ args: ['--snapshot-mode=diff'] });
+    await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+    await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => { document.querySelector("h1").textContent = "Tasks"; }' } });
+    /** Part of the page is not something to compare with. */
+    await client.callTool({ name: 'browser_snapshot', arguments: { target: 'e9' } });
+
+    const other = await client.callTool({ name: 'browser_tabs', arguments: { action: 'new', url: server.PREFIX + '/other' } });
+    expect(other).not.toHaveTextResponse(expect.stringContaining('previous snapshot'));
+
+    await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 0 } });
+    const click = await client.callTool({ name: 'browser_click', arguments: { element: 'todo', target: 'e10' } });
+    expect(changes(click)).toEqual(['  - main [ref=e2]:', '-   - heading "Todos" [level=1] [ref=e3]', '+   - heading "Tasks" [level=1] [ref=e42]']);
+  });
+
+  test('should not compare with a page that a dialog blocks', async ({ startClient, server }) => {
+    server.setContent('/', todoPage, 'text/html');
+    const { client } = await startClient({ args: ['--snapshot-mode=diff'] });
+    await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+    const dialog = await client.callTool({ name: 'browser_click', arguments: { element: 'button', target: 'e8' } });
+    expect(dialog).toHaveResponse({ modalState: expect.stringContaining('"alert" dialog') });
+    expect(dialog).not.toHaveTextResponse(expect.stringContaining('previous snapshot'));
+
+    await client.callTool({ name: 'browser_handle_dialog', arguments: { accept: true } });
+    const next = await client.callTool({ name: 'browser_click', arguments: { element: 'button', target: 'e6' } });
+    expect(changes(next)).toEqual(['  - main [ref=e2]:', '-   - button "Nothing" [ref=e6]', '+   - button "Nothing" [active] [ref=e6]']);
+  });
+});

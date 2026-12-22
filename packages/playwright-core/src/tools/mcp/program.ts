@@ -146,7 +146,10 @@ export function decorateMCPCommand(command: Command) {
       '--snapshot-boxes',
       "include each element's bounding box as [box=x,y,width,height] in snapshots. Coordinates are viewport-relative, in CSS pixels."
     )
-    .option('--snapshot-mode <mode>', 'when taking snapshots for responses, specifies the mode to use. Can be "full" or "none". Default is "full".')
+    .option(
+      '--snapshot-mode <mode>',
+      'when taking snapshots for responses, specifies the mode to use. Can be "full", "diff" to also list what changed since the previous snapshot, or "none". Default is "full".'
+    )
     .option('--storage-state <path>', 'path to the storage state file for isolated sessions.')
     .option('--test-id-attribute <attribute>', 'specify the attribute to use for test ids, defaults to "data-testid"')
     .option('--timeout-action <timeout>', 'specify action timeout in milliseconds, defaults to 5000ms', numberParser)
