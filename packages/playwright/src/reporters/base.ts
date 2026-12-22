@@ -25,7 +25,7 @@ import { getPackageManagerExecCommand } from '@utils/env';
 import { fitToWidth } from '@utils/stringWidth';
 
 import { resolveReporterOutputPath, stripAnsiEscapes } from '../util';
-import { discouragedCalls } from '../common';
+import { discouragedCalls, nearMisses } from '../common';
 
 import type { ReporterV2 } from './reporterV2';
 import type { FullConfig, FullResult, Location, Suite, TestCase, TestError, TestResult, TestStep } from '../../types/testReporter';
@@ -396,7 +396,7 @@ export class TerminalReporter implements ReporterV2 {
       this._printFailures(summary.failuresToPrint);
     }
     this._printSlowTests();
-    for (const line of this.formatDiscouragedCalls()) {
+    for (const line of [...this.formatDiscouragedCalls(), ...this.formatNearMisses()]) {
       this.writeLine(line);
     }
     this._printSummary(summaryMessage);
@@ -447,6 +447,38 @@ export class TerminalReporter implements ReporterV2 {
       }
       if (ofKind.length > kMaxSites) {
         lines.push(this.screen.colors.dim(`    and ${ofKind.length - kMaxSites} more`));
+      }
+    }
+    return lines;
+  }
+
+  /** Flashwright: where tests that passed came close to failing. See common/nearMisses.ts. */
+  formatNearMisses(): string[] {
+    if (this.config.reportNearMisses === false) {
+      return [];
+    }
+    const headers = {
+      timeout: 'Almost timed out. Find out what is slow there, or allow more time:',
+      loading: `Acted while the page's scripts were still loading, which an app that isn't listening yet misses. Wait for a sign that it's ready first:`,
+    };
+    const lines: string[] = [];
+    const kMaxSites = 5;
+    for (const kind of ['timeout', 'loading'] as const) {
+      const sites = nearMisses.nearMissSites().filter(site => site.kind === kind);
+      if (!sites.length) {
+        continue;
+      }
+      lines.push(this.screen.colors.yellow(`  ${headers[kind]}`));
+      for (const { method, file, line, column, count, usedMs, timeoutMs } of sites.slice(0, kMaxSites)) {
+        const details = [timeoutMs ? `took ${msToString(usedMs!)} of ${msToString(timeoutMs)}` : '', count > 1 ? `${count} times` : ''].filter(
+          Boolean
+        );
+        lines.push(
+          `    ${method} at ${relativeFilePath(this.screen, this.config, file)}:${line}:${column}${details.length ? this.screen.colors.dim(` (${details.join(', ')})`) : ''}`
+        );
+      }
+      if (sites.length > kMaxSites) {
+        lines.push(this.screen.colors.dim(`    and ${sites.length - kMaxSites} more`));
       }
     }
     return lines;

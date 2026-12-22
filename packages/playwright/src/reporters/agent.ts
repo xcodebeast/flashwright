@@ -22,13 +22,14 @@ import { stripAnsiEscapes } from '@isomorphic/stringUtils';
 import { getPackageManagerExecCommand } from '@utils/env';
 
 import { groupFailures, splitDiagnostic } from './agentFailures';
-import { discouragedCalls } from '../common';
+import { discouragedCalls, nearMisses } from '../common';
 import { kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
 
 import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
 import type { CommonReporterOptions, TerminalReporterOptions, TestResultOutput } from './base';
 import type { DiscouragedKind } from '../common/discouragedCalls';
+import type { NearMissKind } from '../common/nearMisses';
 
 /**
  * Flashwright: the reporter that agent mode uses in place of list, line and dot. It prints what an
@@ -63,6 +64,7 @@ export type AgentSummary = {
   rerun?: string;
   video?: string;
   discouragedCalls?: { kind: DiscouragedKind; method: string; location: string; calls: number; tests: number; waitMs?: number }[];
+  nearMisses?: { kind: NearMissKind; method: string; location: string; calls: number; tests: number; usedMs?: number; timeoutMs?: number }[];
 };
 
 class AgentReporter extends TerminalReporter {
@@ -146,7 +148,7 @@ class AgentReporter extends TerminalReporter {
     for (const [file, duration] of this.getSlowTests()) {
       this.writeLine(`  Slow test file: ${file} (${msToString(duration)})`);
     }
-    for (const line of this.formatDiscouragedCalls()) {
+    for (const line of [...this.formatDiscouragedCalls(), ...this.formatNearMisses()]) {
       this.writeLine(line);
     }
 
@@ -219,6 +221,23 @@ class AgentReporter extends TerminalReporter {
       calls: site.count,
       tests: site.tests,
       waitMs: site.kind === 'waitForTimeout' ? site.waitMs : undefined,
+    }));
+  }
+
+  /** Flashwright: present only when a test came close to failing; see common/nearMisses.ts. */
+  private _nearMisses(relative: (file: string) => string): AgentSummary['nearMisses'] {
+    const sites = this.config.reportNearMisses === false ? [] : nearMisses.nearMissSites();
+    if (!sites.length) {
+      return undefined;
+    }
+    return sites.map(({ kind, method, file, line, column, count, tests, usedMs, timeoutMs }) => ({
+      kind,
+      method,
+      location: `${relative(file)}:${line}:${column}`,
+      calls: count,
+      tests,
+      usedMs,
+      timeoutMs,
     }));
   }
 
@@ -307,6 +326,7 @@ class AgentReporter extends TerminalReporter {
       rerun: failed.length || summary.interrupted.length || summary.didNotRun ? `${exec} playwright test --last-failed` : undefined,
       video: (this.config as any)._narratedVideoFile ? relative((this.config as any)._narratedVideoFile) : undefined,
       discouragedCalls: this._discouragedCalls(relative),
+      nearMisses: this._nearMisses(relative),
     };
   }
 }

@@ -22,6 +22,7 @@ import { isString } from '@isomorphic/stringUtils';
 import { pollAgainstDeadline } from '@isomorphic/timeoutRunner';
 import { constructURLBasedOnBaseURL, isURLPattern } from '@isomorphic/urlMatch';
 import { monotonicTime } from '@isomorphic/index';
+import { currentZone } from '@utils/zones';
 
 import { expectTypes, formatMatcherMessage, MatcherResult } from './matcherHint';
 import { toBeTruthy } from './toBeTruthy';
@@ -803,6 +804,7 @@ export async function toPass(
   const intervals = options.intervals ?? expectConfig().toPass?.intervals ?? [100, 250, 500, 1000];
 
   const { deadline, timeoutMessage } = deadlineForMatcher(testInfo, timeout);
+  const start = monotonicTime();
   const result = await pollAgainstDeadline<Error | undefined>(
     async () => {
       if (testInfo && expectConfig().testInfo !== testInfo) {
@@ -823,6 +825,7 @@ export async function toPass(
     const message = result.result ? [result.result.message, '', `Call Log:`, `- ${timeoutMessage}`].join('\n') : timeoutMessage;
     return { message: () => message, pass: !!this.isNot };
   }
+  testInfo?._didPassPolling?.(currentZone().data('stepZone'), monotonicTime() - start, timeout);
   return { pass: !this.isNot, message: () => '' };
 }
 

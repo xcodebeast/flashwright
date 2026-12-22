@@ -25,7 +25,7 @@ export const navigation = [
     title: 'Writing tests',
     pages: ['test-options', 'web-servers', 'slow-networks', 'locator-policy', 'web-security', 'snapshots'],
   },
-  { title: 'Fixing tests', pages: ['locator-hints', 'slow-calls', 'watch', 'doctor', 'codemod'] },
+  { title: 'Fixing tests', pages: ['locator-hints', 'slow-calls', 'near-misses', 'watch', 'doctor', 'codemod'] },
   { title: 'Videos and agents', pages: ['videos', 'agents'] },
   { title: 'Reference', pages: ['options'] },
 ];

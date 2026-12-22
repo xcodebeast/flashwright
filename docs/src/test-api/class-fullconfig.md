@@ -111,6 +111,12 @@ See [`property: TestConfig.narratedVideo`].
 
 See [`property: TestConfig.reportDiscouragedCalls`].
 
+## property: FullConfig.reportNearMisses
+* since: v1.64
+- type: <[boolean]>
+
+See [`property: TestConfig.reportNearMisses`].
+
 ## property: FullConfig.testOrder
 * since: v1.64
 - type: <[TestOrder]<"longest-first"|"file">>

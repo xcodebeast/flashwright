@@ -55,7 +55,7 @@ export type ContextConfig = {
   secrets?: Record<string, string>;
   sharedBrowserContext?: boolean;
   snapshot?: {
-    mode?: 'full' | 'none';
+    mode?: 'full' | 'diff' | 'none';
     boxes?: boolean;
   };
   testIdAttribute?: string;

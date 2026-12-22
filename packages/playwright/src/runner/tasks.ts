@@ -36,7 +36,7 @@ import { buildDependentProjects, buildTeardownToSetupsMap, filterProjects } from
 import { applySuggestedRebaselines, clearSuggestedRebaselines } from './rebase';
 import { TaskRunner } from './taskRunner';
 import { detectChangedTestFiles } from './vcs';
-import { cc, config as commonConfig, discouragedCalls, FullConfigInternal, suiteUtils, test as testNs } from '../common';
+import { cc, config as commonConfig, discouragedCalls, FullConfigInternal, nearMisses, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { loadSharedTestDurations } from './sharedTestDurations';
 import { loadTestDurations, orderTestGroupsByDuration, saveTestDurations } from './testDurations';
@@ -478,6 +478,7 @@ function createPhasesTask(): Task<TestRun> {
       let maxConcurrentTestGroups = 0;
       const gpuUsage = loadGpuUsage(testRun.config.config.configFile);
       discouragedCalls.clearDiscouragedCalls();
+      nearMisses.clearNearMisses();
 
       const processed = new Set<commonConfig.FullProjectInternal>();
       const projectToSuite = new Map(testRun.rootSuite!.suites.map(suite => [suite._fullProject!, suite]));

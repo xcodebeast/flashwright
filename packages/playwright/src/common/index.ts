@@ -20,6 +20,7 @@ export * as configLoader from './configLoader';
 export * as discouragedCalls from './discouragedCalls';
 export * as fixtures from './fixtures';
 export * as ipc from './ipc';
+export * as nearMisses from './nearMisses';
 export * as poolBuilder from './poolBuilder';
 export * as processRunner from './process';
 export * as suiteUtils from './suiteUtils';

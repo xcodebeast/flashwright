@@ -89,6 +89,7 @@ A warm session can re-run one TodoMVC test in 72 ms instead of 652 ms. Agent mod
 - `npx playwright test --watch` re-runs affected tests when you save a file.
 - `npx playwright doctor` checks whether the project is ready to run; `--json` makes the results available to scripts.
 - `playwright mcp --adaptive-settle` lets the MCP server return when the page settles instead of waiting a fixed 500 ms.
+- `playwright mcp --snapshot-mode=diff` tells the agent what each action changed on the page, so it rarely reads the whole page again.
 
 [Agent mode, watch mode and warm sessions](docs/agents.md).
 

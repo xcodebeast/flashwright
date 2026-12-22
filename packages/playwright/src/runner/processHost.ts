@@ -26,7 +26,7 @@ import { killProcessTree } from '@utils/processLauncher';
 import { recordWorkerLaunch, takeLoaderStandby, takeStandby } from './workerStandby';
 import { recordGpuUsage } from './gpuRouting';
 import { receiveWorkerMessage, trackDetachedTeardown, trackSessionWorker } from './session';
-import { discouragedCalls } from '../common';
+import { discouragedCalls, nearMisses } from '../common';
 
 import type { ipc, processRunner } from '../common';
 
@@ -244,6 +244,8 @@ export class ProcessHost extends EventEmitter {
         recordGpuUsage(message.params);
       } else if (message.method === '__flashwright_discouraged__') {
         discouragedCalls.recordDiscouragedCalls(message.params);
+      } else if (message.method === '__flashwright_near_misses__') {
+        nearMisses.recordNearMisses(message.params);
       } else if (message.method === '__env_produced__') {
         const producedEnv: ipc.EnvProducedPayload = message.params;
         this._producedEnv = Object.fromEntries(producedEnv.map(e => [e[0], e[1] ?? undefined]));

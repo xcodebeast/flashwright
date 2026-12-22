@@ -105,6 +105,8 @@ export type CallMetadata = {
   error?: SerializedError;
   result?: any;
   objectId?: string;
+  /** Flashwright: see inputWhileLoading.ts. */
+  inputWhileLoading?: boolean;
 };
 
 export interface Instrumentation {

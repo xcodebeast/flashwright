@@ -252,9 +252,10 @@ export type Config = {
 
   snapshot?: {
     /**
-     * When taking snapshots for responses, specifies the mode to use.
+     * When taking snapshots for responses, specifies the mode to use. `full` links to the page
+     * snapshot, `diff` also lists what changed since the previous one, `none` leaves it out.
      */
-    mode?: 'full' | 'none';
+    mode?: 'full' | 'diff' | 'none';
 
     /**
      * Whether to include each element's bounding box as [box=x,y,width,height] in snapshots.

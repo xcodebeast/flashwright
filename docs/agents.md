@@ -11,6 +11,7 @@ Short test runs matter when an agent checks its work after every edit. Flashwrig
 - [Locator diagnostics](#locator-diagnostics) suggest what the page actually contains when an element never appears.
 - [Doctor](#check-the-project-setup) checks whether the project is ready to run without changing it.
 - [Adaptive MCP settling](#adaptive-mcp-settling) returns when the page settles instead of after a fixed delay.
+- [Page changes in MCP](#page-changes-in-mcp) lists what an action changed instead of making the agent read the whole page again.
 
 ## Agent mode
 
@@ -55,7 +56,7 @@ Outside CI, the first `playwright test` in a project starts a session in the bac
 The session starts fresh runner and worker processes in advance for each run, so changed tests, configs and environment variables are picked up as usual. The first run with a new environment or terminal setting starts cold. The session can then prepare a matching runner for the next run. A run returns once its results are reported; its workers hand their browsers over afterwards, unless a worker fixture of the project still has to tear down.
 
 - **When it is on:** by default, except when the `CI` environment variable is set, when a debugger is attached, with `PWDEBUG`, `--ui` or `--debug`, and on Windows. A CI job usually runs its tests once, so a session would only hold memory there. `FLASHWRIGHT_SESSION=0` turns it off and `FLASHWRIGHT_SESSION=1` turns it on in CI.
-- **What it holds:** one session per project directory, until 5 minutes after its last run (`FLASHWRIGHT_SESSION_TIMEOUT=<seconds>` changes that) or until Flashwright is reinstalled. It keeps idle runners and their workers for up to two recent combinations of environment, Node options and terminal settings, so alternating between two commands stays warm. A third combination evicts the least recently requested one without interrupting active runs. The session also keeps up to eight spare browsers in total, in addition to those held by workers. Headed browsers are closed, not kept.
+- **What it holds:** one session per project directory, until 5 minutes after its last run (`FLASHWRIGHT_SESSION_TIMEOUT=<seconds>` changes that) or until Flashwright is reinstalled. Only the three most recently requested environments stay ready, each for 5 minutes after its last run: an environment is the combination of environment variables, Node flags and terminal size, so a port that changes on every run doesn't pile up browsers. A fourth one replaces the least recently requested one without interrupting active runs. While it waits, each one keeps a runner and its workers with their browsers: about 0.4 GB after one-test runs and 1 GB after a 4-worker suite. The session also keeps up to eight spare browsers in total, besides those held by workers. Headed browsers are closed, not kept.
 
 ## Locator diagnostics
 
@@ -85,3 +86,20 @@ playwright mcp --adaptive-settle
 ```
 
 Set this flag, or `timeouts.adaptiveSettle: true`, to return once the page settles instead of waiting a fixed 500 ms. In the measured API-save example, a click returns in 234 ms instead of 1014 ms.
+
+## Page changes in MCP
+
+```bash
+playwright mcp --snapshot-mode=diff
+```
+
+By default (`full`), the answer to an action links to a snapshot of the whole page. `diff`, or `snapshot: { mode: 'diff' }` in the config, adds the lines that changed since the previous whole snapshot of that tab, each with the lines it is nested in. The link stays, and every element reference in the new snapshot works. The first snapshot of a tab has nothing to compare with. When the changes are longer than half of the page (and than 500 characters) or need more than 1000 changed lines, the answer says to read the snapshot instead.
+
+Characters an agent reads when it opens every snapshot (`full`) or only those whose changes aren't listed (`diff`):
+
+| Steps | `full` | `diff` |
+| --- | ---: | ---: |
+| Open the edit dialog on a page with 400 rows | 246,377 | 847 |
+| Sign in, add two products to the cart, remove one | 23,182 | 10,564 |
+
+An app that renders its whole list again gains nothing for that step, since every row gets a new reference. Comparing takes up to about 45 ms on such a page.

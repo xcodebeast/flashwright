@@ -16,6 +16,8 @@
 
 import type { Metadata, TestAnnotation } from '../../types/test';
 import type * as reporterTypes from '../../types/testReporter';
+import type { DiscouragedCallSite } from '../common/discouragedCalls';
+import type { NearMissSite } from '../common/nearMisses';
 import type { ReporterV2 } from '../reporters/reporterV2';
 
 export type StringIntern = (s: string) => string;
@@ -266,6 +268,8 @@ export type BlobReportMetadata = {
   shard?: { total: number; current: number };
   /** Flashwright: what the shard's tests were chosen from (see runner/sharedTestDurations.ts). */
   shardPlan?: { tests: string; durations: string | null };
+  /** Flashwright: the calls that the shard's terminal reporter would list (see reporters/callSites.ts). */
+  callSites?: { discouraged: DiscouragedCallSite[]; nearMisses: NearMissSite[] };
   pathSeparator?: string;
 };
 
@@ -875,6 +879,7 @@ export const baseFullConfig: reporterTypes.FullConfig = {
   /** 5 minutes */
   reportSlowTests: { max: 5, threshold: 300_000 },
   reportDiscouragedCalls: true,
+  reportNearMisses: true,
   configFile: '',
   rootDir: '',
   quiet: false,

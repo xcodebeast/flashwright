@@ -20,6 +20,7 @@ import path from 'path';
 import debug from 'debug';
 import { actionInContext, codeframeForLanguage, renderCode, substituteSecrets } from './codegen';
 import { renderModalStates } from './tab';
+import { snapshotChanges } from './snapshotChanges';
 import { renderWebMCPToolsYaml, webmcpToolsJSON } from './webmcp';
 
 import { outputDir as resolveOutputDir } from './context';
@@ -50,12 +51,14 @@ type Section = {
   codeframe?: 'yaml' | 'js' | 'json' | 'python' | 'java' | 'csharp';
 };
 
+const kChangesHeader = '- Changes since the previous snapshot:';
+
 export class Response {
   private _results: string[] = [];
   private _errors: string[] = [];
   private _code: CodeItem[] = [];
   private _context: Context;
-  private _includeSnapshot: 'none' | 'full' | 'explicit' = 'none';
+  private _includeSnapshot: 'none' | 'full' | 'diff' | 'explicit' = 'none';
   private _includeSnapshotFileName: string | undefined;
   private _includeSnapshotRoot: playwright.Locator | undefined;
   private _includeSnapshotDepth: number | undefined;
@@ -202,7 +205,8 @@ export class Response {
         }
         if (key === 'snapshot') {
           const match = section.content[0]?.match(/^- \[Snapshot\]\(([^)]+)\)$/);
-          payload.snapshot = match ? { file: match[1] } : section.content.join('\n');
+          const changes = section.content.slice(1).filter(line => !line.startsWith('```') && line !== kChangesHeader);
+          payload.snapshot = match ? { file: match[1], ...(changes.length ? { changes } : {}) } : section.content.join('\n');
         } else {
           payload[key] = section.content.join('\n');
         }
@@ -292,6 +296,22 @@ export class Response {
     }
   }
 
+  private _renderSnapshotChanges(snapshot: string): string[] {
+    const previous = this._context.currentTabOrDie().previousSnapshot;
+    /** The snapshot is empty while a dialog blocks the page. */
+    if (this._includeSnapshot !== 'diff' || previous === undefined || !snapshot) {
+      return [];
+    }
+    const changes = snapshotChanges(previous, snapshot);
+    if (changes === 'none') {
+      return ['- Same as the previous snapshot'];
+    }
+    if (changes === 'too many') {
+      return ['- Most of the page changed since the previous snapshot, read this one'];
+    }
+    return [kChangesHeader, '```diff', ...changes, '```'];
+  }
+
   private async _build(): Promise<Section[]> {
     const sections: Section[] = [];
     const addSection = (title: string, content: SectionContent, codeframe?: Section['codeframe'], key?: string) => {
@@ -356,9 +376,12 @@ export class Response {
           const suggestedFilename = this._includeSnapshotFileName === '<auto>' ? undefined : this._includeSnapshotFileName;
           const resolvedFile = await this.resolveClientOutputFile({ prefix: 'page', ext: 'yml', suggestedFilename }, 'Snapshot');
           await this._writeFile(resolvedFile, ariaSnapshot);
-          addSection('Snapshot', [resolvedFile.printableLink]);
+          addSection('Snapshot', [resolvedFile.printableLink, ...this._renderSnapshotChanges(tabSnapshot.ariaSnapshot)]);
         } else {
           addSection('Snapshot', [ariaSnapshot], 'yaml');
+        }
+        if (!tabSnapshot.modalStates.length && !this._includeSnapshotRoot && this._includeSnapshotDepth === undefined) {
+          this._context.currentTabOrDie().previousSnapshot = tabSnapshot.ariaSnapshot;
         }
       }
     }

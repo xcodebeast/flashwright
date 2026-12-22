@@ -113,6 +113,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _modalStates: ModalState[] = [];
   private _initializedPromise: Promise<void>;
   private _recentEventEntries: EventEntry[] = [];
+  /** Flashwright: the last whole snapshot that the client was given (see snapshotChanges.ts). */
+  previousSnapshot: string | undefined;
   private _webmcpTools: WebMCPListing | undefined;
   private _consoleLog: LogFile;
   private _eventHandlerErrors: ConsoleMessage[] = [];

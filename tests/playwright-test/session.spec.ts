@@ -343,6 +343,7 @@ test('evicts the oldest idle environment but keeps alternating runs warm', async
     expect(await run('A')).toBe(a);
     await run('D');
     await run('E');
+    await run('F');
     await expectBrowserGone(a);
   } finally {
     server.close();
@@ -372,7 +373,7 @@ test('a run outlives its evicted environment and its late browser is discarded',
   try {
     await active.waitForOutput('%%browser ');
     expect(active.outputLines()).toEqual(first.outputLines());
-    for (const value of ['B', 'C']) {
+    for (const value of ['B', 'C', 'D']) {
       await (await run(value)).cleanExit();
     }
   } finally {
@@ -380,6 +381,95 @@ test('a run outlives its evicted environment and its late browser is discarded',
   }
   await active.cleanExit();
   await expectBrowserGone(Number(active.outputLines()[0].split(' ')[1]));
+});
+
+/** Records the process id of every runner that a session prepares. */
+function recordRunners() {
+  const directory = path.join(tmpDir, 'runners');
+  fs.mkdirSync(directory);
+  const recorder = path.join(tmpDir, 'recorder.js');
+  fs.writeFileSync(
+    recorder,
+    `
+    if (process.env.FLASHWRIGHT_SESSION_ROLE === 'warm')
+      require('fs').writeFileSync(${JSON.stringify(directory)} + '/' + process.pid, process.env.MY_VALUE);
+  `
+  );
+  /** The values of the runs that a prepared runner is waiting for. */
+  const waiting = () =>
+    fs
+      .readdirSync(directory)
+      .filter(pid => {
+        try {
+          process.kill(+pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .map(pid => fs.readFileSync(path.join(directory, pid), 'utf8'))
+      .sort();
+  return { waiting, env: { NODE_OPTIONS: `--require ${recorder}` } };
+}
+
+const printsBrowser = {
+  'a.spec.ts': `
+    import { test } from '@playwright/test';
+    test('test', async ({ browser, page }) => {
+      const cdp = await browser.newBrowserCDPSession();
+      const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+      console.log('%%browser ' + processInfo.find(p => p.type === 'browser').id);
+    });
+  `,
+};
+
+test(
+  'keeps only the last few environments ready',
+  { annotation: { type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/12' } },
+  async ({ runInlineTest }) => {
+    const runners = recordRunners();
+    const run = async (value: string) => {
+      const result = await runInlineTest(
+        printsBrowser,
+        { workers: 1 },
+        { ...env(), ...runners.env, FLASHWRIGHT_SESSION_TIMEOUT: '8', MY_VALUE: value }
+      );
+      expect(result.exitCode).toBe(0);
+      return result.outputLines[0];
+    };
+    for (const [value, expected] of [
+      ['1', ['1']],
+      ['2', ['1', '2']],
+      ['3', ['1', '2', '3']],
+      ['4', ['2', '3', '4']],
+      ['5', ['3', '4', '5']],
+    ] as const) {
+      await run(value);
+      await expect.poll(runners.waiting).toEqual(expected);
+    }
+    /** The ones it keeps still hand their browser from run to run, and a run makes its kind recent. */
+    const browser = await run('3');
+    await expect.poll(runners.waiting).toEqual(['3', '4', '5']);
+    await run('6');
+    await expect.poll(runners.waiting).toEqual(['3', '5', '6']);
+    expect(await run('3')).toBe(browser);
+  }
+);
+
+test('an environment that is no longer used goes while others keep the session alive', async ({ runInlineTest }) => {
+  const runners = recordRunners();
+  const run = async (value: string) => {
+    const result = await runInlineTest(printsBrowser, { workers: 1 }, { ...env(), ...runners.env, MY_VALUE: value });
+    expect(result.exitCode).toBe(0);
+  };
+  await run('old');
+  await run('new');
+  await expect.poll(runners.waiting).toEqual(['new', 'old']);
+  await expect(async () => {
+    await run('new');
+    await expect.poll(runners.waiting, { timeout: 1000 }).toEqual(['new']);
+  }).toPass({ intervals: [500], timeout: 15000 });
+  expect(hasSession()).toBe(true);
 });
 
 test('is on by default, except in CI, under a debugger or when turned off', async ({ runInlineTest }) => {

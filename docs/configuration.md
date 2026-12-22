@@ -144,6 +144,24 @@ After a run, the terminal reporters list calls that pass but cost time or break 
 
 They are `waitForTimeout()`, `waitUntil: 'networkidle'` on `goto()`, `reload()`, `goBack()`, `goForward()` and `setContent()`, `waitForLoadState('networkidle')`, and a `timeout` passed to `isVisible()` or `isHidden()`, which ignore it. Fixed waits show the time they asked for. Agent mode also writes them to `discouragedCalls` in its JSON summary. Set `reportDiscouragedCalls: false` in the config to turn the list off.
 
+### Tests that almost failed
+
+After a run, the terminal reporters list where tests that passed came close to failing:
+
+```txt
+  Almost timed out. Find out what is slow there, or allow more time:
+    toBeVisible() at tests/cart.spec.ts:7:46 (took 4.8s of 5.0s)
+    test at tests/checkout.spec.ts:3:5 (took 26.1s of 30.0s)
+  Acted while the page's scripts were still loading, which an app that isn't listening yet misses. Wait for a sign that it's ready first:
+    click() at tests/search.spec.ts:5:52
+```
+
+The first list has assertions, `expect.poll()`, `toPass()`, actions, navigations and whole tests that used at least 80% of a timeout of one second or more. A test's time is that of its body, hooks and test fixtures without a timeout of their own. `waitForEvent()` and the other `waitFor` methods that listen for events aren't covered.
+
+The second has input sent before the document's `DOMContentLoaded` while the document or one of its scripts was still downloading: deferred and module scripts haven't all run then. The browser process already knows both, so nothing is added to the page. Setup that continues after `DOMContentLoaded` isn't detected.
+
+Tests that failed are left out. Agent mode writes the list to `nearMisses` in its JSON summary, and `merge-reports` shows it, like the calls above, for all shards. Set `reportNearMisses: false` in the config to turn it off.
+
 ### Slow networks
 
 `networkThrottling` slows the network of every page, popup, frame and worker of a context down, to test what your app shows while it loads:

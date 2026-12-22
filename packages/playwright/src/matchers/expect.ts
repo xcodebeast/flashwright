@@ -16,6 +16,7 @@
 
 import { captureFilteredStackTrace, captureRawStack, filteredStackTrace, parseStackFrame } from '@utils/stackTrace';
 import { escapeWithQuotes, isString } from '@isomorphic/stringUtils';
+import { monotonicTime } from '@isomorphic/time';
 import { pollAgainstDeadline } from '@isomorphic/timeoutRunner';
 import { currentZone } from '@utils/zones';
 
@@ -112,6 +113,8 @@ export interface ExpectTestInfo {
   _getOutputPath(...pathSegments: string[]): string;
   /** Flashwright: snapshots whose comparison failed, for `playwright accept-snapshots`. */
   _snapshotsToAccept: { expected: string; actual: string }[];
+  /** Flashwright: for the list of near misses. */
+  _didPassPolling?(step: any, usedMs: number, timeout: number): void;
 }
 
 export type ExpectConfig = {
@@ -476,6 +479,7 @@ async function invokePollMatcher(
   const timeout = poll.timeout ?? info.timeout ?? expectConfig().timeout ?? defaultExpectTimeout;
   const { deadline, timeoutMessage } = deadlineForMatcher(testInfo, timeout);
 
+  const start = monotonicTime();
   const result = await pollAgainstDeadline<Error | undefined>(
     async () => {
       if (testInfo && expectConfig().testInfo !== testInfo) {
@@ -496,6 +500,7 @@ async function invokePollMatcher(
     const message = result.result ? [result.result.message, '', `Call Log:`, `- ${timeoutMessage}`].join('\n') : timeoutMessage;
     return { pass: !!info.isNot, message: () => message };
   }
+  testInfo?._didPassPolling?.(currentZone().data('stepZone'), monotonicTime() - start, timeout);
   return { pass: !info.isNot, message: () => '' };
 }
 
