@@ -23,7 +23,7 @@ import { getPackageManagerExecCommand } from '@utils/env';
 
 import { groupFailures, splitDiagnostic } from './agentFailures';
 import { discouragedCalls, nearMisses } from '../common';
-import { kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
+import { formatResultFailure, kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
 
 import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
@@ -70,6 +70,8 @@ export type AgentSummary = {
 class AgentReporter extends TerminalReporter {
   private _outputFile: string | undefined;
   private _errors: TestError[] = [];
+  private _finishedTests = new Set<TestCase>();
+  private _printedFirstError = false;
   private _failureGroups: AgentSummary['failureGroups'];
 
   constructor(options?: AgentReporterOptions & CommonReporterOptions & TerminalReporterOptions) {
@@ -105,10 +107,25 @@ class AgentReporter extends TerminalReporter {
     super.onTestEnd(test, result);
     /**
      * One line as soon as a test has failed for good, so that a run that is cut short still says
-     * what failed. The details come at the end.
+     * what failed. The full details come at the end.
      */
-    if (test.outcome() === 'unexpected' && !this.willRetry(test)) {
+    if (this.willRetry(test)) {
+      return;
+    }
+    this._finishedTests.add(test);
+    if (test.outcome() === 'unexpected') {
       this.writeLine(this.screen.colors.red(`  ✘ ${this.formatTestTitle(test)}`));
+      /**
+       * Flashwright: the first error is printed right away, so it can be looked into while the other
+       * tests run. The report at the end has it too, for anyone who reads only that. After the last
+       * test, the report follows at once.
+       */
+      if (!this._printedFirstError && this._finishedTests.size < this.totalTestCount) {
+        this._printedFirstError = true;
+        for (const error of formatResultFailure(this.screen, test, result, '    ')) {
+          this.writeLine(withoutRules(error.message).trimEnd());
+        }
+      }
     }
   }
 

@@ -84,7 +84,7 @@ Change the defaults per project, file or `describe` block. Options cover isolati
 
 ## For agents
 
-A warm session can re-run one TodoMVC test in 72 ms instead of 652 ms. Agent mode prints failures and a summary, writes `test-results/summary.json`, and keeps passing-test output out of the way. Failed locators also suggest what the page actually has.
+A warm session can re-run one TodoMVC test in 72 ms instead of 652 ms. Agent mode prints the first error as soon as a test fails for good, ends with all failures and a summary, writes `test-results/summary.json`, and keeps passing-test output out of the way. Failed locators also suggest what the page actually has.
 
 - `npx playwright test --watch` re-runs affected tests when you save a file.
 - `npx playwright doctor` checks whether the project is ready to run; `--json` makes the results available to scripts.

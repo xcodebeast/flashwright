@@ -19,6 +19,11 @@ import fs from 'fs';
 
 import { expect, test } from './playwright-test-fixtures';
 
+/** Without the first error, which is also printed while the tests run. */
+function finalReport(output: string) {
+  return output.slice(output.indexOf('\n  1) '));
+}
+
 function readSummary() {
   return JSON.parse(fs.readFileSync(test.info().outputPath('test-results', 'summary.json'), 'utf8'));
 }
@@ -48,8 +53,8 @@ test('groups a login outage in a shared beforeEach, including the assertion call
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(3);
   expect(result.output).toContain('1) 3 tests failed at login.spec.ts:6:');
-  expect(result.output.match(/Error: expect\(locator\).toBeVisible\(\) failed/g)).toHaveLength(1);
-  expect(result.output.match(/Call log:/g)).toHaveLength(1);
+  expect(finalReport(result.output).match(/Error: expect\(locator\).toBeVisible\(\) failed/g)).toHaveLength(1);
+  expect(finalReport(result.output).match(/Call log:/g)).toHaveLength(1);
   const summary = readSummary();
   expect(summary.failureGroups).toEqual([{ failureIndices: [0, 1, 2] }]);
   for (let i = 0; i < 3; ++i) {
@@ -88,7 +93,7 @@ test('keeps each caller, step, retry, trace and output next to the affected test
     { reporter: 'agent', retries: 1, trace: 'on', workers: 1 }
   );
   expect(result.failed).toBe(3);
-  expect(result.output.match(/Error: Login returned 503/g)).toHaveLength(1);
+  expect(finalReport(result.output).match(/Error: Login returned 503/g)).toHaveLength(1);
   expect(result.output).toContain('2) orders.spec.ts:11:11 › search');
   expect(result.output).toContain('Error: Missing search box');
   expect(result.output).toContain('Rerun the failures: npx playwright test --last-failed');
@@ -165,8 +170,8 @@ test('groups across projects by final attempt only and keeps other reporters ind
   expect(result.failed).toBe(4);
   expect(result.flaky).toBe(2);
   expect(result.output).not.toContain('Error: initial');
-  expect(result.output.match(/Error: final a/g)).toHaveLength(1);
-  expect(result.output.match(/Error: final b/g)).toHaveLength(1);
+  expect(finalReport(result.output).match(/Error: final a/g)).toHaveLength(1);
+  expect(finalReport(result.output).match(/Error: final b/g)).toHaveLength(1);
   expect(result.output).toContain('[one] › a.spec.ts:4:13 › a');
   expect(result.output).toContain('[two] › a.spec.ts:4:13 › a');
   expect(readSummary().failureGroups).toEqual([{ failureIndices: [0, 2] }, { failureIndices: [1, 3] }]);
