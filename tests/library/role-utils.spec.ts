@@ -869,6 +869,36 @@ test('names from labels, also after the labels change', async ({ page, toImpl })
   await expect(page.getByRole('combobox', { name: 'Select' })).toHaveCount(0);
 });
 
+test('collect labels once across locator scopes and again after a change', async ({ page, toImpl }) => {
+  await page.setContent(`
+    <label for="a">Quantity</label>
+    <section><input id="a"></section>
+    <section><input id="b"></section>
+  `);
+  const injected = await (await toImpl(page).mainFrame().utilityContext()).injectedScript();
+  using reads = await injected.evaluateHandle(() => {
+    const label = document.querySelector('label')!;
+    const result = { count: 0 };
+    const get = Object.getOwnPropertyDescriptor(HTMLLabelElement.prototype, 'control')!.get!;
+    Object.defineProperty(label, 'control', {
+      get() {
+        ++result.count;
+        return get.call(label);
+      },
+    });
+    return result;
+  });
+  const sections = page.locator('section');
+  const byLabel = sections.getByLabel('Quantity');
+  const byRole = sections.getByRole('textbox', { name: 'Quantity' });
+  expect(await byLabel.getAttribute('id')).toBe('a');
+  expect(await byRole.getAttribute('id')).toBe('a');
+  await page.locator('label').evaluate(label => label.setAttribute('for', 'b'));
+  expect(await byLabel.getAttribute('id')).toBe('b');
+  expect(await byRole.getAttribute('id')).toBe('b');
+  expect(await reads.evaluate(result => result.count)).toBe(4);
+});
+
 test('names from pseudo-element content', async ({ page, toImpl }) => {
   const content = `
     <style>
