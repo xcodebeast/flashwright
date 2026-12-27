@@ -67,3 +67,53 @@ test('keeps the file order with testOrder: file', async ({ runInlineTest }) => {
   const result = await runInlineTest(files, { 'workers': 2, 'test-order': 'file' }, env());
   expect(result.outputLines.indexOf('c')).toBe(2);
 });
+
+test('agent mode moves a recently failing worker pool first without dropping tests', async ({ runInlineTest }) => {
+  const pool = {
+    'playwright.config.ts': `export default { agentMode: true, reporter: [['agent'], ['./order.ts']] };`,
+    'order.ts': `export default class {
+      onTestBegin(test) { console.log('%%begin ' + test.title); }
+      onTestEnd(test) { console.log('%%end ' + test.title); }
+    }`,
+    'a.spec.ts': testFile('a', 200),
+    'b.spec.ts': testFile('b', 200),
+    'c.spec.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend({ route: ['ready', { scope: 'worker', auto: true }] });
+      test('c', () => { throw new Error('stale balance'); });
+    `,
+  };
+  const agent = { ...env(), AI_AGENT: '1' };
+  const first = await runInlineTest(pool, { workers: 2 }, agent);
+  expect(first.exitCode).toBe(1);
+  expect(first.outputLines.indexOf('begin c')).toBeGreaterThan(1);
+  const repeat = await runInlineTest(pool, { workers: 2 }, agent);
+  expect(repeat.passed).toBe(2);
+  expect(repeat.outputLines.slice(0, 2)).toContain('begin c');
+  expect(repeat.output.indexOf('Error: stale balance')).toBeLessThan(repeat.output.indexOf('%%end c'));
+  expect(repeat.output).toContain('Error: stale balance');
+  expect(repeat.output.match(/Error: stale balance/g)).toHaveLength(1);
+});
+
+test('agent mode keeps file order on request and forgets a failure after three passes', async ({ runInlineTest }) => {
+  const history = {
+    'a.spec.ts': testFile('a', 100),
+    'b.spec.ts': testFile('b', 100),
+    'c.spec.ts': `import { test } from '@playwright/test';
+      test('c', () => {
+        console.log('%%c');
+        if (process.env.BROKEN) throw new Error('broken');
+      });`,
+  };
+  const agent = { ...env(), FLASHWRIGHT_AGENT_MODE: '1' };
+  const run = (options = {}) => runInlineTest(history, { workers: 2, reporter: 'list', ...options }, agent);
+  const first = await runInlineTest(history, { workers: 2 }, { ...agent, BROKEN: '1' });
+  expect(first.failed).toBe(1);
+  expect((await run({ 'test-order': 'file' })).outputLines.indexOf('c')).toBe(2);
+  for (let i = 0; i < 3; ++i) {
+    const result = await run();
+    expect(result.passed).toBe(3);
+    expect(result.outputLines.slice(0, 2)).toContain('c');
+  }
+  expect((await run()).outputLines.indexOf('c')).toBe(2);
+});

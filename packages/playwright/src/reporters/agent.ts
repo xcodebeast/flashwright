@@ -23,7 +23,7 @@ import { getPackageManagerExecCommand } from '@utils/env';
 
 import { groupFailures, splitDiagnostic } from './agentFailures';
 import { discouragedCalls, nearMisses } from '../common';
-import { kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
+import { formatResultFailure, kOutputSymbol, plainTerminalScreen, relativeFilePath, TerminalReporter } from './base';
 
 import type { AgentReporterOptions } from '../../types/test';
 import type { FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
@@ -70,6 +70,7 @@ export type AgentSummary = {
 class AgentReporter extends TerminalReporter {
   private _outputFile: string | undefined;
   private _errors: TestError[] = [];
+  private _firstFailure?: TestCase;
   private _failureGroups: AgentSummary['failureGroups'];
 
   constructor(options?: AgentReporterOptions & CommonReporterOptions & TerminalReporterOptions) {
@@ -103,12 +104,15 @@ class AgentReporter extends TerminalReporter {
 
   override onTestEnd(test: TestCase, result: TestResult) {
     super.onTestEnd(test, result);
-    /**
-     * One line as soon as a test has failed for good, so that a run that is cut short still says
-     * what failed. The details come at the end.
-     */
+    /** Flashwright: the first final failure can be diagnosed while the rest of the suite runs. */
     if (test.outcome() === 'unexpected' && !this.willRetry(test)) {
       this.writeLine(this.screen.colors.red(`  ✘ ${this.formatTestTitle(test)}`));
+      if (!this._firstFailure) {
+        this._firstFailure = test;
+        for (const error of formatResultFailure(this.screen, test, result, '    ')) {
+          this.writeLine(withoutRules(stripAnsiEscapes(error.message).replace(/\r\n/g, '\n')));
+        }
+      }
     }
   }
 
@@ -126,14 +130,17 @@ class AgentReporter extends TerminalReporter {
     const repeated = groups.filter(group => group.failureIndices.length > 1);
     groups.forEach(({ location, failureIndices, messages }, index) => {
       if (!location || failureIndices.length === 1) {
-        this._printFailure(summary.unexpected[failureIndices[0]], index + 1);
+        const test = summary.unexpected[failureIndices[0]];
+        this._printFailure(test, index + 1, test === this._firstFailure ? '' : undefined);
         return;
       }
       const { common, individual } = splitDiagnostic(messages);
       const file = relativeFilePath(this.screen, this.config, location.file);
       this.writeLine('');
       this.writeLine(`  ${index + 1}) ${failureIndices.length} tests failed at ${file}:${location.line}:${location.column}`);
-      this.writeLine(withoutRules(common).trimEnd());
+      if (!failureIndices.some(i => summary.unexpected[i] === this._firstFailure)) {
+        this.writeLine(withoutRules(common).trimEnd());
+      }
       failureIndices.forEach((failureIndex, i) => this._printFailure(summary.unexpected[failureIndex], undefined, individual[i]));
     });
     /** Flaky tests passed in the end. Only interrupted tests with errors still need details. */
@@ -180,7 +187,7 @@ class AgentReporter extends TerminalReporter {
       return;
     }
     this.writeLine('');
-    this.writeLine(individualError === undefined ? failure : failure.replace(/^(?=.)/gm, '  '));
+    this.writeLine(index !== undefined ? failure : failure.replace(/^(?=.)/gm, '  '));
     if (test.outcome() === 'unexpected') {
       this._printOutputTail(test.results[test.results.length - 1]);
     }

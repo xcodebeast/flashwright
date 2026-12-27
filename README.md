@@ -84,7 +84,7 @@ Change the defaults per project, file or `describe` block. Options cover isolati
 
 ## For agents
 
-A warm session can re-run one TodoMVC test in 72 ms instead of 652 ms. Agent mode prints failures and a summary, writes `test-results/summary.json`, and keeps passing-test output out of the way. Failed locators also suggest what the page actually has.
+A warm session can re-run one TodoMVC test in 72 ms instead of 652 ms. Agent mode prints the first confirmed failure with its diagnostic immediately, groups related failures at the end, writes `test-results/summary.json`, and keeps passing-test output out of the way. Failed locators also suggest what the page actually has.
 
 - `npx playwright test --watch` re-runs affected tests when you save a file.
 - `npx playwright doctor` checks whether the project is ready to run; `--json` makes the results available to scripts.
@@ -122,7 +122,7 @@ The API is compatible, but some defaults change what tests can observe:
 - **Isolation:** contexts are reset and reused. Firefox and WebKit also reuse the tab, including its history. Set `isolation: 'strict'` or `FLASHWRIGHT_ISOLATION=strict` for a new context per test.
 - **Moving elements:** pointer actions don't wait for elements to stop moving, except after a scrolling key (an arrow, Page Up or Down, Home, End or Space) or a mouse wheel. Set `waitForAnimations: true` if your app ignores input while it animates, or a click scrolls the page smoothly before the next one.
 - **Assertion timeouts:** assertions can fail early on an idle page. Set `failFastWhenIdle: false` if the test changes the page from a Node.js timer while an assertion waits.
-- **Test order:** the longest tests start first with multiple workers. Set `testOrder: 'file'` for Playwright's order.
+- **Test order:** with multiple workers, agent mode prioritizes tests that failed in their last three completed runs, keeping worker pools together within each project. Longer tests start first at equal priority. Set `agentMode: false` for duration ordering alone or `testOrder: 'file'` for Playwright's order.
 - **Background processes:** the [warm session](#warm-session) keeps processes and browsers running after a local test command exits. Set `FLASHWRIGHT_SESSION=0` to turn it off.
 - **Screenshots:** PNGs contain identical pixels but are 1.6–1.9× larger. `toHaveScreenshot()` baselines are unchanged.
 
