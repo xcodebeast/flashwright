@@ -144,6 +144,11 @@ export abstract class APIRequestContext extends SdkObject {
 
   abstract storageState(progress: Progress, params: { indexedDB?: boolean; opfs?: boolean }): Promise<channels.APIRequestContextStorageStateResult>;
 
+  /** Flashwright: the browser context that shares its cookies with this one, for pagePreload.ts. */
+  browserContext(): BrowserContext | undefined {
+    return undefined;
+  }
+
   fetchResponseBody(_progress: Progress, fetchUid: string): Buffer | undefined {
     return this.fetchResponses.get(fetchUid);
   }
@@ -791,6 +796,10 @@ export class BrowserContextAPIRequestContext extends APIRequestContext {
     this._context = context;
     this._tracing = new Tracing(this, context._browser.options.tracesDir);
     context.once(BrowserContext.Events.Close, () => this._disposeImpl());
+  }
+
+  override browserContext() {
+    return this._context;
   }
 
   override tracing() {

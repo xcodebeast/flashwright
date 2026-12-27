@@ -225,3 +225,66 @@ test('should not preload a page that opens a popup or starts a service worker', 
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(4);
 });
+
+test('should not show a page preloaded before the test made an API request', async ({ runInlineTest }) => {
+  test.info().annotations.push({ type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/14' });
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { use: { preloadPages: true } };`,
+      'a.spec.ts': `
+      import http from 'http';
+      import { test, expect } from '@playwright/test';
+
+      let origin, stock = 0, loads = 0;
+      const server = http.createServer((req, res) => {
+        if (req.url === '/login')
+          return res.writeHead(204, { 'Set-Cookie': 'session=1; Path=/' }).end();
+        if (req.url === '/restock')
+          return res.writeHead(204).end(String(++stock));
+        ++loads;
+        const who = req.headers.cookie?.includes('session=1') ? 'member' : 'guest';
+        res.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>' + who + '</h1><p>' + stock + '</p>');
+      });
+      let api;
+      test.beforeAll(async ({ playwright }) => {
+        await new Promise(f => server.listen(0, f));
+        origin = 'http://127.0.0.1:' + server.address().port;
+        api = await playwright.request.newContext();
+      });
+      test.afterAll(async () => {
+        await api.dispose();
+        server.close();
+      });
+
+      // The wait lets the next test's page load.
+      for (let i = 0; i < 3; i++) {
+        test('page.request ' + i, async ({ page }) => {
+          await page.request.post(origin + '/login');
+          await page.goto(origin);
+          expect(await page.locator('h1').textContent()).toBe('member');
+          await page.waitForTimeout(300);
+        });
+      }
+
+      for (let i = 0; i < 3; i++) {
+        test('standalone request ' + i, async ({ page }) => {
+          await api.post(origin + '/restock');
+          await page.goto(origin);
+          expect(await page.locator('p').textContent()).toBe(String(stock));
+          await page.waitForTimeout(300);
+        });
+      }
+
+      // Otherwise the tests above pass because nothing was preloaded.
+      test('pages were preloaded', () => {
+        expect(loads).toBeGreaterThan(6);
+      });
+    `,
+    },
+    { workers: 1 },
+    withoutHistory()
+  );
+  expect(result.output).not.toContain('Expected:');
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(7);
+});

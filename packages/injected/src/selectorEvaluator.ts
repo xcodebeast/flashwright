@@ -47,14 +47,14 @@ type QueryCache = Map<any, { rest: any[]; result: any }[]>;
 
 export class SelectorEvaluatorImpl implements SelectorEvaluator {
   private _engines: Map<string, SelectorEngine>;
-  private _cacheQueryCSS: QueryCache;
+  private _cacheQueryCSS: Map<unknown, QueryCache>;
   private _cacheMatches: QueryCache;
-  private _cacheQuery: QueryCache;
+  private _cacheQuery: Map<unknown, QueryCache>;
   private _cacheMatchesSimple: QueryCache;
   private _cacheMatchesParents: QueryCache;
   private _cacheCallMatches: QueryCache;
-  private _cacheCallQuery: QueryCache;
-  private _cacheQuerySimple: QueryCache;
+  private _cacheCallQuery: Map<unknown, QueryCache>;
+  private _cacheQuerySimple: Map<unknown, QueryCache>;
   _cacheText: Map<Element | ShadowRoot, ElementText>;
   private _scoreMap: Map<Element, number> | undefined;
   private _retainCacheCounter = 0;
@@ -131,6 +131,18 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     return result;
   }
 
+  /**
+   * Flashwright: a chained selector can run the same query under thousands of roots. Index both
+   * the query and its scope so neither many roots nor many selectors on one root scan each other.
+   */
+  private _cachedQuery(cache: Map<unknown, QueryCache>, key: unknown, context: QueryContext, cb: () => Element[], args: CSSFunctionArgument[] = []) {
+    let scopes = cache.get(key);
+    if (!scopes) {
+      cache.set(key, (scopes = new Map()));
+    }
+    return this._cached(scopes, context.scope, [context.pierceShadow, context.originalScope, ...args], cb);
+  }
+
   private _checkSelector(s: Selector): CSSComplexSelector | CSSComplexSelectorList {
     const wellFormed = typeof s === 'object' && s && (Array.isArray(s) || ('simples' in s && s.simples.length));
     if (!wellFormed) {
@@ -164,7 +176,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     const selector = this._checkSelector(s);
     this.begin();
     try {
-      return this._cached<Element[]>(this._cacheQuery, selector, [context.scope, context.pierceShadow, context.originalScope], () => {
+      return this._cachedQuery(this._cacheQuery, selector, context, () => {
         if (Array.isArray(selector)) {
           return this._queryEngine(isEngine, context, selector);
         }
@@ -250,7 +262,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
       return this._queryCSS(context, simple.css || '*');
     }
 
-    return this._cached<Element[]>(this._cacheQuerySimple, simple, [context.scope, context.pierceShadow, context.originalScope], () => {
+    return this._cachedQuery(this._cacheQuerySimple, simple, context, () => {
       let css = simple.css;
       const funcs = simple.functions;
       if (css === '*' && funcs.length) {
@@ -396,9 +408,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
   }
 
   private _callQuery(engine: SelectorEngine, args: CSSFunctionArgument[], context: QueryContext): Element[] {
-    return this._cached<Element[]>(this._cacheCallQuery, engine, [context.scope, context.pierceShadow, context.originalScope, ...args], () => {
-      return engine.query!(context, args, this);
-    });
+    return this._cachedQuery(this._cacheCallQuery, engine, context, () => engine.query!(context, args, this), args);
   }
 
   private _matchesCSS(element: Element, css: string): boolean {
@@ -406,7 +416,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
   }
 
   _queryCSS(context: QueryContext, css: string): Element[] {
-    return this._cached<Element[]>(this._cacheQueryCSS, css, [context.scope, context.pierceShadow, context.originalScope], () => {
+    return this._cachedQuery(this._cacheQueryCSS, css, context, () => {
       let result: Element[] = [];
       function query(root: Element | ShadowRoot | Document) {
         result = result.concat([...root.querySelectorAll(css)]);

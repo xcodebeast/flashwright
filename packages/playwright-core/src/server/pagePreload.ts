@@ -29,6 +29,7 @@
 
 import { monotonicTime } from '@isomorphic/time';
 import { eventsHelper } from '@utils/eventsHelper';
+import { APIRequestContext } from './fetch';
 import { nullProgress, ProgressController } from './progress';
 
 import type { BrowserContext } from './browserContext';
@@ -230,7 +231,14 @@ export function beforeClientCall(object: SdkObject, type: string, method: string
     return;
   }
   const discards: Promise<void>[] = [];
-  const owner = object.attribution.context;
+  let owner = object.attribution.context;
+  /**
+   * A request made with page.request can log the page in, and one made with a standalone request
+   * context can change what the server returns to any page.
+   */
+  if (owner instanceof APIRequestContext) {
+    owner = owner.browserContext();
+  }
   for (const context of awaitingFirstNavigation) {
     /**
      * Calls on what belongs to another context are another test's: the workers of the test runner's

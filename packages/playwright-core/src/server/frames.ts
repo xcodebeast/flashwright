@@ -1440,7 +1440,7 @@ export class Frame extends SdkObject<FrameEventMap> {
          * Make sure we react immediately upon page close or frame detach.
          * We need this to show expected/received values in time.
          */
-        const actionPromise = this.waitForChangeOrTimeout(timeout);
+        const actionPromise = this.waitForChangeOrTimeout(timeout, progress.metadata.id);
         await progress.race(LongStandingScope.raceMultiple([this._page.openScope, this._detachedScope], actionPromise));
       }
       try {
@@ -1462,7 +1462,7 @@ export class Frame extends SdkObject<FrameEventMap> {
    * Flashwright: sleep for up to `timeout` ms, but wake as soon as this frame's DOM, input, focus,
    * scroll or navigation state changes, so the next retry sees the change immediately.
    */
-  async waitForChangeOrTimeout(timeout: number): Promise<void> {
+  async waitForChangeOrTimeout(timeout: number, waitId?: string): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const sleep = new Promise<void>(f => (timer = setTimeout(f, timeout)));
     const context = this._contextData.get('utility')?.context;
@@ -1471,7 +1471,7 @@ export class Frame extends SdkObject<FrameEventMap> {
     }
     const change = context
       .injectedScript()
-      .then(injected => injected.evaluate((injected, timeout) => injected.waitForChange(timeout), timeout))
+      .then(injected => injected.evaluate((injected, { timeout, waitId }) => injected.waitForChange(timeout, waitId), { timeout, waitId }))
       .catch(() => sleep);
     /** A pending timer would keep this frame, and its page, reachable until it fires. */
     await Promise.race([sleep, change]).finally(() => clearTimeout(timer));
@@ -2125,13 +2125,25 @@ export class Frame extends SdkObject<FrameEventMap> {
     /** Non-array expectations are strict (callOnSelector throws on multiple); array ones are not. */
     const resolved = await progress.race(
       this.selectors.callOnSelector(
-        { selector: effectiveSelector, strict: !isArray, mainWorld, markTargets: 'all', internal: selector === undefined },
-        async ({ injected, elements, frameVisible }, options) => {
+        {
+          selector: effectiveSelector,
+          strict: !isArray,
+          mainWorld,
+          markTargets: 'all',
+          internal: selector === undefined,
+          /** Flashwright: the one-shot check already gets an immediate retry. */
+          waitId: noAbort ? undefined : progress.metadata.id,
+        },
+        async ({ injected, elements, frameVisible, waitId }, options) => {
           const isArray = options.expression === 'to.have.count' || options.expression.endsWith('.array');
           const log = isArray
             ? `  locator resolved to ${elements.length} element${elements.length === 1 ? '' : 's'}`
             : `  locator resolved to ${injected.previewNode(elements[0])}`;
-          return { log, ...(await injected.expect(elements[0], options, elements, frameVisible)) };
+          const result = await injected.expect(elements[0], options, elements, frameVisible);
+          if (waitId && result.matches !== options.isNot) {
+            injected.cancelChange(waitId);
+          }
+          return { log, ...result };
         },
         options
       )

@@ -161,6 +161,15 @@ export function workloadSpec(workload, count) {
       return [...document.fonts].filter(font => font.status === 'loaded').length === 2 &&
         [...document.images].filter(image => image.naturalWidth > 0).length === 2;
     })).toBe(true);`,
+    /** Each row has its own controls, with labels and accessible names resolved across all rows. */
+    'editable-grid': `const size = 400;
+    await page.setContent('<table>' + Array.from({ length: size }, (_, i) =>
+      '<tr><td>Item ' + i + '</td><td><label>Quantity<input></label></td>' +
+      '<td><label>Price<input></label></td><td><button>Edit</button></td></tr>').join('') + '</table>');
+    const rows = page.getByRole('row');
+    await expect(rows.getByLabel('Quantity')).toHaveCount(size);
+    await expect(rows.getByLabel('Price')).toHaveCount(size);
+    await expect(rows.getByRole('button', { name: 'Edit' })).toHaveCount(size);`,
     noop: `expect(await page.evaluate(() => 42)).toBe(42);`,
     interaction: `await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.locator('#count')).toHaveText('1');`,

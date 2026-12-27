@@ -541,14 +541,7 @@ export class InjectedScript {
         } else if (kLayoutSelectorNames.includes(part.name as LayoutSelectorName)) {
           roots = this._queryLayoutSelector(roots, part, root);
         } else {
-          const next = new Set<Element>();
-          for (const root of roots) {
-            const all = this._queryEngineAll(part, root);
-            for (const one of all) {
-              next.add(one);
-            }
-          }
-          roots = next;
+          roots = this._queryEngineAll(part, roots);
         }
       }
       return [...roots];
@@ -557,14 +550,33 @@ export class InjectedScript {
     }
   }
 
-  private _queryEngineAll(part: ParsedSelectorPart, root: SelectorRoot): Element[] {
-    const result = this._engines.get(part.name)!.queryAll(root, part.body);
-    for (const element of result) {
-      if (!('nodeName' in element)) {
-        throw this.createStacklessError(`Expected a Node but got ${Object.prototype.toString.call(element)}`);
+  private _queryEngineAll(part: ParsedSelectorPart, roots: Set<Element>): Set<Element> {
+    /**
+     * Flashwright: a chained locator runs the same engine once per root. Keep the document's labels
+     * and style rules for this one synchronous step, or each row of a table scans them all again.
+     * Custom engines and main-world getters can change the DOM between roots.
+     */
+    const share = this._isUtilityWorld && roots.size > 1 && (part.name === 'internal:label' || part.name === 'internal:role' || part.name === 'role');
+    if (share) {
+      beginAriaCaches();
+    }
+    try {
+      const engine = this._engines.get(part.name)!;
+      const result = new Set<Element>();
+      for (const root of roots) {
+        for (const element of engine.queryAll(root, part.body)) {
+          if (!('nodeName' in element)) {
+            throw this.createStacklessError(`Expected a Node but got ${Object.prototype.toString.call(element)}`);
+          }
+          result.add(element);
+        }
+      }
+      return result;
+    } finally {
+      if (share) {
+        endAriaCaches();
       }
     }
-    return result;
   }
 
   private _createAttributeEngine(attribute: string, shadow: boolean): SelectorEngine {
@@ -900,12 +912,44 @@ export class InjectedScript {
   }
 
   /**
-   * Flashwright: resolves on the next DOM mutation or input/focus/scroll/animation/navigation event
-   * in this document, or after `timeout` ms. Server-side retries use it to re-check as soon as
-   * something changes instead of sleeping out a fixed backoff.
+   * Flashwright: a change between a failed check and the next protocol call must wake the
+   * retry too. Keep one signal per in-flight assertion, even after its observer has fired.
+   * An aborted check may never collect it, so expire it after the longest backoff.
    */
-  waitForChange(timeout: number): Promise<void> {
-    return new Promise<void>(resolve => {
+  private _armedChanges = new Map<string, { promise: Promise<void>; expire: number; finish: () => void }>();
+
+  armChange(id: string) {
+    this.cancelChange(id);
+    const change = this._observeChange();
+    const expire = this.utils.builtins.setTimeout(() => {
+      this._armedChanges.delete(id);
+      change.finish();
+    }, 500);
+    this._armedChanges.set(id, { ...change, expire });
+  }
+
+  cancelChange(id: string) {
+    this._takeChange(id)?.finish();
+  }
+
+  private _takeChange(id: string) {
+    const change = this._armedChanges.get(id);
+    if (change) {
+      this._armedChanges.delete(id);
+      this.utils.builtins.clearTimeout(change.expire);
+    }
+    return change;
+  }
+
+  waitForChange(timeout: number, id?: string): Promise<void> {
+    const change = (id && this._takeChange(id)) || this._observeChange();
+    const timer = this.utils.builtins.setTimeout(change.finish, timeout);
+    return change.promise.finally(() => this.utils.builtins.clearTimeout(timer));
+  }
+
+  private _observeChange() {
+    let finish!: () => void;
+    const promise = new Promise<void>(resolve => {
       const events = [
         'input',
         'change',
@@ -922,7 +966,6 @@ export class InjectedScript {
       const options = { capture: true, passive: true };
       const done = () => {
         observer.disconnect();
-        this.utils.builtins.clearTimeout(timer);
         for (const event of events) {
           this.window.removeEventListener(event, done, options);
         }
@@ -933,8 +976,9 @@ export class InjectedScript {
       for (const event of events) {
         this.window.addEventListener(event, done, options);
       }
-      const timer = this.utils.builtins.setTimeout(done, timeout);
+      finish = done;
     });
+    return { promise, finish };
   }
 
   private _hasActiveAnimations(element: Element): boolean {
