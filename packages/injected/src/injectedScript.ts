@@ -541,14 +541,7 @@ export class InjectedScript {
         } else if (kLayoutSelectorNames.includes(part.name as LayoutSelectorName)) {
           roots = this._queryLayoutSelector(roots, part, root);
         } else {
-          const next = new Set<Element>();
-          for (const root of roots) {
-            const all = this._queryEngineAll(part, root);
-            for (const one of all) {
-              next.add(one);
-            }
-          }
-          roots = next;
+          roots = this._queryEngineAll(part, roots);
         }
       }
       return [...roots];
@@ -557,14 +550,33 @@ export class InjectedScript {
     }
   }
 
-  private _queryEngineAll(part: ParsedSelectorPart, root: SelectorRoot): Element[] {
-    const result = this._engines.get(part.name)!.queryAll(root, part.body);
-    for (const element of result) {
-      if (!('nodeName' in element)) {
-        throw this.createStacklessError(`Expected a Node but got ${Object.prototype.toString.call(element)}`);
+  private _queryEngineAll(part: ParsedSelectorPart, roots: Set<Element>): Set<Element> {
+    /**
+     * Flashwright: a chained locator runs the same engine once per root. Keep the document's labels
+     * and style rules for this one synchronous step, or each row of a table scans them all again.
+     * Custom engines and main-world getters can change the DOM between roots.
+     */
+    const share = this._isUtilityWorld && roots.size > 1 && (part.name === 'internal:label' || part.name === 'internal:role' || part.name === 'role');
+    if (share) {
+      beginAriaCaches();
+    }
+    try {
+      const engine = this._engines.get(part.name)!;
+      const result = new Set<Element>();
+      for (const root of roots) {
+        for (const element of engine.queryAll(root, part.body)) {
+          if (!('nodeName' in element)) {
+            throw this.createStacklessError(`Expected a Node but got ${Object.prototype.toString.call(element)}`);
+          }
+          result.add(element);
+        }
+      }
+      return result;
+    } finally {
+      if (share) {
+        endAriaCaches();
       }
     }
-    return result;
   }
 
   private _createAttributeEngine(attribute: string, shadow: boolean): SelectorEngine {
