@@ -563,9 +563,8 @@ function createRunTestsTask(): Task<TestRun> {
       const teardownToSetups = buildTeardownToSetupsMap(testRun.phases.map(phase => phase.projects.map(p => p.project)).flat());
       const configFile = testRun.config.config.configFile;
       /** On CI, only the file that merge-reports saved knows how long the tests take. */
-      const failures = new Map<string, number>();
       const knownDurations = () =>
-        new Map([...loadSharedTestDurations(testRun.config.testDurationsFile).durations, ...loadTestDurations(configFile, failures)]);
+        new Map([...loadSharedTestDurations(testRun.config.testDurationsFile).durations, ...loadTestDurations(configFile)]);
       const durations = testRun.config.config.testOrder === 'longest-first' ? knownDurations() : undefined;
 
       for (const [phaseIndex, { dispatcher, projects }] of testRun.phases.entries()) {
@@ -608,7 +607,7 @@ function createRunTestsTask(): Task<TestRun> {
         if (testRun.config.configCLIOverrides.shuffle) {
           shuffleTestGroups(phaseTestGroups, testRun.config.configCLIOverrides.shuffle);
         } else if (durations && testRun.config.config.workers > 1) {
-          orderTestGroupsByDuration(phaseTestGroups, durations, testRun.config.config.agentMode ? failures : undefined);
+          orderTestGroupsByDuration(phaseTestGroups, durations);
         }
 
         if (phaseTestGroups.length) {
@@ -642,7 +641,7 @@ function createRunTestsTask(): Task<TestRun> {
         }
       }
       if (durations) {
-        saveTestDurations(configFile, durations, failures, testRun.rootSuite?.allTests() ?? []);
+        saveTestDurations(configFile, durations, testRun.rootSuite?.allTests() ?? []);
       }
       saveGpuUsage(configFile, loadGpuUsage(configFile));
     },

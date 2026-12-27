@@ -17,9 +17,9 @@ Short test runs matter when an agent checks its work after every edit. Flashwrig
 
 When Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI or a tool that sets `AI_AGENT` runs the tests, an `agent` reporter replaces `list`, `line` and `dot`. It prints nothing for passing tests or their console output, reports the last attempt of each failed test with its output, and ends with the counts and `npx playwright test --last-failed`. No colors, no rules of dashes, and the HTML report is never opened or served. 201 tests with one failure print 26 lines (888 bytes) instead of 425 (17.5 KB).
 
-The first failure prints its diagnostic as soon as its retries finish. In a multi-worker run with the default test order, agent mode starts recently failing groups first within each project. It uses the last three completed outcomes per test on this machine, with the most recent failure taking priority. Tests that share a worker pool stay together. Use `testOrder: 'file'` to keep file order.
+The first failed test also prints its error as soon as its retries are used up, so an agent can start on it while the other tests run. The report at the end repeats it.
 
-If a shared login helper fails 40 tests the same way, the agent reporter prints the error once and lists all 40 tests with their locations. Each keeps its own caller frames, output and attachments. The live failure lines still appear as tests finish.
+If a shared login helper fails 40 tests the same way, the report at the end prints the error once and lists all 40 tests with their locations. Each keeps its own caller frames, output and attachments. The live failure lines still appear as tests finish.
 
 Grouping requires a single error with the same status, full message, source location and chain of causes. Colors and line endings can differ. A different URL, status code, timeout or call log keeps failures separate. Tests with multiple errors or no error location also stay separate.
 

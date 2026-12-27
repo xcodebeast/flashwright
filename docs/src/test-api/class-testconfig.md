@@ -403,7 +403,7 @@ export default defineConfig({
 Whether to format the run for a coding agent rather than a person. Defaults to `true` when Playwright detects a coding agent (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, or any tool that sets the `AI_AGENT` environment variable), and `false` otherwise. The `FLASHWRIGHT_AGENT_MODE` environment variable (`1` or `0`) overrides both.
 
 In agent mode:
-* The `list`, `line` and `dot` reporters, including the default one, are replaced with the `agent` reporter. It hides passing tests and their console output. It prints the first failure with its diagnostic as soon as retries are exhausted. When tests fail with the same error at the same source location, it prints the shared diagnostic once and lists each affected test with its location, attachments and output. It ends with counts and a rerun command. A `--reporter` option on the command line is left as it is.
+* The `list`, `line` and `dot` reporters, including the default one, are replaced with the `agent` reporter. It hides passing tests and their console output. The first failed test prints its error as soon as its retries are used up. The report at the end includes every failure. When tests fail with the same error at the same source location, it prints the shared diagnostic once and lists each affected test with its location, attachments and output. It ends with counts and a rerun command. A `--reporter` option on the command line is left as it is.
 * The `agent` reporter also writes `summary.json` to the first project's output directory. It includes the outcome, counts and each failure's title, location, errors and attachment paths. When failures are grouped, each entry in `failureGroups` has a `failureIndices` array of zero-based indices into `failures`.
 * The HTML report is never opened or served.
 
@@ -465,7 +465,7 @@ export default defineConfig({
 - type: ?<[TestOrder]<"longest-first"|"file">>
 
 Order in which tests start when more than one worker runs them. Defaults to `'longest-first'`.
-* `'longest-first'` - start the test groups that took longest in the previous run of this config first, so that a long test does not start last and run alone at the end. In agent mode, groups with unexpected failures in their last three completed runs take priority within each project. Worker pools stay together. A more recent failure takes priority, then longer groups start first. Durations and recent outcomes are kept in the system temp directory.
+* `'longest-first'` - start the test groups that took longest in the previous run of this config first, so that a long test does not start last and run alone at the end. Durations are kept in the system temp directory.
 * `'file'` - Playwright's order: test files in order, and tests in a file in order. Use it for suites whose tests depend on what ran before them in the same worker.
 
 **Usage**

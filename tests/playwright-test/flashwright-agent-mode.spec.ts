@@ -51,8 +51,8 @@ test('a detected agent gets failures only and a summary file', async ({ runInlin
   expect(result.output).not.toContain('───');
   expect(result.output).toContain('  ✘ a.spec.ts:6:9 › fails');
   expect(result.output).toContain('    Test output (1 line):\n    | before the failure');
-  /** The last attempt only. */
-  expect(result.output.match(/Received: 2/g)).toHaveLength(1);
+  /** The last attempt only: once when the test failed, and once in the report at the end. */
+  expect(result.output.match(/Received: 2/g)).toHaveLength(2);
   expect(stripAnsi(result.output)).toContain('  1 failed\n    a.spec.ts:6:9 › fails\n  1 flaky\n    a.spec.ts:10:9 › flaky\n  1 skipped\n  1 passed');
   expect(result.output).toContain('  Rerun the failures: npx playwright test --last-failed');
   expect(result.output).toContain('  Summary: test-results/summary.json');
@@ -87,6 +87,55 @@ test('a detected agent gets failures only and a summary file', async ({ runInlin
     errors: [],
     rerun: 'npx playwright test --last-failed',
   });
+});
+
+test(
+  'the first error is printed before the other tests finish, and again at the end',
+  {
+    annotation: { type: 'issue', description: 'https://github.com/xcodebeast/flashwright/issues/17' },
+  },
+  async ({ runInlineTest }) => {
+    const result = await runInlineTest(
+      {
+        'reporter.ts': `export default class {
+      onTestEnd(test, result) { console.log('%%end ' + test.title + ' ' + result.retry); }
+    }`,
+        'playwright.config.ts': `export default { agentMode: true, retries: 1, reporter: [['agent'], ['./reporter.ts']] };`,
+        'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('first', async () => { throw new Error('stale balance'); });
+      test('second', async () => { throw new Error('missing row'); });
+      test('third', async () => {});
+    `,
+      },
+      { workers: 1 }
+    );
+    expect(result.exitCode).toBe(1);
+    const [beforeRetry, firstRetry, secondFailure, report] = result.output.split(/%%end (?:first 0|first 1|third 0)\n/);
+    expect(beforeRetry).not.toContain('Error: stale balance');
+    expect(firstRetry).toContain('  ✘ a.spec.ts:3:11 › first\n    Error: stale balance');
+    /** Later failures get one line until the end. */
+    expect(secondFailure).toContain('  ✘ a.spec.ts:4:11 › second\n');
+    expect(secondFailure).not.toContain('Error: missing row');
+    expect(report).toContain('Error: stale balance');
+    expect(report).toContain('Error: missing row');
+  }
+);
+
+test('an error in the last test is printed once', async ({ runInlineTest }) => {
+  const result = await runInlineTest(
+    {
+      'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('passes', async () => {});
+      test('fails', async () => { throw new Error('stale balance'); });
+    `,
+    },
+    { workers: 1 },
+    { CLAUDECODE: '1' }
+  );
+  expect(result.exitCode).toBe(1);
+  expect(result.output.match(/Error: stale balance/g)).toHaveLength(1);
 });
 
 test('each coding agent variable turns agent mode on, and 0 or false does not', async ({ runInlineTest }) => {

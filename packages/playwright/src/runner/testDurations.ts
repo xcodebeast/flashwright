@@ -42,29 +42,15 @@ function durationsFile(configFile: string | undefined) {
   return path.join(durationsDir, `${key}.json`);
 }
 
-export function loadTestDurations(configFile: string | undefined, failures: Map<string, number>) {
-  const durations = new Map<string, number>();
+export function loadTestDurations(configFile: string | undefined): Map<string, number> {
   try {
-    const entries = JSON.parse(fs.readFileSync(durationsFile(configFile), 'utf8'));
-    for (const [id, value] of Object.entries(entries)) {
-      const duration = Array.isArray(value) ? value[0] : value;
-      if (typeof duration === 'number' && duration >= 0) {
-        durations.set(id, duration);
-        if (Array.isArray(value) && Number.isInteger(value[1])) {
-          failures.set(id, value[1]);
-        }
-      }
-    }
-  } catch {}
-  return durations;
+    return new Map(Object.entries(JSON.parse(fs.readFileSync(durationsFile(configFile), 'utf8'))));
+  } catch {
+    return new Map();
+  }
 }
 
-export function saveTestDurations(
-  configFile: string | undefined,
-  previous: Map<string, number>,
-  failures: Map<string, number>,
-  tests: test.TestCase[]
-) {
+export function saveTestDurations(configFile: string | undefined, previous: Map<string, number>, tests: test.TestCase[]) {
   const durations = new Map(previous);
   for (const test of tests) {
     const result = test.results[test.results.length - 1];
@@ -72,17 +58,9 @@ export function saveTestDurations(
       /** Most recent first, so the oldest entries are the ones dropped. */
       durations.delete(test.id);
       durations.set(test.id, result.duration);
-      /** Flashwright: remember three completed outcomes. A recent failure outweighs two older ones. */
-      if (result.status !== 'interrupted') {
-        const history = (failures.get(test.id) ?? 0) >> 1;
-        failures.set(test.id, history | (test.outcome() === 'unexpected' ? 4 : 0));
-      }
     }
   }
-  const entries = [...durations].slice(-maxEntries).map(([id, ms]) => {
-    const history = failures.get(id);
-    return [id, history ? [ms, history] : ms];
-  });
+  const entries = [...durations].slice(-maxEntries);
   try {
     fs.mkdirSync(durationsDir, { recursive: true });
     const file = durationsFile(configFile);
@@ -112,9 +90,9 @@ function pruneDurationFiles() {
 /**
  * Longest groups first, by the summed durations of their tests. Tests without a duration (new or
  * renamed ones) count as the slowest known test. Groups for different kinds of workers keep their
- * original relative order unless agent mode prioritizes a recently failing pool in the same project.
+ * original relative order, so workers are not restarted more often than before.
  */
-export function orderTestGroupsByDuration(testGroups: TestGroup[], durations: Map<string, number>, failures?: Map<string, number>) {
+export function orderTestGroupsByDuration(testGroups: TestGroup[], durations: Map<string, number>) {
   const known = testGroups
     .flatMap(group => group.tests)
     .map(test => durations.get(test.id))
@@ -124,32 +102,9 @@ export function orderTestGroupsByDuration(testGroups: TestGroup[], durations: Ma
   }
   const unknown = Math.max(...known);
   const estimate = new Map(testGroups.map(group => [group, group.tests.reduce((sum, test) => sum + (durations.get(test.id) ?? unknown), 0)]));
-  /** Flashwright: keep projects and worker pools intact. Reorder whole pools within each project
-   * so a fast failure behind a different worker fixture can start early without extra switches.
-   */
-  const projects = new Map<string, Map<string, TestGroup[]>>();
-  const priority = new Map<TestGroup, number>();
-  for (const group of testGroups) {
-    let pools = projects.get(group.projectId);
-    if (!pools) {
-      pools = new Map();
-      projects.set(group.projectId, pools);
-    }
-    if (!pools.has(group.workerHash)) {
-      pools.set(group.workerHash, []);
-    }
-    pools.get(group.workerHash)!.push(group);
-    priority.set(
-      group,
-      group.tests.reduce((max, test) => Math.max(max, failures?.get(test.id) ?? 0), 0)
-    );
-  }
-  const rank = (group: TestGroup) => priority.get(group)!;
-  const ordered = [...projects.values()].flatMap(pools =>
-    [...pools.values()]
-      .map(groups => groups.sort((a, b) => rank(b) - rank(a) || estimate.get(b)! - estimate.get(a)!))
-      .sort((a, b) => rank(b[0]) - rank(a[0]))
-      .flat()
+  const workerHashes = [...new Set(testGroups.map(group => group.workerHash))];
+  const ordered = workerHashes.flatMap(hash =>
+    testGroups.filter(group => group.workerHash === hash).sort((a, b) => estimate.get(b)! - estimate.get(a)!)
   );
   testGroups.splice(0, testGroups.length, ...ordered);
 }
