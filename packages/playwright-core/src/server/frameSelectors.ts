@@ -41,7 +41,7 @@ type SelectorInFrame = {
 };
 
 type MatchedElementsCallback<Arg, R> = (
-  data: { injected: InjectedScript; elements: Element[]; info: SelectorInfo; frameVisible: boolean },
+  data: { injected: InjectedScript; elements: Element[]; info: SelectorInfo; frameVisible: boolean; waitId?: string },
   arg: Unboxed<Arg>
 ) => R | Promise<R>;
 
@@ -308,7 +308,7 @@ export class FrameSelectors {
   }
 
   private async _callOnSelectorInternal<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean; waitId?: string; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg,
     returnByValue: boolean,
@@ -328,6 +328,10 @@ export class FrameSelectors {
         const method = returnByValue ? 'evaluate' : 'evaluateHandle';
         const evalPromise = injected[method](
           (injected, params) => {
+            /** Flashwright: include missing selectors and mutations queued by the selector itself. */
+            if (params.waitId) {
+              injected.armChange(params.waitId);
+            }
             const elements = injected.querySelectorAll(params.info.parsed, params.scope || document);
             if (params.markTargets === 'all') {
               injected.markTargetElements(new Set(elements));
@@ -344,7 +348,7 @@ export class FrameSelectors {
               return '--playwright--no--result--value--';
             }
             const func = injected.eval('(' + params.functionText + ')') as MatchedElementsCallback<Arg, R>;
-            return func({ injected, elements, info: params.info, frameVisible: params.frameVisible }, params.arg);
+            return func({ injected, elements, info: params.info, frameVisible: params.frameVisible, waitId: params.waitId }, params.arg);
           },
           {
             info,
@@ -352,6 +356,7 @@ export class FrameSelectors {
             frameVisible,
             functionText: String(pageFunction),
             arg,
+            waitId: frame === this.frame && world === 'utility' ? target.waitId : undefined,
             callWithoutMatches: target.callWithoutMatches,
             markTargets: target.markTargets,
             returnByValue,
@@ -394,7 +399,7 @@ export class FrameSelectors {
   }
 
   async callOnSelector<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean; waitId?: string; callWithoutMatches?: boolean; markTargets?: 'all' | 'first' | 'none' },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg
   ): Promise<{ frame: Frame; info: SelectorInfo; frameVisible: boolean; result: R } | null> {
