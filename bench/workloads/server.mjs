@@ -170,6 +170,15 @@ export function workloadSpec(workload, count) {
     await expect(rows.getByLabel('Quantity')).toHaveCount(size);
     await expect(rows.getByLabel('Price')).toHaveCount(size);
     await expect(rows.getByRole('button', { name: 'Edit' })).toHaveCount(size);`,
+    /** Flashwright: read the bodies in the page, without subscribing to network events in the test. */
+    network: `const completed = await page.evaluate(async () => {
+      const requests = Array.from({ length: 200 }, async (_, i) => {
+        const response = await fetch('/fixture?resource=' + i);
+        return response.ok && (await response.text()).includes('Flashwright baseline');
+      });
+      return (await Promise.all(requests)).filter(Boolean).length;
+    });
+    expect(completed).toBe(200);`,
     noop: `expect(await page.evaluate(() => 42)).toBe(42);`,
     interaction: `await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.locator('#count')).toHaveText('1');`,

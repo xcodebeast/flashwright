@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { headersObjectToArray } from '@isomorphic/headers';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { assert } from '@isomorphic/assert';
 import { rewriteErrorMessage } from '@utils/stackTrace';
@@ -211,6 +212,48 @@ export type ResourceType =
   /** 'prefetch', 'signedexchange', 'preflight', 'fedcm' */
   | 'other';
 
+/**
+ * Flashwright: most subresources are never inspected. Track the first result for late readers
+ * (including page.requests()), but only allocate a waiter if someone asks before it arrives.
+ */
+const pending = Symbol('pending');
+class NetworkValue<T> {
+  private _state: typeof pending | ManualPromise<T> | T = pending;
+
+  read(): Promise<T> {
+    if (this._state === pending) {
+      this._state = new ManualPromise<T>();
+    }
+    return this._state instanceof ManualPromise ? this._state : Promise.resolve(this._state);
+  }
+
+  resolve(value: T) {
+    if (this._state instanceof ManualPromise) {
+      this._state.resolve(value);
+    } else if (this._state !== pending) {
+      return;
+    }
+    this._state = value;
+  }
+}
+
+/** Flashwright: keep Chromium's header dictionary until a consumer needs the ordered list. */
+type HeaderSource = HeadersArray | Record<string, string>;
+
+class NetworkHeaders {
+  constructor(
+    private _source: HeaderSource,
+    private _separator?: string
+  ) {}
+
+  list(): HeadersArray {
+    if (!Array.isArray(this._source)) {
+      this._source = headersObjectToArray(this._source, this._separator);
+    }
+    return this._source;
+  }
+}
+
 export class Request extends SdkObject {
   private _response: Response | null = null;
   private _redirectedFrom: Request | null;
@@ -224,12 +267,12 @@ export class Request extends SdkObject {
   private _resourceType: ResourceType;
   private _method: string;
   private _postData: Buffer | null;
-  readonly _headers: HeadersArray;
+  readonly _headers: NetworkHeaders;
   readonly _frame: frames.Frame | null = null;
   readonly _serviceWorker: pages.Worker | null = null;
   readonly _context: contexts.BrowserContext;
-  private _rawRequestHeadersPromise = new ManualPromise<HeadersArray>();
-  private _waitForResponsePromise = new ManualPromise<Response | null>();
+  private _rawRequestHeadersValue = new NetworkValue<NetworkHeaders>();
+  private _waitForResponseValue = new NetworkValue<Response | null>();
   _responseEndTiming = -1;
   private _overrides: NormalizedContinueOverrides | undefined;
   private _bodySize: number | undefined;
@@ -250,7 +293,7 @@ export class Request extends SdkObject {
     resourceType: ResourceType,
     method: string,
     postData: Buffer | null,
-    headers: HeadersArray,
+    headers: HeaderSource,
     wallTimeMs?: number
   ) {
     super(frame || context, 'request');
@@ -267,7 +310,7 @@ export class Request extends SdkObject {
     this._resourceType = resourceType;
     this._method = method;
     this._postData = postData;
-    this._headers = headers;
+    this._headers = new NetworkHeaders(headers);
     this._wallTimeMs = wallTimeMs;
     this._isFavicon = url.endsWith('/favicon.ico') || !!redirectedFrom?._isFavicon;
   }
@@ -294,7 +337,7 @@ export class Request extends SdkObject {
 
   _setFailureText(failureText: string) {
     this._failureText = failureText;
-    this._waitForResponsePromise.resolve(null);
+    this._waitForResponseValue.resolve(null);
   }
 
   _failFromDetachedDocument() {
@@ -335,7 +378,7 @@ export class Request extends SdkObject {
   }
 
   headers(): HeadersArray {
-    return this._overrides?.headers || this._headers;
+    return this._overrides?.headers || this._headers.list();
   }
 
   headerValue(name: string): string | undefined {
@@ -344,18 +387,16 @@ export class Request extends SdkObject {
   }
 
   /** "null" means no raw headers available - we'll use provisional headers as raw headers. */
-  setRawRequestHeaders(headers: HeadersArray | null) {
-    if (!this._rawRequestHeadersPromise.isDone()) {
-      this._rawRequestHeadersPromise.resolve(headers || this._headers);
-    }
+  setRawRequestHeaders(headers: HeaderSource | null) {
+    this._rawRequestHeadersValue.resolve(headers ? new NetworkHeaders(headers, '\n') : this._headers);
   }
 
   async internalRawRequestHeaders(): Promise<HeadersArray> {
-    return this._overrides?.headers || this._rawRequestHeadersPromise;
+    return this._overrides?.headers || (await this._rawRequestHeadersValue.read()).list();
   }
 
   private _waitForResponse(): Promise<Response | null> {
-    return this._waitForResponsePromise;
+    return this._waitForResponseValue.read();
   }
 
   _existingResponse(): Response | null {
@@ -364,7 +405,7 @@ export class Request extends SdkObject {
 
   _setResponse(response: Response) {
     this._response = response;
-    this._waitForResponsePromise.resolve(response);
+    this._waitForResponseValue.resolve(response);
     this.emit(Request.Events.Response, response);
   }
 
@@ -522,7 +563,7 @@ export class Route extends SdkObject {
        * Filter out forbidden headers from overrides - they cannot be overridden
        * and will be passed as-is from the original request
        */
-      overrides.headers = applyHeadersOverrides(this._request._headers, overrides.headers);
+      overrides.headers = applyHeadersOverrides(this._request._headers.list(), overrides.headers);
     }
     overrides = this._request._applyOverrides(overrides);
 
@@ -592,28 +633,27 @@ export type SecurityDetails = {
 
 export class Response extends SdkObject {
   private _request: Request;
-  private _finishedPromise = new ManualPromise<void>();
+  private _finishedValue = new NetworkValue<void>();
   private _status: number;
   private _statusText: string;
   private _url: string;
-  private _headers: HeadersArray;
-  private _headersMap = new Map<string, string>();
+  private _headers: NetworkHeaders;
   private _getResponseBodyCallback: GetResponseBodyCallback;
   private _timing: ResourceTiming;
-  private _serverAddrPromise = new ManualPromise<RemoteAddr | undefined>();
-  private _securityDetailsPromise = new ManualPromise<SecurityDetails | undefined>();
-  private _rawResponseHeadersPromise = new ManualPromise<HeadersArray>();
-  private _httpVersionPromise = new ManualPromise<string | null>();
+  private _serverAddrValue = new NetworkValue<RemoteAddr | undefined>();
+  private _securityDetailsValue = new NetworkValue<SecurityDetails | undefined>();
+  private _rawResponseHeadersValue = new NetworkValue<NetworkHeaders>();
+  private _httpVersionValue = new NetworkValue<string | null>();
   private _fromServiceWorker: boolean;
-  private _encodedBodySizePromise = new ManualPromise<number | null>();
-  private _transferSizePromise = new ManualPromise<number | null>();
-  private _responseHeadersSizePromise = new ManualPromise<number | null>();
+  private _encodedBodySizeValue = new NetworkValue<number | null | { transferSize: number }>();
+  private _transferSizeValue = new NetworkValue<number | null>();
+  private _responseHeadersSizeValue = new NetworkValue<number | null>();
 
   constructor(
     request: Request,
     status: number,
     statusText: string,
-    headers: HeadersArray,
+    headers: HeaderSource,
     timing: ResourceTiming,
     getResponseBodyCallback: GetResponseBodyCallback,
     fromServiceWorker: boolean
@@ -624,10 +664,7 @@ export class Response extends SdkObject {
     this._status = status;
     this._statusText = statusText;
     this._url = request.url();
-    this._headers = headers;
-    for (const { name, value } of this._headers) {
-      this._headersMap.set(name.toLowerCase(), value);
-    }
+    this._headers = new NetworkHeaders(headers);
     this._getResponseBodyCallback = getResponseBodyCallback;
     this._request._setResponse(this);
     this._fromServiceWorker = fromServiceWorker;
@@ -658,11 +695,11 @@ export class Response extends SdkObject {
   }
 
   _serverAddrFinished(addr?: RemoteAddr) {
-    this._serverAddrPromise.resolve(addr);
+    this._serverAddrValue.resolve(addr);
   }
 
   _securityDetailsFinished(securityDetails?: SecurityDetails) {
-    this._securityDetailsPromise.resolve(securityDetails);
+    this._securityDetailsValue.resolve(securityDetails);
   }
 
   _requestFinished(responseEndTiming: number) {
@@ -671,11 +708,11 @@ export class Response extends SdkObject {
     if (this._timing.requestStart === -1) {
       this._timing.requestStart = this._request._responseEndTiming;
     }
-    this._finishedPromise.resolve();
+    this._finishedValue.resolve(undefined);
   }
 
   _setHttpVersion(httpVersion: string | null) {
-    this._httpVersionPromise.resolve(httpVersion);
+    this._httpVersionValue.resolve(httpVersion);
   }
 
   url(): string {
@@ -691,30 +728,28 @@ export class Response extends SdkObject {
   }
 
   headers(): HeadersArray {
-    return this._headers;
+    return this._headers.list();
   }
 
   headerValue(name: string): string | undefined {
-    return this._headersMap.get(name);
+    return this.headers().findLast(header => header.name.toLowerCase() === name)?.value;
   }
 
   /** "null" means no raw headers available - we'll use provisional headers as raw headers. */
-  setRawResponseHeaders(headers: HeadersArray | null) {
-    if (!this._rawResponseHeadersPromise.isDone()) {
-      this._rawResponseHeadersPromise.resolve(headers || this._headers);
-    }
+  setRawResponseHeaders(headers: HeaderSource | null) {
+    this._rawResponseHeadersValue.resolve(headers ? new NetworkHeaders(headers, '\n') : this._headers);
   }
 
   setTransferSize(size: number | null) {
-    this._transferSizePromise.resolve(size);
+    this._transferSizeValue.resolve(size);
   }
 
-  setEncodedBodySize(size: number | null) {
-    this._encodedBodySizePromise.resolve(size);
+  setEncodedBodySize(size: number | null | { transferSize: number }) {
+    this._encodedBodySizeValue.resolve(size);
   }
 
   setResponseHeadersSize(size: number | null) {
-    this._responseHeadersSizePromise.resolve(size);
+    this._responseHeadersSizeValue.resolve(size);
   }
 
   timing(): ResourceTiming {
@@ -722,19 +757,19 @@ export class Response extends SdkObject {
   }
 
   async internalSecurityDetails(): Promise<SecurityDetails | null> {
-    return (await this._securityDetailsPromise) || null;
+    return (await this._securityDetailsValue.read()) || null;
   }
 
   async internalServerAddr(): Promise<RemoteAddr | null> {
-    return (await this._serverAddrPromise) || null;
+    return (await this._serverAddrValue.read()) || null;
   }
 
   async internalRawResponseHeaders(): Promise<HeadersArray> {
-    return await this._rawResponseHeadersPromise;
+    return (await this._rawResponseHeadersValue.read()).list();
   }
 
   async internalBody(): Promise<Buffer> {
-    await this._finishedPromise;
+    await this._finishedValue.read();
     if (this._status >= 300 && this._status <= 399) {
       throw new Error('Response body is unavailable for redirect responses');
     }
@@ -761,7 +796,7 @@ export class Response extends SdkObject {
   }
 
   finished(): Promise<void> {
-    return this._finishedPromise;
+    return this._finishedValue.read();
   }
 
   frame(): frames.Frame | null {
@@ -769,7 +804,7 @@ export class Response extends SdkObject {
   }
 
   async internalHttpVersion(): Promise<string> {
-    const httpVersion = (await this._httpVersionPromise) || null;
+    const httpVersion = (await this._httpVersionValue.read()) || null;
     if (!httpVersion) {
       return 'HTTP/1.1';
     }
@@ -786,29 +821,32 @@ export class Response extends SdkObject {
     return this._fromServiceWorker;
   }
 
-  async responseHeadersSize(): Promise<number> {
-    const availableSize = await this._responseHeadersSizePromise;
+  private async _responseHeadersSize(): Promise<number> {
+    const availableSize = await this._responseHeadersSizeValue.read();
     if (availableSize !== null) {
       return availableSize;
     }
 
     /** Fallback to calculating it manually. */
-    return responseHeadersSize(await this._rawResponseHeadersPromise, this.statusText());
+    return responseHeadersSize(await this.internalRawResponseHeaders(), this.statusText());
   }
 
   async internalSizes(): Promise<ResourceSizes> {
     const requestHeadersSize = await this._request._requestHeadersSize();
-    const responseHeadersSize = await this.responseHeadersSize();
+    const responseHeadersSize = await this._responseHeadersSize();
 
-    let encodedBodySize = await this._encodedBodySizePromise;
+    let transferSize = await this._transferSizeValue.read();
+    let encodedBodySize = await this._encodedBodySizeValue.read();
+    if (encodedBodySize !== null && typeof encodedBodySize === 'object') {
+      encodedBodySize = encodedBodySize.transferSize - responseHeadersSize;
+    }
     if (encodedBodySize === null) {
       /** Fallback to calculating it manually. */
-      const headers = await this._rawResponseHeadersPromise;
+      const headers = await this.internalRawResponseHeaders();
       const contentLength = headers.find(h => h.name.toLowerCase() === 'content-length')?.value;
       encodedBodySize = contentLength ? +contentLength : 0;
     }
 
-    let transferSize = await this._transferSizePromise;
     if (transferSize === null) {
       /** Fallback to calculating it manually. */
       transferSize = responseHeadersSize + encodedBodySize;

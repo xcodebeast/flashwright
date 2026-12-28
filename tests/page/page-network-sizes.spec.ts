@@ -220,3 +220,23 @@ it('should return sizes without hanging', async ({ page, server, browserName }) 
 
   await req.sizes();
 });
+
+/** Flashwright: unobserved responses must still support inspecting metadata after completion. */
+it('should preserve headers and sizes when first read from request history', async ({ page, server }) => {
+  server.setRoute('/late', (_req, res) => {
+    res.setHeader('Set-Cookie', ['first=1', 'second=2']);
+    res.setHeader('Content-Length', '5');
+    res.end('hello');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(() => fetch('/late', { headers: { 'X-Probe': 'late' } }).then(r => r.text()));
+  const request = (await page.requests()).find(r => r.url() === server.PREFIX + '/late')!;
+  const response = (await request.response())!;
+  expect(await request.headerValue('x-probe')).toBe('late');
+  expect(await response.headerValues('set-cookie')).toEqual(['first=1', 'second=2']);
+  const [first, second] = await Promise.all([request.sizes(), request.sizes()]);
+  expect(first.responseBodySize).toBe(5);
+  expect(first.responseHeadersSize).toBeGreaterThan(0);
+  expect(second).toEqual(first);
+  expect(await response.text()).toBe('hello');
+});
