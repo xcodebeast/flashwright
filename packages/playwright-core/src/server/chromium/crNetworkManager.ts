@@ -523,7 +523,7 @@ export class CRNetworkManager {
        * Use the headers from the Fetch.requestPausedPayload and release the allHeaders()
        * right away, so that client can call it from the route handler.
        */
-      request.request.setRawRequestHeaders(headersObjectToArray(requestPausedEvent!.request.headers, '\n'));
+      request.request.setRawRequestHeaders(requestPausedEvent!.request.headers);
     }
     (this._page?.frameManager || this._serviceWorker)!.requestStarted(request.request, route || undefined);
   }
@@ -559,7 +559,7 @@ export class CRNetworkManager {
       request.request,
       responsePayload.status,
       responsePayload.statusText,
-      headersObjectToArray(responsePayload.headers),
+      responsePayload.headers,
       timing,
       getResponseBody,
       !!responsePayload.fromServiceWorker
@@ -649,7 +649,8 @@ export class CRNetworkManager {
     const response = request.request._existingResponse();
     if (response) {
       response.setTransferSize(event.encodedDataLength);
-      response.responseHeadersSize().then(size => response.setEncodedBodySize(event.encodedDataLength - size));
+      /** Flashwright: defer the header-size calculation until somebody asks for request.sizes(). */
+      response.setEncodedBodySize({ transferSize: event.encodedDataLength });
       response._requestFinished(helper.secondsToRoundishMillis(event.timestamp - request._timestamp));
     }
     this._deleteRequest(request);
@@ -869,7 +870,7 @@ class InterceptableRequest {
       toResourceType(requestWillBeSentEvent.type || 'Other'),
       method,
       postDataBuffer,
-      headersOverride || headersObjectToArray(headers),
+      headersOverride || headers,
       requestWillBeSentEvent.wallTime * 1000
     );
     (this.request as any)[kInterceptableRequest] = this;
@@ -1085,13 +1086,13 @@ class ResponseExtraInfoTracker {
     const response = info.responses[index];
     const requestExtraInfo = info.requestWillBeSentExtraInfo[index];
     if (response && requestExtraInfo) {
-      response.request().setRawRequestHeaders(headersObjectToArray(requestExtraInfo.headers, '\n'));
+      response.request().setRawRequestHeaders(requestExtraInfo.headers);
       info.requestWillBeSentExtraInfo[index] = undefined;
     }
     const responseExtraInfo = info.responseReceivedExtraInfo[index];
     if (response && responseExtraInfo) {
       response.setResponseHeadersSize(responseExtraInfo.headersText?.length || 0);
-      response.setRawResponseHeaders(headersObjectToArray(responseExtraInfo.headers, '\n'));
+      response.setRawResponseHeaders(responseExtraInfo.headers);
       info.responseReceivedExtraInfo[index] = undefined;
     }
   }

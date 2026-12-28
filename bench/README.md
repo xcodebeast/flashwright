@@ -35,6 +35,14 @@ Scenarios: `todomvc` and `svgomg` (Playwright's example suites, in `apps/`), `sh
 
 `node bench/run.mjs workload:editable-grid 1 5 stock,fork` runs 15 tests on a 400-row table. Each test checks the quantity and price fields and the Edit buttons by chaining label and role locators from all rows.
 
+### Network metadata
+
+`workload:network` makes 200 uncached local requests per test across 15 tests. The page reads and checks every response body. The test does not subscribe to network events or inspect headers. This isolates the common case where the runner tracks requests for possible later inspection.
+
+```bash
+BASE_DIR=/path/to/built/main node bench/run.mjs workload:network 1 7 base,fork
+```
+
 ### Screenshot masks
 
 Each workload runs 15 tests and saves one PNG per test. `workload:capture` captures the dashboard without masks. `workload:masks` masks the changing metrics in each of its 16 cards using separate locators. `workload:mask-grid` uses a separate ID locator for each of 200 squares. The two masked workloads are opt-in.
