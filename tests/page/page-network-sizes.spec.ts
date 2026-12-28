@@ -240,3 +240,37 @@ it('should preserve headers and sizes when first read from request history', asy
   expect(second).toEqual(first);
   expect(await response.text()).toBe('hello');
 });
+
+/** Flashwright: these responses transfer nothing, so subtracting the headers used to give a negative size. */
+it('should not report a negative body size for cached and service worker responses', async ({ page, server }) => {
+  server.setRoute('/cached', (_req, res) => {
+    res.setHeader('Cache-Control', 'max-age=1000');
+    res.end('hello');
+  });
+  server.setRoute('/sizes-sw.js', (_req, res) => {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(`
+      self.addEventListener('activate', event => event.waitUntil(clients.claim()));
+      self.addEventListener('fetch', event => {
+        if (event.request.url.endsWith('/synthetic'))
+          event.respondWith(new Response('hello', { headers: { 'x-from': 'worker' } }));
+      });
+    `);
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const fetchSizes = async (path: string) => {
+    const [request] = await Promise.all([
+      page.waitForEvent('requestfinished', request => request.url() === server.PREFIX + path),
+      page.evaluate(path => fetch(path).then(response => response.text()), path),
+    ]);
+    return await request.sizes();
+  };
+  expect((await fetchSizes('/cached')).responseBodySize).toBe(5);
+  expect((await fetchSizes('/cached')).responseBodySize).toBeGreaterThanOrEqual(0);
+  await page.evaluate(async () => {
+    const controlled = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    await navigator.serviceWorker.register('/sizes-sw.js');
+    await controlled;
+  });
+  expect((await fetchSizes('/synthetic')).responseBodySize).toBeGreaterThanOrEqual(0);
+});

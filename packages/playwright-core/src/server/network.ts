@@ -838,7 +838,8 @@ export class Response extends SdkObject {
     let transferSize = await this._transferSizeValue.read();
     let encodedBodySize = await this._encodedBodySizeValue.read();
     if (encodedBodySize !== null && typeof encodedBodySize === 'object') {
-      encodedBodySize = encodedBodySize.transferSize - responseHeadersSize;
+      /** Flashwright: nothing is transferred for cached and service worker responses, but they still have headers. */
+      encodedBodySize = Math.max(0, encodedBodySize.transferSize - responseHeadersSize);
     }
     if (encodedBodySize === null) {
       /** Fallback to calculating it manually. */
