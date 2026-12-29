@@ -110,6 +110,44 @@ test('should render on the GPU with gpu: on, and on the CPU where there is none'
   expect(isSwiftShader(renderer)).toBe(!hasHardwareGpu(tmpdir));
 });
 
+test('should play a video with gpu: on, and support the same codecs as on the CPU', async ({ runInlineTest, server }) => {
+  const logFile = test.info().outputPath('log.jsonl');
+  const result = await runInlineTest(
+    {
+      'playwright.config.ts': `export default { workers: 1, projects: [{ name: 'off', use: { gpu: 'off' } }, { name: 'on', use: { gpu: 'on' } }] };`,
+      'a.spec.ts': `
+      import fs from 'fs';
+      import { test, expect } from '@playwright/test';
+      test('plays', async ({ page }) => {
+        await page.goto(${JSON.stringify(server.EMPTY_PAGE)});
+        const played = await page.evaluate(async src => {
+          const gl = document.createElement('canvas').getContext('webgl');
+          const video = document.createElement('video');
+          video.muted = true;
+          video.src = src;
+          document.body.append(video);
+          const outcome = await new Promise(resolve => {
+            video.onended = () => resolve('ended');
+            video.onerror = () => resolve(video.error.message);
+            video.play().catch(() => {});
+          });
+          return { outcome, contextLost: gl.isContextLost() };
+        }, ${JSON.stringify(server.PREFIX + '/video-720p.mp4')});
+        expect(played).toEqual({ outcome: 'ended', contextLost: false });
+        const codecs = await page.evaluate(() => ['avc1.640028', 'hvc1.1.6.L93.B0', 'av01.0.04M.08'].map(codec => MediaSource.isTypeSupported('video/mp4; codecs="' + codec + '"')));
+        fs.appendFileSync(process.env.LOG_FILE, JSON.stringify(codecs) + '\\n');
+      });
+    `,
+    },
+    {},
+    { TMPDIR: freshTmpdir(), LOG_FILE: logFile }
+  );
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(2);
+  const [off, on] = fs.readFileSync(logFile, 'utf8').trim().split('\n');
+  expect(on).toBe(off);
+});
+
 test('should render on the CPU with gpu: off', async ({ runInlineTest }) => {
   const tmpdir = freshTmpdir();
   const logFile = test.info().outputPath('log.jsonl');

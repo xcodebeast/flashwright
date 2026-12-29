@@ -7562,7 +7562,7 @@ export interface PlaywrightWorkerOptions {
    * option changes nothing. A GPU draws text, gradients and filters a few levels of color differently from the CPU and
    * from other GPUs, so
    * [expect(page).toHaveScreenshot(name[, options])](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-screenshot-1)
-   * baselines made on one may not match the other.
+   * baselines made on one may not match the other. Videos are decoded on the CPU either way.
    *
    * **Usage**
    *

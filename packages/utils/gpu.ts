@@ -35,8 +35,13 @@ import path from 'path';
 
 import { debugLogger } from './debugLogger';
 
-/** Only tried on Linux, through Vulkan, which picks the discrete GPU when there is one. */
-const linuxSwitches = ['--enable-gpu', '--use-gl=angle', '--use-angle=vulkan', '--ignore-gpu-blocklist'];
+/**
+ * Only tried on Linux, through Vulkan, which picks the discrete GPU when there is one. Videos stay
+ * on the CPU: these switches also turn on hardware decoding through VA-API, which on NVIDIA fails
+ * and takes the GPU process down, along with the WebGL contexts of every page. It would also make
+ * the page report codecs that it cannot play with gpu: 'off', such as HEVC.
+ */
+const linuxSwitches = ['--enable-gpu', '--use-gl=angle', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-accelerated-video-decode'];
 
 const verdictFile = path.join(os.tmpdir(), 'flashwright-gpu.json');
 const maxVerdicts = 50;
