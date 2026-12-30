@@ -32,6 +32,7 @@ import { RawKeyboardImpl, RawMouseImpl, RawTouchscreenImpl } from './crInput';
 import { CRNetworkManager } from './crNetworkManager';
 import { CRPDF } from './crPdf';
 import { exceptionToError, releaseObject, stackTraceToLocation } from './crProtocolHelper';
+import { kFlashwrightBrowser } from './flashwrightBrowser';
 import { platformToFontFamilies } from './defaultFontFamilies';
 import { TargetClosedError } from '../errors';
 import { isSessionClosedError } from '../protocolError';
@@ -680,7 +681,8 @@ class FrameSession {
       if (options.timezoneId) {
         promises.push(emulateTimezone(this._client, options.timezoneId));
       }
-      if (!browserOptions.headful && !skipDefaultOverrides) {
+      /** Flashwright: its own browser has one set of fonts, and answers this only once a popup's dialog closes. */
+      if (!browserOptions.headful && !skipDefaultOverrides && browserOptions.channel !== kFlashwrightBrowser) {
         promises.push(this._setDefaultFontFamilies(this._client));
       }
       promises.push(this._updateGeolocation(true));

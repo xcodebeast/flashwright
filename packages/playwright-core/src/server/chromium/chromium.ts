@@ -44,6 +44,7 @@ import { Worker } from '../page';
 import { CRExecutionContext, createHandle } from './crExecutionContext';
 import { ConsoleMessage } from '../console';
 import { stackTraceToLocation } from './crProtocolHelper';
+import { kFlashwrightBrowser, withFlashwrightBrowser } from './flashwrightBrowser';
 
 import type { HTTPRequestParams } from '@utils/network';
 import type { BrowserOptions, BrowserProcess } from '../browser';
@@ -75,7 +76,11 @@ export class Chromium extends BrowserType {
     if (options.channel?.startsWith('bidi-')) {
       return this._bidiChromium.launch(progress, options, protocolLogger);
     }
-    return super.launch(progress, options, protocolLogger);
+    if (options.channel === kFlashwrightBrowser && options.headless === false) {
+      throw new Error('Flashwright Browser has no window. Remove the channel to run headed tests in Chromium.');
+    }
+    /** Flashwright: see flashwrightBrowser.ts. */
+    return super.launch(progress, withFlashwrightBrowser(options), protocolLogger);
   }
 
   override async launchPersistentContext(
@@ -86,7 +91,8 @@ export class Chromium extends BrowserType {
     if (options.channel?.startsWith('bidi-')) {
       return this._bidiChromium.launchPersistentContext(progress, userDataDir, options);
     }
-    return super.launchPersistentContext(progress, userDataDir, options);
+    /** Flashwright: a profile on disk is Chromium's, whose format Flashwright Browser doesn't read. */
+    return super.launchPersistentContext(progress, userDataDir, userDataDir ? options : withFlashwrightBrowser(options));
   }
 
   override async connectOverCDP(progress: Progress, params: channels.BrowserTypeConnectOverCDPParams) {
@@ -284,7 +290,11 @@ export class Chromium extends BrowserType {
     ].join('\n');
   }
 
-  override amendEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  override amendEnvironment(env: NodeJS.ProcessEnv, _userDataDir: string, _isPersistent: boolean, options: types.LaunchOptions): NodeJS.ProcessEnv {
+    /** Flashwright: Chromium finds the system's time zone by itself, Flashwright Browser reads TZ only. */
+    if (options.channel === kFlashwrightBrowser && !env.TZ) {
+      return { ...env, TZ: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    }
     return env;
   }
 
@@ -419,7 +429,9 @@ export class Chromium extends BrowserType {
     const chromeArguments = this._innerDefaultArgs(options, await this._gpuSwitches(options));
     chromeArguments.push(`--user-data-dir=${userDataDir}`);
     /** Flashwright: the protocol in the browser's own encoding, see cborCodec.ts. */
-    chromeArguments.push(process.env.FLASHWRIGHT_CDP_JSON ? '--remote-debugging-pipe' : '--remote-debugging-pipe=cbor');
+    chromeArguments.push(
+      process.env.FLASHWRIGHT_CDP_JSON || options.channel === kFlashwrightBrowser ? '--remote-debugging-pipe' : '--remote-debugging-pipe=cbor'
+    );
     if (isPersistent) {
       chromeArguments.push('about:blank');
     } else {

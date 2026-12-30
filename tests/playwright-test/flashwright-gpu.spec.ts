@@ -80,7 +80,8 @@ function readLog(file: string): { name: string; pid: number; renderer: string }[
     .map(line => JSON.parse(line));
 }
 
-const isSwiftShader = (renderer: string) => /SwiftShader/.test(renderer);
+/** The names of the WebGL renderers of Chromium and Flashwright Browser. */
+const rendersOnCpu = (renderer: string) => /SwiftShader|software rasterizer/.test(renderer);
 
 test('should render on the GPU with gpu: on, and on the CPU where there is none', async ({ runInlineTest }) => {
   const tmpdir = freshTmpdir();
@@ -107,7 +108,7 @@ test('should render on the GPU with gpu: on, and on the CPU where there is none'
   expect(result.passed).toBe(1);
   const [{ renderer }] = readLog(logFile);
   /** Flashwright: on a machine without a GPU device Chromium skips the probe entirely. */
-  expect(isSwiftShader(renderer)).toBe(!hasHardwareGpu(tmpdir));
+  expect(rendersOnCpu(renderer)).toBe(!hasHardwareGpu(tmpdir));
 });
 
 test('should play a video with gpu: on, and support the same codecs as on the CPU', async ({ runInlineTest, server }) => {
@@ -140,7 +141,8 @@ test('should play a video with gpu: on, and support the same codecs as on the CP
     `,
     },
     {},
-    { TMPDIR: freshTmpdir(), LOG_FILE: logFile }
+    /** Flashwright Browser plays no video. */
+    { FLASHWRIGHT_BROWSER: 'chromium', TMPDIR: freshTmpdir(), LOG_FILE: logFile }
   );
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
@@ -167,7 +169,7 @@ test('should render on the CPU with gpu: off', async ({ runInlineTest }) => {
     { TMPDIR: tmpdir, LOG_FILE: logFile }
   );
   expect(result.passed).toBe(1);
-  expect(isSwiftShader(readLog(logFile)[0].renderer)).toBe(true);
+  expect(rendersOnCpu(readLog(logFile)[0].renderer)).toBe(true);
   expect(fs.existsSync(path.join(tmpdir, 'flashwright-gpu.json'))).toBe(false);
 });
 
@@ -226,7 +228,7 @@ test('should move the files that render the most to GPU workers with gpu: auto',
   const firstLog = test.info().outputPath('first.jsonl');
   const first = await runInlineTest(files, { 'workers': 1, 'update-snapshots': 'all' }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: firstLog });
   expect(first.passed).toBe(4);
-  expect(readLog(firstLog).every(entry => isSwiftShader(entry.renderer))).toBe(true);
+  expect(readLog(firstLog).every(entry => rendersOnCpu(entry.renderer))).toBe(true);
 
   /**
    * The next run moves the file that rendered the most to a worker of its own, unless the machine
@@ -236,16 +238,15 @@ test('should move the files that render the most to GPU workers with gpu: auto',
   const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
   expect(second.passed).toBe(4);
   const byName = Object.fromEntries(readLog(secondLog).map(entry => [entry.name, entry]));
-  expect(isSwiftShader(byName.form.renderer)).toBe(true);
-  expect(isSwiftShader(byName.compared.renderer)).toBe(true);
-  expect(byName.compared.pid).toBe(byName.form.pid);
-  expect(isSwiftShader(byName.captured.renderer)).toBe(true);
+  expect(rendersOnCpu(byName.form.renderer)).toBe(true);
+  expect(rendersOnCpu(byName.compared.renderer)).toBe(true);
+  expect(rendersOnCpu(byName.captured.renderer)).toBe(true);
   expect(byName.captured.pid).toBe(byName.form.pid);
   if (fs.existsSync(path.join(tmpdir, 'flashwright-gpu.json')) && probedHardware(tmpdir)) {
-    expect(isSwiftShader(byName.chart.renderer)).toBe(false);
+    expect(rendersOnCpu(byName.chart.renderer)).toBe(false);
     expect(byName.chart.pid).not.toBe(byName.form.pid);
   } else {
-    expect(isSwiftShader(byName.chart.renderer)).toBe(true);
+    expect(rendersOnCpu(byName.chart.renderer)).toBe(true);
   }
 });
 
@@ -294,7 +295,7 @@ test('should keep a file on the CPU when rendering took a small share of its tim
   const secondLog = test.info().outputPath('second.jsonl');
   const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
   expect(second.passed).toBe(1);
-  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(true);
+  expect(rendersOnCpu(readLog(secondLog)[0].renderer)).toBe(true);
 });
 
 test('should not count what a failed test rendered', async ({ runInlineTest }) => {
@@ -315,7 +316,7 @@ test('should not count what a failed test rendered', async ({ runInlineTest }) =
   const secondLog = test.info().outputPath('second.jsonl');
   const second = await runInlineTest(files, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
   expect(second.passed).toBe(1);
-  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(true);
+  expect(rendersOnCpu(readLog(secondLog)[0].renderer)).toBe(true);
 });
 
 test('should move a file back to the CPU once it takes a screenshot on the GPU', async ({ runInlineTest }) => {
@@ -328,11 +329,11 @@ test('should move a file back to the CPU once it takes a screenshot on the GPU',
   const second = await runInlineTest(withScreenshot, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: secondLog });
   expect(second.passed).toBe(1);
   test.skip(!hasHardwareGpu(tmpdir), 'This machine has no GPU');
-  expect(isSwiftShader(readLog(secondLog)[0].renderer)).toBe(false);
+  expect(rendersOnCpu(readLog(secondLog)[0].renderer)).toBe(false);
   const thirdLog = test.info().outputPath('third.jsonl');
   const third = await runInlineTest(withScreenshot, { workers: 1 }, { ...autoEnv, TMPDIR: tmpdir, LOG_FILE: thirdLog });
   expect(third.passed).toBe(1);
-  expect(isSwiftShader(readLog(thirdLog)[0].renderer)).toBe(true);
+  expect(rendersOnCpu(readLog(thirdLog)[0].renderer)).toBe(true);
 });
 
 test('should start each worker with the browser of its kind ahead of time', async ({ runInlineTest }) => {
@@ -395,7 +396,7 @@ test('should render on the CPU on CI by default', async ({ runInlineTest }) => {
     const log = test.info().outputPath(`${run}.jsonl`);
     const result = await runInlineTest(files, { workers: 1 }, { FLASHWRIGHT_GPU: undefined, CI: '1', TMPDIR: tmpdir, LOG_FILE: log });
     expect(result.passed).toBe(1);
-    expect(isSwiftShader(readLog(log)[0].renderer)).toBe(true);
+    expect(rendersOnCpu(readLog(log)[0].renderer)).toBe(true);
   }
   expect(fs.existsSync(path.join(tmpdir, 'flashwright-gpu-usage'))).toBe(false);
 });

@@ -468,10 +468,11 @@ export abstract class BrowserType extends SdkObject {
 
 /**
  * Flashwright: Chromium's default arguments disable extensions. A custom executable or another channel,
- * like Chrome, can still get them from policies.
+ * like Chrome, can still get them from policies. Flashwright Browser has none.
  */
 function launchesWithoutExtensions(options: types.LaunchOptions): boolean {
-  if (options.executablePath || (options.channel && !options.channel.startsWith('chromium'))) {
+  const channel = options.channel ?? '';
+  if (options.executablePath || (channel && channel !== 'flashwright-browser' && !channel.startsWith('chromium'))) {
     return false;
   }
   if (options.ignoreAllDefaultArgs || options.ignoreDefaultArgs?.includes('--disable-extensions')) {

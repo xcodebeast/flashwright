@@ -77,6 +77,8 @@ export type WorkerInitParams = {
   pauseAtEnd: boolean;
   /** Flashwright: the worker runs tests that gpu: 'auto' moved to the GPU (see the runner's gpuRouting.ts). */
   gpu?: boolean;
+  /** Flashwright: the worker's tests compare screenshots, in Chromium (see the runner's browserRouting.ts). */
+  chromium?: boolean;
 };
 
 export type TestBeginPayload = {

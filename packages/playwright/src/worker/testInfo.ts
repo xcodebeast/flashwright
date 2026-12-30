@@ -791,6 +791,11 @@ export class TestInfoImpl implements TestInfo {
   _isGpuWorker(): boolean {
     return !!this._workerParams.gpu;
   }
+
+  /** Flashwright: see the runner's browserRouting.ts. */
+  _isChromiumWorker(): boolean {
+    return !!this._workerParams.chromium;
+  }
 }
 
 export class TestStepInfoImpl implements TestStepInfo {

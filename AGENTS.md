@@ -38,6 +38,8 @@ bun run ctest-mcp <filter> # Chromium MCP
 bun run test-mcp <filter> --project=<project> # MCP, per-project
 ```
 
+The library, page and MCP suites run in Chromium. `PWTEST_CHANNEL=flashwright-browser bun run ctest <filter>` runs them in Flashwright Browser and skips what `tests/config/flashwrightBrowserFailures.txt` lists (`PWTEST_KNOWN_FAILURES=run` runs that too). The test runner suite uses what users get: Flashwright Browser where it's installed.
+
 Placement: needs `browser`/`browserType`/`context` → library; only needs `page` + `server` → page.
 
 ## Import Boundaries (DEPS)

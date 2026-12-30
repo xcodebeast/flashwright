@@ -325,6 +325,16 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       if (channel !== undefined) {
         options.channel = channel;
       }
+      /** Flashwright: tests that compare screenshots run in the browser their baselines come from. */
+      if (
+        browserName === 'chromium' &&
+        !options.channel &&
+        !options.executablePath &&
+        options.headless !== false &&
+        globals.currentTestInfo()?._isChromiumWorker()
+      ) {
+        options.channel = 'chromium-headless-shell';
+      }
       if (!webSecurity) {
         /** Firefox and WebKit have no switch for it: Firefox's content.cors.disable fails every cross-origin request. */
         if (browserName !== 'chromium') {

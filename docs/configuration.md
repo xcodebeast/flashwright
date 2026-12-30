@@ -41,6 +41,56 @@ test.use({
 
 Playwright's own options combine with these: `javaScriptEnabled: false`, `serviceWorkers: 'block'`, `bypassCSP`.
 
+## Flashwright Browser
+
+Headless tests on Chromium run in [Flashwright Browser](https://github.com/xcodebeast/flashwright-browser), a small headless browser with an engine of its own, forked from [Blood Browser](https://github.com/context-dot-dev/blood-browser). `npx playwright install` and `install chromium` download it for Linux and for Macs with Apple silicon (macOS 15 or newer). On other systems nothing changes.
+
+Median wall-clock time of 5 runs on Linux (6 cores), both with Flashwright and without a warm session:
+
+| App | Workers | Chromium | Flashwright Browser | Less time |
+| --- | --- | --- | --- | --- |
+| TodoMVC | 1 | 1052 ms | 1023 ms | 3% |
+| TodoMVC | 4 | 855 ms | 547 ms | 36% |
+| Shop | 1 | 3004 ms | 2766 ms | 8% |
+| Shop | 4 | 1302 ms | 1045 ms | 20% |
+| Inventory | 1 | 3254 ms | 2935 ms | 10% |
+| Inventory | 4 | 1491 ms | 1011 ms | 32% |
+
+These keep running in Chromium:
+
+- Projects that set `channel`, `launchOptions.executablePath`, `headless: false`, `gpu: 'on'`, `chromiumSandbox` or `ignoreDefaultArgs`, or launch arguments that Flashwright Browser doesn't have.
+- Test files that compare screenshots, with `toHaveScreenshot()` or `toMatchSnapshot()`, themselves or in a file they import. The two browsers draw a few pixels differently, so your baselines would stop matching.
+- Test files that set [`reuseHttpCache`](#http-cache-reuse), because each tab of Flashwright Browser has an HTTP cache of its own.
+- Browser profiles in a folder (`launchPersistentContext` with a path).
+- Machines where only Chromium is installed; the run says so once. So do container images without time zone data (`tzdata`), and x64 processors without AVX2, without the message.
+
+To choose for yourself:
+
+```bash
+FLASHWRIGHT_BROWSER=chromium npx playwright test   # every test in Chromium, as in Playwright
+```
+
+```ts
+// one project or file in Chromium, the rest in Flashwright Browser
+test.use({ channel: 'chromium-headless-shell' });
+```
+
+`channel: 'flashwright-browser'` asks for it by name, for example to keep separate screenshot baselines for it.
+
+### What it can't do
+
+It passes Playwright's page tests apart from a [short list](../tests/config/flashwrightBrowserFailures.txt). Use Chromium for tests that need one of these:
+
+- playing audio or video
+- the origin private file system (`navigator.storage.getDirectory()`) and local fonts
+- pages that a service worker serves while offline
+- heavy WebGL, such as 3D charts and maps: it draws them several times slower than Chromium, and cuts a single draw off after 350 ms. With [`gpu: 'auto'`](#speed-options), files that spend much time on it move to Chromium in the next run
+- `navigator.userAgentData` and detailed resource timing
+
+It reports itself as Chromium 151. It hasn't had a security audit, so use Chromium to open pages you don't trust.
+
+It downloads from GitHub. `FLASHWRIGHT_BROWSER_DOWNLOAD_HOST` sets another address to download from; if the download fails while Chromium installs too, the tests run in Chromium.
+
 ## HTTP cache reuse
 
 If every test downloads the same app bundle, enable this for a file or group that can safely use cached responses.

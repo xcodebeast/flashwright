@@ -22,6 +22,8 @@ import type { TestOptions } from './fixtures';
 import type { ReporterDescription } from '@playwright/test';
 
 process.env.PWTEST_UNDER_TEST = '1';
+/** Flashwright: Playwright's suites are the comparison with upstream, so they run in the browser they were written for. */
+process.env.FLASHWRIGHT_BROWSER ??= 'chromium';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
 

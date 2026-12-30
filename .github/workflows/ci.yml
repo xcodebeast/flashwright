@@ -59,6 +59,11 @@ jobs:
       - name: Page tests
         id: page
         run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
+      - name: Page tests in Flashwright Browser
+        if: ${{ !cancelled() && steps.page.outcome != 'skipped' }}
+        run: bun run playwright test --config=tests/library/playwright.config.ts --project=chromium-page tests/page --test-order=file
+        env:
+          PWTEST_CHANNEL: flashwright-browser
       - name: Flashwright regression tests
         if: ${{ !cancelled() && steps.page.outcome != 'skipped' }}
         run: node utils/flashwright/ci-tests.mjs

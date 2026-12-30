@@ -35,6 +35,8 @@ import path from 'path';
 
 import { defaultGpuMode, knownWithoutHardwareGpu } from '@utils/gpu';
 
+import { isChromiumWorkerHash, kChromiumHashSuffix, runsFlashwrightBrowser } from './browserRouting';
+
 import type { FullProjectInternal } from '../common/config';
 import type * as test from '../common/test';
 
@@ -134,7 +136,12 @@ function usesGpuAuto(project: FullProjectInternal) {
  * CPU last time get a worker hash of their own, so they run in GPU workers.
  */
 export function routeTestsToGpuWorkers(project: FullProjectInternal, projectSuite: test.Suite, usage: Map<string, Usage>) {
-  if (!usage.size || !usesGpuAuto(project) || knownWithoutHardwareGpu()) {
+  if (!usage.size || !usesGpuAuto(project)) {
+    return;
+  }
+  /** Without a GPU, Chromium still draws WebGL faster than Flashwright Browser does. */
+  const withoutGpu = knownWithoutHardwareGpu();
+  if (withoutGpu && !runsFlashwrightBrowser(project)) {
     return;
   }
   const testsByFile = new Map<string, test.TestCase[]>();
@@ -155,8 +162,8 @@ export function routeTestsToGpuWorkers(project: FullProjectInternal, projectSuit
       continue;
     }
     for (const test of tests) {
-      if (!isGpuWorkerHash(test._workerHash)) {
-        test._workerHash += kGpuHashSuffix;
+      if (!isGpuWorkerHash(test._workerHash) && !(withoutGpu && isChromiumWorkerHash(test._workerHash))) {
+        test._workerHash += withoutGpu ? kChromiumHashSuffix : kGpuHashSuffix;
       }
     }
   }

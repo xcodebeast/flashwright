@@ -44,6 +44,7 @@ const pending = new Set<Promise<void>>();
 /** Called by the `browser` fixture for the browser this worker's tests use. */
 export function trackGpuUsage(browser: Browser) {
   const serverBrowser = (browser as any)._connection.toImpl?.(browser);
+  /** Flashwright Browser reports the time its pages spent drawing WebGL in place of a GPU process. */
   if (!serverBrowser?.gpuProcessCpuTime || !process.send) {
     return;
   }

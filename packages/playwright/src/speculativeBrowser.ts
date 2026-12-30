@@ -25,6 +25,8 @@ import os from 'os';
 import path from 'path';
 import { isDeepStrictEqual } from 'util';
 
+import { flashwrightBrowser } from 'playwright-core/lib/coreBundle';
+
 import type { Browser, LaunchOptions } from 'playwright-core';
 
 /** The options the browser fixture uses for a default project whose contexts are recycled. */
@@ -101,7 +103,11 @@ export function launchSpeculativeBrowser(): Promise<Browser | undefined> {
 export function reportLaunch(browserName: string, options: LaunchOptions) {
   process.send?.({
     method: '__flashwright_launch__',
-    params: { browserName, options: rememberableLaunchOptions(launchOptionsWithoutOutputDirs(options)) ?? null },
+    params: {
+      browserName,
+      options: rememberableLaunchOptions(launchOptionsWithoutOutputDirs(options)) ?? null,
+      lacksFlashwrightBrowser: browserName === 'chromium' && flashwrightBrowser.lacksFlashwrightBrowser(options as any),
+    },
   });
 }
 

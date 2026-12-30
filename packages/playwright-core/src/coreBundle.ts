@@ -25,5 +25,6 @@ export * as oop from './outofprocess';
 export * as remote from './remote/playwrightServer';
 export * as registry from './server/registry/index';
 export * as server from './server/index';
+export * as flashwrightBrowser from './server/chromium/flashwrightBrowser';
 export * as tools from './tools';
 export { getUserAgent, getPlaywrightVersion } from './server/userAgent';

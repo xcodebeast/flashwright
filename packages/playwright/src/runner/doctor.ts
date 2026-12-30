@@ -19,7 +19,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { getPlaywrightVersion, registry } from 'playwright-core/lib/coreBundle';
+import { flashwrightBrowser, getPlaywrightVersion, registry } from 'playwright-core/lib/coreBundle';
 import { codingAgentEnvVars, getPackageManagerExecCommand } from '@utils/env';
 
 import { configLoader } from '../common';
@@ -188,6 +188,12 @@ async function checkTestFiles(project: FullProjectInternal): Promise<Check> {
   }
 }
 
+/** Flashwright: what a headless launch without a channel runs, see playwright-core's flashwrightBrowser.ts. */
+function defaultHeadlessBrowser(use: any): string {
+  const { args, ...options } = use?.launchOptions ?? {};
+  return flashwrightBrowser.withFlashwrightBrowser({ ...options, args, headless: true }).channel ?? 'chromium-headless-shell';
+}
+
 async function checkBrowsers(projects: FullProjectInternal[], exec: string): Promise<Check[]> {
   /** Projects that share a browser share its check. */
   const byExecutable = new Map<string, { projects: string[]; executablePath?: string }>();
@@ -201,7 +207,7 @@ async function checkBrowsers(projects: FullProjectInternal[], exec: string): Pro
     if (executablePath) {
       key = 'path:' + executablePath;
     } else if (browserName === 'chromium') {
-      key = channel && !registry.registry.isChromiumAlias(channel) ? channel : headless && !channel ? 'chromium-headless-shell' : 'chromium';
+      key = channel && !registry.registry.isChromiumAlias(channel) ? channel : headless && !channel ? defaultHeadlessBrowser(use) : 'chromium';
     } else {
       key = browserName;
     }

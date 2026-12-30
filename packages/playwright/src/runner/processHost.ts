@@ -25,10 +25,12 @@ import { ManualPromise } from '@isomorphic/manualPromise';
 import { killProcessTree } from '@utils/processLauncher';
 import { recordWorkerLaunch, takeLoaderStandby, takeStandby } from './workerStandby';
 import { recordGpuUsage } from './gpuRouting';
+import { warnAboutMissingFlashwrightBrowser } from './browserRouting';
 import { receiveWorkerMessage, trackDetachedTeardown, trackSessionWorker } from './session';
 import { discouragedCalls, nearMisses } from '../common';
 
 import type { ipc, processRunner } from '../common';
+import type { WorkerKind } from './workerStandby';
 
 export type ProcessExitData = {
   unexpectedly: boolean;
@@ -81,8 +83,8 @@ export class ProcessHost extends EventEmitter {
   private _shared: SharedProcess | undefined;
   private _lane: number | undefined;
   private _laneOptions: LaneOptions | undefined;
-  /** Flashwright: whether the worker's browser renders on the GPU (see gpu: 'auto'). */
-  private _workerKind: 'cpu' | 'gpu' = 'cpu';
+  /** Flashwright: which browser the worker launches (see workerStandby.ts). */
+  private _workerKind: WorkerKind = 'cpu';
 
   constructor(entryScript: string, processName: string, env: Record<string, string | undefined>, laneOptions?: LaneOptions) {
     super();
@@ -99,6 +101,8 @@ export class ProcessHost extends EventEmitter {
     assert(!this.process, 'Internal error: starting the same process twice');
     if (runnerParams?.gpu) {
       this._workerKind = 'gpu';
+    } else if (runnerParams?.chromium) {
+      this._workerKind = 'chromium';
     }
     const laneOptions = this._laneOptions;
     if (laneOptions && laneOptions.perProcess > 1) {
@@ -239,7 +243,11 @@ export class ProcessHost extends EventEmitter {
       } else if (message.method === '__teardown_detached__') {
         this._teardownDetached.resolve(true);
       } else if (message.method === '__flashwright_launch__') {
-        recordWorkerLaunch(message.params, this._workerKind);
+        const { lacksFlashwrightBrowser, ...launch } = message.params;
+        recordWorkerLaunch(launch, this._workerKind);
+        if (lacksFlashwrightBrowser) {
+          warnAboutMissingFlashwrightBrowser();
+        }
       } else if (message.method === '__flashwright_gpu__') {
         recordGpuUsage(message.params);
       } else if (message.method === '__flashwright_discouraged__') {

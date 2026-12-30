@@ -372,15 +372,19 @@ test(
 );
 
 test('should toggle sections inside network details', async ({ runUITest, server }) => {
-  const { page } = await runUITest({
-    'network-tab.test.ts': `
+  /** Flashwright: the header counts are those of Chromium, which also sends client hints. */
+  const { page } = await runUITest(
+    {
+      'network-tab.test.ts': `
       import { test, expect } from '@playwright/test';
       test('network tab test', async ({ page }) => {
         await page.goto('${server.PREFIX}/network-tab/network.html');
         await page.evaluate(() => (window as any).donePromise);
       });
     `,
-  });
+    },
+    { FLASHWRIGHT_BROWSER: 'chromium' }
+  );
 
   await page.getByRole('treeitem', { name: 'network tab test' }).dblclick();
   await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');
@@ -414,15 +418,19 @@ test(
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42263' },
   },
   async ({ runUITest, server }) => {
-    const { page } = await runUITest({
-      'network-tab.test.ts': `
+    /** Flashwright: the header counts are those of Chromium, which also sends client hints. */
+    const { page } = await runUITest(
+      {
+        'network-tab.test.ts': `
       import { test, expect } from '@playwright/test';
       test('network tab test', async ({ page }) => {
         await page.goto('${server.PREFIX}/network-tab/network.html');
         await page.evaluate(() => (window as any).donePromise);
       });
-    `,
-    });
+      `,
+      },
+      { FLASHWRIGHT_BROWSER: 'chromium' }
+    );
 
     await page.getByRole('treeitem', { name: 'network tab test' }).dblclick();
     await expect(page.getByTestId('workbench-run-status')).toContainText('Passed');

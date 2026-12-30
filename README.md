@@ -27,7 +27,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Flashwright runs the browsers of Playwright 1.65.1 (Chromium 159, Firefox 159, WebKit 27.2). In Docker, use Playwright's `mcr.microsoft.com/playwright:v1.65.1-noble` image, which has them.
+Headless tests on Chromium run in [Flashwright Browser](docs/configuration.md#flashwright-browser), which `install chromium` downloads along with Chromium. Everything else runs in the browsers of Playwright 1.65.1 (Chromium 159, Firefox 159, WebKit 27.2). In Docker, use Playwright's `mcr.microsoft.com/playwright:v1.65.1-noble` image, which has them; add `npx playwright install flashwright-browser` to your image or CI job, or those tests run in Chromium.
 
 Flashwright needs Node.js 22.18 or newer. You can also run TypeScript configs and tests on Bun with `bunx --bun playwright test`. Stock Playwright 1.64.1 parses TypeScript as JavaScript there and fails at the first type annotation.
 
@@ -119,6 +119,7 @@ Flashwright also supports a web server per project, `use` options on individual 
 
 The API is compatible, but some defaults change what tests can observe:
 
+- **Browser:** headless tests that name no channel or executable run in [Flashwright Browser](docs/configuration.md#flashwright-browser) instead of Chromium, on Linux and Macs with Apple silicon. It is a different engine, with [things it can't do](docs/configuration.md#what-it-cant-do) such as playing audio and video. Set `FLASHWRIGHT_BROWSER=chromium` to keep Chromium.
 - **Isolation:** contexts are reset and reused. Firefox and WebKit also reuse the tab, including its history. Set `isolation: 'strict'` or `FLASHWRIGHT_ISOLATION=strict` for a new context per test.
 - **Moving elements:** pointer actions don't wait for elements to stop moving, except after a scrolling key (an arrow, Page Up or Down, Home, End or Space) or a mouse wheel. Set `waitForAnimations: true` if your app ignores input while it animates, or a click scrolls the page smoothly before the next one.
 - **Assertion timeouts:** assertions can fail early on an idle page. Set `failFastWhenIdle: false` if the test changes the page from a Node.js timer while an assertion waits.
@@ -129,7 +130,7 @@ The API is compatible, but some defaults change what tests can observe:
 
 You can also opt into [HTTP cache reuse](docs/configuration.md#http-cache-reuse) with `use: { reuseHttpCache: true }`. It defaults to `false`. Chromium can reuse **personalized pages and API responses** across tests in the same worker, even after cookies are cleared. A cached CORS preflight can also skip an `OPTIONS` request. Leave reuse off for tests that switch users or check CORS.
 
-Flashwright uses Playwright's own browser builds.
+Chromium, Firefox and WebKit are Playwright's own builds.
 
 ## Compatibility
 

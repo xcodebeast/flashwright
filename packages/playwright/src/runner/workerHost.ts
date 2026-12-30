@@ -20,6 +20,7 @@ import path from 'path';
 import { removeFolders } from '@utils/fileUtils';
 
 import { isGpuWorkerHash } from './gpuRouting';
+import { isChromiumWorkerHash } from './browserRouting';
 import { ProcessHost } from './processHost';
 import { ipc } from '../common';
 import { artifactsFolderName } from '../isomorphic/folders';
@@ -72,6 +73,7 @@ export class WorkerHost extends ProcessHost {
       pauseOnError: options.pauseOnError,
       pauseAtEnd: options.pauseAtEnd,
       gpu: isGpuWorkerHash(testGroup.workerHash) || undefined,
+      chromium: isChromiumWorkerHash(testGroup.workerHash) || undefined,
     };
   }
 

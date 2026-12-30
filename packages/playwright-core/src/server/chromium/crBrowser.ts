@@ -27,6 +27,7 @@ import * as network from '../network';
 import { Page, Worker } from '../page';
 import { PipeTransport } from '../pipeTransport';
 import { CRConnection, ConnectionEvents } from './crConnection';
+import { kFlashwrightBrowser } from './flashwrightBrowser';
 import { CRPage, kInstantAnimationsPlaybackRate } from './crPage';
 import { saveProtocolStream } from './crProtocolHelper';
 import { CRServiceWorker } from './crServiceWorker';
@@ -85,7 +86,8 @@ export class CRBrowser extends Browser {
      * We don't trust the option as it may lie in case of connectOverCDP where remote browser
      * may have been launched with different options.
      */
-    browser.options.headful = !version.userAgent.includes('Headless');
+    /** Flashwright: its own browser never shows a window, and its user agent doesn't say so. */
+    browser.options.headful = !version.userAgent.includes('Headless') && options.channel !== kFlashwrightBrowser;
     if (!options.persistent) {
       /**
        * Flashwright: a browser handed over by another process (see browserHandoff.ts) brings its

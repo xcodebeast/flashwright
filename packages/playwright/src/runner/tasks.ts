@@ -40,6 +40,7 @@ import { cc, config as commonConfig, discouragedCalls, FullConfigInternal, nearM
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { loadSharedTestDurations } from './sharedTestDurations';
 import { loadTestDurations, orderTestGroupsByDuration, saveTestDurations } from './testDurations';
+import { routeTestsToChromium } from './browserRouting';
 import { loadGpuUsage, routeTestsToGpuWorkers, saveGpuUsage } from './gpuRouting';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
 
@@ -526,6 +527,8 @@ function createPhasesTask(): Task<TestRun> {
           testRun.phases.push(phase);
           for (const project of projects) {
             const projectSuite = projectToSuite.get(project)!;
+            /** Flashwright: screenshots are compared in Chromium. */
+            routeTestsToChromium(project, projectSuite);
             /** Flashwright: see gpu: 'auto'. */
             routeTestsToGpuWorkers(project, projectSuite, gpuUsage);
             const testGroups = createTestGroups(projectSuite, testRun.config.config.workers);

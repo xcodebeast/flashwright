@@ -32,8 +32,11 @@ import path from 'path';
 
 import { requestSessionBrowser, sessionStandbyEnv } from './session';
 
-/** Flashwright: with gpu: 'auto', some workers' browsers render on the GPU (see gpuRouting.ts). */
-type WorkerKind = 'cpu' | 'gpu';
+/**
+ * Flashwright: with gpu: 'auto', some workers' browsers render on the GPU (see gpuRouting.ts), and
+ * tests that compare screenshots run in Chromium (see browserRouting.ts).
+ */
+export type WorkerKind = 'cpu' | 'gpu' | 'chromium';
 
 type Standby = {
   child: child_process.ChildProcess;
@@ -107,7 +110,7 @@ export function prespawnWorkerForTestCommand(argv: string[]) {
   cpus = os.availableParallelism?.() ?? os.cpus().length;
   const hint = readWorkerCountHints()[hintKey];
   hadHint = !!hint;
-  rememberedLaunches = { cpu: hint?.launch, gpu: hint?.gpuLaunch };
+  rememberedLaunches = { cpu: hint?.launch, gpu: hint?.gpuLaunch, chromium: hint?.chromiumLaunch };
   rememberedKinds = hint?.kinds ?? [];
   workersPerProcess = hint?.workersPerProcess ?? 1;
   /**
@@ -228,7 +231,7 @@ export function recordWorkerLaunch(launch: Launch, kind: WorkerKind) {
  */
 function launchesToRemember(previous: Partial<Record<WorkerKind, Launch>>): Partial<Record<WorkerKind, Launch>> {
   const result: Partial<Record<WorkerKind, Launch>> = {};
-  for (const kind of ['cpu', 'gpu'] as const) {
+  for (const kind of ['cpu', 'gpu', 'chromium'] as const) {
     const [launch, ...others] = [...launches.values()].filter(entry => entry.kind === kind).map(entry => entry.launch);
     result[kind] = !launch ? previous[kind] : !others.length && launch.options ? launch : undefined;
   }
@@ -365,7 +368,16 @@ function workerCountHintKey(argv: string[]) {
 
 function readWorkerCountHints(): Record<
   string,
-  { workers: number; restarts?: number; workersPerProcess?: number; launch?: Launch; gpuLaunch?: Launch; kinds?: WorkerKind[]; usedAt: number }
+  {
+    workers: number;
+    restarts?: number;
+    workersPerProcess?: number;
+    launch?: Launch;
+    gpuLaunch?: Launch;
+    chromiumLaunch?: Launch;
+    kinds?: WorkerKind[];
+    usedAt: number;
+  }
 > {
   try {
     return JSON.parse(fs.readFileSync(hintFile, 'utf8'));
@@ -381,7 +393,11 @@ function writeWorkerCountHint() {
   try {
     const hints = readWorkerCountHints();
     /** When the tests of a kind of worker launched different browsers, its standbys launch the default. */
-    const remembered = launchesToRemember({ cpu: hints[hintKey]?.launch, gpu: hints[hintKey]?.gpuLaunch });
+    const remembered = launchesToRemember({
+      cpu: hints[hintKey]?.launch,
+      gpu: hints[hintKey]?.gpuLaunch,
+      chromium: hints[hintKey]?.chromiumLaunch,
+    });
     const kinds = startedKinds.length ? startedKinds : rememberedKinds;
     hints[hintKey] = {
       workers: workerCount,
@@ -389,6 +405,7 @@ function writeWorkerCountHint() {
       workersPerProcess,
       launch: remembered.cpu,
       gpuLaunch: remembered.gpu,
+      chromiumLaunch: remembered.chromium,
       kinds: kinds.length ? kinds : undefined,
       usedAt: Date.now(),
     };

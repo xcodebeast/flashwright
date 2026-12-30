@@ -81,6 +81,15 @@ const EXECUTABLE_PATHS = {
     'mac-arm64': ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell'],
     'win-x64': ['chrome-headless-shell-win64', 'chrome-headless-shell.exe'],
   },
+  /** Flashwright: see chromium/flashwrightBrowser.ts. */
+  'flashwright-browser': {
+    '<unknown>': undefined,
+    'linux-x64': ['flashwright-browser', 'flashwright-browser'],
+    'linux-arm64': ['flashwright-browser', 'flashwright-browser'],
+    'mac-x64': undefined,
+    'mac-arm64': ['flashwright-browser', 'flashwright-browser'],
+    'win-x64': undefined,
+  },
   'firefox': {
     '<unknown>': undefined,
     'linux-x64': ['firefox', 'firefox'],
@@ -124,6 +133,19 @@ function cftUrl(suffix: string): DownloadPathFunction {
       mirrors: ['https://cdn.playwright.dev'],
     };
   };
+}
+
+/** Flashwright: its own browser comes from the releases of its repository. */
+function flashwrightUrl(system: string): DownloadPathFunction {
+  return ({ revision }) => ({
+    path: `r${revision}/flashwright-browser-${system}.zip`,
+    mirrors: [getFromENV('FLASHWRIGHT_BROWSER_DOWNLOAD_HOST') || 'https://github.com/xcodebeast/flashwright-browser/releases/download'],
+  });
+}
+
+/** Flashwright: whoever keeps headless tests in Chromium has no use for the download. */
+function installsFlashwrightBrowser(): boolean {
+  return process.env.FLASHWRIGHT_BROWSER !== 'chromium';
 }
 
 type DownloadPaths = Record<HostPlatform, string | DownloadPathFunction | undefined>;
@@ -197,6 +219,41 @@ const DOWNLOAD_PATHS: Record<string, DownloadPaths> = {
     'mac26': cftUrl('mac-x64/chrome-headless-shell-mac-x64.zip'),
     'mac26-arm64': cftUrl('mac-arm64/chrome-headless-shell-mac-arm64.zip'),
     'win64': cftUrl('win64/chrome-headless-shell-win64.zip'),
+  },
+  'flashwright-browser': {
+    '<unknown>': undefined,
+    'ubuntu18.04-x64': undefined,
+    'ubuntu20.04-x64': undefined,
+    'ubuntu22.04-x64': flashwrightUrl('linux-x64'),
+    'ubuntu24.04-x64': flashwrightUrl('linux-x64'),
+    'ubuntu26.04-x64': flashwrightUrl('linux-x64'),
+    'ubuntu18.04-arm64': undefined,
+    'ubuntu20.04-arm64': undefined,
+    'ubuntu22.04-arm64': flashwrightUrl('linux-arm64'),
+    'ubuntu24.04-arm64': flashwrightUrl('linux-arm64'),
+    'ubuntu26.04-arm64': flashwrightUrl('linux-arm64'),
+    'debian11-x64': undefined,
+    'debian11-arm64': undefined,
+    'debian12-x64': flashwrightUrl('linux-x64'),
+    'debian12-arm64': flashwrightUrl('linux-arm64'),
+    'debian13-x64': flashwrightUrl('linux-x64'),
+    'debian13-arm64': flashwrightUrl('linux-arm64'),
+    'mac10.13': undefined,
+    'mac10.14': undefined,
+    'mac10.15': undefined,
+    'mac11': undefined,
+    'mac11-arm64': undefined,
+    'mac12': undefined,
+    'mac12-arm64': undefined,
+    'mac13': undefined,
+    'mac13-arm64': undefined,
+    'mac14': undefined,
+    'mac14-arm64': undefined,
+    'mac15': undefined,
+    'mac15-arm64': flashwrightUrl('macos-arm64'),
+    'mac26': undefined,
+    'mac26-arm64': flashwrightUrl('macos-arm64'),
+    'win64': undefined,
   },
   'firefox': {
     '<unknown>': undefined,
@@ -500,6 +557,7 @@ const allDownloadableDirectoriesThatEverExisted = [
   'chromium-tip-of-tree',
   'chromium-headless-shell',
   'chromium-tip-of-tree-headless-shell',
+  'flashwright-browser',
   'winldd',
 ];
 const chromiumAliases = ['chrome-for-testing'];
@@ -621,6 +679,27 @@ export class Registry {
       revision: chromiumHeadlessShell.revision,
       browserVersion: chromiumHeadlessShell.browserVersion,
       _install: force => this._downloadExecutable(chromiumHeadlessShell, force, chromiumHeadlessShellExecutable),
+      _dependencyGroup: 'chromium',
+      _isHermeticInstallation: true,
+    });
+
+    /** Flashwright: the browser that headless tests run in, see chromium/flashwrightBrowser.ts. */
+    const flashwrightBrowser = descriptors.find(d => d.name === 'flashwright-browser')!;
+    const flashwrightBrowserExecutable = findExecutablePath(flashwrightBrowser.dir, 'flashwright-browser');
+    this._executables.push({
+      name: 'flashwright-browser',
+      browserName: 'chromium',
+      directory: flashwrightBrowser.dir,
+      executablePath: () => flashwrightBrowserExecutable,
+      executablePathOrDie: (sdkLanguage: string) =>
+        executablePathOrDie('flashwright-browser', flashwrightBrowserExecutable, flashwrightBrowser.installByDefault, sdkLanguage),
+      installType: this._downloadURLs(flashwrightBrowser).length ? 'download-by-default' : 'none',
+      _validateHostRequirements: () => Promise.resolve(),
+      downloadURLs: this._downloadURLs(flashwrightBrowser),
+      title: flashwrightBrowser.title,
+      revision: flashwrightBrowser.revision,
+      browserVersion: flashwrightBrowser.browserVersion,
+      _install: force => this._downloadExecutable(flashwrightBrowser, force, flashwrightBrowserExecutable),
       _dependencyGroup: 'chromium',
       _isHermeticInstallation: true,
     });
@@ -1112,7 +1191,23 @@ export class Registry {
           );
           return;
         }
-        await executable._install(!!options?.force);
+        /**
+         * Flashwright: its browser comes from GitHub, which a network with a mirror of Playwright's
+         * browsers may block. Tests run in Chromium then, unless only this browser was asked for.
+         */
+        const chromiumInstead = executable.name === 'flashwright-browser' && executables.some(e => e.name === 'chromium-headless-shell');
+        const exitCode = process.exitCode;
+        await executable._install(!!options?.force).catch(e => {
+          if (!chromiumInstead) {
+            throw e;
+          }
+          process.exitCode = exitCode;
+          debugLogger.log('install', String(e));
+          logPolitely(
+            'Flashwright Browser could not be downloaded, so headless tests will run in Chromium. To try again: ' +
+              buildPlaywrightCLICommand('javascript', 'install flashwright-browser')
+          );
+        });
       }
     } catch (e) {
       if (e.code === 'ELOCKED') {
@@ -1457,6 +1552,9 @@ export class Registry {
     if (options.shell === 'no') {
       executables = executables.filter(e => e.name !== 'chromium-headless-shell');
     }
+    if (options.shell === 'no' || !installsFlashwrightBrowser()) {
+      executables = executables.filter(e => e.name !== 'flashwright-browser');
+    }
     if (options.shell === 'only') {
       executables = executables.filter(e => e.name !== 'chromium');
     }
@@ -1501,6 +1599,10 @@ export class Registry {
         }
         if (options.shell !== 'no') {
           handleArgument('chromium-headless-shell');
+          /** Flashwright: headless tests run in it. */
+          if (installsFlashwrightBrowser() && this.findExecutable('flashwright-browser')?.installType !== 'none') {
+            handleArgument('flashwright-browser');
+          }
         }
       } else {
         handleArgument(alias);

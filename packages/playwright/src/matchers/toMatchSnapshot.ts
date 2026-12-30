@@ -359,6 +359,25 @@ export function toHaveScreenshotStepTitle(
   return Array.isArray(name) ? name.join(path.sep) : name || '';
 }
 
+/**
+ * Flashwright: files that call toHaveScreenshot() run in Chromium (see the runner's
+ * browserRouting.ts), and so do files that import one. A call it cannot see, such as in a package,
+ * must not get its baseline from one browser in one run and from the other in the next.
+ */
+function assertScreenshotBrowser(page: PageEx) {
+  const browser = page.context().browser() as any;
+  const chosen = browser?._options?.channel;
+  if (browser?._connection.toImpl?.(browser)?.options.channel === 'flashwright-browser' && chosen !== 'flashwright-browser') {
+    throw new Error(
+      [
+        'This test compares a screenshot, but ran in Flashwright Browser, which draws some pixels differently than Chromium.',
+        "Add test.use({ channel: 'chromium-headless-shell' }) to the test file to compare with screenshots from Chromium,",
+        "or test.use({ channel: 'flashwright-browser' }) to keep separate ones for Flashwright Browser.",
+      ].join('\n')
+    );
+  }
+}
+
 export async function toHaveScreenshot(
   this: ExpectMatcherStateInternal,
   pageOrLocator: Page | Locator,
@@ -379,6 +398,7 @@ export async function toHaveScreenshot(
     (pageOrLocator as any)._apiName === 'Page'
       ? [pageOrLocator as PageEx, undefined]
       : [(pageOrLocator as Locator).page() as PageEx, pageOrLocator as Locator];
+  assertScreenshotBrowser(page);
   const configOptions = expectConfig().toHaveScreenshot || {};
   const helper = new SnapshotHelper(this, testInfo, 'toHaveScreenshot', locator, undefined, configOptions, nameOrOptions, optOptions);
   const screenshotType = ({ 'image/png': 'png', 'image/webp': 'webp' } as const)[helper.mimeType];

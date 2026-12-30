@@ -17,6 +17,11 @@
 import { config as loadEnv } from 'dotenv';
 loadEnv({ path: path.join(__dirname, '..', '..', '.env'), override: true, quiet: true });
 process.env.PWTEST_UNDER_TEST = '1';
+/**
+ * Flashwright: Playwright's suites are the comparison with upstream, so they run in the browser they
+ * were written for. PWTEST_CHANNEL=flashwright-browser runs them in Flashwright Browser.
+ */
+process.env.FLASHWRIGHT_BROWSER ??= 'chromium';
 
 import { type Config, type PlaywrightTestOptions, type PlaywrightWorkerOptions, type ReporterDescription } from '@playwright/test';
 import * as path from 'path';
@@ -49,6 +54,9 @@ const reporters = () => {
   const result: ReporterDescription[] = process.env.CI
     ? [['dot'], ['blob'], ['../config/parquetReporter.ts']]
     : [['html', { open: 'on-failure', title: 'Playwright Library Tests' }]];
+  if (channel === 'flashwright-browser') {
+    result.push(['../config/flashwrightBrowserReporter.ts']);
+  }
   if (process.env.PWTEST_COVERAGE) {
     result.push(['coverage', { outputDir: path.join(__dirname, '..', '..', 'coverage', 'trace-viewer') }]);
   }

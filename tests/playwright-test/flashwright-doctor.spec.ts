@@ -34,7 +34,7 @@ test('doctor reports a healthy project', async ({ runCLICommand }) => {
   expect(result.stdout).toMatch(/✓ Flashwright \d+\.\d+\.\d+/);
   expect(result.stdout).toContain('✓ Config: playwright.config.ts, 1 project');
   expect(result.stdout).toContain('✓ Project chromium: 1 test file');
-  expect(result.stdout).toMatch(/✓ Chrome Headless Shell [\d.]+ \(used by chromium\)/);
+  expect(result.stdout).toMatch(/✓ (Chrome Headless Shell [\d.]+|Flashwright Browser.*) \(used by chromium\)/);
   expect(result.stdout).toContain('· Agent mode: off (no coding agent detected)');
   expect(result.stdout).toContain('No problems found.');
 });

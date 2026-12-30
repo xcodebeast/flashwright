@@ -912,7 +912,9 @@ test('should not throw when screenshot on failure fails', async ({ runInlineTest
       });
     `,
     },
-    { workers: 1 }
+    { workers: 1 },
+    /** Flashwright: its browser can capture the page of a download. */
+    { FLASHWRIGHT_BROWSER: 'chromium' }
   );
 
   expect(result.exitCode).toBe(0);

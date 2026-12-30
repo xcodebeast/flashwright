@@ -93,5 +93,9 @@ lazy(
   'tools',
   withServer(() => require('./tools'))
 );
+lazy(
+  'flashwrightBrowser',
+  withServer(() => require('./server/chromium/flashwrightBrowser'))
+);
 lazy('getUserAgent', () => require('./server/userAgent').getUserAgent);
 lazy('getPlaywrightVersion', () => require('./server/userAgent').getPlaywrightVersion);

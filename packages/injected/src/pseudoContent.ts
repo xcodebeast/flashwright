@@ -112,7 +112,10 @@ export function mayHaveOwnContent(element: Element): boolean {
 }
 
 export function mayHaveContent(element: Element): number {
-  /** Only Chromium's built-in styles were checked: of all elements, they give content to <q>'s. */
+  /**
+   * Only the built-in styles of Chromium and Flashwright Browser were checked: of all elements, they
+   * give content to <q>'s, and Flashwright Browser an empty one to <optgroup>'s.
+   */
   if (!stylesAreKnown()) {
     return kPseudoContent | kOwnContent;
   }

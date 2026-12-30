@@ -124,7 +124,7 @@ const test = baseTest.extend<BrowserTestTestFixtures & { _contextFactory: Contex
 
   isHeadlessShell: [
     async ({ browserName, channel, headless }, use) => {
-      const isShell = channel === 'chromium-headless-shell' || (!channel && headless);
+      const isShell = channel === 'chromium-headless-shell' || channel === 'flashwright-browser' || (!channel && headless);
       await use(browserName === 'chromium' && isShell);
     },
     { scope: 'worker' },

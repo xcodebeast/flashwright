@@ -181,6 +181,8 @@ export const test = _test.extend<CommonFixtures, CommonWorkerFixtures>(commonFix
         PATH: PATH,
         DISPLAY: process.env.DISPLAY,
         XAUTHORITY: process.env.XAUTHORITY,
+        /** Flashwright: the packages under test install Playwright's browsers only. */
+        FLASHWRIGHT_BROWSER: 'chromium',
         ...(isolateBrowsers ? { PLAYWRIGHT_BROWSERS_PATH: _browsersPath } : {}),
         ...options.env,
       };
