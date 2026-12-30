@@ -30,7 +30,8 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 
 header { position: sticky; top: 0; z-index: 10; background: rgba(3, 7, 5, .9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line-soft); }
 .bar { max-width: 1320px; margin: 0 auto; padding: 0 24px; height: var(--header); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--mono); font-size: 15px; color: var(--neon); }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--mono); font-size: 15px; white-space: nowrap; color: var(--neon); }
+@media (max-width: 339px) { .brand img { display: none; } }
 .bar nav { display: flex; gap: 28px; font-family: var(--mono); font-size: 13px; }
 .bar nav a { text-decoration: none; color: var(--muted); padding: 6px 0; }
 .bar nav a:hover, .bar nav a[aria-current] { color: #fff; }
