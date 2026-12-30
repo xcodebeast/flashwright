@@ -303,6 +303,8 @@ function writeAssumeNoop(name, content, dirtyFiles) {
 }
 
 async function getBrowserVersions() {
+  /** Flashwright: the versions are those of Playwright's builds, not of Flashwright Browser. */
+  process.env.FLASHWRIGHT_BROWSER = 'chromium';
   const names = ['chromium', 'firefox', 'webkit'];
   const browsers = await Promise.all(names.map(name => playwright[name].launch()));
   const result = {};

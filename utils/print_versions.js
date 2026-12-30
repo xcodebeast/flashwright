@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+/** Flashwright: print the version of Playwright's Chromium build, not of Flashwright Browser. */
+process.env.FLASHWRIGHT_BROWSER = 'chromium';
 const pw = require('playwright-core');
 
 async function browserVersion(browserType) {
