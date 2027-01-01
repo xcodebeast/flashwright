@@ -1,6 +1,6 @@
 # Cross-framework benchmark
 
-The same 24 tests, run by 9 browser testing tools on the same machine and the same browser. Each number is the wall-clock time of the complete test command, from launch to exit, median of 15 runs; a run counts only when the tool exits cleanly with all 24 tests passed.
+The same 24 tests, run by 10 browser testing tools on the same machine and the same browser. Each number is the wall-clock time of the complete test command, from launch to exit, median of 15 runs; a run counts only when the tool exits cleanly with all 24 tests passed.
 
 ## The tests
 
@@ -24,6 +24,7 @@ Two layouts:
 | TestCafe | testcafe 3.7.7 | its own | Selector and `t.expect` auto-wait | per test (default) | `-c` |
 | Nightwatch | nightwatch 3.16.0 | its own | element commands and `expect` retries | one session per spec file (default); tests sharing a file navigate, clear localStorage and reload | `test_workers` |
 | Bun | bun 1.4.4, `Bun.WebView` | `bun test` | `Bun.WebView` has no assertions or text locators: a small helper file (`tests/helpers.ts`) waits for conditions in the page | new view per test; views of a process share storage, so a test that finds todos clears them and reloads | `--parallel` |
+| e2e | e2e 0.27.0-beta.2, @e2e-dev/web 0.18.0-beta.2 | its own | auto-waiting actions and assertions | new browser context | `workers` |
 
 Common to every tool:
 
@@ -36,12 +37,14 @@ Differences worth knowing:
 - Cypress cannot hover: the test that checks the delete button appears on hover asserts that it exists and clicks it with `{ force: true }`, as Cypress's documentation recommends.
 - WebDriver's element clear blurs the field, which ends TodoMVC's edit mode, so WebdriverIO, Selenium and Nightwatch replace an edited title with Ctrl+A and typing. Selenium clicks TodoMVC's `opacity: 0` checkboxes once they are present and enabled, since it considers them not displayed.
 - WebdriverIO 10 enables WebDriver BiDi by default. `WDIO_CLASSIC=1` sets `wdio:enforceWebDriverClassic`: about 8% faster in the files layout, 5% grouped. The published runs keep the default.
+- e2e always launches the headless shell it pins, Chromium 161.0.8219.4 in this version, and has no setting for another one. To compare it on the same browser, point `CHROME_PATH` at that build and use a matching ChromeDriver. It's a beta because the stable 0.26 doesn't have `screen.locator`, which takes the CSS selectors every port uses.
 
 ## Run
 
 ```bash
 npm install --prefix bench/competitors/<tool>   # for each tool directory, and bench/competitors/chromedriver
 npx playwright install chromium                # the shared browser
+(cd bench/competitors/e2e && npx e2e-web install chromium)   # e2e's own headless shell
 node bench/competitors/run.mjs 1 15            # <workers> <iterations> [tool,...]; LAYOUT=grouped for the grouped layout
 sh bench/competitors/run-all.sh 15             # both layouts with 1 and 4 workers
 node bench/competitors/chart.mjs <grouped-w1.json> <grouped-w4.json>

@@ -41,6 +41,7 @@ const ignores = [
   /** Tests and configs generated for other frameworks by bench/competitors/generate.mjs. */
   'bench/competitors/*/tests/',
   'bench/competitors/*/playwright.config.ts',
+  'bench/competitors/*/e2e.config.ts',
   '**/playwright-report/',
   'examples',
   'packages/*/lib/',
