@@ -20,6 +20,14 @@ import path from 'path';
 import { cc } from '../common';
 
 export async function detectChangedTestFiles(baseCommit: string, configDir: string): Promise<Set<string>> {
+  return (await detectGitChangedFiles(baseCommit, configDir)).affectedTestFiles;
+}
+
+/** Flashwright: returns both raw changed files and statically affected test files for coverage-based selection. */
+export async function detectGitChangedFiles(
+  baseCommit: string,
+  configDir: string
+): Promise<{ allChangedFiles: string[]; affectedTestFiles: Set<string> }> {
   function gitFileList(args: string[], separator = '\n') {
     try {
       return childProcess.execFileSync('git', args, { encoding: 'utf-8', stdio: 'pipe', cwd: configDir }).split(separator).filter(Boolean);
@@ -50,5 +58,9 @@ export async function detectChangedTestFiles(baseCommit: string, configDir: stri
   const [gitRoot] = gitFileList(['rev-parse', '--show-toplevel']);
   const trackedFilesWithChanges = gitFileList(['diff', baseCommit, '--name-only', '-z'], '\0').map(file => path.join(gitRoot, file));
 
-  return new Set(cc.affectedTestFiles([...untrackedFiles, ...trackedFilesWithChanges]));
+  const allChangedFiles = [...untrackedFiles, ...trackedFilesWithChanges];
+  return {
+    allChangedFiles,
+    affectedTestFiles: new Set(cc.affectedTestFiles(allChangedFiles)),
+  };
 }

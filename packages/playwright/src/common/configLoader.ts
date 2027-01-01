@@ -317,6 +317,19 @@ function validateConfig(file: string, config: Config) {
     }
   }
 
+  /** Flashwright: validate coverage impact options. */
+  if ('testCoverageFile' in config && config.testCoverageFile !== undefined && config.testCoverageFile !== null) {
+    if (typeof config.testCoverageFile !== 'string') {
+      throw errorWithFile(file, `config.testCoverageFile must be a string or null`);
+    }
+  }
+
+  if ('recordCoverage' in config && config.recordCoverage !== undefined) {
+    if (typeof config.recordCoverage !== 'boolean') {
+      throw errorWithFile(file, `config.recordCoverage must be a boolean`);
+    }
+  }
+
   if ('tsconfig' in config && config.tsconfig !== undefined) {
     if (typeof config.tsconfig !== 'string') {
       throw errorWithFile(file, `config.tsconfig must be a string`);

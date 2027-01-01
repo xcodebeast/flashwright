@@ -27,7 +27,7 @@ import { recordWorkerLaunch, takeLoaderStandby, takeStandby } from './workerStan
 import { recordGpuUsage } from './gpuRouting';
 import { warnAboutMissingFlashwrightBrowser } from './browserRouting';
 import { receiveWorkerMessage, trackDetachedTeardown, trackSessionWorker } from './session';
-import { discouragedCalls, nearMisses } from '../common';
+import { coverageImpact, discouragedCalls, nearMisses } from '../common';
 
 import type { ipc, processRunner } from '../common';
 import type { WorkerKind } from './workerStandby';
@@ -254,6 +254,8 @@ export class ProcessHost extends EventEmitter {
         discouragedCalls.recordDiscouragedCalls(message.params);
       } else if (message.method === '__flashwright_near_misses__') {
         nearMisses.recordNearMisses(message.params);
+      } else if (message.method === '__flashwright_coverage_impact__') {
+        coverageImpact.recordTestCoverage(message.params);
       } else if (message.method === '__env_produced__') {
         const producedEnv: ipc.EnvProducedPayload = message.params;
         this._producedEnv = Object.fromEntries(producedEnv.map(e => [e[0], e[1] ?? undefined]));

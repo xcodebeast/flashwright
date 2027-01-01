@@ -460,6 +460,38 @@ export default defineConfig({
 });
 ```
 
+## property: TestConfig.recordCoverage
+* since: v1.64
+- type: ?<[boolean]>
+
+When enabled (or via `--record-coverage` / `FLASHWRIGHT_RECORD_COVERAGE=1`), records V8 function coverage on Chromium pages for each passing test and writes it to [`property: TestConfig.testCoverageFile`]. Subsequent `--only-changed` runs use this file to select tests that executed modified app functions. Defaults to `false`.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  recordCoverage: true,
+});
+```
+
+## property: TestConfig.testCoverageFile
+* since: v1.64
+- type: ?<[null]|[string]>
+
+File with per-test V8 function coverage used by `--only-changed` to select tests affected by app code changes, relative to the config file. Defaults to `'test-coverage.json'`. Written when [`property: TestConfig.recordCoverage`] or `--record-coverage` is enabled. `null` neither reads nor writes it.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testCoverageFile: './ci/test-coverage.json',
+});
+```
+
 ## property: TestConfig.testOrder
 * since: v1.64
 - type: ?<[TestOrder]<"longest-first"|"file">>

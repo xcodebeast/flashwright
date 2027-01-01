@@ -883,6 +883,7 @@ export const baseFullConfig: reporterTypes.FullConfig = {
   configFile: '',
   rootDir: '',
   quiet: false,
+  recordCoverage: false,
   shard: null,
   tags: [],
   updateSnapshots: 'default',

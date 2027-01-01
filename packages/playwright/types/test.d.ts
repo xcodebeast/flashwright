@@ -1730,6 +1730,27 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
   quiet?: boolean;
 
   /**
+   * When enabled (or via `--record-coverage` / `FLASHWRIGHT_RECORD_COVERAGE=1`), records V8 function coverage on
+   * Chromium pages for each passing test and writes it to
+   * [testConfig.testCoverageFile](https://playwright.dev/docs/api/class-testconfig#test-config-test-coverage-file).
+   * Subsequent `--only-changed` runs use this file to select tests that executed modified app functions. Defaults to
+   * `false`.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   recordCoverage: true,
+   * });
+   * ```
+   *
+   */
+  recordCoverage?: boolean;
+
+  /**
    * The number of times to repeat each test, useful for debugging flaky tests.
    *
    * **Usage**
@@ -2070,6 +2091,26 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    *
    */
   tag?: string|Array<string>;
+
+  /**
+   * File with per-test V8 function coverage used by `--only-changed` to select tests affected by app code changes,
+   * relative to the config file. Defaults to `'test-coverage.json'`. Written when
+   * [testConfig.recordCoverage](https://playwright.dev/docs/api/class-testconfig#test-config-record-coverage) or
+   * `--record-coverage` is enabled. `null` neither reads nor writes it.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   testCoverageFile: './ci/test-coverage.json',
+   * });
+   * ```
+   *
+   */
+  testCoverageFile?: null|string;
 
   /**
    * Directory that will be recursively scanned for test files. Defaults to the directory of the configuration file.
@@ -2430,6 +2471,11 @@ export interface FullConfig<TestArgs = {}, WorkerArgs = {}> {
    * See [testConfig.quiet](https://playwright.dev/docs/api/class-testconfig#test-config-quiet).
    */
   quiet: boolean;
+
+  /**
+   * See [testConfig.recordCoverage](https://playwright.dev/docs/api/class-testconfig#test-config-record-coverage).
+   */
+  recordCoverage: boolean;
 
   /**
    * See

@@ -357,6 +357,10 @@ const testOptions: [string, { description: string; choices?: string[]; preset?: 
   ],
   ['--prune-snapshots', { description: `After a complete run that passes, delete the snapshot files that no test used` }],
   ['--quiet', { description: `Suppress stdio` }],
+  [
+    '--record-coverage',
+    { description: `Record V8 function coverage for passing Chromium tests so --only-changed selects tests affected by app changes` },
+  ],
   ['--repeat-each <N>', { description: `Run each test N times (default: 1)` }],
   [
     '--reporter <reporter>',
