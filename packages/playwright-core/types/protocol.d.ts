@@ -1119,9 +1119,9 @@ features, encourage the use of new ones, and provide general guidance.
        */
       partitioningBlobURLInfo: PartitioningBlobURLInfo;
     }
-    export type ElementAccessibilityIssueReason = "DisallowedSelectChild"|"DisallowedOptGroupChild"|"NonPhrasingContentOptionChild"|"InteractiveContentOptionChild"|"InteractiveContentLegendChild"|"InteractiveContentSummaryDescendant";
+    export type ElementAccessibilityIssueReason = "DisallowedSelectChild"|"DisallowedOptGroupChild"|"NonPhrasingContentOptionChild"|"InteractiveContentOptionChild"|"InteractiveContentLegendChild"|"InteractiveContentSummaryDescendant"|"AnchorMenuDescendant"|"InteractiveContentMenuDescendant"|"TextMenuDescendant";
     /**
-     * This issue warns about errors in the select or summary element content model.
+     * This issue warns about errors in the select, summary, or menu element content model.
      */
     export interface ElementAccessibilityIssueDetails {
       nodeId: DOM.BackendNodeId;
@@ -1165,22 +1165,6 @@ registrations being ignored.
        */
       propertyValue?: string;
     }
-    export type UserReidentificationIssueType = "BlockedFrameNavigation"|"BlockedSubresource"|"NoisedCanvasReadback";
-    /**
-     * This issue warns about uses of APIs that may be considered misuse to
-re-identify users.
-     */
-    export interface UserReidentificationIssueDetails {
-      type: UserReidentificationIssueType;
-      /**
-       * Applies to BlockedFrameNavigation and BlockedSubresource issue types.
-       */
-      request?: AffectedRequest;
-      /**
-       * Applies to NoisedCanvasReadback issue type.
-       */
-      sourceCodeLocation?: SourceCodeLocation;
-    }
     export type PermissionElementIssueType = "InvalidType"|"FencedFrameDisallowed"|"CspFrameAncestorsMissing"|"PermissionsPolicyBlocked"|"PaddingRightUnsupported"|"PaddingBottomUnsupported"|"InsetBoxShadowUnsupported"|"RequestInProgress"|"UntrustedEvent"|"RegistrationFailed"|"TypeNotSupported"|"InvalidTypeActivation"|"SecurityChecksFailed"|"ActivationDisabled"|"GeolocationDeprecated"|"InvalidDisplayStyle"|"NonOpaqueColor"|"LowContrast"|"FontSizeTooSmall"|"FontSizeTooLarge"|"InvalidSizeValue"|"NonSecureContext"|"MissingTransientUserActivation";
     /**
      * This issue warns about improper usage of the <permission> element.
@@ -1217,7 +1201,7 @@ Used for messages that reference a specific permission name
        */
       disableReason?: string;
     }
-    export type WebInstallIssueReason = "ManifestParsingOrNetworkError"|"StartUrlInvalid"|"ManifestMissingNameOrShortName"|"ManifestMissingId"|"NoManifest";
+    export type WebInstallIssueReason = "ManifestParsingOrNetworkError"|"StartUrlInvalid"|"ManifestMissingNameOrShortName"|"ManifestMissingId"|"NoManifest"|"ManifestNetworkError"|"ManifestParsingError"|"ManifestInvalidContentType"|"ManifestRedirectNotAllowed";
     /**
      * This issue reports a failure involving a web app manifest used by a Web
 Install operation.
@@ -1262,11 +1246,82 @@ Selective Permissions Intervention.
       frameId: Page.FrameId;
     }
     /**
+     * Details for issues about a page that declares viewport-fit=cover, receives
+a non-zero top safe-area inset (e.g. a device cutout or system status bar),
+but does not consume env(safe-area-inset-top) anywhere in its CSS while
+having DOM content likely to be occluded by that inset.
+     */
+    export interface ViewportFitCoverMissingSafeAreaInsetTopIssueDetails {
+      /**
+       * The frame that triggered the issue.
+       */
+      frameId: Page.FrameId;
+    }
+    /**
+     * Represents the reason a set of WebMCP script tools was rejected.
+     */
+    export type WebMCPToolRejectionReason = "Unspecified"|"Security"|"Throttling"|"Quality"|"ScanPending";
+    /**
+     * Details for issues about WebMCP script tools that were rejected and not
+exposed to an agent.
+     */
+    export interface WebMCPToolRejectionIssueDetails {
+      /**
+       * Reason why the tool set was rejected.
+       */
+      reason: WebMCPToolRejectionReason;
+      /**
+       * Names of the rejected tools.
+       */
+      toolNames: string[];
+      /**
+       * The frame that declared the rejected tools.
+       */
+      frameId: Page.FrameId;
+    }
+    /**
+     * Identifies which Built-in AI API reported a BuiltInAIIssue.
+     */
+    export type BuiltInAIApi = "Translator"|"LanguageDetector"|"LanguageModel"|"Summarizer"|"Writer"|"Rewriter"|"Proofreader";
+    /**
+     * Represents the reason a Built-in AI API operation failed.
+     */
+    export type BuiltInAIIssueReason = "UnsupportedLanguage"|"UnsupportedDevice"|"DisallowedByPolicy"|"InvalidStoragePartition"|"Offline"|"DataSaverEnabled"|"MeteredConnectionBlocked"|"DownloadFailed"|"InsufficientDiskSpace"|"LanguagePackLimitExceeded"|"ServiceLimitExceeded"|"InitializationFailed";
+    /**
+     * This issue reports a failure from a Built-in AI API.
+     */
+    export interface BuiltInAIIssueDetails {
+      /**
+       * The Built-in AI API that reported this issue.
+       */
+      api: BuiltInAIApi;
+      /**
+       * Specific failure category for the Built-in AI operation.
+       */
+      reason: BuiltInAIIssueReason;
+      /**
+       * The requested BCP 47 source language tag. Omitted for APIs without
+language pairs or when empty.
+       */
+      sourceLanguage?: string;
+      /**
+       * The requested BCP 47 target language tag. Omitted for APIs without
+language pairs or when empty.
+       */
+      targetLanguage?: string;
+      /**
+       * The JavaScript source location where the Built-in AI call originated.
+Omitted when the call stack location is unavailable or incomplete
+(no valid 1-based line and column).
+       */
+      sourceCodeLocation?: SourceCodeLocation;
+    }
+    /**
      * A unique identifier for the type of issue. Each type may use one of the
 optional fields in InspectorIssueDetails to convey more specific
 information about the kind of issue.
      */
-    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"UserReidentificationIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue";
+    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue"|"ViewportFitCoverMissingSafeAreaInsetTopIssue"|"WebMCPToolRejectionIssue"|"BuiltInAIIssue";
     /**
      * This struct holds a list of optional fields with additional information
 specific to the kind of issue. When adding a new issue code, please also
@@ -1297,13 +1352,15 @@ add a new optional field to this type.
       sriMessageSignatureIssueDetails?: SRIMessageSignatureIssueDetails;
       unencodedDigestIssueDetails?: UnencodedDigestIssueDetails;
       connectionAllowlistIssueDetails?: ConnectionAllowlistIssueDetails;
-      userReidentificationIssueDetails?: UserReidentificationIssueDetails;
       permissionElementIssueDetails?: PermissionElementIssueDetails;
       performanceIssueDetails?: PerformanceIssueDetails;
       selectivePermissionsInterventionIssueDetails?: SelectivePermissionsInterventionIssueDetails;
       emailVerificationRequestIssueDetails?: EmailVerificationRequestIssueDetails;
       lazyLoadImageIssueDetails?: LazyLoadImageIssueDetails;
       webInstallIssueDetails?: WebInstallIssueDetails;
+      viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
+      webMCPToolRejectionIssueDetails?: WebMCPToolRejectionIssueDetails;
+      builtInAIIssueDetails?: BuiltInAIIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -1943,6 +2000,17 @@ by |characteristicId|.
     }
     export type simulateGATTDisconnectionReturnValue = {
     }
+    /**
+     * Simulates the ATT MTU exchange procedure from Bluetooth Core Specification
+Vol 3 Part F 3.4.2 establishing |mtu| for the connection to the peripheral
+with |address|.
+     */
+    export type simulateGATTMtuChangeParameters = {
+      address: string;
+      mtu: number;
+    }
+    export type simulateGATTMtuChangeReturnValue = {
+    }
   }
   
   /**
@@ -2265,9 +2333,12 @@ or 'allowAndName'.
       arguments: string[];
     }
     /**
-     * Adds or updates a mock camera in the shared video capture device list for
+     * Adds a mock camera in the shared video capture device list for
 test automation. The mock camera is not scoped to a particular page or
 frame and is removed when the DevTools session that created it disconnects.
+Returns success after the video capture service confirms registration.
+Does not wait for device-list updates or devicechange events in pages.
+Registration failures are reported as errors.
      */
     export type addMockCameraParameters = {
       /**
@@ -2275,6 +2346,9 @@ frame and is removed when the DevTools session that created it disconnects.
 DevTools session. Different sessions can use the same identifier
 without replacing each other's cameras. This is not the
 MediaDeviceInfo.deviceId exposed to the page.
+An identifier that is already registered or being registered in this
+session is rejected. The existing camera or registration attempt is
+left unchanged, including any active streams.
        */
       deviceId: string;
     }
@@ -2412,15 +2486,6 @@ Must be specified if 'width' is omitted.
       commandId: BrowserCommandId;
     }
     export type executeBrowserCommandReturnValue = {
-    }
-    /**
-     * Allows a site to use privacy sandbox features that require enrollment
-without the site actually being enrolled. Only supported on page targets.
-     */
-    export type addPrivacySandboxEnrollmentOverrideParameters = {
-      url: string;
-    }
-    export type addPrivacySandboxEnrollmentOverrideReturnValue = {
     }
     /**
      * Gets the current globally-applied privacy control status
@@ -4492,7 +4557,7 @@ front-end.
     /**
      * Pseudo element type.
      */
-    export type PseudoType = "first-line"|"first-letter"|"checkmark"|"before"|"after"|"expand-icon"|"picker-icon"|"interest-button"|"marker"|"backdrop"|"column"|"selection"|"search-text"|"target-text"|"spelling-error"|"grammar-error"|"highlight"|"first-line-inherited"|"scroll-marker"|"scroll-marker-group"|"scroll-button"|"scrollbar"|"scrollbar-thumb"|"scrollbar-button"|"scrollbar-track"|"scrollbar-track-piece"|"scrollbar-corner"|"resizer"|"input-list-button"|"view-transition"|"view-transition-group"|"view-transition-image-pair"|"view-transition-group-children"|"view-transition-old"|"view-transition-new"|"placeholder"|"file-selector-button"|"details-content"|"picker"|"select-listbox"|"permission-icon"|"overscroll-area-parent"|"overscroll-backdrop"|"skeleton";
+    export type PseudoType = "first-line"|"first-letter"|"checkmark"|"before"|"after"|"expand-icon"|"picker-icon"|"interest-button"|"marker"|"backdrop"|"column"|"selection"|"search-text"|"target-text"|"spelling-error"|"grammar-error"|"highlight"|"first-line-inherited"|"scroll-marker"|"scroll-marker-group"|"scroll-button"|"scrollbar"|"scrollbar-thumb"|"scrollbar-button"|"scrollbar-track"|"scrollbar-track-piece"|"scrollbar-corner"|"resizer"|"input-list-button"|"view-transition"|"view-transition-group"|"view-transition-image-pair"|"view-transition-group-children"|"view-transition-old"|"view-transition-new"|"placeholder"|"file-selector-button"|"details-content"|"picker"|"select-listbox"|"permission-icon"|"overscroll-area-parent"|"skeleton";
     /**
      * Shadow root type.
      */
@@ -7332,19 +7397,6 @@ respective variables to be undefined, even if previously overridden.
     export type setSafeAreaInsetsOverrideReturnValue = {
     }
     /**
-     * Overrides virtual keyboard geometry in CSS pixels, relative to the top-level viewport. The
-provided rect is used for navigator.virtualKeyboard.boundingRect, geometrychange events, and
-env(keyboard-inset-*) values on the inspected frame. The override applies independently of
-navigator.virtualKeyboard.overlaysContent so clients can preview overlay geometry without
-mutating page state. Values are rounded to the nearest CSS pixel. Omitting the rect clears the
-override.
-     */
-    export type setVirtualKeyboardGeometryOverrideParameters = {
-      keyboardRect?: DOM.Rect;
-    }
-    export type setVirtualKeyboardGeometryOverrideReturnValue = {
-    }
-    /**
      * Overrides the values of device screen dimensions (window.screen.width, window.screen.height,
 window.innerWidth, window.innerHeight, and "device-width"/"device-height"-related CSS media
 query results).
@@ -7415,7 +7467,7 @@ Deprecated, use Emulation.setDevicePostureOverride.
       /**
        * Scrollbar type. Default: `default`.
        */
-      scrollbarType?: "overlay"|"default";
+      scrollbarType?: "overlay"|"classic"|"default";
       /**
        * If set to true, enables screen orientation lock emulation, which
 intercepts screen.orientation.lock() calls from the page and reports
@@ -10580,7 +10632,7 @@ file, data and other requests and responses, their headers, bodies, timing, etc.
     /**
      * Resource type as it was perceived by the rendering engine.
      */
-    export type ResourceType = "Document"|"Stylesheet"|"Image"|"Media"|"Font"|"Script"|"TextTrack"|"XHR"|"Fetch"|"Prefetch"|"EventSource"|"WebSocket"|"Manifest"|"SignedExchange"|"Ping"|"CSPViolationReport"|"Preflight"|"FedCM"|"Other";
+    export type ResourceType = "Document"|"Stylesheet"|"Image"|"Media"|"Font"|"Script"|"TextTrack"|"XHR"|"Fetch"|"Prefetch"|"EventSource"|"WebSocket"|"Manifest"|"SignedExchange"|"Ping"|"CSPViolationReport"|"Preflight"|"FedCM"|"EmailVerification"|"Other";
     /**
      * Unique loader identifier.
      */
@@ -10794,6 +10846,11 @@ request corresponding to the main frame.
        * True when the resource request is ad-related.
        */
       isAdRelated?: boolean;
+      /**
+       * The provenance of an ad resource request, if it is ad-related and
+provenance is available.
+       */
+      adProvenance?: AdProvenance;
     }
     /**
      * Details of a signed certificate timestamp (SCT).
@@ -11164,7 +11221,7 @@ If the opcode isn't 1, then payloadData is a base64 encoded string representing 
       /**
        * Type of this initiator.
        */
-      type: "parser"|"script"|"preload"|"SignedExchange"|"preflight"|"FedCM"|"other";
+      type: "parser"|"script"|"preload"|"SignedExchange"|"preflight"|"FedCM"|"EmailVerification"|"other";
       /**
        * Initiator JavaScript stack trace, set for Script only.
 Requires the Debugger domain to be enabled.
@@ -11949,7 +12006,7 @@ details; this boolean is true if that value is populated.
      * A fetch result for a device bound session creation or refresh.
 LINT.IfChange(DeviceBoundSessionFetchResult)
      */
-    export type DeviceBoundSessionFetchResult = "Success"|"SigningKeyGenerationError"|"AttestationKeyGenerationError"|"SigningError"|"TransientSigningError"|"ServerRequestedTermination"|"InvalidSessionId"|"InvalidChallenge"|"TooManyChallenges"|"InvalidFetcherUrl"|"InvalidRefreshUrl"|"TransientHttpError"|"ScopeOriginSameSiteMismatch"|"RefreshUrlSameSiteMismatch"|"MismatchedSessionId"|"MissingScope"|"NoCredentials"|"SubdomainRegistrationWellKnownUnavailable"|"SubdomainRegistrationUnauthorized"|"SubdomainRegistrationWellKnownMalformed"|"SessionProviderWellKnownUnavailable"|"RelyingPartyWellKnownUnavailable"|"FederatedKeyThumbprintMismatch"|"InvalidFederatedSessionUrl"|"InvalidFederatedKey"|"TooManyRelyingOriginLabels"|"BoundCookieSetForbidden"|"NetError"|"ProxyError"|"EmptySessionConfig"|"InvalidCredentialsConfig"|"InvalidCredentialsType"|"InvalidCredentialsEmptyName"|"InvalidCredentialsCookie"|"PersistentHttpError"|"RegistrationAttemptedChallenge"|"InvalidScopeOrigin"|"ScopeOriginContainsPath"|"RefreshInitiatorNotString"|"RefreshInitiatorInvalidHostPattern"|"InvalidScopeSpecification"|"MissingScopeSpecificationType"|"EmptyScopeSpecificationDomain"|"EmptyScopeSpecificationPath"|"InvalidScopeSpecificationType"|"InvalidScopeIncludeSite"|"MissingScopeIncludeSite"|"FederatedNotAuthorizedByProvider"|"FederatedNotAuthorizedByRelyingParty"|"SessionProviderWellKnownMalformed"|"SessionProviderWellKnownHasProviderOrigin"|"RelyingPartyWellKnownMalformed"|"RelyingPartyWellKnownHasRelyingOrigins"|"InvalidFederatedSessionProviderSessionMissing"|"InvalidFederatedSessionWrongProviderOrigin"|"InvalidCredentialsCookieCreationTime"|"InvalidCredentialsCookieName"|"InvalidCredentialsCookieParsing"|"InvalidCredentialsCookieUnpermittedAttribute"|"InvalidCredentialsCookieInvalidDomain"|"InvalidCredentialsCookiePrefix"|"InvalidScopeRulePath"|"InvalidScopeRuleHostPattern"|"ScopeRuleOriginScopedHostPatternMismatch"|"ScopeRuleSiteScopedHostPatternMismatch"|"SigningQuotaExceeded"|"InvalidConfigJson"|"InvalidFederatedSessionProviderFailedToRestoreKey"|"FailedToUnwrapKey"|"SessionDeletedDuringRefresh"|"CrossOriginRegistrationSiteNotIncluded"|"InvalidPreProvisionedKeyInitiatorMissing"|"PreProvisionedKeyAccessNotGranted"|"PreProvisionedKeyNotFound"|"AttestationCertificationError"|"AttestationSigningError"|"FederatedRegistrationRedirected";
+    export type DeviceBoundSessionFetchResult = "Success"|"SigningKeyGenerationError"|"AttestationKeyGenerationError"|"SigningError"|"TransientSigningError"|"ServerRequestedTermination"|"InvalidSessionId"|"InvalidChallenge"|"TooManyChallenges"|"InvalidFetcherUrl"|"InvalidRefreshUrl"|"TransientHttpError"|"ScopeOriginSameSiteMismatch"|"RefreshUrlSameSiteMismatch"|"MismatchedSessionId"|"MissingScope"|"NoCredentials"|"SubdomainRegistrationWellKnownUnavailable"|"SubdomainRegistrationUnauthorized"|"SubdomainRegistrationWellKnownMalformed"|"SessionProviderWellKnownUnavailable"|"RelyingPartyWellKnownUnavailable"|"FederatedKeyThumbprintMismatch"|"InvalidFederatedSessionUrl"|"InvalidFederatedKey"|"TooManyRelyingOriginLabels"|"BoundCookieSetForbidden"|"NetError"|"ProxyError"|"EmptySessionConfig"|"InvalidCredentialsConfig"|"InvalidCredentialsType"|"InvalidCredentialsEmptyName"|"InvalidCredentialsCookie"|"PersistentHttpError"|"RegistrationAttemptedChallenge"|"InvalidScopeOrigin"|"ScopeOriginContainsPath"|"RefreshInitiatorNotString"|"RefreshInitiatorInvalidHostPattern"|"InvalidScopeSpecification"|"MissingScopeSpecificationType"|"EmptyScopeSpecificationDomain"|"EmptyScopeSpecificationPath"|"InvalidScopeSpecificationType"|"InvalidScopeIncludeSite"|"MissingScopeIncludeSite"|"FederatedNotAuthorizedByProvider"|"FederatedNotAuthorizedByRelyingParty"|"SessionProviderWellKnownMalformed"|"SessionProviderWellKnownHasProviderOrigin"|"RelyingPartyWellKnownMalformed"|"RelyingPartyWellKnownHasRelyingOrigins"|"InvalidFederatedSessionProviderSessionMissing"|"InvalidFederatedSessionWrongProviderOrigin"|"InvalidCredentialsCookieCreationTime"|"InvalidCredentialsCookieName"|"InvalidCredentialsCookieParsing"|"InvalidCredentialsCookieUnpermittedAttribute"|"InvalidCredentialsCookieInvalidDomain"|"InvalidCredentialsCookiePrefix"|"InvalidScopeRulePath"|"InvalidScopeRuleHostPattern"|"ScopeRuleOriginScopedHostPatternMismatch"|"ScopeRuleSiteScopedHostPatternMismatch"|"SigningQuotaExceeded"|"InvalidConfigJson"|"InvalidFederatedSessionProviderFailedToRestoreKey"|"FailedToUnwrapKey"|"SessionDeletedDuringRefresh"|"CrossOriginRegistrationSiteNotIncluded"|"PreProvisionedKeyAccessNotGranted"|"PreProvisionedKeyNotFound"|"AttestationCertificationError"|"AttestationSigningError"|"FederatedRegistrationRedirected"|"CrossSiteRefreshSessionConfig"|"PreProvisionedKeyInUse"|"PreProvisionedKeyDeletedDuringRegistration"|"CrossSiteRegistrationSessionConfig";
     /**
      * Details about a failed device bound session network request.
      */
@@ -12070,6 +12127,13 @@ CORB and streaming.
     export interface LoadNetworkResourceOptions {
       disableCache: boolean;
       includeCredentials: boolean;
+      /**
+       * Loader id of the document to get the resource for. If specified, the
+command fails unless that document is still the current document of
+the frame. If omitted, the resource is fetched on behalf of whichever
+document is current in the frame. Ignored for worker targets.
+       */
+      loaderId?: LoaderId;
     }
     
     /**
@@ -12965,6 +13029,10 @@ conditions can be configured by leaving the urlPattern for the conditions empty.
 also applied for throttling of p2p connections.
        */
       matchedNetworkConditions: NetworkConditions[];
+      /**
+       * True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).
+       */
+      blockP2P?: boolean;
     }
     export type emulateNetworkConditionsByRuleReturnValue = {
       /**
@@ -14608,7 +14676,7 @@ supported yet.
 in services/network/public/cpp/permissions_policy/permissions_policy_features.json5.
 LINT.IfChange(PermissionsPolicyFeature)
      */
-    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
+    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"cross-origin-storage"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
     /**
      * Reason for a permissions policy feature to be disabled.
      */
@@ -15302,6 +15370,18 @@ dependent on the reason:
        * Input node id. Only present for file choosers opened via an `<input type="file">` element.
        */
       backendNodeId?: DOM.BackendNodeId;
+      /**
+       * File chooser dialog type. Only present when intercepted in the browser
+via `Page.setInterceptFileChooserDialog` with `mode`.
+       */
+      type?: "openFile"|"saveFile"|"directory";
+      /**
+       * Identifier for this file chooser request, to be passed back to
+`Page.handleFileChooser`. Only present when intercepted in the browser
+via `Page.setInterceptFileChooserDialog` with `mode: "handle"` (and no
+session on the target uses `mode: "cancel"`).
+       */
+      requestId?: string;
     }
     /**
      * Fired when frame has been attached to its parent.
@@ -15959,9 +16039,10 @@ script). Only sent if frame is labelled as an ad and ids are available.
     }
     /**
      * Returns the words that the frame's document added to its spell check custom
-dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted.
-Page script cannot read the dictionary back; this lets developers inspect
-it.
+dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted,
+in the form the browser stores them, which can differ from the strings the
+page supplied (e.g. normalized). Page script cannot read the dictionary
+back; this lets developers inspect it.
      */
     export type getSpellCheckCustomDictionaryParameters = {
       frameId: FrameId;
@@ -16256,6 +16337,13 @@ loader id does not match the provided id. This prevents accidentally
 reloading an unintended target in case there's a racing navigation.
        */
       loaderId?: Network.LoaderId;
+      /**
+       * If true and the page has POST data, the browser shows the form
+resubmission dialog before the reload. The command returns after the
+user responds to the dialog. If the user cancels the dialog, the
+command returns an error. The default value is false.
+       */
+      checkForRepost?: boolean;
     }
     export type reloadReturnValue = {
     }
@@ -16737,13 +16825,70 @@ Instead, a protocol event `Page.fileChooserOpened` is emitted.
     export type setInterceptFileChooserDialogParameters = {
       enabled: boolean;
       /**
-       * If true, cancels the dialog by emitting relevant events (if any)
-in addition to not showing it if the interception is enabled
-(default: false).
+       * Deprecated: use `mode: "cancel"` instead. If true, cancels the dialog
+by emitting relevant events (if any) in addition to not showing it if
+the interception is enabled (default: false). Cannot be specified
+together with `mode`.
        */
       cancel?: boolean;
+      /**
+       * Intercepts file chooser requests in the browser process instead of the
+renderer, allowing both `<input type="file">` and File System Access
+pickers (`showOpenFilePicker`, `showSaveFilePicker`,
+`showDirectoryPicker`) to be intercepted. `Page.fileChooserOpened` omits
+`backendNodeId` when `mode` is specified.
+- `handle`: emits `Page.fileChooserOpened` with `requestId` and waits
+  for `Page.handleFileChooser` to accept or cancel the dialog.
+- `cancel`: emits `Page.fileChooserOpened` without `requestId` and
+  cancels the dialog immediately.
+When omitted, falls back to legacy renderer-side interception. When
+multiple sessions on the same target specify `mode`,
+`Page.fileChooserOpened` is broadcast to all of them; if any session
+uses `mode: "cancel"`, `Page.fileChooserOpened` is emitted without
+`requestId` and the dialog is canceled immediately; otherwise the first
+`Page.handleFileChooser` response wins and the chooser is canceled once
+all participating sessions disable interception, call `Page.disable`, or
+disconnect. Mixing `mode` with legacy interception across different
+sessions on the same target is rejected with an error. If another
+intercepted chooser opens while one is pending, the earlier pending
+chooser is canceled (concurrent `<input type="file">` requests are
+instead rejected before interception). `mode: "handle"` requires local
+file access permissions. Ignored when `enabled` is false.
+       */
+      mode?: "handle"|"cancel";
     }
     export type setInterceptFileChooserDialogReturnValue = {
+    }
+    /**
+     * Accepts or cancels a file chooser dialog that was intercepted via
+`Page.setInterceptFileChooserDialog` with `mode: "handle"`. When
+`action` is `accept` for a directory picker, the follow-up directory
+confirmation prompt is also accepted. Restricted-directory dialogs and
+permission requests made later by the page are not affected.
+     */
+    export type handleFileChooserParameters = {
+      /**
+       * Identifier from `Page.fileChooserOpened` for the file chooser request
+to handle.
+       */
+      requestId: string;
+      /**
+       * Action to take: 'accept' to select `paths` (canceling the dialog if the
+paths cannot be selected for the requested dialog type) or 'cancel' to
+dismiss the dialog.
+       */
+      action: "accept"|"cancel";
+      /**
+       * Non-empty array of absolute file or directory paths to select when
+action is 'accept'. The paths must not contain '.' or '..' components
+or null characters. On Windows, their components must not end with a
+dot or a space, a colon is only allowed in the drive letter, and the
+Win32 file and device namespace prefixes are not allowed. Required for
+`accept` and ignored for `cancel`.
+       */
+      paths?: string[];
+    }
+    export type handleFileChooserReturnValue = {
     }
     /**
      * Enable/disable prerendering manually.
@@ -17062,7 +17207,7 @@ CDP events for them are emitted separately but they share
     /**
      * List of FinalStatus reasons for Prerender2.
      */
-    export type PrerenderFinalStatus = "Activated"|"Destroyed"|"LowEndDevice"|"InvalidSchemeRedirect"|"InvalidSchemeNavigation"|"NavigationRequestBlockedByCsp"|"MojoBinderPolicy"|"RendererProcessCrashed"|"RendererProcessKilled"|"Download"|"TriggerDestroyed"|"NavigationNotCommitted"|"NavigationBadHttpStatus"|"ClientCertRequested"|"NavigationRequestNetworkError"|"CancelAllHostsForTesting"|"DidFailLoad"|"Stop"|"SslCertificateError"|"LoginAuthRequested"|"UaChangeRequiresReload"|"BlockedByClient"|"AudioOutputDeviceRequested"|"MixedContent"|"TriggerBackgrounded"|"MemoryLimitExceeded"|"DataSaverEnabled"|"TriggerUrlHasEffectiveUrl"|"ActivatedBeforeStarted"|"InactivePageRestriction"|"StartFailed"|"TimeoutBackgrounded"|"CrossSiteRedirectInInitialNavigation"|"CrossSiteNavigationInInitialNavigation"|"SameSiteCrossOriginRedirectNotOptInInInitialNavigation"|"SameSiteCrossOriginNavigationNotOptInInInitialNavigation"|"ActivationNavigationParameterMismatch"|"ActivatedInBackground"|"EmbedderHostDisallowed"|"ActivationNavigationDestroyedBeforeSuccess"|"TabClosedByUserGesture"|"TabClosedWithoutUserGesture"|"PrimaryMainFrameRendererProcessCrashed"|"PrimaryMainFrameRendererProcessKilled"|"ActivationFramePolicyNotCompatible"|"PreloadingDisabled"|"BatterySaverEnabled"|"ActivatedDuringMainFrameNavigation"|"PreloadingUnsupportedByWebContents"|"CrossSiteRedirectInMainFrameNavigation"|"CrossSiteNavigationInMainFrameNavigation"|"SameSiteCrossOriginRedirectNotOptInInMainFrameNavigation"|"SameSiteCrossOriginNavigationNotOptInInMainFrameNavigation"|"MemoryPressureOnTrigger"|"MemoryPressureAfterTriggered"|"PrerenderingDisabledByDevTools"|"SpeculationRuleRemoved"|"ActivatedWithAuxiliaryBrowsingContexts"|"MaxNumOfRunningEagerPrerendersExceeded"|"MaxNumOfRunningNonEagerPrerendersExceeded"|"MaxNumOfRunningEmbedderPrerendersExceeded"|"PrerenderingUrlHasEffectiveUrl"|"RedirectedPrerenderingUrlHasEffectiveUrl"|"ActivationUrlHasEffectiveUrl"|"JavaScriptInterfaceAdded"|"JavaScriptInterfaceRemoved"|"AllPrerenderingCanceled"|"WindowClosed"|"SlowNetwork"|"OtherPrerenderedPageActivated"|"V8OptimizerDisabled"|"PrerenderFailedDuringPrefetch"|"BrowsingDataRemoved"|"PrerenderHostReused"|"FormSubmitWhenPrerendering"|"CrossDocumentRestart"|"PrefetchFailedCrossOriginSubframe";
+    export type PrerenderFinalStatus = "Activated"|"Destroyed"|"LowEndDevice"|"InvalidSchemeRedirect"|"InvalidSchemeNavigation"|"NavigationRequestBlockedByCsp"|"MojoBinderPolicy"|"RendererProcessCrashed"|"RendererProcessKilled"|"Download"|"TriggerDestroyed"|"NavigationNotCommitted"|"NavigationBadHttpStatus"|"ClientCertRequested"|"NavigationRequestNetworkError"|"CancelAllHostsForTesting"|"DidFailLoad"|"Stop"|"SslCertificateError"|"LoginAuthRequested"|"UaChangeRequiresReload"|"BlockedByClient"|"AudioOutputDeviceRequested"|"MixedContent"|"TriggerBackgrounded"|"MemoryLimitExceeded"|"DataSaverEnabled"|"TriggerUrlHasEffectiveUrl"|"ActivatedBeforeStarted"|"InactivePageRestriction"|"StartFailed"|"TimeoutBackgrounded"|"CrossSiteRedirectInInitialNavigation"|"CrossSiteNavigationInInitialNavigation"|"SameSiteCrossOriginRedirectNotOptInInInitialNavigation"|"SameSiteCrossOriginNavigationNotOptInInInitialNavigation"|"ActivationNavigationParameterMismatch"|"ActivatedInBackground"|"EmbedderHostDisallowed"|"ActivationNavigationDestroyedBeforeSuccess"|"TabClosedByUserGesture"|"TabClosedWithoutUserGesture"|"PrimaryMainFrameRendererProcessCrashed"|"PrimaryMainFrameRendererProcessKilled"|"ActivationFramePolicyNotCompatible"|"PreloadingDisabled"|"BatterySaverEnabled"|"ActivatedDuringMainFrameNavigation"|"PreloadingUnsupportedByWebContents"|"CrossSiteRedirectInMainFrameNavigation"|"CrossSiteNavigationInMainFrameNavigation"|"SameSiteCrossOriginRedirectNotOptInInMainFrameNavigation"|"SameSiteCrossOriginNavigationNotOptInInMainFrameNavigation"|"MemoryPressureOnTrigger"|"MemoryPressureAfterTriggered"|"PrerenderingDisabledByDevTools"|"SpeculationRuleRemoved"|"ActivatedWithAuxiliaryBrowsingContexts"|"MaxNumOfRunningEagerPrerendersExceeded"|"MaxNumOfRunningNonEagerPrerendersExceeded"|"MaxNumOfRunningEmbedderPrerendersExceeded"|"PrerenderingUrlHasEffectiveUrl"|"RedirectedPrerenderingUrlHasEffectiveUrl"|"ActivationUrlHasEffectiveUrl"|"JavaScriptInterfaceAdded"|"JavaScriptInterfaceRemoved"|"AllPrerenderingCanceled"|"WindowClosed"|"SlowNetwork"|"OtherPrerenderedPageActivated"|"V8OptimizerDisabled"|"PrerenderFailedDuringPrefetch"|"BrowsingDataRemoved"|"PrerenderHostReused"|"FormSubmitWhenPrerendering"|"CrossDocumentRestart"|"PrefetchFailedCrossOriginSubframe"|"UnexpectedMainFrameNavigation"|"AudioOutput";
     /**
      * Preloading status values, see also PreloadingTriggeringOutcome. This
 status is shared by prefetchStatusUpdated and prerenderStatusUpdated.
@@ -18778,7 +18923,13 @@ this is the "ancestor" frame that created the first worker in the nested chain.
       browserContextId?: Browser.BrowserContextID;
       /**
        * Provides additional details for specific target types. For example, for
-the type of "page", this may be set to "prerender".
+the type of "page", this may be set to "prerender", and for "tab", this
+may be set to "unloaded". An unloaded tab has a history entry, but no
+document for it: for example, after the tab was discarded, after
+session restore without load, or after the renderer crashed. The tab
+stays unloaded until a new document commits. A new tab that has not
+navigated is not unloaded. Target.targetInfoChanged reports changes of
+this value for tabs.
        */
       subtype?: string;
       /**
@@ -18899,6 +19050,16 @@ issued multiple times per target if multiple sessions have been attached to it.
       targetId: TargetID;
     }
     export type activateTargetReturnValue = {
+    }
+    /**
+     * Starts loading an unloaded tab target without focusing it and returns
+without waiting for the load to finish. Does nothing if the tab is already
+loaded, is loading, or crashed.
+     */
+    export type loadTargetParameters = {
+      targetId: TargetID;
+    }
+    export type loadTargetReturnValue = {
     }
     /**
      * Attaches to the target with given id.
@@ -19429,11 +19590,40 @@ buffer wrapped around.
     }
     
     /**
+     * Returns a snapshot of the trace data recorded so far by the active tracing
+session, without stopping it. Data sources are flushed before the snapshot
+is taken.
+     */
+    export type cloneParameters = {
+    }
+    export type cloneReturnValue = {
+      /**
+       * A handle of the stream that holds the snapshot as an uncompressed
+Perfetto protobuf trace, regardless of the session's `streamFormat` and
+`streamCompression`.
+       */
+      stream: IO.StreamHandle;
+    }
+    /**
      * Stop trace events collection.
      */
     export type endParameters = {
     }
     export type endReturnValue = {
+    }
+    /**
+     * Flushes the data sources of the active tracing session into its trace
+buffer, e.g. to make data sources that only emit data when flushed (such as
+heap profilers) take a snapshot. The flushed data is part of the trace
+returned by `end` or `clone`.
+     */
+    export type flushParameters = {
+    }
+    export type flushReturnValue = {
+      /**
+       * Whether all data sources acknowledged the flush before it timed out.
+       */
+      success: boolean;
     }
     /**
      * Gets supported tracing categories.
@@ -20957,6 +21147,23 @@ of scripts is used as end of range.
       locations: BreakLocation[];
     }
     /**
+     * Returns the current scope chain of the given call frame. Unlike the scope chain reported
+with the `paused` event, it reflects changes made to variables since then (e.g. via
+`evaluateOnCallFrame` or `setVariableValue`).
+     */
+    export type getScopeChainParameters = {
+      /**
+       * Call frame identifier to get the scope chain for.
+       */
+      callFrameId: CallFrameId;
+    }
+    export type getScopeChainReturnValue = {
+      /**
+       * Scope chain for the call frame.
+       */
+      scopeChain: Scope[];
+    }
+    /**
      * Returns source for the script with given id.
      */
     export type getScriptSourceParameters = {
@@ -22033,11 +22240,12 @@ NOTE: If you change anything here, make sure to also update
       className?: string;
       /**
        * Remote object value in case of primitive values or JSON values (if it was requested).
+Not set in `deep` serialization mode, see `deepSerializedValue`.
        */
       value?: any;
       /**
        * Primitive value which can not be JSON-stringified does not have `value`, but gets this
-property.
+property. Not set in `deep` serialization mode, see `deepSerializedValue`.
        */
       unserializableValue?: UnserializableValue;
       /**
@@ -23573,6 +23781,7 @@ Error was thrown.
     "BluetoothEmulation.addDescriptor": BluetoothEmulation.addDescriptorParameters;
     "BluetoothEmulation.removeDescriptor": BluetoothEmulation.removeDescriptorParameters;
     "BluetoothEmulation.simulateGATTDisconnection": BluetoothEmulation.simulateGATTDisconnectionParameters;
+    "BluetoothEmulation.simulateGATTMtuChange": BluetoothEmulation.simulateGATTMtuChangeParameters;
     "Browser.setPermission": Browser.setPermissionParameters;
     "Browser.grantPermissions": Browser.grantPermissionsParameters;
     "Browser.resetPermissions": Browser.resetPermissionsParameters;
@@ -23592,7 +23801,6 @@ Error was thrown.
     "Browser.setContentsSize": Browser.setContentsSizeParameters;
     "Browser.setDockTile": Browser.setDockTileParameters;
     "Browser.executeBrowserCommand": Browser.executeBrowserCommandParameters;
-    "Browser.addPrivacySandboxEnrollmentOverride": Browser.addPrivacySandboxEnrollmentOverrideParameters;
     "Browser.getGlobalPrivacyControl": Browser.getGlobalPrivacyControlParameters;
     "Browser.setGlobalPrivacyControl": Browser.setGlobalPrivacyControlParameters;
     "CSS.addRule": CSS.addRuleParameters;
@@ -23740,7 +23948,6 @@ Error was thrown.
     "Emulation.setCPUThrottlingRate": Emulation.setCPUThrottlingRateParameters;
     "Emulation.setDefaultBackgroundColorOverride": Emulation.setDefaultBackgroundColorOverrideParameters;
     "Emulation.setSafeAreaInsetsOverride": Emulation.setSafeAreaInsetsOverrideParameters;
-    "Emulation.setVirtualKeyboardGeometryOverride": Emulation.setVirtualKeyboardGeometryOverrideParameters;
     "Emulation.setDeviceMetricsOverride": Emulation.setDeviceMetricsOverrideParameters;
     "Emulation.setDevicePostureOverride": Emulation.setDevicePostureOverrideParameters;
     "Emulation.clearDevicePostureOverride": Emulation.clearDevicePostureOverrideParameters;
@@ -24006,6 +24213,7 @@ Error was thrown.
     "Page.generateTestReport": Page.generateTestReportParameters;
     "Page.waitForDebugger": Page.waitForDebuggerParameters;
     "Page.setInterceptFileChooserDialog": Page.setInterceptFileChooserDialogParameters;
+    "Page.handleFileChooser": Page.handleFileChooserParameters;
     "Page.setPrerenderingAllowed": Page.setPrerenderingAllowedParameters;
     "Page.getAnnotatedPageContent": Page.getAnnotatedPageContentParameters;
     "Page.setInputVisualization": Page.setInputVisualizationParameters;
@@ -24076,6 +24284,7 @@ Error was thrown.
     "SystemInfo.getFeatureState": SystemInfo.getFeatureStateParameters;
     "SystemInfo.getProcessInfo": SystemInfo.getProcessInfoParameters;
     "Target.activateTarget": Target.activateTargetParameters;
+    "Target.loadTarget": Target.loadTargetParameters;
     "Target.attachToTarget": Target.attachToTargetParameters;
     "Target.attachToBrowserTarget": Target.attachToBrowserTargetParameters;
     "Target.closeTarget": Target.closeTargetParameters;
@@ -24096,7 +24305,9 @@ Error was thrown.
     "Target.openDevTools": Target.openDevToolsParameters;
     "Tethering.bind": Tethering.bindParameters;
     "Tethering.unbind": Tethering.unbindParameters;
+    "Tracing.clone": Tracing.cloneParameters;
     "Tracing.end": Tracing.endParameters;
+    "Tracing.flush": Tracing.flushParameters;
     "Tracing.getCategories": Tracing.getCategoriesParameters;
     "Tracing.getTrackEventDescriptor": Tracing.getTrackEventDescriptorParameters;
     "Tracing.recordClockSyncMarker": Tracing.recordClockSyncMarkerParameters;
@@ -24130,6 +24341,7 @@ Error was thrown.
     "Debugger.enable": Debugger.enableParameters;
     "Debugger.evaluateOnCallFrame": Debugger.evaluateOnCallFrameParameters;
     "Debugger.getPossibleBreakpoints": Debugger.getPossibleBreakpointsParameters;
+    "Debugger.getScopeChain": Debugger.getScopeChainParameters;
     "Debugger.getScriptSource": Debugger.getScriptSourceParameters;
     "Debugger.disassembleWasmModule": Debugger.disassembleWasmModuleParameters;
     "Debugger.nextWasmDisassemblyChunk": Debugger.nextWasmDisassemblyChunkParameters;
@@ -24252,6 +24464,7 @@ Error was thrown.
     "BluetoothEmulation.addDescriptor": BluetoothEmulation.addDescriptorReturnValue;
     "BluetoothEmulation.removeDescriptor": BluetoothEmulation.removeDescriptorReturnValue;
     "BluetoothEmulation.simulateGATTDisconnection": BluetoothEmulation.simulateGATTDisconnectionReturnValue;
+    "BluetoothEmulation.simulateGATTMtuChange": BluetoothEmulation.simulateGATTMtuChangeReturnValue;
     "Browser.setPermission": Browser.setPermissionReturnValue;
     "Browser.grantPermissions": Browser.grantPermissionsReturnValue;
     "Browser.resetPermissions": Browser.resetPermissionsReturnValue;
@@ -24271,7 +24484,6 @@ Error was thrown.
     "Browser.setContentsSize": Browser.setContentsSizeReturnValue;
     "Browser.setDockTile": Browser.setDockTileReturnValue;
     "Browser.executeBrowserCommand": Browser.executeBrowserCommandReturnValue;
-    "Browser.addPrivacySandboxEnrollmentOverride": Browser.addPrivacySandboxEnrollmentOverrideReturnValue;
     "Browser.getGlobalPrivacyControl": Browser.getGlobalPrivacyControlReturnValue;
     "Browser.setGlobalPrivacyControl": Browser.setGlobalPrivacyControlReturnValue;
     "CSS.addRule": CSS.addRuleReturnValue;
@@ -24419,7 +24631,6 @@ Error was thrown.
     "Emulation.setCPUThrottlingRate": Emulation.setCPUThrottlingRateReturnValue;
     "Emulation.setDefaultBackgroundColorOverride": Emulation.setDefaultBackgroundColorOverrideReturnValue;
     "Emulation.setSafeAreaInsetsOverride": Emulation.setSafeAreaInsetsOverrideReturnValue;
-    "Emulation.setVirtualKeyboardGeometryOverride": Emulation.setVirtualKeyboardGeometryOverrideReturnValue;
     "Emulation.setDeviceMetricsOverride": Emulation.setDeviceMetricsOverrideReturnValue;
     "Emulation.setDevicePostureOverride": Emulation.setDevicePostureOverrideReturnValue;
     "Emulation.clearDevicePostureOverride": Emulation.clearDevicePostureOverrideReturnValue;
@@ -24685,6 +24896,7 @@ Error was thrown.
     "Page.generateTestReport": Page.generateTestReportReturnValue;
     "Page.waitForDebugger": Page.waitForDebuggerReturnValue;
     "Page.setInterceptFileChooserDialog": Page.setInterceptFileChooserDialogReturnValue;
+    "Page.handleFileChooser": Page.handleFileChooserReturnValue;
     "Page.setPrerenderingAllowed": Page.setPrerenderingAllowedReturnValue;
     "Page.getAnnotatedPageContent": Page.getAnnotatedPageContentReturnValue;
     "Page.setInputVisualization": Page.setInputVisualizationReturnValue;
@@ -24755,6 +24967,7 @@ Error was thrown.
     "SystemInfo.getFeatureState": SystemInfo.getFeatureStateReturnValue;
     "SystemInfo.getProcessInfo": SystemInfo.getProcessInfoReturnValue;
     "Target.activateTarget": Target.activateTargetReturnValue;
+    "Target.loadTarget": Target.loadTargetReturnValue;
     "Target.attachToTarget": Target.attachToTargetReturnValue;
     "Target.attachToBrowserTarget": Target.attachToBrowserTargetReturnValue;
     "Target.closeTarget": Target.closeTargetReturnValue;
@@ -24775,7 +24988,9 @@ Error was thrown.
     "Target.openDevTools": Target.openDevToolsReturnValue;
     "Tethering.bind": Tethering.bindReturnValue;
     "Tethering.unbind": Tethering.unbindReturnValue;
+    "Tracing.clone": Tracing.cloneReturnValue;
     "Tracing.end": Tracing.endReturnValue;
+    "Tracing.flush": Tracing.flushReturnValue;
     "Tracing.getCategories": Tracing.getCategoriesReturnValue;
     "Tracing.getTrackEventDescriptor": Tracing.getTrackEventDescriptorReturnValue;
     "Tracing.recordClockSyncMarker": Tracing.recordClockSyncMarkerReturnValue;
@@ -24809,6 +25024,7 @@ Error was thrown.
     "Debugger.enable": Debugger.enableReturnValue;
     "Debugger.evaluateOnCallFrame": Debugger.evaluateOnCallFrameReturnValue;
     "Debugger.getPossibleBreakpoints": Debugger.getPossibleBreakpointsReturnValue;
+    "Debugger.getScopeChain": Debugger.getScopeChainReturnValue;
     "Debugger.getScriptSource": Debugger.getScriptSourceReturnValue;
     "Debugger.disassembleWasmModule": Debugger.disassembleWasmModuleReturnValue;
     "Debugger.nextWasmDisassemblyChunk": Debugger.nextWasmDisassemblyChunkReturnValue;

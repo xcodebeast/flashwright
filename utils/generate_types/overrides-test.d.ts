@@ -320,6 +320,7 @@ export interface PlaywrightTestOptions {
   blockResources: Array<'image' | 'media' | 'font' | 'stylesheet' | 'script'> | undefined;
   locatorPolicy: 'any' | 'test-id';
   locale: string | undefined;
+  locateOnlyVisible: boolean;
   offline: boolean;
   networkThrottling: 'slow-3g' | 'fast-3g' | { latency?: number; downloadKbps?: number; uploadKbps?: number } | null | undefined;
   permissions: string[] | undefined;
