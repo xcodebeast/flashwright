@@ -6,7 +6,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { scenarios } from './scenarios.mjs';
 
-export const frameworks = ['playwright', 'flashwright', 'cypress', 'webdriverio', 'selenium', 'puppeteer', 'testcafe', 'nightwatch', 'bun'];
+export const frameworks = ['playwright', 'flashwright', 'cypress', 'webdriverio', 'selenium', 'puppeteer', 'testcafe', 'nightwatch', 'bun', 'e2e'];
 
 export async function loadAdapter(framework) {
   return (await import(`./${framework}/adapter.mjs`)).default;
