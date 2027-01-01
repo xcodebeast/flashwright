@@ -27,7 +27,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Headless tests on Chromium run in [Flashwright Browser](docs/configuration.md#flashwright-browser), which `install chromium` downloads along with Chromium. Everything else runs in the browsers of Playwright 1.65.1 (Chromium 159, Firefox 159, WebKit 27.2). In Docker, use Playwright's `mcr.microsoft.com/playwright:v1.65.1-noble` image, which has them; add `npx playwright install flashwright-browser` to your image or CI job, or those tests run in Chromium.
+Headless tests on Chromium run in [Flashwright Browser](docs/configuration.md#flashwright-browser), which `install chromium` downloads along with Chromium. Everything else runs in the browsers of Playwright 1.66.1 (Chromium 161, Firefox 162, WebKit 27.2). In Docker, use Playwright's `mcr.microsoft.com/playwright:v1.66.1-noble` image, which has them; add `npx playwright install flashwright-browser` to your image or CI job, or those tests run in Chromium.
 
 Flashwright needs Node.js 22.18 or newer. You can also run TypeScript configs and tests on Bun with `bunx --bun playwright test`. Stock Playwright 1.64.1 parses TypeScript as JavaScript there and fails at the first type annotation.
 
