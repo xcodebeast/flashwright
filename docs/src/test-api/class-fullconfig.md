@@ -117,6 +117,12 @@ See [`property: TestConfig.reportDiscouragedCalls`].
 
 See [`property: TestConfig.reportNearMisses`].
 
+## property: FullConfig.recordCoverage
+* since: v1.64
+- type: <[boolean]>
+
+See [`property: TestConfig.recordCoverage`].
+
 ## property: FullConfig.testOrder
 * since: v1.64
 - type: <[TestOrder]<"longest-first"|"file">>

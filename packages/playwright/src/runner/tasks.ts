@@ -35,8 +35,9 @@ import { collectProjectsAndTestFiles, createRootSuite, loadFileSuites, loadGloba
 import { buildDependentProjects, buildTeardownToSetupsMap, filterProjects } from './projectUtils';
 import { applySuggestedRebaselines, clearSuggestedRebaselines } from './rebase';
 import { TaskRunner } from './taskRunner';
-import { detectChangedTestFiles } from './vcs';
-import { cc, config as commonConfig, discouragedCalls, FullConfigInternal, nearMisses, suiteUtils, test as testNs } from '../common';
+import { detectGitChangedFiles } from './vcs';
+import { createCoverageOnlyChangedFilter, saveCoverageImpact } from './coverageImpact';
+import { cc, config as commonConfig, coverageImpact, discouragedCalls, FullConfigInternal, nearMisses, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { loadSharedTestDurations } from './sharedTestDurations';
 import { loadTestDurations, orderTestGroupsByDuration, saveTestDurations } from './testDurations';
@@ -430,8 +431,23 @@ export function createLoadTask(
       await loadFileSuites(testRun, mode, options.failOnLoadErrors ? errors : softErrors);
 
       if (testRun.options.onlyChanged) {
-        const changedFiles = await detectChangedTestFiles(testRun.options.onlyChanged, testRun.config.configDir);
-        testRun.preOnlyTestFilters.push(test => changedFiles.has(test.location.file));
+        const { allChangedFiles, affectedTestFiles } = await detectGitChangedFiles(testRun.options.onlyChanged, testRun.config.configDir);
+        const allLoadedTestFiles = new Set<string>();
+        for (const files of testRun.projectFiles.values()) {
+          files.forEach(file => allLoadedTestFiles.add(file));
+        }
+        /** Flashwright: use recorded V8 function coverage when available to select tests affected by app changes. */
+        const filter = createCoverageOnlyChangedFilter({
+          baseCommit: testRun.options.onlyChanged,
+          configDir: testRun.config.configDir,
+          coverageFile: testRun.config.testCoverageFile,
+          durationsFile: testRun.config.testDurationsFile,
+          outputDirs: testRun.config.projects.map(p => p.project.outputDir),
+          allChangedFiles,
+          staticChangedTestFiles: affectedTestFiles,
+          allLoadedTestFiles,
+        });
+        testRun.preOnlyTestFilters.push(filter);
       }
 
       await createRootSuite(testRun, options.failOnLoadErrors ? errors : softErrors, !!options.filterOnly);
@@ -480,6 +496,7 @@ function createPhasesTask(): Task<TestRun> {
       const gpuUsage = loadGpuUsage(testRun.config.config.configFile);
       discouragedCalls.clearDiscouragedCalls();
       nearMisses.clearNearMisses();
+      coverageImpact.clearRecordedCoverage();
 
       const processed = new Set<commonConfig.FullProjectInternal>();
       const projectToSuite = new Map(testRun.rootSuite!.suites.map(suite => [suite._fullProject!, suite]));
@@ -645,6 +662,9 @@ function createRunTestsTask(): Task<TestRun> {
       }
       if (durations) {
         saveTestDurations(configFile, durations, testRun.rootSuite?.allTests() ?? []);
+      }
+      if (testRun.config.config.recordCoverage) {
+        saveCoverageImpact(testRun.config.testCoverageFile, testRun.config.configDir, coverageImpact.takeRecordedCoverage());
       }
       saveGpuUsage(configFile, loadGpuUsage(configFile));
     },

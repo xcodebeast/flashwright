@@ -33,6 +33,7 @@ import { handBrowsersToSession, rememberRecycledContext, reportLaunch, returnSpe
 import { didFinishTest, noteScreenshotComparison, settleGpuBeforeTest, stopTrackingGpuUsage, trackGpuUsage } from './gpuUsage';
 import { canPreloadPages, preloadNextPage, recordFirstNavigation } from './preloadHistory';
 import { NarratedVideoRecorder } from './narratedVideoRecorder';
+import { CoverageImpactRecorder } from './coverageImpactRecorder';
 
 import type {
   Fixtures,
@@ -126,6 +127,17 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
         narratedVideo = info._narratedVideo;
         for (const context of playwright._allContexts().filter(inCurrentLane)) {
           narratedVideo.didCreateBrowserContext(context);
+        }
+      }
+
+      /** Flashwright: record V8 function coverage per passing test for --only-changed app-code selection. */
+      let coverageImpactRecorder: CoverageImpactRecorder | undefined;
+      if (testInfo.config.recordCoverage) {
+        const info = testInfo as TestInfoImpl;
+        info._coverageImpact ??= new CoverageImpactRecorder(info);
+        coverageImpactRecorder = info._coverageImpact;
+        for (const context of playwright._allContexts().filter(inCurrentLane)) {
+          coverageImpactRecorder.didCreateBrowserContext(context);
         }
       }
 
@@ -226,6 +238,7 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
 
           await artifactsRecorder.didCreateBrowserContext(context);
           narratedVideo?.didCreateBrowserContext(context);
+          coverageImpactRecorder?.didCreateBrowserContext(context);
           const currentTestInfo = globals.currentTestInfo() as TestInfoImpl | undefined;
           if (currentTestInfo) {
             attachConnectedHeaderIfNeeded(currentTestInfo, context.browser());
@@ -238,6 +251,7 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
           await artifactsRecorder.didCreateRequestContext(context);
         },
         runBeforeCloseBrowserContext: async (context: BrowserContextImpl) => {
+          await coverageImpactRecorder?.willCloseBrowserContext(context);
           await narratedVideo?.willCloseBrowserContext(context);
           await artifactsRecorder.willCloseBrowserContext(context);
         },
@@ -255,6 +269,12 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
 
       clientInstrumentation.removeListener(laneListener);
       await artifactsRecorder.didFinishTest();
+      if (coverageImpactRecorder) {
+        const record = await coverageImpactRecorder.finish();
+        if (record && process.connected) {
+          process.send!({ method: '__flashwright_coverage_impact__', params: { testId: testInfo.testId, record } });
+        }
+      }
       didFinishTest(testInfo as TestInfoImpl);
       const calls = discouragedCalls.takeDiscouragedCalls(testInfo.testId);
       if (calls.length && process.connected) {
@@ -325,13 +345,13 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       if (channel !== undefined) {
         options.channel = channel;
       }
-      /** Flashwright: tests that compare screenshots run in the browser their baselines come from. */
+      /** Flashwright: tests that compare screenshots or record V8 coverage run in Chromium. */
       if (
         browserName === 'chromium' &&
         !options.channel &&
         !options.executablePath &&
         options.headless !== false &&
-        globals.currentTestInfo()?._isChromiumWorker()
+        (globals.currentTestInfo()?._isChromiumWorker() || globals.currentTestInfo()?.config.recordCoverage)
       ) {
         options.channel = 'chromium-headless-shell';
       }
@@ -881,6 +901,8 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
     if (!page) {
       page = await context.newPage();
     }
+    /** Flashwright: wait for V8 coverage to attach before the test navigates. */
+    await (globals.currentTestInfo() as TestInfoImpl | undefined)?._coverageImpact?.waitForPage(page as PageImpl);
     await use(page);
   },
 

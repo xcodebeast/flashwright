@@ -42,6 +42,7 @@ import type { FullProject, TestInfo, TestInfoError, TestStatus, TestStepInfo, Te
 import type { FullConfig, Location } from '../../types/testReporter';
 import type { config as commonConfig, FullConfigInternal, test as testNs } from '../common';
 import type { NarratedVideoRecorder } from '../narratedVideoRecorder';
+import type { CoverageImpactRecorder } from '../coverageImpactRecorder';
 import type { StackFrame } from '@utils/stackTrace';
 
 export type TestStepCategory = 'expect' | 'fixture' | 'hook' | 'pw:api' | 'test.step' | 'test.attach';
@@ -164,6 +165,8 @@ export class TestInfoImpl implements TestInfo {
   /** Flashwright: a test attempt owns one recorder across its fixture and hook scopes. */
   _narratedVideo: NarratedVideoRecorder | undefined;
   _narratedVideoRecording: string | undefined;
+  /** Flashwright: per-test V8 function coverage recorder when recordCoverage is enabled. */
+  _coverageImpact: CoverageImpactRecorder | undefined;
   readonly outputDir: string;
   readonly snapshotDir: string;
   errors: TestInfoError[] = [];

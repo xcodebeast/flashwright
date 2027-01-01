@@ -53,6 +53,8 @@ export class FullConfigInternal {
   readonly retryStrategy: 'immediate' | 'isolated';
   /** Flashwright: see runner/sharedTestDurations.ts. */
   readonly testDurationsFile: string | undefined;
+  /** Flashwright: see runner/coverageImpact.ts. */
+  readonly testCoverageFile: string | undefined;
   defineConfigWasUsed = false;
 
   globalSetups: string[] = [];
@@ -76,6 +78,8 @@ export class FullConfigInternal {
     this.retryStrategy = takeFirst(userConfig.retryStrategy, 'immediate');
     this.testDurationsFile =
       userConfig.testDurationsFile === null ? undefined : path.resolve(configDir, userConfig.testDurationsFile ?? 'test-durations.json');
+    this.testCoverageFile =
+      userConfig.testCoverageFile === null ? undefined : path.resolve(configDir, userConfig.testCoverageFile ?? 'test-coverage.json');
 
     this.globalSetups = (Array.isArray(userConfig.globalSetup) ? userConfig.globalSetup : [userConfig.globalSetup])
       .map(s => resolveScript(s, configDir))
@@ -123,6 +127,11 @@ export class FullConfigInternal {
       projects: [],
       filteredProjects: [],
       quiet: takeFirst(configCLIOverrides.quiet, userConfig.quiet, false),
+      /** Flashwright: record V8 function coverage per passing test for --only-changed. */
+      recordCoverage: getAsBooleanFromENV(
+        'FLASHWRIGHT_RECORD_COVERAGE',
+        takeFirst(configCLIOverrides.recordCoverage, userConfig.recordCoverage, false)
+      ),
       reporter: [
         ...takeFirst(configCLIOverrides.reporter, resolveReporters(userConfig.reporter, configDir), [[defaultReporter]]),
         ...(configCLIOverrides.additionalReporters ?? []),

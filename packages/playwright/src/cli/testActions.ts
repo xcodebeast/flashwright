@@ -142,6 +142,8 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
     outputDir: options.output ? path.resolve(process.cwd(), options.output) : undefined,
     pause: !!process.env.PWPAUSE,
     quiet: options.quiet ? options.quiet : undefined,
+    /** Flashwright: record V8 function coverage for --only-changed app-code selection. */
+    recordCoverage: options.recordCoverage ? true : undefined,
     repeatEach: options.repeatEach ? parseInt(options.repeatEach, 10) : undefined,
     retries: options.retries ? parseInt(options.retries, 10) : undefined,
     reporter: resolveReporterOption(options.reporter),

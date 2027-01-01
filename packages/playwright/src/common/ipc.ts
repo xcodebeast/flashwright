@@ -34,6 +34,8 @@ export type ConfigCLIOverrides = {
   outputDir?: string;
   pause?: boolean;
   quiet?: boolean;
+  /** Flashwright: record V8 function coverage per test for --only-changed app-code selection. */
+  recordCoverage?: boolean;
   repeatEach?: number;
   retries?: number;
   reporter?: ReporterDescription[];

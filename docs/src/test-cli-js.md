@@ -101,6 +101,7 @@ npx playwright test --ui
 | `--pass-with-no-tests` | Makes test run succeed even if no tests were found. |
 | `--project <project-name...>` | Only run tests from the specified list of projects, supports '*' wildcard (default: run all projects). |
 | `--quiet` | Suppress stdio. |
+| `--record-coverage` | Record V8 function coverage for passing Chromium tests so `--only-changed` selects tests affected by app changes. |
 | `--repeat-each <N>` | Run each test `N` times (default: 1). |
 | `--reporter <reporter>` | Reporter to use, comma-separated, can be "dot", "line", "list", or others (default: "list" locally and "dot" on CI). You can also pass a path to a custom reporter file. |
 | `--retries <retries>` | Maximum retry count for flaky tests, zero for no retries (default: no retries). |
