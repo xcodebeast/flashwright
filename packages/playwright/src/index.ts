@@ -475,6 +475,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
   blockResources: [({ contextOptions }, use) => use(contextOptions.blockResources), { option: true, box: true }],
   locatorPolicy: [({ contextOptions }, use) => use(contextOptions.locatorPolicy ?? 'any'), { option: true, box: true }],
   locale: [({ contextOptions }, use) => use(contextOptions.locale ?? 'en-US'), { option: true, box: true }],
+  locateOnlyVisible: [({ contextOptions }, use) => use(contextOptions.locateOnlyVisible ?? false), { option: true, box: true }],
   offline: [({ contextOptions }, use) => use(contextOptions.offline ?? false), { option: true, box: true }],
   networkThrottling: [({ contextOptions }, use) => use(contextOptions.networkThrottling), { option: true, box: true }],
   permissions: [({ contextOptions }, use) => use(contextOptions.permissions), { option: true, box: true }],
@@ -525,6 +526,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
         blockResources,
         locatorPolicy,
         locale,
+        locateOnlyVisible,
         offline,
         networkThrottling,
         permissions,
@@ -599,6 +601,9 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       }
       if (locale !== undefined) {
         options.locale = locale;
+      }
+      if (locateOnlyVisible !== undefined) {
+        options.locateOnlyVisible = locateOnlyVisible;
       }
       if (offline !== undefined) {
         options.offline = offline;

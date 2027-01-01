@@ -26,7 +26,7 @@ import {
   getByTextSelector,
   getByTitleSelector,
 } from '@isomorphic/locatorUtils';
-import { kAnyFrameSelector } from '@isomorphic/selectorParser';
+import { kAnyFrameSelector, parseSelector, stringifySelector } from '@isomorphic/selectorParser';
 import { escapeForTextSelector } from '@isomorphic/stringUtils';
 import { isString } from '@isomorphic/rtti';
 import { monotonicTime } from '@isomorphic/time';
@@ -42,6 +42,7 @@ import type * as structs from '../../types/structs';
 import type * as api from '../../types/types';
 import type { AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
 import type { ByRoleOptions } from '@isomorphic/locatorUtils';
+import type { NestedSelectorBody, ParsedSelector, ParsedSelectorPart } from '@isomorphic/selectorParser';
 import type * as channels from './channels';
 
 export type LocatorOptions = {
@@ -51,6 +52,43 @@ export type LocatorOptions = {
   hasNot?: Locator;
   visible?: boolean;
 };
+
+function restrictToVisible(selector: ParsedSelector, restrictResult: boolean): ParsedSelector {
+  const parts: ParsedSelectorPart[] = [];
+  let capture: number | undefined;
+  const addVisibleUnlessExplicit = () => {
+    const last = parts.findLast(part => part.name !== 'internal:describe' && part.name !== 'nth');
+    if (last && last.name !== 'visible') {
+      parts.push({ name: 'visible', body: 'true', source: 'true' });
+    }
+  };
+  selector.parts.forEach((part, index) => {
+    if (part.name === 'nth') {
+      addVisibleUnlessExplicit();
+    }
+    if (index === selector.capture) {
+      capture = parts.length;
+    }
+    parts.push(restrictNestedToVisible(part));
+  });
+  if (restrictResult) {
+    addVisibleUnlessExplicit();
+  }
+  return { parts, capture };
+}
+
+function restrictNestedToVisible(part: ParsedSelectorPart): ParsedSelectorPart {
+  const body = part.body as NestedSelectorBody;
+  if (typeof body !== 'object' || !('parsed' in body)) {
+    return part;
+  }
+  const parsed = restrictToVisible(body.parsed, false);
+  if (parsed.parts.length === body.parsed.parts.length) {
+    return part;
+  }
+  const inner = JSON.stringify(stringifySelector(parsed));
+  return { ...part, body: { ...body, parsed }, source: body.distance === undefined ? inner : `${inner}, ${body.distance}` };
+}
 
 export class Locator implements api.Locator {
   _frame: Frame;
@@ -94,6 +132,13 @@ export class Locator implements api.Locator {
     }
   }
 
+  selectorForQuery(): string {
+    if (!this._frame.page().context()._options.locateOnlyVisible) {
+      return this._selector;
+    }
+    return stringifySelector(restrictToVisible(parseSelector(this._selector), true));
+  }
+
   private async _withElement<R>(
     task: (handle: ElementHandle<SVGElement | HTMLElement>, timeout?: number) => Promise<R>,
     options: { title: string; internal?: boolean; timeout?: number; signal?: AbortSignal }
@@ -104,12 +149,12 @@ export class Locator implements api.Locator {
     return await this._frame._wrapApiCall<R>(
       async () => {
         const result = await this._frame._channel.waitForSelector(
-          { selector: this._selector, strict: true, state: 'attached' },
+          { selector: this.selectorForQuery(), strict: true, state: 'attached' },
           { signal: options.signal, timeout }
         );
         const handle = ElementHandle.fromNullable(result.element) as ElementHandle<SVGElement | HTMLElement> | null;
         if (!handle) {
-          throw new Error(`Could not resolve ${this._selector} to DOM Element`);
+          throw new Error(`Could not resolve ${this.selectorForQuery()} to DOM Element`);
         }
         try {
           return await task(handle, deadline ? deadline - monotonicTime() : 0);
@@ -134,23 +179,23 @@ export class Locator implements api.Locator {
   }
 
   async check(options: channels.ElementHandleCheckOptions & TimeoutOptions = {}) {
-    return await this._frame.check(this._selector, { strict: true, ...options });
+    return await this._frame.check(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async click(options: channels.ElementHandleClickOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.click(this._selector, { strict: true, ...options });
+    return await this._frame.click(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async dblclick(options: channels.ElementHandleDblclickOptions & TimeoutOptions = {}): Promise<void> {
-    await this._frame.dblclick(this._selector, { strict: true, ...options });
+    await this._frame.dblclick(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async dispatchEvent(type: string, eventInit: Object = {}, options?: TimeoutOptions) {
-    return await this._frame.dispatchEvent(this._selector, type, eventInit, { strict: true, ...options });
+    return await this._frame.dispatchEvent(this.selectorForQuery(), type, eventInit, { strict: true, ...options });
   }
 
   async dragTo(target: Locator, options: channels.FrameDragAndDropOptions & TimeoutOptions = {}) {
-    return await this._frame.dragAndDrop(this._selector, target._selector, {
+    return await this._frame.dragAndDrop(this.selectorForQuery(), target.selectorForQuery(), {
       strict: true,
       ...options,
     });
@@ -160,7 +205,7 @@ export class Locator implements api.Locator {
     payload: DropPayload,
     options: Omit<channels.FrameDropOptions, 'payloads' | 'localPaths' | 'streams' | 'data' | 'force' | 'trial'> & TimeoutOptions = {}
   ) {
-    await this._frame._drop(this._selector, payload, { strict: true, ...options });
+    await this._frame._drop(this.selectorForQuery(), payload, { strict: true, ...options });
   }
 
   async evaluate<R, Arg>(
@@ -176,7 +221,7 @@ export class Locator implements api.Locator {
   }
 
   async evaluateAll<R, Arg>(pageFunction: structs.PageFunctionOn<Element[], Arg, R>, arg?: Arg): Promise<R> {
-    return await this._frame.$$eval(this._selector, pageFunction, arg);
+    return await this._frame.$$eval(this.selectorForQuery(), pageFunction, arg);
   }
 
   async evaluateHandle<R, Arg>(
@@ -192,7 +237,7 @@ export class Locator implements api.Locator {
   }
 
   async fill(value: string, options: channels.ElementHandleFillOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.fill(this._selector, value, { strict: true, ...options });
+    return await this._frame.fill(this.selectorForQuery(), value, { strict: true, ...options });
   }
 
   async clear(options: channels.ElementHandleFillOptions = {}): Promise<void> {
@@ -201,17 +246,17 @@ export class Locator implements api.Locator {
 
   async _highlight() {
     /** VS Code extension uses this one, keep it for now. */
-    return await this._frame._highlight(this._selector);
+    return await this._frame._highlight(this.selectorForQuery());
   }
 
   async highlight(options: { style?: string | Record<string, string | number> } = {}) {
     const style = typeof options.style === 'object' ? cssObjectToString(options.style) : options.style;
-    await this._frame._highlight(this._selector, style);
+    await this._frame._highlight(this.selectorForQuery(), style);
     return new DisposableStub(() => this.hideHighlight());
   }
 
   async hideHighlight() {
-    await this._frame._hideHighlight(this._selector);
+    await this._frame._hideHighlight(this.selectorForQuery());
   }
 
   locator(selectorOrLocator: string | Locator, options?: Omit<LocatorOptions, 'visible'>): Locator {
@@ -269,11 +314,11 @@ export class Locator implements api.Locator {
   }
 
   async elementHandle(options?: TimeoutOptions): Promise<ElementHandle<SVGElement | HTMLElement>> {
-    return await this._frame.waitForSelector(this._selector, { strict: true, state: 'attached', ...options })!;
+    return await this._frame.waitForSelector(this.selectorForQuery(), { strict: true, state: 'attached', ...options })!;
   }
 
   async elementHandles(): Promise<api.ElementHandle<SVGElement | HTMLElement>[]> {
-    return await this._frame.$$(this._selector);
+    return await this._frame.$$(this.selectorForQuery());
   }
 
   contentFrame() {
@@ -315,68 +360,68 @@ export class Locator implements api.Locator {
   }
 
   async focus(options?: TimeoutOptions): Promise<void> {
-    return await this._frame.focus(this._selector, { strict: true, ...options });
+    return await this._frame.focus(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async blur(options?: TimeoutOptions): Promise<void> {
-    await this._frame._channel.blur({ selector: this._selector, strict: true, ...options }, this._frame._timeout(options));
+    await this._frame._channel.blur({ selector: this.selectorForQuery(), strict: true, ...options }, this._frame._timeout(options));
   }
 
   async count(): Promise<number> {
-    return await this._frame._queryCount(this._selector);
+    return await this._frame._queryCount(this.selectorForQuery());
   }
 
   async normalize(): Promise<Locator> {
-    const { resolvedSelector } = await this._frame._channel.resolveSelector({ selector: this._selector }, kNoTimeout);
+    const { resolvedSelector } = await this._frame._channel.resolveSelector({ selector: this.selectorForQuery() }, kNoTimeout);
     return new Locator(this._frame, resolvedSelector);
   }
 
   async getAttribute(name: string, options?: TimeoutOptions): Promise<string | null> {
-    return await this._frame.getAttribute(this._selector, name, { strict: true, ...options });
+    return await this._frame.getAttribute(this.selectorForQuery(), name, { strict: true, ...options });
   }
 
   async hover(options: channels.ElementHandleHoverOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.hover(this._selector, { strict: true, ...options });
+    return await this._frame.hover(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async innerHTML(options?: TimeoutOptions): Promise<string> {
-    return await this._frame.innerHTML(this._selector, { strict: true, ...options });
+    return await this._frame.innerHTML(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async innerText(options?: TimeoutOptions): Promise<string> {
-    return await this._frame.innerText(this._selector, { strict: true, ...options });
+    return await this._frame.innerText(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async inputValue(options?: TimeoutOptions): Promise<string> {
-    return await this._frame.inputValue(this._selector, { strict: true, ...options });
+    return await this._frame.inputValue(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isChecked(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isChecked(this._selector, { strict: true, ...options });
+    return await this._frame.isChecked(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isDisabled(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isDisabled(this._selector, { strict: true, ...options });
+    return await this._frame.isDisabled(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isEditable(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isEditable(this._selector, { strict: true, ...options });
+    return await this._frame.isEditable(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isEnabled(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isEnabled(this._selector, { strict: true, ...options });
+    return await this._frame.isEnabled(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isHidden(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isHidden(this._selector, { strict: true, ...options });
+    return await this._frame.isHidden(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async isVisible(options?: TimeoutOptions): Promise<boolean> {
-    return await this._frame.isVisible(this._selector, { strict: true, ...options });
+    return await this._frame.isVisible(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async press(key: string, options: channels.ElementHandlePressOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.press(this._selector, key, { strict: true, ...options });
+    return await this._frame.press(this.selectorForQuery(), key, { strict: true, ...options });
   }
 
   async screenshot(
@@ -392,7 +437,7 @@ export class Locator implements api.Locator {
 
   async ariaSnapshot(options: TimeoutOptions & { mode?: 'ai' | 'default'; depth?: number; boxes?: boolean } = {}): Promise<string> {
     const result = await this._frame._channel.ariaSnapshot(
-      { mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes },
+      { mode: options.mode, selector: this.selectorForQuery(), depth: options.depth, boxes: options.boxes },
       this._frame._timeout(options)
     );
     return result.snapshot;
@@ -400,7 +445,7 @@ export class Locator implements api.Locator {
 
   async ariaSnapshotJSON(options: TimeoutOptions & { mode?: 'ai' | 'default'; depth?: number; boxes?: boolean } = {}): Promise<AriaSnapshotJSON> {
     const result = await this._frame._channel.ariaSnapshotJSON(
-      { mode: options.mode, selector: this._selector, depth: options.depth, boxes: options.boxes },
+      { mode: options.mode, selector: this.selectorForQuery(), depth: options.depth, boxes: options.boxes },
       this._frame._timeout(options)
     );
     return result.snapshot;
@@ -418,7 +463,7 @@ export class Locator implements api.Locator {
     values: string | api.ElementHandle | SelectOption | string[] | api.ElementHandle[] | SelectOption[] | null,
     options: SelectOptionOptions = {}
   ): Promise<string[]> {
-    return await this._frame.selectOption(this._selector, values, { strict: true, ...options });
+    return await this._frame.selectOption(this.selectorForQuery(), values, { strict: true, ...options });
   }
 
   async selectText(options: channels.ElementHandleSelectTextOptions & TimeoutOptions = {}): Promise<void> {
@@ -441,19 +486,19 @@ export class Locator implements api.Locator {
     files: string | FilePayload | string[] | FilePayload[],
     options: channels.ElementHandleSetInputFilesOptions & TimeoutOptions = {}
   ) {
-    return await this._frame.setInputFiles(this._selector, files, { strict: true, ...options });
+    return await this._frame.setInputFiles(this.selectorForQuery(), files, { strict: true, ...options });
   }
 
   async tap(options: channels.ElementHandleTapOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.tap(this._selector, { strict: true, ...options });
+    return await this._frame.tap(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async textContent(options?: TimeoutOptions): Promise<string | null> {
-    return await this._frame.textContent(this._selector, { strict: true, ...options });
+    return await this._frame.textContent(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async type(text: string, options: channels.ElementHandleTypeOptions & TimeoutOptions = {}): Promise<void> {
-    return await this._frame.type(this._selector, text, { strict: true, ...options });
+    return await this._frame.type(this.selectorForQuery(), text, { strict: true, ...options });
   }
 
   async pressSequentially(text: string, options: channels.ElementHandleTypeOptions & TimeoutOptions = {}): Promise<void> {
@@ -461,26 +506,27 @@ export class Locator implements api.Locator {
   }
 
   async uncheck(options: channels.ElementHandleUncheckOptions & TimeoutOptions = {}) {
-    return await this._frame.uncheck(this._selector, { strict: true, ...options });
+    return await this._frame.uncheck(this.selectorForQuery(), { strict: true, ...options });
   }
 
   async all(): Promise<Locator[]> {
-    return new Array(await this.count()).fill(0).map((_e, i) => this.nth(i));
+    const locator = new Locator(this._frame, this.selectorForQuery());
+    return new Array(await locator.count()).fill(0).map((_e, i) => locator.nth(i));
   }
 
   async allInnerTexts(): Promise<string[]> {
-    return await this._frame.$$eval(this._selector, ee => ee.map(e => (e as HTMLElement).innerText));
+    return await this._frame.$$eval(this.selectorForQuery(), ee => ee.map(e => (e as HTMLElement).innerText));
   }
 
   async allTextContents(): Promise<string[]> {
-    return await this._frame.$$eval(this._selector, ee => ee.map(e => e.textContent || ''));
+    return await this._frame.$$eval(this.selectorForQuery(), ee => ee.map(e => e.textContent || ''));
   }
 
   waitFor(options: channels.FrameWaitForSelectorOptions & TimeoutOptions & { state: 'attached' | 'visible' }): Promise<void>;
   waitFor(options?: channels.FrameWaitForSelectorOptions & TimeoutOptions): Promise<void>;
   async waitFor(options?: channels.FrameWaitForSelectorOptions & TimeoutOptions): Promise<void> {
     await this._frame._channel.waitForSelector(
-      { selector: this._selector, strict: true, omitReturnValue: true, ...options },
+      { selector: this.selectorForQuery(), strict: true, omitReturnValue: true, ...options },
       this._frame._timeout(options)
     );
   }
@@ -492,7 +538,7 @@ export class Locator implements api.Locator {
   ): Promise<void> {
     await this._frame._channel.waitForFunction(
       {
-        selector: this._selector,
+        selector: this.selectorForQuery(),
         strict: true,
         expression: String(pageFunction),
         isFunction: typeof pageFunction === 'function',
@@ -505,7 +551,7 @@ export class Locator implements api.Locator {
   async _expect(expression: string, options: FrameExpectParams): Promise<ExpectResult> {
     return this._frame._expect(expression, {
       ...options,
-      selector: this._selector,
+      selector: this.selectorForQuery(),
     });
   }
 
