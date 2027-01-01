@@ -317,3 +317,145 @@ test('respects testCoverageFile: null', async ({ runInlineTest, git, writeFiles 
   expect(recordRun.exitCode).toBe(0);
   expect(fs.existsSync(testInfo.outputPath('test-coverage.json'))).toBe(false);
 });
+
+test('selects all loaders on pure top-level insertion right after a function closing brace', async ({ runInlineTest, git, writeFiles }) => {
+  await writeFiles(kAppFiles);
+  git('add .');
+  git('commit -m init');
+
+  const recordRun = await runInlineTest({}, { 'record-coverage': true });
+  expect(recordRun.exitCode).toBe(0);
+
+  /** Insert a new top-level statement immediately after greet()'s closing brace. */
+  await writeFiles({
+    'src/app.js': kAppFiles['src/app.js'].replace(`};\n\nwindow.farewell`, `};\nwindow.EXTRA_FLAG = true;\n\nwindow.farewell`),
+  });
+  const run = await runInlineTest({}, { 'only-changed': true });
+  expect(run.exitCode).toBe(0);
+  expect(run.passed).toBe(2);
+  expect(run.output).toContain('greet.spec.ts');
+  expect(run.output).toContain('farewell.spec.ts');
+});
+
+test('does not skip affected tests when coverage is stale after lines shift in a new commit', async ({ runInlineTest, git, writeFiles }) => {
+  await writeFiles(kAppFiles);
+  git('add .');
+  git('commit -m init');
+
+  /** Record coverage when greet is on lines 3-6 and farewell is on lines 8-11. */
+  const recordRun = await runInlineTest({}, { 'record-coverage': true });
+  expect(recordRun.exitCode).toBe(0);
+
+  /** Commit a change that shifts greet() down into lines 8-11 (where farewell used to be) without re-recording. */
+  const shifted = `\n\n\n\n\n` + kAppFiles['src/app.js'];
+  await writeFiles({ 'src/app.js': shifted });
+  git('commit -a -m shift');
+
+  /** Now edit greet() at its new line numbers: stale line numbers must not falsely exclude greet.spec.ts. */
+  await writeFiles({
+    'src/app.js': shifted.replace(`const msg = 'hello';`, `const msg = 'hello shifted';`),
+  });
+  const run = await runInlineTest({}, { 'only-changed': true });
+  expect(run.exitCode).toBe(0);
+  expect(run.output).toContain('greet.spec.ts');
+});
+
+test('invalidates prior coverage when a previously passing test fails during recording', async ({ runInlineTest, git, writeFiles }) => {
+  await writeFiles({
+    ...kAppFiles,
+    'farewell.spec.ts': `
+      import { test, expect } from './server-fixture';
+      test('calls farewell', async ({ page, appUrl }) => {
+        await page.goto(appUrl);
+        if (process.env.BREAK_FAREWELL === '1') {
+          expect(1).toBe(2);
+        }
+        const out = await page.evaluate(() => (window as any).farewell());
+        expect(out).toContain('goodbye');
+      });
+    `,
+  });
+  git('add .');
+  git('commit -m init');
+
+  /** Run 1: both pass and are recorded. */
+  const firstRecord = await runInlineTest({}, { 'record-coverage': true });
+  expect(firstRecord.exitCode).toBe(0);
+
+  /** Run 2: farewell fails during recording, so its prior coverage must be invalidated. */
+  const secondRecord = await runInlineTest({}, { 'record-coverage': true }, { BREAK_FAREWELL: '1' });
+  expect(secondRecord.failed).toBe(1);
+
+  /** Edit greet(): farewell must also run because its coverage was invalidated. */
+  await writeFiles({
+    'src/app.js': kAppFiles['src/app.js'].replace(`const msg = 'hello';`, `const msg = 'hello v2';`),
+  });
+  const run = await runInlineTest({}, { 'only-changed': true });
+  expect(run.exitCode).toBe(0);
+  expect(run.passed).toBe(2);
+  expect(run.output).toContain('greet.spec.ts');
+  expect(run.output).toContain('farewell.spec.ts');
+});
+
+test('selects innermost nested function when inner handler changes', async ({ runInlineTest, git, writeFiles }) => {
+  const nestedApp = [
+    `window.createApp = function createApp() {`,
+    `  const prefix = 'app:';`,
+    `  function save() {`,
+    `    return prefix + 'saved';`,
+    `  }`,
+    `  function remove() {`,
+    `    return prefix + 'removed';`,
+    `  }`,
+    `  return { save, remove };`,
+    `};`,
+    ``,
+  ].join('\n');
+
+  await writeFiles({
+    '.gitignore': kAppFiles['.gitignore'],
+    'server-fixture.ts': kAppFiles['server-fixture.ts'],
+    'src/nested.js': nestedApp,
+    'index.html': `<!doctype html><html><head><script src="/src/nested.js"></script></head><body>ok</body></html>`,
+    'save.spec.ts': `
+      import { test, expect } from './server-fixture';
+      test('saves', async ({ page, appUrl }) => {
+        await page.goto(appUrl);
+        expect(await page.evaluate(() => (window as any).createApp().save())).toBe('app:saved');
+      });
+    `,
+    'remove.spec.ts': `
+      import { test, expect } from './server-fixture';
+      test('removes', async ({ page, appUrl }) => {
+        await page.goto(appUrl);
+        expect(await page.evaluate(() => (window as any).createApp().remove())).toBe('app:removed');
+      });
+    `,
+  });
+  git('add .');
+  git('commit -m init');
+
+  const recordRun = await runInlineTest({}, { 'record-coverage': true });
+  expect(recordRun.exitCode).toBe(0);
+  expect(recordRun.passed).toBe(2);
+
+  /** Edit only inner save(): only save.spec.ts should run. */
+  await writeFiles({
+    'src/nested.js': nestedApp.replace(`'saved'`, `'saved-v2'`),
+  });
+  const innerRun = await runInlineTest({}, { 'only-changed': true });
+  expect(innerRun.exitCode).toBe(1);
+  expect(innerRun.failed).toBe(1);
+  expect(innerRun.output).toContain('save.spec.ts');
+  expect(innerRun.output).not.toContain('remove.spec.ts');
+
+  /** Edit outer createApp() body outside inner functions: both should run. */
+  await writeFiles({
+    'src/nested.js': nestedApp.replace(`'app:'`, `'v2:'`),
+  });
+  const outerRun = await runInlineTest({}, { 'only-changed': true });
+  expect(outerRun.exitCode).toBe(1);
+  expect(outerRun.failed).toBe(2);
+  expect(outerRun.output).toContain('save.spec.ts');
+  expect(outerRun.output).toContain('remove.spec.ts');
+});

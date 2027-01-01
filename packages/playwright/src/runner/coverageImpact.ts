@@ -26,6 +26,7 @@ import childProcess from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
+import { calculateSha1 } from '@utils/crypto';
 import { toPosixPath } from '@utils/fileUtils';
 
 import type { FunctionLineRange, TestCoverageRecord } from '../common/coverageImpact';
@@ -34,7 +35,7 @@ import type * as test from '../common/test';
 export type StoredCoverageData = {
   version: 1;
   gitTree?: string;
-  files: Record<string, { functions: FunctionLineRange[] }>;
+  files: Record<string, { sha1?: string; functions: FunctionLineRange[] }>;
   tests: Record<
     string,
     {
@@ -43,6 +44,13 @@ export type StoredCoverageData = {
       files: Record<string, number[]>;
     }
   >;
+};
+
+export type DiffHunk = {
+  /** 1-based start line in the old file (0 for pure insertion before line 1). */
+  oldStart: number;
+  /** Number of old lines replaced/deleted (0 for pure insertion after oldStart). */
+  oldCount: number;
 };
 
 export type CoverageSelectionResult = {
@@ -71,12 +79,21 @@ export function loadCoverageImpact(file: string | undefined): StoredCoverageData
   }
 }
 
-export function saveCoverageImpact(file: string | undefined, configDir: string, recorded: Map<string, TestCoverageRecord>) {
-  if (!file || !recorded.size) {
+export function saveCoverageImpact(
+  file: string | undefined,
+  configDir: string,
+  recorded: Map<string, TestCoverageRecord>,
+  failedTestIds?: Set<string>
+) {
+  if (!file || (!recorded.size && !failedTestIds?.size)) {
     return;
   }
   const existing = loadCoverageImpact(file);
-  const filesMap = new Map<string, Map<string, number>>();
+  if (!existing && !recorded.size) {
+    return;
+  }
+  const gitRoot = resolveGitRoot(configDir);
+  const filesMap = new Map<string, { sha1?: string; fnIndex: Map<string, number> }>();
   const testsMap = new Map<string, { browser: string; incomplete: boolean; files: Record<string, number[]> }>();
 
   if (existing) {
@@ -85,21 +102,36 @@ export function saveCoverageImpact(file: string | undefined, configDir: string, 
       for (const range of entry.functions) {
         fnIndex.set(rangeKey(range), fnIndex.size);
       }
-      filesMap.set(relPath, fnIndex);
+      filesMap.set(relPath, { sha1: entry.sha1, fnIndex });
     }
     for (const [testId, entry] of Object.entries(existing.tests)) {
       testsMap.set(testId, entry);
     }
   }
 
+  /** Invalidate prior coverage for tests that failed on this recording run. */
+  if (failedTestIds) {
+    for (const testId of failedTestIds) {
+      testsMap.delete(testId);
+    }
+  }
+
   for (const [testId, record] of recorded) {
     const testFiles: Record<string, number[]> = {};
     for (const [relPath, summary] of Object.entries(record.files)) {
-      let fnIndex = filesMap.get(relPath);
-      if (!fnIndex) {
-        fnIndex = new Map();
-        filesMap.set(relPath, fnIndex);
+      let fileRecord = filesMap.get(relPath);
+      const currentSha1 = hashFileOnDisk(path.resolve(gitRoot, relPath));
+      /**
+       * If the file content changed since previous records, reset its function table so stale
+       * line numbers are never mixed with newly recorded line numbers.
+       */
+      if (!fileRecord || (currentSha1 && fileRecord.sha1 && fileRecord.sha1 !== currentSha1)) {
+        fileRecord = { sha1: currentSha1, fnIndex: new Map() };
+        filesMap.set(relPath, fileRecord);
+      } else if (currentSha1 && !fileRecord.sha1) {
+        fileRecord.sha1 = currentSha1;
       }
+      const { fnIndex } = fileRecord;
       for (const range of summary.allFunctions) {
         const key = rangeKey(range);
         if (!fnIndex.has(key)) {
@@ -130,13 +162,13 @@ export function saveCoverageImpact(file: string | undefined, configDir: string, 
 
   const keptTests = [...testsMap.entries()].slice(-Math.max(kMaxStoredTests, recorded.size));
   const storedFiles: StoredCoverageData['files'] = {};
-  for (const [relPath, fnIndex] of [...filesMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [relPath, { sha1, fnIndex }] of [...filesMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const functions: FunctionLineRange[] = new Array(fnIndex.size);
     for (const [key, idx] of fnIndex) {
       const sep = key.indexOf(':');
       functions[idx] = [Number(key.slice(0, sep)), Number(key.slice(sep + 1))];
     }
-    storedFiles[relPath] = { functions };
+    storedFiles[relPath] = { ...(sha1 ? { sha1 } : {}), functions };
   }
 
   const payload: StoredCoverageData = {
@@ -211,7 +243,18 @@ export function createCoverageOnlyChangedFilter(params: {
       return () => true;
     }
 
-    const hunks = gitDiffOldLineRanges(baseCommit, gitRoot, posixRel);
+    /**
+     * Verify that the git diff base matches the exact file content whose function line ranges
+     * were recorded. If the file moved or shifted since recording, fall back to all tests that
+     * loaded it rather than risking a false negative from stale line numbers.
+     */
+    const diffBase = resolveMatchingDiffBase(baseCommit, stored.gitTree, gitRoot, posixRel, fileEntry.sha1);
+    if (!diffBase) {
+      selectTestsLoadingFile(stored, posixRel, matchedTestIds);
+      continue;
+    }
+
+    const hunks = gitDiffOldHunks(diffBase, gitRoot, posixRel);
     if (!hunks) {
       /** Binary or unparseable diff: conservatively run every test that loaded this file. */
       selectTestsLoadingFile(stored, posixRel, matchedTestIds);
@@ -256,35 +299,38 @@ function selectTestsLoadingFile(stored: StoredCoverageData, posixRel: string, se
 }
 
 /**
- * Maps unified diff old-file line ranges to function indices.
- * For each changed line, picks the innermost (smallest span) function containing it.
- * If any changed line lies outside all known functions, signals that all tests loading the file must run.
+ * Maps unified diff old-file hunks to function indices.
+ * For each modified/deleted line, picks the innermost (smallest span) function containing it.
+ * For a pure insertion (oldCount === 0) after oldStart, the insertion is only inside a function
+ * when strictly between oldStart and oldStart + 1 inside that function's span; insertions before
+ * line 1 or right after a function's closing line are treated as outside any function.
+ * If any changed position lies outside all known functions, signals that all tests loading the file must run.
  */
 export function matchHunksToFunctions(
-  hunks: FunctionLineRange[],
+  hunks: DiffHunk[],
   functions: FunctionLineRange[]
 ): { selectAllLoaders: boolean; matchedFunctionIndices: Set<number> } {
   const matchedFunctionIndices = new Set<number>();
   if (!hunks.length) {
     return { selectAllLoaders: true, matchedFunctionIndices };
   }
-  for (const [startLine, endLine] of hunks) {
-    for (let line = startLine; line <= endLine; line++) {
-      let bestSpan = Number.MAX_SAFE_INTEGER;
-      const innermost: number[] = [];
-      for (let i = 0; i < functions.length; i++) {
-        const [fnStart, fnEnd] = functions[i];
-        if (line >= fnStart && line <= fnEnd) {
-          const span = fnEnd - fnStart;
-          if (span < bestSpan) {
-            bestSpan = span;
-            innermost.length = 0;
-            innermost.push(i);
-          } else if (span === bestSpan) {
-            innermost.push(i);
-          }
-        }
+  for (const { oldStart, oldCount } of hunks) {
+    if (oldCount === 0) {
+      if (oldStart <= 0) {
+        return { selectAllLoaders: true, matchedFunctionIndices };
       }
+      const innermost = findInnermostFunctions(functions, (fnStart, fnEnd) => fnStart <= oldStart && oldStart + 1 <= fnEnd);
+      if (!innermost.length) {
+        return { selectAllLoaders: true, matchedFunctionIndices };
+      }
+      for (const idx of innermost) {
+        matchedFunctionIndices.add(idx);
+      }
+      continue;
+    }
+    const endLine = oldStart + oldCount - 1;
+    for (let line = oldStart; line <= endLine; line++) {
+      const innermost = findInnermostFunctions(functions, (fnStart, fnEnd) => line >= fnStart && line <= fnEnd);
       if (!innermost.length) {
         return { selectAllLoaders: true, matchedFunctionIndices };
       }
@@ -296,34 +342,98 @@ export function matchHunksToFunctions(
   return { selectAllLoaders: false, matchedFunctionIndices };
 }
 
-export function parseUnifiedDiffHunks(diffOutput: string): FunctionLineRange[] | undefined {
+function findInnermostFunctions(functions: FunctionLineRange[], predicate: (fnStart: number, fnEnd: number) => boolean): number[] {
+  let bestSpan = Number.MAX_SAFE_INTEGER;
+  const innermost: number[] = [];
+  for (let i = 0; i < functions.length; i++) {
+    const [fnStart, fnEnd] = functions[i];
+    if (predicate(fnStart, fnEnd)) {
+      const span = fnEnd - fnStart;
+      if (span < bestSpan) {
+        bestSpan = span;
+        innermost.length = 0;
+        innermost.push(i);
+      } else if (span === bestSpan) {
+        innermost.push(i);
+      }
+    }
+  }
+  return innermost;
+}
+
+export function parseUnifiedDiffHunks(diffOutput: string): DiffHunk[] | undefined {
   if (diffOutput.includes('Binary files ')) {
     return undefined;
   }
-  const hunks: FunctionLineRange[] = [];
+  const hunks: DiffHunk[] = [];
   const regex = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm;
   for (const match of diffOutput.matchAll(regex)) {
     const oldStart = Number(match[1]);
     const oldCount = match[2] === undefined ? 1 : Number(match[2]);
-    if (oldCount > 0) {
-      hunks.push([oldStart, oldStart + oldCount - 1]);
-    } else {
-      /** Pure insertion after oldStart: check the surrounding lines to see if inserted inside a function. */
-      const anchor = Math.max(1, oldStart);
-      hunks.push([anchor, anchor]);
-    }
+    hunks.push({ oldStart, oldCount });
   }
   return hunks.length ? hunks : undefined;
 }
 
-function gitDiffOldLineRanges(baseCommit: string, gitRoot: string, posixRel: string): FunctionLineRange[] | undefined {
+function gitDiffOldHunks(baseRef: string, gitRoot: string, posixRel: string): DiffHunk[] | undefined {
   try {
-    const output = childProcess.execFileSync('git', ['diff', '-U0', baseCommit, '--', posixRel], {
+    const output = childProcess.execFileSync('git', ['diff', '-U0', baseRef, '--', posixRel], {
       encoding: 'utf-8',
       stdio: 'pipe',
       cwd: gitRoot,
     });
     return parseUnifiedDiffHunks(output);
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveMatchingDiffBase(
+  baseCommit: string,
+  recordedTree: string | undefined,
+  gitRoot: string,
+  posixRel: string,
+  recordedSha1: string | undefined
+): string | undefined {
+  if (!recordedSha1) {
+    /** Older coverage records without per-file hashes: require matching tree hash. */
+    if (!recordedTree) {
+      return undefined;
+    }
+    return gitTreeOf(baseCommit, gitRoot) === recordedTree ? baseCommit : undefined;
+  }
+  if (hashGitBlob(baseCommit, gitRoot, posixRel) === recordedSha1) {
+    return baseCommit;
+  }
+  if (recordedTree && hashGitBlob(recordedTree, gitRoot, posixRel) === recordedSha1) {
+    return recordedTree;
+  }
+  return undefined;
+}
+
+function hashFileOnDisk(absPath: string): string | undefined {
+  try {
+    return calculateSha1(fs.readFileSync(absPath));
+  } catch {
+    return undefined;
+  }
+}
+
+function hashGitBlob(ref: string, gitRoot: string, posixRel: string): string | undefined {
+  try {
+    const content = childProcess.execFileSync('git', ['show', `${ref}:${posixRel}`], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      cwd: gitRoot,
+    });
+    return calculateSha1(content);
+  } catch {
+    return undefined;
+  }
+}
+
+function gitTreeOf(ref: string, gitRoot: string): string | undefined {
+  try {
+    return childProcess.execFileSync('git', ['rev-parse', `${ref}^{tree}`], { encoding: 'utf-8', stdio: 'pipe', cwd: gitRoot }).trim() || undefined;
   } catch {
     return undefined;
   }

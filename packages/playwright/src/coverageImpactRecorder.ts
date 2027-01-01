@@ -44,6 +44,7 @@ type PageCoverageState = {
   cdp: CDPSession;
   scripts: Map<string, ScriptMeta>;
   capturing: Promise<void>;
+  capturedAny: boolean;
   closed: boolean;
 };
 
@@ -149,7 +150,10 @@ export class CoverageImpactRecorder {
     context.on('page', listener);
   }
 
-  async waitForPage(page: PageImpl) {
+  async waitForPage(context: BrowserContextImpl, page: PageImpl) {
+    if (!this._pages.has(page)) {
+      this._attachPage(context, page);
+    }
     const pending = this._pages.get(page);
     if (pending) {
       await pending;
@@ -173,7 +177,7 @@ export class CoverageImpactRecorder {
     }
     this._onPageListeners.clear();
 
-    if (this._testInfo.status !== 'passed') {
+    if (this._testInfo.status !== 'passed' || this._testInfo.expectedStatus !== 'passed') {
       return undefined;
     }
 
@@ -208,6 +212,7 @@ export class CoverageImpactRecorder {
         cdp,
         scripts: new Map(),
         capturing: Promise.resolve(),
+        capturedAny: false,
         closed: false,
       };
       cdp.on('Debugger.scriptParsed', (event: { scriptId: string; url: string; sourceMapURL?: string }) => {
@@ -236,6 +241,15 @@ export class CoverageImpactRecorder {
         cdp.send('Debugger.enable'),
         cdp.send('Debugger.setSkipAllPauses', { skip: true }),
       ]);
+      /**
+       * If the page already navigated away from about:blank before coverage started
+       * (e.g. a non-fixture context.newPage() followed immediately by goto), we may
+       * have missed scripts, so mark this test incomplete for conservative selection.
+       */
+      const currentUrl = page.url();
+      if (currentUrl && currentUrl !== 'about:blank') {
+        this._incomplete = true;
+      }
       return state;
     } catch {
       this._incomplete = true;
@@ -281,8 +295,11 @@ export class CoverageImpactRecorder {
     try {
       const response = (await state.cdp.send('Profiler.takePreciseCoverage')) as { result: ScriptCoverage[] };
       result = response.result;
+      state.capturedAny = true;
     } catch {
-      this._incomplete = true;
+      if (!state.closed && !state.page.isClosed() && !state.capturedAny) {
+        this._incomplete = true;
+      }
       return;
     }
 
@@ -314,6 +331,11 @@ export class CoverageImpactRecorder {
 
     if (decodedMap) {
       this._mapWithSourceMap(url, source.length, lineStarts, decodedMap, functions);
+      return;
+    }
+    if (resolvedMapURL) {
+      /** Script declared a source map that could not be loaded: fall back conservatively. */
+      this._incomplete = true;
       return;
     }
 

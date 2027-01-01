@@ -664,7 +664,8 @@ function createRunTestsTask(): Task<TestRun> {
         saveTestDurations(configFile, durations, testRun.rootSuite?.allTests() ?? []);
       }
       if (testRun.config.config.recordCoverage) {
-        saveCoverageImpact(testRun.config.testCoverageFile, testRun.config.configDir, coverageImpact.takeRecordedCoverage());
+        const failedTestIds = new Set((testRun.rootSuite?.allTests() ?? []).filter(t => t.results.length > 0 && !t.ok()).map(t => t.id));
+        saveCoverageImpact(testRun.config.testCoverageFile, testRun.config.configDir, coverageImpact.takeRecordedCoverage(), failedTestIds);
       }
       saveGpuUsage(configFile, loadGpuUsage(configFile));
     },

@@ -269,7 +269,7 @@ const utilityFixtures: Fixtures<UtilityTestFixtures, UtilityWorkerFixtures> = {
 
       clientInstrumentation.removeListener(laneListener);
       await artifactsRecorder.didFinishTest();
-      if (coverageImpactRecorder) {
+      if (coverageImpactRecorder && !(testInfo as TestInfoImpl)._currentHookType()) {
         const record = await coverageImpactRecorder.finish();
         if (record && process.connected) {
           process.send!({ method: '__flashwright_coverage_impact__', params: { testId: testInfo.testId, record } });
@@ -892,7 +892,10 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
   page: async ({ context, _reuseContext, _recycleContext }, use) => {
     /** Flashwright: a recycled context hands out the tab it prepared for this test. */
     if (!_reuseContext || _recycleContext) {
-      await use(await context.newPage());
+      const page = await context.newPage();
+      /** Flashwright: wait for V8 coverage to attach before the test navigates. */
+      await (globals.currentTestInfo() as TestInfoImpl | undefined)?._coverageImpact?.waitForPage(context as BrowserContextImpl, page as PageImpl);
+      await use(page);
       return;
     }
 
@@ -902,7 +905,7 @@ const playwrightFixtures: Fixtures<TestFixtures, WorkerFixtures, UtilityTestFixt
       page = await context.newPage();
     }
     /** Flashwright: wait for V8 coverage to attach before the test navigates. */
-    await (globals.currentTestInfo() as TestInfoImpl | undefined)?._coverageImpact?.waitForPage(page as PageImpl);
+    await (globals.currentTestInfo() as TestInfoImpl | undefined)?._coverageImpact?.waitForPage(context as BrowserContextImpl, page as PageImpl);
     await use(page);
   },
 
